@@ -5,7 +5,8 @@ import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
-import { creditGate, buildAssessmentRoute } from '../utils/creditFlow.mjs'
+import { getAppConfig } from '../platform/init'
+import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
@@ -95,6 +96,9 @@ export default function Payment() {
     return () => { cancelled = true }
   }, [pType, pId])
 
+  // #3172 D2: 信用评测能力位（缺 key / 旧后端 → 按启用处理）。
+  const assessmentEnabled = resolveAssessmentEnabled(getAppConfig())
+
   if (isStaff) {
     return (
       <div
@@ -124,7 +128,7 @@ export default function Payment() {
     </div>
   }
   if (!data) {
-    if (pType === 'rent' && creditBlocked) {
+    if (pType === 'rent' && creditBlocked && assessmentEnabled) {
       return (
         <div className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
           <div className="px-4 py-3 flex items-center">
@@ -157,8 +161,10 @@ export default function Payment() {
 
   const isRefund = ['refund', 'deposit-refund'].includes(pType)
 
-  const gate = pType === 'rent' ? creditGate(credit) : { canPay: true, showEntry: false, reason: '', action: 'none' }
-  const payBlocked = pType === 'rent' && (!gate.canPay || creditBlocked)
+  const gate = pType === 'rent'
+    ? creditGate(credit, { assessmentEnabled })
+    : { canPay: true, showEntry: false, reason: '', action: 'none' }
+  const payBlocked = pType === 'rent' && (!gate.canPay || (creditBlocked && assessmentEnabled))
 
   // #2357: 应付金额直接取服务端计算结果（档位已在下单时确定）。
   const amountCents = Number(data.amount)
@@ -299,7 +305,7 @@ export default function Payment() {
         </div>
       )}
 
-      {pType === 'rent' && (gate.showEntry || creditBlocked) && (
+      {pType === 'rent' && assessmentEnabled && (gate.showEntry || creditBlocked) && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
           <div className="text-sm font-bold text-black mb-1">{t("微信信用评测")}</div>
           <div className="text-xs text-zinc-500 leading-relaxed">

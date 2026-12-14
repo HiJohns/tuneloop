@@ -4,6 +4,9 @@
 import Taro from '@tarojs/taro'
 import { apiFetch } from '../services/api'
 import { dialog, env } from '../platform'
+import { waiverReasonText, isVerifyGateReason } from './waiverReasonCopy.mjs'
+
+export { waiverReasonText, isVerifyGateReason } from './waiverReasonCopy.mjs'
 
 // GET /user/deposit-waiver/eligibility → { eligible, reasons[], ... }.
 // Network/parse failures degrade to ineligible with a load_failed reason
@@ -17,25 +20,6 @@ export async function fetchWaiverEligibility(baseUrl) {
   } catch {
     return { eligible: false, reasons: ['load_failed'] }
   }
-}
-
-const REASON_COPY = {
-  face_not_verified: '需先完成实名认证',
-  second_doc_not_verified: '第二证件照尚未认证完成',
-  credit_below_threshold: '信用分未达到免押门槛',
-  profile_not_ready: '请先完善个人资料',
-  user_not_found: '请先完善个人资料',
-  load_failed: '资格校验失败，请稍后重试',
-}
-
-export function waiverReasonText(reasons) {
-  if (!Array.isArray(reasons) || reasons.length === 0) return '暂不符合免押金申请条件'
-  return reasons.map(r => REASON_COPY[r] || r).join('；')
-}
-
-// #2021: 免押不合格且原因含「未实名」时，引导本人完成实名认证（不再只有「确定」）
-export function isVerifyGateReason(reasons) {
-  return Array.isArray(reasons) && reasons.includes('face_not_verified')
 }
 
 export function goCompleteVerify(navigate) {

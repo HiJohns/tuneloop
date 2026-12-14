@@ -418,7 +418,7 @@ func TestSecondDocRetire3162Waiver(t *testing.T) {
 	require.True(t, resp.Data.Eligible, "work 类型 + 已认证 + 信用分达标必须合格")
 	require.NotContains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
 
-	_, msg := checkDepositWaiverEligibility(db, docUser)
+	_, msg, _ := checkDepositWaiverEligibility(db, docUser)
 	noStudentTeacher := !strings.Contains(msg, "学生") && !strings.Contains(msg, "教师")
 	emit3162(t, "WAIVER_MSG_NO_STUDENT_TEACHER", boolInt3162(noStudentTeacher))
 }

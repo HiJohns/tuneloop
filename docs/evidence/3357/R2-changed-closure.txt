@@ -1,0 +1,18 @@
+# build=1.0.8775eee0475b # commit=8775eee0475b7e2e44cbb69c4839dbe86181ac5f # dirty=false
+R2_EXIT=0
+R2_BASE=b6fe83159a0ba1cf2d00193775fce9ebf1b5bb96
+R2_PACKAGES=2
+R2_LEVEL=L1
+R2_PACKAGE_LIST=tuneloop-backend,tuneloop-backend/handlers
+R2_BASE_RESOLVED=1
+R2_PKG_COUNT=2
+R2_LEVEL_L1=1
+R2_EXCLUDE_UNRELATED=1
+R2_REVERSE_LIST=tuneloop-backend,tuneloop-backend/handlers,tuneloop-backend/models,tuneloop-backend/services
+R2_REVERSE_DEP=1
+VERIFY_HIT=75
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

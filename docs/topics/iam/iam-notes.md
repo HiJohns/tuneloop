@@ -45,7 +45,7 @@ Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM J
 2. **微信号 ↔ 用户 = 一对多（绑定表）**：`wx_user_bindings`（openid, user_id）为**唯一权威来源**；`users.wx_openid` 已废弃删除（#2019）。同一 openid 可绑定多个历史账户（兼容期），新流程按一人一记录收敛
 3. **多身份**：员工/商户管理员/维修师傅 = 「用户 ↔ 组织」的 `user_org_relations`；**顾客 = 根组织（namespace primary org，即顶层组织）member 关系上的 `customer` 职能角色**（B1，**非独立组织**）。同一用户可同时具备
 4. **顾客身份 = 零权限职能角色（B1,#2027）**：`customer` 职能角色附着在用户「**根组织**（namespace primary org）member 关系」的 `functional_roles` 上；bootstrap 为每个 namespace 播种 `customer` 角色模板（零权限）；**不建独立顾客组织**（根组织全员 member，不能当顾客组织）
-5. **组织上下文切换**：微信登录返回 `contexts[]{org_id, org_name, label}`；选择某上下文 → 按其 relation 签发 JWT；「切换身份」= 切换组织上下文
+5. **组织上下文切换**：微信登录返回 `contexts[]{org_id, org_name, label}`；选择某上下文 → 按其 relation 签发 JWT；「切换登录点」= 切换组织上下文
 6. **删除 = 解除关联/标记删除**：网点删 relation、商户级联、系统管理员标记删除（记录保留、可重新加回）
 
 ### 四个裁定（用户已批准）
@@ -61,11 +61,13 @@ Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM J
 
 ### 关键约定
 
-- **身份切换页展示**：`组织名 + 角色标签`（顾客 / 海淀店员工），顶部 greeting「欢迎 {name}」；不再展示「账户昵称」语义（一人一记录）
-- **顾客标签**：持有 `customer` 角色者显示「顾客」；组织上下文显示 `{org_name} + {角色标签}`（site_admin/member→员工，merchant_admin→商户管理员，repair_technician→维修师傅）
+- **登录点选择页展示**：一个登录点 = 一个组织关系 或「顾客」；顶部 greeting「欢迎 {name}」。不再展示「账户昵称」语义（一人一记录）
+  - **登录点模型（#3243 D1）**：同一组织的多重角色合并为**一条**登录点，角色是它的徽标；禁止按角色拆出多个选项。维修师由 `functional_roles`（`repair_technician`）承载（#3257/#3258），不是独立身份、不产生第二个选项
+  - **角色徽标（D4）**：`角色徽标 = role ∪ functional_roles`（`site_admin` 隐含 `site_member`；展示序 网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工）。顾客标签为「顾客」
+  - **label（D2）**：基名 = IAM 覆盖 label → `org_name` → `site_name` → `merchant_name` → `#<org_id:8>`；同响应内重名才逐级升级为「商户名 · 基名」/「商户名 · 网点名」/「基名 · #<org_id 前 6 位>」/**「基名 · #<user_id 前 4 位>」**（跨账户同一 `org_id`：不同用户的同一组织靠 `user_id` 前缀区分），仍重名再按 `(user_id, account)` 追加 ` · #<序数>` 兜底 —— 同一响应内非顾客 label 严格互不相同
 - **兼容期**：存量多户（同一 openid 多 user）在 #2029 合并前保持双形态可用；`wx-accounts` 返回旧形态时前端需兼容
 - **上下文切换后的个人中心显示（#2077/#2078，已确诊）**：
-  - 「用户名密码登录」入口判定 = 关联账户存在**非顾客上下文**（`contextItems.some(type !== 'customer')`）；**不可用 `!is_customer`**——B1 后自服务注册用户一律带 `customer` 角色，「顾客+员工」双身份账号会被误隐藏
+  - 「用户名密码登录」入口（#3487）：在登录点选择页对所有账户构成**始终显示**（含纯顾客、空账户、员工/混合），纯顾客可用账密切换其他已绑定账号或输入其他账号（旧门控「关联账户存在非顾客上下文」已移除）
   - 员工上下文『路人』根因 = **租户自动作用域 × 零租户自注册户**：`addTenantScope`（db.go Query/Delete 回调，#688 地基）按 JWT `tid` 追加 `WHERE tenant_id = ?`；员工上下文 `tid=<组织租户>` 而自注册户本地 `users.tenant_id = 00000000-…`（注册时上下文无租户）→ 按 `iam_sub` 查询仍被过滤 → GET `/users/me` 落 fallback 最小 shape（『路人』/『未绑定手机』）、PUT `/users/me` **静默 0 行更新**。顾客上下文 `tid=""`（D1）回调早退故正常
   - **修复（#2078）**：`database.IdentityCtx(ctx)`（覆盖 `TenantIDKey=""` 使作用域回调早退）用于 GET/PUT `/users/me`——按已验证 JWT `sub`（全局唯一 iam_sub）定位自身记录的身份端点，无跨租户泄漏面；**其他按 iam_sub 查询的员工上下文路径需逐个评估后再用**
   - **备忘记法**：凡「按 JWT 身份键（iam_sub / user.ID）查 users 行」的查询，若运行上下文可能带非零租户声明（员工上下文），必须评估租户作用域是否误伤零租户行
@@ -145,21 +147,48 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 ```
 依赖 beaconiam #323（SetUserCustomerPermissions 入队支持）。
 
-## 邀请邮件建号（成员添加 v2，#3122）
+## 邀请邮件/二维码建号（成员添加 v2，#3122；#3493 2026-12-14 修订）
 
-成员管理 v2 的 create 模式（网点管理员为**未注册**用户新建成员）在**商户管理员审批通过时**由 tuneloop 调 IAM 建号，优先使用 IAM 自带的邀请邮件能力，tuneloop **不保存密码**：
+成员管理 v2 的 create 模式（网点管理员为**未注册**用户新建成员）在**商户管理员审批通过时**由 tuneloop 调 IAM 建号，**邮箱选填**，tuneloop **不保存密码**：
 
 ```
-POST /api/admin/invites/:id/approve（create + password_mode=email_invite）
-  → IAM CreateUser{ username, name, email, phone, password: "", skip_activation: false, send_notification_email: true }
-  → IAM 建 pending 用户 + 发 /confirm 邀请邮件
-  → 用户点链接设置密码（IAM /setup-password）
-  → IAM 回调 / 首次登录 → tuneloop 状态 pending_activation → accepted
+A. password_mode=none + 有邮箱
+POST /api/admin/invites/:id/approve
+  → IAM CreateUser{ username, name, email, phone, password: "", skip_activation: false }
+  → IAM 建 pending 用户 + 发 /confirm 邀请邮件（先点确认 → 跳 /setup-password 设密）
+  → 设密完成 → tuneloop 状态 pending_activation → accepted
+
+B. password_mode=none + 无邮箱
+POST /api/admin/invites/:id/approve
+  → IAM CreateUser{ ..., email: "", password: "", skip_activation: false, 不发邮件 }  ← IAM 需支持无邮箱 pending 建号不发送/不尝试确认邮件
+  → 本地 pending_activation（activation_channel=qr_bind，待扫码绑定）；写 X 的组织昵称初值=create.name（#3300）
+  → 管理端（商户管理员/提交网点管理员）POST /api/admin/invites/:id/bind-qr 生成绑定二维码（目标 X，TTL 覆盖注册耗时）
+  → 用户扫码 Bind 页：wx.login → GET /auth/wx-accounts
+     ├─ 已有个人账户 Y → POST /wechat-bind/confirm → IAM wx-bind 返回 needs_merge（target=X, existing=Y）+ merge_ticket
+     └─ 无任何绑定账户 → 不调 confirm；带 token 进邀请专用简化注册页（仅姓名/手机号/协议；不显示身份证/第二证件/实名；不收会员费）
+          → POST /auth/invite-register → 创建 active 基础顾客 Y + 绑定 openid + 授予 customer + 本地同步 → 回 Bind 页
+          → 再 wx-accounts（已有 Y）→ needs_merge
+  → Bind 页二次确认：邀请加入 XX（商户名）· YY（网点名，网点邀请）；原预建账号 X 废止、其姓名保留为组织昵称
+  → POST /wechat-bind/merge → IAM wx-merge-confirm（扫码路径 allowPendingFrom=true，支持 X=pending/init/active；migratePassword=false）
+  → X 置 obsolete；Y 保留并承接组织关系；本地 staff 行迁移 + X 的组织昵称转移为 Y 在本商户的组织昵称（#3300）
+  → 邀请 accepted（不要求给 X 设密码；Y 无凭据走 #2446 设置登录账号）
+
+C. password_mode=auto|manual
+POST /api/admin/invites/:id/approve → IAM CreateUser(skip_activation=true + 初始密码)
+  → 直接 active / accepted（邮箱选填，无邮箱不阻断）；写组织昵称初值（#3300）
 ```
 
-- 无邮箱或管理员显式选择密码模式时，走 `skip_activation: true` + 初始密码（`force_password_change` 可选）；密码在申请阶段**加密暂存**（`staff_invites.password_ciphertext`），审批建号后清除。
+- **现有能力与缺口（#3493/#3496 列明）**：
+  - 已有 `POST /api/v1/auth/setup-password` + `/confirm` 流程（`GET /confirm?action=accept` 后转 `ConfirmSetupPassword`，前端 `ui/src/pages/Activation.tsx`）；有邮箱路径可复用；
+  - 已有扫码合并：IAM `wx-bind` 对「openid 已绑其他存活账户 Y」返回 `needs_merge` + `merge_ticket`；`wx-merge-confirm` 扫码路径 `allowPendingFrom=true` 可直接合并 `pending/init/active` 的 X，且 `migratePassword=false` 不把 X 密码迁给 Y；
+  - **缺口**：`CreateUser` 非 `skip_activation` 路径当前无条件创建确认会话并调用 `SendConfirmationEmail`；无邮箱 pending 建号需要不发送/不尝试发送邮件（且不向空邮箱投递失败）；
+  - **缺口**：现有 `POST /api/users/me/wechat-bind` 只能为当前登录用户生成绑定码，需新增「管理员为目标账号 X 生成绑定二维码」能力；
+  - **依赖**：组织昵称模型/解析 #3299 已合入；建员工写初值与合并转移（含停止改 `users.name`/IAM 账户名）由 #3297 子任务 #3300 承接，未落地前不得声称行为已验收；
+  - **缺口/新增**：扫码微信无存活个人账户时 `wechat-bind/confirm` 必须返回 `needs_registration`（或等价状态），不得调用 IAM 直接绑定 X；需新增免会员费的邀请简化注册接口（创建基础顾客 Y、绑定 openid、授予 customer、本地同步），并处理预建 X 占用手机号/登录名的唯一键冲突（原子释放/迁移或等价方案，不得简单 409）；邀请上下文需暴露 `merchant_name`/`site_name`/角色供 Bind 页展示；绑定 token TTL 需覆盖注册耗时并可在页面往返/中断恢复中保留；
+  - **会员费边界**：邀请简化注册不收会员费；标准顾客注册 / 员工自助开顾客账户（AccountSelect「注册为顾客」/结算拦截→标准 ProfileComplete 两阶段注册）仍收会员费（现状偏差：`POST /user/register-as-customer` 后端存在但前端未调用，`AccountSelect.goRegister` 跳 ProfileComplete，#3499 已记录）；
+  - `user.activated` 回调在邮件 `/confirm` 确认时即触发，早于 `/setup-password` 提交；需补充设密完成可观测（影响有邮箱路径完成判定）。
 - 申请/审批阶段**不得**提前建 IAM 用户（避免「用户还没接受就有账号」与孤儿）；invite 模式（已注册用户）全程不建号，只 `BindUserToOrganization` + `AssignRoleTemplate`。
-- 落地页暂用 IAM `/setup-password`；如需品牌化到 tuneloop 页面另立 Issue。
+- 落地页：有邮箱暂用 IAM `/setup-password`；无邮箱不设 X 密码，走合并流程，Y 无凭据时走既有小程序设置登录账号页（#2446）。
 - 权威用例：`docs/cases/member-invitation-v2.md`（MI-01）。
 
 ## JWT 主体校验与会话吊销（#1735，配合 beaconiam#487）

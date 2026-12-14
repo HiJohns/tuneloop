@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3431,
+  "build": "1.0.528c2d7a17f7",
+  "commit": "528c2d7a17f7dc953265f3ad1bf552953d3a6162",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3431.sh r1 > docs/evidence/3431/R1-script-static.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3431/R1-script-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `V3359_DIR_ARG=0`、`V3359_CALLSITE_DIR_ARG=0`、`V3359_HEAVY_NO_DIR_PARAM=1`、`V3359_HEAVY_TIMEOUT_ONLY=1`、`V3359_HEAVY_SHIFT1=1`、`V3359_BASH_N=0`、`GUARD_EXIT=0`、`GUARD_VIOLATIONS=0`、`GUARD_NEGATIVE=2`、`GUARD_POSITIVE=0`、`GUARD_SCOPE_NONEMPTY=1`、`HOST_LOCK_DIR_DEFAULT=1`",
+      "actual": "3359 heavy() 无 dir 形参、只取 $1 为超时、shift 无参数；`--dir` 字面 0 处、调用点工作目录实参 0 处；静态守卫扫描全部 runner 0 违规，坏形态夹具 2/2 命中、好形态 0；env -u 下默认锁目录解析为 $HOME/.local/state/opencode/locks",
+      "expected": "12 个 token 全为期望值",
+      "negative": "守卫放宽为恒绿 → `GUARD_NEGATIVE` 不再是 2 且 `GUARD_VIOLATIONS` 仍为 0（自证失效）；调用点保留工作目录实参 → `V3359_CALLSITE_DIR_ARG` 非 0；`heavy()` 保留 `dir` 形参 → `V3359_HEAVY_NO_DIR_PARAM` 不再是 1；`shift 2` 残留 → `V3359_HEAVY_SHIFT1` 不再是 1",
+      "negative_result": "产物 SELFTEST_FIXTURE 行记录 bad-repo-path.sh flagged=1 与 bad-dir-param.sh flagged=1（good-lock-var.sh / good-no-dir.sh flagged=0）；把守卫放宽为恒绿会让 NEGATIVE_FLAGGED 不再是 2，自证失败",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3431.sh r2 > docs/evidence/3431/R2-rerun-r1-residue.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3431/R2-rerun-r1-residue.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `R3359_R1_EXIT=0`、`R3359_R1_VITEST_EXIT=0`、`R3359_R1_CART_REMOVE_TOP_RIGHT=1`、`R3359_R1_CART_DAYS_BELOW_COVER=1`、`RESIDUE_PRODUCT_FILES=0`、`RESIDUE_GIT_UNTRACKED=0`、`HOST_LOCK_EVENTS_GROWTH=1`",
+      "actual": "3359 r1 重命令 rc=0（VITEST_EXIT=0），锁落 host 目录（events.jsonl 行数增长），frontend-mobile 与仓库根无 host.*/events.jsonl/host.queue 残留，git status -uall 无该类未跟踪项",
+      "expected": "7 个 token 全为期望值",
+      "negative": "残留锁文件被忽略（`find` 写错根目录）→ `RESIDUE_PRODUCT_FILES` 与 `RESIDUE_GIT_UNTRACKED` 无法同时为 0；锁目录回退到工作目录 → `HOST_LOCK_EVENTS_GROWTH` 不再是 1；3359 vitest 失败 → `R3359_R1_VITEST_EXIT` 非 0",
+      "negative_result": "RESIDUE_PRODUCT_FILES=0 与 RESIDUE_GIT_UNTRACKED=0 同时成立；HOST_LOCK_EVENTS_GROWTH=1 证明锁位未回退到工作目录",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3431.sh r3 > docs/evidence/3431/R3-rerun-r2-weapp.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3431/R3-rerun-r2-weapp.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `R3359_R2_WEAPP_BUILD_EXIT=0`、`R3359_R2_PRODUCT_REMOVE_ANCHOR=1`、`R3359_R2_PRODUCT_DAYS_ANCHOR=1`、`R3359_R2_PRODUCT_REMOVE_GLYPH=1`、`R3359_R2_NATIVE_HTML_TAGS=0`、`R3359_R2_HEAVY_TOKENS_FAIL=0`、`RESIDUE_PRODUCT_FILES=0`、`HOST_LOCK_EVENTS_GROWTH=1`",
+      "actual": "3359 r2 重命令层：build:weapp rc=0，锚点/字形进产物，原生 HTML 交互标签 0，重命令 token 无 FAIL；产品目录零残留、host 锁事件增长",
+      "expected": "8 个 token 全为期望值",
+      "negative": "产物探针不重建 `dist-weapp`（吃旧产物）→ `R3359_R2_PRODUCT_REMOVE_ANCHOR` 无法证明本次构建；构建失败被吞 → `R3359_R2_WEAPP_BUILD_EXIT` 非 0；把 3359 聚合退出码当期望（Rev 1 写法）→ 基线恒红，`RESIDUE_PRODUCT_FILES` 无法单独证明锁位",
+      "negative_result": "R3359_R2_HEAVY_TOKENS_FAIL=0（重命令层任何 FAIL 行会使其非 0）；产物由本次 dist-weapp 重建后探针生成",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3431.sh r4 > docs/evidence/3431/R4-rerun-r4-regression.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3431/R4-rerun-r4-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `R3359_R4_CART_REGRESSION_FILES=7`、`R3359_R4_CART_REGRESSION_EXIT=0`、`R3359_R4_HEAVY_TOKENS_FAIL=0`、`RESIDUE_PRODUCT_FILES=0`、`HOST_LOCK_EVENTS_GROWTH=1`",
+      "actual": "3359 r4：7 个既有 cart 冒烟文件齐全、重命令 rc=0、重命令 token 无 FAIL；产品目录零残留、host 锁事件增长",
+      "expected": "5 个 token 全为期望值",
+      "negative": "只跑 r3（docs）不跑 r4 → `R3359_R4_CART_REGRESSION_*` 缺失（`MISS:`）；cart 冒烟失败 → `R3359_R4_CART_REGRESSION_EXIT` 非 0；用例文件缺失 → `R3359_R4_CART_REGRESSION_FILES` 不再是 7",
+      "negative_result": "R3359_R4_HEAVY_TOKENS_FAIL=0 且 R3359_R4_CART_REGRESSION_FILES=7；3359 的历史相对断言不在本单合同内（DL-9）",
+      "pass": true
+    }
+  ]
+}

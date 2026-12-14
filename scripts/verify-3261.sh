@@ -57,10 +57,9 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log -1 --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin (#3359/#3433 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="192f57204361a32b7c1684f2076fa9cec41b4774"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 # node_test_tokens <prefix> <test-file> <log>
 #   runs `node --test`, then emits the contract token lines the test printed.

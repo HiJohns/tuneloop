@@ -84,6 +84,16 @@ export default function ReturnSettlement() {
     )
   }
 
+  // #3414：结算取数失败（伪 id / 已删除 / 网络异常）不渲染收据——
+  // 空对象会被渲染成「暂无差额 + ¥0.00」，与「结算为 0」无法区分。
+  if (!settlement) {
+    return (
+      <View className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FDFBF7' }}>
+        <Text className="text-zinc-400 font-medium">订单不存在</Text>
+      </View>
+    )
+  }
+
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
       <View className="px-6 pt-10 flex flex-col items-center">

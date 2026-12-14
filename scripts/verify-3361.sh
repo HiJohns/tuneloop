@@ -66,8 +66,11 @@ want() {
 }
 
 # 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$CART_SRC")" || exit 2
-[ -n "$FIX_COMMIT" ] || { echo "ERROR: cannot resolve fix commit for $CART_SRC" >&2; exit 2; }
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="750123f83d87ec7185dc1447d2ca1612a645655e"
+FIX_COMMIT="$FIX_COMMIT_PIN"
+git rev-parse --verify "${FIX_COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: fix commit not resolvable: $FIX_COMMIT" >&2; exit 2; }
 FIX_PARENT="$(git rev-parse "${FIX_COMMIT}^" 2>/dev/null)" \
   || { echo "ERROR: fix commit has no parent: $FIX_COMMIT" >&2; exit 2; }
 

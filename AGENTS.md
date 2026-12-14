@@ -875,6 +875,15 @@ pending_ship → shipping → inspecting → quoted → pending_payment → pend
 
 
 
+## 🔑 凭据管理（credentials.csv，Owner 2026-12-13）
+
+- 项目根目录的 `credentials.csv` 由 Owner 维护（**已 gitignore**，`.gitignore` 第 98 行）。**需要账号时先查它**，不要重复向 Owner 索要，也不要自行猜测 / 枚举账号。
+- 按任务所需**最小权限**选用：能只读就不取写权限账号；同一任务申请更高权限前先说明原因。
+- 凭据**不得**出现在 Issue / 评论 / commit message / 日志 / 证据产物 / shell 回显中：读取后只在进程内使用（`export` 后不 `echo`），回执里只写账号标识与权限位，不写密码或完整 token。
+- `credentials.csv` 缺失、或其中没有满足权限的账号 → **直接回报 Owner**；禁止改用其他账号越权执行，也禁止为此修改 `credentials.csv`。
+
+---
+
 ## 🚫 红线禁令 (Absolute Prohibitions)
 
 **严禁**：AI 不得自行终止任何非自己启动的进程（包括但不限于 `pkill`、`kill`、`fuser -k` 等命令）。
@@ -2085,6 +2094,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
 | 批次验收（每个批次一次） | **全量**（唯一入口 `scripts/gate.sh`，固定包串行 `-p 1`），产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>`（默认委托 `bash scripts/gate.sh`） |
+| 静态守卫 | fail-closed（聚合器/前置阶段失败即非 0） | `make gate-static` / `bash scripts/run-static-guards.sh` |
 | **预生产发布后（每次 `make release` / 部署）** | 发布冒烟：版本/路由/鉴权/页面渲染 | `ssh cadenza "bash -s" < scripts/prerelease-smoke/api-smoke.sh`；`node scripts/prerelease-smoke/smoke.mjs`（详规见 `scripts/prerelease-smoke/README.md`） |
 
 > **#2651 吞吐规则（Owner 2026-11-26）**：逐 Issue 跑全量（且 `pre-ready` P5 还要跑 baseline 第二遍）实测 10–30 分钟/单，是吞吐瓶颈。改为：
@@ -2092,7 +2102,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 > 2. 一批合并到集成分支后跑一次 `bash scripts/batch-gate.sh`，产出 `docs/evidence/batch/<id>/full-gate.txt`；
 > 3. 计划里用 `### Batch Gate Reference`（`source/source_tree/result/timeout/marker: BATCH_GATE_REF_OK`）引用它，`pre-ready` 的 P15 校验该引用、**P5 直接采信不再重跑**；
 > 4. 批次 gate 失败 → 该批次所有 Issue 暂停 ready/合并，失败修复后重跑。
-> 5. **全量命令只有一处定义**：`scripts/gate.sh`（`go build ./...` + `go test ./... -count=1 -timeout 30m -p 1`）。并行度固定包串行（handlers DROP 自己的 run 库、services/database 连同一库名，包级并行会互相 FORCE 断开 / 清表，见 #3315）；禁止在计划或脚本里另写一份 `-p`；`pre-ready` 的 P5 以 `--full-gate-cmd 'bash scripts/gate.sh'` 调用。
+> 5. **全量命令只有一处定义**：`scripts/gate.sh`（`go build ./...` + `go test ./... -count=1 -timeout 30m -p 1`；另含静态守卫前置阶段 `scripts/run-static-guards.sh`，可用 `GATE_STATIC_GUARDS=0` 显式跳过）。并行度固定包串行（handlers DROP 自己的 run 库、services/database 连同一库名，包级并行会互相 FORCE 断开 / 清表，见 #3315）；禁止在计划或脚本里另写一份 `-p`；`pre-ready` 的 P5 以 `--full-gate-cmd 'bash scripts/gate.sh'` 调用。
 
 ### 验证原则
 
@@ -2148,6 +2158,8 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 | 6 | 散文断言是唯一豁免通道，必须显式 `assert_type: prose`（列入人工判定行） | 散文断言无豁免 → `NO_TOKENS:<row>` |
 | 7 | 每行**恰好一个**仓库可见产物；`tmp/` 路径不作证据 | 多产物/`tmp/` → `BAD_ARTIFACT` |
 | 8 | `scripts/tests/verify-runners-allowlist.txt` 冻结存量 runner（`# baseline_count:` 头注），**只减不增** | 追加条目 → `ALLOWLIST_SHRINK_OK=0` |
+
+> `scripts/verify-request.sh` 是 #3357 的 verification-decision 生产 CLI，不在证据 runner 采用约束内（守卫仅在 `scripts/tests/test_verify_runners_use_lib.sh` 按精确路径豁免，不放宽扫描面、不改 allowlist）。
 
 **工具与检查**（全部 repo-local，不依赖 `~/.config/opencode`）：
 

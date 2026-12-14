@@ -372,10 +372,13 @@ func staffScopeDenyRole(role string) bool {
 	}
 }
 
-// resolveInstrumentScope (#1911 / #3241): site-level staff and repair
-// technicians (classified as SiteMember) see instruments of ALL their site
-// memberships; operators without site membership rows and admin roles fall back
-// to the org scope. Called by both the read scope and the by-ID write sentinel.
+// resolveInstrumentScope (#1911 / #3241): scope of the by-ID write sentinel
+// (loadInstrumentForWrite). Site-level staff and repair technicians keep the
+// site-membership set #1911/#3241 defined for writes; operators without site
+// membership rows and admin roles fall back to the org scope.
+//
+// #3234: the READ paths no longer use this function — see
+// applyInstrumentListScope for the single read predicate.
 func resolveInstrumentScope(db *gorm.DB, ctx context.Context) instrumentScope {
 	role := middleware.GetBusinessRole(ctx)
 	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
@@ -397,7 +400,7 @@ func resolveInstrumentScope(db *gorm.DB, ctx context.Context) instrumentScope {
 }
 
 // apply narrows q to the resolved visible set. Deny is deliberately ignored
-// here: the list predicate keeps its historical behaviour (see instrumentScope).
+// here: the caller decides how to fail (write sentinel denies explicitly).
 func (s instrumentScope) apply(q *gorm.DB) *gorm.DB {
 	if len(s.SiteIDs) > 0 {
 		return q.Where("site_id IN ?", s.SiteIDs)
@@ -408,10 +411,22 @@ func (s instrumentScope) apply(q *gorm.DB) *gorm.DB {
 	return q
 }
 
-// applyInstrumentListScope (#1911): read-path wrapper around the single
-// instrument visibility predicate.
+// applyInstrumentListScope (#3234): 乐器可见性 = 当前登录组织上下文——唯一谓词
+// middleware.GetVisibleOrgIDs（经 ApplyOrgScope），与订单（#2621 D8/D9）、库存
+// （GetRentSetting）、网点列表（ListSites）与丢失台账（#2515）同口径。
+//
+// #1911 → #3234：撤销「按 site_members 全部站点聚合」的旧特例。多网点员工只看到
+// **当前登录网点**（JWT oid = 登录时选定的网点）；商户直属身份（oid == tid）由
+// GetVisibleOrgIDs 提供商户子树。成员行不再参与乐器**读取**可见性判定（按 ID 的
+// 写入哨兵属 #3241，见 resolveInstrumentScope）。
+//
+// db 形参保留以稳定 6 处调用点（Go 允许未使用形参）；口径只在这里，调用方不得
+// 各自再写一份过滤（筛选选项/批量删除/排序/导出/丢失台账都复用它）。
 func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
-	return resolveInstrumentScope(db, ctx).apply(query)
+	if scopedDB, err := middleware.ApplyOrgScope(query, ctx); err == nil {
+		return scopedDB
+	}
+	return query
 }
 
 func GetInstruments(c *gin.Context) {
@@ -722,10 +737,17 @@ func GetInstrumentFilterOptions(c *gin.Context) {
 		SiteName string `json:"site_name"`
 	}
 	var sites []siteOption
-	db.Raw(`SELECT DISTINCT i.site_id, s.name AS site_name
-		FROM instruments i
-		JOIN sites s ON s.id = i.site_id
-		WHERE i.tenant_id = ? AND i.site_id IS NOT NULL`, tenantID).Scan(&sites)
+	// #3234 D3：下拉候选 = 列表作用域（同一谓词）——只列出可见组织下的网点，
+	// 否则多网点员工会看到「可点但必空」的网点。用 s.org_id 显式限定列名，避免与
+	// instruments.org_id 二义。
+	siteQuery := db.Table("instruments AS i").
+		Select("DISTINCT i.site_id, s.name AS site_name").
+		Joins("JOIN sites s ON s.id = i.site_id").
+		Where("i.tenant_id = ? AND i.site_id IS NOT NULL", tenantID)
+	if orgIDs, err := middleware.GetVisibleOrgIDs(ctx); err == nil && orgIDs != nil {
+		siteQuery = siteQuery.Where("s.org_id IN ?", orgIDs)
+	}
+	siteQuery.Scan(&sites)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,

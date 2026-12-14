@@ -5,10 +5,11 @@ package handlers
 // 缺陷：`GET /instrument-loss` 只按 tenant_id 过滤，网点级账号（site_admin /
 // site_member 都持 instrument:read）能看到本商户全部网点的丢失/赔偿台账。
 //
-// 口径（D1）：台账可见性 = 乐器可见性（#1911 `applyInstrumentListScope`），按
+// 口径（D1）：台账可见性 = 乐器可见性（`applyInstrumentListScope`），按
 // `instruments.site_id`（归属站点）过滤；**不使用** `current_site_id`（调拨改写会漂移）。
+// #3234 D2 起乐器可见性 = 当前登录组织上下文（撤销 #1911 多站点聚合），台账随同收敛。
 //
-// Evidence rows: R1（网点隔离 + 红证据）、R2（商户/平台不回归）、R3（多站点员工）、
+// Evidence rows: R1（网点隔离 + 红证据）、R2（商户/平台不回归）、R3（多网点员工 = 当前网点）、
 // R4（跨站指名 + 漂移口径排除）。
 // Token lines use fmt.Printf so scripts/verify-2515.sh can grep them from `go test -v`.
 
@@ -210,7 +211,8 @@ func TestInstrumentLoss2515_MerchantAndPlatform(t *testing.T) {
 	require.Equal(t, 2, len(platform.ids))
 }
 
-// R3：同一用户两条 site_members → 两个站点记录都可见（#1911 多站点语义）。
+// R3：同一用户两条 site_members → 仍只看到**当前登录网点**的记录（#3234 D2：
+// 撤销 #1911 的「全部成员站点聚合」，台账可见性随乐器口径收敛）。
 func TestInstrumentLoss2515_MultiSiteStaff(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)
@@ -223,8 +225,11 @@ func TestInstrumentLoss2515_MultiSiteStaff(t *testing.T) {
 
 	actor := testutil.TestActor{TenantID: f.tid, OrgID: f.aOrg, UserID: f.userA, Role: "STAFF"}
 	got := serveLoss2515(t, lossRouter2515(actor), "")
-	fmt.Printf("R3 MULTISITE_SEES=%d MULTISITE_IDS=%s\n", len(got.ids), joinIDs2515(got.ids))
-	require.Equal(t, 2, len(got.ids))
+	siteB := contains2515(got.ids, f.recB)
+	fmt.Printf("R3 MULTISITE_SEES=%d MULTISITE_IDS=%s MULTISITE_SITE_B=%d\n",
+		len(got.ids), joinIDs2515(got.ids), flag2515(siteB))
+	require.Equal(t, []string{f.recA}, got.ids, "multi-site staff sees the currently logged-in site only")
+	require.Zero(t, flag2515(siteB), "site B loss record must stay invisible regardless of membership rows")
 }
 
 // R4：网点 A 指名 B 站乐器 → 0 条；且新过滤不引用 current_site_id（漂移口径排除）。

@@ -102,8 +102,11 @@ heavy() { # heavy <timeout> <dir> <cmd...>  (--dir 仅用于日志；锁目录�
 }
 
 # 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$MOBILE/src/platform/envStorage.js" 2>/dev/null)"
-[ -n "$FIX_COMMIT" ] || FIX_COMMIT="$(git rev-parse HEAD)"
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="29c6db0842918ee0f076610724956c31ea1d4b3d"
+FIX_COMMIT="$FIX_COMMIT_PIN"
+git rev-parse --verify "${FIX_COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: fix commit not resolvable: $FIX_COMMIT" >&2; exit 2; }
 say "fix_commit=$FIX_COMMIT"
 say "node=$("$NODE_BIN" -v)"
 

@@ -52,6 +52,23 @@ export const ScrollView = forwardRef((props, ref) => {
   if (scrollY) domProps['data-scroll-y'] = '1'
   if (scrollX) domProps['data-scroll-x'] = '1'
 
+  // #3381:HORIZONTAL_OVERFLOW_CONTRACT:BEGIN
+  // scrollX 在 H5 的 div 上不是已知属性：容器必须自带横向 overflow 契约，否则
+  // flex + whitespace-nowrap 的内容溢出 overflow:visible 的容器，既撑宽整页
+  // （documentElement.scrollWidth > 视口）又无法横滑（MyLeases 子筛选条）。
+  // 只对 scrollX 生效；scrollY 分支保持中性（纵向 overflow 归 #3370 逐页收口）。
+  // 契约在前、调用方 style 在后：页面显式值仍是最终值（不破坏既有覆盖语义）。
+  if (scrollX) {
+    domProps.style = {
+      overflowX: 'auto',
+      overflowY: 'hidden',
+      WebkitOverflowScrolling: 'touch',
+      maxWidth: '100%',
+      ...(domProps.style || {}),
+    }
+  }
+  // #3381:HORIZONTAL_OVERFLOW_CONTRACT:END
+
   if (typeof onScroll === 'function' || typeof onScrollToLower === 'function') {
     domProps.onScroll = (event) => {
       if (typeof onScroll === 'function') onScroll(event)

@@ -1329,7 +1329,7 @@ sequenceDiagram
         PC->>PC: 提示「该微信已绑定其他账户，请在小程序端确认合并」
         PC-->>Admin: 等待员工确认
     else status=merged
-        PC->>PC: 提示「该微信已合并到员工个人账户，请员工重新登录并切换身份」
+        PC->>PC: 提示「该微信已合并到员工个人账户，请员工重新登录并切换登录点」
         PC-->>Admin: 合并完成
     end
 ```
@@ -1363,7 +1363,7 @@ sequenceDiagram
 4. **轮询频率**：PC 端每 2 秒轮询一次，5 分钟超时自动关闭弹窗
 5. **绑定语义（#2016/#2025 一人一记录）**：绑定关系唯一权威源 = `wx_user_bindings`（openid ↔ user_id）；`users.wx_openid`（旧缓存列）已废弃。同一微信号在兼容期内可存在多条历史绑定（存量多户），新流程按一人一记录收敛（不再为同一人新建第二户）。PC 扫码确认（#2410）只走 IAM `/api/v1/auth/wx-bind`，`exchange_token` 为唯一权威；`IAMClient.UpdateUser` / `UpdateUserWithToken` 对非空 `wx_openid` 在发请求前直接拒绝，空值解绑仍走 IAM 删除绑定行，禁止绕过 `needs_merge`
 6. **解绑（#2020，D4 衔接）**：`POST /api/users/me/wechat-unbind` 必须**删除该用户对应的 `wx_user_bindings` 行**（beaconiam `UpdateUser` 空 `wx_openid` 分支由 no-op 改为 DELETE）；解绑后 `wx-accounts` 不再返回该账户
-7. **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 的 `merge_ticket` 是唯一授权（一次性、5 分钟）。合并方向固定为 **X（绑定二维码目标/管理员预建）→ obsolete，Y（openid 已绑定的员工个人账户）保留**。**不迁移 X 的密码**（防止管理员初始密码静默覆盖员工个人密码）；组织关系/职能角色由 IAM 迁移，本地 `site_members` / `merchant_members` / `technician_profiles` 由 tuneloop 同步（`user.account_merged` 回调兜底）；合并后小程序清理会话，重新登录即可在个人中心看到「切换身份」。
+7. **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 的 `merge_ticket` 是唯一授权（一次性、5 分钟）。合并方向固定为 **X（绑定二维码目标/管理员预建）→ obsolete，Y（openid 已绑定的员工个人账户）保留**。**不迁移 X 的密码**（防止管理员初始密码静默覆盖员工个人密码）；组织关系/职能角色由 IAM 迁移，本地 `site_members` / `merchant_members` / `technician_profiles` 由 tuneloop 同步（`user.account_merged` 回调兜底）；合并后小程序清理会话，重新登录即可在个人中心看到「切换登录点」。
 8. **合并后设置登录凭据（#2446）**：P1 合并响应返回 `needs_credentials` / `suggested_username`。若为 true，Bind 成功页显示「设置登录账号」；员工个人中心在 `/users/me.needs_credentials=true` 时显示同一入口。表单用户名 4–32 位字母/数字/下划线、**不得等于手机号**（否则 `needs_credentials` 仍为 true）；密码 ≥8 位且含大小写/数字。`PUT /users/me` 成功返回 `relogin=true`，清会话重新登录；之后用新用户名/密码登录 PC 后台。
 
 ## 4.2 人员管理
@@ -1856,10 +1856,13 @@ checkRule() - 权限位过滤
 
 1. 网点管理员打开 `/staff`：只见「网点成员管理」「添加成员」，无「创建员工/批量导入/邀请」。
 2. 填写手机号/邮箱后由服务端 lookup：
-   - 未注册 → 新建模式：填写姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件），`POST /api/sites/:id/members/apply`；
+   - 未注册 → 新建模式：填写姓名/登录名/**邮箱（选填）**/手机号/职位/简介/角色/备注 + 密码模式（`none` 不生成/不设置密码（默认）/ `auto` 自动生成 / `manual` 手动填写），`POST /api/sites/:id/members/apply`；
    - 已注册非本商户 → 邀请模式（一人可同时属于多个商户）；
    - 已注册同商户 → 邀请模式，免商户审批，直接 `pending`。
-3. 默认需商户审批；若商户管理员已授予网点管理员 `member:add`，新建/商户外邀请也免审批。商户管理员审批通过后：新建模式调 IAM 建号（邀请邮件或密码模式）；邀请模式转 `pending`；拒绝 → `abandoned`。
-4. 新建模式用户登录/设密码即完成，无需接受；邀请模式用户在有效期内接受 → 绑定组织/网点 → `completed`。
+3. 默认需商户审批；若商户管理员已授予网点管理员 `member:add`，新建/商户外邀请也免审批。商户管理员审批通过后：新建模式按 `password_mode`/邮箱分支处理——`none`+有邮箱调 IAM 建 pending 用户并发邀请邮件（`/confirm` → `/setup-password`）；`none`+无邮箱不发送邮件、状态 `pending_activation`（待扫码绑定），管理端可生成绑定二维码，用户扫码：
+   - 已有个人账户 → 走既有合并流程（展示「邀请加入 XX（商户名）· YY（网点名）」，X 废止、Y 保留并承接组织关系、X 指定姓名保留为组织昵称；不给 X 设密码）；
+   - 无任何绑定账户 → 进入邀请专用简化注册页（仅姓名/手机号/协议，**不收会员费、不显示身份证/第二证件/实名**）创建基础顾客 Y 并绑定 openid → 回 Bind 页确认合并；
+   `auto`/`manual` 直接建号激活；邀请模式转 `pending`；拒绝 → `abandoned`。
+4. 新建模式完成：`none`+邮箱以用户设密码成功为准；`none`+无邮箱以扫码合并确认成功（X→Y）为准（取消/失败/注册中途退出保持待扫码）；`auto`/`manual` 建号完成即完成，无需接受；邀请模式用户在有效期内接受 → 绑定组织/网点 → `completed`。网点管理员侧可查看自己提交的申请状态（已创建/已批准/尚未登录）并生成绑定二维码；合并后工作场合按组织昵称展示管理员指定姓名。员工自助开顾客账户（AccountSelect「注册为顾客」/结算拦截「尚未注册会员」→ 标准 `profile-complete`）仍收会员费。
 5. 网点流转默认 `transfer`；商户管理员可选 `multi_site` 保留原网点；多网点切换后 `/users/me.site_id` 跟随 JWT `oid`（#2449）。
 6. 无邮箱账号重置：行内/批量统一弹框提示由商户管理员处理，不发重置请求；有邮箱仍走邮件重置。

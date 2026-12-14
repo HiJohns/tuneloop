@@ -4,7 +4,9 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Picker } from '@tarojs/components'
 import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
 import dayjs from 'dayjs'
-import { dialog, env, session, storage, eventBus } from '../platform'
+import { dialog, env, session, storage, eventBus, toWeappRoute } from '../platform'
+import { getAppConfig } from '../platform/init'
+import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
@@ -384,9 +386,13 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
         const orderId = resp.data?.order_id
         if (orderId) {
-          // #2352 Rev.2 D1: 提交后必进「微信信用评测」页（评测标的=乐器原价）；
-          // 评测页通过后回支付页自选档位。
-          Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orderId}` })
+          // #3172 D1: 下单后路由唯一判定（H5 路径 → toWeappRoute 单一映射）。
+          const route = resolvePostOrderRoute({
+            orderId,
+            requiresAssessment: resp.data?.requires_assessment,
+          })
+          const target = toWeappRoute(route.path)
+          Taro.redirectTo({ url: target ? target.url : route.path })
         } else {
           Taro.redirectTo({ url: '/pages-weapp/success/index' })
         }
@@ -558,7 +564,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             </View>
           </View>
           <Text style={{ fontSize: 11, color: '#a1a1aa', marginTop: 6 }}>
-            {t("差额押金需 2 位担保人 + 微信信用评测")}
+            {t(resolveAssessmentEnabled(getAppConfig()) ? '需 2 位担保人 + 微信信用评测' : '需 2 位担保人')}
           </Text>
 
           {depositWaived && (
@@ -1069,8 +1075,13 @@ function BatchCheckout({ nav }) {
           // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
           storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
-          // #2352 Rev.2 D1: 批量下单后同样先进信用评测页（按首单订单号）。
-          Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orders[0].order_id}` })
+          // #3172 D1: 批量下单后按首单 requires_assessment 走同一下单后路由判定。
+          const route = resolvePostOrderRoute({
+            orderId: orders[0].order_id,
+            requiresAssessment: orders[0].requires_assessment,
+          })
+          const target = toWeappRoute(route.path)
+          Taro.redirectTo({ url: target ? target.url : route.path })
         } else {
           dialog.alert(t("下单成功，但未生成订单"))
         }

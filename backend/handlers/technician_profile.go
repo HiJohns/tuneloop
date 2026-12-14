@@ -265,11 +265,19 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	merchant, hasMerchant := resolveOperatorMerchant2247(idb, opOrg, tid)
 	profileTenant := tid
 	if hasMerchant {
+		profileTenant = merchant.OrgID
+	}
+	// #3233 W4：跨商户身份禁止（唯一谓词）。必须早于「user is not in this merchant」：
+	// 后者只看 users 单行缓存，缓存仍指向他商户时会把跨商户授予错报成 400 而不是
+	// 409；命中即 409 + 40904，且不写 IAM 能力、不落 technician_profiles。
+	if rejectCrossMerchantIdentity(c, db, profileTenant, body.UserID) {
+		return
+	}
+	if hasMerchant {
 		if u.TenantID != merchant.OrgID && u.OrgID != merchant.OrgID {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "user is not in this merchant"})
 			return
 		}
-		profileTenant = merchant.OrgID
 	}
 	var cnt int64
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ? AND tenant_id = ?", body.UserID, profileTenant).Count(&cnt)

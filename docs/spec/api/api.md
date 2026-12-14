@@ -385,12 +385,22 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 - `openid` 始终返回真实 openid（`accounts=[]` 时也可用于首次绑定）；`exchange_token` 为单次使用，供 `wx-login-select` / `wx-bind` 消费
 - 0 账户 → 前端进入注册；1 账户 → 可直接登录；≥2 → 进入 `/account-select`
 - **顾客上下文派生（B1）**：非组织上下文——当用户持有 `customer` 职能角色（附着于其根组织 `member` 关系）时输出 `{type:"customer", label:"顾客"}`；签发时 tid 保持空
-- **身份上下文可辨识（#2455）**：tuneloop 在透传 IAM 的 `contexts[]` 基础上补齐展示字段（IAM 只给 `org_id`/`org_name`）
+- **登录点上下文可辨识（#2455 / #3243）**：tuneloop 在透传 IAM 的 `contexts[]` 基础上补齐展示字段（IAM 只给 `org_id`/`org_name`/`role`/`functional_roles`/`label`）
   - `merchant_name`：该网点所属商户名（`merchants.name`，按 `sites.tenant_id` 解析）
   - `site_name`：该网点本地名（`sites.name`，仍是 IAM 组织名的镜像，#2457）
   - `org_name`：IAM 组织名（原样保留）
-  - `label`：**唯一展示口径** = `商户名 · 网点名`（商户名缺失用 `org_name`，两者都缺失回退 `org_id`）——跨商户同名网点据此区分
-  - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`，前端不得自行拼接 `sites.name`
+  - **label 规则（D2，唯一展示口径）**：基名 = IAM 覆盖 label（`label` 非空且 ≠ `org_name`，如 primary 组织的「平台总部」）→ `org_name` → `site_name` → `merchant_name` → `#<org_id 前 8 位>`；顾客固定「顾客」
+    - 冲突消解：同一响应内两条以上基名相同（如跨商户同名网点）→ **整体**升级为 `商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>` → `基名 · #<user_id 前 4 位>`（跨账户同一 `org_id`，靠 `user_id` 前缀区分）；仍重名时按 `(user_id, account)` 升序、从第 2 条起追加 ` · #<序数>`（序数从 2 起）。不变量：**同一响应内非顾客 label 严格互不相同**（第 5 级兜底保证），消歧与输入顺序无关且幂等
+    - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`/`rank`/`role_badges`：`is_customer=true` → 「顾客」；否则基名按 `site_name` → `merchant_name` → `name` → `nickname` → 「员工登录点」回退，**永不**是「顾客」
+    - 前端不得自行拼接 `sites.name` / `商户名 · 网点名`
+  - **rank（D3 机器可读排序键）**：组织登录点 `0` / 顾客 `1`；规范序 = `rank` 升序 → `label` 码点序升序 → `user_id` 升序（三级全序，幂等且与输入顺序无关）
+    - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，两端（移动端现状 / PC via beaconiam#534）与本契约同源
+    - `accounts[]` 元素顺序沿用 IAM 返回序
+    - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1）：仅 `rank == null`（`null`/`undefined`）或非法值走回退，**禁止** `Number(null) → 0` 把顾客判成组织档
+  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+    - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工；`site_admin` 隐含 `site_member`（不并列「员工」）；未知 code 丢弃；组织登录点无已知 code → 「员工」；顾客 → 「顾客」
+    - 前端只渲染 `role_badges.join(' · ')`；缺失时回退 `identityRoleText`（#2849 口径）
+  - **合并规则（D1 登录点模型）**：同一账户内 `org_id` 相同的多条关系合并为**一条**登录点（角色集合取并集，徽标含全部角色），禁止按角色拆出多个选项；选择判定仍按 `context`（`org_id` / `customer`），签发路径不变
 - **PC 扫码绑定（#2409/#2410）**：Bind 页从本接口读取 `openid` 与 `exchange_token`；`POST /api/wechat-bind/confirm` 以 `exchange_token` 为**唯一绑定权威**（`wx_openid` 仅兼容展示，不转发给 IAM）。
 - **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 同时返回一次性 `merge_ticket`；Bind 页可凭该 ticket 直接完成 X（管理员预建账户）→ Y（微信已绑个人账户）合并，无需 X 的用户名/密码。
 
@@ -620,33 +630,47 @@ Body：`{ "role": "site_admin" | "site_member" }`
 | 端点 | 组 | 说明 |
 |------|----|------|
 | `POST /api/users/me/wx-bind` | `userOptionalAuth` | 绑定微信 `{code}`；**#2228**：该微信已绑定其他存活账户时**不静默多绑定**——返回 `20000 + data:{needs_merge:true, existing_user_id, target_user_id, openid}`（前端提示「将合并」） |
-| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换身份」 |
+| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换登录点」 |
 
 > 注册链路（`/auth/register` 内嵌 wx-bind）遇 `needs_merge` → 回滚并报错（不得静默成功）。
 
 #### 邀请与成员申请（#2114，各级管各级）
 
-> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批，create 审批后建 IAM 用户（邀请邮件/密码），invite 接受后仅绑定。
+> **v2 口径（#3122；#3493/#3496/#3499 2026-12-14 修订）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批；**邮箱选填**；create 审批后按 `password_mode=none|auto|manual` 建 IAM 用户（`none`+邮箱发邀请邮件；`none`+无邮箱不发邮件、管理端生成绑定二维码、用户扫码走既有合并流程 X→Y（无绑定账户时先走**邀请专用简化注册**，免会员费/无证件实名，创建基础顾客 Y 后回 Bind 页确认合并），X 废止且姓名保留为组织昵称；`auto/manual` 直接激活）；invite 接受后仅绑定。**会员费边界**：邀请入职简化注册不收会员费；标准顾客注册 / 员工自助开顾客账户（`/auth/registration-sessions` 两阶段）保留会员费。
 
 > **前置**：beaconiam#491（各级解绑 / customer 挂载 / bind 改角色 / 删用户收紧 / 登录上下文统一）。
 
 | 端点 | 组 | 说明 |
 |------|----|------|
 | `POST /api/sites/:id/members/lookup` | `site_admin`（或 `member:add`） | v2：按 `{identifier}` 返回 `{result: not_found|existing_outside_merchant|existing_same_merchant, user, requires_approval, can_add}`；多命中/手机号与邮箱命中不同用户 → `40900`；用于驱动 create/invite 表单 |
-| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, mode, name, username, email, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后 IAM 建号/邀请邮件），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
-| `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
+| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, name, username, email?, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后建号：`password_mode=none|auto|manual`，邮箱选填；`none`+有邮箱发邀请邮件、`none`+无邮箱待扫码合并、`auto/manual` 直接激活），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；`name` 必须持久化并在列表「对象」列展示（同时作为组织昵称初值，#3300）；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
+| `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 **姓名+手机/邮箱** / 邮件 / 职位 / 时间 / 状态 / `password_mode` / `activation_channel`）；`pending_activation` 需能区分子态（邀请邮件已发 / 待扫码绑定） |
+| `GET /api/sites/:id/member-invites` | `site_admin`（本网点）或 `member:invite` | 网点管理员查看本网点/本人提交的申请记录（只读状态 + 激活子态）；与 `/admin/invites` 使用同一状态字段；用于「已创建、已批准但尚未登录」可见与生成绑定二维码入口 |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
-| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 模式调 IAM 建号（有邮箱默认 IAM 邀请邮件 `skip_activation=false`，无密码；否则密码模式），状态 `pending_activation`/`accepted`；invite 模式转 `pending` 并发邀请 |
-| `POST /api/admin/invites/:id/resend` | `member:invite` | 重发 IAM 邀请邮件/激活提醒（`pending_activation`）；失败显式，不改状态 |
+| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 按 `password_mode` + 邮箱分派——`none`+有邮箱：IAM `CreateUser(skip_activation=false, 无密码, 有邮箱)` 发邀请邮件 → `pending_activation`（邮件）；`none`+无邮箱：IAM 建 pending 用户 X 且**不发送邮件** → `pending_activation`（待扫码绑定，`email` 可为空）；`auto/manual`：初始密码直接激活 → `accepted`；建号同时写 X 的组织昵称初值=create.name（#3300）；invite 模式转 `pending` 并发邀请 |
+| `POST /api/admin/invites/:id/bind-qr` | `member:invite` 或提交该申请的 `site_admin`（限本网点） | **#3493/#3496/#3499**：为 `pending_activation`（待扫码绑定）的预建账号 X 生成管理员代绑二维码（非当前登录用户）；校验 invite 状态/权限/范围；返回 `data:{token, wxacode_base64, expires_at}`；**TTL 需覆盖扫码+简化注册耗时（≥30 分钟或可刷新，单次消费于合并确认）**、可重新生成；不得对已完成/非待激活状态生成 |
+| `GET /api/wechat-bind/invite-context?token=` | 公开（token 本身为凭证） | **#3499**：按绑定 token 返回邀请上下文 `{merchant_name, site_name, role_label, invitee_name}`（商户级邀请 `site_name` 为空）；供 Bind 页与简化注册页展示「邀请加入 XX（商户名）· YY（网点名）」；token 无效/过期 → `400/40002` 或 `404` 显式文案；不得返回其他敏感信息 |
+| `POST /api/auth/invite-register` | 公开（`bind_token` 授权） | **#3499 新增（或等价邀请注册端点）**：`{bind_token, name, phone, nickname?, email?, agreed_terms:true, exchange_token?, wx_code?}` → 校验 token 对应 `pending_activation` 邀请与协议同意；创建 **active 基础顾客账户 Y**（`customer` 零权限角色）、绑定当前微信 openid、本地 `users` 同步；**不收会员费、不要求身份证/第二证件/实名**；必须处理预建 X 占用手机号/登录名的唯一键冲突（原子释放/迁移或等价方案，不得简单 409）；手机号属于其他非本邀请既有账户 → 409 中文提示用该账号登录/用户名密码登录后扫码；成功 `20000`（前端回 Bind 页带原 token 继续合并）；不得替代/修改标准两阶段 `POST /auth/registration-sessions` 的会员费规则 |
+| `POST /api/admin/invites/:id/resend` | `member:invite` | 仅 `pending_activation` 且 `activation_channel=email`（邮箱非空）可重发 IAM 邀请邮件/设密链接；无邮箱/待扫码绑定不可调用（显式 `40002` 文案「该成员未填写邮箱，请生成绑定二维码」）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属成员；请求体 `{identifier, kind}`，`kind` 白名单恰 `merchant_staff`（直属员工）/ `repair_technician`（维修师傅，商户级 `site_id IS NULL`）；未知 kind 落 `default` 降级 `merchant_member`（PC 前端白名单 `frontend-pc/src/utils/inviteKind.js` 收口，禁止透传任意 kind）。**PC 入口三处**（#3276）：直属成员管理「邀请直属成员」弹窗、人员管理「创建员工」撞库确认框、商户详情「添加管理员」跨租户分支——三处均需选「邀请身份」，提交的 kind 与所选逐字一致；网点管理员/网点员工**不在**该端点（走 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流），`site_id` 无该端点语义 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
-- **状态机（v2）**：create `pending_approval →(同意) pending_activation →(用户设密码/激活) accepted` 或密码模式直接 `accepted`；invite `pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
-- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员
+- **无邮箱扫码流程复用既有端点（#3496/#3499）**：`POST /api/admin/invites/:id/bind-qr` 为 X 生成绑定码（TTL 覆盖注册）→ Bind 页 `wx.login` + `GET /auth/wx-accounts`：
+  - **已有存活个人账户 Y** → 既有 `POST /api/wechat-bind/confirm` 返回 `40900 + data.needs_merge`（target=X, existing=Y；附带 `merchant_name`/`site_name`/`role_label` 或由 invite-context 提供）→ Bind 页展示「邀请加入 XX · YY」二次确认 → `POST /api/wechat-bind/merge` → IAM `wx-merge-confirm`（`allowPendingFrom=true`，`migratePassword=false`）→ X `obsolete`、Y 保留并承接组织关系；本地迁移 staff 行 + 组织昵称转 Y（#3300）→ 邀请 `accepted`；
+  - **无任何绑定账户** → Bind 页**不调用 confirm**，带 token 进邀请专用简化注册页 → `POST /api/auth/invite-register` 创建基础顾客 Y（**免会员费/无证件实名**）+ 绑定 openid → 回 Bind 页重新 `wx-accounts`（已有 Y）→ 走上一条合并确认；
+  - **后端兜底**：`POST /api/wechat-bind/confirm` 对「`pending_activation`+`qr_bind` 的预建邀请 X + openid 无任何存活账户」必须返回 `20000 + data:{needs_registration:true}`（不得调用 IAM 绑定 X / 不得显示绑定成功）；必须在校验阶段识别，不得先绑定 X 再回滚。PC 轮询沿用既有状态（`pending`/`needs_merge`/`merged`/`expired` 等）；成功后变 `merged`。**不新增 set-password 端点，不要求给 X 设密码**。
+- **状态机（v2）**：create——`none`+有邮箱：`pending_approval →(同意) pending_activation(邮件已发) →(用户点链接并在 /setup-password 设密成功) accepted`；`none`+无邮箱：`pending_approval →(同意) pending_activation(待扫码绑定) →(管理员生成二维码→用户扫码：已有账户直接 needs_merge，或先 invite-register 建 Y 再回 Bind)→ needs_merge 确认并合并 X→Y → accepted`；`auto/manual`：`pending_approval →(同意) accepted`；invite：`pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
+- **`completed` 判据（#3496/#3499）**：`none`+有邮箱以密码设置成功为准（不得仅凭 IAM `/confirm` 的 `user.activated` 早触发事件判完成）；`none`+无邮箱以合并确认成功（X→Y）为准，不要求 X 设密或激活；取消合并/关闭页面/注册中途退出保持 `pending_activation`（待扫码绑定）。
+- **状态子态（`pending_activation`）**：`email` 已发邀请邮件（可重发邮件）；`qr_bind` 待扫码绑定（可生成绑定二维码；含扫码后未注册/已注册待确认合并）；由 `staff_invites.activation_channel` + `activated_at` 派生。
+- **组织昵称（#3297/#3299/#3300）**：管理员指定的 `name` 作为 X 的组织昵称初值（建号时写入 `tenant_user_profiles.nickname`）；X→Y 合并时按 #3300 转移到 Y 在本商户的组织昵称，**不覆盖** Y 的 `users.name`/`users.nickname`/IAM 账户名；工作场合展示按 #3299 解析器。
+- **会员费边界（#3499）**：邀请专用简化注册 `POST /api/auth/invite-register` **不收会员费**、不要求证件/实名；标准顾客注册（`POST /auth/register`、weapp 两阶段 `POST /auth/registration-sessions` + 会员费支付回调）与员工自助开顾客账户（AccountSelect「注册为顾客」/ 结算拦截「尚未注册会员」→ 标准 profile-complete）**保留会员费**；`POST /api/user/register-as-customer` 现状保留（前端暂无调用，见 #3499 偏差记录）。
+- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员；绑定二维码生成允许 `member:invite` 或提交该申请的网点管理员（限本网点范围）
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
-- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（邀请邮件/密码），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
-- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`，`status` 增 `pending_activation/abandoned`）
+- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（`password_mode=none|auto|manual`；邮箱选填），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
+- **姓名不丢失**：create 申请必须持久化 `name`（`staff_invites.invitee_name` 与 `request_payload.name`）；旧 `{identifier, role, note}` 导致未注册申请对象列显示 `-` 的问题在 v2 修复；缺 `name` 返回 `40002`
+- **扫码微信无任何存活个人账户（无 Y）**：已定方案为 `needs_registration` → 邀请专用简化注册（免会员费/no 证件实名）创建 Y → 回 Bind 页合并；不得静默把 X 当最终账号（见 MI-01 §5.1/§6）。
+- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`；**#3493/#3496 增/明确** `activation_channel`，`password_mode` 取 `none|auto|manual`，`status` 增 `pending_activation/abandoned`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
@@ -779,6 +803,13 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 > **为什么不是「按 `tenant_id` 查」**：`merchants.tenant_id` 是**平台级 IAM 租户**，可被多个商户共享；本地业务租户维度是 `merchants.org_id`（商户组织锚），`sites.tenant_id` = 商户 org、`sites.org_id` = 网点组织。组织级登录的 JWT `tid` 是所选组织自身（网点组织），按 `tenant_id` 恒查不到，且共享租户下会取到**他人商户名**（#2734）。解析器唯一实现：`backend/handlers/merchant_name_resolve.go`。
 
 移动端「我的」身份徽标据此渲染 `商户名 · 网点名 · 职位`（`docs/spec/ui/ui.md` §2.5a，#2502）；前端不得自行查询 `sites`/`merchants` 拼装组织名。
+
+**GET 实名认证派生字段（#3486）**：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314） |
+| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
 
 **PUT**：当前用户修改本人资料。新增/明确的字段：
 
@@ -1771,7 +1802,7 @@ POST /api/confirmation-sessions/:id/reject
 > - 重名判定**唯一权威 = IAM `CreateOrganization`**（组织名唯一性）。**创建入口（`POST /api/merchant/sites`）不做本地预检**：请求先发 IAM，IAM 拒绝 → `409/40900`（`同商户已存在同名网点`，中文），**不创建本地半态行**（无 IAM 放行则本地不写）。**编辑改名入口（`PUT /api/merchant/sites/:id`）仍沿用「本地预检 + IAM」双保险**（`D2` 只豁免创建入口，不得读成整体网点重名口径）。
 > - `name` 按 `TrimSpace` 归一后再作为 IAM body 与本地写入的单一真值（`" 卡丹萨乐器 "` 与 `卡丹萨乐器` 视为同名，不能靠加空格绕过 IAM 侧组织名唯一性）；空白名 → `400/40002`。
 > - 存储层兜底：**IAM 判重名通过之后**仍可能并发插入同名（或导入脚本绕行），由 `uq_sites_tenant_name` 拒绝，数据库 `23505` 映射为 `409/40900`（不返回 500）。
-> - **不同商户允许同名**（`tenant_id` 不同）；UI 靠「商户名 · 网点名」区分（见 wx-accounts `contexts[].label`）。
+> - **不同商户允许同名**（`tenant_id` 不同）；同名冲突时由 wx-accounts `contexts[].label` 做冲突消解并升级为「商户名 · 基名」/「商户名 · 网点名」，非重名时 label 直接等于 IAM 组织名（#3243 D2）。
 > - 存量同商户重名：迁移 `20261123002` fail-fast 并列出 tenant/name/ids；只读清单 `bash scripts/site-name-duplicates.sh --report`（无写路径，改名由 Owner 授权后交运维执行）。
 >
 > **注**: `transit_site_id` 为受控商户（`merchant_type=controlled`）创建网点时的必填项。可选的中转网点通过 `GET /api/public/sites?type=transit` 获取（返回含 `address`）。
@@ -3477,9 +3508,13 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
 | `category_id` 不是合法 UUID | 400 | `40002` | 消息固定「分类筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
 | `site_id` 不是合法 UUID | 400 | `40002` | 消息固定「网点筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| 列表计数失败（`Count` 查询错误：DB 不可用 / 超时 / 连接中断） | 500 | `50000` | 消息固定「统计乐器数量失败」；**fail-closed**（#3396），禁止退化为 `200 + 空列表 + total=0` |
+| 列表查询失败（`Find` 查询错误：列缺失 / 连接中断 / 超时） | 500 | `50000` | 消息固定「查询乐器列表失败」；**fail-closed**（#3396），禁止退化为 `200 + 空列表 + total=0` |
 | 除上述四个 UUID 参数外的其它参数 | — | — | 不校验：`status` / `sort` / `page` / `pageSize` 保持既有行为 |
 
 > **UUID 规范化（#3222）**：四个 UUID 参数（`level_id` / `level` / `category_id` / `site_id`）一律经 `uuid.Parse` 解析后，用**规范串**（`parsed.String()`）进入 SQL。`{uuid}` 与 `urn:uuid:uuid` 能通过 `uuid.Parse`，但直接入 SQL 会让 PG `uuid` 列报 22P02，并与非法串一样退化为空列表。
+>
+> **DB 错误语义（#3396）**：`Count` / `Find` 的 error **不得丢弃**。任一失败即 `500` + `code=50000` + 固定文案（诊断信息只进服务端日志，含 `tenant_id` 与查询参数）。修前形态（丢弃 error 后继续返回 `200` + 空列表 + `total=0`）会把「数据源故障」伪装成「没有数据」，与 #3222 收口的「参数写错伪装成空列表」同型，禁止回归。
 
 **响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
 
@@ -4213,6 +4248,43 @@ POST /api/warehouse/orders/:id/assess-damage
 ```
 
 **说明**: 提交后订单状态变为 inspecting，创建 damage_report 记录
+
+### 6.18 担保协议签署件与审核（#3428）
+
+> 范围：签署件上传 + 审核状态机 + 私有存储（本单 #3428）。
+> 模板管理与订单实例生成/下载属 #3427；未通过审核前的支付/发货门禁（含门禁码 `40330`–`40333`）属 #3429。
+
+#### 状态机
+
+`order_agreements.status` 五态（`not_required` 为派生值，不落库）：
+
+| 当前 | 动作 | 结果 | 留痕（`agreement_review_logs`） |
+|------|------|------|--------------------------------|
+| 无行 | 承租人上传签署件 | `pending_review`（`upload_count=1`） | `upload` |
+| `not_uploaded` / `pending_review` / `approved` / `rejected` | 承租人再次上传 | `pending_review`（`upload_count+1`，清空 `reject_reason`，旧原因归档在日志） | `upload` |
+| `pending_review` | 员工 `approve` | `approved`（记录 `reviewer_id`/`reviewed_at`） | `approve` |
+| `pending_review` | 员工 `reject` + 原因 | `rejected`（`reject_reason` = 原因） | `reject`（带原因） |
+| 非 `pending_review` | 任意审核 | `400 / 40002`（不改状态） | 无 |
+| 任意 | 上传但无适用模板（`required=false`） | `400 / 40002` | 无 |
+
+- 幂等：`order_agreements.order_id` 唯一——同一订单重复上传只更新同一行，不产生第二条待审记录。
+- 是否要求协议（`AgreementRequirementFor` / `AgreementStatusFor` 为唯一共享判定）：订单状态 ∈ `reserved` / `paid` / `pending_shipment`，且存在启用的 `deposit_tier` 模板（`scope_value` ∈ 订单 `deposit_tier` 或 `all`）；存量豁免（#3429 D4）：`enabled_at` 为空视为要求，`order.created_at >= enabled_at` 视为要求，否则不要求。模板选择顺序确定：档位模板优先于 `all`（`scope_value = order.deposit_tier` 优先），同级按 `enabled_at DESC（NULL 最后）`、`version DESC`、`id ASC`；存量豁免不适用（`enabled_at` 晚于订单）的候选不遮蔽仍适用的候选。
+- 上传校验：`≤10MiB`；类型按 magic-byte 判定，仅允许 `application/pdf` / `image/jpeg` / `image/png`（不信扩展名）。超限或类型不符 → `400 / 40003`。
+- **私有存储**：签署件存放于私有目录/私有桶（key 前缀 `agreements_signed/`），**不得**落入 `/uploads` 公开静态路径——读取只经鉴权端点（路径 `/api/orders/:id/agreement/signed`）回字节，状态载荷不含任何存储路径；本地私有目录落在静态根内或 OSS 缺私有桶时 fail-closed（构造报错，不回落公开目录/公共桶）。
+- 业务码：`40002` 参数/状态非法、`40003` 文件类型/大小非法、`40300` 越权、`40400` 订单/协议不存在（未登录沿用通用 `40100`）。本单不新增门禁码。
+- 归属判定不依赖 role 字符串：`tenant_id` 非空按租户收口（员工）；`tenant_id` 为空必须按承租人（`orders.user_id` = 本地用户）收口，他人订单与无本地用户一律 `404`。
+
+#### 端点
+
+| 方法 + 路径 | 权限 / 组 | 说明 |
+|-------------|-----------|------|
+| `GET /api/orders/:id/agreement` | `userOptionalAuth`（登录；承租人 / 本租户员工） | 状态载荷：`required`/`status`/`message`/`agreement{…reject_reason…}`/`template{id,version,title,file_sha256}`；匿名 401、他人 404 |
+| `POST /api/orders/:id/agreement/signed` | `userOptionalAuth`（仅承租人） | multipart `file` 上传签署件；成功 `200` + `status=pending_review`；无模板 40002、类型/大小 40003、他人 404、匿名 401 |
+| `GET /api/orders/:id/agreement/signed` | `userOptionalAuth`（承租人 / 本租户员工） | 鉴权回字节；无文件 404；读取失败 500（禁止空体 200） |
+| `GET /api/agreements/pending-review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 本租户 `pending_review` 队列（分页 `page` / `page_size`）；字段含 `order_no`/`customer_name`/`instrument_sn`/`deposit_tier`/`upload_count`/`has_signed_file`；无 `tid` 403 |
+| `POST /api/orders/:id/agreement/review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 请求体 `{decision: approve\|reject, reason}`；驳回无原因 `40002`；跨租户 404；顾客 403 |
+
+> 后续单的端点在本节只登记路径、不登记 HTTP 方法（合入后由对应单补齐）：模板管理与订单实例 `/api/admin/agreement-templates`、`/api/admin/agreement-templates/:id/enable`、`/api/admin/agreement-templates/:id/disable`、`/api/admin/agreement-templates/:id/file`、`/api/orders/:id/agreement/instance` 属 #3427。
 
 ## 七、维保服务模块
 
@@ -6027,18 +6099,23 @@ JWT claims，不读该列）。
     "total_rent": 6800,
     "deposit": 2000,
     "shipping_fee": 5000,
-    "gift_points_max": 44,
+    "gift_points_max": 26,
     "gift_points_used": 0,
     "cash_to_pay": 8800
   }
 }
 ```
 
+> **示例复现口径（#3419）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分）；按兜底 `pay_ratio=0.3`，支付侧 `wallet.max_gift_amount=2640` 分、报价侧 `gift_points_max=26` 元（`floor(2640/100)`）；`shipping_fee=5000` 分仅披露、不进基数。
+>
 > **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
 > **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
 >
-> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算，因此两处在「100 分 = 1 元」换算后逐值相等。
+> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。
+> - **两端口径关系（#3419 修订 #3397）**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算并返回**分**（`floor(本单实收分 × pay_ratio)`，不取整元）；报价侧 `gift_points_max` 返回**元**（`floor(上限分 / 100)`）。**当赠点余额 ≥ 基数上限分（即余额不夹取，见下一行的夹取位置差异）时**，两者只在**整元粒度**上一致：`gift_points_max × 100 <= max_gift_amount < gift_points_max × 100 + 100`（差值恒小于 1 元），**仅当**上限分恰为 100 的整数倍时严格相等。**当赠点余额 < 基数上限分（余额夹取生效）时上界不再恒成立**：报价侧被余额夹到 `gift_points_max = floor(余额分 / 100)` 元，与支付侧 `max_gift_amount` 的差值 = `max_gift_amount − floor(余额分 / 100) × 100`，**在一般情况下可远大于 1 元**（示例：余额 `1000` 分、`本单实收 = 8800` 分、`pay_ratio = 0.3` → 报价侧 `10` 元 = `1000` 分、支付侧 `2640` 分，差值 `1640` 分 = `16.4` 元；仅当余额与基数上限分落在同一整百分桶内时差值才仍小于 1 元）。**禁止**以 `gift_points_max × 100 == max_gift_amount` 作验收断言：本段示例（余额充足）`本单实收 = 8800` 分、`pay_ratio = 0.3` → 支付侧 `2640` 分、报价侧 `26` 元（`2600` 分），断言相等必判红；上限分为 100 整数倍的**历史夹具** `backend/handlers/gift_cap_3397_test.go`（等式在该夹具下为真，按 #3419 D4 保持不动）属**例外**，不得作为新断言的模板。
+> - **余额夹取位置不同**：报价侧 `gift_points_max` 已对余额取 `min`（先 `min(余额分, 上限分)` 再取整元）；支付侧 `wallet.max_gift_amount` **不含**余额夹取，余额在 `wallet.promo_points`（分）单独给出，前端按 `min(promo_points, max_gift_amount)` 计算可抵扣上限（`frontend-mobile/src/pages/Payment.jsx`）。
+> - **基数差异的唯一来源**：支付侧 `amount` = 订单 `pricing_breakdown.total_amount` + `order.deposit` + 订单**实际收取**的物流费（新单为 0）；报价发生在下单之前，故除「订单实际收取过物流费」外两侧基数逐值相等。
 > - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
 >
 > **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。

@@ -1294,16 +1294,28 @@ type staffMerchantMembership struct {
 //  1. 「直属」= 存在**直属角色**行（services.IsDirectMerchantRole），不是「存在任一行」；
 //  2. 多行必须确定化：`ORDER BY created_at ASC, merchant_id ASC`，直属行优先作为展示行；
 //  3. 查询错误必须上抛（调用方 500），不得静默按「无直属/无商户」渲染（#2427 R3 同类）。
+//
+// #3233 S3：读取必须限定在**本商户**（JWT tid = 商户 org）：跨商户的
+// merchant_members 行不得显示为本商户归属。平台级角色沿用既有「无租户过滤」，
+// tid 为空且非平台级 → 空集（fail-closed）。
 func loadStaffMerchantMembership(db *gorm.DB, userID string) (staffMerchantMembership, error) {
+	scopeTenant, platformWide := membershipScopeTenant(dbContext(db))
 	var rows []struct {
 		MerchantID string
 		Role       string
 	}
-	if err := db.Table("merchant_members").
+	query := db.Table("merchant_members").
 		Select("merchant_id, role").
-		Where("user_id = ? AND status = 'active'", userID).
-		Order("created_at ASC, merchant_id ASC").
-		Scan(&rows).Error; err != nil {
+		Where("user_id = ? AND status = 'active'", userID)
+	if !platformWide {
+		if scopeTenant == "" {
+			// fail-closed：空 tid 不得返回全量（也不得伪装成 DB 故障）。
+			query = query.Where("1 = 0")
+		} else {
+			query = query.Where("tenant_id = ?", scopeTenant)
+		}
+	}
+	if err := query.Order("created_at ASC, merchant_id ASC").Scan(&rows).Error; err != nil {
 		return staffMerchantMembership{}, fmt.Errorf("query merchant memberships: %w", err)
 	}
 
@@ -1942,6 +1954,7 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 
 	// #1983 阶段 2：余额 = 未过期批次 SUM（users.promo_points 快照已废弃）。
 	promoBalance, _ := services.GetUserPointsBalance(db, user.ID)
+	idVerifyStatus, idVerifyRejectReason := deriveIdVerifyStatusAndReason(db, &user) // #3486: 同源派生状态+驳回原因
 
 	result := gin.H{
 		"id":                    user.ID,
@@ -1976,7 +1989,8 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"face_verified":           user.FaceVerified,
 		"face_verified_at":        user.FaceVerifiedAt,
 		"face_verify_method":      user.FaceVerifyMethod,
-		"id_verify_status":        deriveIdVerifyStatus(db, &user), // #1789 T1: 五态派生
+		"id_verify_status":        idVerifyStatus,       // #1789 T1: 五态派生
+		"id_verify_reject_reason": idVerifyRejectReason, // #3486: 仅 rejected 非空
 	}
 
 	// Resolve membership level name

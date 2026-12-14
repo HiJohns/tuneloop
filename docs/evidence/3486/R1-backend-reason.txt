@@ -1,0 +1,14 @@
+# build=1.0.63d907f73d14 # commit=63d907f73d14423d0d40ef5388d118a4dda14ec0 # dirty=false
+# #3486 R1：后端五态+驳回原因同源派生（rejected 原样原因 / second_doc 排除 / pending 无原因 / 最新胜出 / verified 无原因）
+ok  	tuneloop-backend/handlers	1.272s
+D1_REJECTED_REASON=1
+D2_SECOND_DOC_EXCLUDED=1
+D3_PENDING_NO_REASON=1
+D4_LATEST_WINS=1
+D5_VERIFIED_NO_REASON=1
+VERIFY_HIT=34
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

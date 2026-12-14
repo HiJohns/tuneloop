@@ -1,0 +1,13 @@
+# build=1.0.63d907f73d14 # commit=63d907f73d14423d0d40ef5388d118a4dda14ec0 # dirty=false
+# #3486 R2：GET /api/users/me 返回 id_verify_reject_reason（仅 rejected 非空，second_doc 不泄漏）
+ok  	tuneloop-backend/handlers	1.440s
+U1_REJECTED_STATUS=1
+U2_REJECT_REASON_PRESENT=1
+U3_SECOND_DOC_NO_REASON=1
+U4_PENDING_NO_REASON=1
+VERIFY_HIT=34
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,13 @@
+# build=1.0.d7a55d3b8473 # commit=d7a55d3b84731c41c2467b385eb5d65fe31b7052 # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3481ApplicableNotShadowed$ -count=1 -v (exit=0) ---
+R3_FALLBACK_APPLICABLE=1
+R3_FALLBACK_SCOPE_ALL=1
+R3_NO_APPLICABLE_NOT_REQUIRED=1
+R3_FAIL_CLOSED_ERROR=1
+R3_DONE=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,16 @@
+# build=1.0.d7a55d3b8473 # commit=d7a55d3b84731c41c2467b385eb5d65fe31b7052 # dirty=false
+# --- mutation: 档位优先比较器 return aTier -> return bTier（命中数=1） ---
+mutation.applied=1
+# --- cd backend && go test ./handlers -run ^TestAgreement3481TierPriority$ -count=1 -v (mutated exit=1) ---
+# --- cd backend && go test ./handlers -run ^TestAgreement3481TierPriority$ -count=1 -v (restored exit=0) ---
+R6_MUTATION_APPLIED=1
+R6_RED=1
+R6_RESTORED=1
+R6_GREEN=1
+R6_DONE=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

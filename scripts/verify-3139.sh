@@ -79,13 +79,13 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log -1 --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin (#3359/#3433 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="d05586b68dca9a22588ff22c8c8313796d45be8c"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 if [ -z "${BASE_REF:-}" ]; then
-  FIRST_FIX="$(git log --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null | tail -n 1)"
+  FIX_FIRST_PIN="d05586b68dca9a22588ff22c8c8313796d45be8c"
+  FIRST_FIX="${FIRST_FIX:-$FIX_FIRST_PIN}"
   if [ -n "${FIRST_FIX:-}" ] && git rev-parse --verify "${FIRST_FIX}^" >/dev/null 2>&1; then
     BASE_REF="$(git rev-parse "${FIRST_FIX}^")"
   else
