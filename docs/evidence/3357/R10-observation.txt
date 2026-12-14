@@ -1,8 +1,8 @@
-# build=1.0.968a9ab4ea4d # commit=968a9ab4ea4d1d585ded36c60d28843456160755 # dirty=false
-R10_DURATION=0
+# build=1.0.25938072eee0 # commit=25938072eee0b152a5173daf551983cffeb75a36 # dirty=false
+R10_DURATION=1
 R10_RSS=200
 R10_RSS_SOURCE=gnu-time
-R10_LOAD=5
+R10_LOAD=8
 R10_PG=none
 R10_DURATION_INT=1
 R10_RSS_INT=1

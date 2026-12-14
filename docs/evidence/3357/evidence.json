@@ -1,13 +1,14 @@
 {
   "schema_version": 1,
   "issue": 3357,
-  "build": "1.0.968a9ab4ea4d",
-  "commit": "968a9ab4ea4d1d585ded36c60d28843456160755",
+  "build": "1.0.25938072eee0",
+  "commit": "25938072eee0b152a5173daf551983cffeb75a36",
   "dirty": false,
   "plan_sha256": "defbbb2b5082aa766b36457acf75679d23ae22220a2724085d3d40e08cd8e326",
-  "tooling_commit": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "tooling_commit": "a8d5d21174f5291507f69c50fe23616ec8f28ae3",
   "fix_commits": [
-    "968a9ab4ea4d1d585ded36c60d28843456160755"
+    "3effcecb980652da02c1d7a67b15176484e67d60",
+    "25938072eee0b152a5173daf551983cffeb75a36"
   ],
   "checks_applied": [
     "light-heavy.md",
@@ -123,7 +124,7 @@
         "docs/evidence/3357/R8-lock-join.txt"
       ],
       "assert": "exit 0；首行 provenance；运行期持锁探测；元数据键；释放后重获；并发执行次数与 join 标记；接管；跨 scope 不 Join；末行 RESULT 行",
-      "actual": "R8_HELD=1 R8_META=1 R8_LOCK_HELD=1 R8_LOCK_META_OK=1 R8_PRINT_RC=0 R8_PRINT_SECONDS=0 R8_PRINT_NOLOCK=1 R8_CONCURRENT_EXEC_CALLS=2 R8_CONCURRENT_FULL_SUITE=1 R8_JOIN_SINGLE_EXEC=1 R8_REUSED=1 R8_JOIN_REUSED=1 R8_RELEASED=1 R8_LOCK_RELEASED=1 R8_TAKEOVER=1 R8_SCOPE_SPLIT=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "actual": "R8_HELD=1 R8_META=1 R8_LOCK_HELD=1 R8_LOCK_META_OK=1 R8_PRINT_RC=0 R8_PRINT_SECONDS=1 R8_PRINT_NOLOCK=1 R8_CONCURRENT_EXEC_CALLS=2 R8_CONCURRENT_FULL_SUITE=1 R8_JOIN_SINGLE_EXEC=1 R8_REUSED=1 R8_JOIN_REUSED=1 R8_RELEASED=1 R8_LOCK_RELEASED=1 R8_TAKEOVER=1 R8_SCOPE_SPLIT=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "`R8_LOCK_HELD=1`、`R8_LOCK_RELEASED=1`、`R8_LOCK_META_OK=1`、`R8_JOIN_SINGLE_EXEC=1`、`R8_JOIN_REUSED=1`、`R8_TAKEOVER=1`、`R8_SCOPE_SPLIT=1`",
       "negative": "无自锁 → `R8_LOCK_HELD` 变 `0`；缺元数据 → `R8_LOCK_META_OK` 变 `0`；并发执行两次 → `R8_JOIN_SINGLE_EXEC` 变 `0`；跨 scope Join → `R8_SCOPE_SPLIT` 变 `0`",
       "negative_result": "两并发只执行 1 次、第二个 GATE_JOIN=joined 且复用同一 evidence_id；kill leader 后 takeover；changed 与 all 不 Join。",
@@ -151,7 +152,7 @@
         "docs/evidence/3357/R10-observation.txt"
       ],
       "assert": "exit 0；首行 provenance；时长/RSS 整数性；RSS 来源枚举；host load；PG 连接；失败场景退出码；末行 RESULT 行",
-      "actual": "R10_DURATION=0 R10_RSS=200 R10_LOAD=5 R10_DURATION_INT=1 R10_RSS_INT=1 R10_RSS_SOURCE_OK=1 R10_HOST_LOAD=1 R10_PG_NONE=1 R10_MISSING_TIME_RSS=0 R10_NO_FAKE_RSS=1 R10_FAIL_EXIT=7 R10_EXIT_UNCHANGED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "actual": "R10_DURATION=1 R10_RSS=200 R10_LOAD=8 R10_DURATION_INT=1 R10_RSS_INT=1 R10_RSS_SOURCE_OK=1 R10_HOST_LOAD=1 R10_PG_NONE=1 R10_MISSING_TIME_RSS=0 R10_NO_FAKE_RSS=1 R10_FAIL_EXIT=7 R10_EXIT_UNCHANGED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "`R10_DURATION_INT=1`、`R10_RSS_INT=1`、`R10_RSS_SOURCE_OK=1`、`R10_HOST_LOAD=1`、`R10_PG_NONE=1`、`R10_EXIT_UNCHANGED=1`",
       "negative": "缺 time 却伪造 RSS → `R10_RSS_SOURCE_OK` 变 `0`；观测改写退出码 → `R10_EXIT_UNCHANGED` 变 `0`；伪造 PG 数字 → `R10_PG_NONE` 变 `0`",
       "negative_result": "GNU time 桩 → RSS_SOURCE=gnu-time；time 缺失 → none/0；STUB_EXIT=7 时 gate 仍 exit 7。",
