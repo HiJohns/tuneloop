@@ -1,7 +1,7 @@
 {
   "issue": 3243,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.n1v6Fm/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.OvgxOR/plan.md",
   "plan_sha256": "06ad11cd17252ba9c030214bff724c9d6def182078ced0e7b4df008bbaddc38f",
   "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3243.md",
-  "timestamp": "20261213-223149",
+  "timestamp": "20261213-232113",
   "checks": [
     {
       "id": "P1",
@@ -43,8 +43,8 @@
     },
     {
       "id": "P4",
-      "status": "FAIL",
-      "detail": "affected command(s) failed:; [1] bash scripts/verify-3243.sh gate (tail: FAIL AFFECTED_EXIT=1 [heavy-lock] released scope=host slot=0 rc=1 at_ms=1797202667856 hold_ms=15102 )"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -93,8 +93,8 @@
     },
     {
       "id": "P22",
-      "status": "FAIL",
-      "detail": "E_ASCII_BASELINE_ATTRIBUTION branch_only=1; BRANCH_ONLY_NEW_ASCII=1 TRUNK_NEW_ASCII=0 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22/P23 static checks failed (static checks run first); source=none scope_head=none scope_baseline=none level=none"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
