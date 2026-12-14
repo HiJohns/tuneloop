@@ -106,7 +106,10 @@ run_r1() {
     ENTRY_SYSTEM_CREATE ENTRY_SYSTEM_INVITES ENTRY_SITE_MEMBER_NONE \
     ENTRY_UNKNOWN_CREATE ENTRY_UNKNOWN_INVITES \
     GUIDE_APPROVER_ROLE GUIDE_ENTRY_LABEL GUIDE_DIRECT_IMMEDIATE GUIDE_APPLY_APPROVAL
-  old_src="$(git show "${FIX_REF}^:frontend-pc/src/pages/StaffManagement.jsx" 2>/dev/null || true)"
+  local first_fix
+  first_fix="$(git log --format=%H --grep='^fix(issue-3492)' 2>/dev/null | tail -1 || true)"
+  [ -n "$first_fix" ] || first_fix="$FIX_REF"
+  old_src="$(git show "${first_fix}^:frontend-pc/src/pages/StaffManagement.jsx" 2>/dev/null || true)"
   case "$old_src" in
     *网点成员管理*) has_manage=1 ;;
     *) has_manage=0 ;;
