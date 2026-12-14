@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3481,
+  "build": "1.0.d7a55d3b8473",
+  "commit": "d7a55d3b84731c41c2467b385eb5d65fe31b7052",
+  "dirty": false,
+  "plan_sha256": "33e1b126bc0f77582c8e10b0e6763e1acb11ed71a0a85365e2e2059a366efe17",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3481.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R1-tier-priority.txt"
+      ],
+      "assert": "exit 0 且含 `R1_TIER_SELECTED=1` `R1_ALL_V2_IGNORED=1` `R1_REQUIRED=1` `R1_DONE=1` 且末行 `RESULT: PASS`",
+      "actual": "R1_TIER_SELECTED=1; R1_ALL_V2_IGNORED=1; R1_REQUIRED=1; R1_DONE=1; RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "按 `version DESC` 选 `all` v2 → 档位模板不被选中（两 token 失配）",
+      "negative_result": "negative did not occur (version DESC mutation is exercised by R6)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3481.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R2-tie-determinism.txt"
+      ],
+      "assert": "exit 0 且含 `R2_ORDER_INDEPENDENT=1` `R2_REPEAT_STABLE=1` `R2_DONE=1` 且末行 `RESULT: PASS`",
+      "actual": "R2_ORDER_INDEPENDENT=1; R2_REPEAT_STABLE=1; R2_DONE=1; RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "平局按 DB 返回顺序 → 反序插入或重复调用返回 `all`（对应 token 失配）",
+      "negative_result": "negative did not occur (both insertion orders and 10 repeats chose tier v1)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3481.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R3-shadowing-failclosed.txt"
+      ],
+      "assert": "exit 0 且含 `R3_FALLBACK_APPLICABLE=1` `R3_FALLBACK_SCOPE_ALL=1` `R3_NO_APPLICABLE_NOT_REQUIRED=1` `R3_FAIL_CLOSED_ERROR=1` `R3_DONE=1` 且末行 `RESULT: PASS`",
+      "actual": "R3_FALLBACK_APPLICABLE=1; R3_FALLBACK_SCOPE_ALL=1; R3_NO_APPLICABLE_NOT_REQUIRED=1; R3_FAIL_CLOSED_ERROR=1; R3_DONE=1; RESULT: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "最高版本不适用时不回退 → 仍返回 `not_required`（回退 token 失配）；DB 错误被吞 → fail-closed token 失配",
+      "negative_result": "negative did not occur (fallback returned, all-inapplicable returned not_required, DB error returned non-nil)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3481.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R4-regression.txt"
+      ],
+      "assert": "exit 0 且含 `R4_BUILD_EXIT=0` `R4_EXISTING_3428_EXIT=0` `R4_DONE=1` 且末行 `RESULT: PASS`",
+      "actual": "R4_BUILD_EXIT=0; R4_EXISTING_3428_EXIT=0; R4_DONE=1; RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "编译失败或 #3428 既有定向用例失败 → 编译/回归 token 失配且末行 `RESULT: FAIL`",
+      "negative_result": "negative did not occur (go build ./... and TestAgreement3428 all passed)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3481.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 `R5_SELECTION_ORDER_DOC=1` `R5_SHADOW_RULE_DOC=1` `R5_DONE=1` 且末行 `RESULT: PASS`；`evidence_type: static`",
+      "actual": "R5_SELECTION_ORDER_DOC=1; R5_SHADOW_RULE_DOC=1; R5_DONE=1; RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "文档缺新选择顺序或缺不遮蔽规则 → 对应文档 token 失配",
+      "negative_result": "negative did not occur (api.md contains selection order and shadow rule)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3481.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3481/R6-mutation.txt"
+      ],
+      "assert": "exit 0 且含 `R6_MUTATION_APPLIED=1` `R6_RED=1` `R6_RESTORED=1` `R6_GREEN=1` `R6_DONE=1` 且末行 `RESULT: PASS`",
+      "actual": "R6_MUTATION_APPLIED=1; R6_RED=1; R6_RESTORED=1; R6_GREEN=1; R6_DONE=1; RESULT: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "注错后 R1 用例仍绿（红侧 token 失配）；恢复 sha256 不一致（恢复 token 失配）",
+      "negative_result": "mutation made R1 fail (R6_RED=1); restore sha256 matched and R1 passed (R6_GREEN=1)",
+      "pass": true
+    }
+  ]
+}

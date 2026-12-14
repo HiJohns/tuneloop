@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -87,6 +88,11 @@ const (
 //  3. 存量豁免：`enabled_at` 为空 → 要求；`order.created_at >= enabled_at` → 要求；
 //     否则该订单早于模板启用 → 不要求（存量单不追溯）。
 //
+// 模板选择（#3481）：先取全部候选，剔除存量豁免不适用的候选（不适用候选不得遮蔽
+// 仍适用的候选），再按确定性顺序取第一条——档位模板优先于 all → `enabled_at` 晚者
+// 优先（nil 排最后）→ `version` 大者优先 → `id` 升序兜底。排序在 Go 侧完成，
+// 不依赖数据库方言（`NULLS LAST`）或平局时的返回顺序。
+//
 // 错误语义（fail-closed）：`gorm.ErrRecordNotFound` → (nil, false, nil)；
 // 其它 DB 错误 → (nil, false, err)，调用方 500 且**不写任何状态**。
 func AgreementRequirementFor(db *gorm.DB, order *models.Order) (*models.AgreementTemplate, bool, error) {
@@ -100,21 +106,66 @@ func AgreementRequirementFor(db *gorm.DB, order *models.Order) (*models.Agreemen
 	if order.DepositTier != "" {
 		values = append(values, order.DepositTier)
 	}
-	var template models.AgreementTemplate
+	var candidates []models.AgreementTemplate
 	err := db.Where("scope_type = ? AND scope_value IN ? AND is_enabled = ?",
 		models.AgreementScopeTypeDepositTier, values, true).
-		Order("version DESC").
-		First(&template).Error
+		Find(&candidates).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, false, nil
 		}
-		return nil, false, fmt.Errorf("query enabled agreement template: %w", err)
+		return nil, false, fmt.Errorf("query enabled agreement templates: %w", err)
 	}
-	if !agreementAppliesToOrder(&template, order) {
+	chosen := selectAgreementTemplate(order, candidates)
+	if chosen == nil {
 		return nil, false, nil
 	}
-	return &template, true, nil
+	return chosen, true, nil
+}
+
+// selectAgreementTemplate 在候选集中选出该订单应使用的模板（nil = 无适用模板）。
+//
+// 两步（#3481 D1）：
+//  1. 剔除 `agreementAppliesToOrder` 为 false 的候选——最高版本模板若因存量豁免
+//     不适用，不得遮蔽次高但适用的候选；
+//  2. 对剩余候选做确定性排序：档位优先 → `enabled_at DESC`（nil 最后）→
+//     `version DESC` → `id ASC`（全序兜底，避免平局依赖 slice/DB 顺序）。
+func selectAgreementTemplate(order *models.Order, candidates []models.AgreementTemplate) *models.AgreementTemplate {
+	if order == nil || len(candidates) == 0 {
+		return nil
+	}
+	applicable := make([]models.AgreementTemplate, 0, len(candidates))
+	for _, candidate := range candidates {
+		if agreementAppliesToOrder(&candidate, order) {
+			applicable = append(applicable, candidate)
+		}
+	}
+	if len(applicable) == 0 {
+		return nil
+	}
+	sort.SliceStable(applicable, func(i, j int) bool {
+		a, b := &applicable[i], &applicable[j]
+		aTier := order.DepositTier != "" && a.ScopeValue == order.DepositTier
+		bTier := order.DepositTier != "" && b.ScopeValue == order.DepositTier
+		if aTier != bTier {
+			return aTier
+		}
+		switch {
+		case a.EnabledAt != nil && b.EnabledAt != nil:
+			if !a.EnabledAt.Equal(*b.EnabledAt) {
+				return a.EnabledAt.After(*b.EnabledAt)
+			}
+		case a.EnabledAt != nil && b.EnabledAt == nil:
+			return true
+		case a.EnabledAt == nil && b.EnabledAt != nil:
+			return false
+		}
+		if a.Version != b.Version {
+			return a.Version > b.Version
+		}
+		return a.ID < b.ID
+	})
+	return &applicable[0]
 }
 
 // agreementAppliesToOrder 实现 D4 存量豁免（enabled_at 之后创建的订单才追溯）。
