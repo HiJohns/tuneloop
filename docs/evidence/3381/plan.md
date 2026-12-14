@@ -1,31 +1,42 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3381 — [Follow-up of #3372] H5 横向 ScrollView（scrollX）缺 overflow 契约 → MyLeases 子筛选条撑宽页面、无法横滑
 Checks-Index: v1
 Tags: bug, code:js, scope:mobile
 
-> **Architect 裁定摘要（只读核对 `origin/develop` @ `63ea04f94`）**
+> **Rev 2 变更摘要（`root_cause: fixture_mismatch`，收口本单 2026-12-13 的 `## Plan Gap`）**
+>
+> | # | 项 | Rev 1 | Rev 2 | 原因 |
+> |---|---|---|---|---|
+> | Δ1 | R2/R3 布局夹具视口 | `390×844` | **`375×667`**：`## Verification Matrix` R2「入口/路由」、`## G0 Golden Acceptance` R2 fixture、`### 1` 判别性夹具、`### 3` B3 步骤 3 四处同步；`scripts/verify-3381-layout.mjs` 默认 `VIEWPORT=375,667` | 无 CJK 字体的结点上 `390` 不判别：chips 行按拉丁回退度量实测 364px，装进 358px 内容盒（`scrollWidth == clientWidth` → `CHIPS_SCROLLABLE` 与 `PLANT_PAGE_OVERFLOW_GT0` 均落 0，即判红态）。`375` 在**有/无 CJK 字体**两种结点上都判别：无 CJK 时 364px vs 343px → 溢出 21px；真机 CJK ≈396px vs 343px → 溢出 53px |
+> | Δ2 | 工具盲区 | 7 条 | 追加**盲区 8：字体度量**（无 CJK 字体时中文按拉丁回退 ≈0.6em 渲染，「内容是否溢出」类布局断言受结点字体资产影响；替代 = 选两种字体配置都判别的视口宽度） | 由 Δ1 的实测暴露 |
+> | Δ3 | 基线刷新 | `origin/develop` @ `63ea04f94` | `origin/develop` @ `1c74a98e5`：依赖 **#3372 已 `status:done` 且已合入**（`ScrollView` = `forwardRef` 组件 + `data-scroll-x`），§2 最大编号 **A29**，§4 **C6 已存在**（预登记行 → `#3381`） | 依赖已满足，`/work` 不再 HOLD；现状/编号与基线同步 |
+> | Δ4 | 结论 | — | **断言集、token 名与期望值、plant 剥离方式、路由 `/my-leases`、7 个 chip、chip 点击改筛、`### Files`、`Size: L` 全部不变**；已落地的实现（shim 分支 + R1 用例绿）无需重写，只需按新视口重跑 R2/R3 并产出 R1–R6 产物 | 最小 delta，避免验收面漂移 |
+>
+> **判别性自证（不新增 token）**：视口本身不设 token；「夹具是否判别」由 R3 反向自证 —— 若新视口下 chips 仍装得进内容盒，`PLANT_PAGE_OVERFLOW_GT0` = 0 → R3 末行 `RESULT: FAIL`，不会静默当作通过。
+
+> **Architect 裁定摘要（只读核对 `origin/develop` @ `1c74a98e5`）**
 >
 > 1. **缺陷成立且只有一个命中点**：`grep -rn "scrollX" frontend-mobile/src/pages/*.jsx` 全仓 1 命中（`frontend-mobile/src/pages/MyLeases.jsx:177`）。H5 生产包把 `@tarojs/components` alias 到 `frontend-mobile/src/taro-shim.js`（`frontend-mobile/vite.config.mjs`），`scrollX` 在 `div` 上是未知属性 → 容器**没有** `overflow-x` 契约。内层 `flex gap-2 whitespace-nowrap` 的 7 个 chip 不可收缩（`white-space: nowrap` 继承 + flex item `min-width:auto`）→ 内容溢出 `overflow:visible` 的容器 → `documentElement.scrollWidth` 大于视口（`#root` 只约束 `max-width:480px`，不裁剪）→ 整页被撑宽且筛选条本身不能横滑。weapp 走原生 `<scroll-view scroll-x>`，正常。
 > 2. **归属判定：容器 overflow 契约族（#3370 族），不是事件族（#3372）**。本单只补**横向** `overflowX` 契约；纵向 `overflowY` 仍归 #3370 逐页收口，触底事件合成仍归 #3372。
 > 3. **唯一 owner = `frontend-mobile/src/taro-shim.js` 的 `ScrollView` 组件**：`scrollX` 为真时由 shim 合并横向滚动契约，**调用点零改动**（`MyLeases.jsx` 不打补丁），未来任何 `scrollX` 页面自动受益。正文验收方向 1 的第一选项即此；「#3370 统一 overflow 三件套」是**逐页纵向**方案，用在横向会让后续页面继续踩坑（只有 1 个调用点，逐页改无法证明单一 owner）。
-> 4. **前置依赖 `#3372`（accepted，size:L）**：本单的宿主是 #3372 计划里把 `ScrollView` 从字符串 `'div'` 改成 `forwardRef` 组件、显式剥离 Taro 专有 props、并写入 `data-scroll-x="1"` 定位标记的那一版 shim。本单**不重写**该组件，只在其内部追加横向契约（带定点锚点注释供负例剥离），复用 `data-scroll-x` 定位；两者同文件，必须先 #3372 后本单，否则会产生两套 `ScrollView` 实现与合并冲突。`## Dependencies` 已登记，`/work` 在 #3372 未达 `ready`/`done` 前必须 HOLD。
+> 4. **前置依赖 `#3372`（Rev 2 复核：`status:done`，组件化已在 `origin/develop`）**：本单的宿主是 #3372 把 `ScrollView` 从字符串 `'div'` 改成 `forwardRef` 组件、显式剥离 Taro 专有 props、并写入 `data-scroll-x="1"` 定位标记的那一版 shim。本单**不重写**该组件，只在其内部追加横向契约（带定点锚点注释供负例剥离），复用 `data-scroll-x` 定位；两者同文件，必须先 #3372 后本单，否则会产生两套 `ScrollView` 实现与合并冲突。`## Dependencies` 已登记为**已满足**，`/work` 可直接执行（开工时按 §1 基线复核逐条自检）。
 > 5. **证据形态贴合正文验收方向 2**：R1 = `taro-shim` 的横向契约组件级 jsdom `render(` 证据（正例 + 纵向不受影响 + style 合并 + 标记）；R2 = **真实 Chromium 布局测量**（真实 `MyLeases` 组件 + 真实 Tailwind 产物 CSS）：页面 `scrollWidth - innerWidth == 0`、chip 容器 `scrollWidth > clientWidth`、`scrollLeft` 可写、chip 点击真的改筛并发出 `status=` 请求；R3 = 负例（把契约锚点块剥离后同样夹具必须判「页面被撑宽 + 容器不可横滑」）；R4 = 既有用例回归；R5 = 文档口径；R6 = ESLint + weapp 中性 + 单一 owner 静态证明。
 > 6. **零后端、零 API、零 DB、零 migration、零新增控件、零文案**：只改 H5 shim 的一个分支 + 3 个证据文件 + 1 个 runner + 2 份核心文档 + 证据包。
 
-### 0. 现状判定（逐条，`origin/develop` @ `63ea04f94`）
+### 0. 现状判定（逐条，`origin/develop` @ `1c74a98e5`；Rev 2 复核）
 
 | # | 位置（内容锚定） | 现状 | 判定 |
 |---|------|------|------|
-| 1 | `frontend-mobile/src/taro-shim.js` 的 `export const ScrollView = 'div'` | 字符串映射 → H5 渲染裸 `div`；`scrollX` / `scrollY` / `enhanced` / `showScrollbar` 均为未知 DOM 属性，无任何 overflow 契约 | **本单改（继承 #3372 的组件化）**：`scrollX` 为真时合并 `overflowX: 'auto'` 等横向契约 |
+| 1 | `frontend-mobile/src/taro-shim.js` 的 `export const ScrollView = forwardRef(...)`（#3372 已合入）；文件内 `overflowX` 命中 **0** | 组件已剥离 `scrollX` / `scrollY` / `enhanced` / `showScrollbar` 等 Taro 专有 props 并写 `data-scroll-x="1"`，但**仍无任何横向 overflow 契约** | **本单改（在 #3372 的组件内追加分支）**：`scrollX` 为真时合并 `overflowX: 'auto'` 等横向契约 |
 | 2 | `frontend-mobile/src/pages/MyLeases.jsx:177` 的 `<ScrollView scrollX className="px-4 py-2" enhanced showScrollbar={false}>` | 子筛选 chips 容器；H5 无 `overflow-x` → chips 溢出并撑宽页面 | **不改调用点**：由 shim 契约修复（本单的单一 owner 实证） |
 | 3 | `frontend-mobile/src/pages/MyLeases.jsx:153` 根层 `flex flex-col h-screen` + `:193` 纵向 `<ScrollView scrollY className="flex-1 min-h-0">` | 纵向容器缺 `overflowY` → 内容不可达 | **不改**：纵向族归 #3370（本单不写「已可纵向滚动」） |
 | 4 | `frontend-mobile/src/pages-weapp/MyLeases.jsx:168` 原生副本 | 用 `Picker` 选状态 + 纵向 `ScrollView`（`overflowX:'hidden'`），**无横向 chips、无 `scrollX`** | **不改**：weapp 不经过 shim（`frontend-mobile/config/index.js` 的 `mini.webpackChain` 不 alias `@tarojs/components`），对 weapp 中性 |
 | 5 | `frontend-mobile/src/index.css:25` 的 `#root { max-width: 480px; margin: 0 auto }` | 只限最大宽度，**不裁剪**横向溢出 → 溢出内容计入文档滚动区 | **不改**：根因在容器缺 overflow，全局裁剪会掩盖其它溢出 |
 | 6 | `frontend-mobile/src/pages/*.jsx` 的 `overflowX` 使用 | 0 命中（横向契约当前无人承担） | **本单改**：契约下沉到 shim，页面层保持 0 命中 |
-| 7 | `frontend-mobile/src/taro-shim.js` 的 `onScrollToLower` 合成 | 由 #3372 提供（依赖） | **不改**：事件侧不属本单 |
+| 7 | `frontend-mobile/src/taro-shim.js` 的 `onScrollToLower` 合成 | 已由 #3372 提供并合入（`shouldLoadMore` + 同位置去重） | **不改**：事件侧不属本单 |
 | 8 | `frontend-mobile/scripts/page-smoke/` 既有 60+ 用例 | 无任何用例断言「横向容器 overflow 契约」或「页面不被撑宽」 | **无被翻转断言**：本单新增用例，R4 证明既有用例未回归 |
-| 9 | `docs/cases/h5-weapp-differences.md` §2（A1–A26）/§4（C1–C5） | 基线 §2 最大为 **A26**（#3122 / #3313 已占用 A25 / A26），无横向滚动契约条目；§4 尚无 C6（由 #3372 计划预登记：`scrollX` 变体 → #3381） | **本单改**：新增**开工时下一可用编号**（`A27` 起步，取 `grep` 最大号 +1，不钉死数字）+ 把 C6 标为已收敛（#3381） |
+| 9 | `docs/cases/h5-weapp-differences.md` §2（A1–A29）/§4（C1–C6） | §2 最大编号为 **A29**，无横向滚动契约条目；§4 **C6 已存在**（#3372 预登记：`scrollX` 横向变体 → `#3381`，当前为开放行） | **本单改**：新增**开工时下一可用编号**（当前基线最大 `A29` → 预期 `A30` 起，取 `grep` 最大号 +1，不钉死数字）+ 把 C6 标为已收敛（#3381） |
 | 10 | `docs/spec/ui/ui.md` §2.1a 跨端渲染准则表 | 有 `min-h-0` / ScrollView 内边距 / 按钮高度等，无**横向滚动容器**准则 | **本单改**：新增一行准则（`scrollX` 唯一写法 + 禁止页面手写 `overflowX`） |
 | 11 | `scripts/verify-lib.sh` / `scripts/contract-tokens.sh` | 既有 runner 公共库（token 对账） | **不改**：本单只新增 runner，复用同一库 |
 
@@ -44,13 +55,14 @@ Tags: bug, code:js, scope:mobile
 - **两端语义推演（供断言，不拍脑袋）**
   - weapp `<scroll-view scroll-x>`：横向滚动容器，内容不收缩（`white-space:nowrap`），页面不因内容撑宽；纵向不滚动；
   - H5 目标语义（本单实现）：`scrollX` 为真 ⇒ `overflowX:auto`（成为横向滚动容器，内容计入自身可滚动溢出、不计入文档）+ `overflowY:hidden`（与 weapp 横向滚动容器一致，不产生纵向滚动条）+ `-webkit-overflow-scrolling:touch`（iOS 惯性）+ `maxWidth:100%`（容器自身永不越过父宽）；
-  - 判别性夹具（真实布局，视口 390×844）：修前 `documentElement.scrollWidth > innerWidth` 且容器 `scrollLeft` 写不进（非滚动容器）；修后 `documentElement.scrollWidth == innerWidth`（容忍 ≤1px 取整）且容器 `scrollWidth > clientWidth` 且 `scrollLeft > 0`。
+  - 判别性夹具（真实布局，视口 **375×667**；Rev 2 由 `390×844` 下调）：修前 `documentElement.scrollWidth > innerWidth` 且容器 `scrollLeft` 写不进（非滚动容器）；修后 `documentElement.scrollWidth == innerWidth`（容忍 ≤1px 取整）且容器 `scrollWidth > clientWidth` 且 `scrollLeft > 0`。
+  - **视口选取依据（字体度量无关）**：chips 行在**无 CJK 字体**的结点上按拉丁回退度量实测 364px（在 390 视口下装进 358px 内容盒 → 不判别），在**真机 CJK** 度量下 ≈396px；375 视口的内容盒为 343px，两种度量下都溢出（21px / 53px），因此 375 是**对结点字体资产不敏感**的最小可用视口。
 - **开工基线复核（任一不符 → `PRECONDITION_FAIL`，回 Architect，不改验收断言）**
   1. `grep -c "data-scroll-x" frontend-mobile/src/taro-shim.js` = 1（#3372 已落地组件化 + 定位标记）；
   2. `grep -c "overflowX" frontend-mobile/src/taro-shim.js` = 0（修前无横向契约）；
   3. `grep -c "scrollX" frontend-mobile/src/pages/MyLeases.jsx` = 1（唯一命中点未漂移）；
   4. `grep -c "C6" docs/cases/h5-weapp-differences.md` = 1 且该行含 `#3381`（#3372 的 C6 预登记已落盘）；
-  5. `git show origin/develop:docs/cases/h5-weapp-differences.md | grep -oE '^\| A[0-9]+' | tail -1` 记录基线最大 A 编号（`63ea04f94` 为 `A26`），新行一律取**开工时**最大号 +1 并写入 `R5-docs.txt`，不假设固定数字；
+  5. `git show origin/develop:docs/cases/h5-weapp-differences.md | grep -oE '^\| A[0-9]+' | tail -1` 记录基线最大 A 编号（Rev 2 基线 `1c74a98e5` 为 `A29`），新行一律取**开工时**最大号 +1 并写入 `R5-docs.txt`，不假设固定数字；
   6. `test ! -f scripts/verify-3381.sh` 且 `test ! -f frontend-mobile/scripts/page-smoke/scrollx-contract-3381.test.jsx`；
   7. `gh issue view 2450 --json state -q .state` = `OPEN`（Gate-Board 有效）。
 - **损坏输入拒绝规则（负例设计依据）**
@@ -67,6 +79,7 @@ Tags: bug, code:js, scope:mobile
   5. **虚拟时间预算**：`--virtual-time-budget` 驱动定时器；夹具内以 `await wait(...)` 让首屏请求与点击后的续页请求完成后再采样；
   6. **iOS 惯性滚动（`-webkit-overflow-scrolling`）无法在 headless 上产生**：本单只断言样式声明存在（R1），不主张真机惯性；如需真机复核由 `/review` 按 `scripts/ops-followup.sh` 转人力清单；
   7. **weapp 真机回执无法在本机产生**：weapp 不经过 shim，由 R6 的构建链静态证明 + weapp 副本零改动承担，不写「真机已验证」。
+  8. **字体度量（Rev 2 新增）**：结点若缺 CJK 字体，中文按拉丁回退度量（≈0.6em/字）渲染，「内容是否溢出」类布局断言会被压窄（实测同一 chips 行 364px vs 真机 ≈396px）→ 视口一律取**两种字体配置都可判别**的 `375×667`；**禁止**用 `letter-spacing` / 手写 `min-width` / 提交字体资产等「造溢出」手段让夹具变绿（布局造假）；判别性由 R3 反向自证（`PLANT_PAGE_OVERFLOW_GT0` 不等于 1 即判红）。
 - **检查模块选择**：`select-checks.sh --tags "bug,code:js,scope:mobile" --files <本单 Files>` → `light-heavy` / `verification-matrix` / `plan-completeness` / `frontend-diag` / `diag-feasibility`；`WARN:CHECK_UNKNOWN_TAG scope:mobile` 与 `WARN:CHECK_CAP dropped=...`（`frontend-ui-interaction-check` / `i18n-scan` / `presentation-contract` / `render-smoke-check` / `rich-content-check` / `ux-walkthrough` / `core-doc-check` / `core-update-audit` / `design-doc-coverage` / `contract-check` / `api-path-check` / `fn-contract-check` / `e2e-replay-assertion` / `migration-audit` / `silent-error-check` / `reachability` / `import-removal` / `external-api-check` / `test-and-audit-card` / `replay-equivalence` / `multi-node-collaboration`）已在 Decision Lock D9 显式登记，不静默忽略；`frontend-diag` 触发前提（Console 报错 / 新增诊断）本单不适用（缺陷由静态机制 + 真实布局定位，且不新增 console 诊断）。
 
 ### 2. 语义变更：保持 / 翻转
@@ -118,7 +131,7 @@ Tags: bug, code:js, scope:mobile
 - 步骤（main）：
   1. 以 `frontend-mobile` 为 cwd 生成真实 CSS：`node_modules/.bin/tailwindcss -c tailwind.config.mjs -i src/index.css -o <outdir>/tailwind.css`（失真即 exit 2）；
   2. 用 `frontend-mobile/node_modules/esbuild` 打包入口：`import MyLeases from '<repo>/frontend-mobile/src/pages/MyLeases.jsx'` + `createRoot`，alias `@tarojs/components` → `frontend-mobile/src/taro-shim.js`、`react-router-dom` → 生成的 stub（`useNavigate` / `useSearchParams`）、`@tarojs/taro` → `frontend-mobile/scripts/page-smoke/taro-stub.js`，`jsx: 'automatic'`；
-  3. 写夹具页：`<link rel=stylesheet href=tailwind.css>` + 预置脚本（`localStorage.token` 写顾客 JWT 形状、`window.fetch` 确定性桩：任意 `/orders?...` 返回 `{code:20000,data:{list:[…],total:2}}` 并记录 URL）+ bundle；视口 `--window-size=390,844`；
+  3. 写夹具页：`<link rel=stylesheet href=tailwind.css>` + 预置脚本（`localStorage.token` 写顾客 JWT 形状、`window.fetch` 确定性桩：任意 `/orders?...` 返回 `{code:20000,data:{list:[…],total:2}}` 并记录 URL）+ bundle；视口 `--window-size=375,667`（脚本默认 `VIEWPORT=375,667`，可用 `LAYOUT_VIEWPORT` 覆盖但不得偏离计划值）；
   4. `chrome-headless-shell --headless=new --no-sandbox --disable-gpu --virtual-time-budget=20000 --dump-dom`，从 `<pre id="result">` 取 base64 JSON；
   5. 采样：`INNER_WIDTH`、`DOC_SCROLL_WIDTH`、`PAGE_OVERFLOW_PX = max(0, round(DOC_SCROLL_WIDTH - INNER_WIDTH))`（≤1px 取整归零）、容器 `document.querySelector('[data-scroll-x="1"]')` 的 `clientWidth/scrollWidth`、`scrollLeft` 赋值 200 后回读、容器内 `button` 计数、点击「租赁中」chip 后再等一拍并统计含 `status=in_lease` 的请求数、`window.onerror` 收集；
 - 步骤（plant）：把 `frontend-mobile/src/taro-shim.js` 复制为 `frontend-mobile/scripts/page-smoke/__plant-3381-shim.js`（运行时生成、trap 删除、不入库），删除 `#3381:HORIZONTAL_OVERFLOW_CONTRACT:BEGIN…END` 区间（锚点缺失 → `PLANT_ANCHOR_MISSING` exit 2），alias 指向该副本，其余夹具完全相同；
@@ -130,7 +143,7 @@ Tags: bug, code:js, scope:mobile
 - 验证：R1–R6 各自产物。
 
 **B5 文档（R5，`[Core Update Required]`）**
-- `docs/cases/h5-weapp-differences.md`：§2 新增**下一可用编号**（`A27` 起步；取开工时最大号 +1。`scrollX` 横向滚动：H5 由 `taro-shim` 的 `ScrollView` 补 `overflowX:auto` + `overflowY:hidden` + `-webkit-overflow-scrolling:touch` + `maxWidth:100%`；weapp 原生 `<scroll-view scroll-x>`；判定「可接受差异 + 语义等价」：内容不收缩、页面不被撑宽、容器可横滑）；§4 把 **C6** 更新为已收敛（`#3381`），保留行文形如 C2/C4/C5。
+- `docs/cases/h5-weapp-differences.md`：§2 新增**下一可用编号**（当前基线最大 `A29` → 预期 `A30` 起；取开工时最大号 +1。`scrollX` 横向滚动：H5 由 `taro-shim` 的 `ScrollView` 补 `overflowX:auto` + `overflowY:hidden` + `-webkit-overflow-scrolling:touch` + `maxWidth:100%`；weapp 原生 `<scroll-view scroll-x>`；判定「可接受差异 + 语义等价」：内容不收缩、页面不被撑宽、容器可横滑）；§4 把 **C6** 更新为已收敛（`#3381`），保留行文形如 C2/C4/C5。
 - `docs/spec/ui/ui.md` §2.1a：新增一行准则「横向滚动条必须用 `<ScrollView scrollX>`（H5 由 `taro-shim` 提供 `overflowX` 契约，weapp 原生）；内容 `whitespace-nowrap`；禁止在页面手写 `overflowX` / `overflow-x-auto` 或把 chips 行塞进普通 `<View>`」。
 - 验证：R5。
 
@@ -139,7 +152,7 @@ Tags: bug, code:js, scope:mobile
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |--------|-----------|-----------|----------|----------|----------|------------------------|
 | R1 `ScrollView` 横向契约组件级（`overflowX/overflowY/webkit/maxWidth` + style 合并 + 标记 + 纵向不受影响 + 调用方覆盖；jsdom `render(`） | `frontend-mobile/src/taro-shim.js`、`frontend-mobile/scripts/page-smoke/scrollx-contract-3381.test.jsx` | `bash scripts/verify-3381.sh r1` | 横向 `scrollX` / 纵向 `scrollY` / 调用方显式 `overflowX` 三态 | H5（Vite/shim，jsdom） | `WRAPPER_SCROLLX_OVERFLOWX=1`、`WRAPPER_SCROLLX_OVERFLOWY=1`、`WRAPPER_SCROLLY_UNAFFECTED=1`、`WRAPPER_STYLE_MERGED=1`、`WRAPPER_MARKER=1`、`VITEST_EXIT_WRAPPER=0` | R1（`docs/evidence/3381/R1-contract.txt`） |
-| R2 真实布局正例：chips 条可横滑、页面不被撑宽、chip 可点且改筛（真实 Chromium + 真实 Tailwind CSS + 真实页面组件，调用点零改动） | `scripts/verify-3381-layout.mjs`（夹具入口为生产页面组件与生产 shim） | `bash scripts/verify-3381.sh r2`（路由 `/my-leases`，视口 390×844） | 首屏 `total=2`；容器内 7 个 chip；点「租赁中」 | H5（真实 Chromium 布局引擎） | `PAGE_OVERFLOW_PX=0`、`CHIPS_SCROLLABLE=1`、`CHIPS_SCROLLED=1`、`CHIPS_COUNT=7`、`CHIP_CLICK_REQUESTS=1`、`RENDER_ERRORS=0`、`HARNESS_EXIT=0` | R2（`docs/evidence/3381/R2-layout.txt`） |
+| R2 真实布局正例：chips 条可横滑、页面不被撑宽、chip 可点且改筛（真实 Chromium + 真实 Tailwind CSS + 真实页面组件，调用点零改动） | `scripts/verify-3381-layout.mjs`（夹具入口为生产页面组件与生产 shim） | `bash scripts/verify-3381.sh r2`（路由 `/my-leases`，视口 375×667） | 首屏 `total=2`；容器内 7 个 chip；点「租赁中」 | H5（真实 Chromium 布局引擎） | `PAGE_OVERFLOW_PX=0`、`CHIPS_SCROLLABLE=1`、`CHIPS_SCROLLED=1`、`CHIPS_COUNT=7`、`CHIP_CLICK_REQUESTS=1`、`RENDER_ERRORS=0`、`HARNESS_EXIT=0` | R2（`docs/evidence/3381/R2-layout.txt`） |
 | R3 负例：剥离横向契约锚点块 → 同一夹具页面被撑宽且容器不可横滑（红绿可证） | `frontend-mobile/src/taro-shim.js`（运行时 plant 副本）、`scripts/verify-3381-layout.mjs` | `bash scripts/verify-3381.sh r3` | 同 R2 夹具，alias 指向剥离契约的 shim 副本 | H5（真实 Chromium 布局引擎） | `PLANT_PAGE_OVERFLOW_GT0=1`、`PLANT_CHIPS_SCROLLED=0`、`PLANT_RENDER_ERRORS=0`、`HARNESS_PLANT_EXIT=0` | R3（`docs/evidence/3381/R3-negative.txt`） |
 | R4 既有用例回归（shim 属共享层，必须证明未回归且既有用例零改动） | `frontend-mobile/scripts/page-smoke/`（3 个既有文件，未改） | `bash scripts/verify-3381.sh r4`（一次 vitest 跑 3 个文件） | fix commit 的既有用例 | H5（jsdom） | `REGRESSION_FILES=3`、`REGRESSION_EXIT=0`、`REGRESSION_UNCHANGED=1` | R4（`docs/evidence/3381/R4-regression.txt`） |
 | R5 文档口径（evidence_type: static）：§2 新增横向滚动行（下一可用 A 编号）、C6 收敛、§2.1a 新准则 | `docs/cases/h5-weapp-differences.md`、`docs/spec/ui/ui.md` | `bash scripts/verify-3381.sh r5` | 修后文档 | 不适用（文档） | `DIFF_TABLE_SCROLLX_ROW=1`、`DIFF_C6_RESOLVED=1`、`UI_SPEC_SCROLL_X=1`、`DOCS_EXIT=0` | R5（`docs/evidence/3381/R5-docs.txt`） |
@@ -150,7 +163,7 @@ Tags: bug, code:js, scope:mobile
 | 变更点 | fixture（精确输入/seed） | entry（生产入口） | artifact（仓库可见路径） | assertions | negative（必须失败的反例） |
 |--------|--------------------------|-------------------|--------------------------|------------|----------------------------|
 | R1 | `render(<ScrollView scrollX style={{padding:8}} onScrollToLower={spy}>chips</ScrollView>)`；纵向 `render(<ScrollView scrollY>…)`；覆盖态 `render(<ScrollView scrollX style={{overflowX:'scroll'}}>…)` | `cd frontend-mobile && ./node_modules/.bin/vitest run --config vitest.config.js scripts/page-smoke/scrollx-contract-3381.test.jsx`（包装于 `scripts/verify-3381.sh r1`） | `docs/evidence/3381/R1-contract.txt` | 横向根元素 `style.overflowX==='auto'`、`style.overflowY==='hidden'`、`webkitOverflowScrolling==='touch'`、`maxWidth==='100%'`；调用方 `padding:8px` 保留；`data-scroll-x==='1'`；无 `scrollx`/`enhanced`/`showscrollbar` DOM 属性；纵向根元素**无** `overflowX` 与 `maxWidth:100%`；覆盖态最终值 `scroll` | 判定条件丢掉 `scrollX`（纵向也注入）→ `WRAPPER_SCROLLY_UNAFFECTED` 失配；把契约写在调用页 → R1 各项为 0；合并顺序颠倒（契约盖掉调用方）→ 覆盖态取值失配 |
-| R2 | 真实 Chromium（视口 390×844）、真实 `tailwind.config.mjs` 产物 CSS、真实 `frontend-mobile/src/pages/MyLeases.jsx` + 真实 shim；`localStorage.token`=顾客 JWT 形状；`window.fetch` 桩对 `/orders?...` 返回 `{code:20000,data:{list:[2 条],total:2}}` 并记录 URL | `bash scripts/verify-3381.sh r2`（`scripts/verify-3381-layout.mjs main`） | `docs/evidence/3381/R2-layout.txt` | `documentElement.scrollWidth - innerWidth` 取整后为 0；`[data-scroll-x="1"]` 的 `scrollWidth > clientWidth`；该容器 `scrollLeft` 赋 200 后回读大于 0；容器内 `button` 恰好 7 个；点击「租赁中」后出现含 `status=in_lease` 的请求；`window.onerror` 为空 | 容器无 `overflowX` 时页面被撑宽（R3 判定）；chips 只剩 1 项（夹具退化）→ 溢出量 0 → R3 判红；容器不可横滑（`scrollLeft` 回读 0）→ `CHIPS_SCROLLED` 失配 |
+| R2 | 真实 Chromium（视口 375×667）、真实 `tailwind.config.mjs` 产物 CSS、真实 `frontend-mobile/src/pages/MyLeases.jsx` + 真实 shim；`localStorage.token`=顾客 JWT 形状；`window.fetch` 桩对 `/orders?...` 返回 `{code:20000,data:{list:[2 条],total:2}}` 并记录 URL | `bash scripts/verify-3381.sh r2`（`scripts/verify-3381-layout.mjs main`） | `docs/evidence/3381/R2-layout.txt` | `documentElement.scrollWidth - innerWidth` 取整后为 0；`[data-scroll-x="1"]` 的 `scrollWidth > clientWidth`；该容器 `scrollLeft` 赋 200 后回读大于 0；容器内 `button` 恰好 7 个；点击「租赁中」后出现含 `status=in_lease` 的请求；`window.onerror` 为空 | 容器无 `overflowX` 时页面被撑宽（R3 判定）；chips 只剩 1 项（夹具退化）→ 溢出量 0 → R3 判红；容器不可横滑（`scrollLeft` 回读 0）→ `CHIPS_SCROLLED` 失配 |
 | R3 | 与 R2 完全相同的夹具、CSS、视口与页面组件，只把 `@tarojs/components` alias 指向「剥离 `#3381:HORIZONTAL_OVERFLOW_CONTRACT` 区间」的 shim 副本（运行时生成） | `bash scripts/verify-3381.sh r3`（`scripts/verify-3381-layout.mjs plant`） | `docs/evidence/3381/R3-negative.txt` | 页面横向溢出量大于 0（宽于视口）；容器 `scrollLeft` 赋 200 后回读仍为 0；渲染无 error | 锚点缺失 → exit 2（不得判负例成立）；plant 未生效（仍走修后 shim）→ 溢出量 0 → 判红；用 `tmp/` 手搓 HTML 代替真实组件 → 与 R2 夹具不一致，判红 |
 | R4 | fix commit 的 3 个既有用例（`smoke.test.jsx` / `home-scroll-layout.test.jsx` / `instrument-loss-2615.test.jsx`），未改动 | `bash scripts/verify-3381.sh r4` | `docs/evidence/3381/R4-regression.txt` | vitest 三文件 exit 0；`git diff --name-only $(git merge-base origin/develop HEAD) HEAD` 的变更集不含这 3 个文件 | 任一既有用例失败 → `REGRESSION_EXIT` 非 0；为适配本单改动既有用例 → `REGRESSION_UNCHANGED` 失配 |
 | R5 | 修后 `docs/cases/h5-weapp-differences.md`（§2 横向滚动新行、§4 C6 收敛行）与 `docs/spec/ui/ui.md`（§2.1a 新行） | `bash scripts/verify-3381.sh r5` | `docs/evidence/3381/R5-docs.txt` | §2 该行含 `scrollX`、`overflowX`、`overflowY`、`data-scroll-x`、判定「语义等价」（编号不钉死，只断言行存在且唯一）；C6 行含 `#3381` 且含「已收敛」；§2.1a 新行含 `scrollX` 与 `taro-shim` 与「禁止」 | 只改一份文档 → 对应 token 失配；C6 未链 `#3381` 或未标收敛 → `DIFF_C6_RESOLVED` 失配；§2.1a 未写禁止页面手写 `overflowX` → `UI_SPEC_SCROLL_X` 失配 |
@@ -220,7 +233,8 @@ Tags: bug, code:js, scope:mobile
 | D12 | **口径权威**：`historical_baseline` = 修前（H5 无 `overflowX`、页面被撑宽、容器 `scrollLeft` 无效）；`target_semantics` = 修后（`scrollX` ⇒ 横向滚动容器、页面不撑宽、chip 可点）。历史基线只用于 R3 自证伪，正向断言只允许目标口径 | 本计划锁定（避免两套口径混用） |
 | D13 | **不改 AGENTS.md**：其对 `taro-shim.js` 的摘要（「Vite 模式：@tarojs/components → HTML 元素映射」）在摘要粒度仍成立；细则进 `docs/spec/ui/ui.md` §2.1a | Architect（文档层级） |
 | D14 | **记录非本机状态**：本计划不写入任何单机路径/私有脚本；基线 commit、行号锚点与判据命令均可由 `git show` / `grep` 复现；Chromium 定位以 `CHROME_BIN` 或 `$HOME/.cache/ms-playwright` 扫描的**代码机制**表述 | AGENTS.md「禁止把本机状态写进 Issue/计划」 |
-| D15 | **§2 差异编号不钉死**：基线最大号是 `A26`（#3122 / #3313 已占用 A25 / A26），且前置 #3372 落地也会新增一行 → 本单新增行取**开工时** `grep` 最大号 +1（预期 `A27` 起），R5 只断言「该行存在且唯一 + 内容齐备」，不断言具体编号 | Architect（编号并发写入冲突防护；D7 依赖带来的编号漂移） |
+| D15 | **§2 差异编号不钉死**：基线最大号是 `A29`（`1c74a98e5`），且前置 #3372 落地新增了行 → 本单新增行取**开工时** `grep` 最大号 +1（预期 `A30` 起），R5 只断言「该行存在且唯一 + 内容齐备」，不断言具体编号 | Architect（编号并发写入冲突防护；D7 依赖带来的编号漂移） |
+| D16 | **布局夹具视口固定 `375×667`（Rev 2）**：`390×844` 在无 CJK 字体的结点上不判别（chips 行 364px < 358px 内容盒），375 在有/无 CJK 字体两种结点上都判别；视口本身不设 token，「是否判别」由 R3 反向自证（`PLANT_PAGE_OVERFLOW_GT0` 必须为 1，否则 `RESULT: FAIL`）。禁止用字体资产、`letter-spacing`、`min-width` 等手段造溢出 | Architect（`fixture_mismatch` 升级收口；正文验收方向 2「一条 H5 渲染证据 + 一条负例」） |
 
 ### 10. Out of Scope
 
@@ -273,7 +287,7 @@ Tags: bug, code:js, scope:mobile
 
 - #3372
 
-> 依赖理由：本单只在其 `ScrollView` 组件化成果上追加横向分支（同一文件、同一 owner）。前置未达 `ready`/`done` 前 `/work` 必须 HOLD，禁止自行重写 `ScrollView`（见 D7）。
+> 依赖理由：本单只在其 `ScrollView` 组件化成果上追加横向分支（同一文件、同一 owner）。Rev 2 复核：前置已满足（`status:done`，`ScrollView` 组件化与 `data-scroll-x` 已在 `origin/develop` @ `1c74a98e5`），`/work` 可直接执行（开工时按 §1 基线复核逐条自检），禁止自行重写 `ScrollView`（见 D7）。
 
 ### Gate Scope
 
@@ -290,16 +304,18 @@ Tags: bug, code:js, scope:mobile
 ### Workload
 
 - Size: L
+- Rev 2 重估：**不变** —— Δ1/Δ2 只改夹具视口与盲区登记，不增删文件与证据行；Δ3 只是基线刷新
 - Basis: 8 个交付文件（1 个产品源：shim 横向分支；1 个 jsdom 用例；1 个真实 Chromium 布局夹具；1 个证据 runner；2 份核心文档；plan 快照）+ 6 条证据行（含 2 次真实浏览器布局运行与 1 次既有用例回归）；无后端、无 migration、无 API 契约、无 DB、无跨仓依赖。产品实现面虽小，但验收面覆盖「组件契约 + 真实布局 + 红绿自证 + 既有回归 + 规格口径 + 静态隔离」，按 rubric（>5 文件 / >4 证据行）计 L；不拆分：拆开会让 shim 分支与布局证据分属两单，证据与实现脱钩。
-- Confidence: medium（缺陷由静态机制定位且沙盘可推演；真实 Chromium 夹具在本仓首次用于 mobile 页面，虚拟时间 / Tailwind CLI / 度量取整均由 R2 自身断言兜底，工具盲区已在 §1 登记）
+- Confidence: medium（缺陷由静态机制定位且沙盘可推演；真实 Chromium 夹具在本仓首次用于 mobile 页面，虚拟时间 / Tailwind CLI / 度量取整均由 R2 自身断言兜底；Rev 2 已把**字体度量**列为盲区 8，并用「两种字体配置都判别的 375 视口 + R3 反向自证」兜底）
 
 ### Core Update（核心文档同步）
 
 | 文档 | 当前状态 | 修改内容 | 原因 |
 |---|---|---|---|
-| `docs/cases/h5-weapp-differences.md`（核心文档）§2 差异表 | A1–A26，无横向滚动契约条目 | 新增**下一可用编号**（开工时最大号 +1，基线为 `A26`；编号不钉死）：H5 `ScrollView scrollX` 由 shim 补 `overflowX:auto` + `overflowY:hidden` + `-webkit-overflow-scrolling:touch` + `maxWidth:100%`；weapp 原生 `<scroll-view scroll-x>`；判定「可接受差异 + 语义等价」（内容不收缩、页面不被撑宽、容器可横滑） | 本单引入新的平台实现差异，按文件顶部「强制同步要求」必须先登记 |
-| `docs/cases/h5-weapp-differences.md`（核心文档）§4 真分歧表 | C6（由 #3372 预登记：`scrollX` 横向变体 → #3381） | 把 C6 更新为**已收敛（#3381）**，保留行文形如 C2/C4/C5 | 真分歧落地后必须闭链，不能长期滞留 |
+| `docs/cases/h5-weapp-differences.md`（核心文档）§2 差异表 | A1–A29，无横向滚动契约条目 | 新增**下一可用编号**（开工时最大号 +1，基线为 `A29` → 预期 `A30`；编号不钉死）：H5 `ScrollView scrollX` 由 shim 补 `overflowX:auto` + `overflowY:hidden` + `-webkit-overflow-scrolling:touch` + `maxWidth:100%`；weapp 原生 `<scroll-view scroll-x>`；判定「可接受差异 + 语义等价」（内容不收缩、页面不被撑宽、容器可横滑） | 本单引入新的平台实现差异，按文件顶部「强制同步要求」必须先登记 |
+| `docs/cases/h5-weapp-differences.md`（核心文档）§4 真分歧表 | C6 已存在（#3372 预登记：`scrollX` 横向变体 → #3381），当前仍为开放行 | 把 C6 更新为**已收敛（#3381）**，保留行文形如 C2/C4/C5 | 真分歧落地后必须闭链，不能长期滞留 |
 | `docs/spec/ui/ui.md`（核心文档）§2.1a 跨端渲染基本准则 | 无横向滚动容器准则 | 新增一行：**横向滚动条必须用 `<ScrollView scrollX>`**（H5 由 `taro-shim` 提供 `overflowX` 契约，weapp 原生）；内容 `whitespace-nowrap`；**禁止**页面手写 `overflowX` / `overflow-x-auto` 或把 chips 行塞进普通 `<View>` | 规格层缺少「横向滚动容器怎么写」的权威口径，是本缺陷无人拦截的根因之一 |
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 

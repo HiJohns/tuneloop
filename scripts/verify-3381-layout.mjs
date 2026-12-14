@@ -31,7 +31,7 @@ const FM = resolve(ROOT, 'frontend-mobile')
 const SHIM = resolve(FM, 'src/taro-shim.js')
 const PLANT_SHIM = resolve(FM, 'scripts/page-smoke/__plant-3381-shim.js')
 const OUT_DIR = OUT_ARG ? resolve(OUT_ARG) : resolve(ROOT, 'tmp/verify-3381-layout', MODE)
-const VIEWPORT = process.env.LAYOUT_VIEWPORT || '390,844'
+const VIEWPORT = process.env.LAYOUT_VIEWPORT || '375,667'
 const VIRTUAL_TIME_BUDGET = 20000
 
 mkdirSync(OUT_DIR, { recursive: true })
