@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3169,
-  "build": "1.0.befff614fa1a",
-  "commit": "befff614fa1afed4a65f4c02415553df1300057c",
+  "build": "1.0.695642d7ff87",
+  "commit": "695642d7ff8757ad8eb4e894e11ba00c0eae4940",
   "dirty": false,
   "plan_sha256": "6001b51cfb400cb954b5809edc66303a4db710ef9a2049140f6483aa4f7ab2e1",
   "environment": "isolated worktree opencode-worktrees/tuneloop/wt-3169 (branch issue-3169, merged with origin/develop d125b71d0); Node v22.23.5 (Taro v4 requires Node 22); every vitest / npm run build:* / eslint wrapped by heavy-run.sh host lock; front-end only (no Go, no DB, no server).",
@@ -22,7 +22,7 @@
         "docs/evidence/3169/R1-setting-entry.txt"
       ],
       "assert": "exit 0；首行 provenance；`@testing-library` 单文件 `vitest run` 真实 `render(` + `fireEvent` 断言 `R1_RENDER_ERRORS=0`、`R1_ENTRY_PRESENT=1`、`R1_ENTRY_NAV=1`、`R1_AGREEMENT_ROWS=8`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R1-setting-entry.txt 末行 RESULT: PASS；实测 token：R1_RENDER_ERRORS=0, R1_ENTRY_PRESENT=1, R1_ENTRY_NAV=1, R1_AGREEMENT_ROWS=8；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R1-setting-entry.txt 末行 RESULT: PASS；实测 token：R1_RENDER_ERRORS=0, R1_ENTRY_PRESENT=1, R1_ENTRY_NAV=1, R1_AGREEMENT_ROWS=8；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R1_RENDER_ERRORS=0`、`R1_ENTRY_PRESENT=1`、`R1_ENTRY_NAV=1`、`R1_AGREEMENT_ROWS=8`",
       "negative": "入口未渲染或点击无跳转 → `R1_ENTRY_PRESENT` 或 `R1_ENTRY_NAV` 变 0；误删协议行 → `R1_AGREEMENT_ROWS` 非 8；渲染崩溃 → `R1_RENDER_ERRORS` 非 0",
       "negative_result": "正向验收行；负例由 token 直接承担（入口未渲染 → R1_ENTRY_PRESENT=0、点击不跳转 → R1_ENTRY_NAV=0、协议行被误删 → R1_AGREEMENT_ROWS≠8、渲染抛错 → R1_RENDER_ERRORS≠0），本轮未单独注入变异体。",
@@ -36,7 +36,7 @@
         "docs/evidence/3169/R2-page-render.txt"
       ],
       "assert": "exit 0；首行 provenance；`render(` 后断言 `R2_RENDER_ERRORS=0`、`R2_NOTICE_ITEMS=4`、`R2_CONFIRM_INPUT=1`、`R2_PASSWORD_INPUT=1`、`R2_SUBMIT_BUTTON=1`、`R2_SUBMIT_HEIGHT=48`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R2-page-render.txt 末行 RESULT: PASS；实测 token：R2_RENDER_ERRORS=0, R2_NOTICE_ITEMS=4, R2_CONFIRM_INPUT=1, R2_PASSWORD_INPUT=1, R2_SUBMIT_BUTTON=1, R2_SUBMIT_HEIGHT=48；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R2-page-render.txt 末行 RESULT: PASS；实测 token：R2_RENDER_ERRORS=0, R2_NOTICE_ITEMS=4, R2_CONFIRM_INPUT=1, R2_PASSWORD_INPUT=1, R2_SUBMIT_BUTTON=1, R2_SUBMIT_HEIGHT=48；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R2_RENDER_ERRORS=0`、`R2_NOTICE_ITEMS=4`、`R2_CONFIRM_INPUT=1`、`R2_PASSWORD_INPUT=1`、`R2_SUBMIT_BUTTON=1`、`R2_SUBMIT_HEIGHT=48`",
       "negative": "漏影响说明条目 → `R2_NOTICE_ITEMS` 非 4；用原生 input 代替 Taro Input（weapp 不渲染）→ `R2_CONFIRM_INPUT` 变 0；按钮未复用 48px 共享契约 → `R2_SUBMIT_HEIGHT` 非 48",
       "negative_result": "正向验收行；负例由 token 直接承担（漏说明条目 → R2_NOTICE_ITEMS≠4、用原生 input 代替 Taro Input → R2_CONFIRM_INPUT/R2_PASSWORD_INPUT=0、未复用 48px 共享契约 → R2_SUBMIT_HEIGHT≠48），本轮未单独注入变异体。",
@@ -50,7 +50,7 @@
         "docs/evidence/3169/R3-confirm-guard.txt"
       ],
       "assert": "exit 0；首行 provenance；`fireEvent` 提交断言 `R3_NO_REQUEST_ON_MISMATCH=1`、`R3_CONFIRM_INLINE_ERROR=1`、`R3_REQUEST_ON_MATCH=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R3-confirm-guard.txt 末行 RESULT: PASS；实测 token：R3_NO_REQUEST_ON_MISMATCH=1, R3_CONFIRM_INLINE_ERROR=1, R3_REQUEST_ON_MATCH=1；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R3-confirm-guard.txt 末行 RESULT: PASS；实测 token：R3_NO_REQUEST_ON_MISMATCH=1, R3_CONFIRM_INLINE_ERROR=1, R3_REQUEST_ON_MATCH=1；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R3_NO_REQUEST_ON_MISMATCH=1`、`R3_CONFIRM_INLINE_ERROR=1`、`R3_REQUEST_ON_MATCH=1`",
       "negative": "错字仍发请求 → `R3_NO_REQUEST_ON_MISMATCH` 变 0；不显示行内错误 → `R3_CONFIRM_INLINE_ERROR` 变 0；正确词不发请求 → `R3_REQUEST_ON_MATCH` 变 0",
       "negative_result": "负例已在本行用例内实测：错字「注销」提交后 request 调用数=0 且出现行内错误（R3_NO_REQUEST_ON_MISMATCH=1、R3_CONFIRM_INLINE_ERROR=1），改为逐字匹配后调用数恰好 1（R3_REQUEST_ON_MATCH=1）。",
@@ -63,10 +63,10 @@
       "artifacts": [
         "docs/evidence/3169/R4-blockers.txt"
       ],
-      "assert": "exit 0；首行 provenance；`@testing-library` 渲染断言 `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_SUBMIT_ENABLED=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R4-blockers.txt 末行 RESULT: PASS；实测 token：R4_ORDERS_RENDERED=1, R4_ORDER_STATUS_CN=1, R4_ORDER_JUMP=1, R4_SUBMIT_ENABLED=1, R4_BILLS_RENDERED=1, R4_BILL_AMOUNT_YUAN=1, R4_BILL_TYPE_CN=1, R4_BILL_JUMP=1；provenance commit=befff614fa1a dirty=false",
-      "expected": "`R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_SUBMIT_ENABLED=1`",
-      "negative": "只弹通用 toast 不展示明细 → `R4_ORDERS_RENDERED` 或 `R4_BILLS_RENDERED` 变 0；金额按分显示（1200 而非 ¥12.00）→ `R4_BILL_AMOUNT_YUAN` 变 0；阻断后按钮仍禁用 → `R4_SUBMIT_ENABLED` 变 0",
+      "assert": "exit 0；首行 provenance；`@testing-library` 渲染断言 `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_BILL_JUMP=1`、`R4_SUBMIT_ENABLED=1`；末行 `RESULT: PASS`",
+      "actual": "docs/evidence/3169/R4-blockers.txt 末行 RESULT: PASS；实测 token：R4_ORDERS_RENDERED=1, R4_ORDER_STATUS_CN=1, R4_ORDER_JUMP=1, R4_SUBMIT_ENABLED=1, R4_BILLS_RENDERED=1, R4_BILL_AMOUNT_YUAN=1, R4_BILL_TYPE_CN=1, R4_BILL_JUMP=1；provenance commit=695642d7ff87 dirty=false",
+      "expected": "`R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_BILL_JUMP=1`、`R4_SUBMIT_ENABLED=1`",
+      "negative": "只弹通用 toast 不展示明细 → `R4_ORDERS_RENDERED` 或 `R4_BILLS_RENDERED` 变 0；金额按分显示（1200 而非 ¥12.00）→ `R4_BILL_AMOUNT_YUAN` 变 0；阻断后按钮仍禁用 → `R4_SUBMIT_ENABLED` 变 0；H5 写 `/order?id=`（未注册路由）或点击后未渲染订单详情桩 → `R4_BILL_JUMP` 变 0",
       "negative_result": "本轮修复的红绿对象：计划原 URL `/order?id=` 在 App-H5 无匹配路由（仅注册 `/order/:id`），点击「去处理账单」落空白页；新断言要求点击后必须渲染 ORDER_DETAIL_STUB，旧 URL 下该断言必红。另：40921 若直接渲染枚举值 → R4_ORDER_STATUS_CN=0；amount 未走 formatCents（1200 而非 ¥12.00）→ R4_BILL_AMOUNT_YUAN=0。",
       "pass": true
     },
@@ -78,7 +78,7 @@
         "docs/evidence/3169/R5-error-branches.txt"
       ],
       "assert": "exit 0；首行 provenance；`render(` + `fireEvent` 断言 `R5_PASSWORD_RETAINED=1`、`R5_THROTTLE_SECONDS=60`、`R5_THROTTLE_SUBMIT_DISABLED=1`、`R5_LOCKED_SECONDS=30`、`R5_FORBIDDEN_NO_RETRY=1`、`R5_SERVER_ERROR_RETRY=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R5-error-branches.txt 末行 RESULT: PASS；实测 token：R5_PASSWORD_RETAINED=1, R5_THROTTLE_SECONDS=60, R5_THROTTLE_SUBMIT_DISABLED=1, R5_LOCKED_SECONDS=30, R5_FORBIDDEN_NO_RETRY=1, R5_SERVER_ERROR_RETRY=1；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R5-error-branches.txt 末行 RESULT: PASS；实测 token：R5_PASSWORD_RETAINED=1, R5_THROTTLE_SECONDS=60, R5_THROTTLE_SUBMIT_DISABLED=1, R5_LOCKED_SECONDS=30, R5_FORBIDDEN_NO_RETRY=1, R5_SERVER_ERROR_RETRY=1；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R5_PASSWORD_RETAINED=1`、`R5_THROTTLE_SECONDS=60`、`R5_THROTTLE_SUBMIT_DISABLED=1`、`R5_LOCKED_SECONDS=30`、`R5_FORBIDDEN_NO_RETRY=1`、`R5_SERVER_ERROR_RETRY=1`",
       "negative": "把 42900 当密码错误并清空输入框 → `R5_PASSWORD_RETAINED` 变 0；不展示剩余秒数 → `R5_THROTTLE_SECONDS` 非 60；40924 仍可重试 → `R5_FORBIDDEN_NO_RETRY` 变 0",
       "negative_result": "本轮修复验证（固定 setInterval 时钟推进）：42900 首帧显示 60 秒且按钮禁用，推进 1s 显示 59 秒，推进至 0 后等待文案清除且按钮恢复可点；42300 同路径 30→29→0。旧实现文案冻结在初始秒数且过期不清 → 新断言必红。另：把 42900 当密码错误清空输入 → R5_PASSWORD_RETAINED=0；40924 仍可重试 → R5_FORBIDDEN_NO_RETRY=0。",
@@ -92,7 +92,7 @@
         "docs/evidence/3169/R6-success.txt"
       ],
       "assert": "exit 0；首行 provenance；`render(` + `fireEvent` 断言 `R6_RENDER_ERRORS=0`、`R6_TOKEN_CLEARED=1`、`R6_PERMS_CLEARED=1`、`R6_TOAST_CALLS=1`、`R6_HOME_RESET_CALLS=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R6-success.txt 末行 RESULT: PASS；实测 token：R6_RENDER_ERRORS=0, R6_TOKEN_CLEARED=1, R6_PERMS_CLEARED=1, R6_TOAST_CALLS=1, R6_HOME_RESET_CALLS=1；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R6-success.txt 末行 RESULT: PASS；实测 token：R6_RENDER_ERRORS=0, R6_TOKEN_CLEARED=1, R6_PERMS_CLEARED=1, R6_TOAST_CALLS=1, R6_HOME_RESET_CALLS=1；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R6_RENDER_ERRORS=0`、`R6_TOKEN_CLEARED=1`、`R6_PERMS_CLEARED=1`、`R6_TOAST_CALLS=1`、`R6_HOME_RESET_CALLS=1`",
       "negative": "只清 token 不清权限缓存 → `R6_PERMS_CLEARED` 变 0；未 toast → `R6_TOAST_CALLS` 非 1；未回首页 → `R6_HOME_RESET_CALLS` 变 0",
       "negative_result": "本轮修复验证（时序断言）：成功响应后先断言 toast 调用 1 次且 resetToHome 尚未调用（页面仍在、toast 可见窗口），随后等待 800ms 延迟后才断言 resetToHome 调用 1 次。旧实现同 tick 调 resetToHome → reset 提前调用断言必红。另：只清 token 不清权限缓存 → R6_PERMS_CLEARED=0；未 toast → R6_TOAST_CALLS≠1。",
@@ -106,7 +106,7 @@
         "docs/evidence/3169/R7-weapp-probe.txt"
       ],
       "assert": "exit 0；首行 provenance；`evidence_type: static` 产物结构断言（构建退出码 + wxml 原生标签探针 + 页面 bundle 存在）`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R7-weapp-probe.txt 末行 RESULT: PASS；实测 token：R7_WEAPP_BUILD_EXIT=0, R7_WEAPP_NATIVE_TAGS=0, R7_WEAPP_PAGE_BUNDLE=1；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R7-weapp-probe.txt 末行 RESULT: PASS；实测 token：R7_WEAPP_BUILD_EXIT=0, R7_WEAPP_NATIVE_TAGS=0, R7_WEAPP_PAGE_BUNDLE=1；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`",
       "negative": "引入原生 `div/img/button/input` 做可达控件 → `R7_WEAPP_NATIVE_TAGS` 非 0；漏 `weappPages` 登记 → `R7_WEAPP_PAGE_BUNDLE` 变 0；Node 24 构建 → 失败",
       "negative_result": "负例由 token 直接承担（引入原生 div/img/button/input 做可达控件 → R7_WEAPP_NATIVE_TAGS≠0、漏 weappPages 登记 → R7_WEAPP_PAGE_BUNDLE=0、Node 24 构建 → 构建非 0）；本轮以实际构建产物探针判定。",
@@ -120,7 +120,7 @@
         "docs/evidence/3169/R8-h5-build.txt"
       ],
       "assert": "exit 0；首行 provenance；Node 22 `npm run build:h5` 退出码进 token `R8_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R8-h5-build.txt 末行 RESULT: PASS；实测 token：R8_H5_BUILD_EXIT=0；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R8-h5-build.txt 末行 RESULT: PASS；实测 token：R8_H5_BUILD_EXIT=0；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R8_H5_BUILD_EXIT=0`",
       "negative": "漏 H5 薄壳或 `h5Pages` 登记 → 构建失败；Node 24 构建 → 失败",
       "negative_result": "负例由 token 直接承担（漏 H5 薄壳或 h5Pages 登记 → 薄壳解析失败、R8_H5_BUILD_EXIT≠0；Node 24 构建 → 失败）；本轮以实际构建退出码判定。",
@@ -134,7 +134,7 @@
         "docs/evidence/3169/R9-eslint.txt"
       ],
       "assert": "exit 0；首行 provenance；`npx eslint` 退出码 + `no-undef` 命中数 + 检查文件数 `R9_ESLINT_EXIT=0`、`R9_ESLINT_NO_UNDEF=0`、`R9_ESLINT_FILES=4`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R9-eslint.txt 末行 RESULT: PASS；实测 token：R9_ESLINT_EXIT=0, R9_ESLINT_NO_UNDEF=0, R9_ESLINT_FILES=4；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R9-eslint.txt 末行 RESULT: PASS；实测 token：R9_ESLINT_EXIT=0, R9_ESLINT_NO_UNDEF=0, R9_ESLINT_FILES=4；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R9_ESLINT_EXIT=0`、`R9_ESLINT_NO_UNDEF=0`、`R9_ESLINT_FILES=4`",
       "negative": "漏 import（如 `getInputValue`）→ `R9_ESLINT_NO_UNDEF` 非 0；只 lint 3 文件 → `R9_ESLINT_FILES` 非 4",
       "negative_result": "本轮修复验证：R9_ESLINT_FILES 按实际被 ESLint 解析的文件数计（现有文件数 - ignored 行数）；改动文件中的 .ts 配置/薄壳（app.config.ts 等）由 R7/R8 构建解析覆盖、不计入 lint，脚本内注明；4 个可 lint 的改动 JS/JSX 文件以 --no-ignore 实际 lint。漏 import 如 getInputValue → R9_ESLINT_NO_UNDEF≠0；被 ignore 的文件计入 → R9_ESLINT_FILES≠4。",
@@ -148,7 +148,7 @@
         "docs/evidence/3169/R10-ui-doc.txt"
       ],
       "assert": "exit 0；首行 provenance；`evidence_type: static` 文档断言 `R10_UI_DOC_SECTION=1`、`R10_UI_DOC_FIELDS=2`、`R10_UI_DOC_BLOCKERS=6`、`R10_UI_DOC_SUCCESS=1`；末行 `RESULT: PASS`",
-      "actual": "docs/evidence/3169/R10-ui-doc.txt 末行 RESULT: PASS；实测 token：R10_UI_DOC_SECTION=1, R10_UI_DOC_FIELDS=2, R10_UI_DOC_BLOCKERS=6, R10_UI_DOC_SUCCESS=1；provenance commit=befff614fa1a dirty=false",
+      "actual": "docs/evidence/3169/R10-ui-doc.txt 末行 RESULT: PASS；实测 token：R10_UI_DOC_SECTION=1, R10_UI_DOC_FIELDS=2, R10_UI_DOC_BLOCKERS=6, R10_UI_DOC_SUCCESS=1；provenance commit=695642d7ff87 dirty=false",
       "expected": "`R10_UI_DOC_SECTION=1`、`R10_UI_DOC_FIELDS=2`、`R10_UI_DOC_BLOCKERS=6`、`R10_UI_DOC_SUCCESS=1`",
       "negative": "未新增 `### 2.26` → `R10_UI_DOC_SECTION` 变 0；缺字段说明 → `R10_UI_DOC_FIELDS` 非 2；缺阻断口径 → `R10_UI_DOC_BLOCKERS` 非 6",
       "negative_result": "负例由 token 直接承担（未新增 `### 2.26` → R10_UI_DOC_SECTION=0、缺字段说明 → R10_UI_DOC_FIELDS≠2、缺阻断码口径 → R10_UI_DOC_BLOCKERS≠6、缺成功跳转 → R10_UI_DOC_SUCCESS=0）。",
