@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3396,
+  "build": "1.0.0b7887697a9f",
+  "commit": "0b7887697a9fe77b9624f5d89fa07771e422d04d",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3396.sh r1 > docs/evidence/3396/R1-count-fail.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3396/R1-count-fail.txt"
+      ],
+      "assert": "`R1_COUNT_HTTP=500`、`R1_COUNT_CODE=50000`、`R1_COUNT_MSG_HIT=1`、`R1_COUNT_LIST_ABSENT=1`、`R1_COUNT_LOG_TENANT=1`、`R1_COUNT_LEGACY_200_EMPTY=1`",
+      "actual": "go test ./handlers -run '^TestUserInstruments3396CountFail$' 全绿：真实路由 `GET /api/user/instruments?page=1&pageSize=10&sort=price&search=violin` 在 sqlmock 注入 Count 失败（同名 pricing config 读失败先按 WARN 降级）后返回 500/50000，message 与「统计乐器数量失败」完全相等，响应体既无 `\"list\"` 也无 `\"data\"`；诊断日志含 `count instruments failed`、`tenant=<该租户>` 与 `pageSize=10`；同一 mock 上复刻修前两句（丢弃 error）得到 200 + total=0 + 空列表（canary，token 1）。",
+      "expected": "`500` / `50000` / `1` / `1` / `1` / `1`",
+      "negative": "把 `Count` 的 `.Error` 检查删掉（恢复修前形态）→ handler 返回 200 + `total=0` + 空列表，`R1_COUNT_HTTP` 变 200、`R1_COUNT_LIST_ABSENT` 变 0；把日志参数裁剪到只剩 error → `R1_COUNT_LOG_TENANT` 变 0",
+      "negative_result": "实测红：`git checkout HEAD~1 -- backend/handlers/user_rental.go`（恢复修前丢弃 error 的形态）后重跑同一 runner → `R1_COUNT_HTTP=200`、`R1_COUNT_LIST_ABSENT=0`、`R1_COUNT_MSG_HIT=0`（本机复核物 tmp/red-R1.txt）；恢复修后文件并重跑 → 上述 token 回到 500/1/1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3396.sh r2 > docs/evidence/3396/R2-find-fail.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3396/R2-find-fail.txt"
+      ],
+      "assert": "`R2_FIND_HTTP=500`、`R2_FIND_CODE=50000`、`R2_FIND_MSG_HIT=1`、`R2_FIND_LIST_ABSENT=1`、`R2_FIND_LOG_TENANT=1`、`R2_COUNT_OK=1`",
+      "actual": "go test ./handlers -run '^TestUserInstruments3396FindFail$' 全绿：Count 返回 total=3 后 Find 注入失败 → 500/50000，message 等于「查询乐器列表失败」，响应体无 list/data，日志含 `query instruments failed` 与 `tenant=<该租户>`；sqlmock `ExpectationsWereMet()` 通过，证明 Count 期望已被消费、失败点确实在 Find。",
+      "expected": "`500` / `50000` / `1` / `1` / `1` / `1`",
+      "negative": "把 `Find` 改回无 `.Error` 检查 → 返回 200 + 空列表，`R2_FIND_HTTP` 变 200、`R2_FIND_LIST_ABSENT` 变 0；把 `Count` 也一并注入失败 → `R2_COUNT_OK` 变 0（证明失败点定位失效）",
+      "negative_result": "实测红：同一次修前 checkout 下重跑 r2 → `R2_FIND_HTTP=200`、`R2_FIND_LIST_ABSENT=0`、`R2_FIND_MSG_HIT=0`（本机复核物 tmp/red-R2.txt）；恢复修后文件并重跑 → 500/1/1，且 `R2_COUNT_OK=1` 保持。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3396.sh r3 > docs/evidence/3396/R3-happy-path.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3396/R3-happy-path.txt"
+      ],
+      "assert": "`R3_HAPPY_HTTP=200`、`R3_HAPPY_CODE=20000`、`R3_HAPPY_LIST_LEN=1`、`R3_HAPPY_TOTAL=1`",
+      "actual": "go test ./handlers -run '^TestUserInstruments3396HappyPath$' 全绿：一次性测试库 tuneloop_test_3396（127.0.0.1:15433，TestMain 从模板克隆）种 1 件 stock_status='available' 乐器后，同一路由返回 200/20000、list 长度 1、total 1（该行请求不带 search，避免筛选干扰）。",
+      "expected": "`200` / `20000` / `1` / `1`",
+      "negative": "把错误分支写成无条件 500（或把 `Count` 检查放到成功返回之后仍 `return`）→ `R3_HAPPY_HTTP` 变 500；把种子的 `stock_status` 改成 `rented` → `R3_HAPPY_LIST_LEN` 变 0",
+      "negative_result": "实测红（布局阶段）：该用例最初沿用 R1/R2 的 `search=violin` 请求而种子 SN 不含 violin → `R3_HAPPY_LIST_LEN=0`、`R3_HAPPY_TOTAL=0`（`RESULT: FAIL`），证明成功路径断言可判别空列表；改为不带 search 的请求后转绿。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3396.sh r4 > docs/evidence/3396/R4-docs-api.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3396/R4-docs-api.txt"
+      ],
+      "assert": "`R4_DOC_COUNT_MSG=1`、`R4_DOC_FIND_MSG=1`、`R4_DOC_5XX_ROWS=2`、`R4_DOC_GATE_VIOLATION=0`、`R4_IMPL_ERR_CONCAT=0`",
+      "actual": "bash scripts/verify-3396.sh r4：api.md §6.0 错误码表中 `| 500 | \\`50000\\` |` 行数=2，两处文案逐字命中；check-api-doc-messages.sh --report 输出 VIOLATION=0（rc=0）；UserRentalHandler.ListInstruments 函数体内 5xx 响应恰好 2 处且 message 均为字面量（无 err.Error()/Sprintf）。",
+      "expected": "`1` / `1` / `2` / `0` / `0`",
+      "negative": "文档只加 1 行 5xx（漏 `Find`）→ `R4_DOC_5XX_ROWS` 变 1、`R4_DOC_FIND_MSG` 变 0；把实现文案改写成含 `err.Error()` 的拼接 → `R4_IMPL_ERR_CONCAT` 变 1",
+      "negative_result": "实测红（范围过宽）：最初对整个 `user_rental.go` grep 5xx → 命中 24 处（含其它端点），`R4_IMPL_5XX_RESPONSES=24` 判红；收窄到 ListInstruments 函数体后为 2。文档少登记一行时 `R4_DOC_5XX_ROWS` 会变 1、`R4_DOC_FIND_MSG` 变 0（等值断言，非包含）。",
+      "pass": true
+    }
+  ]
+}
