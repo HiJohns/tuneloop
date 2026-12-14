@@ -352,6 +352,29 @@ func TestCrossMerchant3233TechnicianProfile(t *testing.T) {
 	require.Equal(t, http.StatusConflict, resp.status, resp.raw)
 	assert.EqualValues(t, 0, after-before, "跨商户账号不得落 technician_profiles：%s", resp.raw)
 	assert.EqualValues(t, 1, audits, "命中必须写审计行")
+
+	// 缓存未改写的形态（审计次要观察）：users 单行缓存仍在他商户（B），
+	// technician_profiles 也在 B——跨商户谓词必须先于「user is not in this merchant」，
+	// 仍返回 409/40904（不能错报 40003）。
+	staleUID := uuid.NewString()
+	seedUser3139(t, staleUID, orgB, orgB, "qa3233-tech-stale")
+	require.NoError(t, testfixtures.GetTestDB(t).Create(&models.TechnicianProfile{
+		ID: uuid.NewString(), TenantID: orgB, UserID: staleUID, Status: "active",
+	}).Error)
+	staleBefore := countRows3233(t, "technician_profiles", "user_id = ? AND tenant_id = ?", staleUID, orgA)
+	staleResp := postJSON3139(t, r, "/technician-profiles", `{"user_id":"`+staleUID+`"}`)
+	staleAfter := countRows3233(t, "technician_profiles", "user_id = ? AND tenant_id = ?", staleUID, orgA)
+	staleAudits := auditCount3233(t, staleUID)
+
+	tok3233(t, "XC_TECH_STALE_STATUS", staleResp.status)
+	tok3233(t, "XC_TECH_STALE_CODE", staleResp.code)
+	tok3233(t, "XC_TECH_STALE_ROWS_ADDED", int(staleAfter-staleBefore))
+	tok3233(t, "XC_TECH_STALE_AUDIT", int(staleAudits))
+
+	require.Equal(t, http.StatusConflict, staleResp.status, staleResp.raw)
+	assert.Equal(t, 40904, staleResp.code, staleResp.raw)
+	assert.EqualValues(t, 0, staleAfter-staleBefore, "缓存未改写时仍不得落 technician_profiles：%s", staleResp.raw)
+	assert.EqualValues(t, 1, staleAudits, "命中必须写审计行")
 }
 
 // TestCrossMerchant3233Confirmation covers R6: 会话确认（site_staff 与 merchant_admin）

@@ -24,6 +24,7 @@ import (
 	"sort"
 	"strings"
 
+	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
@@ -120,6 +121,51 @@ WHERE tp.user_id = ? AND tp.tenant_id NOT IN ? AND tp.status = 'active'
 	return rows, nil
 }
 
+// localUserIDsByIdentity 按管理员标识（username / email / phone）查找本地既有账号。
+//
+// 用于 CreateSite 的 manager_name/manager_username/manager_email 绑定路径：该路径
+// 不传 manager_id，IAM 可能按 admin_info 复用既有账号，随后 handler 会为该
+// admin_id 写本地 users/site_members。这里在调用 IAM 之前用同一组标识解析本地账号
+// （跨租户：清除自动 tenant 作用域，否则看不到他商户账号），以便命中跨商户谓词时
+// 在 CreateOrganization 之前 409，做到本地/远程零写入。
+func localUserIDsByIdentity(ctx context.Context, db *gorm.DB, username, email, phone string) ([]string, error) {
+	username = strings.TrimSpace(username)
+	email = strings.TrimSpace(email)
+	phone = strings.TrimSpace(phone)
+	clauses := make([]string, 0, 3)
+	args := make([]interface{}, 0, 3)
+	if username != "" {
+		clauses = append(clauses, "username = ?")
+		args = append(args, username)
+	}
+	if email != "" {
+		clauses = append(clauses, "email = ?")
+		args = append(args, email)
+	}
+	if phone != "" {
+		clauses = append(clauses, "phone = ?")
+		args = append(args, phone)
+	}
+	if len(clauses) == 0 {
+		return nil, nil
+	}
+	var users []models.User
+	lookup := db.WithContext(database.IdentityCtx(ctx))
+	if err := lookup.Select("id").
+		Where("deleted_at IS NULL AND ("+strings.Join(clauses, " OR ")+")", args...).
+		Find(&users).Error; err != nil {
+		return nil, fmt.Errorf("query local users by admin identity: %w", err)
+	}
+	ids := make([]string, 0, len(users))
+	for _, u := range users {
+		if u.ID != "" {
+			ids = append(ids, u.ID)
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
 // crossMerchantNames 解析商户展示名（best effort：解析失败只回落 org id，
 // 不改变拦截判定）。查询用 Table + 无 TenantID 的落地结构，避免被
 // GORM 自动 tenant 作用域二次过滤（商户 org 与平台 tenant 不是一个键）。
@@ -190,6 +236,7 @@ func auditCrossMerchantRejection(db *gorm.DB, merchantOrgID, actorID, userID str
 //   - 未命中 → blocked=false，调用方继续；
 //   - 命中 → 写审计 + 409/40904，返回 status/body；
 //   - 谓词查询失败 → **500，不降级为放行**（故障期不得静默授予跨商户身份）。
+//
 // extraDetails 是可选的审计附加字段（例如 W6 的 `entry`），只影响审计行，不影响判定。
 func crossMerchantRejection(c *gin.Context, db *gorm.DB, merchantOrgID, userID string, extraDetails ...map[string]interface{}) (status int, body gin.H, blocked bool) {
 	hits, err := otherMerchantIdentities(db, []string{merchantOrgID}, userID)
@@ -319,4 +366,3 @@ func dbContext(db *gorm.DB) context.Context {
 	}
 	return context.Background()
 }
-

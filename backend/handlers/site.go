@@ -402,6 +402,28 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		}
 	}
 
+	// #3233 W6（manager_name/manager_username/manager_email 绑定路径）：未传
+	// manager_id 时，IAM 会按 admin_info 复用既有账号并在随后落本地
+	// users/site_members。先用同一组标识解析本地账号并跑唯一谓词；命中必须在
+	// CreateOrganizationWithToken 之前 409，做到 IAM 组织 0 次、本地 0 行。
+	if managerUUID == nil && adminInfo != nil {
+		candidateIDs, lookupErr := localUserIDsByIdentity(ctx, db, req.ManagerUsername, req.ManagerEmail, req.ManagerPhone)
+		if lookupErr != nil {
+			log.Printf("[CreateSite] cross-merchant identity lookup failed: %v", lookupErr)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "无法校验账号的商户归属，请稍后重试",
+			})
+			return
+		}
+		for _, candidateID := range candidateIDs {
+			if rejectCrossMerchantIdentity(c, db, anchorOrgID, candidateID,
+				map[string]interface{}{"entry": "POST /api/merchant/sites"}) {
+				return
+			}
+		}
+	}
+
 	iamReq := &services.CreateOrganizationRequest{
 		Name:             siteName,
 		ParentID:         anchorOrgID,
@@ -458,6 +480,20 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	if hasAdmin {
 		if _, parseErr := uuid.Parse(adminID); parseErr != nil {
 			hasAdmin = false
+		}
+	}
+
+	// #3233 W6（IAM 解析的 admin_id 兜底）：manager_name 路径的本地标识查找可能
+	// 未命中（本地缓存缺失/漂移），IAM 仍可能返回他商户既有账号作为 admin_id，
+	// 随后 handler 会无条件写本地 users/site_members。在落任何本地行之前再跑一次
+	// 唯一谓词；命中则补偿删除刚创建的组织，并返回 409/40904（不得只拦 manager_id）。
+	if hasAdmin && (managerUUID == nil || adminID != managerUUID.String()) {
+		status, body, blocked := crossMerchantRejection(c, db, anchorOrgID, adminID,
+			map[string]interface{}{"entry": "POST /api/merchant/sites"})
+		if blocked {
+			compensateSiteOrg2649(c, iamClient, orgResp.OrgID, anchorOrgID)
+			c.JSON(status, body)
+			return
 		}
 	}
 
