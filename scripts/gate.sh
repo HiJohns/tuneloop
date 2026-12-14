@@ -744,11 +744,14 @@ acquire_lock() { # <lockfile>
     mkdir -p "$dir" 2>/dev/null || { echo "ERROR:GATE_LOCK_DIR_UNWRITABLE" >&2; return 2; }
     lf="$dir/$(basename "$lf")"
   fi
-  exec {LOCK_FD}>"$lf" || { echo "ERROR:GATE_LOCK_OPEN_FAILED file=$lf" >&2; return 2; }
+  # 用追加打开：`>` 会在等待者取锁**之前**就把 leader 写入的元数据截断，
+  # 使运行期 owner_pid/scope 观测静默失效。截断只在拿到锁之后做。
+  exec {LOCK_FD}>>"$lf" || { echo "ERROR:GATE_LOCK_OPEN_FAILED file=$lf" >&2; return 2; }
   if ! flock -w "$LOCK_TIMEOUT" "$LOCK_FD"; then
     echo "ERROR:GATE_L3_LOCK_TIMEOUT file=$lf timeout=${LOCK_TIMEOUT}" >&2
     return 75
   fi
+  : >"$lf"
   {
     printf 'owner_pid=%s\n' "$$"
     printf 'scope=%s\n' "$SCOPE"

@@ -11,10 +11,10 @@
 
 | 事实 | 值 | 可复现命令 |
 |---|---|---|
-| handlers 测试文件数 | **427** | `git ls-tree -r HEAD --name-only backend/handlers \| grep -c '_test\.go$'` |
-| handlers 顶级用例数 | **1436** | `git grep -c '^func Test' HEAD -- 'backend/handlers/*_test.go' \| awk -F: '{s+=$NF} END {print s}'` |
+| handlers 测试文件数 | **433** | `git ls-tree -r HEAD --name-only backend/handlers \| grep -c '_test\.go$'` |
+| handlers 顶级用例数 | **1450** | `git grep -c '^func Test' HEAD -- 'backend/handlers/*_test.go' \| awk -F: '{s+=$NF} END {print s}'` |
 | handlers `t.Skip` 数 | **21** | `git grep -c 't\.Skip' HEAD -- 'backend/handlers/*_test.go' \| awk -F: '{s+=$NF} END {print s}'` |
-| handlers Issue 编号测试文件数 | **337** | `git ls-tree -r HEAD --name-only backend/handlers \| grep '_test\.go$' \| grep -cE '_[0-9]{3,5}_test\.go$'` |
+| handlers Issue 编号测试文件数 | **343** | `git ls-tree -r HEAD --name-only backend/handlers \| grep '_test\.go$' \| grep -cE '_[0-9]{3,5}_test\.go$'` |
 | handlers `t.Parallel` 调用数 | **0** | `git grep -c 't\.Parallel' HEAD -- 'backend/handlers/*_test.go' \| awk -F: '{s+=$NF} END {print s+0}'` |
 | 包级并行度（唯一来源） | **1** | `scripts/gate.sh` 的 `PARALLEL="${GATE_GO_PARALLEL:-1}"` |
 | 预算唯一来源 | `GATE_TIMEOUT`（默认 `30m`） | `scripts/gate.sh`；口径见 `docs/ops/gate-wave-budget.md` |
@@ -277,10 +277,10 @@ l2_contract_revision: required
 l2_flow_contract_revision_recorded: true
 step1_tasks: S1|S2|S3|S4|S5|S6|S7|S8|S9
 test_retirement_issue: HiJohns/tuneloop#3358
-handlers_test_files: 427
-handlers_top_tests: 1436
+handlers_test_files: 433
+handlers_top_tests: 1450
 handlers_skips: 21
-handlers_issue_files: 337
+handlers_issue_files: 343
 handlers_parallel_calls: 0
 -->
 
