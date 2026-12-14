@@ -290,7 +290,9 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, httpCode)
 	assert.Equal(t, 40002, bizCode)
 
-	// 4a': ineligible (second doc uploaded but not verified) → 403/40301
+	// 4a': second doc uploaded but not verified → 403/40313 (#3161 reduced-tier
+	// second-document gate; same flip as #3171 R5-② since creditPath is fixed to
+	// payscore server-side).
 	subUnverified := uuid.New().String()
 	seed1867User(t, db, tenantID, orgID, subUnverified, true, strPtr1867("other"), false, 900)
 	routerUnverified := newCustomerOrderRouter(handler, subUnverified)
@@ -303,7 +305,7 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 		"recommendation_letter": "/uploads/letter-4ap.jpg",
 	})
 	assert.Equal(t, http.StatusForbidden, httpCode)
-	assert.Equal(t, 40301, bizCode)
+	assert.Equal(t, 40313, bizCode)
 
 	// 4b: eligible → order persisted with zeroed deposit (letter not stored, #3162)
 	sub := uuid.New().String()

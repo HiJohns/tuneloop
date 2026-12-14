@@ -470,8 +470,11 @@ func TestDepositWaiver3171FullTierRegression(t *testing.T) {
 		"deposit_credit_path":  "internal",
 		"guarantor_ids":        guarantors,
 	})
+	// #3161 flip: batch now fixes the credit path to payscore server-side, so
+	// the request hits the reduced-tier second-document gate (40313) before
+	// any credit-path eligibility check.
 	require.Equal(t, http.StatusForbidden, httpCode)
-	require.Equal(t, 40301, bizCode)
+	require.Equal(t, 40313, bizCode)
 	emit3171(t, "REDUCED_INTERNAL_NO_SECOND_CODE", bizCode)
 	emit3171(t, "REDUCED_INTERNAL_NO_SECOND_ORDERS", int(orderRows3171(t, db, reducedUser)))
 

@@ -676,14 +676,17 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 **证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）
 
+**#3161 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`，以及 `PUT /api/users/me` 修改证件照键）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 pending `registration` 批次，写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；首次上传（该侧无旧值）不算变更（无审计、无消息）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」。
+
 **审核端（#3162 取代 #2057 裁定3）**: 第二证件类型与介绍信已退役 —— `kind=second_doc` 的 approve **不再要求** `second_doc_type`、**不再返回** `40912 no_intro_letter`，只写 `id_photo_other_verified=true`；请求若仍带 `second_doc_type` 一律接受并忽略。审核队列条目仍返回历史只读的 `id_photo_other_type` / `intro_letter_url`（历史值可能为空，前端须容忍）。
 
 > **#2311 审核分离**：`kind=registration` 的 approve 只写实名/`face_verified`，不再要求或写入 `second_doc_type`/`id_photo_other_verified`；第二证件由独立的 `kind=second_doc` 批次复审（#3162 起 approve 只写 `id_photo_other_verified=true`，类型列不再写入且为历史只读）。注册完成时若有第二证件，服务端幂等创建 `second_doc` pending 批次。删除第二证件（`side=other`）会清空 `id_photo_other_type`/`id_photo_other_verified`/`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`。
 
 **创建订单**（`POST /api/user/orders`、`/user/orders/batch`）：新增前置校验 →
 - 缺证件照 / `face_verified=false` → `40310 need_identity`，`data.reasons: ["no_id_photo" | "not_verified"]`
-- **前端行为约束（#3004）**：前端**不得**因 `40310` 触发全局跳转（禁止 `navigation.redirect` 到核身页）；`request()` 必须抛出携带 `code=40310` 与 `data.reasons` 的 Error（禁止返回 `[]` 等静默吞错形态），`apiFetch()` 原样返回该响应；调用点必须以**可关闭对话框**处理，并保留 `pending_orders` 暂存（`#3005`）
-- 免押叠加校验仍为 `40301`（两个错误码并存，40310 先于 40301）
+- 差额档（`reduced`，仅该档位）第二证件未审核 → `403` + `40313 second_doc_not_verified` + `data.reasons=["second_doc_not_verified"]`（#3161）；顺序固定：`40310` 先于 `40313`，`40313` 先于担保人校验 `40002`；`zero` 档的 `40301` 由 #3171 登记，本码不用于零押金档
+- **前端行为约束（#3004）**：前端**不得**因 `40310` 触发全局跳转（禁止 `navigation.redirect` 到核身页）；`request()` 必须抛出携带 `code=40310` 与 `data.reasons` 的 Error（禁止返回 `[]` 等静默吞错形态），`apiFetch()` 原样返回该响应；调用点必须以**可关闭对话框**处理，并保留 `pending_orders` 暂存（`#3005`）；`40313` 同样以可关闭对话框展示后端原文，不新增全局跳转
+- 免押叠加校验仍为 `40301`（与 40310 并存，40310 先于 40301）
 
 **待提交订单 `pending_orders`**（`userOptionalAuth`，仅本人）
 | 方法 | 路径 | 说明 |
@@ -810,6 +813,10 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 |---|---|---|
 | `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
+| `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
+| `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
+
+> **示例（#3161）**：未实名且证件已变更 `GET /api/users/me` 返回 `id_verify_status` 非 `verified`、`identity_invalidated_at: "2026-12-07T10:00:00Z"`、`identity_invalidation_reason: "id_photo_back_changed"`；已实名未变更用户两字段均为 `null`。前端据此区分「从未核身」与「证件已变更」。
 
 **PUT**：当前用户修改本人资料。新增/明确的字段：
 
@@ -3580,7 +3587,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#1762: `end_date` 由服务端按 `rent_days` 权威重算**——`rent_days > 0` 时服务端以 `end_date = start_date + (rent_days − 1)` 覆盖前端提交值（前端 end_date 仅供参考，不信任）；`rent_days = 0` 时按提交的 start/end 推导天数（legacy 兼容）。批量下单（6.3）同规则（按每项 `rent_days`）。
 >
-> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced` 且满足 #1867 既有资格（#3162：实名 + 第二证件已审核 + 信用分，**不再区分学生/教师**）+ 2 位本人担保人（**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。不满足资格返回 `40301`，担保人缺失返回 `40002`；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
+> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced`，且需实名 + 第二证件已审核（`users.id_photo_other_verified=true`）+ 2 位本人担保人 + 支付差额（#3161：`deposit_credit_path` 由服务端固定为 `payscore`，单件与批量一致，客户端传值被忽略；**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。差额档第二证件未审核返回 `40313`（`data.reasons=["second_doc_not_verified"]`），担保人缺失返回 `40002`（`40313` 先于 `40002`）；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
 
 **响应**:
 ```json
@@ -5579,6 +5586,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - 表单字段 `second_doc_type` / `intro_letter_url` 仍接受（旧客户端兼容），但**不校验、不落库、不报错**（不再有 `40902 no_intro_letter`，非法枚举也不返回 `40002`）
 - `id_photo_other_type` / `intro_letter_url` 为历史只读列：提交/更换第二证件只重置 `id_photo_other_verified=false`，历史值原样保留（不回填、不清空）
 - **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
+- **#3161（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 pending `registration` 批次、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息
 
 **响应**:
 ```json
@@ -9378,6 +9386,7 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 | 40300 | 权限不足 |
 | 40303 | 权限不足（角色/权限范围不匹配；`personnel` 等接口对非授权角色返回 `access denied` 机器码 → 前端映射「暂无权限访问该页面」，#2504） |
 | 40312 | 员工上下文使用顾客域下单接口（`POST /api/user/orders`、`/batch`；员工账户不支持下单，请切换到顾客身份后使用；#2964） |
+| 40313 | 差额押金第二证件门禁（仅 `reduced` 档；`data.reasons=["second_doc_not_verified"]`；`40310` 先于 `40313`，`40313` 先于担保人 `40002`；#3161） |
 | 40400 | 资源不存在 |
 | 40900 | 资源冲突 |
 | 40910 | IAM 创建冲突（未细分字段，#2243/#2290） |

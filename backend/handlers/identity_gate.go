@@ -13,6 +13,37 @@ import (
 // prerequisite (#2037/#2040): ID photo missing and/or real name not verified.
 const BIZNeedIdentity = 40310
 
+// BIZNeedSecondDoc is returned when a reduced-deposit order is blocked because
+// the second certificate has not been approved (#3161). Only the reduced tier
+// uses this code; the zero tier keeps #3171's 40301 waiver gate.
+const BIZNeedSecondDoc = 40313
+
+const secondDocGateMessage = "差额押金需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"
+
+// checkSecondDocVerified reports whether the user's second certificate has
+// been approved by staff. Read failures fail closed.
+func checkSecondDocVerified(db *gorm.DB, userID string) bool {
+	var u models.User
+	if err := db.Select("id_photo_other_verified").First(&u, "id = ?", userID).Error; err != nil {
+		return false
+	}
+	return u.IdPhotoOtherVerified
+}
+
+// requireSecondDocVerified writes the 40313 response and returns false when
+// the second certificate is not approved; returns true otherwise.
+func requireSecondDocVerified(c *gin.Context, db *gorm.DB, userID string) bool {
+	if checkSecondDocVerified(db, userID) {
+		return true
+	}
+	c.JSON(http.StatusForbidden, gin.H{
+		"code":    BIZNeedSecondDoc,
+		"message": secondDocGateMessage,
+		"data":    gin.H{"reasons": []string{"second_doc_not_verified"}},
+	})
+	return false
+}
+
 // CheckIdentityForOrder returns (0, "", nil) when the user may place an order.
 // Otherwise it returns the business code, a user-facing message and the
 // machine-readable reasons (no_id_photo / not_verified) so the checkout can

@@ -58,6 +58,9 @@ export default function FaceVerify() {
   const [status, setStatus] = useState('')
   // #3486: 驳回原因来自 GET /users/me 的 id_verify_reject_reason（仅 rejected 非空）。
   const [rejectReason, setRejectReason] = useState('')
+  // #3161: primary document invalidation fact from GET /users/me.
+  const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('')
+  const [identityInvalidationReason, setIdentityInvalidationReason] = useState('')
   // #3160: 证件照状态三态——'unknown'（取数失败/未返回）不得折叠为 'no'，
   // 否则取数失败会伪装成「没上传证件照」，把用户引去做与真实状态无关的操作。
   const [idPhotoState, setIdPhotoState] = useState('unknown')
@@ -192,6 +195,8 @@ export default function FaceVerify() {
       if (r.code === 20000) {
         setStatus(r.data.id_verify_status || '')
         setRejectReason(r.data.id_verify_reject_reason || '')
+        setIdentityInvalidatedAt(r.data.identity_invalidated_at || '')
+        setIdentityInvalidationReason(r.data.identity_invalidation_reason || '')
         // #3160: 三态——取到数据才判定「有/无」，不得让失败态落进 'no'。
         setIdPhotoState((r.data.id_photo_front || r.data.id_photo_back || r.data.id_photo_other) ? 'yes' : 'no')
         // #2109: 预填自动核身姓名/证号（已有则带出，可修改）
@@ -201,6 +206,8 @@ export default function FaceVerify() {
       } else {
         setIdPhotoState('unknown')
         setRejectReason('')
+        setIdentityInvalidatedAt('')
+        setIdentityInvalidationReason('')
         setLatestBatch(null)
         setBatchQueryFailed(false)
       }
@@ -209,6 +216,8 @@ export default function FaceVerify() {
       // #3486: 取数失败 → 'unknown'（独立于 'no'），页面给「加载失败，请稍后重试」+ 重试入口。
       setIdPhotoState('unknown')
       setRejectReason('')
+      setIdentityInvalidatedAt('')
+      setIdentityInvalidationReason('')
       setLatestBatch(null)
       setBatchQueryFailed(false)
       dialog.toast('加载失败，请稍后重试')
@@ -807,7 +816,23 @@ export default function FaceVerify() {
   // display:inline，纵向 margin 与换行都不生效 → 标题与正文挤成一行。
   // 因此状态条内**每个** <Text> 都显式 `display: 'block'`，外层 View 统一带
   // `data-testid="face-verify-status-bar"` 作为渲染断言锚点（page-smoke R5）。
-  const renderStatusBar = () => {
+  const renderInvalidatedBanner = () => {
+    if (loading || status === 'verified' || !identityInvalidatedAt) return null
+    return (
+      <View data-testid="face-verify-invalidated-banner" style={{ padding: 12, backgroundColor: '#fffbeb', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+        <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '600', display: 'block' }}>
+          {t('证件信息已变更，请重新完成实名核身（审核通过后可继续下单）')}
+        </Text>
+        {identityInvalidationReason ? (
+          <Text style={{ fontSize: 11, color: '#b45309', marginTop: 4, display: 'block' }}>
+            {identityInvalidationReason}
+          </Text>
+        ) : null}
+      </View>
+    )
+  }
+
+  const renderStatusBarContent = () => {
     if (loading) return null
     if (status === 'verified') {
       return (
@@ -864,6 +889,19 @@ export default function FaceVerify() {
       )
     }
     return null
+  }
+
+  const renderStatusBar = () => {
+    if (loading) return null
+    const content = renderStatusBarContent()
+    const banner = renderInvalidatedBanner()
+    if (!banner) return content
+    return (
+      <View>
+        {banner}
+        {content}
+      </View>
+    )
   }
 
   // #3491: 批次状态查询失败显式提示（不猜测完成/未完成，不显示恢复面板）。
