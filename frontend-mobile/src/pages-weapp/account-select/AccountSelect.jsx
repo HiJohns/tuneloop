@@ -50,11 +50,8 @@ export default function AccountSelect() {
   // 前缀），前端不再自拼 sites.name 或 `商户名 · 网点名`，否则会出现第二套口径。
   // #3243 D3：跨账户的全局序由共享比较器产出（rank → label → user_id）。
   const contextItems = sortLoginPoints(buildLoginPoints(accounts))
-  // 用户名密码登录入口仅员工场景显示（#1639 审计 Bug 3）
-  // #2077：判定改为「存在非顾客上下文」——B1 后自服务注册用户一律带 customer 角色，
-  // 旧口径 `!is_customer` 会让「顾客+员工」双身份账号误隐藏入口。
-  // legacy 分支（无 contexts）的 type 已被映射为 'org'，同样被覆盖。
-  const hasStaff = contextItems.some(it => it.type !== 'customer') || accounts.some(a => !a.is_customer)
+  // #3487 D2：用户名密码登录入口对所有账户构成（含纯顾客、空账户、员工/混合）常显
+  // （此前仅「存在非顾客上下文」时显示，#1639/#2077），保证纯顾客也能从本页切换其他账号。
   const greetingName = accounts[0]?.name || accounts[0]?.nickname || ''
 
   useEffect(() => {
@@ -197,6 +194,9 @@ export default function AccountSelect() {
           const claims = parseJWT(result.data.access_token)
           storage.setItem('login_context', JSON.stringify({ type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }))
         } catch { storage.removeItem('login_context') }
+        // #3487 D5：账切磋换账号后旧账号上下文列表/预取不跨账号残留
+        try { storage.removeItem('login_contexts') } catch {}
+        session.removeItem('wx_accounts_prefetched')
         session.removeItem('wx_login_token')
         eventBus.emit('loginSuccess')
         const postAuth = session.getItem('post_auth_redirect')
@@ -271,12 +271,10 @@ export default function AccountSelect() {
         </View>
       )}
 
-      {hasStaff && (
-        <View onClick={() => setShowPwd(!showPwd)}
-          style={{ padding: '10px 4px', display: 'flex', justifyContent: 'center' }}>
-          <Text style={{ color: '#915F38', fontSize: 14, fontWeight: '600' }}>{showPwd ? '收起' : '用户名密码登录'}</Text>
-        </View>
-      )}
+      <View onClick={() => setShowPwd(!showPwd)}
+        style={{ padding: '10px 4px', display: 'flex', justifyContent: 'center' }}>
+        <Text style={{ color: '#915F38', fontSize: 14, fontWeight: '600' }}>{showPwd ? '收起' : '用户名密码登录'}</Text>
+      </View>
 
       {showPwd && (
         <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16, marginTop: 4, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
