@@ -1,16 +1,30 @@
 {
   "issue": 3486,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3486/tmp/pre-ready-3486.pRfYTk/plan.md",
+  "plan": "docs/evidence/3486/plan.md",
   "plan_sha256": "000c443aabfb13941f8e3a7ffb24db648d72163c82175009f61dee7a7284a17b",
-  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
+  "config_sha": "f6d9902f92d5c6439cc129b4d3a16dd68e959570",
   "provenance": {
-    "build": "1.0.9ab2b1a0d324",
-    "commit": "9ab2b1a0d324c15299dbea577dfd403f7cb52cab",
+    "build": "1.0.63d907f73d14",
+    "commit": "63d907f73d14423d0d40ef5388d118a4dda14ec0",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3486.md",
-  "timestamp": "20261215-025620",
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
+  "summary": "tmp/fix-summary-3486.md",
+  "timestamp": "20261214-194459",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=f6d9902f92d5c6439cc129b4d3a16dd68e959570"
     },
     {
       "id": "P15",
@@ -64,8 +78,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base af7ab52 is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
@@ -80,12 +94,17 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=af7ab524985718181d2f696b8de886a872cfbfd8 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
     },
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "full gate explicitly skipped with recorded reason; source=none"
+      "detail": "full gate explicitly skipped with recorded reason; source=none scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
@@ -119,8 +138,8 @@
     },
     {
       "id": "P13",
-      "status": "N/A",
-      "detail": "allow-local-only: remote reachability skipped (reason recorded)"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3486"
     }
   ]
 }
