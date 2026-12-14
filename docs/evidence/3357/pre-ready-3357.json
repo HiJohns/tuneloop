@@ -1,12 +1,12 @@
 {
   "issue": 3357,
   "overall": "PASS",
-  "plan": "docs/evidence/3357/plan.md",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3357/tmp/pre-ready-3357.kwH2oZ/plan.md",
   "plan_sha256": "defbbb2b5082aa766b36457acf75679d23ae22220a2724085d3d40e08cd8e326",
   "config_sha": "a8d5d21174f5291507f69c50fe23616ec8f28ae3",
   "provenance": {
-    "build": "1.0.25938072eee0",
-    "commit": "25938072eee0b152a5173daf551983cffeb75a36",
+    "build": "1.0.8775eee0475b",
+    "commit": "8775eee0475b7e2e44cbb69c4839dbe86181ac5f",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3357.md",
-  "timestamp": "20261214-042639",
+  "summary": "tmp/work-summary-3357-fix2.md",
+  "timestamp": "20261214-110215",
   "checks": [
     {
       "id": "P1",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=cache command-source=gate.sh scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (4c012d5d2ce9e934d42e7ab4665ee02d04a72998); source head=run baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
