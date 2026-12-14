@@ -4247,7 +4247,7 @@ POST /api/warehouse/orders/:id/assess-damage
 | 任意 | 上传但无适用模板（`required=false`） | `400 / 40002` | 无 |
 
 - 幂等：`order_agreements.order_id` 唯一——同一订单重复上传只更新同一行，不产生第二条待审记录。
-- 是否要求协议（`AgreementRequirementFor` / `AgreementStatusFor` 为唯一共享判定）：订单状态 ∈ `reserved` / `paid` / `pending_shipment`，且存在启用的 `deposit_tier` 模板（`scope_value` ∈ 订单 `deposit_tier` 或 `all`）；存量豁免（#3429 D4）：`enabled_at` 为空视为要求，`order.created_at >= enabled_at` 视为要求，否则不要求。
+- 是否要求协议（`AgreementRequirementFor` / `AgreementStatusFor` 为唯一共享判定）：订单状态 ∈ `reserved` / `paid` / `pending_shipment`，且存在启用的 `deposit_tier` 模板（`scope_value` ∈ 订单 `deposit_tier` 或 `all`）；存量豁免（#3429 D4）：`enabled_at` 为空视为要求，`order.created_at >= enabled_at` 视为要求，否则不要求。模板选择顺序确定：档位模板优先于 `all`（`scope_value = order.deposit_tier` 优先），同级按 `enabled_at DESC（NULL 最后）`、`version DESC`、`id ASC`；存量豁免不适用（`enabled_at` 晚于订单）的候选不遮蔽仍适用的候选。
 - 上传校验：`≤10MiB`；类型按 magic-byte 判定，仅允许 `application/pdf` / `image/jpeg` / `image/png`（不信扩展名）。超限或类型不符 → `400 / 40003`。
 - **私有存储**：签署件存放于私有目录/私有桶（key 前缀 `agreements_signed/`），**不得**落入 `/uploads` 公开静态路径——读取只经鉴权端点（路径 `/api/orders/:id/agreement/signed`）回字节，状态载荷不含任何存储路径；本地私有目录落在静态根内或 OSS 缺私有桶时 fail-closed（构造报错，不回落公开目录/公共桶）。
 - 业务码：`40002` 参数/状态非法、`40003` 文件类型/大小非法、`40300` 越权、`40400` 订单/协议不存在（未登录沿用通用 `40100`）。本单不新增门禁码。
