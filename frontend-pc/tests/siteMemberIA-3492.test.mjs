@@ -2,8 +2,8 @@
 //
 // frontend-pc 无组件测试运行器；真实 DOM 渲染/交互证据由 scripts/verify-3492-ui.mjs
 //（esbuild + headless Chromium）承担。本文件只锁源码结构/单一文案源，并包含
-// 旧源码负例对照（FIX_REF^ 的 StaffManagement 必须可被识别为「申请加入」+「网点成员管理」
-// 两个入口，证明新断言能区分旧实现）。
+// 旧源码负例对照（首个 fix(issue-3492) 提交的父提交中的 StaffManagement 必须可被识别为
+// 「申请加入」+「网点成员管理」两个入口，证明新断言能区分旧实现）。
 //
 // 输出 token（供 scripts/verify-3492.sh r2 断言）：
 //   STATIC_STAFF_OLD_APPLY_ENTRY=0 STATIC_STAFF_SINGLE_ADD_BUTTON=1
@@ -88,17 +88,35 @@ test('SiteMemberApplyModal 使用唯一指南常量与单一标题', () => {
   console.log(`STATIC_MODAL_OLD_APPLY_TITLE=${oldTitle}`)
 })
 
-test('旧源码负例对照：FIX_REF^ 的 StaffManagement 同时存在申请加入与网点成员管理', () => {
+const resolveOldSourceRef = () => {
+  if (process.env.OLD_SOURCE_REF) return process.env.OLD_SOURCE_REF
+  try {
+    const out = execFileSync('git', ['log', '--format=%H', '--grep=^fix(issue-3492)'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const commits = out.trim().split(/\r?\n/).filter(Boolean)
+    // git log 默认新→旧；最早一条即首个 fix commit。
+    if (commits.length > 0) return `${commits[commits.length - 1]}^`
+  } catch {
+    // ignore and fall back below
+  }
   const ref = process.env.FIX_REF || 'HEAD'
+  return `${ref}^`
+}
+
+test('旧源码负例对照：首个 fix commit 父提交的 StaffManagement 同时存在申请加入与网点成员管理', () => {
+  const ref = resolveOldSourceRef()
   let oldSrc = ''
   try {
-    oldSrc = execFileSync('git', ['show', `${ref}^:frontend-pc/src/pages/StaffManagement.jsx`], {
+    oldSrc = execFileSync('git', ['show', `${ref}:frontend-pc/src/pages/StaffManagement.jsx`], {
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
   } catch (err) {
-    assert.fail(`无法读取旧源码 ${ref}^:frontend-pc/src/pages/StaffManagement.jsx: ${err.message}`)
+    assert.fail(`无法读取旧源码 ${ref}:frontend-pc/src/pages/StaffManagement.jsx: ${err.message}`)
   }
   const oldTwoEntries = oldSrc.includes('网点成员管理')
     && oldSrc.includes('申请加入')
