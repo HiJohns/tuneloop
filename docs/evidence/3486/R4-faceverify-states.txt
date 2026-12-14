@@ -1,10 +1,5 @@
-# build=1.0.9ab2b1a0d324 # commit=9ab2b1a0d324c15299dbea577dfd403f7cb52cab # dirty=false
+# build=1.0.63d907f73d14 # commit=63d907f73d14423d0d40ef5388d118a4dda14ec0 # dirty=false
 # # #3486 R4：核身页 rejected 驳回原因+重新发起控件 / pending 待审核无误导 / uploaded 无误报（weapp+H5）
-FS1_REJECTED_REASON=1
-FS2_REJECTED_ENTRY=1
-FS3_PENDING_COPY=1
-FS4_PENDING_NO_REJECT=1
-FS5_UPLOADED_NO_REJECT=1
 FS1_REJECTED_REASON=1
 FS2_REJECTED_ENTRY=1
 FS3_PENDING_COPY=1

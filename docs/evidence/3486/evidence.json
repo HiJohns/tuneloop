@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3486,
-  "build": "1.0.9ab2b1a0d324",
-  "commit": "9ab2b1a0d324c15299dbea577dfd403f7cb52cab",
+  "build": "1.0.63d907f73d14",
+  "commit": "63d907f73d14423d0d40ef5388d118a4dda14ec0",
   "dirty": false,
   "plan_sha256": "000c443aabfb13941f8e3a7ffb24db648d72163c82175009f61dee7a7284a17b",
   "checks_applied": [
@@ -77,10 +77,10 @@
         "docs/evidence/3486/R5-editprofile-panel.txt"
       ],
       "assert": "`EP1_MISSING_NO_CTA=1` `EP2_NO_SELF_UPLOAD_BTN=1` `EP3_CTA_AFTER_PAIR=1` `EP4_UPLOAD_REFRESH=1` `EP5_REJECT_REASON=1` `EP6_PENDING_DISTINCT=1`",
-      "actual": "jsdom 真实 render + fireEvent（mock IdPhotoUploader / toast）：缺正反面/全空→置灰占位 edit-identity-panel-disabled 且无「去上传身份证」与可点 CTA；上传两侧后重取 /users/me 并出现「发起人脸识别」CTA；rejected 显示驳回原因+CTA；pending_review 显示待审核/审核中、标题非红且无 CTA；EP1_MISSING_NO_CTA=1 EP2_NO_SELF_UPLOAD_BTN=1 EP3_CTA_AFTER_PAIR=1 EP4_UPLOAD_REFRESH=1 EP5_REJECT_REASON=1 EP6_PENDING_DISTINCT=1；末行 RESULT: PASS",
+      "actual": "jsdom 真实 render + fireEvent（mock IdPhotoUploader / toast）：缺正反面/全空→置灰占位 edit-identity-panel-disabled 且无「去上传身份证」与可点 CTA；上传两侧后重取 /users/me 并出现「发起人脸识别」CTA；上传后显示「证件照已保存」（data-testid=edit-id-photo-saved）且未保存昵称输入「用户正在编辑的昵称」未被服务端旧值覆盖；rejected 显示驳回原因+CTA；pending_review 显示待审核/审核中、标题非红且无 CTA；EP1_MISSING_NO_CTA=1 EP2_NO_SELF_UPLOAD_BTN=1 EP3_CTA_AFTER_PAIR=1 EP4_UPLOAD_REFRESH=1 EP5_REJECT_REASON=1 EP6_PENDING_DISTINCT=1；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "`EP2` 为 0（缺正反面仍有自指去上传按钮）或 `EP4` 为 0（上传后未刷新状态）或 `EP6` 为 0（pending 与 rejected 未明确区分）即 FAIL",
-      "negative_result": "负例断言覆盖：缺正反面仍出现 CTA→EP1=0；仍有自指去上传按钮→EP2=0；上传后未刷新 /users/me→EP4=0；pending 与 rejected 未区分（红标题/误显拒绝/有 CTA）→EP6=0；本次负例均未触发（EP 系列全 1）",
+      "negative_result": "负例断言覆盖：缺正反面仍出现 CTA→EP1=0；仍有自指去上传按钮→EP2=0；上传后未刷新 /users/me、未保存昵称被覆盖或未显示「已保存」→EP4=0；pending 与 rejected 未区分（红标题/误显拒绝/有 CTA）→EP6=0；本次负例均未触发（EP 系列全 1）",
       "pass": true
     },
     {
