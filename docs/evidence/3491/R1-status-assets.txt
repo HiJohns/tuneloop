@@ -1,0 +1,13 @@
+# build=1.0.a34b8699a61b # commit=a34b8699a61b3a1dbfc1c64cf281220c3c612213 # dirty=false
+# #3491 R1：GET /user/face-capture/status latest_batch.has_image/has_video + POST append video（同 batch、重试不重复 asset）
+ok  	tuneloop-backend/handlers	0.380s
+A1_IMAGE_ONLY_FLAGS=1
+A2_APPEND_VIDEO_FLAG=1
+A3_APPEND_SAME_BATCH=1
+A4_RETRY_NO_DUP_ASSET=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
