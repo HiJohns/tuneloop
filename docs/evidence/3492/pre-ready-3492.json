@@ -1,16 +1,30 @@
 {
   "issue": 3492,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3492/tmp/pre-ready-3492.jHb0tk/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3492/tmp/pre-ready-3492.94d1so/plan.md",
   "plan_sha256": "d1e89464c132b7e8b2fc8af4609e04de766f64f6d8d8f50d1b626307761c9087",
-  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
+  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.cb22d98ca815",
-    "commit": "cb22d98ca815ed118d00072cd91b4c07ba60eadc",
+    "build": "1.0.61bcccacd639",
+    "commit": "61bcccacd639cdd5f76a73388d8a779b340ec5b8",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3492.md",
-  "timestamp": "20261215-050939",
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
+  "summary": "tmp/fix-summary-3492.md",
+  "timestamp": "20261214-231032",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
     },
     {
       "id": "P15",
@@ -83,9 +97,14 @@
       "detail": "diff does not touch backend/handlers or backend/middleware"
     },
     {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
