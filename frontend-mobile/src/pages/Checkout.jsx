@@ -6,6 +6,8 @@ import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, getCartKe
 import { ArrowLeft, MapPin, Clock, Calendar, Plus, CheckCircle } from 'lucide-react'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
+import { getAppConfig } from '../platform/init'
+import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
@@ -439,8 +441,13 @@ function SingleCheckout({ id, navigate, resumePending }) {
         }
         const orderId = resp.data?.order_id
         if (orderId) {
-          // #2352 Rev.2 D1: 提交后进入独立信用评测页（评测标的=乐器原价）。
-          navigate(`/credit-assessment?order_id=${orderId}`)
+          // #3172 D1: 下单后路由唯一判定（requires_assessment=false → 支付页；
+          // true/缺失 → 评测页，fail-closed）。
+          const route = resolvePostOrderRoute({
+            orderId,
+            requiresAssessment: resp.data?.requires_assessment,
+          })
+          navigate(route.path)
         } else {
           navigate('/success', { replace: true })
         }
@@ -504,7 +511,9 @@ function SingleCheckout({ id, navigate, resumePending }) {
             >
               <View style={{ flex: 1 }}>
                 <Text className="font-black text-black">{t('差额押金')}</Text>
-                <Text className="block text-xs text-zinc-400 mt-0.5">{t('需 2 位担保人 + 微信信用评测')}</Text>
+                <Text className="block text-xs text-zinc-400 mt-0.5">
+                  {t(resolveAssessmentEnabled(getAppConfig()) ? '需 2 位担保人 + 微信信用评测' : '需 2 位担保人')}
+                </Text>
               </View>
               <Text className="font-medium" style={{ marginRight: 12 }}>¥{formatCents(Number(depositReduced))}</Text>
               <View style={{ width: 44, height: 24, borderRadius: 12, backgroundColor: depositWaived ? '#915F38' : '#d4d4d8', position: 'relative', flexShrink: 0 }}>
@@ -1128,7 +1137,11 @@ function BatchCheckout({ navigate }) {
             storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
             // Keep /checkout in history so payment back button returns here (#1629)
-            navigate(`/credit-assessment?order_id=${orders[0].order_id}`)
+            const route = resolvePostOrderRoute({
+              orderId: orders[0].order_id,
+              requiresAssessment: orders[0].requires_assessment,
+            })
+            navigate(route.path)
           } else {
             dialog.alert(t("下单成功，但未生成订单"))
           }
