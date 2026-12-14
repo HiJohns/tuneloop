@@ -1,16 +1,30 @@
 {
   "issue": 3229,
   "overall": "PASS",
-  "plan": "/home/coder/wt/tuneloop/wt-3229/tmp/pre-ready-3229.IWQD6R/plan.md",
+  "plan": "/home/coder/wt/tuneloop/wt-3229/tmp/pre-ready-3229.yubhoQ/plan.md",
   "plan_sha256": "f2347733ce0348bf505bcf93480fa42486323ccb3c5b78d0d2862dd0c897e4b9",
-  "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
-    "build": "1.0.caec5bb3c877",
-    "commit": "caec5bb3c877908d28516a3b91a915307a819cd9",
+    "build": "1.0.d86fec43bda4",
+    "commit": "d86fec43bda4b921891d0ddf3732900ef4a34f7d",
     "dirty": false
   },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
   "summary": "tmp/work-summary-3229.md",
-  "timestamp": "20261213-102412",
+  "timestamp": "20261214-014554",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (90a2e3e6e1dbbefd0ea5310e966d224d204675a9)"
+      "detail": "tooling_commit matches the running scripts (1fed6fe3ac63fd891e8a4b0ec251b05425361c53)"
     },
     {
       "id": "P15",
@@ -83,9 +97,14 @@
       "detail": "diff does not touch backend/handlers or backend/middleware"
     },
     {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=cache command-source=gate.sh scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
