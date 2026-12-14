@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3229,
-  "build": "1.0.caec5bb3c877",
-  "commit": "caec5bb3c877908d28516a3b91a915307a819cd9",
+  "build": "1.0.d86fec43bda4",
+  "commit": "d86fec43bda4b921891d0ddf3732900ef4a34f7d",
   "dirty": false,
-  "tooling_commit": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "tooling_commit": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",

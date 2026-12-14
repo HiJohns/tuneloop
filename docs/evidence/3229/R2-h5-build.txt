@@ -1,4 +1,4 @@
-# build=1.0.caec5bb3c877 # commit=caec5bb3c877908d28516a3b91a915307a819cd9 # dirty=false
+# build=1.0.d86fec43bda4 # commit=d86fec43bda4b921891d0ddf3732900ef4a34f7d # dirty=false
 command=npm run build:h5 (v22.23.5)
 assets by path [1m[32mjs/*.js[39m[22m 376 KiB
   asset [1m[33mjs/app.js[39m[22m [1m[33m285 KiB[39m[22m [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m [1m[33m[big][39m[22m (name: app) 1 related asset
@@ -22,9 +22,9 @@ Entrypoints:
       js/app.js
 [39m[22m
 
-webpack 5.91.0 compiled with [1m[33m2 warnings[39m[22m in 198335 ms
+webpack 5.91.0 compiled with [1m[33m2 warnings[39m[22m in 279492 ms
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797156952424 hold_ms=227855
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797200842537 hold_ms=319667
 R2_H5_BUILD_EXIT=0
 VERIFY_HIT=18
 VERIFY_MISS=0

@@ -1,4 +1,4 @@
-# build=1.0.caec5bb3c877 # commit=caec5bb3c877908d28516a3b91a915307a819cd9 # dirty=false
+# build=1.0.d86fec43bda4 # commit=d86fec43bda4b921891d0ddf3732900ef4a34f7d # dirty=false
 command=npm run build:weapp (v22.23.5)
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
@@ -16,7 +16,7 @@ Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ✔ Webpack
-  Compiled successfully in 1.97m
+  Compiled successfully in 1.18m
 
 Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
   npx update-browserslist-db@latest
@@ -24,7 +24,7 @@ Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
 Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797157279716 hold_ms=127889
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797203433933 hold_ms=80738
 R4_WEAPP_BUILD_EXIT=0
 R4_WEAPP_NATIVE_TAGS=0
 R4_WEAPP_PAGE_BUNDLE=1
