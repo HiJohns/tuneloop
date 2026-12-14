@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -250,6 +251,18 @@ func (h *ConfirmationSessionHandler) Confirm(c *gin.Context) {
 	session.ConfirmedAt = &now
 
 	if err := h.executeAction(&session); err != nil {
+		// #3233 W5：跨商户身份 = 409 + 40904，且**不写拒绝终态**：撤销上面 CAS
+		// 写入的 confirmed，会话回到 waiting（便于改走正确商户）。
+		if errors.Is(err, ErrCrossMerchantIdentity) {
+			reset := db.Model(&models.ConfirmationSession{}).
+				Where("id = ? AND status = ?", session.ID, "confirmed").
+				Updates(map[string]any{"status": "waiting", "confirmed_at": nil, "updated_at": time.Now()})
+			if reset.Error != nil {
+				log.Printf("[Confirm] CRITICAL: failed to revert session %s to waiting after cross-merchant rejection: %v", session.ID, reset.Error)
+			}
+			c.JSON(http.StatusConflict, gin.H{"code": 40904, "message": CrossMerchantIdentityRejectMessage})
+			return
+		}
 		// #2542: the session was already persisted as "confirmed" above; a failed
 		// action must not leave that receipt behind.
 		failSession(db, &session, err)
@@ -493,7 +506,13 @@ func (h *ConfirmationSessionHandler) IAMConfirmationCallback(c *gin.Context) {
 // the persisted outcome here — one implementation, no per-caller copies.
 func failSession(db *gorm.DB, session *models.ConfirmationSession, actionErr error) {
 	session.Status = "failed"
-	session.Message = fmt.Sprintf("Action execution failed: %v", actionErr)
+	if errors.Is(actionErr, ErrCrossMerchantIdentity) {
+		// #3233 W5：跨商户拒绝在不可返回 409 的面（SMS / IAM 回调）保留既有失败
+		// 回执，但 `session.message` 使用同一中文文案（不透出英文哨兵）。
+		session.Message = CrossMerchantIdentityRejectMessage
+	} else {
+		session.Message = fmt.Sprintf("Action execution failed: %v", actionErr)
+	}
 	if err := db.Save(session).Error; err != nil {
 		// Compensation must not be silently swallowed: keep the original action
 		// error in the log so operators can reconcile the orphaned session.
@@ -505,6 +524,19 @@ func failSession(db *gorm.DB, session *models.ConfirmationSession, actionErr err
 // executeAction executes the action after confirmation
 func (h *ConfirmationSessionHandler) executeAction(session *models.ConfirmationSession) error {
 	db := database.GetDB()
+
+	// #3233 W5：跨商户身份禁止（唯一谓词）。必须在 switch 之前、user 状态写入
+	// 之前统一判定一次：命中即返回哨兵错误，`site_members` / `merchant_members`
+	// 与 IAM 全部零写入。目标商户 org = session.tenant_id（= 商户 org）。
+	// 审计以 session.UserID 为 actor（本函数没有 gin 上下文）。
+	if merchantOrg := session.TenantID; merchantOrg != "" {
+		if err := crossMerchantIdentityError(db, []string{merchantOrg}, session.UserID, session.UserID, map[string]interface{}{
+			"session_id":  session.ID,
+			"action_type": session.ActionType,
+		}); err != nil {
+			return err
+		}
+	}
 
 	var user models.User
 	if err := db.Where("id = ?", session.UserID).First(&user).Error; err != nil {

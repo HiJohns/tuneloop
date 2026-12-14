@@ -30,8 +30,12 @@ func GetMyRoles(c *gin.Context) {
 		roles = append(roles, r)
 	}
 
-	// #2082（#2078/#2079 同族）：身份键查询免租户作用域——零租户自注册行
-	// 在员工上下文会被 addTenantScope 过滤，导致 roles 意外为空。
+	// #3233 S1：读侧 tenant 作用域。成员关系读取必须限定在**本商户**：
+	// 平台级角色沿用既有「无租户过滤」；其余角色按 JWT tid（= 商户 org）限定，
+	// tid 为空时 fail-closed（roles 只保留 JWT fn 角色、sites 返回空数组），
+	// 不得把跨商户身份当作自己的角色/网点。
+	scopeTenant, platformWide := membershipScopeTenant(ctx)
+
 	var localUser models.User
 	if err := db.WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"roles": uniqueStrings(roles), "sites": []interface{}{}}})
@@ -40,7 +44,18 @@ func GetMyRoles(c *gin.Context) {
 
 	// #2034: roles 为多重角色全集的并集（roles 列优先，回退主 role）
 	var members []models.SiteMember
-	db.Where("user_id = ?", localUser.ID).Find(&members)
+	if platformWide || scopeTenant != "" {
+		// 以网点所属商户为准（sites.tenant_id = 商户 org）；子查询避免别名被
+		// GORM 自动 tenant 作用域二次过滤。
+		memberQuery := db.Where("user_id = ?", localUser.ID)
+		if !platformWide {
+			memberQuery = memberQuery.Where("site_id IN (SELECT id FROM sites WHERE tenant_id = ?)", scopeTenant)
+		}
+		if err := memberQuery.Find(&members).Error; err != nil {
+			// 不静默吞错（仍返回 200，避免破坏前端站点门控）
+			log.Printf("[GetMyRoles] load members failed user=%s: %v", localUser.ID, err)
+		}
+	}
 	for _, m := range members {
 		roles = append(roles, m.EffectiveRoles()...)
 	}
@@ -51,13 +66,19 @@ func GetMyRoles(c *gin.Context) {
 		Roles    []string `gorm:"serializer:json" json:"roles"` // #2034 多重角色
 		SiteType string   `json:"site_type"`                    // #1937: 中转工作台入口按站点类型判断（transit）
 	}
-	var sites []siteRole
-	if err := db.Table("site_members sm").
-		Select("sm.site_id, sm.role, sm.roles, s.type AS site_type").
-		Joins("LEFT JOIN sites s ON s.id = sm.site_id").
-		Where("sm.user_id = ?", localUser.ID).Find(&sites).Error; err != nil {
-		// 不静默吞错（仍返回 200，避免破坏前端站点门控）
-		log.Printf("[GetMyRoles] load sites failed user=%s: %v", localUser.ID, err)
+	sites := []siteRole{}
+	if platformWide || scopeTenant != "" {
+		siteQuery := db.Table("site_members sm").
+			Select("sm.site_id, sm.role, sm.roles, s.type AS site_type").
+			Joins("LEFT JOIN sites s ON s.id = sm.site_id").
+			Where("sm.user_id = ?", localUser.ID)
+		if !platformWide {
+			siteQuery = siteQuery.Where("COALESCE(s.tenant_id, sm.tenant_id) = ?", scopeTenant)
+		}
+		if err := siteQuery.Find(&sites).Error; err != nil {
+			// 不静默吞错（仍返回 200，避免破坏前端站点门控）
+			log.Printf("[GetMyRoles] load sites failed user=%s: %v", localUser.ID, err)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"roles": uniqueStrings(roles), "sites": sites}})

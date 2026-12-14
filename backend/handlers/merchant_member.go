@@ -435,6 +435,13 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			continue
 		}
 
+		// #3233 W2：跨商户身份禁止（唯一谓词）。同一账号不得在两个商户各持
+		// active 身份；守卫放在绑定与任何 IAM 调用之前，命中即 409 + 40904。
+		// 目标商户 org = merchants.org_id（= merchant_members.tenant_id）。
+		if rejectCrossMerchantIdentity(c, db, merchant.OrgID, userID) {
+			return
+		}
+
 		// #2428 D3：跨租户禁止 direct bind；只能走加入邀请。
 		// #3136 RC1：可信归属 = {JWT tenant, merchants.tenant_id, merchants.org_id}，
 		// 否则新商户（org_id != tenant_id）会把同一请求刚建出来的自家人判成跨商户。

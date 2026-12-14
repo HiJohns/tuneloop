@@ -617,8 +617,16 @@ type siteMembership struct {
 // resolveOperatorSiteMemberships returns all site memberships for the operator
 // (#1882): used for site- and role-scoped gating across the repair domain.
 // Returns nil for unknown users or lookup failures.
+//
+// #3233 S2：结果必须限定在**本商户**（JWT tid = 商户 org）：跨商户的
+// site_members 行不得参与 hasSiteRole 门禁。tid 为空且非平台级 → 返回 nil
+// （与「无成员关系」同构，fail-closed）；平台级角色沿用既有「无租户过滤」。
 func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership {
 	if userID == "" {
+		return nil
+	}
+	scopeTenant, platformWide := membershipScopeTenant(dbContext(db))
+	if !platformWide && scopeTenant == "" {
 		return nil
 	}
 	var localUser models.User
@@ -626,7 +634,11 @@ func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership
 		return nil
 	}
 	var members []models.SiteMember
-	if err := db.Where("user_id = ?", localUser.ID).Order("created_at ASC").Find(&members).Error; err != nil {
+	query := db.Where("user_id = ?", localUser.ID)
+	if !platformWide {
+		query = query.Where("site_id IN (SELECT id FROM sites WHERE tenant_id = ?)", scopeTenant)
+	}
+	if err := query.Order("created_at ASC").Find(&members).Error; err != nil {
 		return nil
 	}
 	out := make([]siteMembership, 0, len(members))
