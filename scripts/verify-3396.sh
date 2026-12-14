@@ -64,9 +64,9 @@ export PATH="/usr/local/go/bin:$PATH"
 mkdir -p "$TMPDIR" "$GOCACHE" "$REPO/tmp"
 
 HEAD_SHA="$(git rev-parse HEAD)"
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="0b7887697a9fe77b9624f5d89fa07771e422d04d"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" 2>/dev/null || {
   echo "FATAL: FIX_REF=$FIX_SHA 不是 HEAD($HEAD_SHA) 的祖先" >&2

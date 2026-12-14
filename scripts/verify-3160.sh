@@ -70,10 +70,9 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log -1 --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin (#3359/#3433 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="e9fa92f090f9ed791a29894bd232b484ddcc2593"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 WORK_BASE="${WORK_BASE:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tmp}"
 mkdir -p "$WORK_BASE" 2>/dev/null || true
@@ -252,7 +251,8 @@ row_r9() {
   # 红绿对照随之失效（PREFIX_GENERIC_ONLY 恒 0）；合同 R9 的 `<fix_commit>^`
   # 指的就是该单的 fix 提交，不是后续复审提交。
   local first_fix fix_sha
-  first_fix="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -n 1)"
+  FIX_FIRST_PIN="67cbebadf749514f66dabbcfe7abb11d847a524d"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   fix_sha="$(git rev-parse "${first_fix:-$FIX_REF}")"
   if ! git show "${fix_sha}^:frontend-mobile/src/components/IdPhotoUploader.jsx" > "$PREFIX_COPY" 2>"$WORK/r9.prefix.log"; then
     info "PREFIX_COPY_FAILED: git show ${fix_sha}^:frontend-mobile/src/components/IdPhotoUploader.jsx"

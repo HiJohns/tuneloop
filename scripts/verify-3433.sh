@@ -250,7 +250,7 @@ run_r6() {
   want PINNED_UNCHANGED_FILES 6 "$((7 - pinned_changed))"
 
   local legacy_commit
-  legacy_commit="$(git log -1 --format=%H -- "$CART_SRC" 2>/dev/null || true)"
+  legacy_commit="$(git log -1 --format=%H -- "$CART_SRC" 2>/dev/null || true)" # hist-derive:allow reason=negative-proof
   printf 'legacy_commit=%s\n' "${legacy_commit:-<none>}"
   local differs=0
   if [ -n "$legacy_commit" ] && [ "$legacy_commit" != "$PIN_SHA" ]; then differs=1; fi
@@ -283,6 +283,7 @@ run_r6() {
   local legacy_script="$WORK/verify-3359-legacy.sh"
   awk '
     /^FIX_COMMIT_PIN=/ {
+      # hist-derive:allow reason=guard-pattern
       print "FIX_COMMIT=\"$(git log -1 --format=%H -- \"$CART_SRC\")\" || exit 2"
       inblock=1; next
     }

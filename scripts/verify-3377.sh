@@ -67,8 +67,11 @@ want() {
 }
 
 # 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$MC_SRC")" || exit 2
-[ -n "$FIX_COMMIT" ] || { echo "ERROR: cannot resolve fix commit for $MC_SRC" >&2; exit 2; }
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="0815726a8a4d3b8f992177362abc2207726f9525"
+FIX_COMMIT="$FIX_COMMIT_PIN"
+git rev-parse --verify "${FIX_COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: fix commit not resolvable: $FIX_COMMIT" >&2; exit 2; }
 SCOPE_BASE="${SCOPE_BASE:-$(git merge-base origin/develop "$FIX_COMMIT" 2>/dev/null || true)}"
 [ -n "$SCOPE_BASE" ] || { echo "ERROR: cannot resolve merge-base with origin/develop" >&2; exit 2; }
 

@@ -69,8 +69,11 @@ want() {
 }
 
 # 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$REDIRECT_SRC" "$APP_SRC" "$DETAIL_SRC")" || exit 2
-[ -n "$FIX_COMMIT" ] || { echo "ERROR: cannot resolve fix commit for #$ISSUE sources" >&2; exit 2; }
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="774e19453bb9a2e3f577551afb82332d030bba67"
+FIX_COMMIT="$FIX_COMMIT_PIN"
+git rev-parse --verify "${FIX_COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: fix commit not resolvable: $FIX_COMMIT" >&2; exit 2; }
 
 # Node 22（Taro v4 / Vite 工具链在 Node 22 下验证过；Node 24 会 module is not defined）。
 NODE_BIN="$(command -v node || true)"

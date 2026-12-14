@@ -58,10 +58,9 @@ mkdir -p "$OUT_DIR" tmp || exit 2
 # shellcheck source=scripts/verify-lib.sh
 . "$REPO/scripts/verify-lib.sh"
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
-FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="e01255fecc2bb3b5e823e826ad858e817b1dd27a"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 export FIX_REF
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
