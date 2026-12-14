@@ -1,0 +1,17 @@
+# build=1.0.38b776350b1b # commit=38b776350b1b707d8eaadcd82293e5559a59cf9e # dirty=false
+# vitest run scripts/page-smoke/checkout-post-order-3172.test.jsx (exit=0)
+ ✓ scripts/page-smoke/checkout-post-order-3172.test.jsx (11 tests) 1999ms
+   ✓ #3172 R4/R5/R7 确认订单页 > R4-1 weapp requires_assessment=false → 直接进支付页 996ms
+   ✓ #3172 R4/R5/R7 确认订单页 > R5-1 H5 requires_assessment=false → 支付页 452ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+WEAPP_SUBMIT_PAY=1
+WEAPP_SUBMIT_ASSESS=1
+WEAPP_SUBMIT_MISSING_ASSESS=1
+WEAPP_BATCH_PAY=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
