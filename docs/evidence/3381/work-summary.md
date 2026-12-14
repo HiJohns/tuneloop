@@ -6,7 +6,7 @@
 - build: 1.0.ff1d7404dcae
 - commit: ff1d7404dcaed4fdd52bfbc856862003212737f3
 - dirty: false
-- gate: not recorded (docs/evidence/3381/pre-ready-3381.json absent)
+- gate: PASS (pre-ready-3381.json @ 20261214-124304)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -45,15 +45,15 @@
 - commit: ff1d7404dcaed4fdd52bfbc856862003212737f3
 - dirty: false
 - plan_sha256: 35cd1131c3cc6a769e45adc8af434b7acbe941202610883b52475b88281c1839
-- head: ff1d7404dcaed4fdd52bfbc856862003212737f3
+- head: cfd6a7f33ae19892e99573f3de13a00109e33109
 
 ### Conclusion
 
-- 结论：`scrollX` 横向滚动契约落在唯一 owner `frontend-mobile/src/taro-shim.js` 的 `ScrollView`（`overflowX:auto` / `overflowY:hidden` / `WebkitOverflowScrolling:touch` / `maxWidth:100%`），调用点 `MyLeases.jsx`、weapp 副本与后端零改动；真实 Chromium 375×667 布局证据证实页面 `scrollWidth - innerWidth == 0`、chips 条可横滑且点击「租赁中」改筛发出 `status=in_lease`。
+- 结论：`scrollX` 横向滚动契约落在唯一 owner `frontend-mobile/src/taro-shim.js` 的 `ScrollView`（`overflowX:auto` / `overflowY:hidden` / `WebkitOverflowScrolling:touch` / `maxWidth:100%`），调用点 `frontend-mobile/src/pages/MyLeases.jsx`、weapp 副本与后端零改动；真实 Chromium 375×667 布局证据证实页面 `scrollWidth - innerWidth == 0`、chips 条可横滑且点击「租赁中」改筛发出 `status=in_lease`。
 - 红绿：同一真实夹具在剥离契约锚点块后实测 `pageOverflow=5`（380 > 375）且 `scrollLeft` 回读 0（R3）；R1 三态 jsdom 契约与 R4 三个既有用例回归全绿，R6 静态证明单一 owner / weapp 中性。
 - 风险/工具盲区：无 CJK 字体结点上度量偏窄，已按 Rev 2 固定 375×667 并用 R3 反向自证判别性；`-webkit-overflow-scrolling` 惯性、`showScrollbar={false}` 外观与 weapp 真机不在本机自动化范围（D10/D11）。
 - 未决项：纵向 `overflowY` 仍归 #3370，触底事件归 #3372；本单只交付横向契约与 A30/C6 文档口径。
 - checks：applied = light-heavy.md、verification-matrix.md、plan-completeness.md、frontend-diag.md、diag-feasibility.md；WARN:CHECK_UNKNOWN_TAG scope:mobile；WARN:CHECK_CAP dropped 22 个可选模块（均未读取）。
-- 同类路径对称扫描：全仓 `scrollX` 仅 `MyLeases.jsx:177` 一处（不改调用点）；`overflowX` 在 `pages/*.jsx` 命中 0；weapp `config/index.js` 无 `@tarojs/components` alias。
+- 同类路径对称扫描：全仓 `scrollX` 仅 `frontend-mobile/src/pages/MyLeases.jsx` 第 177 行一处（不改调用点）；`overflowX` 在 `frontend-mobile/src/pages/*.jsx` 命中 0；weapp `frontend-mobile/config/index.js` 无 `@tarojs/components` alias。
 
 *Model: DeepSeek V4.1 Flash 1017*
