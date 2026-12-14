@@ -1,0 +1,58 @@
+# build=1.0.ffd9d141436e # commit=ffd9d141436e8f95525e7cf13121e6c4f014df3b # dirty=false
+P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2   PASS   Work Summary covers all 5 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   WARN   no --affected-cmd supplied; affected-package tests were not run
+P12  PASS   Evidence Contract complete: 5 row(s) match the plan and have durable artifacts
+P14  PASS   artifact provenance matches evidence (5 artifacts)
+P18  WARN   tooling_commit missing (legacy bundle); config_sha=a8d5d21174f5291507f69c50fe23616ec8f28ae3
+P15  N/A    no batch gate reference in the plan
+P16  N/A    no UI render rows in the plan
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P19  WARN   claim-base marker missing (legacy); base alignment unverified
+P20  N/A    independent issue: P5 owns the full gate
+P21  PASS   checks_applied lists known modules including the required baseline
+P22  N/A    no local trunk ref (OPENCODE_BASE_BRANCH/origin/develop/origin/main)
+P23  N/A    no verification request (legacy evidence)
+P5   PASS   full gate clean worktree; HEAD failures are a subset of baseline (ffd9d141436e8f95525e7cf13121e6c4f014df3b); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none
+P6   PASS   all changed files are declared in the Accepted Plan
+P7   N/A    no contract-affecting files changed
+P8   N/A    no panel/clarify files changed
+P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
+P10  N/A    no aiaudit reference
+P11  WARN   worktree guard: WARN shared primary worktree has no lease for node-ip-172-31-5--run-a6b1e1e4
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3473
+RESULT: PASS
+P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2   PASS   Work Summary covers all 5 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   WARN   no --affected-cmd supplied; affected-package tests were not run
+P12  PASS   Evidence Contract complete: 5 row(s) match the plan and have durable artifacts
+P14  PASS   artifact provenance matches evidence (5 artifacts)
+P18  WARN   tooling_commit missing (legacy bundle); config_sha=a8d5d21174f5291507f69c50fe23616ec8f28ae3
+P15  N/A    no batch gate reference in the plan
+P16  N/A    no UI render rows in the plan
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P19  WARN   claim-base marker missing (legacy); base alignment unverified
+P20  N/A    independent issue: P5 owns the full gate
+P21  PASS   checks_applied lists known modules including the required baseline
+P22  N/A    no local trunk ref (OPENCODE_BASE_BRANCH/origin/develop/origin/main)
+P23  N/A    no verification request (legacy evidence)
+P5   FAIL   full gate failed at HEAD (rc=1) without parseable failures; a clean worktree missing dependencies is the likely cause; pass --full-gate-setup CMD to prepare dependencies (e.g. --full-gate-setup 'npm ci'); tail: STATIC_GUARDS_MISSING=0 STATIC_GUARDS_FAILED=1 RESULT: FAIL 
+P6   PASS   all changed files are declared in the Accepted Plan
+P7   N/A    no contract-affecting files changed
+P8   N/A    no panel/clarify files changed
+P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
+P10  N/A    no aiaudit reference
+P11  WARN   worktree guard: WARN shared primary worktree has no lease for node-ip-172-31-5--run-a6b1e1e4
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3473
+RESULT: FAIL
+DEFECT_P5_FAIL=1
+DEFECT_P5_TAIL_GUARD=1
+CLEAN_P5_PASS=1
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
