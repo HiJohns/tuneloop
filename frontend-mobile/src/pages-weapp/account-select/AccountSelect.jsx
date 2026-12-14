@@ -5,7 +5,14 @@ import {dialog, request, wxLogin as wxLoginCode, storage, session, env, eventBus
 import { resolveErrorMessage } from '../../services/api'
 import { parseJWT } from '../../platform/init'
 import { identityRoleText } from '../../utils/identity'
-import { decideAfterSelectFailure, isAccountPrefetchFresh } from '../../utils/accountSelect.mjs'
+import {
+  decideAfterSelectFailure,
+  isAccountPrefetchFresh,
+  buildLoginPoints,
+  sortLoginPoints,
+  currentLoginPointKey,
+  isCurrentLoginPoint,
+} from '../../utils/accountSelect.mjs'
 
 
 
@@ -19,9 +26,10 @@ function navigatePostAuth(url) {
   }
 }
 
-// AccountSelect — 微信多账户列表页（#1639）
-// 展示 openid 关联的所有账户（顾客/员工），点击账户登录；员工场景提供
-// 「用户名密码登录」展开面板 + 「注册为会员」入口。
+// AccountSelect — 微信登录点选择页（#1639 / #3243）
+// 登录时选择的是**登录点**（一个组织关系 = 一个登录点，或「顾客」），不是身份：
+// 同组织多角色合并为一条登录点的角色徽标（服务端 `role_badges`）。
+// 顺序由服务端 `rank` + `label` 决定（前端只按共享比较器排序，不拼文本）。
 export default function AccountSelect() {
   const [accounts, setAccounts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,46 +38,33 @@ export default function AccountSelect() {
   const [password, setPassword] = useState('')
   const [loggingIn, setLoggingIn] = useState('')
   const [pwdLoggingIn, setPwdLoggingIn] = useState(false)
+  // #3243 D5：当前登录点（登录成功时落盘的 login_context）。读取失败 → 空 key，
+  // 页面不显示徽标，行为与今天一致。
+  const [currentKey, setCurrentKey] = useState('')
 
   const hasCustomer = accounts.some(a => a.is_customer)
 
   // #2027 S1 (B1): flatten to loginable contexts (org + customer). Legacy IAM
-  // responses without contexts fall back to one context per account.
-  // #2455 R7：label 一律由服务端组合（「商户名 · 网点名」），前端不再自拼 sites.name，
-  // 否则跨商户同名网点在选择页无法区分。
-  const contextItems = []
-  accounts.forEach(a => {
-    if (Array.isArray(a.contexts) && a.contexts.length > 0) {
-      a.contexts.forEach((ct, i) => contextItems.push({
-        key: `${a.user_id}-${ct.type}-${ct.org_id || i}`,
-        functional_roles: ct.functional_roles || [],
-        // #2849 R4：JWT/IAM 关系角色是权威职位（商户级技师 fn_roles 可为空）。
-        role: ct.role || '',
-        user_id: a.user_id,
-        context: ct.type === 'customer' ? 'customer' : ct.org_id,
-        type: ct.type,
-        label: ct.label || (ct.type === 'customer' ? '顾客' : ([ct.merchant_name, ct.site_name || ct.org_name].filter(Boolean).join(' · ') || a.name || '员工账户')),
-        account: a,
-      }))
-    } else {
-      contextItems.push({
-        key: `${a.user_id}-legacy`,
-        role: a.role || '',
-        functional_roles: [],
-        user_id: a.user_id,
-        context: a.is_customer ? 'customer' : (a.org_id || ''),
-        type: a.is_customer ? 'customer' : 'org',
-        label: a.is_customer ? '顾客' : (a.label || ([a.merchant_name, a.site_name].filter(Boolean).join(' · ') || a.nickname || a.name || '员工账户')),
-        account: a,
-      })
-    }
-  })
+  // responses without contexts fall back to one login point per account.
+  // #2455 R7 / #3243 D2：label 一律由服务端组合（基名 = IAM 组织名，冲突才加商户
+  // 前缀），前端不再自拼 sites.name 或 `商户名 · 网点名`，否则会出现第二套口径。
+  // #3243 D3：跨账户的全局序由共享比较器产出（rank → label → user_id）。
+  const contextItems = sortLoginPoints(buildLoginPoints(accounts))
   // 用户名密码登录入口仅员工场景显示（#1639 审计 Bug 3）
   // #2077：判定改为「存在非顾客上下文」——B1 后自服务注册用户一律带 customer 角色，
   // 旧口径 `!is_customer` 会让「顾客+员工」双身份账号误隐藏入口。
   // legacy 分支（无 contexts）的 type 已被映射为 'org'，同样被覆盖。
   const hasStaff = contextItems.some(it => it.type !== 'customer') || accounts.some(a => !a.is_customer)
   const greetingName = accounts[0]?.name || accounts[0]?.nickname || ''
+
+  useEffect(() => {
+    try {
+      const raw = storage.getItem('login_context')
+      setCurrentKey(raw ? currentLoginPointKey(JSON.parse(raw)) : '')
+    } catch {
+      setCurrentKey('')
+    }
+  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -134,7 +129,7 @@ export default function AccountSelect() {
         try {
           storage.setItem('login_context', JSON.stringify({ type: item.type, context: item.context || '' }))
         } catch {}
-        // #2081: 一人多角——记住本次账号的可登录上下文，个人中心据此显示「切换身份」入口
+        // #2081: 一人多角——记住本次账号的可登录上下文，个人中心据此显示「切换登录点」入口
         // （多身份账号登录必经本页选上下文，故此处落盘可覆盖全部多身份会话；退出登录时清除）
         try {
           storage.setItem('login_contexts', JSON.stringify(
@@ -230,30 +225,40 @@ export default function AccountSelect() {
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
-      <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{greetingName ? `欢迎 ${greetingName}` : '选择登录身份'}</Text>
-      <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>该微信关联了 {contextItems.length} 个身份</Text>
+      <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{greetingName ? `欢迎 ${greetingName}` : '选择登录点'}</Text>
+      <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>该微信关联了 {contextItems.length} 个登录点</Text>
 
-      {contextItems.map(item => (
-        <View key={item.key} onClick={() => !loggingIn && handleContextLogin(item)}
-          style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
-              <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
+      {contextItems.map(item => {
+        const isCurrent = isCurrentLoginPoint(item, currentKey)
+        // #3243 D4：徽标由服务端 `role_badges` 单点组合；旧服务端缺字段时回退
+        // identityRoleText（#2849 口径），顾客行保持既有文案。
+        const badgeText = (item.role_badges && item.role_badges.length > 0)
+          ? item.role_badges.join(' · ')
+          : (item.type === 'customer' ? '顾客身份' : identityRoleText({ role: item.role, functionalRoles: item.functional_roles }))
+        return (
+          <View key={item.key} onClick={() => { if (!loggingIn && !isCurrent) handleContextLogin(item) }}
+            style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+            <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
+                <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
+              </View>
+              <View style={{ minWidth: 0 }}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
+                <View style={{ display: 'flex', alignItems: 'center', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block' }}>{badgeText}</Text>
+                  {/* #3243 D5：当前登录点徽标（login_context 命中行），无记录时不显示 */}
+                  {isCurrent && (
+                    <Text style={{ fontSize: 10, color: '#915F38', backgroundColor: '#F5E9DE', borderRadius: 6, padding: '1px 6px', marginLeft: 6 }}>当前登录点</Text>
+                  )}
+                </View>
+              </View>
             </View>
-            <View style={{ minWidth: 0 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
-              <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block', marginTop: 2 }}>
-                {item.type === 'customer'
-                  ? '顾客身份'
-                  : identityRoleText({ role: item.role, functionalRoles: item.functional_roles })}
-              </Text>
+            <View style={{ backgroundColor: isCurrent ? '#E4E4E7' : '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
+              <Text style={{ color: isCurrent ? '#71717a' : '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : (isCurrent ? '当前' : '登录')}</Text>
             </View>
           </View>
-          <View style={{ backgroundColor: '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
-            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : '登录'}</Text>
-          </View>
-        </View>
-      ))}
+        )
+      })}
 
       {!hasCustomer && (
         <View onClick={goRegister}

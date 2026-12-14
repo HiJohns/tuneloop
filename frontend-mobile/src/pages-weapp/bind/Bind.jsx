@@ -128,8 +128,8 @@ export default function Bind() {
     }
   }
 
-  // 合并后当前 token 的员工上下文已变化：清会话，重新微信登录时进入身份选择
-  // （顾客 + 网点），个人中心随后显示「切换身份」。
+  // 合并后当前 token 的员工上下文已变化：清会话，重新微信登录时进入登录点选择
+  // （顾客 + 网点），个人中心随后显示「切换登录点」。
   const goRelogin = async () => {
     storage.removeItem('token')
     storage.removeItem('token_expiry')
@@ -195,7 +195,7 @@ export default function Bind() {
           <Text style={{ display: 'block', fontSize: 48, marginBottom: 16 }}>✅</Text>
           <Text style={{ display: 'block', fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8, textAlign: 'center' }}>合并成功</Text>
           <Text style={{ display: 'block', fontSize: 14, color: '#71717a', marginBottom: 12, textAlign: 'center', lineHeight: '22px' }}>
-            员工身份已转入你的个人账户，原员工账户已废止。请重新登录小程序，在「我的」页点击「切换身份」进入员工身份。
+            员工身份已转入你的个人账户，原员工账户已废止。请重新登录小程序，在「我的」页点击「切换登录点」进入员工身份。
           </Text>
           {mergeResult?.needs_credentials ? (
             <>

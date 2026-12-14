@@ -385,12 +385,22 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 - `openid` 始终返回真实 openid（`accounts=[]` 时也可用于首次绑定）；`exchange_token` 为单次使用，供 `wx-login-select` / `wx-bind` 消费
 - 0 账户 → 前端进入注册；1 账户 → 可直接登录；≥2 → 进入 `/account-select`
 - **顾客上下文派生（B1）**：非组织上下文——当用户持有 `customer` 职能角色（附着于其根组织 `member` 关系）时输出 `{type:"customer", label:"顾客"}`；签发时 tid 保持空
-- **身份上下文可辨识（#2455）**：tuneloop 在透传 IAM 的 `contexts[]` 基础上补齐展示字段（IAM 只给 `org_id`/`org_name`）
+- **登录点上下文可辨识（#2455 / #3243）**：tuneloop 在透传 IAM 的 `contexts[]` 基础上补齐展示字段（IAM 只给 `org_id`/`org_name`/`role`/`functional_roles`/`label`）
   - `merchant_name`：该网点所属商户名（`merchants.name`，按 `sites.tenant_id` 解析）
   - `site_name`：该网点本地名（`sites.name`，仍是 IAM 组织名的镜像，#2457）
   - `org_name`：IAM 组织名（原样保留）
-  - `label`：**唯一展示口径** = `商户名 · 网点名`（商户名缺失用 `org_name`，两者都缺失回退 `org_id`）——跨商户同名网点据此区分
-  - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`，前端不得自行拼接 `sites.name`
+  - **label 规则（D2，唯一展示口径）**：基名 = IAM 覆盖 label（`label` 非空且 ≠ `org_name`，如 primary 组织的「平台总部」）→ `org_name` → `site_name` → `merchant_name` → `#<org_id 前 8 位>`；顾客固定「顾客」
+    - 冲突消解：同一响应内两条以上基名相同（如跨商户同名网点）→ **整体**升级为 `商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>` → `基名 · #<user_id 前 4 位>`（跨账户同一 `org_id`，靠 `user_id` 前缀区分）；仍重名时按 `(user_id, account)` 升序、从第 2 条起追加 ` · #<序数>`（序数从 2 起）。不变量：**同一响应内非顾客 label 严格互不相同**（第 5 级兜底保证），消歧与输入顺序无关且幂等
+    - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`/`rank`/`role_badges`：`is_customer=true` → 「顾客」；否则基名按 `site_name` → `merchant_name` → `name` → `nickname` → 「员工登录点」回退，**永不**是「顾客」
+    - 前端不得自行拼接 `sites.name` / `商户名 · 网点名`
+  - **rank（D3 机器可读排序键）**：组织登录点 `0` / 顾客 `1`；规范序 = `rank` 升序 → `label` 码点序升序 → `user_id` 升序（三级全序，幂等且与输入顺序无关）
+    - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，两端（移动端现状 / PC via beaconiam#534）与本契约同源
+    - `accounts[]` 元素顺序沿用 IAM 返回序
+    - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1）：仅 `rank == null`（`null`/`undefined`）或非法值走回退，**禁止** `Number(null) → 0` 把顾客判成组织档
+  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+    - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工；`site_admin` 隐含 `site_member`（不并列「员工」）；未知 code 丢弃；组织登录点无已知 code → 「员工」；顾客 → 「顾客」
+    - 前端只渲染 `role_badges.join(' · ')`；缺失时回退 `identityRoleText`（#2849 口径）
+  - **合并规则（D1 登录点模型）**：同一账户内 `org_id` 相同的多条关系合并为**一条**登录点（角色集合取并集，徽标含全部角色），禁止按角色拆出多个选项；选择判定仍按 `context`（`org_id` / `customer`），签发路径不变
 - **PC 扫码绑定（#2409/#2410）**：Bind 页从本接口读取 `openid` 与 `exchange_token`；`POST /api/wechat-bind/confirm` 以 `exchange_token` 为**唯一绑定权威**（`wx_openid` 仅兼容展示，不转发给 IAM）。
 - **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 同时返回一次性 `merge_ticket`；Bind 页可凭该 ticket 直接完成 X（管理员预建账户）→ Y（微信已绑个人账户）合并，无需 X 的用户名/密码。
 
@@ -620,7 +630,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 | 端点 | 组 | 说明 |
 |------|----|------|
 | `POST /api/users/me/wx-bind` | `userOptionalAuth` | 绑定微信 `{code}`；**#2228**：该微信已绑定其他存活账户时**不静默多绑定**——返回 `20000 + data:{needs_merge:true, existing_user_id, target_user_id, openid}`（前端提示「将合并」） |
-| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换身份」 |
+| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换登录点」 |
 
 > 注册链路（`/auth/register` 内嵌 wx-bind）遇 `needs_merge` → 回滚并报错（不得静默成功）。
 
@@ -1771,7 +1781,7 @@ POST /api/confirmation-sessions/:id/reject
 > - 重名判定**唯一权威 = IAM `CreateOrganization`**（组织名唯一性）。**创建入口（`POST /api/merchant/sites`）不做本地预检**：请求先发 IAM，IAM 拒绝 → `409/40900`（`同商户已存在同名网点`，中文），**不创建本地半态行**（无 IAM 放行则本地不写）。**编辑改名入口（`PUT /api/merchant/sites/:id`）仍沿用「本地预检 + IAM」双保险**（`D2` 只豁免创建入口，不得读成整体网点重名口径）。
 > - `name` 按 `TrimSpace` 归一后再作为 IAM body 与本地写入的单一真值（`" 卡丹萨乐器 "` 与 `卡丹萨乐器` 视为同名，不能靠加空格绕过 IAM 侧组织名唯一性）；空白名 → `400/40002`。
 > - 存储层兜底：**IAM 判重名通过之后**仍可能并发插入同名（或导入脚本绕行），由 `uq_sites_tenant_name` 拒绝，数据库 `23505` 映射为 `409/40900`（不返回 500）。
-> - **不同商户允许同名**（`tenant_id` 不同）；UI 靠「商户名 · 网点名」区分（见 wx-accounts `contexts[].label`）。
+> - **不同商户允许同名**（`tenant_id` 不同）；同名冲突时由 wx-accounts `contexts[].label` 做冲突消解并升级为「商户名 · 基名」/「商户名 · 网点名」，非重名时 label 直接等于 IAM 组织名（#3243 D2）。
 > - 存量同商户重名：迁移 `20261123002` fail-fast 并列出 tenant/name/ids；只读清单 `bash scripts/site-name-duplicates.sh --report`（无写路径，改名由 Owner 授权后交运维执行）。
 >
 > **注**: `transit_site_id` 为受控商户（`merchant_type=controlled`）创建网点时的必填项。可选的中转网点通过 `GET /api/public/sites?type=transit` 获取（返回含 `address`）。

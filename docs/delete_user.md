@@ -165,7 +165,7 @@ SELECT (SELECT count(*) FROM users WHERE id='<IAM_USER_ID>') AS u,
 # 注：confirmation_sessions / audit_logs 存在残留不阻塞（前者可过期清理，后者按 §0.3 保留审计）
 
 # ② 该微信登录 → wx-accounts 不再返回该账户（0 或仅剩其他合法绑定）
-#    （小程序「切换身份」页同步确认）
+#    （小程序「切换登录点」页同步确认）
 
 # ③ 重新注册走通：微信进入注册页 → 全新注册成功（新 user_id）→ 登录正常
 
