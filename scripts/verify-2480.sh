@@ -35,9 +35,11 @@ EVIDENCE_DIR="docs/evidence/$ISSUE"
 HEAD_SHA="$(git rev-parse HEAD)"
 # provenance 锚定本单 fix commit：调用方传 FIX_REF=<fix-commit>；缺省取本单最新 fix 提交，
 # 避免被 pre-ready P4（affected-cmd 重跑本脚本）或证据收尾提交改锚点。
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="c931502a0152238d6f5a70c4a0a310dda8410db0"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_REF}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: FIX_REF not resolvable: $FIX_REF" >&2; exit 2; }
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor" >&2; exit 3; }
 FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"

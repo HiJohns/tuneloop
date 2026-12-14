@@ -41,9 +41,11 @@ mkdir -p "$TMPDIR" "$GOCACHE"
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 
 HEAD_SHA="$(git rev-parse HEAD)"
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="1f1513e5073bc59360f1fddc181efa8290fc97e0"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_REF}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: FIX_REF not resolvable: $FIX_REF" >&2; exit 2; }
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor" >&2; exit 3; }
 FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
