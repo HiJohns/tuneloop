@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Taro from '@tarojs/taro'
 import { useNavigate } from 'react-router-dom'
 import { View, Text, Input, ScrollView, Button } from '@tarojs/components'
@@ -110,6 +110,9 @@ export default function AccountCancel() {
   // 终态（40924 / 40303）：不可重试，按钮保持禁用。
   const [terminal, setTerminal] = useState(false)
   const [cooldown, setCooldown] = useState(0)
+  // 42900 / 42300 的等待文案必须在倒计时内实时刷新，归零后清除（#3169 fixreview）。
+  const [cooldownKind, setCooldownKind] = useState('')
+  const homeRedirectTimer = useRef(null)
 
   // 42900 / 42300 倒计时：只在「无冷却 ↔ 有冷却」切换时重建定时器，归零即清。
   const counting = cooldown > 0
@@ -120,6 +123,10 @@ export default function AccountCancel() {
     }, 1000)
     return () => clearInterval(timer)
   }, [counting])
+
+  useEffect(() => () => {
+    if (homeRedirectTimer.current) clearTimeout(homeRedirectTimer.current)
+  }, [])
 
   // 跨端导航：两端页面名不同，禁止裸短路径（#1665 weapp 前缀错位静默失败）。
   const goOrders = () => {
@@ -149,6 +156,7 @@ export default function AccountCancel() {
     setConfirmError('')
     setPasswordError('')
     setFormError('')
+    setCooldownKind('')
     setOrders([])
     setBills([])
   }
@@ -182,15 +190,13 @@ export default function AccountCancel() {
       return
     }
     if (code === 42900) {
-      const seconds = cooldownSeconds(data)
-      setCooldown(seconds)
-      setFormError(`操作过于频繁，请稍后再试（剩余 ${seconds} 秒）`)
+      setCooldown(cooldownSeconds(data))
+      setCooldownKind('throttle')
       return
     }
     if (code === 42300) {
-      const seconds = cooldownSeconds(data)
-      setCooldown(seconds)
-      setFormError(`账号已锁定，请在 ${seconds} 秒后重试`)
+      setCooldown(cooldownSeconds(data))
+      setCooldownKind('locked')
       return
     }
     if (code === 40924) {
@@ -232,7 +238,11 @@ export default function AccountCancel() {
       if (res && res.code === 20000) {
         clearSession()
         dialog.toast('账号已注销')
-        navigation.resetToHome()
+        // H5 的 resetToHome 是整页跳转，会立即卸载当前页并吞掉 DialogHost toast；
+        // 与 FaceVerify 既有做法一致，先让 toast 可见再回首页。
+        homeRedirectTimer.current = setTimeout(() => {
+          navigation.resetToHome()
+        }, 800)
         return
       }
       setFormError('注销失败，请稍后再试')
@@ -244,6 +254,12 @@ export default function AccountCancel() {
   }
 
   const submitDisabled = submitting || terminal || cooldown > 0
+  const cooldownMessage = cooldown > 0
+    ? (cooldownKind === 'locked'
+        ? `账号已锁定，请在 ${cooldown} 秒后重试`
+        : `操作过于频繁，请稍后再试（剩余 ${cooldown} 秒）`)
+    : ''
+  const formMessage = cooldownMessage || formError
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
@@ -295,9 +311,9 @@ export default function AccountCancel() {
           ) : null}
         </View>
 
-        {formError ? (
+        {formMessage ? (
           <View className="mx-4 mt-3 bg-white rounded-2xl shadow-sm p-4" data-testid="account-cancel-error">
-            <Text className="text-sm" style={{ color: '#ef4444' }}>{formError}</Text>
+            <Text className="text-sm" style={{ color: '#ef4444' }}>{formMessage}</Text>
           </View>
         ) : null}
 

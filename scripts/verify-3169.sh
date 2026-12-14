@@ -12,7 +12,7 @@
 #   bash scripts/verify-3169.sh r6     # 成功态：清会话 + toast + 回首页
 #   bash scripts/verify-3169.sh r7     # weapp 构建产物（页面 bundle + 原生标签探针）
 #   bash scripts/verify-3169.sh r8     # H5 构建（薄壳 + h5Pages 登记）
-#   bash scripts/verify-3169.sh r9     # ESLint 零 no-undef（4 文件）
+#   bash scripts/verify-3169.sh r9     # ESLint 零 no-undef（4 个可 lint 改动文件；.ts 由 R7/R8 构建校验）
 #   bash scripts/verify-3169.sh r10    # ui.md §2.26 口径
 #   bash scripts/verify-3169.sh all    # 依次跑 r1..r10 两遍（第一遍落产物，第二遍对账）
 #
@@ -120,7 +120,7 @@ run_vitest() {
       "$SMOKE_FILE" -t "$tag" --reporter=verbose ) > "$log" 2>&1
   rc=$?
   strip_ansi "$log" > "$log.clean"
-  grep -E '✓|×|R[0-9]_[A-Z0-9_]+=|Test Files|Tests ' "$log.clean" | tee -a "$BODY" >/dev/null
+  grep -E '✓|×|R[0-9]_[A-Z0-9_]+=|time_advance|ordering|Test Files|Tests ' "$log.clean" | tee -a "$BODY" >/dev/null
   printf 'vitest_exit=%s\n' "$rc" | tee -a "$BODY" >/dev/null
   printf '%s\n' "$rc"
 }
@@ -251,25 +251,33 @@ run_r8() {
 # r9 — ESLint：改动文件 0 no-undef
 # ---------------------------------------------------------------------------
 run_r9() {
+  # eslint.config.mjs 的 files 只匹配 js/jsx/mjs；app.config.ts 与 index.tsx 薄壳
+  # 不进入 ESLint（由 R7/R8 构建解析覆盖），不能计为“已 lint”。这里统计真正被 ESLint
+  # 检查的 4 个改动 JS/JSX 文件（3 个产品文件 + 测试文件，需 --no-ignore 绕开 test ignore）。
   local files=(
     "src/pages/AccountCancel.jsx"
     "src/pages/Setting.jsx"
     "src/App-H5.jsx"
-    "src/app.config.ts"
+    "scripts/page-smoke/account-cancel-3169.test.jsx"
   )
-  local elog="$WORK/eslint.log" rc=0 existing=0 rel
+  local elog="$WORK/eslint.log" rc=0 existing=0 ignored=0 linted rel
   for rel in "${files[@]}"; do
     [ -f "$REPO/$FM/$rel" ] && existing=$((existing + 1))
   done
-  ( cd "$REPO/$FM" && heavy ./node_modules/.bin/eslint "${files[@]}" ) > "$elog" 2>&1
+  ( cd "$REPO/$FM" && heavy ./node_modules/.bin/eslint --no-ignore "${files[@]}" ) > "$elog" 2>&1
   rc=$?
   strip_ansi "$elog" | tail -n 20 | sed 's/^/# eslint /' | tee -a "$BODY" >/dev/null
+  ignored="$(grep -cE 'File ignored because of a matching ignore pattern' "$elog" 2>/dev/null || true)"
+  [ -n "$ignored" ] || ignored=0
+  linted=$((existing - ignored))
+  [ "$linted" -ge 0 ] || linted=0
+  info "eslint_linted_files=$linted (app.config.ts / tsx shells are build-checked by R7/R8, not linted)"
   local no_undef
   no_undef="$(grep -cE 'no-undef' "$elog" 2>/dev/null || true)"
   [ -n "$no_undef" ] || no_undef=0
   want R9_ESLINT_EXIT 0 "$rc"
   want R9_ESLINT_NO_UNDEF 0 "$no_undef"
-  want R9_ESLINT_FILES 4 "$existing"
+  want R9_ESLINT_FILES 4 "$linted"
   finish_artifact "$OUT_DIR/R9-eslint.txt"
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 // #3169 S2：注销账号页（我的 → 设置 → 注销账号）的渲染 / 交互 / 阻断 / 成功态。
@@ -132,6 +132,13 @@ async function submit() {
   fireEvent.click(screen.getByTestId('account-cancel-submit'))
 }
 
+// 只 fake setInterval/clearInterval 时，等响应落地的微任务需手动 flush（waitFor 依赖 setInterval）。
+async function flushAsync() {
+  await act(async () => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  })
+}
+
 beforeEach(async () => {
   vi.clearAllMocks()
   h.storageMap.clear()
@@ -147,6 +154,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
 })
 
 describe('#3169 R1 设置页危险入口', () => {
@@ -322,29 +330,53 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
     cleanup()
 
-    // 42900 凭据频控 → 倒计时 60 秒、按钮禁用、密码保留。
+    // 42900 凭据频控 → 倒计时 60 秒、按钮禁用、密码保留；时间推进后文案递减，归零清除等待文案并恢复按钮。
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     mockError(429, { code: 42900, reason: 'too_many_attempts', data: { retry_after_seconds: 60 } })
     renderCancelPage()
     await typeConfirm(CONFIRM_TEXT)
     await typePassword('pw-3169')
     await submit()
-    await waitFor(() => expect(document.body.textContent).toContain('剩余 60 秒'))
+    await flushAsync()
+    expect(document.body.textContent).toContain('剩余 60 秒')
     const throttleSeconds = Number(((document.body.textContent.match(/剩余 (\d+) 秒/) || [])[1] || 0))
     expect(throttleSeconds).toBe(60)
     expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
     const passwordRetained = screen.getByTestId('account-cancel-password-input').value === 'pw-3169'
     expect(passwordRetained).toBe(true)
+
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(document.body.textContent).toContain('剩余 59 秒')
+    expect(document.body.textContent).not.toContain('剩余 60 秒')
+    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
+
+    act(() => { vi.advanceTimersByTime(59000) })
+    expect(document.body.textContent).not.toContain('操作过于频繁')
+    expect(screen.queryByTestId('account-cancel-error')).toBeNull()
+    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
     cleanup()
 
-    // 42300 IAM 锁定 → 倒计时 30 秒。
+    // 42300 IAM 锁定 → 倒计时 30 秒；推进后递减，到期清等待文案并恢复按钮。
     mockError(423, { code: 42300, reason: 'account_locked', data: { retry_after_seconds: 30 } })
     renderCancelPage()
     await typeConfirm(CONFIRM_TEXT)
     await submit()
-    await waitFor(() => expect(document.body.textContent).toContain('30 秒后重试'))
+    await flushAsync()
+    expect(document.body.textContent).toContain('30 秒后重试')
     const lockedSeconds = Number(((document.body.textContent.match(/(\d+) 秒后重试/) || [])[1] || 0))
     expect(lockedSeconds).toBe(30)
+    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
+
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(document.body.textContent).toContain('请在 29 秒后重试')
+    expect(document.body.textContent).not.toContain('请在 30 秒后重试')
+
+    act(() => { vi.advanceTimersByTime(29000) })
+    expect(document.body.textContent).not.toContain('账号已锁定')
+    expect(screen.queryByTestId('account-cancel-error')).toBeNull()
+    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
     cleanup()
+    vi.useRealTimers()
 
     // 40924 IAM 拒绝终止 → 联系客服、不可重试（终态禁用）。
     mockError(409, { code: 40924, reason: 'iam_forbidden', message: 'IAM forbidden' })
@@ -365,6 +397,7 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     const serverRetryEnabled = screen.getByTestId('account-cancel-submit').disabled === false
     expect(serverRetryEnabled).toBe(true)
 
+    console.info('# R5 time_advance: 42900 display 60->59->cleared; 42300 display 30->29->cleared')
     console.info(`R5_PASSWORD_RETAINED=${passwordRetained ? 1 : 0}`)
     console.info(`R5_THROTTLE_SECONDS=${throttleSeconds}`)
     console.info('R5_THROTTLE_SUBMIT_DISABLED=1')
@@ -393,7 +426,12 @@ describe('#3169 R6 成功态', () => {
     await typeConfirm(CONFIRM_TEXT)
     await submit()
 
-    await waitFor(() => expect(h.resetToHome.mock.calls.length).toBe(1))
+    await waitFor(() => expect(h.toast.mock.calls.length).toBe(1))
+    // H5 的 resetToHome 是整页跳转；必须先让 toast 可见再回首页，不能同 tick 卸载页面。
+    expect(h.resetToHome.mock.calls.length).toBe(0)
+    expect(document.body.textContent).toContain('注销前请确认')
+
+    await waitFor(() => expect(h.resetToHome.mock.calls.length).toBe(1), { timeout: 2000 })
     const tokenCleared = !h.storageMap.has('token') && !h.sessionMap.has('token')
     const permsCleared = !h.storageMap.has('user_sys_perm')
       && !h.storageMap.has('user_cus_perm')
@@ -411,6 +449,7 @@ describe('#3169 R6 成功态', () => {
     expect(homeResetCalls).toBe(1)
     expect(renderErrors).toBe(0)
 
+    console.info('# R6 ordering: toast called before navigation; reset deferred 800ms')
     console.info('R6_RENDER_ERRORS=0')
     console.info(`R6_TOKEN_CLEARED=${tokenCleared ? 1 : 0}`)
     console.info(`R6_PERMS_CLEARED=${permsCleared ? 1 : 0}`)
