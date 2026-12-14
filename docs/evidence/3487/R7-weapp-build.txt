@@ -1,0 +1,33 @@
+# build=1.0.e18595af8018 # commit=e18595af801898d5a12e6695ca2f60f848c6465c # dirty=false
+# #3487 R7：weapp fresh 构建通过且产物无原生 HTML 控件（Node 22 npm run build:weapp）
+● Webpack █████████████████████████ sealing (92%) asset processing 
+ RealContentHashPlugin
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+✔ Webpack
+  Compiled successfully in 11.34s
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797271618166 hold_ms=13725
+WEAPP_PAGE_JS: /tmp/opencode/tuneloop/wt-3487/frontend-mobile/dist-weapp/pages-weapp/profile/index.js
+WEAPP_PAGE_JS: /tmp/opencode/tuneloop/wt-3487/frontend-mobile/dist-weapp/pages-weapp/account-select/index.js
+WEAPP_BUILD_EXIT=0
+WEAPP_PAGES_JS=2
+WEAPP_NATIVE_HTML_WXML=0
+VERIFY_HIT=32
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

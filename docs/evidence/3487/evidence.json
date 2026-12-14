@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3487,
+  "build": "1.0.e18595af8018",
+  "commit": "e18595af801898d5a12e6695ca2f60f848c6465c",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3487.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R1-profile-switch.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t 'R1 '` + `render(` + `fireEvent.click` + `screen` 断言，输出 `PROFILE_CUSTOMER_SWITCH=1`、`PROFILE_SWITCH_NAV=1`、`PROFILE_STAFF_SWITCH=1`、`PROFILE_GUEST_NO_SWITCH=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染 pages-weapp/Profile.jsx：纯顾客 token（role=USER 无 oid 无 login_contexts）显示「切换登录点」并点击后 Taro.navigateTo 目标 /pages-weapp/account-select/index；员工 token 显示；游客无 token 不显示；PROFILE_CUSTOMER_SWITCH=1、PROFILE_SWITCH_NAV=1、PROFILE_STAFF_SWITCH=1、PROFILE_GUEST_NO_SWITCH=1；末行 RESULT: PASS（evidence_type: render）",
+      "expected": "`PROFILE_CUSTOMER_SWITCH=1`、`PROFILE_SWITCH_NAV=1`、`PROFILE_STAFF_SWITCH=1`、`PROFILE_GUEST_NO_SWITCH=1`",
+      "negative": "恢复旧条件 `hasMultipleContexts 或 isStaff` → `PROFILE_CUSTOMER_SWITCH=0`；游客显示切换按钮 → `PROFILE_GUEST_NO_SWITCH=0`；导航目标不是 account-select → `PROFILE_SWITCH_NAV=0`",
+      "negative_result": "用例以真实 DOM 文本查询按钮存在性并断言 navigateTo 实参；旧门控下纯顾客按钮不存在，CUSTOMER_SWITCH=0；游客分支渲染后 queryByText('切换登录点') 非空则 GUEST_NO_SWITCH=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3487.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R2-account-select-pwd.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t 'R2 '` + `render(` + `fireEvent` + `screen` 断言，输出 `ACCOUNT_SELECT_CUSTOMER_PWD_LINK=1`、`ACCOUNT_SELECT_PWD_SUBMIT=1`、`ACCOUNT_SELECT_PWD_TOKEN=1`、`ACCOUNT_SELECT_STALE_CONTEXTS_CLEARED=1`、`ACCOUNT_SELECT_STAFF_LINK=1`、`ACCOUNT_SELECT_STAFF_ITEMS=4`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染 AccountSelect.jsx：纯顾客单上下文可见「用户名密码登录」，展开并提交账密后发出 POST /api/auth/login（identifier=linwx1978@163.com）、落盘新 token、清除旧 login_contexts 与 wx_accounts_prefetched / wx_login_token；员工/混合 4 登录点仍显示账密入口且 4 项完整渲染；ACCOUNT_SELECT_CUSTOMER_PWD_LINK=1、ACCOUNT_SELECT_PWD_SUBMIT=1、ACCOUNT_SELECT_PWD_TOKEN=1、ACCOUNT_SELECT_STALE_CONTEXTS_CLEARED=1、ACCOUNT_SELECT_STAFF_LINK=1、ACCOUNT_SELECT_STAFF_ITEMS=4；末行 RESULT: PASS（evidence_type: render）",
+      "expected": "`ACCOUNT_SELECT_CUSTOMER_PWD_LINK=1`、`ACCOUNT_SELECT_PWD_SUBMIT=1`、`ACCOUNT_SELECT_PWD_TOKEN=1`、`ACCOUNT_SELECT_STALE_CONTEXTS_CLEARED=1`、`ACCOUNT_SELECT_STAFF_LINK=1`、`ACCOUNT_SELECT_STAFF_ITEMS=4`",
+      "negative": "恢复 `hasStaff` 门控 → `ACCOUNT_SELECT_CUSTOMER_PWD_LINK=0`；提交未发 `/api/auth/login` 或未写 token → `ACCOUNT_SELECT_PWD_SUBMIT=0` / `ACCOUNT_SELECT_PWD_TOKEN=0`；不清旧 `login_contexts` → `ACCOUNT_SELECT_STALE_CONTEXTS_CLEARED=0`",
+      "negative_result": "测试 mock fetch 捕获 /auth/login 请求体并比对 localStorage token；旧门控下纯顾客页面无链接 → CUSTOMER_PWD_LINK=0；旧 login_contexts 残留或预取未清 → STALE_CONTEXTS_CLEARED=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3487.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R3-login-routing.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run --config vitest.config.js scripts/page-smoke/resolve-login-3487.test.jsx` mock platform 断言，输出 `LOGIN_SINGLE_AUTO=1`、`LOGIN_SINGLE_CONTEXT_SAVED=1`、`LOGIN_PREFETCH_CLEARED=1`、`LOGIN_MULTI_SELECT_PAGE=1`、`LOGIN_MULTI_NO_AUTO=1`；末行 `RESULT: PASS`",
+      "actual": "mock platform 下 resolveLogin('profile')：1 个顾客上下文时直登（调用 1 次 /auth/wx-login-select、返回 true、不导航 account-select）并落盘 login_context={type:customer,context:customer} 与 login_contexts=[{type:customer,label:顾客}]、清除 wx_accounts_prefetched；2 个登录点时返回 false、导航 /pages-weapp/account-select/index、不调用 /auth/wx-login-select 且保留预取；LOGIN_SINGLE_AUTO=1、LOGIN_SINGLE_CONTEXT_SAVED=1、LOGIN_PREFETCH_CLEARED=1、LOGIN_MULTI_SELECT_PAGE=1、LOGIN_MULTI_NO_AUTO=1；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "`LOGIN_SINGLE_AUTO=1`、`LOGIN_SINGLE_CONTEXT_SAVED=1`、`LOGIN_PREFETCH_CLEARED=1`、`LOGIN_MULTI_SELECT_PAGE=1`、`LOGIN_MULTI_NO_AUTO=1`",
+      "negative": "单上下文改走 account-select → `LOGIN_SINGLE_AUTO=0`；未落盘上下文 → `LOGIN_SINGLE_CONTEXT_SAVED=0`；未清预取 → `LOGIN_PREFETCH_CLEARED=0`；多上下文被直登绕过 → `LOGIN_MULTI_SELECT_PAGE=0` / `LOGIN_MULTI_NO_AUTO=0`",
+      "negative_result": "两套 fixture 真值表分别断言请求记录、导航记录、localStorage/sessionStorage 状态；单上下文分支少调/多调或 navigateTo 命中都会使对应 token 归 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3487.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 对 3 个源码文件运行 `npx eslint`，输出 `LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=3`；末行 `RESULT: PASS`",
+      "actual": "Node 22 执行 ./node_modules/.bin/eslint（Profile.jsx / AccountSelect.jsx / api.js，-f json）exit 0，JSON 中 ruleId=no-undef 的消息数为 0，3 文件均存在；LINT_EXIT=0、LINT_NO_UNDEF=0、LINT_FILES=3；末行 RESULT: PASS（evidence_type: command）",
+      "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=3`",
+      "negative": "漏 import / 未定义变量 → `LINT_NO_UNDEF` 非 0；只 lint 少于 3 文件 → `LINT_FILES` 不等于 3",
+      "negative_result": "脚本按文件清单逐个存在性计数并用 eslint JSON 输出统计 no-undef；缺文件时 LINT_FILES<3，语法/未定义错误会令 LINT_EXIT 非 0 或 LINT_NO_UNDEF 非 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3487.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；5 份文档 grep 锚点输出 `DOC_UI_SWITCH_ALL=1`、`DOC_UI_PWD_ALL=1`、`DOC_CASE_SWITCH_ALL=1`、`DOC_CASE_PWD_ALL=1`、`DOC_NAV_SWITCH_ALL=1`、`DOC_PROFILE_SWITCH_ALL=1`、`DOC_IAM_PWD_ALL=1`、`DOC_OLD_GATES_ABSENT=1`；末行 `RESULT: PASS`",
+      "actual": "5 份文档均含 #3487 与常显非游客/账密常显锚点；旧门控语句（仅员工场景显示 / 纯用户只退出登录 / 当前为员工上下文或可登录上下文 >1 / 仅单一上下文只有退出登录等）在 5 份文档中命中 0；8 项 token 输出均为 1；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "`DOC_UI_SWITCH_ALL=1`、`DOC_UI_PWD_ALL=1`、`DOC_CASE_SWITCH_ALL=1`、`DOC_CASE_PWD_ALL=1`、`DOC_NAV_SWITCH_ALL=1`、`DOC_PROFILE_SWITCH_ALL=1`、`DOC_IAM_PWD_ALL=1`、`DOC_OLD_GATES_ABSENT=1`",
+      "negative": "任一份文档未同步 → 对应 `DOC_*=0`；旧门控语句残留 → `DOC_OLD_GATES_ABSENT=0`",
+      "negative_result": "逐文件 grep 锚点未命中即输出 0；旧门控模式命中时会打印命中行并把 DOC_OLD_GATES_ABSENT 置 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3487.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 `npm run smoke`（经 heavy-run host 锁）退出码与汇总输出 `SMOKE_EXIT=0`、`SMOKE_PASSED_FILES_POSITIVE=1`、`SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 经 heavy-run host 锁执行 npm run smoke exit 0；汇总行含 Test Files N passed（N>0），Test Files/Tests 行无 failed；SMOKE_EXIT=0、SMOKE_PASSED_FILES_POSITIVE=1、SMOKE_FAILED_TOKENS=0；末行 RESULT: PASS（evidence_type: batch）",
+      "expected": "`SMOKE_EXIT=0`、`SMOKE_PASSED_FILES_POSITIVE=1`、`SMOKE_FAILED_TOKENS=0`",
+      "negative": "任一既有或新增 smoke 失败 → `SMOKE_EXIT` 非 0；新用例未被扫描 → `SMOKE_PASSED_FILES_POSITIVE=0`；汇总出现 failed → `SMOKE_FAILED_TOKENS` 非 0",
+      "negative_result": "脚本解析 vitest 汇总行：无 passed>0 时 PASSED_FILES_POSITIVE=0；Test Files/Tests 行出现 failed 时 FAILED_TOKENS>0；非 0 退出码直接写入 SMOKE_EXIT",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3487.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3487/R7-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；清空 `dist-weapp` 后 Node 22 `npm run build:weapp`（heavy-run host 锁）并探针输出 `WEAPP_BUILD_EXIT=0`、`WEAPP_PAGES_JS=2`、`WEAPP_NATIVE_HTML_WXML=0`；末行 `RESULT: PASS`",
+      "actual": "清空 frontend-mobile/dist-weapp 后 Node 22 经 heavy-run host 锁执行 npm run build:weapp exit 0；dist-weapp/pages-weapp/profile/index.js 与 account-select/index.js 均存在（2）；wxml 产物探针（排除 base.wxml）命中原生 HTML 标签 0；WEAPP_BUILD_EXIT=0、WEAPP_PAGES_JS=2、WEAPP_NATIVE_HTML_WXML=0；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "`WEAPP_BUILD_EXIT=0`、`WEAPP_PAGES_JS=2`、`WEAPP_NATIVE_HTML_WXML=0`",
+      "negative": "构建失败或复用旧 dist → `WEAPP_BUILD_EXIT` / `WEAPP_PAGES_JS` 失配；wxml 出现原生 HTML 标签 → `WEAPP_NATIVE_HTML_WXML` 非 0",
+      "negative_result": "构建前 rm -rf dist-weapp 强制 fresh build；页面 JS 缺失时计数 <2；native HTML wxml 命中数写入 token，非 0 即契约失配",
+      "pass": true
+    }
+  ]
+}
