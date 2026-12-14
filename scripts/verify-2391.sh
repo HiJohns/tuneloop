@@ -219,13 +219,12 @@ row_r3() {
   }
   trap restore EXIT
 
-  # 回退 D6.1：去掉 mm JOIN 与 directs 查询上的直属角色白名单（影子角色重新被当成直属）。
-  # 注意：`directRoles` 只服务于白名单，回退后必须一并移除声明，否则 Go 编译报 unused。
+  # 回退 D6.1：只去掉 mm JOIN 上的直属角色白名单（影子角色重新被当成直属）。
+  # `directs` 查询仍保留白名单，因此 `directRoles` 仍有引用——既不会触发 Go unused
+  # 编译失败，也不会引入悬空 `.Where(...)` 链式语法错误；红证据必须来自断言失败。
   sed -i \
     -e 's| AND LOWER(mm.role) IN ?"|"|' \
     -e 's|^\tjoinArgs := \[\]interface{}{directRoles}$|\tjoinArgs := []interface{}{}|' \
-    -e '/^\tdirectRoles := services.DirectMerchantRoles()$/d' \
-    -e '/LOWER(role) IN ?", directRoles/d' \
     "$f" || { echo "ERROR: RED_PATCH_APPLY_FAILED" >&2; return 2; }
   if grep -qF 'LOWER(mm.role) IN ?' "$f"; then
     echo "ERROR: RED_PATCH_NOT_APPLIED" >&2
@@ -249,7 +248,7 @@ row_r3() {
   fi
 
   printf '%s\n' "$PROV"
-  echo "# R3 红证据：回退 D6.1（mm JOIN + directs 的角色白名单）后跑同一用例"
+  echo "# R3 红证据：回退 D6.1 的 mm JOIN 角色白名单后跑同一用例"
   echo "# 预期：go test 失败（--- FAIL: TestStaffMembersShadow2391）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空"
   echo "# 日志：${log#"$ROOT"/}"
   emit "RED_EXIT=$red_failed"
