@@ -229,15 +229,17 @@ export default function SiteMemberApplyModal({
             identifier: p.identifier || p.email || p.username || '',
             password: p.password,
           }))
+          if (data.role_errors?.length > 0) {
+            message.warning('用户创建成功，但部分角色权限分配失败。')
+          }
+          // #2373：先重置表单（closeModal → resetForm 会清空 initialPasswords/passwordModalOpen），
+          // 再打开一次性密码 Modal，避免刚拿到的密码被 resetForm 清空。
+          closeModal()
+          if (onAdded) onAdded()
           if (passwords.length > 0) {
             setInitialPasswords(passwords)
             setPasswordModalOpen(true)
           }
-          if (data.role_errors?.length > 0) {
-            message.warning('用户创建成功，但部分角色权限分配失败。')
-          }
-          closeModal()
-          if (onAdded) onAdded()
         } else if (response.code === 40311 || response.code === 40911) {
           promptApply(buildSiteApplyPayload({ formMode: 'new', phone, email, role: selectedRole }))
         } else if (response.code === 40902) {

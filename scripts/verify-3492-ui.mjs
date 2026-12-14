@@ -124,6 +124,17 @@ async function main() {
     }
     if (url.includes('/sites/site-3492/members') && method === 'POST') {
       if (scenario === 'apply') return [403, { code: 40311, message: '需要提交加入申请' }];
+      if (scenario === 'initial_password') {
+        return [200, {
+          code: 20000,
+          data: {
+            directly_added: [{ user_id: 'u-3492' }],
+            role_errors: [],
+            bind_errors: [],
+            initial_passwords: [{ identifier: 'newstaff3492', password: 'InitPass#3492' }],
+          },
+        }];
+      }
       return [200, { code: 20000, data: { directly_added: [{ user_id: 'u-3492' }], role_errors: [], bind_errors: [] } }];
     }
     return [200, { code: 20000, data: { list: [], total: 0 } }];
@@ -392,11 +403,16 @@ async function runModal() {
 
   const direct = runChromium(writePage('direct', './bundle.js', 'direct'));
   const apply = runChromium(writePage('apply', './bundle.js', 'apply'));
+  const initial = runChromium(writePage('initial_password', './bundle.js', 'initial_password'));
 
   const directTitle = Array.isArray(direct.titles) ? direct.titles.join(' | ') : '';
   const applyTitle = Array.isArray(apply.titles) ? apply.titles.join(' | ') : '';
+  const initialTitle = Array.isArray(initial.titles) ? initial.titles.join(' | ') : '';
   return {
     measurements: {
+      UI_INITIAL_PASSWORD_TITLE: initialTitle.includes('已创建 · 初始密码仅显示一次') ? 1 : 0,
+      UI_INITIAL_PASSWORD_VALUE: (initial.fullText.includes('newstaff3492') && initial.fullText.includes('InitPass#3492')) ? 1 : 0,
+      UI_INITIAL_PASSWORD_NO_ERRORS: (initial.errors && initial.errors.length === 0) ? 1 : 0,
       UI_MODAL_TITLE_ADD: direct.titleText.includes('添加成员') ? 1 : 0,
       UI_MODAL_TITLE_APPLY: /申请加入/.test(direct.titleText) ? 1 : 0,
       UI_SEMANTICS_DIRECT_IMMEDIATE: direct.bodyText.includes('立即生效') ? 1 : 0,
@@ -429,6 +445,12 @@ async function runModal() {
         postApply: apply.postApply,
         needApplyPrompt: apply.needApplyPrompt,
         errors: apply.errors,
+      },
+      initialPassword: {
+        titles: initial.titles,
+        fullText: initial.fullText.slice(0, 1200),
+        postMembers: initial.postMembers,
+        errors: initial.errors,
       },
     },
   };
@@ -509,6 +531,9 @@ const EXPECTED = MODE === 'modal'
       UI_APPLY_SUCCESS_APPROVER: 1,
       UI_APPLY_SUCCESS_ENTRY: 1,
       UI_40311_NO_DIRECT_SUCCESS: 1,
+      UI_INITIAL_PASSWORD_TITLE: 1,
+      UI_INITIAL_PASSWORD_VALUE: 1,
+      UI_INITIAL_PASSWORD_NO_ERRORS: 1,
     }
   : {
       UI_SITE_ADMIN_ADD_BUTTONS: 1,
