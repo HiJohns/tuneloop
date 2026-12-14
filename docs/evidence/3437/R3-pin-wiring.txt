@@ -1,0 +1,27 @@
+# build=1.0.cd78c005c6cf # commit=cd78c005c6cffbadabe54a607ec337ee0a7adfb6 # dirty=false
+WIRING_CHECK:scripts/verify-2257.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2344-hygiene.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2349-hygiene.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2454.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2455.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2457.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2459.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2470.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2475.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2477.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2478.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2479.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2480.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2482.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-2483.sh defined=1 consumed=1 selfcheck=1 derive=0
+WIRING_CHECK:scripts/verify-3481.sh defined=1 consumed=1 selfcheck=1 derive=0
+PIN_CONST_DEFINED=16
+PIN_CONSUMED=16
+VERIFY_SELF_CHECK=16
+DERIVE_LINES_IN_SCOPE=0
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
