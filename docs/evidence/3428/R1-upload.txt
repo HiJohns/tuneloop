@@ -1,0 +1,18 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3428Upload$ -count=1 -v (exit=0) ---
+R1_PDF=200
+R1_STATUS=pending_review
+R1_JPEG=200
+R1_EXE=40003
+R1_FAKE_EXT=40003
+R1_TOO_LARGE=40003
+R1_NO_TEMPLATE=40002
+R1_NOT_OWNER=404
+R1_ANON=401
+R1_OK=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

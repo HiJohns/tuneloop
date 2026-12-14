@@ -1,0 +1,15 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/agreement-picker-3428.test.jsx (exit=0) ---
+R7_CHOOSE_IMAGE=1
+R7_ALBUM=1
+R7_CAMERA=1
+R7_UPLOAD_CALL=1
+R7_PENDING_AFTER_UPLOAD=1
+R7_PDF=1
+R7_OK=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

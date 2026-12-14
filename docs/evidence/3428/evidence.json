@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "issue": 3428,
+  "build": "1.0.e01255fecc2b",
+  "commit": "e01255fecc2bb3b5e823e826ad858e817b1dd27a",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3428.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R1-upload.txt"
+      ],
+      "assert": "exit 0 且含 `R1_PDF=200` `R1_JPEG=200` `R1_STATUS=pending_review` `R1_EXE=40003` `R1_FAKE_EXT=40003` `R1_TOO_LARGE=40003` `R1_NO_TEMPLATE=40002` `R1_NOT_OWNER=404` `R1_ANON=401` `R1_OK=1`",
+      "actual": "R1_PDF=200; R1_JPEG=200; R1_STATUS=pending_review; R1_EXE=40003; R1_FAKE_EXT=40003; R1_TOO_LARGE=40003; R1_NO_TEMPLATE=40002; R1_NOT_OWNER=404; R1_ANON=401; R1_OK=1; RESULT: PASS",
+      "expected": "10 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "去掉 magic-byte 判定改看扩展名 → `R1_FAKE_EXT` 取 200；去掉大小上限 → `R1_TOO_LARGE` 取 200；去掉模板判定 → `R1_NO_TEMPLATE` 取 200；去掉归属校验 → `R1_NOT_OWNER` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3428.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R2-idempotent.txt"
+      ],
+      "assert": "exit 0 且含 `R2_ROWS=1` `R2_UPLOAD_COUNT=2` `R2_QUEUE_ROWS=1` `R2_UPLOAD_LOGS=2` `R2_SHA_SECOND=1` `R2_OK=1`",
+      "actual": "R2_ROWS=1; R2_UPLOAD_COUNT=2; R2_QUEUE_ROWS=1; R2_UPLOAD_LOGS=2; R2_SHA_SECOND=1; R2_OK=1; RESULT: PASS",
+      "expected": "6 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "每次上传插新行 → `R2_ROWS` 取 2、`R2_QUEUE_ROWS` 取 2；只更新状态不递增 → `R2_UPLOAD_COUNT` 取 1",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3428.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R3-review.txt"
+      ],
+      "assert": "exit 0 且含 `R3_APPROVE=approved` `R3_REJECT_NO_REASON=40002` `R3_REJECT=rejected` `R3_REJECT_REASON_STORED=1` `R3_REUPLOAD_STATUS=pending_review` `R3_REJECT_REASON_CLEARED=1` `R3_REJECT_LOG_ARCHIVED=1` `R3_APPROVE_AFTER_REUPLOAD=approved` `R3_NON_PENDING=40002` `R3_OK=1`",
+      "actual": "R3_APPROVE=approved; R3_REJECT_NO_REASON=40002; R3_REJECT=rejected; R3_REJECT_REASON_STORED=1; R3_REUPLOAD_STATUS=pending_review; R3_REJECT_REASON_CLEARED=1; R3_REJECT_LOG_ARCHIVED=1; R3_APPROVE_AFTER_REUPLOAD=approved; R3_NON_PENDING=40002; R3_OK=1; RESULT: PASS",
+      "expected": "10 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "重传不清 `reject_reason` → `R3_REJECT_REASON_CLEARED` 取 0；重传不回 `pending_review` → `R3_REUPLOAD_STATUS` 取 rejected；驳回允许空原因 → `R3_REJECT_NO_REASON` 取 200；非待审可审核 → `R3_NON_PENDING` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3428.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R4-authz-storage.txt"
+      ],
+      "assert": "exit 0 且含 `R4_API_ANON=401` `R4_SIGNED_ANON=401` `R4_OTHER_CUSTOMER=404` `R4_OTHER_TENANT_STAFF=404` `R4_EMPTY_ROLE_OTHER_ORDER=404` `R4_PUBLIC_UPLOADS_PATH=404` `R4_FILE_OUTSIDE_STATIC_ROOT=1` `R4_DIR_GUARD=1` `R4_PAYLOAD_NO_STORAGE_PATH=1` `R4_READ_AUTH_OK=200` `R4_OK=1`",
+      "actual": "R4_API_ANON=401; R4_SIGNED_ANON=401; R4_OTHER_CUSTOMER=404; R4_OTHER_TENANT_STAFF=404; R4_EMPTY_ROLE_OTHER_ORDER=404; R4_PUBLIC_UPLOADS_PATH=404; R4_FILE_OUTSIDE_STATIC_ROOT=1; R4_DIR_GUARD=1; R4_PAYLOAD_NO_STORAGE_PATH=1; R4_READ_AUTH_OK=200; R4_OK=1; RESULT: PASS",
+      "expected": "11 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "签署件写回 `uploads/media` → `R4_PUBLIC_UPLOADS_PATH` 取 200；去掉归属校验 → `R4_OTHER_CUSTOMER` 取 200；按 `role==\"USER\"` 才加归属过滤 → `R4_EMPTY_ROLE_OTHER_ORDER` 取 200；去掉目录守卫 → `R4_DIR_GUARD` 取 0；载荷回填存储路径 → `R4_PAYLOAD_NO_STORAGE_PATH` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3428.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R5-queue.txt"
+      ],
+      "assert": "exit 0 且含 `R5_QUEUE_TOTAL=1` `R5_TENANT_ONLY=1` `R5_FIELDS=1` `R5_NO_STORAGE_PATH=1` `R5_NO_TENANT=403` `R5_NON_STAFF=403` `R5_OK=1`",
+      "actual": "R5_QUEUE_TOTAL=1; R5_TENANT_ONLY=1; R5_FIELDS=1; R5_NO_STORAGE_PATH=1; R5_NO_TENANT=403; R5_NON_STAFF=403; R5_OK=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "去掉 `tenant_id` 过滤 → `R5_TENANT_ONLY` 取 0 且 `R5_QUEUE_TOTAL` 取 2；队列回填存储路径 → `R5_NO_STORAGE_PATH` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3428.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R6-mobile-h5.txt"
+      ],
+      "assert": "exit 0 且含 `R6_RENDER=1` `R6_STATUS_SHOWN=1` `R6_REJECT_REASON_SHOWN=1` `R6_SUBMIT_DISABLED=1` `R6_UPLOAD_POST=1` `R6_PENDING_AFTER_UPLOAD=1` `R6_ERROR_FROM_BACKEND=1` `R6_OK=1`",
+      "actual": "R6_RENDER=1; R6_STATUS_SHOWN=1; R6_REJECT_REASON_SHOWN=1; R6_SUBMIT_DISABLED=1; R6_UPLOAD_POST=1; R6_PENDING_AFTER_UPLOAD=1; R6_ERROR_FROM_BACKEND=1; R6_OK=1; RESULT: PASS",
+      "expected": "8 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "去掉 `disabled` → `R6_SUBMIT_DISABLED` 取 0；把错误改成固定文案 → `R6_ERROR_FROM_BACKEND` 取 0；上传后不切状态 → `R6_PENDING_AFTER_UPLOAD` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3428.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R7-mobile-weapp.txt"
+      ],
+      "assert": "exit 0 且含 `R7_CHOOSE_IMAGE=1` `R7_ALBUM=1` `R7_CAMERA=1` `R7_PDF=1` `R7_UPLOAD_CALL=1` `R7_PENDING_AFTER_UPLOAD=1` `R7_OK=1`",
+      "actual": "R7_CHOOSE_IMAGE=1; R7_ALBUM=1; R7_CAMERA=1; R7_PDF=1; R7_UPLOAD_CALL=1; R7_PENDING_AFTER_UPLOAD=1; R7_OK=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "改回 `chooseMessageFile` 单一入口 → `R7_ALBUM`/`R7_CAMERA` 取 0；去掉 PDF 入口 → `R7_PDF` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3428.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R8-order-entry.txt"
+      ],
+      "assert": "exit 0 且含 `R8_CUSTOMER_ENTRY=1` `R8_STAFF_NO_ENTRY=1` `R8_REJECT_REASON_SHOWN=1` `R8_NO_CARD_WHEN_NOT_REQUIRED=1` `R8_WEAPP_ENTRY=1` `R8_OK=1`",
+      "actual": "R8_CUSTOMER_ENTRY=1; R8_STAFF_NO_ENTRY=1; R8_REJECT_REASON_SHOWN=1; R8_NO_CARD_WHEN_NOT_REQUIRED=1; R8_WEAPP_ENTRY=1; R8_OK=1; RESULT: PASS",
+      "expected": "6 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "员工也渲染上传入口 → `R8_STAFF_NO_ENTRY` 取 0；`required=false` 仍渲染卡片 → `R8_NO_CARD_WHEN_NOT_REQUIRED` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3428.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R9-weapp-build.txt"
+      ],
+      "assert": "exit 0 且含 `R9_BUILD_EXIT=0` `R9_NATIVE_TAGS=0` `R9_SIGN_ROUTE_REGISTERED=1` `R9_ESLINT_NOUNDEF=0` `R9_OK=1`",
+      "actual": "R9_BUILD_EXIT=0; R9_NATIVE_TAGS=0; R9_SIGN_ROUTE_REGISTERED=1; R9_ESLINT_NOUNDEF=0; R9_OK=1; RESULT: PASS",
+      "expected": "5 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "用原生 `<button>` 实现提交 → `R9_NATIVE_TAGS` >0；漏注册 weapp 路由 → `R9_SIGN_ROUTE_REGISTERED` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3428.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R10-pc-review.txt"
+      ],
+      "assert": "exit 0 且含 `R10_APPROVE_CALL=1` `R10_REJECT_REASON_REQUIRED=1` `R10_REJECT_CALL=1` `R10_SIGNED_PREVIEW_AUTH=1` `R10_MENU_PERMISSION=1` `R10_NEG_PUBLIC_PATH=1` `R10_ESLINT_ERRORS=0` `R10_OK=1`",
+      "actual": "R10_APPROVE_CALL=1; R10_REJECT_REASON_REQUIRED=1; R10_REJECT_CALL=1; R10_SIGNED_PREVIEW_AUTH=1; R10_MENU_PERMISSION=1; R10_NEG_PUBLIC_PATH=1; R10_ESLINT_ERRORS=0; R10_OK=1; RESULT: PASS",
+      "expected": "8 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "空原因也发请求 → `R10_REJECT_REASON_REQUIRED` 取 0；预览改拼 `/uploads/...` → `R10_SIGNED_PREVIEW_AUTH` 取 0 且负例转红",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3428.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R11-docs.txt"
+      ],
+      "assert": "exit 0 且含 `R11_API_ENDPOINTS=5` `R11_API_CODES=4` `R11_API_STATE_MACHINE=1` `R11_UI_SIGN=1` `R11_UI_REVIEW=1` `R11_CASES_FLOW=1` `R11_FEATURES_CHAIN=1` `R11_ENDPOINT_SECTION_TOTAL=5` `R11_ENDPOINT_UNKNOWN=0` `R11_OK=1`",
+      "actual": "R11_API_ENDPOINTS=5; R11_API_CODES=4; R11_API_STATE_MACHINE=1; R11_UI_SIGN=1; R11_UI_REVIEW=1; R11_CASES_FLOW=1; R11_FEATURES_CHAIN=1; R11_ENDPOINT_SECTION_TOTAL=5; R11_ENDPOINT_UNKNOWN=0; R11_OK=1; RESULT: PASS",
+      "expected": "10 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "少登记 1 个端点 → `R11_API_ENDPOINTS` 取 4；新章节引用未注册端点 → `R11_ENDPOINT_UNKNOWN` >0；把整份 api.md 当断言对象 → 存量 136 条未知端点导致 `R11_ENDPOINT_SECTION_TOTAL` 远离 5（口径错，判红）；用例缺重传步骤 → `R11_CASES_FLOW` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "`bash scripts/verify-3428.sh r12`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3428/R12-mutation.txt"
+      ],
+      "assert": "exit 0 且含 `R12_MUTATION_APPLIED=1` `R12_RED=1` `R12_RESTORED=1` `R12_GREEN=1` `R12_OK=1`",
+      "actual": "R12_MUTATION_APPLIED=1; R12_RED=1; R12_RESTORED=1; R12_GREEN=1; R12_OK=1; RESULT: PASS",
+      "expected": "5 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "注错后仍绿 → `R12_RED` 取 0（断言不可证伪）；恢复 sha256 不一致 → `R12_RESTORED` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    }
+  ]
+}
