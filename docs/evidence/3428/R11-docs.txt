@@ -1,0 +1,24 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- sed -n /^### 6.18 /,/^## 七/p docs/spec/api/api.md | scripts/api-endpoint-check.sh --check ---
+OK: GET /api/orders/:id/agreement
+OK: POST /api/orders/:id/agreement/signed
+OK: GET /api/orders/:id/agreement/signed
+OK: GET /api/agreements/pending-review
+OK: POST /api/orders/:id/agreement/review
+OK=5 UNKNOWN=0 TOTAL=5
+R11_API_ENDPOINTS=5
+R11_API_CODES=4
+R11_API_STATE_MACHINE=1
+R11_UI_SIGN=1
+R11_UI_REVIEW=1
+R11_CASES_FLOW=1
+R11_FEATURES_CHAIN=1
+R11_ENDPOINT_SECTION_TOTAL=5
+R11_ENDPOINT_UNKNOWN=0
+R11_OK=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

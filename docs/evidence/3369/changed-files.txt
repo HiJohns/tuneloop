@@ -1,0 +1,14 @@
+docs/cases/h5-weapp-differences.md
+docs/evidence/3369/R1-h5-scroll.txt
+docs/evidence/3369/R2-weapp-parity.txt
+docs/evidence/3369/R3-lint-regression.txt
+docs/evidence/3369/R4-docs.txt
+docs/evidence/3369/changed-files.txt
+docs/evidence/3369/evidence.json
+docs/evidence/3369/plan.md
+docs/evidence/3369/pre-ready-3369.json
+docs/evidence/3369/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/checkout-h5-scroll-3369.test.jsx
+frontend-mobile/src/pages/Checkout.jsx
+scripts/verify-3369.sh

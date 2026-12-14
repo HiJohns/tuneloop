@@ -1,0 +1,32 @@
+# build=1.0.d86fec43bda4 # commit=d86fec43bda4b921891d0ddf3732900ef4a34f7d # dirty=false
+R5_ESLINT_FILES=2
+eslint[frontend-mobile/src/pages/StaffInstrumentDetail.jsx] exit=0
+  447:77  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  448:48  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  452:77  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  453:48  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  457:77  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  458:48  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+
+✖ 41 problems (0 errors, 41 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797206966365 hold_ms=4115
+eslint[frontend-pc/src/pages/InstrumentDetailUser.jsx] exit=0
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-2051649 at_ms=1797207260162 wait_ms=292056
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-2051649 wait_ms=292056
+
+/home/coder/wt/tuneloop/wt-3229/frontend-pc/src/pages/InstrumentDetailUser.jsx
+  30:5  warning  'fetchInstrumentDetail' was used before it was defined                                                                    no-use-before-define
+  31:6  warning  React Hook useEffect has a missing dependency: 'fetchInstrumentDetail'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 2 problems (0 errors, 2 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797207263867 hold_ms=3705
+R5_ESLINT_EXIT=0
+R5_ESLINT_NO_UNDEF=0
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,24 @@
+# build=1.0.ff1d7404dcae # commit=ff1d7404dcaed4fdd52bfbc856862003212737f3 # dirty=false
+# #3381 R2：真实 Chromium 布局正例（视口 375x667；真实 Tailwind CSS + MyLeases.jsx + shim）
+HARNESS_OK mode=MAIN
+PAGE_OVERFLOW_PX=0
+CHIPS_SCROLLABLE=1
+CHIPS_SCROLLED=1
+CHIPS_COUNT=7
+CHIP_CLICK_REQUESTS=1
+RENDER_ERRORS=0
+HARNESS_EXIT=0
+DETAILS={"innerWidth":375,"docScrollWidth":375,"pageOverflow":0,"chipsClientWidth":375,"chipsScrollWidth":380,"chipsScrollLeft":5,"chipClicked":1,"calls":["/api/orders?page=1&page_size=10","/api/orders?page=1&page_size=10&status=in_lease"]}
+PAGE_OVERFLOW_PX=0
+CHIPS_SCROLLABLE=1
+CHIPS_SCROLLED=1
+CHIPS_COUNT=7
+CHIP_CLICK_REQUESTS=1
+RENDER_ERRORS=0
+HARNESS_EXIT=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

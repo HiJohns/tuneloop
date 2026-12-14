@@ -66,6 +66,19 @@ func (f *fakeMediaStorage) Stat(_ context.Context, key string) (int64, bool, err
 func (f *fakeMediaStorage) GetURL(_ context.Context, key string) (string, error) {
 	return "/fake/" + key, nil
 }
+
+// Read 实现 MediaStorage.Read（#3428 接口扩展的编译面）。
+func (f *fakeMediaStorage) Read(_ context.Context, key string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.objects[key]
+	if !ok {
+		return nil, fmt.Errorf("not found: %s", key)
+	}
+	cp := make([]byte, len(b))
+	copy(cp, b)
+	return cp, nil
+}
 func (f *fakeMediaStorage) Delete(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -504,6 +504,13 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	// 版本按「创建日期 + 序号」取 20261212001：20261211001 已被 #3328 占用，
 	// 且必须严格大于 origin/develop 最大版本，否则已跑过高版本的库会跳过本迁移。
 	{20261212001, "tenant_user_profiles", "", "组织昵称表（#3299）"},
+	// #3428：担保协议三表 + 状态/签署件列。登记缺失会让「schema_migrations 已记录
+	// 但实表/列缺失」的快照库静默漂移（#1986 教训）。
+	{20261213001, "agreement_templates", "", "担保协议模板表（#3428）"},
+	{20261213001, "order_agreements", "", "订单担保协议表（#3428）"},
+	{20261213001, "agreement_review_logs", "", "协议上传与审核留痕表（#3428）"},
+	{20261213001, "order_agreements", "status", "协议审核状态列（#3428）"},
+	{20261213001, "order_agreements", "signed_sha256", "签署件摘要列（#3428）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -773,6 +780,10 @@ var modelsToValidate = []interface{}{
 	&models.DataMigrationRun{},        // #3308: 执行账本（双状态模型）
 	&models.DataMigrationBatch{},      // #3308: 批次断点（Phase 2 使用）
 	&models.TenantUserProfile{},       // #3299: 组织昵称（20261212001 migration）
+
+	&models.AgreementTemplate{},  // #3428: 担保协议模板（20261213001 migration）
+	&models.OrderAgreement{},     // #3428: 订单担保协议（签署件 + 审核状态机）
+	&models.AgreementReviewLog{}, // #3428: 上传/审核留痕（append-only）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。

@@ -1,0 +1,14 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3428Idempotent$ -count=1 -v (exit=0) ---
+R2_ROWS=1
+R2_UPLOAD_COUNT=2
+R2_QUEUE_ROWS=1
+R2_UPLOAD_LOGS=2
+R2_SHA_SECOND=1
+R2_OK=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

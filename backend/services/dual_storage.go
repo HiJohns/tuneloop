@@ -126,6 +126,12 @@ func (s *DualStorage) GetURL(ctx context.Context, key string) (string, error) {
 	return s.primary.GetURL(ctx, key)
 }
 
+// Read delegates to the primary (OSS) side — the authoritative read side.
+// #3428：私有签署件回字节与 Upload 主写一致，禁止回落到本地冷备路径。
+func (s *DualStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	return s.primary.Read(ctx, key)
+}
+
 // Stat reports the primary (OSS) object state — the authoritative read side.
 func (s *DualStorage) Stat(ctx context.Context, key string) (int64, bool, error) {
 	return s.primary.Stat(ctx, key)

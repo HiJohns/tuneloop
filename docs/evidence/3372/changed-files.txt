@@ -1,0 +1,9 @@
+docs/cases/h5-weapp-differences.md
+docs/spec/ui/ui.md
+docs/topics/frontpage.md
+frontend-mobile/scripts/page-smoke/scroll-bridge-3372.test.jsx
+frontend-mobile/scripts/page-smoke/scroll-pagination-3372.test.jsx
+frontend-mobile/scripts/page-smoke/scroll-prefix-3372.test.jsx
+frontend-mobile/src/pages/MyRepairs.jsx
+frontend-mobile/src/taro-shim.js
+scripts/verify-3372.sh

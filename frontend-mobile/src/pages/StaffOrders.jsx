@@ -166,19 +166,21 @@ export default function StaffOrders() {
             </View>
           ))}
         </View>
-        <View className="flex gap-2 overflow-x-auto">
-          {SUB_FILTERS[mainTab].map(f => (
-            <View
-              key={f.key}
-              onClick={() => { setSubFilter(f.key); setPage(1) }}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
-                subFilter === f.key ? 'bg-black text-white' : 'bg-zinc-100 text-zinc-600'
-              }`}
-            >
-              {f.label}
-            </View>
-          ))}
-        </View>
+        <ScrollView scrollX>
+          <View className="flex gap-2 whitespace-nowrap">
+            {SUB_FILTERS[mainTab].map(f => (
+              <View
+                key={f.key}
+                onClick={() => { setSubFilter(f.key); setPage(1) }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
+                  subFilter === f.key ? 'bg-black text-white' : 'bg-zinc-100 text-zinc-600'
+                }`}
+              >
+                {f.label}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       </View>
 
       {/* Search Bar */}

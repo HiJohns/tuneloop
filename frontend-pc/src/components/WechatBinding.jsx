@@ -62,7 +62,7 @@ export default function WechatBinding() {
           setPolling(false)
           setShowQR(false)
           clearInterval(timer)
-          message.success('该微信已合并到员工个人账户，请员工在小程序重新登录并切换身份')
+          message.success('该微信已合并到员工个人账户，请员工在小程序重新登录并切换登录点')
         }
       } catch {}
     }, 2000)

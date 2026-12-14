@@ -37,6 +37,7 @@ type exportFixture2578 struct {
 	siteA      string
 	siteB      string
 	siteAOrgID string
+	siteBOrgID string
 	parentCat  string
 	childCat   string
 	otherCat   string
@@ -44,8 +45,14 @@ type exportFixture2578 struct {
 }
 
 // seedExportFixture2578 构造 R1 的 fixture：
-// 分类 P(父)→C(子)、O；乐器 A(CVZ-104,available,C,siteA) / B(CVZ-105,available,C,siteA) /
-// E(CVZ-106,available,O,siteB) / D(CVZ-107,lost,O,siteB)；u 为 siteA 的 site_admin。
+// 分类 P(父)→C(子)、O；乐器 A(CVZ-104,available,C,siteA,org=siteAOrgID) /
+// B(CVZ-105,available,C,siteA,org=siteAOrgID) /
+// E(CVZ-106,available,O,siteB,org=siteBOrgID) / D(CVZ-107,lost,O,siteB,org=siteBOrgID)；
+// u 为 siteA 的 site_admin。
+//
+// #3234 D11：乐器必须写入 `instruments.org_id`（生产形态恒写入，见 #3241）。
+// 读作用域在 #3234 之后按 `org_id IN (可见组织)` 收敛，`org_id IS NULL` 的夹具
+// 会让导出/列表双双落空（400/40006），夹具形态须与生产一致。
 func seedExportFixture2578(t *testing.T) exportFixture2578 {
 	t.Helper()
 	db := testfixtures.GetTestDB(t)
@@ -54,12 +61,13 @@ func seedExportFixture2578(t *testing.T) exportFixture2578 {
 		siteA:      uuid.NewString(),
 		siteB:      uuid.NewString(),
 		siteAOrgID: uuid.NewString(),
+		siteBOrgID: uuid.NewString(),
 	}
 	testfixtures.SeedTenantFK(t, db, fx.tenantID)
 
 	// 网点：siteA 的 org 与 tenant 不同（site_admin 判定依赖 oid != tid）。
 	siteA := models.Site{ID: fx.siteA, TenantID: fx.tenantID, OrgID: fx.siteAOrgID, Name: "网点A-2578", Type: "direct"}
-	siteB := models.Site{ID: fx.siteB, TenantID: fx.tenantID, OrgID: uuid.NewString(), Name: "网点B-2578", Type: "direct"}
+	siteB := models.Site{ID: fx.siteB, TenantID: fx.tenantID, OrgID: fx.siteBOrgID, Name: "网点B-2578", Type: "direct"}
 	require.NoError(t, db.Create(&siteA).Error)
 	require.NoError(t, db.Create(&siteB).Error)
 
@@ -71,13 +79,14 @@ func seedExportFixture2578(t *testing.T) exportFixture2578 {
 	require.NoError(t, db.Create(&other).Error)
 	fx.parentCat, fx.childCat, fx.otherCat = parent.ID, child.ID, other.ID
 
-	mk := func(sn, status, catID, catName, siteID string) {
-		cid, sid := catID, siteID
+	mk := func(sn, status, catID, catName, siteID, orgID string) {
+		cid, sid, oid := catID, siteID, orgID
 		var siteUUID uuid.UUID
 		require.NoError(t, siteUUID.UnmarshalText([]byte(sid)))
 		inst := models.Instrument{
 			ID:             uuid.NewString(),
 			TenantID:       fx.tenantID,
+			OrgID:          &oid,
 			CategoryID:     &cid,
 			CategoryName:   catName,
 			SN:             sn,
@@ -90,10 +99,10 @@ func seedExportFixture2578(t *testing.T) exportFixture2578 {
 		}
 		require.NoError(t, db.Create(&inst).Error)
 	}
-	mk("CVZ-104", "available", fx.childCat, "吉他-2578", fx.siteA)
-	mk("CVZ-105", "available", fx.childCat, "吉他-2578", fx.siteA)
-	mk("CVZ-106", "available", fx.otherCat, "键盘-2578", fx.siteB)
-	mk("CVZ-107", "lost", fx.otherCat, "键盘-2578", fx.siteB)
+	mk("CVZ-104", "available", fx.childCat, "吉他-2578", fx.siteA, fx.siteAOrgID)
+	mk("CVZ-105", "available", fx.childCat, "吉他-2578", fx.siteA, fx.siteAOrgID)
+	mk("CVZ-106", "available", fx.otherCat, "键盘-2578", fx.siteB, fx.siteBOrgID)
+	mk("CVZ-107", "lost", fx.otherCat, "键盘-2578", fx.siteB, fx.siteBOrgID)
 
 	// site_admin：users.iam_sub = JWT user id，site_members 指向 siteA。
 	fx.siteAdmin = uuid.NewString()
