@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3234,
+  "build": "1.0.108c3c177e68",
+  "commit": "108c3c177e68f0896ea3d936913935db2185fa2e",
+  "dirty": false,
+  "head": "108c3c177e68f0896ea3d936913935db2185fa2e",
+  "plan_sha256": "ffee9abfb138c15274987e027ff0bd04af68816354d132b2b1e2f78a0984057d",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3234.sh r1`",
+      "assert": "exit 0；首行 provenance；`-run TestVisibleOrgIDs`（同时命中 `TestVisibleOrgIDs2849` / `TestVisibleOrgIDsTechnicianFn3257` / `TestVisibleOrgIDs3234` 三个用例）输出的 token 与末行 `RESULT: PASS`",
+      "actual": "10/10 tokens 取期望值：VIS_MERCHANT_STAFF_ORGS=4、VIS_MERCHANT_STAFF_HAS_ROOT=1、VIS_MERCHANT_MEMBER_ORGS=4、VIS_MERCHANT_TECH_ORGS=4、VIS_SITE_STAFF_ORGS=1、VIS_SITE_ADMIN_ORGS=2、VIS_CUSTOMER_ORGS=0、VIS_CROSS_MERCHANT=0、FN_VIS_MERCHANT_TECH_ORGS=4、FN_VIS_MISMATCH=0；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`VIS_MERCHANT_STAFF_ORGS=4`、`VIS_MERCHANT_STAFF_HAS_ROOT=1`、`VIS_MERCHANT_MEMBER_ORGS=4`、`VIS_MERCHANT_TECH_ORGS=4`、`VIS_SITE_STAFF_ORGS=1`、`VIS_SITE_ADMIN_ORGS=2`、`VIS_CUSTOMER_ORGS=0`、`VIS_CROSS_MERCHANT=0`、`FN_VIS_MERCHANT_TECH_ORGS=4`、`FN_VIS_MISMATCH=0`",
+      "negative": "不改 D1 → 直属员工仍只含 1 个组织（`VIS_MERCHANT_STAFF_ORGS` 保持 1）；把网点员工也放到 `default` 分支 → `VIS_SITE_STAFF_ORGS` 变 2 或 4；删 #2849 分支同时漏掉新分支 → `VIS_MERCHANT_TECH_ORGS` 变 1；**不迁移 #3257 的 `plain` 负例身份（§3 F5）→ `FN_VIS_MISMATCH` 变 1 且 R1 exit 非 0（#3257 R8 同时变红）**",
+      "negative_result": "VIS_CROSS_MERCHANT=0；VIS_CUSTOMER_ORGS=0；FN_VIS_MISMATCH=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R1-visible-org.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3234.sh r2`",
+      "assert": "exit 0；首行 provenance；`-run TestScope3234Instruments` 的 token 与末行 `RESULT: PASS`",
+      "actual": "7/7 tokens 取期望值：LIST_MERCHANT_STAFF_SNS=2、LIST_MULTISITE_STAFF_SNS=1、LIST_MULTISITE_SITE_B_SNS=0、LIST_MERCHANT_TECH_SNS=2、LIST_SITE_TECH_SNS=1、LIST_MERCHANT_ADMIN_SNS=2、LIST_CROSS_MERCHANT_SNS=0；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`LIST_MERCHANT_STAFF_SNS=2`、`LIST_MULTISITE_STAFF_SNS=1`、`LIST_MULTISITE_SITE_B_SNS=0`、`LIST_MERCHANT_TECH_SNS=2`、`LIST_SITE_TECH_SNS=1`、`LIST_MERCHANT_ADMIN_SNS=2`、`LIST_CROSS_MERCHANT_SNS=0`",
+      "negative": "保留 #1911 分支 → `LIST_MULTISITE_STAFF_SNS` 变 2；不改 D1 → `LIST_MERCHANT_STAFF_SNS` 保持 0（空列表）；把 scope 删成无过滤 → `LIST_CROSS_MERCHANT_SNS` 变 1",
+      "negative_result": "LIST_CROSS_MERCHANT_SNS=0；LIST_MULTISITE_SITE_B_SNS=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R2-instrument-scope.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3234.sh r3`",
+      "assert": "exit 0；首行 provenance；`-run TestInstrumentLoss`（同域 19 个用例：#2515 5 个 + #2615 2 个 + #2510 5 个 + 基础 `TestInstrumentLoss_*` 7 个）的 token 与末行 `RESULT: PASS`",
+      "actual": "10/10 tokens 取期望值：LOSS_MULTISITE_ROWS=1、LOSS_MULTISITE_SITE_B_ROWS=0、LOSS_SITE_A_ROWS=1、LOSS_CROSS_SITE_LEAK=0、LOSS_LIST_TOTAL=3、LOSS_LIST_PAGE_LEN=2、LOSS_LIST_STATUS_OPEN=2、LOSS_LIST_STATUS_RESTORED=1、LOSS_LEGACY_NO_PARAMS_ROWS=200、LOSS_LEGACY_NO_PARAMS_TOTAL=200；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`LOSS_MULTISITE_ROWS=1`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_SITE_A_ROWS=1`、`LOSS_CROSS_SITE_LEAK=0`、`LOSS_LIST_TOTAL=3`、`LOSS_LIST_PAGE_LEN=2`、`LOSS_LIST_STATUS_OPEN=2`、`LOSS_LIST_STATUS_RESTORED=1`、`LOSS_LEGACY_NO_PARAMS_ROWS=200`、`LOSS_LEGACY_NO_PARAMS_TOTAL=200`",
+      "negative": "台账未随口径同步 → `LOSS_MULTISITE_ROWS` 变 2；按 tenant 放宽 → `LOSS_CROSS_SITE_LEAK` 变 1；漏掉站点隔离 → `LOSS_SITE_A_ROWS` 变 2；**#2615 夹具 org 域未按 §3 F6 修正 → `LOSS_LIST_TOTAL` / `LOSS_LIST_PAGE_LEN` / `LOSS_LEGACY_NO_PARAMS_ROWS` / `LOSS_LEGACY_NO_PARAMS_TOTAL` 变 0**",
+      "negative_result": "LOSS_MULTISITE_SITE_B_ROWS=0；LOSS_CROSS_SITE_LEAK=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R3-loss-ledger-flip.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3234.sh r4`",
+      "assert": "exit 0；首行 provenance；`-run TestScope3234Inventory` 的 token 与末行 `RESULT: PASS`",
+      "actual": "4/4 tokens 取期望值：INV_RENT_MERCHANT_STAFF_ROWS=2、INV_RENT_SITE_STAFF_ROWS=1、SITES_MERCHANT_STAFF_ROWS=2、SITES_CROSS_MERCHANT_ROWS=0；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`INV_RENT_MERCHANT_STAFF_ROWS=2`、`INV_RENT_SITE_STAFF_ROWS=1`、`SITES_MERCHANT_STAFF_ROWS=2`、`SITES_CROSS_MERCHANT_ROWS=0`",
+      "negative": "不改 D1 → 直属员工库存为空（`INV_RENT_MERCHANT_STAFF_ROWS` 保持 0）；网点员工越界 → `INV_RENT_SITE_STAFF_ROWS` 变 2；站点列表不过滤租户 → `SITES_CROSS_MERCHANT_ROWS` 变 1",
+      "negative_result": "SITES_CROSS_MERCHANT_ROWS=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R4-inventory-sites.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3234.sh r5`",
+      "assert": "exit 0；首行 provenance；`-run TestScope3234FilterSites` 的 token 与末行 `RESULT: PASS`",
+      "actual": "3/3 tokens 取期望值：FILTER_SITES_MERCHANT_STAFF=2、FILTER_SITES_SITE_STAFF=1、FILTER_SITES_CROSS_MERCHANT=0；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`FILTER_SITES_MERCHANT_STAFF=2`、`FILTER_SITES_SITE_STAFF=1`、`FILTER_SITES_CROSS_MERCHANT=0`",
+      "negative": "不改 D3 → 网点员工的下拉仍含 2 个网点（`FILTER_SITES_SITE_STAFF` 保持 2）；不加租户限定 → `FILTER_SITES_CROSS_MERCHANT` 变 1；把 `org_id` 写成无限定列 → 查询报二义错误（exit 非 0）",
+      "negative_result": "FILTER_SITES_CROSS_MERCHANT=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R5-filter-sites.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3234.sh r6`",
+      "assert": "exit 0；首行 provenance；`cd backend` 后构建与「全包编译、不执行用例」的编译冒烟退出码与末行 `RESULT: PASS`",
+      "actual": "2/2 tokens 取期望值：R6_BUILD_EXIT=0、R6_COMPILE_SMOKE_EXIT=0；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`R6_BUILD_EXIT=0`、`R6_COMPILE_SMOKE_EXIT=0`",
+      "negative": "删除使用的 `services` import → 构建非 0；测试文件引用未定义符号 → 编译冒烟非 0",
+      "negative_result": "R6_BUILD_EXIT=0；R6_COMPILE_SMOKE_EXIT=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R6-build-smoke.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3234.sh r7`",
+      "assert": "exit 0；首行 provenance；`-run TestExportScope2578`（同一次运行还命中 `TestExportPerm2586` / `TestExportSingleSheet2702`；runner 用 `field_of` 解析三份 `t.Logf`）的 token 与末行 `RESULT: PASS`",
+      "actual": "9/9 tokens 取期望值：EXPORT_SCOPE_SITE=2、EXPORT_SN_FILTER=1、EXPORT_CATEGORY_DESC=2、EXPORT_EXCLUDE=3、EXPORT_HEADER_SN=1、EXPORT_ROWS_EQ_LIST=1、EXPORT_WITH_READ_PERM_SNS=2、EXPORT_HTTP=200、EXPORT_DATA_ROWS=2；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "expected": "`EXPORT_SCOPE_SITE=2`、`EXPORT_SN_FILTER=1`、`EXPORT_CATEGORY_DESC=2`、`EXPORT_EXCLUDE=3`、`EXPORT_HEADER_SN=1`、`EXPORT_ROWS_EQ_LIST=1`、`EXPORT_WITH_READ_PERM_SNS=2`、`EXPORT_HTTP=200`、`EXPORT_DATA_ROWS=2`",
+      "negative": "#2578 夹具 org 域未按 §3 F7 修正 → 导出 `400/40006`，三个用例断红、token 全缺；站点收敛失效 → `EXPORT_SCOPE_SITE` 变 3；导出与列表口径分叉 → `EXPORT_ROWS_EQ_LIST` 变 0；把乐器 org 误写为 `tenantID` → `EXPORT_SCOPE_SITE` 变 0 且 `EXPORT_WITH_READ_PERM_SNS` 变 0",
+      "negative_result": "EXPORT_SCOPE_SITE=2；EXPORT_DATA_ROWS=2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3234/R7-export-fixture.txt"
+      ],
+      "pass": true
+    }
+  ]
+}
