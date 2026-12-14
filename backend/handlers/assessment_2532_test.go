@@ -13,6 +13,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 
@@ -142,6 +144,15 @@ func flag2532(v bool) int {
 	return 0
 }
 
+// tenantCtx2532 mirrors the request context's tenant key for direct helper calls
+// (#3233 F5). Only the middleware key is injected (not database.SetTenantID) so
+// the assertion exercises S2's explicit tenant filter rather than GORM's
+// automatic tenant scope. Without this ctx, resolveOperatorSiteID fails closed
+// and the assertions below would become vacuous or spuriously red.
+func tenantCtx2532(tenantID string) context.Context {
+	return context.WithValue(context.Background(), middleware.ContextKeyTenantID, tenantID)
+}
+
 // R1: fallback resolves order.OrgID to the org's site id (red-green).
 func TestSubmitAssessment2532_FallbackWritesSiteNotOrg(t *testing.T) {
 	router, db := setup2532Fixture(t)
@@ -151,7 +162,7 @@ func TestSubmitAssessment2532_FallbackWritesSiteNotOrg(t *testing.T) {
 	_, status := postAssessment2532(t, router, actor, f.orderID)
 
 	got := currentSite2532(t, db, f.instrumentID)
-	operatorSite := resolveOperatorSiteID(db, f.operatorSub)
+	operatorSite := resolveOperatorSiteID(db.WithContext(tenantCtx2532(f.tenantID)), f.operatorSub)
 	resolved := resolveSiteIDByOrg(db, f.orgID)
 	// The pre-fix expression wrote order.OrgID, which is not in the sites.id set.
 	oldValueIsOrg := !isSiteID2532(t, db, f.orgID)
@@ -203,7 +214,7 @@ func TestSubmitAssessment2532_PrimaryBranchUnchanged(t *testing.T) {
 	router, db := setup2532Fixture(t)
 	f := newFixture2532(t, db, "2532c3d4e5f6", "", true)
 
-	operatorSite := resolveOperatorSiteID(db, f.operatorSub)
+	operatorSite := resolveOperatorSiteID(db.WithContext(tenantCtx2532(f.tenantID)), f.operatorSub)
 	require.NotNil(t, operatorSite, "fixture must drive the primary branch")
 
 	actor := testutil.MakeSiteMember(f.tenantID, f.orgID, f.operatorSub)

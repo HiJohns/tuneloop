@@ -2,7 +2,7 @@
 # =============================================================================
 # scripts/verify-3233.sh — 证据生成器（#3233 跨商户身份禁止）
 #
-# 用法：bash scripts/verify-3233.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10>
+# 用法：bash scripts/verify-3233.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11>
 #   r1 docs/evidence/3233/R1-predicate.txt           谓词（三表 UNION / 同商户多路径 / 非 active / 查询失败）
 #   r2 docs/evidence/3233/R2-site-members.txt        网点成员添加跨商户 → 409
 #   r3 docs/evidence/3233/R3-merchant-members.txt    商户直属成员添加跨商户 → 409
@@ -13,6 +13,7 @@
 #   r8 docs/evidence/3233/R8-inspection-report.txt   只读巡检脚本（fixture 复算）
 #   r9 docs/evidence/3233/R9-build-smoke.txt         构建 + 编译冒烟
 #   r10 docs/evidence/3233/R10-site-create.txt       建网点负责人绑定（W6，含同商户正例对照）
+#   r11 docs/evidence/3233/R11-read-callers.txt      读侧调用方接线（W7，既有五个用例定向运行）
 #
 # token 唯一源 = docs/evidence/3233/plan.md 的 `## Evidence Contract`
 # （用 `bash scripts/contract-tokens.sh --plan docs/evidence/3233/plan.md --checklist` 反查，
@@ -23,9 +24,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11) ;;
   *)
-    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10>" >&2
+    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11>" >&2
     exit 2
     ;;
 esac
@@ -51,6 +52,7 @@ case "$MODE" in
   r8) SELECTOR=''; ARTIFACT="$OUT_DIR/R8-inspection-report.txt" ;;
   r9) SELECTOR=''; ARTIFACT="$OUT_DIR/R9-build-smoke.txt" ;;
   r10) SELECTOR='^TestCrossMerchant3233SiteCreate$'; ARTIFACT="$OUT_DIR/R10-site-create.txt" ;;
+  r11) SELECTOR='^(TestResolveOperatorSiteID|TestInspectReturn_Damaged_SetsCurrentSiteID|TestAssessDamage_SetsCurrentSiteID|TestSubmitAssessment_Damaged_SetsCurrentSiteID|TestSubmitAssessment2532_.*)$'; ARTIFACT="$OUT_DIR/R11-read-callers.txt" ;;
 esac
 
 # 一次性测试库（#2341 口径：绝不使用 jobmaster-postgres / dev 库）。
@@ -167,6 +169,41 @@ CSV
     if [ "$writes" != "0" ]; then
       fail_artifact "inspection script contains write statements (count=$writes)"
     fi
+    ;;
+  r11)
+    r11_log="$WORK/go-test-r11.log"
+    ( cd "$REPO/backend" && heavy go test ./handlers -run "$SELECTOR" -count=1 -v ) >"$r11_log" 2>&1
+    r11_rc=$?
+
+    # XC_SITE_SCOPE_CALLERS is derived from the go test exit code (0 → 1, non-0 → 0),
+    # never hardcoded.
+    if [ "$r11_rc" = "0" ]; then
+      verify_lib_emit "XC_SITE_SCOPE_CALLERS=1" >>"$BODY"
+    else
+      verify_lib_emit "XC_SITE_SCOPE_CALLERS=0" >>"$BODY"
+    fi
+    # Pass through tokens printed by the existing tests (computed, not hardcoded).
+    # On failure the relevant test may abort before printing its token, so the
+    # token is absent (MISS:) and the artifact still fails below.
+    for token in RED_CONFIRMED PRIMARY_EQUALS_OPERATOR_SITE; do
+      value="$(grep -E "^${token}=[0-9]+$" "$r11_log" | tail -1 | cut -d= -f2)"
+      if [ -n "$value" ]; then
+        verify_lib_emit "${token}=${value}" >>"$BODY"
+      fi
+    done
+    printf 'GO_TEST_RC=%d\n' "$r11_rc" >>"$BODY"
+    printf 'SELECTOR=%s\n' "$SELECTOR" >>"$BODY"
+    if [ "$r11_rc" != "0" ]; then
+      sed -n '1,160p' "$r11_log" >>"$BODY"
+      fail_artifact "go test failed (rc=$r11_rc) selector=$SELECTOR"
+    fi
+    for expected in TestResolveOperatorSiteID TestInspectReturn_Damaged_SetsCurrentSiteID TestAssessDamage_SetsCurrentSiteID TestSubmitAssessment_Damaged_SetsCurrentSiteID TestSubmitAssessment2532_FallbackWritesSiteNotOrg TestSubmitAssessment2532_UnresolvableKeepsValue TestSubmitAssessment2532_PrimaryBranchUnchanged; do
+      if ! grep -q -- "--- PASS: $expected" "$r11_log"; then
+        sed -n '1,160p' "$r11_log" >>"$BODY"
+        fail_artifact "test did not run/pass: $expected (selector=$SELECTOR)"
+      fi
+      printf 'TEST_RAN=%s\n' "$expected" >>"$BODY"
+    done
     ;;
   r9)
     build_log="$WORK/build.log"

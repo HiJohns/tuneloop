@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 
@@ -109,16 +111,26 @@ func assertCurrentSite(t *testing.T, db *gorm.DB, instrumentID, siteID string) {
 	assert.Equal(t, "repair_pending", inst.RepairStatus)
 }
 
+// tenantCtx1889 mirrors the request context's tenant key for direct helper calls
+// (#3233 F4). Only the middleware key is injected (not database.SetTenantID) so
+// the assertion exercises S2's explicit tenant filter rather than GORM's
+// automatic tenant scope.
+func tenantCtx1889(tenantID string) context.Context {
+	return context.WithValue(context.Background(), middleware.ContextKeyTenantID, tenantID)
+}
+
 // A: helper resolves the operator's site and returns nil for unknown users.
 func TestResolveOperatorSiteID(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := newFixture1889(t, db, "1889f1a2b3c4", "returning")
 
-	site := resolveOperatorSiteID(db, f.operatorSub)
+	ctx := tenantCtx1889(f.tenantID)
+	dbCtx := db.WithContext(ctx)
+	site := resolveOperatorSiteID(dbCtx, f.operatorSub)
 	require.NotNil(t, site)
 	assert.Equal(t, f.siteID, *site)
 
-	assert.Nil(t, resolveOperatorSiteID(db, uuid.New().String()), "unknown user → nil")
+	assert.Nil(t, resolveOperatorSiteID(dbCtx, uuid.New().String()), "unknown user → nil")
 
 	// user without site membership → nil
 	lonelySub := uuid.New().String()
@@ -126,7 +138,7 @@ func TestResolveOperatorSiteID(t *testing.T) {
 		ID: lonelySub, IAMSub: lonelySub, TenantID: f.tenantID, OrgID: f.orgID,
 		Username: "lonely", Name: "无站点", Status: "active",
 	}).Error)
-	assert.Nil(t, resolveOperatorSiteID(db, lonelySub), "no membership → nil")
+	assert.Nil(t, resolveOperatorSiteID(dbCtx, lonelySub), "no membership → nil")
 }
 
 // B: InspectReturn damaged sets current_site_id to the operator's site.
