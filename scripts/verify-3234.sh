@@ -248,7 +248,9 @@ r6)
   tail -20 "$build_log" >> "$LOG"
   note "R6_COMPILE_SMOKE_CMD cd backend && go test ./... -run '^$'"
   tail -20 "$smoke_log" >> "$LOG"
-  gtg_verify_log "$smoke_log" "r6 compile-smoke" >> "$LOG" 2>&1 || note "R6_COMPILE_SMOKE_GUARD=exempt-or-warn"
+  # 编译冒烟（-run '^$'）不执行用例，按 go-test-guard.sh 的编译冒烟豁免处理；
+  # 不对其套用零用例守卫（否则会向产物写入自相矛盾的 RESULT: FAIL 行）。
+  note "# ZERO_CASE_GUARD: exempt (compile-smoke: -run '^$' only compiles packages)"
   [ "$build_rc" = "0" ] || fail "go build ./... 非 0（R6_BUILD_EXIT=$build_rc）"
   [ "$smoke_rc" = "0" ] || fail "编译冒烟非 0（R6_COMPILE_SMOKE_EXIT=$smoke_rc）"
   emit "R6_BUILD_EXIT=$build_rc"
