@@ -37,6 +37,7 @@ export default function EditProfile() {
   // #3007: 证件照上传态（失败 / 上传中）——保存门禁据此阻断「保存成功」假象。
   const [photoUploadFailures, setPhotoUploadFailures] = useState({})
   const [photoUploading, setPhotoUploading] = useState({})
+  const [photoSaved, setPhotoSaved] = useState(false) // #3486: 上传/删除成功即已自动持久化
   const baseUrl = env.apiBaseUrl
   const navigate = useNavigate()
 
@@ -66,7 +67,7 @@ export default function EditProfile() {
 
   // #2103：fetchUser 提升为组件级——挂载 + useDidShow（人脸核验返回后即时刷新
   // 「审核中」状态，无需退出重进；#2095 同款 tab/回前台刷新模式）
-  const fetchUser = async (localOverride = {}) => {
+  const fetchUser = async () => {
       try {
         const resp = await apiFetch(`${baseUrl}/users/me`)
         const result = await resp.json()
@@ -77,8 +78,8 @@ export default function EditProfile() {
           setNickname(result.data.nickname || result.data.wx_nickname || result.data.name || '')
           setPhone(result.data.phone || '')
           setEmail(result.data.email || '')
-          setIdPhotoFront(localOverride.frontCleared ? '' : (result.data.id_photo_front || ''))
-          setIdPhotoBack(localOverride.backCleared ? '' : (result.data.id_photo_back || ''))
+          setIdPhotoFront(result.data.id_photo_front || '')
+          setIdPhotoBack(result.data.id_photo_back || '')
           setIdPhotoOther(result.data.id_photo_other || '')
           setIdPhotoOtherVerified(result.data.id_photo_other_verified || false) // #1924
           setRealName(result.data.real_name || '')
@@ -93,14 +94,36 @@ export default function EditProfile() {
       }
   }
 
+  // #3486 fix: 上传/删除证件照后只刷新实名与证件照相关字段——不得覆盖用户
+  // 尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
+  const refreshIdVerifyState = async (localOverride = {}) => {
+    try {
+      const resp = await apiFetch(`${baseUrl}/users/me`)
+      const result = await resp.json()
+      if (result.code === 20000) {
+        setIdPhotoFront(localOverride.frontCleared ? '' : (result.data.id_photo_front || ''))
+        setIdPhotoBack(localOverride.backCleared ? '' : (result.data.id_photo_back || ''))
+        setIdPhotoOther(result.data.id_photo_other || '')
+        setIdPhotoOtherVerified(result.data.id_photo_other_verified || false)
+        setFaceVerified(result.data.face_verified || false)
+        setFaceVerifiedAt(result.data.face_verified_at || '')
+        setIdVerifyStatus(result.data.id_verify_status || '')
+        setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
+      }
+    } catch (e) {
+      // Keep current state on refresh failure; upload feedback remains visible
+    }
+  }
+
   // #3486: 证件照上传/删除成功后服务端已持久化，立即重取 /users/me 刷新
   // 权威 id_verify_status + id_verify_reject_reason（不再依赖离开页面再回来）。
   // 删除成功（url === ''）后以本地清空为准，避免刷新响应还带旧 URL 时照片回弹。
   const handlePhotoChange = (side, url) => {
     if (side === 'front') setIdPhotoFront(url || '')
     else if (side === 'back') setIdPhotoBack(url || '')
+    setPhotoSaved(true)
     const override = url ? {} : (side === 'front' ? { frontCleared: true } : { backCleared: true })
-    fetchUser(override)
+    refreshIdVerifyState(override)
   }
 
   const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
@@ -133,6 +156,7 @@ export default function EditProfile() {
       delete next[side]
       return next
     }
+    if (state === 'uploading' || state === 'failed') setPhotoSaved(false)
     setPhotoUploading(prev => (state === 'uploading' ? { ...prev, [side]: true } : withoutSide(prev)))
     setPhotoUploadFailures(prev => (
       state === 'failed'
@@ -290,6 +314,9 @@ export default function EditProfile() {
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
           </View>
+          {photoSaved && (
+            <Text data-testid="edit-id-photo-saved" style={{ fontSize: 12, color: '#16a34a', marginBottom: 8, display: 'block' }}>证件照已保存</Text>
+          )}
           {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
           <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
           <View>

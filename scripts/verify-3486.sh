@@ -52,6 +52,23 @@ mkdir -p "$OUT_DIR" tmp
 # shellcheck disable=SC1091
 . "$REPO/scripts/verify-lib.sh"
 
+# Test DB env (same defaults as other repo evidence runners; fresh worktrees
+# have no untracked backend/.env, so the handlers test DB must be explicit).
+export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
+export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
+export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
+export TUNELOOP_DB_SIMPLE_PROTOCOL=1
+
+# Provenance dirty only counts product-code changes: regenerating tracked
+# artifacts under docs/evidence/<N>/ must not flip dirty to true (#2454/#3125).
+verify_lib_dirty() {
+  local out
+  out="$(git -C "$REPO" status --porcelain --untracked-files=no -- . \
+    ":(exclude)docs/evidence/$ISSUE" ':(exclude)tmp' 2>/dev/null)"
+  if [ -n "$out" ]; then printf 'true\n'; else printf 'false\n'; fi
+}
+
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 HEAVY_TIMEOUT="${HEAVY_LOCK_TIMEOUT:-1800}"
 
@@ -122,7 +139,7 @@ run_vitest_row() { # <row> <test-file> <filter> <title> <token>...
   ) > "$log" 2>&1
   rc=$?
   strip_ansi "$log" > "$log.clean"
-  grep -E "^(LF[0-9]_|FS[0-9]_|EP[0-9]_|Tests |Test Files |not ok|FAIL)" "$log.clean" | tail -40
+  grep -E "^(Tests |Test Files |not ok|FAIL)" "$log.clean" | tail -40
   if [ "$rc" -ne 0 ]; then
     echo "VITEST_EXIT=$rc"
     tail -30 "$log.clean" | sed 's/^/# vitest: /'
@@ -139,7 +156,7 @@ row_r1() {
   local log="$WORK/go-r1.log"
   ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestDeriveIdVerifyStatusAndReason_3486' -count=1 -v ) > "$log" 2>&1
   local rc=$?
-  grep -E '^(D[1-5]_[A-Z_]+=[0-9]+|ok |FAIL|--- FAIL)' "$log" | tail -20 || true
+  grep -E '^(ok |FAIL|--- FAIL)' "$log" | tail -20 || true
   if [ "$rc" -ne 0 ]; then
     echo "GO_TEST_EXIT=$rc"
     tail -30 "$log" | sed 's/^/# go: /'
@@ -157,7 +174,7 @@ row_r2() {
   local log="$WORK/go-r2.log"
   ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestGetCurrentUser_IdVerifyRejectReason_3486' -count=1 -v ) > "$log" 2>&1
   local rc=$?
-  grep -E '^(U[1-4]_[A-Z_]+=[0-9]+|ok |FAIL|--- FAIL)' "$log" | tail -20 || true
+  grep -E '^(ok |FAIL|--- FAIL)' "$log" | tail -20 || true
   if [ "$rc" -ne 0 ]; then
     echo "GO_TEST_EXIT=$rc"
     tail -30 "$log" | sed 's/^/# go: /'

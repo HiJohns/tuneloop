@@ -360,7 +360,7 @@ none（未上传证件照）
 
 **证件照上传/删除后刷新与核身页断网文案（#3486）**：
 
-- 上传/删除正反面成功后服务端立即持久化（无需额外点「保存」），编辑资料页同页重取 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`（离开再回来照片仍在；正反面齐后立即出现对应状态与核身入口）。
+- 上传/删除正反面成功后服务端立即持久化（无需额外点「保存」），编辑资料页同页重取 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`（离开再回来照片仍在；正反面齐后立即出现对应状态与核身入口）；上传成功后页面显示「证件照已保存」状态提示，且该局部刷新不得覆盖用户未保存的姓名/昵称/手机号/邮箱输入。
 - 核身页取数失败（`/api/users/me` 失败 / 证件照状态 `unknown`）显示「加载失败，请稍后重试」，**文案与重试入口分行**，重试入口点击后恢复真实状态；不得把失败态伪装为「没上传证件照」。
 
 **批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。

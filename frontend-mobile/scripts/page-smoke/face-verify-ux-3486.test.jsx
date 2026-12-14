@@ -9,7 +9,7 @@
 //      rejected 展示驳回原因 + CTA；pending_review 与 rejected 明确区分。
 // 证据 token 走 process.stdout（page-smoke 的 setup.js 已静音 console.log）。
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import * as platformMock from '../../src/platform'
@@ -90,6 +90,11 @@ const stubApi = () => {
     })
     return undefined
   })
+}
+
+const reactProps = (el) => {
+  const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))
+  return key ? el[key] : null
 }
 
 const leafByText = (container, text) => Array.from(container.querySelectorAll('*'))
@@ -331,32 +336,45 @@ describe('R5 EditProfile 实名面板状态化', () => {
     apiState.meCalls = 0
     apiState.meHandler = () => ({
       code: 20000,
-      data: { name: '张三', id_photo_front: '', id_photo_back: '', id_verify_status: 'none' },
+      data: { name: '张三', nickname: '服务端旧昵称', id_photo_front: '', id_photo_back: '', id_verify_status: 'none' },
     })
     const view = renderEditProfile()
     await waitFor(() => expect(view.container.querySelector('[data-testid="edit-identity-panel-disabled"]')).toBeTruthy())
 
+    // #3486 fix (Bug 2): 用户在保存前编辑昵称，随后上传证件照——刷新不得覆盖未保存输入。
+    const nicknameInput = view.container.querySelectorAll('input')[1]
+    await act(async () => {
+      reactProps(nicknameInput).onInput({ detail: { value: '用户正在编辑的昵称' }, target: { value: '用户正在编辑的昵称' } })
+    })
+    expect(nicknameInput.value).toBe('用户正在编辑的昵称')
+
     const callsBefore = apiState.meCalls
     apiState.meHandler = () => ({
       code: 20000,
-      data: { name: '张三', id_photo_front: '/uploads/media/front-3486.jpg', id_photo_back: '', id_verify_status: 'none' },
+      data: { name: '张三', nickname: '服务端旧昵称', id_photo_front: '/uploads/media/front-3486.jpg', id_photo_back: '', id_verify_status: 'none' },
     })
     fireEvent.click(view.getByTestId('upload-front'))
     await waitFor(() => expect(apiState.meCalls).toBeGreaterThan(callsBefore))
     await waitFor(() => expect(view.container.querySelector('[data-testid="edit-identity-panel-disabled"]')).toBeTruthy())
+    await waitFor(() => expect(view.container.querySelector('[data-testid="edit-id-photo-saved"]')).toBeTruthy())
+    await waitFor(() => expect(view.container.querySelectorAll('input')[1].value).toBe('用户正在编辑的昵称'))
     const callsAfterFront = apiState.meCalls
 
     apiState.meHandler = () => ({
       code: 20000,
-      data: { name: '张三', id_photo_front: '/uploads/media/front-3486.jpg', id_photo_back: '/uploads/media/back-3486.jpg', id_verify_status: 'uploaded' },
+      data: { name: '张三', nickname: '服务端旧昵称', id_photo_front: '/uploads/media/front-3486.jpg', id_photo_back: '/uploads/media/back-3486.jpg', id_verify_status: 'uploaded' },
     })
     fireEvent.click(view.getByTestId('upload-back'))
     await waitFor(() => expect(apiState.meCalls).toBeGreaterThan(callsAfterFront))
     await waitFor(() => expect(view.container.textContent).toContain('身份证照片已上传'))
     await waitFor(() => expect(leafIncludes(view.container, '发起人脸识别')).toBe(true))
     const text = view.container.textContent || ''
-    const refreshed = apiState.meCalls >= callsAfterFront + 1 && text.includes('待完成人脸识别') ? 1 : 0
+    const nicknamePreserved = view.container.querySelectorAll('input')[1].value === '用户正在编辑的昵称' ? 1 : 0
+    const savedVisible = view.container.querySelector('[data-testid="edit-id-photo-saved"]') && text.includes('已保存') ? 1 : 0
+    const refreshed = apiState.meCalls >= callsAfterFront + 1 && text.includes('待完成人脸识别') && nicknamePreserved && savedVisible ? 1 : 0
     const ctaAfterPair = leafIncludes(view.container, '发起人脸识别') && !text.includes('审核未通过') && !text.includes('重新发起') ? 1 : 0
+    expect(nicknamePreserved).toBe(1)
+    expect(savedVisible).toBe(1)
 
     emit(`EP3_CTA_AFTER_PAIR=${ctaAfterPair ? 1 : 0}`)
     emit(`EP4_UPLOAD_REFRESH=${refreshed}`)
