@@ -30,14 +30,6 @@ func emit3171(t *testing.T, name string, value int) {
 	t.Logf("#3171 %s=%d", name, value)
 }
 
-// emit3171Literal logs a contract token whose value is not an integer
-// (e.g. `TIER=zero`). contract-tokens.sh only reconciles integer tokens; the
-// literal line is asserted by the runner via `check` before it is written.
-func emit3171Literal(t *testing.T, token string) {
-	t.Helper()
-	t.Logf("#3171 %s", token)
-}
-
 func boolInt3171(v bool) int {
 	if v {
 		return 1
@@ -282,11 +274,11 @@ func TestDepositWaiver3171ZeroGateSingle(t *testing.T) {
 	require.Equal(t, http.StatusCreated, httpCode, data)
 	require.Equal(t, 20000, bizCode)
 	emit3171(t, "ZERO_OK_HTTP", httpCode)
-	emit3171Literal(t, "ZERO_OK_TIER="+models.DepositTierZero)
 	var okOrder models.Order
 	require.NoError(t, db.Where("user_id = ? AND instrument_id = ?", okUser, okInst).First(&okOrder).Error)
 	assert.Equal(t, models.DepositTierZero, okOrder.DepositTier)
 	assert.Equal(t, models.Cents(0), okOrder.Deposit)
+	emit3171(t, "ZERO_OK_TIER_IS_ZERO", boolInt3171(okOrder.DepositTier == models.DepositTierZero))
 	emit3171(t, "ZERO_OK_DEPOSIT_YUAN", int(okOrder.Deposit.ToYuan()))
 
 	var blockedRows int64

@@ -119,12 +119,12 @@ func TestDepositTiers_2321_Single(t *testing.T) {
 			"deposit_tier": "reduced",
 		})
 		emit3171(t, "TIER2321_ZERO_ELIGIBLE_HTTP", http.StatusCreated)
-		emit3171Literal(t, "TIER2321_ZERO_ELIGIBLE_TIER="+models.DepositTierZero)
 		var order models.Order
 		require.NoError(t, db.Where("id = ?", data["order_id"]).First(&order).Error)
 		assert.Equal(t, models.DepositTierZero, order.DepositTier)
 		assert.Equal(t, models.Cents(0), order.Deposit)
 		assert.Empty(t, order.RecommendationLetter)
+		emit3171(t, "TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO", boolInt3171(order.DepositTier == models.DepositTierZero))
 		emit3171(t, "TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN", int(order.Deposit.ToYuan()))
 	})
 
