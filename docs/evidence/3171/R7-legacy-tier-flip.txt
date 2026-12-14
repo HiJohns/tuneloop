@@ -1,0 +1,30 @@
+# build=1.0.1b830e344683 # commit=1b830e344683b9c3eb26c94ea093c7ef765c0e09 # dirty=false
+# FIX_REF=1b830e344683b9c3eb26c94ea093c7ef765c0e09
+# #3171 R7：deposit_tiers_2321_test.go 零押档改名 + 未审核反例 + 混合车
+# TIER --- PASS: TestDepositTiers_2321_Single (1.54s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/full_by_default (0.08s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.10s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.08s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_requires_waiver_eligibility (0.05s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_blocks_unverified_second_doc (0.02s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/no_reduced_config_rejects_reduced_tier (0.02s)
+# TIER     --- PASS: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.10s)
+# TIER --- PASS: TestDepositTiers_2321_BatchMixed (0.90s)
+# TIER PASS
+# TIER ok  	tuneloop-backend/handlers	3.664s
+# go test ./handlers -run '^TestDepositTiers_2321_(Single|BatchMixed)$' exit=0
+# OK TIER2321_LEGACY_NAME_GONE=1
+TIER2321_LEGACY_NAME_GONE=1
+# OK TIER2321_ZERO_ELIGIBLE_HTTP=201
+TIER2321_ZERO_ELIGIBLE_HTTP=201
+# OK TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO=1
+TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO=1
+# OK TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN=0
+TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN=0
+# OK TIER2321_ZERO_UNVERIFIED_CODE=40301
+TIER2321_ZERO_UNVERIFIED_CODE=40301
+# OK TIER2321_ZERO_UNVERIFIED_ORDERS=0
+TIER2321_ZERO_UNVERIFIED_ORDERS=0
+# OK TIER2321_BATCH_MIXED_HTTP=201
+TIER2321_BATCH_MIXED_HTTP=201
+RESULT: PASS

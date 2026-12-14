@@ -224,7 +224,8 @@ export default function Profile() {
   const isTech = myRoles.includes('repair_technician')
   const hasSiteRole = myRoles.some(r => ['site_admin', 'site_member'].includes(r))
   const isPureTech = isTech && !hasSiteRole
-  // #2081: 一人多角——经身份选择页登录时落盘的可登录上下文列表；>1 即显示「切换身份」
+  // #2081: 一人多角——经登录点选择页登录时落盘的可登录上下文列表；>1 即显示「切换登录点」
+  // #3243 D6：入口文案统一为「切换登录点」（选择的是登录点，不是身份）；判定条件不变
   // （此前仅当前上下文为员工时才显示，双身份账号以顾客上下文登录时无从切换）
   let multiContextCount = 0
   try {
@@ -450,7 +451,7 @@ export default function Profile() {
                     style={{ marginLeft: 8, backgroundColor: 'rgba(255,255,255,0.8)', border: '1px solid #f4f4f5', color: '#92400e', fontSize: 12, fontWeight: '700', padding: '0 16px', height: 32, borderRadius: 999, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}
                     onClick={handleSwitchAccount}
                   >
-                    切换身份
+                    切换登录点
                   </View>
                 )}
               </View>

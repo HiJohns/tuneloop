@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "issue": 3243,
+  "build": "1.0.a3f34deaacf4",
+  "commit": "a3f34deaacf4ef75599ad9638a3e52e133df8d3c",
+  "dirty": false,
+  "plan_sha256": "06ad11cd17252ba9c030214bff724c9d6def182078ced0e7b4df008bbaddc38f",
+  "fix_commits": [
+    "a3f34deaacf4ef75599ad9638a3e52e133df8d3c"
+  ],
+  "environment": "worktree (branch issue-3243, 起点 origin/issue-3243 + merge origin/develop, Rev 3 增量)；一次性测试 PostgreSQL 127.0.0.1:15433（不触碰 dev 库）；Go/Node 重命令经 scripts/heavy-run.sh host 锁；产物与合同 token 由 scripts/verify-lib.sh + scripts/contract-tokens.sh 对账（8/8 行）；Node v22",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3243.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R1-label.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityLabel3243'` 输出 `LBL_ORG_BASE_OK=1`、`LBL_PRIMARY_OVERRIDE=1`、`LBL_COLLISION_PAIR=2`、`LBL_FALLBACK_OK=1`、`LBL_LEGACY_SITE=1`、`LBL_LEGACY_MERCHANT=1`、`LBL_LEGACY_NOT_CUSTOMER=1`、`LBL_UNIQUE_OK=1`、`LBL_SAME_ORG_UNIQUE=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityLabel3243` 实跑（GO_TEST_EXIT=0）。基名取 IAM 组织名（LBL_ORG_BASE_OK=1，`海淀店`）；IAM 覆盖 label 优先（LBL_PRIMARY_OVERRIDE=1）；同响应同名 `org_name` 整体升级（LBL_COLLISION_PAIR=2，逆序输入同结果）；全字段缺失回退 `#<org_id 前 8 位>`（LBL_FALLBACK_OK=1，断言值按 fixture 计算 `\"#\"+orgID[:8]`，不写字面量）；legacy 员工有/无 `org_id` 分别落到网点/商户基名（LBL_LEGACY_SITE=1 / LBL_LEGACY_MERCHANT=1）且都不是「顾客」（LBL_LEGACY_NOT_CUSTOMER=1）；非顾客 label 互不相同（LBL_UNIQUE_OK=1）。Rev 3 新增：两个 `user_id` 前 4 位不同的账户同 `org_id` → 第 4 级产出 `合奏店 · #aaaa` / `合奏店 · #bbbb`（互不相同）；两组同 `org_id` 且 `user_id` 前 4 位相同的账户（`user-aaaa1111`/`user-bbbb2222`、`user-c1`/`user-c2`）走第 5 级兜底序数 → `卡丹萨乐器 · #2` / `海淀店 · #2`，且 `ensureUniqueWxIdentityLabels` 重复调用幂等（LBL_SAME_ORG_UNIQUE=1）。",
+      "expected": "`LBL_ORG_BASE_OK=1`、`LBL_PRIMARY_OVERRIDE=1`、`LBL_COLLISION_PAIR=2`、`LBL_FALLBACK_OK=1`、`LBL_LEGACY_SITE=1`、`LBL_LEGACY_MERCHANT=1`、`LBL_LEGACY_NOT_CUSTOMER=1`、`LBL_UNIQUE_OK=1`、`LBL_SAME_ORG_UNIQUE=1`",
+      "negative": "去掉第 4 级 → `LBL_SAME_ORG_UNIQUE=0`；末级改回裸短码 → `LBL_FALLBACK_OK=0`；关掉消歧 → `LBL_UNIQUE_OK=0`",
+      "negative_result": "末级改回裸短码时，用例按 `\"#\"+orgID[:8]` 计算期望值 → `LBL_FALLBACK_OK=0`（Bug 3 的形态）。只去掉第 4 级会被第 5 级兜底救回；**同时**去掉第 4 级与兜底（= Rev 2 的三级实现）时，两条同 `org_id` 的标签完全相同 → `LBL_SAME_ORG_UNIQUE=0`（Round 3 Bug 1 的原始形态）；兜底断言还逐字要求 `卡丹萨乐器 · #2`，把序数实现改成从 1 起或不排序也会判红。关掉 `disambiguateWxIdentityLabels` 后同名 org_name 停在基名 → `LBL_UNIQUE_OK=0`。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3243.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R2-order.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityOrder3243'` 输出 `ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityOrder3243` 实跑（GO_TEST_EXIT=0）——5 条登录点（组织 A/B/C + 顾客 u1/u2）按输入序 `[customer-u2, orgB, customer-u1, orgA, orgC]` 打乱后排序，rank 序列为 `0,0,0,1,1`（ORD_RANKS_OK=1）；顾客恒在最后（ORD_CUSTOMER_LAST=1）；同一输入连排两次、以及逆序输入重放，label 与 user_id 序列完全一致（ORD_IDEMPOTENT=1，三级全序保证与输入顺序无关）；同名顾客按 `user_id` 稳定升序（ORD_TIE_USER=1，结果为 `user-a,user-b`）。",
+      "expected": "`ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`",
+      "negative": "顾客 rank 归 0 → `ORD_CUSTOMER_LAST=0`；去掉 `user_id` 兜底 → `ORD_TIE_USER=0`",
+      "negative_result": "`ORD_CUSTOMER_LAST` 直接看排序后末项 `type`；`ORD_RANKS_OK`（非负例，正向断言 rank 序列恰为 `0,0,0,1,1`）在比较器忽略 rank 时组织/顾客交错 → 0；`ORD_TIE_USER` 断言两条「顾客」按 `user_id` 排序，去掉第三级键后稳定排序保留输入序 `user-b,user-a` → 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3243.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R3-badges.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityMergeBadges3243'` 输出 `MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityMergeBadges3243` 实跑（GO_TEST_EXIT=0）——同一账户 2 条同 `org_id` 上下文（`role=ADMIN` 与 `role=STAFF` + `functional_roles=[repair_technician]`）经 `finalizeWxIdentityResponse` 合并为 **1** 条登录点（MRG_POINTS=1），并打出可观测日志 `[wxAuth] #3243 merged same-org contexts org_id=org-shared count=2`；徽标为「网点管理员 · 维修师傅」共 2 项（MRG_BADGE_COUNT=2），`site_admin` 隐含 `site_member` 故不并列「员工」（MRG_ADMIN_IMPLIES=1）；顾客登录点徽标恰为 [\"顾客\"]（MRG_CUSTOMER_BADGE=1）。Owner 示例（商户 B 直属员工 + 技师 → 「员工 · 维修师傅」）由同一徽标函数产出。",
+      "expected": "`MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`",
+      "negative": "不合并 → `MRG_POINTS=2`；不丢 `site_member` → `MRG_ADMIN_IMPLIES=0`",
+      "negative_result": "`MRG_POINTS` 统计合并后非顾客登录点数，去掉 `mergeSameOrgWxIdentityPoints` 即恢复 2 条（Rev 1 按角色并列的缺陷形态）；`MRG_ADMIN_IMPLIES` 断言徽标串不含「员工」，删掉 `site_admin` 隐含规则后徽标变「网点管理员 · 员工 · 维修师傅」→ 0；`MRG_BADGE_COUNT` 断言恰 2 项，按角色拆成两条登录点时单条徽标只剩 1 项。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3243.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R4-payload.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxAccountsLoginPointsPayload3243'` 输出 `PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxAccountsLoginPointsPayload3243` 走真实 `GET /api/auth/wx-accounts`（IAM mock，本地 sites/merchants 行齐备）——账户 A 3 条上下文（同名跨商户的两个组织 + 顾客，输入序打乱）、账户 B 1 条组织、账户 C legacy 员工（`is_customer=false`、`org_id` 空）。跨账户 `contexts[]` 共 4 条（PAY_CONTEXTS=4）；每账户内按 D3 排好（PAY_RANKS_OK=1，rank 非降序）；每条都带非空 `role_badges`（PAY_BADGES=1）；非顾客 `label` 等于 `org_name` 或以其为后缀（PAY_LABEL_ORG=1，同名冲突才加商户前缀）；`org_name`/`merchant_name`/`site_name` 全部保留（PAY_FIELDS_KEPT=1）；`type`/`org_id`/`role`/`functional_roles`/`label` + 新增 `rank`/`role_badges` 同时存在（PAY_CONTEXT_KEYS_KEPT=1）；legacy 员工 account 级 `rank=0`、`label` 非「顾客」、`role_badges=[\"员工\"]`（PAY_LEGACY_NOT_CUSTOMER=1）。",
+      "expected": "`PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`",
+      "negative": "删 `site_name` → `PAY_FIELDS_KEPT=0`；legacy 仍写「顾客」→ `PAY_LEGACY_NOT_CUSTOMER=0`",
+      "negative_result": "`PAY_FIELDS_KEPT` 逐 context 检查 `org_name`/`merchant_name`/`site_name` 三个键是否存在（缺一即 0）；`PAY_LABEL_ORG`（正向）要求 label 等于 `org_name` 或以 ` · <org_name>` 结尾，回退到固定「商户名 · 网点名」时对 `org_name=海淀店` 不成立 → 0；`PAY_LEGACY_NOT_CUSTOMER` 直接断言 legacy 账户 `label != 顾客` 且 `rank == 0`，保留旧分支（`org_id` 空即写顾客）立刻 → 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3243.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R5-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；jsdom `render` + `fireEvent` + `screen` DOM 断言（单次 `vitest run` 三个用例文件）输出 `UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`、`UI_CROSS_ACCOUNT_ORDER=1`、`UI_RANK_NULL_FALLBACK=1`、`UI_BIND_COPY=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`account-select-3243`（4 用例）+ `account-select-2849`（回归）+ `bind-needs-merge`（合并成功态）一次 `vitest run` 全绿（VITEST_EXIT=0）。页面渲染 4 条登录点、顾客最后（UI_ITEMS=4 / UI_CUSTOMER_LAST=1）；当前登录点徽标与按钮「当前」各 1，点击不发 `/auth/wx-login-select`（UI_CURRENT_BADGE=1 / UI_CURRENT_BUTTON=1 / UI_CURRENT_NOOP=1）；徽标渲染服务端 `role_badges` （UI_BADGE_TEXT=1）且缺字段时回退 `identityRoleText`（UI_BADGE_FALLBACK=1）；比较器幂等（UI_COMPARATOR_IDEMPOTENT=1）；#2849 两条组织域登录点仍不合并（UI_REGRESSION=1）。Rev 3 新增：两账户平铺、账户块序与规范序相反时页面仍按全局规范序渲染 `卡丹萨 → 西铁营店 → 顾客`（UI_CROSS_ACCOUNT_ORDER=1）；`loginPointRank({rank:null,type:'customer'})===1`、`{rank:null,type:'org'}===0`、`rank` 缺省同类回退（UI_RANK_NULL_FALLBACK=1）；合并成功页含「切换登录点」且**不含**「切换身份」（UI_BIND_COPY=1）。",
+      "expected": "`UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`、`UI_CROSS_ACCOUNT_ORDER=1`、`UI_RANK_NULL_FALLBACK=1`、`UI_BIND_COPY=1`",
+      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前判定 → `UI_CURRENT_BADGE=0`；`Number(rank)` → `UI_RANK_NULL_FALLBACK=0`；`Bind.jsx` 保留旧文案 → `UI_BIND_COPY=0`",
+      "negative_result": "`UI_RANK_NULL_FALLBACK` 直接断言 `loginPointRank` 返回值：旧实现 `Number(null) === 0` 会把顾客判成组织档 → 0（观察项 1 的形态）。`UI_BIND_COPY` 同时要求含新文案且不含旧文案，只把旧断言删掉（不翻转）时页面文案仍是旧入口名 → 0。`UI_CROSS_ACCOUNT_ORDER`（正向）断言渲染后 label 序列恰为 `卡丹萨|西铁营店|顾客`，改回按 `accounts[]` 分块渲染时 `西铁营店` 在前 → 0。`UI_CUSTOMER_LAST` / `UI_CURRENT_BADGE` 的负例形态见 R5 既有用例（去掉 `sortLoginPoints` 或 `isCurrentLoginPoint` 即判红）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3243.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R6-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npx eslint` 退出码与 `no-undef` 计数 `LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILE_COUNT=4`；末行 `RESULT: PASS`",
+      "actual": "PASS：4 个改动文件（`AccountSelect.jsx`、`accountSelect.mjs`、`Profile.jsx`、`bind/Bind.jsx`）一次 `eslint -f json` 运行，退出码 0，`no-undef` 计数 0（LINT_EXIT=0 / LINT_NO_UNDEF=0 / LINT_FILE_COUNT=4）。Rev 3 把 `Bind.jsx`（合并成功页文案）纳入本行。",
+      "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILE_COUNT=4`",
+      "negative": "漏 import `storage` → `LINT_NO_UNDEF` 非 0；只 lint 3 个文件 → `LINT_FILE_COUNT=3`",
+      "negative_result": "`frontend-mobile/src/pages-weapp/bind/Bind.jsx` 不 import `storage`（或把 `storage` 误写成未定义标识符）时 `no-undef` 计数 > 0；文件清单由脚本内数组决定，删掉一项即 `LINT_FILE_COUNT=3`（断言写死 4）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3243.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R7-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`cd backend` 后 `go build ./...` 退出码 `BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`cd backend && go build ./...` 全包编译退出码 0（含新增 `wx_identity_display.go` 与 `WxAccounts` 接线、新增测试文件的编译）。",
+      "expected": "`BUILD_EXIT=0`",
+      "negative": "引入类型错误 → `BUILD_EXIT` 非 0",
+      "negative_result": "退出码直接取自 `go build ./...`，编译器错误即非 0；实现阶段该行用于验证 `wxIdentityRank` / `wxIdentityRoleBadges` / `finalizeWxIdentityResponse` 签名改动（任何调用点不匹配会立即暴露）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3243.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R8-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档/文案锚点 `DOC_UI_POINT=1`、`DOC_UI_LABEL=1`、`DOC_UI_ORDER=1`、`DOC_UI_BADGE=1`、`DOC_UI_CURRENT=1`、`DOC_API_LABEL=1`、`DOC_API_RANK=1`、`DOC_API_BADGE=1`、`DOC_API_COLLISION=1`、`DOC_CASE=1`、`DOC_IAM=1`、`DOC_PC=1`、`DOC_FALLBACK=1`、`DOC_SAME_ORG=1`、`DOC_ENTRY_CASES=1`、`DOC_ENTRY_SPEC=1`、`DOC_ENTRY_PC=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：ui.md / api.md 的 D1–D6 章节与 account-select.md、iam-notes.md 锚点齐全（DOC_UI_* / DOC_API_* / DOC_CASE / DOC_IAM / DOC_PC 全 1）。Rev 3 新增锚点：`DOC_FALLBACK`（`#<org_id 前 8 位>` 同时出现在 ui.md + api.md，且实现 `wxIdentityShortOrgID(orgID, 8)` 与 `return \"#\" + short` 同文件绑定 → 文档口径与实现同源）；`DOC_SAME_ORG`（`user_id 前 4 位` 在 ui.md / api.md 同文）；`DOC_ENTRY_CASES`（6 份在用用例文档零「切换身份」且 account-select.md 含「切换登录点」）；`DOC_ENTRY_SPEC`（api.md / iam-notes / wechat-login / delete_user / account-lifecycle 零残留，ui.md 仅 1 处「原名『切换账户』/『切换身份』已废弃」历史行保留）；`DOC_ENTRY_PC`（`WechatBinding.jsx` 含「切换登录点」且不含「切换身份」）。",
+      "expected": "`DOC_UI_POINT=1`、`DOC_UI_LABEL=1`、`DOC_UI_ORDER=1`、`DOC_UI_BADGE=1`、`DOC_UI_CURRENT=1`、`DOC_API_LABEL=1`、`DOC_API_RANK=1`、`DOC_API_BADGE=1`、`DOC_API_COLLISION=1`、`DOC_CASE=1`、`DOC_IAM=1`、`DOC_PC=1`、`DOC_FALLBACK=1`、`DOC_SAME_ORG=1`、`DOC_ENTRY_CASES=1`、`DOC_ENTRY_SPEC=1`、`DOC_ENTRY_PC=1`",
+      "negative": "漏写第 4 级 → `DOC_SAME_ORG=0`；末级写回裸短码 → `DOC_FALLBACK=0`；用例文档残留「切换身份」→ `DOC_ENTRY_CASES=0`；PC 提示未改 → `DOC_ENTRY_PC=0`",
+      "negative_result": "`DOC_SAME_ORG` 要求两份规格同时出现「user_id 前 4 位」，只改一处 → 0。`DOC_FALLBACK` 同时看文档与实现：文档写回裸短码、或实现去掉 `#` 前缀，任一侧不符 → 0（把 Bug 3 的两侧绑在同一行）。`DOC_ENTRY_CASES` 遍历 6 份用例文档，任一文件出现「切换身份」→ 0。`DOC_ENTRY_PC` 用 `! grep 切换身份` 兜住「只加新文案不改旧文案」。",
+      "pass": true
+    }
+  ]
+}
