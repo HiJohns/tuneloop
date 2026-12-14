@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3491,
-  "build": "1.0.d2d73e725e6d",
-  "commit": "d2d73e725e6d111c6d80cb3a98de40627ccc2eb3",
+  "build": "1.0.fc4f7814c634",
+  "commit": "fc4f7814c6349ed9646cdf8908495cac674d535e",
   "dirty": false,
   "plan_sha256": "7aa452b2ed5e7db30fba8bd17532805439ad8e855d4cd3d83e7e7424c2633296",
   "checks_applied": [
@@ -35,7 +35,7 @@
         "docs/evidence/3491/R2-weapp-leave-cancel.txt"
       ],
       "assert": "`W1_LEAVE_SAFE_COPY=1` `W2_OLD_STAY_COPY_ABSENT=1` `W3_CANCEL_CONTROL=1` `W4_CANCEL_ABORT_MARK=1`",
-      "actual": "jsdom 真实 render(weapp)：相机拍照→录像→停止进入 Uploading 后显示「可离开本页」、无强制停留旧文案、存在 face-verify-upload-cancel，点击取消 abort 上传任务 + 保留 face_capture_upload_resume_v1(marker videoPath) + navigateBack；W1_LEAVE_SAFE_COPY=1 W2_OLD_STAY_COPY_ABSENT=1 W3_CANCEL_CONTROL=1 W4_CANCEL_ABORT_MARK=1；末行 RESULT: PASS",
+      "actual": "jsdom 真实 render(weapp)：相机拍照→录像→停止进入 Uploading 后显示「可离开本页」、无强制停留旧文案、存在 face-verify-upload-cancel，点击取消 abort 上传任务 + 保留 face_capture_upload_resume_v1(marker videoPath) + navigateBack；W1_LEAVE_SAFE_COPY=1 W2_OLD_STAY_COPY_ABSENT=1 W3_CANCEL_CONTROL=1 W4_CANCEL_ABORT_MARK=1；末行 RESULT: PASS；新增 weapp video_saved=false 真渲染：持久「视频保存失败，仅照片已提交」+ 重试视频 append batch_id + 仅提交照片，未静默成功",
       "expected": "同左",
       "negative": "`W1` 为 0（无「可离开本页」）或 `W2` 为 0（仍含「请勿离开」）或 `W3` 为 0（无取消控件）或 `W4` 为 0（未 abort 或未写 marker）即 FAIL",
       "negative_result": "负例断言覆盖：仍含强制停留旧文案→W2=0；无取消控件→W3=0；取消未 abort 或未写 marker→W4=0；本次均未触发（全 1）",
@@ -49,7 +49,7 @@
         "docs/evidence/3491/R3-weapp-return-resume.txt"
       ],
       "assert": "`R1_RESUME_PANEL=1` `R2_RESUME_APPEND_BATCH=1` `R3_RESUME_COMPLETES=1` `R4_MARKER_CLEARED=1` `R5_VIDEO_PRESENT_NO_RESUME=1`",
-      "actual": "jsdom 真实 render(weapp)：marker + pending_review + latest_batch pending has_image=true has_video=false 显示恢复面板；点继续上传视频以 batch_id+video 追加并完成（toast 视频上传完成，等待审核）、清 marker；has_video=true 不显示面板且清陈旧 marker；R1_RESUME_PANEL=1 R2_RESUME_APPEND_BATCH=1 R3_RESUME_COMPLETES=1 R4_MARKER_CLEARED=1 R5_VIDEO_PRESENT_NO_RESUME=1；末行 RESULT: PASS",
+      "actual": "jsdom 真实 render(weapp)：marker + pending_review + latest_batch pending has_image=true has_video=false 显示恢复面板；点继续上传视频以 batch_id+video 追加并完成（toast 视频上传完成，等待审核）、清 marker；has_video=true 不显示面板且清陈旧 marker；R1_RESUME_PANEL=1 R2_RESUME_APPEND_BATCH=1 R3_RESUME_COMPLETES=1 R4_MARKER_CLEARED=1 R5_VIDEO_PRESENT_NO_RESUME=1；末行 RESULT: PASS；新增 weapp 重新采集→提交成功真渲染：captureOverride/phase 复位并回到「审核中」状态卡",
       "expected": "同左",
       "negative": "`R1` 为 0（返回无恢复面板）或 `R2` 为 0（续传未带 batch_id）或 `R3` 为 0（续传后状态未完成）或 `R4` 为 0（成功未清 marker）或 `R5` 为 0（has_video=true 仍显示恢复面板）即 FAIL",
       "negative_result": "负例断言覆盖：无恢复面板→R1=0；续传未带 batch_id→R2=0；续传后未完成→R3=0；成功未清 marker→R4=0；has_video=true 仍显示面板→R5=0；本次均未触发（全 1）",

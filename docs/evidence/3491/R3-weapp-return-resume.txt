@@ -1,4 +1,4 @@
-# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
+# build=1.0.fc4f7814c634 # commit=fc4f7814c6349ed9646cdf8908495cac674d535e # dirty=false
 # # #3491 R3：weapp 返回恢复面板 + 续传 append batch_id + 完成清 marker + has_video=true 不显示恢复面板
 R1_RESUME_PANEL=1
 R2_RESUME_APPEND_BATCH=1

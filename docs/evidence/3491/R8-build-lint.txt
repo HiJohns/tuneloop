@@ -1,4 +1,4 @@
-# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
+# build=1.0.fc4f7814c634 # commit=fc4f7814c6349ed9646cdf8908495cac674d535e # dirty=false
 # #3491 R8：后端 go build ./... + 变更前端文件定向 ESLint（no-undef=0）
 GO_BUILD_EXIT=0
 ESLINT_UNDEF=0
