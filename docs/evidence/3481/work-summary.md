@@ -47,6 +47,12 @@
 - plan_sha256: 33e1b126bc0f77582c8e10b0e6763e1acb11ed71a0a85365e2e2059a366efe17
 - head: d7a55d3b84731c41c2467b385eb5d65fe31b7052
 
+### 契约三向核对
+
+- Plan/API：Accepted Plan D1/D5 的确定性选择顺序与 `docs/spec/api/api.md` §6.18 共享判定 bullet 一致；无 HTTP 端点、请求/响应字段或业务码变化。
+- docs：`docs/spec/api/api.md` §6.18 已登记「档位模板优先于 `all`」「`enabled_at DESC（NULL 最后）`」「`version DESC`」「不遮蔽仍适用的候选」，R5 静态断言通过。
+- handler/frontend：`backend/handlers/agreement.go` 的 `AgreementRequirementFor` / `selectAgreementTemplate` 按 D1 实现，`#3427`/`#3429` 继续复用共享判定；前端无改动（Out of Scope）。
+
 ### Conclusion
 
 结论：AgreementRequirementFor 已改为候选集一次取回 → 按 agreementAppliesToOrder 过滤不适用候选 → Go 侧确定性排序（档位优先 → enabled_at DESC NULL 最后 → version DESC → id ASC），签名与 fail-closed 错误语义不变；docs/spec/api/api.md §6.18 同步登记口径。
