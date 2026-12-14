@@ -1,0 +1,18 @@
+# build=1.0.ff1d7404dcae # commit=ff1d7404dcaed4fdd52bfbc856862003212737f3 # dirty=false
+# #3381 R3：剥离横向契约锚点块后的负例（同一真实 Chromium 夹具）
+HARNESS_OK mode=PLANT
+PLANT_PAGE_OVERFLOW_GT0=1
+PLANT_CHIPS_SCROLLED=0
+PLANT_RENDER_ERRORS=0
+HARNESS_PLANT_EXIT=0
+DETAILS={"innerWidth":375,"docScrollWidth":380,"pageOverflow":5,"chipsClientWidth":360,"chipsScrollWidth":380,"chipsScrollLeft":0,"chipClicked":1,"calls":["/api/orders?page=1&page_size=10","/api/orders?page=1&page_size=10&status=in_lease"]}
+PLANT_PAGE_OVERFLOW_GT0=1
+PLANT_CHIPS_SCROLLED=0
+PLANT_RENDER_ERRORS=0
+HARNESS_PLANT_EXIT=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

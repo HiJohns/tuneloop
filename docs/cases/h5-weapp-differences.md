@@ -53,6 +53,7 @@
 | A27 | 定高滚动容器（#3377） | 会员中心 / 注册 / 发票：根或内部 ScrollView 自身定高（`h-screen` / `calc(100vh - Npx)`），H5 由 Vite 打包后 `ScrollView` = `div`（`src/taro-shim.js`），必须显式 `overflowY: 'auto'` 才在框内滚动 | 原生 `ScrollView scrollY` 自带框内滚动（`pages-weapp/membership` / `pages-weapp/invoice` 共用同一 `.jsx`；注册页为 H5 专有） | 打包链路机制差异；**两端用户可见结果须等价**：内容在框内滚动、页首 Tab 与 `position: fixed` 底条不随内容滚走；weapp 副本不加 `overflowY` |
 | A28 | 下单页固定底栏的内容区留白（#3371 weapp / #3369 H5） | 由固定 `pb-44`（单件）/ `pb-36`（批量）承担；**批量结算已由 #3369 收敛**为运行时测量（`computeBarClearance`，输入 `measuredHeight = 底栏 offsetHeight`、`fallback = 144`）并写入滚动容器 `paddingBottom`（`pb-36` 保留下限/兜底），单件 `pb-44`(176) ≥ 320px 下底栏 156 保持固定；H5 批量滚动容器还须显式 `overflowY: 'auto'` + `flex: '1 1 0%'` + `minHeight: 0`（与 A27 同源） | 运行时测量底栏实际高度，留白 = `max(实测 + 16, 176/144)`；单件载体 = 根容器 `paddingBottom`，批量载体 = 滚动内容末尾 spacer（`data-testid="checkout-batch-bottom-spacer"`） | 机制差异（H5 用 DOM `offsetHeight` 测量 / weapp 用 `Taro.createSelectorQuery` 实测 + 纯函数 `computeBarClearance`），两端留白算术同源；**两端用户可见结果等价**：320/375 宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；H5 侧差异仅为载体与测量机制 |
 | A29 | `ScrollView` 触底事件 `onScrollToLower`（#3372） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：用 `onScroll` + 距底 ≤ `lowerThreshold`（默认 50px）合成 `onScrollToLower`；未触底、`scrollHeight ≤ 0`（不可测量）不回调；同一 `(scrollTop, scrollHeight, clientHeight)` 只回调一次（位置/高度变化后重新武装） | 原生 `bindscrolltolower`（`lowerThreshold` 默认 50px，prop 优先） | **语义等价**（可接受差异）：阈值同为 `lowerThreshold` 默认 50 且 prop 优先、未触底不回调、不可测量不回调；H5 额外做同位置去重（`scroll` 事件 ~60Hz 而页面守卫是异步 state，不去重会连跳两页），不改变用户可见结果 |
+| A30 | 横向滚动容器 `ScrollView scrollX`（#3381） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：`scrollX` 为真时合并横向 overflow 契约 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'`（调用方 `style` 在后可覆盖），并保留 `data-scroll-x="1"` 定位标记；容器成为自身可横向滚动的视口，内容 `whitespace-nowrap` 不撑宽页面 | 原生 `<scroll-view scroll-x>` 自带横向滚动，内容不收缩、页面不因内容撑宽，纵向不滚动 | **语义等价**（可接受差异）：内容不收缩、页面不被撑宽、容器可横滑、纵向容器不受影响；`scrollY` 路径不注入横向契约，页面层禁止手写 `overflowX` |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 
@@ -82,7 +83,7 @@
 | C3 | 双实现页漂移（Home/Profile/Checkout/MyLeases/Detail/Success） | 见 D1 收敛 Issue |
 | C4 | ~~H5-only 功能是否补到 weapp~~ **已决**：`lease-history`/`my-contracts`/`site-detail`/`transit-workflow` 确认为孤儿 → H5 移除（#2187–#2190）；`staff-order-detail` → 向 weapp 看齐（#2191） | #2187–#2191 |
 | C5 | ~~H5 批量结算缺 D1 物流费提示~~ **已收敛**：两端 `BatchCheckout` 均补齐（按合计有效押金判定）；weapp 批量此前同样缺失，现与 H5 单件/批量一致 | #2299 已修复 |
-| C6 | `scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族） | #3381 |
+| C6 | ~~`scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族）~~ **已收敛**：`taro-shim.js` 的 `ScrollView` 在 `scrollX` 为真时合并 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 横向契约，调用点零改动，页面不再被撑宽且可横滑（#3381） | #3381 已修复 |
 
 ## 5. 维护
 
