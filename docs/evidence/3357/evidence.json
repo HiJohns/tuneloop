@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "issue": 3357,
-  "build": "1.0.25938072eee0",
-  "commit": "25938072eee0b152a5173daf551983cffeb75a36",
+  "build": "1.0.8775eee0475b",
+  "commit": "8775eee0475b7e2e44cbb69c4839dbe86181ac5f",
   "dirty": false,
   "plan_sha256": "defbbb2b5082aa766b36457acf75679d23ae22220a2724085d3d40e08cd8e326",
   "tooling_commit": "a8d5d21174f5291507f69c50fe23616ec8f28ae3",
   "fix_commits": [
     "3effcecb980652da02c1d7a67b15176484e67d60",
-    "25938072eee0b152a5173daf551983cffeb75a36"
+    "25938072eee0b152a5173daf551983cffeb75a36",
+    "8775eee0475b7e2e44cbb69c4839dbe86181ac5f"
   ],
   "checks_applied": [
     "light-heavy.md",
@@ -166,7 +167,7 @@
         "docs/evidence/3357/R11-non-go-map.txt"
       ],
       "assert": "exit 0；首行 provenance；类别计数；高风险 required_level；前端 impact 记录；未知路径落 unresolved；输入路径全量出现；末行 RESULT 行",
-      "actual": "R11_MAP_LINES=6 R11_MAP_CATEGORIES=6 R11_NO_SILENT_IGNORE=1 R11_HIGH_RISK_L3=1 R11_FRONTEND_DECLARED=1 R11_UNRESOLVED_ENTRY=0 R11_UNRESOLVED_RECORDED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "actual": "R11_MAP_LINES=6 R11_MAP_CATEGORIES_LIST=docs_only,frontend_manual,go_package,high_risk,ops_script,unresolved R11_MAP_CATEGORIES=6 R11_NO_SILENT_IGNORE=1 R11_SQL_REQUIRED=L3 R11_HIGH_RISK_L3=1 R11_FRONTEND_COVERED=not_verified R11_FRONTEND_DECLARED=1 R11_UNRESOLVED_ENTRY=0 R11_E2E_EXIT=0 R11_E2E_TIA=complete R11_E2E_TIA_UNRESOLVED=0 R11_E2E_UNRESOLVED_CHANGES=1 R11_E2E_LINT=EVIDENCE: PASS R11_UNRESOLVED_RECORDED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "`R11_MAP_CATEGORIES=6`、`R11_HIGH_RISK_L3=1`、`R11_FRONTEND_DECLARED=1`、`R11_UNRESOLVED_RECORDED=1`、`R11_NO_SILENT_IGNORE=1`",
       "negative": "未知扩展名被丢弃 → `R11_UNRESOLVED_RECORDED` 变 `0`；`.sql` 只走 L1 → `R11_HIGH_RISK_L3` 变 `0`；前端未写 impacts → `R11_FRONTEND_DECLARED` 变 `0`",
       "negative_result": "分类器对 6 条输入输出 6 条（六类各一），.sql → L3，前端 impact covered=not_verified，未知扩展名进 unresolved_changes。",
