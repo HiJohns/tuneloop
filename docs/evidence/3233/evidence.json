@@ -167,7 +167,7 @@
       "assert": "exit 0；首行 provenance；`r11` 定向运行五个既有用例（`TestResolveOperatorSiteID`、`TestInspectReturn_Damaged_SetsCurrentSiteID`、`TestAssessDamage_SetsCurrentSiteID`、`TestSubmitAssessment_Damaged_SetsCurrentSiteID`、`TestSubmitAssessment2532_*`），输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：PRIMARY_EQUALS_OPERATOR_SITE=1 RED_CONFIRMED=1 VERIFY_HIT=53 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_SITE_SCOPE_CALLERS=1",
       "expected": "`XC_SITE_SCOPE_CALLERS=1`、`RED_CONFIRMED=1`、`PRIMARY_EQUALS_OPERATOR_SITE=1`",
-      "negative": "漏 `assessment.go` 接线（保留 `h.db`）→ `TestSubmitAssessment2532_PrimaryBranchUnchanged` 红 → runner 按 `go test` 非 0 退出计算失败取值，且 `PRIMARY_EQUALS_OPERATOR_SITE` 缺失；用例仍用裸 `db`（F4/F5 未改）→ 同形红色；把 ctx 注入成 `database.SetTenantID` → 断言退化为 GORM 自动作用域（负例不再区分 S2），审计判红",
+      "negative": "漏 assessment.go 接线（保留 h.db）→ `TestSubmitAssessment2532_PrimaryBranchUnchanged` 红 → runner 按 `go test` 非 0 退出计算失败取值，且 `PRIMARY_EQUALS_OPERATOR_SITE` 缺失；用例仍用裸 `db`（F4/F5 未改）→ 同形红色；把 ctx 注入成 database.SetTenantID → 断言退化为 GORM 自动作用域（负例不再区分 S2），审计判红",
       "negative_result": "未触发：产物中 XC_SITE_SCOPE_CALLERS=1、RED_CONFIRMED=1、PRIMARY_EQUALS_OPERATOR_SITE=1 与合同期望一致（RESULT: PASS）；若漏 assessment.go ctx 接线或未注入租户 ctx，go test 非 0 退出 → XC_SITE_SCOPE_CALLERS=0 且 PRIMARY_EQUALS_OPERATOR_SITE 缺失。",
       "pass": true
     }
