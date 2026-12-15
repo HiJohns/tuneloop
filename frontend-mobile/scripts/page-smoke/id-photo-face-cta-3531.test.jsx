@@ -15,6 +15,7 @@ import Taro from '@tarojs/taro'
 import { dialog } from '../../src/platform'
 import * as platformMock from '../../src/platform'
 import EditProfile from '../../src/pages-weapp/profile/edit/EditProfile'
+import IdPhotoUploader from '../../src/components/IdPhotoUploader'
 import { getSnapshot, resetIdPhotoUploadStore } from '../../src/utils/idPhotoUploadStore'
 
 // 平台层按 env.isMiniProgram 分流（H5 走 browser.js，weapp 走 index.weapp）。
@@ -268,7 +269,19 @@ describe('R3 离页卸载/重挂恢复上传结果', () => {
     await waitFor(() => expect(remount.container.querySelector(`img[src="${newUrl}"]`)).toBeTruthy())
 
     const savedHintPresent = remount.container.querySelector('[data-testid="edit-id-photo-saved"]') ? 1 : 0
-    const urlSynced = remount.container.querySelector(`img[src="${newUrl}"]`) ? 1 : 0
+    const remountUrlSynced = remount.container.querySelector(`img[src="${newUrl}"]`) ? 1 : 0
+
+    // #3531 D3 负例敏感断言：uploader 已挂载并渲染旧 URL，随后 initialUrl prop
+    // 更新为新 URL（不 remount）时必须同步刷新 img[src]。旧逻辑
+    // `if (initialUrl && !url) setUrl(initialUrl)` 在 url 非空时保持旧图 → 0。
+    const oldUrl = '/uploads/media/front-3531-old.jpg'
+    const uploaderView = render(<IdPhotoUploader side="front" initialUrl={oldUrl} />)
+    await waitFor(() => expect(uploaderView.container.querySelector(`img[src="${oldUrl}"]`)).toBeTruthy())
+    uploaderView.rerender(<IdPhotoUploader side="front" initialUrl={newUrl} />)
+    const propUrlSynced = uploaderView.container.querySelector(`img[src="${newUrl}"]`) ? 1 : 0
+    uploaderView.unmount()
+
+    const urlSynced = remountUrlSynced && propUrlSynced ? 1 : 0
 
     fireEvent.click(remount.getByTestId('edit-face-verify-cta'))
     await waitFor(() => expect(remount.container.querySelector('[data-testid="face-verify-probe"]')).toBeTruthy())
