@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2391,
-  "build": "1.0.1e5d5cddb1a3",
-  "commit": "1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64",
+  "build": "1.0.a40d6150d64c",
+  "commit": "a40d6150d64c5d61d6c8d11812e77352805cce42",
   "dirty": false,
   "plan_sha256": "7d1fc39699d6e5f803eb9b3bb3922998002285805c9f1dcf66eb8cb3ca549f5b",
   "fix_commits": [
-    "1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64"
+    "a40d6150d64c5d61d6c8d11812e77352805cce42"
   ],
-  "environment": "isolated worktree (branch issue-2391, base origin/develop, OPENCODE_WORKTREE_ROOT=/home/coder/opencode-worktrees); go test 走 host 锁 + 一次性 PG 127.0.0.1:15433；R4 真实 DOM = esbuild 打包真实 StaffManagement + services/api.js，headless Chromium（ms-playwright chromium-1248）",
+  "environment": "isolated worktree (branch issue-2391, merged origin/develop 9ed00b7ad incl #3492; base origin/develop, OPENCODE_WORKTREE_ROOT=/home/coder/opencode-worktrees); go test 走 host 锁 + 一次性 PG 127.0.0.1:15433；R4 真实 DOM = esbuild 打包真实 StaffManagement + services/api.js，headless Chromium（ms-playwright chromium-1248）",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -27,8 +27,8 @@
       "expected": "`1` / `1` / `0` / `1` / `1` / `1` / `0` / `1` / `1` / `1` / `2` / `3` / `0`",
       "negative": "网点角色默认 scope 改回 direct → `SCOPE_DEFAULT_SITE_ADMIN_ALL` 变 0；平台管理员放行创建按钮 → `CREATE_PLATFORM_ALLOWED` 变 1",
       "exit": 0,
-      "actual": "PASS：`node --test` 8/8 通过；13 个 token 由真实导出的纯函数计算（Tab 策略/默认 scope/非法回落/创建门控/查询省略空值/行适配）。",
-      "negative_result": "负例可判定：把网点角色默认 scope 改回 direct → SCOPE_DEFAULT_SITE_ADMIN_ALL 变 0；平台管理员放行创建按钮 → CREATE_PLATFORM_ALLOWED 变 1。",
+      "actual": "PASS：`node --test` 9/9 通过；13+2 个 token 由真实导出的纯函数计算（Tab 策略/默认 scope/非法回落/创建门控/邀请门控/查询省略空值/行适配），含 INVITE_MERCHANT_ALLOWED=1、INVITE_PLATFORM_ALLOWED=0。",
+      "negative_result": "负例可判定：把网点角色默认 scope 改回 direct → SCOPE_DEFAULT_SITE_ADMIN_ALL 变 0；平台管理员放行创建/邀请按钮 → CREATE/INVITE_PLATFORM_ALLOWED 变 1。",
       "pass": true
     },
     {
@@ -66,11 +66,11 @@
         "docs/evidence/2391/R4-dom.txt"
       ],
       "assert": "`DOM_ERRORS=0`、`DOM_TABS_MERCHANT=2`、`DOM_ACTIVE_TAB_DEFAULT=1`、`DOM_REQ_SCOPE_DIRECT=1`、`DOM_SWITCH_SCOPE_ALL=1`、`DOM_ROWS_DIRECT=2`、`DOM_ROWS_ALL=3`、`DOM_PLATFORM_TABS=2`、`DOM_PLATFORM_CREATE_BUTTONS=0`、`DOM_MERCHANT_CREATE_BUTTONS=2`、`DOM_SITE_TABS=0`、`DOM_SITE_SCOPE_ALL=1`",
-      "expected": "`0` / `2` / `1` / `1` / `1` / `2` / `3` / `2` / `0` / `2` / `0` / `1`",
+      "expected": "`0` / `2` / `1` / `1` / `1` / `2` / `3` / `2` / `0` / `2` / `0` / `1`（+ 附加断言 DOM_PLATFORM_INVITE_ENTRIES=0、DOM_MERCHANT_INVITE_ENTRIES=2）",
       "negative": "Tab onChange 固定 direct → `DOM_SWITCH_SCOPE_ALL` 变 0；平台管理员也渲染创建按钮 → `DOM_PLATFORM_CREATE_BUTTONS` 变 2",
       "exit": 0,
-      "actual": "PASS：真实 StaffManagement 在 headless Chromium 渲染三角色——商户 2 Tab 默认直属、首请求 scope=direct、点「全体成员」后请求 scope=all 且 URL 变为 ?scope=all；平台 2 Tab 且 0 个创建按钮；网点 0 Tab 且请求 scope=all。",
-      "negative_result": "负例可判定：Tab onChange 固定 direct → DOM_SWITCH_SCOPE_ALL=0；平台管理员也渲染创建按钮 → DOM_PLATFORM_CREATE_BUTTONS=2。",
+      "actual": "PASS：真实 StaffManagement 在 headless Chromium 渲染三角色——商户 2 Tab 默认直属、首请求 scope=direct、点「全体成员」后请求 scope=all 且 URL 变为 ?scope=all；平台 2 Tab 且 0 个创建按钮、0 个申请/邀请与直属入口；网点 0 Tab 且请求 scope=all。",
+      "negative_result": "负例可判定：Tab onChange 固定 direct → DOM_SWITCH_SCOPE_ALL=0；平台管理员也渲染创建/邀请入口 → DOM_PLATFORM_CREATE_BUTTONS/DOM_PLATFORM_INVITE_ENTRIES 非 0。",
       "pass": true
     },
     {

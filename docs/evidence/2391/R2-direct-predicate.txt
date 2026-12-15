@@ -1,4 +1,4 @@
-# build=1.0.1e5d5cddb1a3 # commit=1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64 # dirty=false
+# build=1.0.a40d6150d64c # commit=a40d6150d64c5d61d6c8d11812e77352805cce42 # dirty=false
 # R2 go test ./handlers -run 'TestStaffMembers(Shadow2391|Aggregate_2386|Scope_2386|Platform_2386|DefaultScope_2386|IdentityRoles_2386|MerchantRole_2386|DirectIsolation_2386)' -v（PG 127.0.0.1:15433）
 # 用例：TestStaffMembersShadow2391（R2 正向）+ 7 个翻转后的 #2386 用例
 # 日志：tmp/verify-2391/r2-go.log
