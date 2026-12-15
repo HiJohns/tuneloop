@@ -445,6 +445,8 @@ type OrderPaymentRecord struct {
 	Days           *int       `gorm:"type:integer" json:"days,omitempty"`                    // #1802 T1: 续费天数独立持久化（RawResponse 会被微信回调覆盖）
 	CouponCode     *string    `gorm:"type:varchar(32)" json:"coupon_code,omitempty"`         // #1853: 本笔支付优惠码（逐笔入库）
 	CouponDiscount Cents      `gorm:"type:bigint;not null;default:0" json:"coupon_discount"` // #1853: 本笔支付折扣（分，无码 0）
+	// #3521: 乐币抵扣（分）。独立列, 不随微信回调覆盖 raw_response 丢失。
+	GiftPointsUsed Cents `gorm:"type:bigint;not null;default:0" json:"gift_points_used"`
 	// #2308: side effect（如注册 WxBind）状态。支付成功不得因 side effect 失败而回滚。
 	SideEffectStatus   string    `gorm:"type:varchar(20);not null;default:'none'" json:"side_effect_status"`
 	SideEffectError    *string   `gorm:"type:text" json:"side_effect_error,omitempty"`

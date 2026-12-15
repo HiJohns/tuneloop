@@ -445,25 +445,25 @@ export default function Payment() {
 
   async function doPay(payAmount) {
     if (payAmount <= 0) {
-      if (appliedCoupon) {
-        // 服务端判定 waive：调 prepay 走后端记账
+      if (appliedCoupon || giftUsed > 0) {
+        // #3521: 服务端 waive 或纯乐币抵扣（0 元现金）都必须调 prepay 走后端记账
+        // （服务端同步 paid/扣减自助乐币），不得前端直接假成功。
         try {
           const resp = await apiFetch(`${baseUrl}/pay/prepay`, {
             method: 'POST',
             body: JSON.stringify({
               order_id: pId,
               order_type: pType,
-              // #1758: data.amount is cents; prepay expects yuan (FromYuan).
-              amount: amountCents / 100,
-              gift_used: 0,
-              coupon_code: appliedCoupon.code,
+              // #1758: data.amount / payAmount are cents; prepay expects yuan (FromYuan).
+              amount: (appliedCoupon ? amountCents : payAmount) / 100,
+              gift_used: appliedCoupon ? 0 : giftUsed,
+              ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
             }),
           })
           const result = await resp.json()
           if (result.code === 20000) { dialog.alert(t("支付成功")); afterPaySuccess(pId) }
           else {
-            setAppliedCoupon(null)
-            setCouponAmount(0)
+            if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
             dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) }))
           }
         } catch (err) { dialog.alert(t("支付失败: {msg}", { msg: err.message })) }
