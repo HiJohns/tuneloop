@@ -1,0 +1,15 @@
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
+# #3161 R8：既存订单豁免（换证后续期照常）+ 门禁调用点不扩张
+# R8 --- PASS: TestIdentity3161R8ExistingOrderExempt (1.17s)
+# R8 PASS
+# R8 ok  	tuneloop-backend/handlers	2.280s
+# go test ./handlers -run '^TestIdentity3161R8ExistingOrderExempt$' exit=0
+EXISTING_ORDER_ROW_UNCHANGED=1
+EXISTING_ORDER_RENEWAL_CODE=20000
+EXISTING_ORDER_PAY_GATE_EXIT=0
+# OK IDENTITY_GATE_CALL_SITES=2
+# OK SECOND_DOC_GATE_CALL_SITES=1
+IDENTITY_GATE_CALL_SITES=2
+SECOND_DOC_GATE_CALL_SITES=1
+RESULT: PASS

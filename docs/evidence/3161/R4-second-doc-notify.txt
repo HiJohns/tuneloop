@@ -1,0 +1,13 @@
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
+# #3161 R4：第二证件替换/删除重置认证态并发消息；首次上传不发
+# R4 --- PASS: TestIdentity3161R4SecondDocNotify (1.08s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	2.620s
+# go test ./handlers -run '^TestIdentity3161R4SecondDocNotify$' exit=0
+SECOND_DOC_REPLACE_VERIFIED=0
+SECOND_DOC_REPLACE_NOTIFY=1
+SECOND_DOC_DELETE_VERIFIED=0
+SECOND_DOC_DELETE_NOTIFY=1
+SECOND_DOC_FIRST_NO_NOTIFY=1
+RESULT: PASS

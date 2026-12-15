@@ -22,6 +22,16 @@ export async function fetchWaiverEligibility(baseUrl) {
   }
 }
 
+// #3161: second certificate verified state (three-valued): true / false / null
+// (unknown, e.g. eligibility request failed). load_failed stays unknown rather
+// than "not qualified" so a transient failure never blocks a checkout.
+export function secondDocVerifiedOf(waiver) {
+  if (!waiver || typeof waiver !== 'object') return null
+  if (Array.isArray(waiver.reasons) && waiver.reasons.includes('load_failed')) return null
+  if (typeof waiver.id_photo_other_verified === 'boolean') return waiver.id_photo_other_verified
+  return null
+}
+
 export function goCompleteVerify(navigate) {
   if (env.isMiniProgram) {
     Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })

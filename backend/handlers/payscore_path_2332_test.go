@@ -21,7 +21,8 @@ func TestPayscorePath(t *testing.T) {
 	tenantID, orgID, _ := testfixtures.NewTenantIDs("2332a1b2c3d4")
 	sub := uuid.New().String()
 	// 该用户未实名/无内部信用：internal 路径必然不通过，用于区分两条路径。
-	userID := seed1867User(t, db, tenantID, orgID, sub, true, nil, false, 0)
+	// #3161: reduced tier requires an approved second certificate.
+	userID := seed1867User(t, db, tenantID, orgID, sub, true, nil, true, 0)
 	guarantors := seedEligibleGuarantors(t, db, userID)
 	router := newCustomerOrderRouter(handler, sub)
 
