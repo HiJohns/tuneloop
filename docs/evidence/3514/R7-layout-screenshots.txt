@@ -1,0 +1,20 @@
+# build=1.0.31da23411b8c # commit=31da23411b8ca7eb49899c3d353183e0da4ee262 # dirty=false
+R7_SCREENSHOT_320_OK=1
+R7_SCREENSHOT_375_OK=1
+R7_CENTER_320_OK=1
+R7_CENTER_375_OK=1
+R7_BG_TEXT_320_OK=1
+R7_BG_TEXT_375_OK=1
+R7_NAIVE_BARE_LAYOUT_RED=1
+R7_LAYOUT_EXIT=0
+-- chromium layout (rc=0) --
+VIEWPORT=320 screenshot=/tmp/opencode/tuneloop/wt-3514/docs/evidence/3514/terminal-320.png png=320x667
+VIEWPORT=375 screenshot=/tmp/opencode/tuneloop/wt-3514/docs/evidence/3514/terminal-375.png png=375x667
+R7_HARNESS_OK=1
+__CONTRACT_RECONCILE__
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

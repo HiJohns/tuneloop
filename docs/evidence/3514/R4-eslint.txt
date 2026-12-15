@@ -1,0 +1,32 @@
+# build=1.0.31da23411b8c # commit=31da23411b8ca7eb49899c3d353183e0da4ee262 # dirty=false
+R4_ESLINT_EXIT=0
+R4_ESLINT_NO_UNDEF=0
+R4_ESLINT_FILES=8
+-- eslint (rc=0) --
+   95:80   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+   96:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+   97:30   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  105:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  116:47   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  122:47   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  123:113  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  127:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  132:47   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  138:74   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  168:40   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+/tmp/opencode/tuneloop/wt-3514/frontend-mobile/src/pages/StaffReceiveConfirm.jsx
+  60:6  warning  React Hook useEffect has a missing dependency: 'baseUrl'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  68:6  warning  React Hook useEffect has a missing dependency: 'baseUrl'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  76:6  warning  React Hook useEffect has a missing dependency: 'baseUrl'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 125 problems (0 errors, 125 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797334061147 hold_ms=2614
+__CONTRACT_RECONCILE__
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

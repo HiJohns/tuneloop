@@ -1,0 +1,14 @@
+# build=1.0.31da23411b8c # commit=31da23411b8ca7eb49899c3d353183e0da4ee262 # dirty=false
+R5_H5_BUILD_EXIT=0
+-- vite build (rc=0) --
+dist/index.html                     0.56 kB │ gzip:   0.36 kB
+dist/assets/index-BAQ-SeI9.css     24.91 kB │ gzip:   4.78 kB
+dist/assets/index-BIySqGie.js   1,062.33 kB │ gzip: 316.19 kB
+✓ built in 27.18s
+__CONTRACT_RECONCILE__
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
