@@ -147,9 +147,9 @@ row_r1() {
   MODE_FAIL=0
   info "R1：用户侧替换/删除 front/back、other 安全与认证前首次上传/替换删除"
   local log="$WORK/r1.log" rc
-  run_go_test "R1" '^TestUserIdPhotoReset3517$' "$log"
+  run_go_test "R1" '^Test_ZZZ3517_TestUserIdPhotoReset3517$' "$log"
   rc=$?
-  info "cd backend && go test ./handlers -run '^TestUserIdPhotoReset3517\$' -count=1 -v exit=$rc"
+  info "cd backend && go test ./handlers -run '^Test_ZZZ3517_TestUserIdPhotoReset3517\$' -count=1 -v exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
   {
     cat "$BODY"
@@ -170,9 +170,9 @@ row_r2() {
   MODE_FAIL=0
   info "R2：管理员 POST/DELETE 证件照重置认证态 + other 安全"
   local log="$WORK/r2.log" rc
-  run_go_test "R2" '^TestAdminIdPhotoReset3517$' "$log"
+  run_go_test "R2" '^Test_ZZZ3517_TestAdminIdPhotoReset3517$' "$log"
   rc=$?
-  info "cd backend && go test ./handlers -run '^TestAdminIdPhotoReset3517\$' -count=1 -v exit=$rc"
+  info "cd backend && go test ./handlers -run '^Test_ZZZ3517_TestAdminIdPhotoReset3517\$' -count=1 -v exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
   {
     cat "$BODY"
@@ -191,9 +191,9 @@ row_r3() {
   MODE_FAIL=0
   info "R3：PUT /api/users/me 与 PUT /api/admin/user-management/:id 重置 + 同值 no-op"
   local log="$WORK/r3.log" rc
-  run_go_test "R3" '^TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517$' "$log"
+  run_go_test "R3" '^Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517$' "$log"
   rc=$?
-  info "cd backend && go test ./handlers -run '^TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517\$' -count=1 -v exit=$rc"
+  info "cd backend && go test ./handlers -run '^Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517\$' -count=1 -v exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
   {
     cat "$BODY"
@@ -214,9 +214,9 @@ row_r4() {
   MODE_FAIL=0
   info "R4：证件不齐 none、作废 reason 忽略、真实驳回保留、批量同源、/users/me 即时反映"
   local log="$WORK/r4.log" rc
-  run_go_test "R4" '^TestDeriveIdVerifyStatusIdPhotoReset3517$' "$log"
+  run_go_test "R4" '^Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517$' "$log"
   rc=$?
-  info "cd backend && go test ./handlers -run '^TestDeriveIdVerifyStatusIdPhotoReset3517\$' -count=1 -v exit=$rc"
+  info "cd backend && go test ./handlers -run '^Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517\$' -count=1 -v exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
   {
     cat "$BODY"

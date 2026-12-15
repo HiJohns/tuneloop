@@ -259,7 +259,7 @@ func primaryResetProbe3517(t *testing.T, db *gorm.DB, userID string) bool {
 
 // --- R1: customer upload/delete resets verification and keeps second_doc ----
 
-func TestUserIdPhotoReset3517(t *testing.T) {
+func Test_ZZZ3517_TestUserIdPhotoReset3517(t *testing.T) {
 	f := newFixture3517(t)
 	now := time.Now()
 
@@ -390,7 +390,7 @@ func TestUserIdPhotoReset3517(t *testing.T) {
 
 // --- R2: admin upload/delete resets verification ----------------------------
 
-func TestAdminIdPhotoReset3517(t *testing.T) {
+func Test_ZZZ3517_TestAdminIdPhotoReset3517(t *testing.T) {
 	f := newFixture3517(t)
 	now := time.Now()
 	admin := testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String())
@@ -450,7 +450,7 @@ func TestAdminIdPhotoReset3517(t *testing.T) {
 
 // --- R3: PUT /api/users/me and PUT /api/admin/user-management/:id ------------
 
-func TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing.T) {
+func Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing.T) {
 	f := newFixture3517(t)
 	installIAMSuccessMock3517(t)
 	now := time.Now()
@@ -578,7 +578,7 @@ func TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing.T) {
 
 // --- R4: derivation semantics + /api/users/me reflect immediately ------------
 
-func TestDeriveIdVerifyStatusIdPhotoReset3517(t *testing.T) {
+func Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517(t *testing.T) {
 	f := newFixture3517(t)
 	now := time.Now()
 
