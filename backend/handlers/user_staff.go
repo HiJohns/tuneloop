@@ -2301,7 +2301,8 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	// 写入时归一化为纯 key。
 	idPhotoFrontChanged := false
 	idPhotoBackChanged := false
-	primaryPhotoHadValue := false
+	frontHadValue := false
+	backHadValue := false
 	if req.IdPhotoFront != nil {
 		cur := ""
 		if currentUser.IdPhotoFront != nil {
@@ -2311,7 +2312,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			localUpdates["id_photo_front"] = normalizeMediaKey(*req.IdPhotoFront)
 			idPhotoFrontChanged = true
 			if normalizeMediaKey(cur) != "" {
-				primaryPhotoHadValue = true
+				frontHadValue = true
 			}
 		}
 	}
@@ -2324,13 +2325,16 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			localUpdates["id_photo_back"] = normalizeMediaKey(*req.IdPhotoBack)
 			idPhotoBackChanged = true
 			if normalizeMediaKey(cur) != "" {
-				primaryPhotoHadValue = true
+				backHadValue = true
 			}
 		}
 	}
-	if idPhotoFrontChanged || idPhotoBackChanged {
-		// #3161: changing a primary ID photo invalidates the previous
-		// real-name verification.
+	// #3161: replacing/removing a side that already had a photo invalidates the
+	// previous real-name verification. First-time setup (no old value on that
+	// side) is not a change.
+	frontInvalidated := idPhotoFrontChanged && frontHadValue
+	backInvalidated := idPhotoBackChanged && backHadValue
+	if frontInvalidated || backInvalidated {
 		localUpdates["face_verified"] = false
 		localUpdates["face_verified_at"] = nil
 		localUpdates["face_verify_method"] = nil
@@ -2370,17 +2374,17 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 				if err := tx.Select("id").Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
 					return err
 				}
-				if idPhotoFrontChanged || idPhotoBackChanged {
+				if frontInvalidated || backInvalidated {
 					auditTenant := currentUser.TenantID
 					if auditTenant == "" {
 						auditTenant = middleware.GetTenantID(ctx)
 					}
-					if idPhotoFrontChanged {
+					if frontInvalidated {
 						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", "changed", currentUser.FaceVerified); err != nil {
 							return err
 						}
 					}
-					if idPhotoBackChanged {
+					if backInvalidated {
 						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", "changed", currentUser.FaceVerified); err != nil {
 							return err
 						}
@@ -2400,7 +2404,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "资料保存失败，请重试"})
 				return
 			}
-			if primaryInvalidated && primaryPhotoHadValue && currentUser.ID != "" {
+			if primaryInvalidated && currentUser.ID != "" {
 				auditTenant := currentUser.TenantID
 				if auditTenant == "" {
 					auditTenant = middleware.GetTenantID(ctx)

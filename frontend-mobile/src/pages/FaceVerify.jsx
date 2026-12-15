@@ -60,7 +60,6 @@ export default function FaceVerify() {
   const [rejectReason, setRejectReason] = useState('')
   // #3161: primary document invalidation fact from GET /users/me.
   const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('')
-  const [identityInvalidationReason, setIdentityInvalidationReason] = useState('')
   // #3160: 证件照状态三态——'unknown'（取数失败/未返回）不得折叠为 'no'，
   // 否则取数失败会伪装成「没上传证件照」，把用户引去做与真实状态无关的操作。
   const [idPhotoState, setIdPhotoState] = useState('unknown')
@@ -196,7 +195,6 @@ export default function FaceVerify() {
         setStatus(r.data.id_verify_status || '')
         setRejectReason(r.data.id_verify_reject_reason || '')
         setIdentityInvalidatedAt(r.data.identity_invalidated_at || '')
-        setIdentityInvalidationReason(r.data.identity_invalidation_reason || '')
         // #3160: 三态——取到数据才判定「有/无」，不得让失败态落进 'no'。
         setIdPhotoState((r.data.id_photo_front || r.data.id_photo_back || r.data.id_photo_other) ? 'yes' : 'no')
         // #2109: 预填自动核身姓名/证号（已有则带出，可修改）
@@ -207,7 +205,6 @@ export default function FaceVerify() {
         setIdPhotoState('unknown')
         setRejectReason('')
         setIdentityInvalidatedAt('')
-        setIdentityInvalidationReason('')
         setLatestBatch(null)
         setBatchQueryFailed(false)
       }
@@ -823,11 +820,6 @@ export default function FaceVerify() {
         <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '600', display: 'block' }}>
           {t('证件信息已变更，请重新完成实名核身（审核通过后可继续下单）')}
         </Text>
-        {identityInvalidationReason ? (
-          <Text style={{ fontSize: 11, color: '#b45309', marginTop: 4, display: 'block' }}>
-            {identityInvalidationReason}
-          </Text>
-        ) : null}
       </View>
     )
   }

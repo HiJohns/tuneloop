@@ -219,6 +219,37 @@ func TestIdentity3161R1UploadReplace(t *testing.T) {
 	var uC models.User
 	require.NoError(t, db.Where("id = ?", userC).First(&uC).Error)
 	emit3161(t, "PUT_PHOTO_CHANGE_VERIFIED", boolInt3161(uC.FaceVerified))
+
+	// First-time PUT setup (that side had no old value) must not invalidate,
+	// audit, or notify.
+	subE := uuid.New().String()
+	userE := seed3161User(t, db, tenantID, orgID, subE, true, false, 700)
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userE).Update("id_photo_front", nil).Error)
+	routerE := identityRouter3161(testutil.MakeCustomer(tenantID, subE), false)
+	putFirstBody, err := json.Marshal(map[string]interface{}{"id_photo_front": "/uploads/media/first-front-e.jpg"})
+	require.NoError(t, err)
+	reqE := httptest.NewRequest(http.MethodPut, "/api/users/me", bytes.NewReader(putFirstBody))
+	reqE.Header.Set("Content-Type", "application/json")
+	wE := httptest.NewRecorder()
+	routerE.ServeHTTP(wE, reqE)
+	require.Equal(t, http.StatusOK, wE.Code, wE.Body.String())
+	var uE models.User
+	require.NoError(t, db.Where("id = ?", userE).First(&uE).Error)
+	require.True(t, uE.FaceVerified, "first-time PUT must keep face_verified")
+	require.NotNil(t, uE.FaceVerifyMethod, "first-time PUT must keep face_verify_method")
+	require.NotNil(t, uE.FaceVerifiedAt, "first-time PUT must keep face_verified_at")
+	require.Equal(t, int64(0), countAudit3161(t, db, userE, AuditActionIdentityInvalidated))
+	require.Equal(t, int64(0), countNotify3161(t, db, userE))
+	meReqE := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
+	meWE := httptest.NewRecorder()
+	routerE.ServeHTTP(meWE, meReqE)
+	require.Equal(t, http.StatusOK, meWE.Code, meWE.Body.String())
+	var meE struct {
+		Data map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(meWE.Body.Bytes(), &meE))
+	require.Nil(t, meE.Data["identity_invalidated_at"], "first-time PUT must leave invalidation timestamp null")
+	require.Nil(t, meE.Data["identity_invalidation_reason"], "first-time PUT must leave invalidation reason null")
 }
 
 // --- R2: order blocked after change + /users/me exposes invalidation --------

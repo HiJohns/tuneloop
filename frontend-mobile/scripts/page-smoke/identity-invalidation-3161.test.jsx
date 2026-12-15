@@ -244,6 +244,7 @@ describe('#3161 R10 identity invalidation hints', () => {
     await waitFor(() => expect(document.body.textContent).toContain('证件信息已变更，请重新完成实名核身'))
     observed.faceVerifyBanner = document.body.textContent.includes('证件信息已变更，请重新完成实名核身')
     expect(observed.faceVerifyBanner).toBe(true)
+    expect(document.body.textContent).not.toContain('id_photo_back_changed')
   })
 
   it('FaceVerify hides invalidation banner for verified user', async () => {
