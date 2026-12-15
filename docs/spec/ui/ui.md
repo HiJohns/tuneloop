@@ -4390,11 +4390,51 @@ components/
 
 **回归约束**: 任何后续改动若让确认框金额重新来自前端计算（而非 `POST /api/rental/calculate`），即视为回归；`scripts/verify-3204.sh r6` 锁定该接线（调用点恰 1 处、旧公式 0 命中）。
 
+### 3.33 PC 订单详情（订单管理 → 详情，#3515）
+
+**入口/路由**：`/orders` 订单列表点击订单行或订单号 → `/orders/:id`（`frontend-pc/src/pages/OrderDetail.jsx`）；`App.jsx` 注册受 `order:read` 权限保护的只读路由；列表筛选态（`status`/`sn`/`start_date`/`end_date`/`page`）写入 URL query，返回时保留。
+
+**只读边界**：本页无任何写操作按钮、无 POST/PUT/DELETE 调用；当前状态由「状态标签 + 下一步提示」表达，动作迁移另立单。调试订单 Modal 仍留在 `/orders` 列表。
+
+**展示区块**
+
+1. 头部：返回、订单号（`order_no || id`）、15 状态标签、下一步提示、下单时间、支付时间；
+2. 逾期提示：仅 `in_lease`/`expired` 且 `end_date` 严格早于北京时间当日时显示，天数/金额取 `fee_detail.payable_block.overdue_fee.days/amount`（禁止前端按日租金换算）；
+3. 乐器：公共乐器接口封面/类别/级别/商户/网点，失败回退订单字段（SN/名称/类别/级别/商户）；
+4. 客户：姓名、手机、邮箱、收货地址（JSON 解析为可读地址）、核身状态、受控商户中转网点；
+5. 租期：`lease_term`、起始/结束日期、到货/归还时间、`actual_rent_days`（服务端派生值）；
+6. 金额明细：直接渲染 `fee_detail` 三段（`paid_block` / `payable_block` / `net_block`）与 `settlement`（退款方式/状态/需补缴）；`completed`/`returned` 且存在记录时逐条展示 `payment_records`/`refund_records`；金额仅用 `formatCents` 格式化，**前端不做任何金额算术**；
+7. 履约：定损（只读）、担保人/推荐信（`deposit_waived`）、担保协议只读卡片（`GET /api/orders/:id/agreement`，`required=false` 不渲染；状态 5 态文案 + 后端 `message` + `rejected` 驳回原因，无上传/审核入口）、信用免押（`deposit_credit_path`/`credit_state`）、发票（`invoice_applied`/`invoice_applied_at`）；
+8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail` 原样渲染（字符串直出；对象渲染 `items[]` 的 `label` + `before_cents` → `after_cents`、`reason_text`、`total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃）。
+
+**15 状态矩阵（标签 / 下一步提示 / 条件区块）**
+
+| 状态 | 标签 | 下一步提示 | 条件区块 |
+|---|---|---|---|
+| `reserved` | 未支付 | 等待用户支付 | 全部通用区块；无收支明细 |
+| `paid` | 待发货 | 待发货 | 全部通用区块 |
+| `pending_shipment` | 待发货 | 待发货 | 全部通用区块 |
+| `in_transit` | 运输中 | 运输中 | 全部通用区块 |
+| `shipped` | 已发货 | 已发货，等待签收 | 全部通用区块 |
+| `in_lease` | 租赁中 | 租赁中 | 逾期判定可触发 |
+| `returning` | 归还中 | 归还中，待收货验收 | 结算状态块 |
+| `returned` | 已归还 | 已归还，待结算 | 结算状态块、收支明细（存在记录时） |
+| `completed` | 已完成 | 已完成 | 结算状态块、收支明细（存在记录时） |
+| `cancelled` | 已取消 | 已取消 | 全部通用区块 |
+| `deposit_refunding` | 押金退款中 | 押金退款中 | 结算状态块 |
+| `damage_appealing` | 定损申诉 | 定损申诉中 | 定损信息块（只读） |
+| `pending_damage_response` | 待回应定损 | 待回应定损 | 定损信息块（只读） |
+| `expired` | 超期 | 已超期 | 逾期判定可触发 |
+| `transferred` | 已过户 | 已过户 | 全部通用区块 |
+
+**错误态**：404 显示「订单不存在或无权查看」；401 由既有 `api` 拦截器跳登录；加载中 Skeleton；`/agreement` 失败降级为无协议卡片，不阻塞主内容。
+
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
 ### 8.1 结算页三档
 
 - 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
+- 担保人新增表单口径（#3520）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；担保合同照片经 `POST /api/upload` 通用上传接口保存（不写入/不重置用户本人第二证件与审核状态，删除仅清本地状态不调用 `DELETE /api/user/id-photo`）；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
 - 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
 - 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。

@@ -709,7 +709,7 @@ func loadAgreementOrder(c *gin.Context, db *gorm.DB, orderID string) (*models.Or
 
 	query := db.Where("id = ?", orderID)
 	if tenantID != "" {
-		query = query.Where("tenant_id = ?", tenantID)
+		query = applyOrderVisibilityScope(query, ctx)
 	} else {
 		localUser, userErr := localUserForIAMSub(ctx, userID)
 		if userErr != nil {

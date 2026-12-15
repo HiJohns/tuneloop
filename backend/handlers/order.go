@@ -433,19 +433,24 @@ func GetOrder(c *gin.Context) {
 	}
 	var order models.Order
 	query := db.Where("id = ?", orderID)
-	if tenantID != "" {
-		query = query.Where("tenant_id = ?", tenantID)
-	}
-	if middleware.GetRole(c.Request.Context()) == "USER" && userID != "" {
-		// Resolve local user ID from IAM sub (order stores local UUID, not IAM sub)
-		var localUser models.User
-		// #2621 D1：身份查询用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
-		if err := database.GetDB().WithContext(database.IdentityCtx(c.Request.Context())).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
-			query = query.Where("user_id = ?", localUser.ID)
-		} else {
-			// Fallback to direct IAM sub comparison (shadow user where ID == iam_sub)
-			query = query.Where("user_id = ?", userID)
+	if role == "USER" {
+		// Customer path keeps orders.user_id ownership filtering (not the staff helper).
+		if tenantID != "" {
+			query = query.Where("tenant_id = ?", tenantID)
 		}
+		if userID != "" {
+			// Resolve local user ID from IAM sub (order stores local UUID, not IAM sub)
+			var localUser models.User
+			// #2621 D1：身份查询用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
+			if err := database.GetDB().WithContext(database.IdentityCtx(c.Request.Context())).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
+				query = query.Where("user_id = ?", localUser.ID)
+			} else {
+				// Fallback to direct IAM sub comparison (shadow user where ID == iam_sub)
+				query = query.Where("user_id = ?", userID)
+			}
+		}
+	} else {
+		query = applyOrderVisibilityScope(query, c.Request.Context())
 	}
 	if err := query.First(&order).Error; err != nil {
 		if err.Error() == "record not found" {
@@ -687,6 +692,11 @@ func GetOrder(c *gin.Context) {
 		"deposit_full":          order.DepositFull,
 		"deposit_reduced":       order.DepositReduced,
 		"deposit_waived":        order.DepositWaived,
+		// #3515 D-9: additive read-only fields for PC detail fulfilment blocks.
+		"deposit_credit_path":   order.DepositCreditPath,
+		"credit_state":          order.CreditState,
+		"invoice_applied":       order.InvoiceApplied,
+		"invoice_applied_at":    order.InvoiceAppliedAt,
 		"recommendation_letter": order.RecommendationLetter, // #1867: letter URL for staff review
 		"guarantors":            guarantors,
 		"shipping_fee":          order.ShippingFee,
@@ -1545,47 +1555,45 @@ func GetOrderLogs(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 
-	var order models.Order
-	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
-		return
-	}
-
-	// Data isolation: verify access rights
 	tenantID := middleware.GetTenantID(ctx)
 	userID := middleware.GetUserID(ctx)
 	role := middleware.GetRole(ctx)
-
-	if tenantID != "" && order.TenantID != tenantID {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
-		return
-	}
 	// 匿名（无 tenant 且无 userID）不得读取订单日志（#1694 泄漏修复）。
 	if tenantID == "" && userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"code": 40100, "message": "请先登录"})
 		return
 	}
-	if role == "USER" && userID != "" {
-		var localUser models.User
-		// #2621 D1：身份/归属判定用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
-		if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
-			if order.UserID != localUser.ID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
-				return
-			}
-		} else {
-			if order.UserID != userID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
-				return
+
+	// Data isolation (#3515 D-1): same single visibility predicate as GetOrder.
+	query := db.Where("id = ?", orderID)
+	if role == "USER" {
+		if tenantID != "" {
+			query = query.Where("tenant_id = ?", tenantID)
+		}
+		if userID != "" {
+			var localUser models.User
+			// #2621 D1：身份/归属判定用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
+			if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
+				query = query.Where("user_id = ?", localUser.ID)
+			} else {
+				query = query.Where("user_id = ?", userID)
 			}
 		}
+	} else {
+		query = applyOrderVisibilityScope(query, ctx)
+	}
+	var order models.Order
+	if err := query.First(&order).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+		return
 	}
 
 	type logEntry struct {
-		Event     string    `json:"event"`
-		Time      time.Time `json:"time"`
-		Operator  string    `json:"operator"`
-		CreatedAt time.Time `json:"created_at"`
+		Event      string    `json:"event"`
+		EventLabel string    `json:"event_label"`
+		Time       time.Time `json:"time"`
+		Operator   string    `json:"operator"`
+		CreatedAt  time.Time `json:"created_at"`
 	}
 	logs := []logEntry{}
 
@@ -1646,10 +1654,11 @@ func GetOrderLogs(c *gin.Context) {
 
 	// 1. Order created
 	logs = append(logs, logEntry{
-		Event:     "created",
-		Time:      order.CreatedAt,
-		Operator:  customerName,
-		CreatedAt: order.CreatedAt,
+		Event:      "created",
+		EventLabel: orderEventLabel("created"),
+		Time:       order.CreatedAt,
+		Operator:   customerName,
+		CreatedAt:  order.CreatedAt,
 	})
 
 	// Explicit order logs (renewal, overdue, etc.) — loaded before the history
@@ -1697,10 +1706,11 @@ func GetOrderLogs(c *gin.Context) {
 		}
 		eventLabel := h.StatusTo
 		logs = append(logs, logEntry{
-			Event:     eventLabel,
-			Time:      h.ChangedAt,
-			Operator:  op,
-			CreatedAt: h.CreatedAt,
+			Event:      eventLabel,
+			EventLabel: orderEventLabel(eventLabel),
+			Time:       h.ChangedAt,
+			Operator:   op,
+			CreatedAt:  h.CreatedAt,
 		})
 	}
 
@@ -1708,10 +1718,11 @@ func GetOrderLogs(c *gin.Context) {
 	var settlement models.Settlement
 	if err := db.Where("order_id = ?", orderID).Order("created_at DESC").First(&settlement).Error; err == nil {
 		logs = append(logs, logEntry{
-			Event:     "settlement_confirmed",
-			Time:      settlement.CreatedAt,
-			Operator:  "system",
-			CreatedAt: settlement.CreatedAt,
+			Event:      "settlement_confirmed",
+			EventLabel: orderEventLabel("settlement_confirmed"),
+			Time:       settlement.CreatedAt,
+			Operator:   "system",
+			CreatedAt:  settlement.CreatedAt,
 		})
 	}
 
@@ -1727,10 +1738,11 @@ func GetOrderLogs(c *gin.Context) {
 			op = customerName
 		}
 		logs = append(logs, logEntry{
-			Event:     ol.Event,
-			Time:      ol.CreatedAt,
-			Operator:  op,
-			CreatedAt: ol.CreatedAt,
+			Event:      ol.Event,
+			EventLabel: orderEventLabel(ol.Event),
+			Time:       ol.CreatedAt,
+			Operator:   op,
+			CreatedAt:  ol.CreatedAt,
 		})
 	}
 

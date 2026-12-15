@@ -3746,6 +3746,12 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **接口**: `GET /api/orders/:id`
 
+**可见性口径（#3515）**：员工分支统一使用单一谓词 `applyOrderVisibilityScope`：`site_admin`/`site_member` 仅可见 `tenant_id = JWT tid AND org_id = JWT oid`（oid 为空 fail-closed，跨网点访问详情返回 404）；`merchant_admin`/`platform_staff`/`system_admin` 按 `tenant_id` 可见本租户订单；顾客（`USER`）仅可见 `orders.user_id` 归属本人的订单，他人订单 404；匿名 401。`GET /api/orders/:id/logs` 与 `GET /api/orders/:id/agreement` 使用同一可见性谓词（跨 scope 一律 404）。
+
+**Additive 响应字段（#3515 D-9）**：`data` 追加只读字段 `deposit_credit_path`（`internal`/`payscore`，空=历史订单）、`credit_state`（支付分信用状态快照，空=未走支付分）、`invoice_applied`（bool）、`invoice_applied_at`（时间）。仅向后兼容扩展，不新增端点、不改变既有字段语义。
+
+**日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
+
 **响应**:
 ```json
 {
@@ -3869,6 +3875,16 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   }
 }
 ```
+
+---
+
+### 6.5.1 订单日志时间线（#3515 补充）
+
+**接口**: `GET /api/orders/:id/logs?page=<N>&pageSize=<M>`
+
+**可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（`site_admin`/`site_member` 仅本 org；跨网点 404；顾客仅本人；匿名 401）。
+
+**响应**：`data = { logs: [{ event, event_label, time, operator, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。结构化日志明细（若条目携带 `detail`）由 PC 时间线原样展示，不得丢弃。
 
 ---
 

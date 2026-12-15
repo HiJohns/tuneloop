@@ -22,7 +22,7 @@ import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { computeBarClearance, CHECKOUT_BAR_MIN_CLEARANCE } from '../utils/scrollLayout'
-import { fetchWaiverEligibility, secondDocVerifiedOf } from '../utils/depositWaiver'
+import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -334,7 +334,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
       return
     }
     if (!gPhotoOther) {
-      dialog.alert(t("请上传其他证件照（学生证/工作证）"))
+      dialog.alert(t("请上传担保合同"))
       return
     }
     setSavingGuarantor(true)
@@ -562,6 +562,9 @@ function SingleCheckout({ id, navigate, resumePending }) {
         {depositWaived && canReduceDeposit && (
           <View className="bg-white rounded-2xl shadow-sm p-4 mb-3">
             <Text className="font-black text-black mb-1">{t("担保人信息")}</Text>
+            <View data-testid="guarantee-template-download" className="mb-2" onClick={() => downloadGuaranteeContractTemplate(env.apiBaseUrl)}>
+              <Text className="text-xs text-brand-primary underline">{t("下载担保合同模板")}</Text>
+            </View>
             <Text className="text-zinc-400 mb-3">{t("已选")} {selectedGuarantorIds.length}/2</Text>
             {guarantors.length > 0 && (
               <View className="mb-3">
@@ -615,8 +618,8 @@ function SingleCheckout({ id, navigate, resumePending }) {
                     <IdPhotoUploader side="back" onChange={setGPhotoBack} />
                   </View>
                   <View className="flex-1 flex flex-col items-center text-center">
-                    <Text className="text-gray-500 mb-1">{t("其他证件*")}</Text>
-                    <IdPhotoUploader side="other" onChange={setGPhotoOther} />
+                    <Text className="text-gray-500 mb-1">{t("担保合同*")}</Text>
+                    <IdPhotoUploader side="other" uploadPath="/upload" label={t("担保合同")} onChange={setGPhotoOther} />
                   </View>
                 </View>
                 <View className="flex gap-2 mt-3">
