@@ -1,9 +1,9 @@
-# build=1.0.8b27cd486f93 # commit=8b27cd486f93483b3a765f6e3a89198d3f2d4df7 # dirty=false
-# FIX_REF=8b27cd486f93483b3a765f6e3a89198d3f2d4df7
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
 # #3161 R3：删除第一证件即失效（front/back）+ 无旧值负例
-# R3 --- PASS: TestIdentity3161R3DeleteInvalidate (0.09s)
+# R3 --- PASS: TestIdentity3161R3DeleteInvalidate (0.73s)
 # R3 PASS
-# R3 ok  	tuneloop-backend/handlers	0.386s
+# R3 ok  	tuneloop-backend/handlers	1.338s
 # go test ./handlers -run '^TestIdentity3161R3DeleteInvalidate$' exit=0
 DELETE_FRONT_VERIFIED=0
 DELETE_FRONT_AUDIT=1

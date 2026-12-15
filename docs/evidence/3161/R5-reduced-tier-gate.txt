@@ -1,9 +1,9 @@
-# build=1.0.8b27cd486f93 # commit=8b27cd486f93483b3a765f6e3a89198d3f2d4df7 # dirty=false
-# FIX_REF=8b27cd486f93483b3a765f6e3a89198d3f2d4df7
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
 # #3161 R5：reduced 档第二证件门禁（单件/批量/客户端 internal 不可绕过/顺序）
-# R5 --- PASS: TestIdentity3161R5ReducedGate (0.12s)
+# R5 --- PASS: TestIdentity3161R5ReducedGate (1.11s)
 # R5 PASS
-# R5 ok  	tuneloop-backend/handlers	0.405s
+# R5 ok  	tuneloop-backend/handlers	2.011s
 # go test ./handlers -run '^TestIdentity3161R5ReducedGate$' exit=0
 REDUCED_NO_DOC_CODE=40313
 REDUCED_NO_DOC_REASON=1

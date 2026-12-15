@@ -1,9 +1,9 @@
-# build=1.0.8b27cd486f93 # commit=8b27cd486f93483b3a765f6e3a89198d3f2d4df7 # dirty=false
-# FIX_REF=8b27cd486f93483b3a765f6e3a89198d3f2d4df7
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
 # #3161 R1：第一证件替换/自助改键即失效 + 审计 + 消息 + 首次上传无副作用
-# R1 --- PASS: TestIdentity3161R1UploadReplace (0.09s)
+# R1 --- PASS: TestIdentity3161R1UploadReplace (1.55s)
 # R1 PASS
-# R1 ok  	tuneloop-backend/handlers	0.406s
+# R1 ok  	tuneloop-backend/handlers	2.914s
 # go test ./handlers -run '^TestIdentity3161R1UploadReplace$' exit=0
 UPLOAD_REPLACE_VERIFIED=0
 UPLOAD_REPLACE_METHOD_NULL=1
