@@ -1996,6 +1996,7 @@ POST /api/confirmation-sessions/:id/reject
 | level_id | string | 级别 ID (可选) |
 | tenant | string | 租户 ID (可选, 不传则返回所有租户) |
 | sort | string | 服务端排序（可选）：`price_asc` / `price_desc`。大小写不敏感、两端去空格；缺省或未知值 → 保持 `created_at DESC`（#3047） |
+| fields | string | 响应字段投影（可选）：仅 `summary` 生效。大小写不敏感、两端去空格；缺省或未知值 → full（保持既有 21 键响应）。`fields=summary` 只返回卡片所需 10 键（`id`、`sn`、`category_name`、`level_name`、`cover_image`、`thumbnail`、`images`、`daily_rate_cents`、`pricing`、`stock_status`），`images` 截断为最多 1 项（空值/非数组/坏 JSON 降级为 `[]`）；排序、过滤、`total`、分页与 full 逐件一致（#2995） |
 
 **响应**:
 ```json
@@ -2064,6 +2065,15 @@ POST /api/confirmation-sessions/:id/reject
 **可见性**：`sort` 模式下服务端**排除** `stock_status IN ('archived','lost')`（与前端 `normalizeHomeInstrumentPages` 的丢弃语义一致，保证 `total` 与实际页长自洽）。本端点**不新增** `exclude_status` 参数。
 
 **缺省不回归**：`sort` 缺省或未知值 → `ORDER BY created_at DESC`，且**不过滤** `archived`/`lost`（与 #2451 契约一致）；`page` / `pageSize`（最大 100）/ `total` 语义不变，`sort` 只影响 `ORDER BY` 与归档/丢失过滤。
+
+
+#### 5.1.1.2 响应字段投影 `fields=summary` 与透明压缩（#2995）
+
+**接口**：`GET /api/public/instruments`（新增可选查询参数 `fields`；**不新增端点、不改方法**，排序/过滤/`total`/分页与 full 完全复用现有路径）。
+
+`fields=summary` 返回首页卡片所需的 **10 个响应键**：`id`、`sn`、`category_name`、`level_name`、`cover_image`、`thumbnail`、`images`、`daily_rate_cents`、`pricing`、`stock_status`；省略 `description`、`site_*`、`tenant_*`、`category_id`、`level_id`、`base_daily_rate`、`total_price` 等非卡片字段。`pricing`/`daily_rate_cents`/`stock_status` 与 full 逐件相同；`images` 保持 JSON 数组字符串 wire 类型且最多 1 项（空值/非数组/坏 JSON 降级为 `[]`，不得 500）。缺省或未知 `fields` 值（如 `full` / `unknown`）按 full 21 键响应处理。
+
+**透明压缩**：publicGroup 对 `Accept-Encoding: gzip` 做响应压缩——客户端接受 gzip 时返回 `Content-Encoding: gzip` 与 `Vary: Accept-Encoding`，解压后 JSON 与明文逐字相等；缺失 `Accept-Encoding` 或 `gzip;q=0` 时返回原明文且不设置 `Content-Encoding`；保留 `Cache-Control: no-store` 等 no-cache 头。
 
 
 ### 5.1.2 乐器详情

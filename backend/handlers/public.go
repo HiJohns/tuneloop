@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -173,6 +174,41 @@ func publicInstrumentDisplayPriceYuanSQLWith(discounts map[string]int) (string, 
 		publicInstrumentEffectiveBaseYuanSQL + ` * (100 - ` + discountCase + `) / 100, 2) END)`, vars
 }
 
+// PublicInstrumentFieldsSummary 是 fields 参数唯一受支持的投影值（#2995）。
+const PublicInstrumentFieldsSummary = "summary"
+
+// normalizePublicInstrumentFields 规范化 fields 参数：大小写不敏感、两端去空格；
+// 仅 summary 生效，缺省或未知值返回空串（走既有 full 响应，不报错）。
+func normalizePublicInstrumentFields(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case PublicInstrumentFieldsSummary:
+		return PublicInstrumentFieldsSummary
+	default:
+		return ""
+	}
+}
+
+// truncatePublicInstrumentImages 把 instruments.images（JSON 数组字符串）截断为
+// 最多 1 项（卡片只消费首图）。空值、非法 JSON、非数组一律降级为 "[]"，不 500。
+func truncatePublicInstrumentImages(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "[]"
+	}
+	var images []interface{}
+	if err := json.Unmarshal([]byte(trimmed), &images); err != nil {
+		return "[]"
+	}
+	if len(images) == 0 {
+		return "[]"
+	}
+	out, err := json.Marshal(images[:1])
+	if err != nil {
+		return "[]"
+	}
+	return string(out)
+}
+
 // normalizePublicInstrumentSort 规范化 sort 参数：大小写不敏感、两端去空格；
 // 未知值返回空串（按缺省处理，不报错——保持既有调用方兼容）。
 func normalizePublicInstrumentSort(raw string) string {
@@ -239,6 +275,8 @@ func GetPublicInstruments(c *gin.Context) {
 	levelID := c.Query("level_id")
 	tenantID := c.Query("tenant")
 	sortMode := normalizePublicInstrumentSort(c.Query("sort"))
+	fieldsMode := normalizePublicInstrumentFields(c.Query("fields"))
+	summaryMode := fieldsMode == PublicInstrumentFieldsSummary
 
 	if page < 1 {
 		page = 1
@@ -349,88 +387,116 @@ func GetPublicInstruments(c *gin.Context) {
 		thumbMap[t.InstrumentID] = url
 	}
 
-	// #2451: 逐件查询 sites/tenants/merchants 是 N+1（pageSize=100 → 300 查/页）。
-	// 改为按当前页去重 ID 批量富化：sites 1 + tenants 1 + merchants 1（与页大小无关）。
-	siteIDSet := make(map[string]struct{}, len(instruments))
-	tenantIDSet := make(map[string]struct{}, len(instruments))
-	for _, instrument := range instruments {
-		if instrument.SiteID != nil {
-			siteIDSet[instrument.SiteID.String()] = struct{}{}
-		}
-		if instrument.TenantID != "" {
-			tenantIDSet[instrument.TenantID] = struct{}{}
-		}
-	}
-	siteIDs := make([]string, 0, len(siteIDSet))
-	for id := range siteIDSet {
-		siteIDs = append(siteIDs, id)
-	}
-	tenantIDs := make([]string, 0, len(tenantIDSet))
-	for id := range tenantIDSet {
-		tenantIDs = append(tenantIDs, id)
-	}
-	siteMap := batchSitesByID(db, siteIDs)
-	tenantNameMap := batchTenantNames(db, tenantIDs)
-	transitMap := GetMerchantTransitInfos(c.Request.Context(), tenantIDs)
-
 	var responseInstruments []map[string]interface{}
-	for i, instrument := range instruments {
-		siteName := "-"
-		siteAddress := "-"
-		sitePhone := "-"
-		if instrument.SiteID != nil {
-			if site, ok := siteMap[instrument.SiteID.String()]; ok {
-				siteName = site.Name
-				if site.Address != "" {
-					siteAddress = site.Address
-				}
-				if site.Phone != "" {
-					sitePhone = site.Phone
-				}
+	if summaryMode {
+		// #2995: summary projection = exactly the 10 card fields consumed by
+		// Home.jsx / pages-weapp/Home.jsx; sites/tenants/merchants enrichment is
+		// skipped (none of those keys are returned). Thumbnail + pricing config
+		// stay because cover_image and pricing/daily_rate_cents must match full.
+		responseInstruments = make([]map[string]interface{}, 0, len(instruments))
+		for i := range instruments {
+			instrument := instruments[i]
+			coverURL := instrument.CoverImage
+			if coverURL == "" {
+				coverURL = thumbMap[instrument.ID]
+			}
+			pricingJSON, _ := instrumentPricingView(&instruments[i], joinedConfigs[i])
+			responseInstruments = append(responseInstruments, map[string]interface{}{
+				"id":               instrument.ID,
+				"sn":               instrument.SN,
+				"category_name":    instrument.CategoryName,
+				"level_name":       instrument.LevelName,
+				"cover_image":      coverURL,
+				"thumbnail":        thumbMap[instrument.ID],
+				"images":           truncatePublicInstrumentImages(instrument.Images),
+				"daily_rate_cents": resolveDailyRateCents(instrument),
+				"pricing":          pricingJSON,
+				"stock_status":     instrument.StockStatus,
+			})
+		}
+	} else {
+		// #2451: 逐件查询 sites/tenants/merchants 是 N+1（pageSize=100 → 300 查/页）。
+		// 改为按当前页去重 ID 批量富化：sites 1 + tenants 1 + merchants 1（与页大小无关）。
+		siteIDSet := make(map[string]struct{}, len(instruments))
+		tenantIDSet := make(map[string]struct{}, len(instruments))
+		for _, instrument := range instruments {
+			if instrument.SiteID != nil {
+				siteIDSet[instrument.SiteID.String()] = struct{}{}
+			}
+			if instrument.TenantID != "" {
+				tenantIDSet[instrument.TenantID] = struct{}{}
 			}
 		}
-
-		if instrTransitInfo := transitMap[instrument.TenantID]; instrTransitInfo != nil &&
-			instrTransitInfo.MerchantType == models.MerchantTypeControlled {
-			siteAddress = instrTransitInfo.Address
+		siteIDs := make([]string, 0, len(siteIDSet))
+		for id := range siteIDSet {
+			siteIDs = append(siteIDs, id)
 		}
-
-		// Get tenant name
-		tenantName := tenantNameMap[instrument.TenantID]
-
-		coverURL := instrument.CoverImage
-		if coverURL == "" {
-			coverURL = thumbMap[instrument.ID]
+		tenantIDs := make([]string, 0, len(tenantIDSet))
+		for id := range tenantIDSet {
+			tenantIDs = append(tenantIDs, id)
 		}
+		siteMap := batchSitesByID(db, siteIDs)
+		tenantNameMap := batchTenantNames(db, tenantIDs)
+		transitMap := GetMerchantTransitInfos(c.Request.Context(), tenantIDs)
 
-		// #3181: `pricing` is a read-time calculation (base_daily_rate column +
-		// current merchant config), never the stored snapshot. Same helper as the
-		// detail route, so both routes emit byte-identical pricing JSON.
-		pricingJSON, _ := instrumentPricingView(&instruments[i], joinedConfigs[i])
+		for i, instrument := range instruments {
+			siteName := "-"
+			siteAddress := "-"
+			sitePhone := "-"
+			if instrument.SiteID != nil {
+				if site, ok := siteMap[instrument.SiteID.String()]; ok {
+					siteName = site.Name
+					if site.Address != "" {
+						siteAddress = site.Address
+					}
+					if site.Phone != "" {
+						sitePhone = site.Phone
+					}
+				}
+			}
 
-		responseInstruments = append(responseInstruments, map[string]interface{}{
-			"id":               instrument.ID,
-			"sn":               instrument.SN,
-			"category_id":      instrument.CategoryID,
-			"category_name":    instrument.CategoryName,
-			"level_name":       instrument.LevelName,
-			"level_id":         instrument.LevelID,
-			"images":           instrument.Images,
-			"cover_image":      coverURL,
-			"pricing":          pricingJSON,
-			"base_daily_rate":  instrument.BaseDailyRate,
-			"daily_rate_cents": resolveDailyRateCents(instrument), // #1750: 分契约统一字段（前端 /100 显示）
-			"total_price":      instrument.TotalPrice,
-			"stock_status":     instrument.StockStatus,
-			"tenant_id":        instrument.TenantID,
-			"tenant_name":      tenantName,
-			"site_id":          instrument.SiteID,
-			"site_name":        siteName,
-			"site_address":     siteAddress,
-			"site_phone":       sitePhone,
-			"description":      instrument.Description,
-			"thumbnail":        thumbMap[instrument.ID],
-		})
+			if instrTransitInfo := transitMap[instrument.TenantID]; instrTransitInfo != nil &&
+				instrTransitInfo.MerchantType == models.MerchantTypeControlled {
+				siteAddress = instrTransitInfo.Address
+			}
+
+			// Get tenant name
+			tenantName := tenantNameMap[instrument.TenantID]
+
+			coverURL := instrument.CoverImage
+			if coverURL == "" {
+				coverURL = thumbMap[instrument.ID]
+			}
+
+			// #3181: `pricing` is a read-time calculation (base_daily_rate column +
+			// current merchant config), never the stored snapshot. Same helper as the
+			// detail route, so both routes emit byte-identical pricing JSON.
+			pricingJSON, _ := instrumentPricingView(&instruments[i], joinedConfigs[i])
+
+			responseInstruments = append(responseInstruments, map[string]interface{}{
+				"id":               instrument.ID,
+				"sn":               instrument.SN,
+				"category_id":      instrument.CategoryID,
+				"category_name":    instrument.CategoryName,
+				"level_name":       instrument.LevelName,
+				"level_id":         instrument.LevelID,
+				"images":           instrument.Images,
+				"cover_image":      coverURL,
+				"pricing":          pricingJSON,
+				"base_daily_rate":  instrument.BaseDailyRate,
+				"daily_rate_cents": resolveDailyRateCents(instrument), // #1750: 分契约统一字段（前端 /100 显示）
+				"total_price":      instrument.TotalPrice,
+				"stock_status":     instrument.StockStatus,
+				"tenant_id":        instrument.TenantID,
+				"tenant_name":      tenantName,
+				"site_id":          instrument.SiteID,
+				"site_name":        siteName,
+				"site_address":     siteAddress,
+				"site_phone":       sitePhone,
+				"description":      instrument.Description,
+				"thumbnail":        thumbMap[instrument.ID],
+			})
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

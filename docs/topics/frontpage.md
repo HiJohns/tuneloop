@@ -196,7 +196,8 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 **取数与分页**
 - 默认模式保持 §七 的 50 条/页无限滚动。
 - 价格模式同样**50 条/页无限滚动**，但排序由服务端承担：请求带 `sort=price_asc|price_desc`（#3047 交付的 `GET /api/public/instruments` 契约），前端只按 `page/total` 翻页；按 `id` 去重、过滤 `archived/lost`，请求序号防竞态。
-- 价格模式 `loadMore` 与默认模式同一分页路径（首屏 1 个请求，滚动续页同样带当前 `sort`）。
+- **卡片投影与压缩（#2995）**：首页默认模式、价格模式与 `loadMore` 统一追加 `fields=summary`（`HOME_LIST_FIELDS` 单一常量），服务端只返回 10 个卡片键且 `images` 最多 1 项；publicGroup 对 `Accept-Encoding: gzip` 透明压缩响应。其余排序/分页/缓存/回顶/回退语义不变。
+- 价格模式 `loadMore` 与默认模式同一分页路径（首屏 1 个请求，滚动续页同样带当前 `sort` 与 `fields=summary`）。
 - 首屏取数失败不提交任何结果：恢复切换前模式与原列表，并 toast「排序失败，请重试」。
 
 **排序归属（#3048）**
@@ -206,8 +207,8 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 - 排序期望序列的唯一夹具是 `backend/testdata/public_instruments_price_sort.json`（#3047 交付），前端只读不复制。
 
 **卡片载荷白名单（#2993）**
-- 全量结果入库前用 `trimHomeInstrument` 裁剪到 11 键白名单：`id/sn/name/category_name/level_name/cover_image/thumbnail/images/daily_rate_cents/pricing/stock_status`；`images` 归一为最多 1 张（卡片只用 `images[0]` 兜底）。
-- `pricing` / `daily_rate_cents` / `stock_status` **必须保留**，否则排序价会与卡片展示价脱钩（#2355 红线）。裁剪只降低 setData/内存与解析开销，不改变传输体积。
+- 服务端 `fields=summary`（#2995）先做同样的卡片投影（10 键、`images` 最多 1 张）；前端结果入库前仍用 `trimHomeInstrument` 裁剪到 11 键白名单（`id/sn/name/category_name/level_name/cover_image/thumbnail/images/daily_rate_cents/pricing/stock_status`）作防御性兜底（`images` 归一为最多 1 张，卡片只用 `images[0]`）。
+- `pricing` / `daily_rate_cents` / `stock_status` **必须保留**，否则排序价会与卡片展示价脱钩（#2355 红线）。服务端投影与 publicGroup gzip 压缩共同降低传输体积，前端裁剪降低 setData/内存与解析开销。
 
 **实例缓存与失效（#2993 / #3048）**
 - 键 = `tenant|category_id|sort`（价格模式带 `asc|desc` 后缀，默认模式为空后缀即旧形态 `tenant|category_id`）；TTL 60s、LRU 3 条，缓存放组件实例 `useRef`，命中后 **0 请求**。
