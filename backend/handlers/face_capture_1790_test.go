@@ -116,7 +116,10 @@ func TestFaceCapture_Status(t *testing.T) {
 	// 设置证件照（五态派生需要——证件照全空 → none 优先于批次判定）。
 	var localUser models.User
 	require.NoError(t, db.Where("iam_sub = ?", iamSub).First(&localUser).Error)
-	require.NoError(t, db.Model(&localUser).Update("id_photo_front", "/uploads/media/front.jpg").Error)
+	require.NoError(t, db.Model(&localUser).Updates(map[string]interface{}{
+		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
+	}).Error)
 
 	// 创建 pending 批次。
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{

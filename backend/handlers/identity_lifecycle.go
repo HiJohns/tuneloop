@@ -18,7 +18,29 @@ import (
 // (#3161). Changing the document invalidates the face verification result.
 const AuditActionIdentityInvalidated = "identity_invalidated"
 
-const identityInvalidationBatchRejectReason = "证件已变更，请重新采集"
+const (
+	identityInvalidationBatchRejectReason    = "证件已变更，请重新采集"
+	identityInfoInvalidatedBatchRejectReason = "身份信息已变更，请重新采集"
+)
+
+// faceBatchExcludeInvalidatedPredicate excludes rejected batches whose
+// reject_reason marks an automatic invalidation (not a real reviewer
+// rejection). Kept as a shared SQL fragment so single and bulk derivation
+// stay in lockstep (#3517).
+const faceBatchExcludeInvalidatedPredicate = "NOT (status = ? AND COALESCE(reject_reason, '') IN (?, ?))"
+
+func faceBatchExcludeInvalidatedArgs() []interface{} {
+	return []interface{}{
+		"rejected",
+		identityInvalidationBatchRejectReason,
+		identityInfoInvalidatedBatchRejectReason,
+	}
+}
+
+func isInvalidatedFaceBatchReason(reason string) bool {
+	r := strings.TrimSpace(reason)
+	return r == identityInvalidationBatchRejectReason || r == identityInfoInvalidatedBatchRejectReason
+}
 
 func identityInvalidationReason(side, verb string) string {
 	return fmt.Sprintf("id_photo_%s_%s", side, verb)
@@ -47,11 +69,8 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 		return fmt.Errorf("invalidate primary identity: clear verification: %w", err)
 	}
 
-	rejectReason := identityInvalidationBatchRejectReason
-	if err := tx.Model(&models.FaceCaptureBatch{}).
-		Where("user_id = ? AND kind = ? AND status = ?", userID, "registration", "pending").
-		Updates(map[string]interface{}{"status": "rejected", "reject_reason": rejectReason}).Error; err != nil {
-		return fmt.Errorf("invalidate primary identity: reject pending batches: %w", err)
+	if err := rejectPendingFaceBatches(tx, userID, identityInvalidationBatchRejectReason); err != nil {
+		return fmt.Errorf("invalidate primary identity: %w", err)
 	}
 
 	reason := identityInvalidationReason(side, verb)
@@ -75,6 +94,18 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 		CreatedAt:    time.Now(),
 	}).Error; err != nil {
 		return fmt.Errorf("invalidate primary identity: write audit log: %w", err)
+	}
+	return nil
+}
+
+// rejectPendingFaceBatches rejects pending face batches while keeping pending
+// second_doc batches untouched (#3314/#3517).
+func rejectPendingFaceBatches(tx *gorm.DB, userID, reason string) error {
+	if err := tx.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
+			userID, "pending", faceCaptureKindSecondDoc).
+		Updates(map[string]interface{}{"status": "rejected", "reject_reason": reason}).Error; err != nil {
+		return fmt.Errorf("reject pending face batches: %w", err)
 	}
 	return nil
 }

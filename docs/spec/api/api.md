@@ -676,7 +676,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 **证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）
 
-**#3161 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`，以及 `PUT /api/users/me` 修改证件照键）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 pending `registration` 批次，写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；首次上传（该侧无旧值）不算变更（无审计、无消息）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」。
+**#3161/#3517 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`、`POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换，以及 `PUT /api/admin/user-management/:id`）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（含 `registration`/`identity`/存量空 kind，reason=`证件已变更，请重新采集`），`second_doc` pending 独立保留；写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；同值重提交 no-op（不写列、不重置、不审计；管理员 PUT 仅有同值照片字段时返回 200 成功），首次上传（该侧无旧值）不算变更（无审计、无消息）。`real_name`/`id_card_no` 信息变更作废非 `second_doc` pending 人脸批次（reason=`身份信息已变更，请重新采集`）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」；删除 `side=other` 同时拒绝 pending `second_doc`；第二证件操作永不改 `face_verified`。派生（#3517）：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；上述两种作废 reason 的 `rejected` 批次不参与最新人脸批次派生（视为无有效批次）；`PUT /api/admin/user-management/:id` 纳入同一入口规则。
 
 **审核端（#3162 取代 #2057 裁定3）**: 第二证件类型与介绍信已退役 —— `kind=second_doc` 的 approve **不再要求** `second_doc_type`、**不再返回** `40912 no_intro_letter`，只写 `id_photo_other_verified=true`；请求若仍带 `second_doc_type` 一律接受并忽略。审核队列条目仍返回历史只读的 `id_photo_other_type` / `intro_letter_url`（历史值可能为空，前端须容忍）。
 
@@ -811,7 +811,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314） |
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
@@ -5652,7 +5652,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: 上传身份证照片（multipart/form-data）
 
-**#3166（证件变更复审回流）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。
+**#3166/#3517（证件变更复审回流与全部入口一致）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化、`PUT /api/admin/user-management/:id` 替换/清空与同值 no-op），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。#3517：`PUT /admin/user-management/:id` 照片字段按归一化 key 比较，仅值实际变化写归一化 key 并同事务触发失效/回流；同值仅照片字段返回 `20000` 成功 no-op。
 
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
@@ -5660,7 +5660,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - 表单字段 `second_doc_type` / `intro_letter_url` 仍接受（旧客户端兼容），但**不校验、不落库、不报错**（不再有 `40902 no_intro_letter`，非法枚举也不返回 `40002`）
 - `id_photo_other_type` / `intro_letter_url` 为历史只读列：提交/更换第二证件只重置 `id_photo_other_verified=false`，历史值原样保留（不回填、不清空）
 - **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
-- **#3161（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 pending `registration` 批次、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息
+- **#3161/#3517（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason=`证件已变更，请重新采集`，`second_doc` pending 保留）、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息；`front/back 任一缺失` 时派生 `none`；`PUT /api/admin/user-management/:id` 同规则
 
 **响应**:
 ```json
