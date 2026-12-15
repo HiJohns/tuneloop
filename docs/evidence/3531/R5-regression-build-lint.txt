@@ -1,4 +1,4 @@
-# build=1.0.a78864a50592 # commit=a78864a50592b21df73a59ed62f8026c71781053 # dirty=false
+# build=1.0.988fc677bbbb # commit=988fc677bbbb33f75187d52668b3d4234cf256f6 # dirty=false
 # #3531 R5：变更前端源文件 ESLint + build:h5/build:weapp 原生 HTML 探针 + 既有 page-smoke 回归
 ESLINT_UNDEF=0
 ESLINT_EXIT=0

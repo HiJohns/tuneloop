@@ -1,4 +1,4 @@
-# build=1.0.a78864a50592 # commit=a78864a50592b21df73a59ed62f8026c71781053 # dirty=false
+# build=1.0.988fc677bbbb # commit=988fc677bbbb33f75187d52668b3d4234cf256f6 # dirty=false
 # # #3531 R3：离页卸载/重挂恢复已保存与失败态 + 返回后照片 URL 同步
 RESTORE_SAVED_AFTER_REMOUNT=1
 RESTORE_PHOTO_URL_SYNC=1

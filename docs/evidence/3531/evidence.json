@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3531,
-  "build": "1.0.a78864a50592",
-  "commit": "a78864a50592b21df73a59ed62f8026c71781053",
+  "build": "1.0.988fc677bbbb",
+  "commit": "988fc677bbbb33f75187d52668b3d4234cf256f6",
   "dirty": false,
   "plan_sha256": "487b4477b284aeeee6bd9ebffcf4596e191169010e218e169ccbb095c8d823c9",
   "checks_applied": [
@@ -52,7 +52,7 @@
       "actual": "RESTORE_SAVED_AFTER_REMOUNT=1; RESTORE_PHOTO_URL_SYNC=1; RESTORE_FAILURE_AFTER_REMOUNT=1; RESTORE_FAILURE_BLOCKS_CTA=1; RESULT: PASS",
       "expected": "4 个 token 取上述值",
       "negative": "无跨卸载 store → `RESTORE_SAVED_AFTER_REMOUNT=0`/`RESTORE_FAILURE_AFTER_REMOUNT=0`；不修 `initialUrl` 同步 → `RESTORE_PHOTO_URL_SYNC=0`；失败态重挂后不阻断 → `RESTORE_FAILURE_BLOCKS_CTA=0`",
-      "negative_result": "jsdom render+fireEvent 实测挂起上传→unmount→离页完成/失败→重新 render：完成分支恢复 edit-id-photo-saved、img[src] 同步新 URL 且 CTA 可跳转；失败分支恢复 edit-id-photo-upload-failed（含原因）且 CTA 仍阻断不跳转；断言 token 均必须为 1。",
+      "negative_result": "jsdom render+fireEvent 实测挂起上传→unmount→离页完成/失败→重新 render：完成分支恢复 edit-id-photo-saved、img[src] 同步新 URL 且 CTA 可跳转；同用例内直接挂载 IdPhotoUploader（initialUrl=旧 URL），随后 rerender 将 initialUrl 更新为新 URL（不 remount）并断言 img[src] 更新——临时撤销 D3 initialUrl 同步修复（恢复 `if (initialUrl && !url) setUrl(initialUrl)`）时该场景输出 RESTORE_PHOTO_URL_SYNC=0 且断言失败，恢复修复后输出 RESTORE_PHOTO_URL_SYNC=1；失败分支恢复 edit-id-photo-upload-failed（含原因）且 CTA 仍阻断不跳转；断言 token 均必须为 1。",
       "pass": true
     },
     {

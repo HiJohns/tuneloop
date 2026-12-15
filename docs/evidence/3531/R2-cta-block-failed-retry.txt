@@ -1,4 +1,4 @@
-# build=1.0.a78864a50592 # commit=a78864a50592b21df73a59ed62f8026c71781053 # dirty=false
+# build=1.0.988fc677bbbb # commit=988fc677bbbb33f75187d52668b3d4234cf256f6 # dirty=false
 # # #3531 R2：证件照上传失败未重试阻断 CTA + 持久失败原因 + 重试成功恢复可跳转
 CTA_BLOCKED_FAILED=1
 CTA_NO_NAV_FAILED=1
