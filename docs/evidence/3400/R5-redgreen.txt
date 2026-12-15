@@ -1,5 +1,5 @@
-# build=1.0.2f6d83529af8 # commit=2f6d83529af860d0e9d895ff0cffc4a80268733b # dirty=false
-fix_commit=2f6d83529af860d0e9d895ff0cffc4a80268733b
+# build=1.0.b2dd6fe7575e # commit=b2dd6fe7575ed88b8287e85cbdf7555ed6f8be0c # dirty=false
+fix_commit=b2dd6fe7575ed88b8287e85cbdf7555ed6f8be0c
 node=v22.23.4
 postgres=127.0.0.1:15433
 defect_calculate_calls=1
@@ -7,7 +7,7 @@ fixed_calculate_calls=0
 M3400_RG_DEFECT_RC=1
 M3400_RG_DEFECT_CALCULATE_CALLS=1
 M3400_RG_FIXED_CALCULATE_CALLS=0
-VERIFY_HIT=36
+VERIFY_HIT=42
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

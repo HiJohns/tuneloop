@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3400,
-  "build": "1.0.2f6d83529af8",
-  "commit": "2f6d83529af860d0e9d895ff0cffc4a80268733b",
+  "build": "1.0.b2dd6fe7575e",
+  "commit": "b2dd6fe7575ed88b8287e85cbdf7555ed6f8be0c",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -89,11 +89,25 @@
       "artifacts": [
         "docs/evidence/3400/R6-docs.txt"
       ],
-      "assert": "`M3400_DOC_C6=1`、`M3400_DOC_C7=1`、`M3400_DOC_A2_NOTE=1`、`M3400_DOC_API_PRICE=1`、`M3400_DOC_API_NATIVE=1`",
-      "actual": "M3400_DOC_C6=1; M3400_DOC_C7=1; M3400_DOC_A2_NOTE=1; M3400_DOC_API_PRICE=1; M3400_DOC_API_NATIVE=1; RESULT=PASS",
-      "expected": "`1` / `1` / `1` / `1` / `1`",
-      "negative": "漏登 C7（权益卡差异）→ `M3400_DOC_C7` 变 0；`api.md` 只写定价不写 Native → `M3400_DOC_API_NATIVE` 变 0",
-      "negative_result": "C6/C7/A2 注/定价/Native 五项各 >=1：缺失任一（如漏登 C7）则对应 token 变 0；§8.11.2 段落先断言存在（56 行）再断言文案，空段不得判绿",
+      "assert": "`M3400_DOC_C7=1`、`M3400_DOC_C8=1`、`M3400_DOC_C6_PRESERVED=1`、`M3400_DOC_A2_NOTE=1`、`M3400_DOC_A32_ROW=1`、`M3400_DOC_A31_PRESERVED=1`、`M3400_DOC_API_PRICE=1`、`M3400_DOC_API_NATIVE=1`",
+      "actual": "M3400_DOC_C7=1; M3400_DOC_C8=1; M3400_DOC_C6_PRESERVED=1; M3400_DOC_A2_NOTE=1; M3400_DOC_A32_ROW=1; M3400_DOC_A31_PRESERVED=1; M3400_DOC_API_PRICE=1; M3400_DOC_API_NATIVE=1; RESULT=PASS",
+      "expected": "`1` / `1` / `1` / `1` / `1` / `1` / `1` / `1`",
+      "negative": "漏登 C8（权益卡差异）→ `M3400_DOC_C8` 变 0；把 C6（#3381）覆盖写成 #3400 → `M3400_DOC_C6_PRESERVED` 变 0；把 A32 会员费行误写为 A31（覆盖 #3491）→ `M3400_DOC_A32_ROW` 变 0 且 `M3400_DOC_A31_PRESERVED` 变 0（A29/A30/A31 保留断言失败）；把 A32 行误写为 A30（覆盖 #3381）→ `M3400_DOC_A32_ROW` 变 0；`api.md` 只写定价不写 Native → `M3400_DOC_API_NATIVE` 变 0",
+      "negative_result": "C6=1 C7=1 C8=1 A2_NOTE=1 A29=1 A30=1 A31=1 A32=1；C6 (#3381) 与 A29/A30/A31 原文保留，A32 使用空闲编号，§8.11.2 段落先断言存在（56 行）再断言文案（PRICE=1 NATIVE=3）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3400.sh r7 > docs/evidence/3400/R7-flipped-3394.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3400/R7-flipped-3394.txt"
+      ],
+      "assert": "`M3400_FLIPPED_3394_PASS=1`、`M3400_FLIPPED_3394_MEMBERSHIP_WITHOUT_ID=1`、`M3400_FLIPPED_3394_NO_CALCULATE=1`",
+      "actual": "M3400_FLIPPED_3394_PASS=1; M3400_FLIPPED_3394_MEMBERSHIP_WITHOUT_ID=1; M3400_FLIPPED_3394_NO_CALCULATE=1; RESULT=PASS",
+      "expected": "`1` / `1` / `1`",
+      "negative": "恢复旧断言（`missing-param-terminal-3394.test.jsx` membership 块期望 `/pay/calculate` 为 true）→ 修复版不调 calculate，vitest 失败，`M3400_FLIPPED_3394_PASS` 变 0；若修复实现仍调 `/pay/calculate` → `M3400_FLIPPED_3394_NO_CALCULATE` 变 0",
+      "negative_result": "vitest exit=0 且 R3_MEMBERSHIP_WITHOUT_ID=1、R3_MEMBERSHIP_NO_CALCULATE=1；旧行为（期望 /pay/calculate）已不再发生",
       "pass": true
     }
   ]
