@@ -96,7 +96,7 @@ tok() {
 }
 
 # 代码 fix 提交（不可变 pin，禁止从 git 历史反推 —— check-evidence-pins.sh #3434）。
-FIX_COMMIT_PIN="__FIX_COMMIT_PIN__"
+FIX_COMMIT_PIN="b2dd6fe7575ed88b8287e85cbdf7555ed6f8be0c"
 export FIX_REF="$FIX_COMMIT_PIN"
 FIX_COMMIT="$FIX_COMMIT_PIN"
 
