@@ -1,15 +1,15 @@
 # build=1.0.aca8759e415a # commit=aca8759e415a59b3fbb690ac8bae1b563962f05e # dirty=false
-GENERATED_AT_HEAD=aca8759e415a59b3fbb690ac8bae1b563962f05e
-# api.md complete semantics: queue_ep=5916 queue_sem=5944 hist_ep=5948 post_ep=5984 approve_sem=6013
+GENERATED_AT_HEAD=7671df2e984431ed5d1645ebc0ce5c9da8895a20
+# api.md complete semantics: queue_ep=5918 queue_sem=5946 hist_ep=5950 post_ep=5986 approve_sem=6015
 R5_API_COMPLETE_SEMANTICS=1
 EXPECT:R5_API_COMPLETE_SEMANTICS=1 OK
-# api.md history fallback: hist_ep=5948 fallback=5958 post_ep=5984
+# api.md history fallback: hist_ep=5950 fallback=5960 post_ep=5986
 R5_API_HISTORY_FALLBACK=1
 EXPECT:R5_API_HISTORY_FALLBACK=1 OK
-# ui.md review modal complete: section=1057 sem=1067 next=1082
+# ui.md review modal complete: section=1062 sem=1072 next=1087
 R5_UI_REVIEW_MODAL_COMPLETE=1
 EXPECT:R5_UI_REVIEW_MODAL_COMPLETE=1 OK
-# ui.md userdetail editable: section=1082 row=1095 complete_row=1096 module2=1103
+# ui.md userdetail editable: section=1087 row=1100 complete_row=1101 module2=1108
 R5_UI_USERDETAIL_EDITABLE=1
 EXPECT:R5_UI_USERDETAIL_EDITABLE=1 OK
 # cases/id-photos.md partial reentry: flow=329 rule=332 end=336 detail_rule=303
