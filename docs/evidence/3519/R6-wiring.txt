@@ -1,5 +1,5 @@
-# build=1.0.368529a23619 # commit=368529a2361937b24bb2685ee3bf11539ce40e6e # dirty=false
-GENERATED_AT_HEAD=368529a2361937b24bb2685ee3bf11539ce40e6e
+# build=1.0.aca8759e415a # commit=aca8759e415a59b3fbb690ac8bae1b563962f05e # dirty=false
+GENERATED_AT_HEAD=aca8759e415a59b3fbb690ac8bae1b563962f05e
 # --- node --test frontend-pc/tests/idCardInfo-3519.test.mjs (exit=0) ---
 # tests 6
 # pass 6
@@ -13,9 +13,9 @@ EXPECT:R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1 OK
 R6_SOURCE_HELPER_WIRED=1
 EXPECT:R6_SOURCE_HELPER_WIRED=1 OK
 # eslint files=2 no-undef=0
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b0c69b0b at_ms=1797352127364 wait_ms=195
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b0c69b0b wait_ms=195
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797352131517 hold_ms=4153
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797366591639 wait_ms=59
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=59
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797366592400 hold_ms=761
 R6_ESLINT_NO_UNDEF=0
 EXPECT:R6_ESLINT_NO_UNDEF=0 OK
 # --- cd frontend-pc && npm run build (exit=0) ---
@@ -29,8 +29,8 @@ dist/assets/index-D9p0tCYV.js   2,696.61 kB │ gzip: 833.53 kB
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 41.49s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797352175470 hold_ms=43308
+✓ built in 8.21s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797366600605 hold_ms=8445
 R6_PC_BUILD_EXIT=0
 EXPECT:R6_PC_BUILD_EXIT=0 OK
 VERIFY_HIT=38
