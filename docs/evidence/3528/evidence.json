@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3528,
-  "build": "1.0.c7d5f51e3558",
-  "commit": "c7d5f51e3558a8bfca6e149d1879badeedcc94e2",
+  "build": "1.0.057f0f0304af",
+  "commit": "057f0f0304afb8188db77d67a80865f4d41cf25b",
   "dirty": false,
   "plan_sha256": "9d9f879bf99fd1694df52cdc29a6ea5467018a1c6a9c2aadcd1a81cb65fd9fc2",
   "checks_applied": [
