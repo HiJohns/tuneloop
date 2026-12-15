@@ -17,7 +17,8 @@ import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
-import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
+import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
+import { buildTopbarIdentity } from './utils/identity'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
@@ -305,11 +306,19 @@ function MainLayout() {
             if (resp.code !== 20000) return
             const data = resp.data || {}
             const rawRole = typeof data.business_role === 'string' ? data.business_role.trim() : ''
-            if (!rawRole) return
-            const authoritative = writeCachedBusinessRole(rawRole)
+            // #3157：顶栏组织段只取 /users/me 的 tenant_name/site_name（oid/tid 反查），
+            // 前端不本地拼接；缺省存空串以清除切换组织前的旧值。
+            const tenantName = typeof data.tenant_name === 'string' ? data.tenant_name.trim() : ''
+            const siteName = typeof data.site_name === 'string' ? data.site_name.trim() : ''
+            const authoritative = rawRole ? writeCachedBusinessRole(rawRole) : ''
             setUserInfo(prev => {
               if (!prev) return prev
-              const next = { ...prev, businessRole: authoritative }
+              const next = {
+                ...prev,
+                tenantName,
+                siteName,
+                ...(authoritative ? { businessRole: authoritative } : {}),
+              }
               // 兼容既有行为：JWT 缺姓名/邮箱时用 /users/me 回填展示名。
               if ((!prev.name || !prev.email) && data.name) next.name = data.name
               return next
@@ -317,7 +326,9 @@ function MainLayout() {
             // 同步 user_info 缓存（部分页面只在初始化时读 user_info）。
             try {
               const cachedUserInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
-              localStorage.setItem('user_info', JSON.stringify({ ...cachedUserInfo, businessRole: authoritative }))
+              const cachedNext = { ...cachedUserInfo, tenantName, siteName }
+              if (authoritative) cachedNext.businessRole = authoritative
+              localStorage.setItem('user_info', JSON.stringify(cachedNext))
             } catch (e) {
               // 缓存损坏不阻断 bootstrap
             }
@@ -707,10 +718,13 @@ function onMenuClick(e) {
                 <div className="flex items-center gap-2">
                   <UserOutlined className="text-gray-600 text-lg" />
                   <span className="text-gray-700 font-medium">
-                    {userInfo.name || userInfo.email}
-                  </span>
-                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">
-                    {businessRoleLabel(userInfo.businessRole)}
+                    {buildTopbarIdentity({
+                      name: userInfo.name,
+                      email: userInfo.email,
+                      tenantName: userInfo.tenantName,
+                      siteName: userInfo.siteName,
+                      businessRole: userInfo.businessRole,
+                    })}
                   </span>
                 </div>
               ) : (

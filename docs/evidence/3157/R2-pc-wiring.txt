@@ -1,0 +1,22 @@
+# build=1.0.cda76933dd08 # commit=cda76933dd08c1ad0c1c3460c82ee6d6b078f89c # dirty=false
+# --- node --test frontend-pc/tests/topbarIdentity-3157.test.mjs (exit=0) ---
+# tests 4
+# pass 4
+# fail 0
+PC_ME_TENANT=1
+EXPECT:PC_ME_TENANT=1 OK
+PC_ME_SITE=1
+EXPECT:PC_ME_SITE=1 OK
+PC_TOPBAR_USES_IDENTITY=1
+EXPECT:PC_TOPBAR_USES_IDENTITY=1 OK
+PC_WIRING_NEG_RED=1
+EXPECT:PC_WIRING_NEG_RED=1 OK
+# eslint src/utils/identity.js src/App.jsx exit=0 no-undef=0
+PC_ESLINT_NOUNDEF=0
+EXPECT:PC_ESLINT_NOUNDEF=0 OK
+VERIFY_HIT=15
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

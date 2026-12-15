@@ -3702,14 +3702,20 @@ const handleSyncUsersFromIAM = async () => {
 
 #### 右上角用户信息
 
-**显示格式**: 👤 **{name}** (**{role}**)
+**显示格式**（#3157）: 👤 **{姓名} · {商户名} · {网点名} · {身份标签}**
+
+- 顺序固定：姓名 → 商户名 → 网点名 → 身份标签，分隔符固定 ` · `；
+- 缺段自动省略（缺网点省网点、缺商户省商户），禁止前导/尾随 ` · ` 或空段；
+- 单组织账号照常显示组织段；无组织上下文（平台管理员/顾客）时不显示组织段，仅显示 `{姓名} · {身份标签}`，行为不变；
+- 文案唯一 owner：`frontend-pc/src/utils/identity.js` 的 `buildTopbarIdentity()`（与 §2.5a「我的」页身份徽标同一数据源与双段口径，不另起映射）。
 
 **数据来源**（优先级）:
-1. JWT token payload（优先）
+1. 展示名（姓名/邮箱）：JWT token payload（优先）
    - name: name, username, preferred_username, displayName, nickName, nickname
    - email: email, mail
-   - role: role, roles, authorities
 2. localStorage fallback (`user_info`)
+- **组织段**（商户名/网点名）：`GET /api/users/me` 的 `tenant_name` / `site_name`（由 token 的 `tid` / `oid` 反查，口径同 §2.5a）；前端不得根据 `tid`/`oid` 自行拼接猜测；
+- **身份标签**：`GET /api/users/me` 的 `business_role`（经 `businessRoleLabel()` 映射）；JWT payload 不携带业务角色，`role` / `roles` / `authorities` 不再作为身份标签展示。
 
 **面包屑导航**:
 - TuneLoop: 可点击，返回首页
