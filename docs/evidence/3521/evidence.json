@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3521,
-  "build": "1.0.9d8d74809381",
-  "commit": "9d8d74809381695ec6f8adc20d5a93c560105eb1",
+  "build": "1.0.79f23b355c44",
+  "commit": "79f23b355c445bf7450e584bc86bc1ac0607f0a8",
   "dirty": false,
   "plan_sha256": "ba1d7a0455a619dc33aaf3bc24b68140d5fe65a01f5f593d83043fc6ee292256",
   "checks_applied": [
@@ -21,7 +21,7 @@
         "docs/evidence/3521/R1-zero-cash-gift.txt"
       ],
       "assert": "exit 0；首行 provenance；定向单测 `TestPrepayGiftZeroCash_3521` 输出 token `P3521_ZERO_GIFT_OK=1`、`P3521_ZERO_GIFT_POINTS_DEDUCTED=1`、`P3521_ZERO_GIFT_ORDER_PAID=1`、`P3521_R1_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "Go 定向测试 TestPrepayGiftZeroCash_3521 PASS：rent 订单 gross=10000 分、pay_ratio=1.0、乐币批次 10000 分；POST /api/pay/prepay {amount:0,gift_used:100} 返回 20000；payment record status=paid,method=points,amount=0,gift_points_used=10000；order status=paid,cash_paid=0,gift_points_used=10000；批次 remaining_cents=0；gift_used 交易恰 1 条 amount=10000；artifact token 全为期望值且末行 RESULT: PASS",
+      "actual": "Go 定向测试 TestPrepayGiftZeroCash_3521 PASS：rent 订单 gross=10000 分、pay_ratio=1.0、乐币批次 10000 分；POST /api/pay/prepay {amount:0,gift_used:100} 返回 20000；payment record status=paid,method=points,amount=0,gift_points_used=10000；order status=paid,cash_paid=0,gift_points_used=10000；批次 remaining_cents=0；gift_used 交易恰 1 条 amount=10000；纯乐币 0 元 renewal：先回填 days=10，prepay 返回 20000，record status=paid,method=points,amount=0,gift_points_used=10000，order end_date 推迟 10 天且 status=in_lease，term_version days=10 已写入，第二批乐币扣减至 0；artifact token 全为期望值且末行 RESULT: PASS",
       "expected": "`P3521_ZERO_GIFT_OK=1`、`P3521_ZERO_GIFT_POINTS_DEDUCTED=1`、`P3521_ZERO_GIFT_ORDER_PAID=1`、`P3521_R1_EXIT=0`",
       "negative": "去掉纯乐币零元放行 → `P3521_ZERO_GIFT_OK`/`P3521_ZERO_GIFT_ORDER_PAID` 变 `0`；不扣批次 → `P3521_ZERO_GIFT_POINTS_DEDUCTED` 变 `0`",
       "negative_result": "负例可证伪：去掉纯乐币零元放行（恢复 baseAmount==0 && coupon==\"\" 拒绝）→ 返回 40002，P3521_ZERO_GIFT_OK/P3521_ZERO_GIFT_ORDER_PAID=0；不扣批次 → P3521_ZERO_GIFT_POINTS_DEDUCTED=0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
