@@ -1,16 +1,30 @@
 {
   "issue": 3427,
   "overall": "PASS",
-  "plan": "docs/evidence/3427/plan.md",
-  "plan_sha256": "9fed931027e621a7e4db38bd618d6056291e43f3fa428cd15ae33eef70e01173",
-  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
+  "plan": "/tmp/opencode/tuneloop/wt-3427/tmp/pre-ready-3427.suwskO/plan.md",
+  "plan_sha256": "80f5febb66e8c641d62e341938105fb159a96058aa78d2ce59c70b62b17d4804",
+  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.994c0989105b",
-    "commit": "994c0989105b427a0efa4ce7c7638202775a8413",
+    "build": "1.0.d72444d7f7b4",
+    "commit": "d72444d7f7b4fff823f1554c9ba4e65954134f8b",
     "dirty": false
   },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
   "summary": "tmp/work-summary-3427.md",
-  "timestamp": "20261215-070924",
+  "timestamp": "20261215-070444",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +44,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 3 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
     },
     {
       "id": "P15",
@@ -65,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base b727627 is an ancestor of HEAD"
+      "detail": "claim-time base 481bdce is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -80,12 +94,17 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=b72762700568e233baed6b78f3c377430681f4c5 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=481bdce4ccb2e3a8ba9399670b7a7cefc5d3dbba trunk=origin/develop"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
     },
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (d125b71d0703ed02de1092c02e3e1eab364fcad2); source head=run baseline=run command-source=explicit"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (d125b71d0703ed02de1092c02e3e1eab364fcad2); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
