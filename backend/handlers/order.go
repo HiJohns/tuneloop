@@ -1022,13 +1022,14 @@ func ReturnOrder(c *gin.Context) {
 		return
 	}
 
-	if order.Status != models.OrderStatusInLease {
+	if order.Status != models.OrderStatusInLease && order.Status != models.OrderStatusExpired {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "仅当订单状态为租赁中时才能归还",
+			"message": "仅租赁中或已超期的订单可以归还",
 		})
 		return
 	}
+	fromStatus := order.Status
 
 	// Verify user ownership (customer-facing, no tenant context)
 	userID := middleware.GetUserID(ctx)
@@ -1117,7 +1118,7 @@ func ReturnOrder(c *gin.Context) {
 		ID:         uuid.New().String(),
 		TenantID:   order.TenantID,
 		OrderID:    orderID,
-		StatusFrom: models.OrderStatusInLease,
+		StatusFrom: fromStatus,
 		StatusTo:   models.OrderStatusReturning,
 		Notes:      "顾客发起归还",
 		ChangedBy:  stringPtr(userID),
@@ -1136,7 +1137,7 @@ func ReturnOrder(c *gin.Context) {
 		"code": 20000,
 		"data": gin.H{
 			"order_id":   orderID,
-			"old_status": models.OrderStatusInLease,
+			"old_status": fromStatus,
 			"new_status": models.OrderStatusReturning,
 			// Stage-1 settlement preview (#1494): read-only cost details so the
 			// user sees updated figures without an immediate refund.

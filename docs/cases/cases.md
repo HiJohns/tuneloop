@@ -768,6 +768,7 @@ flowchart TD
    - 现金差额 ≤ 0：显示"确认支付 ¥0（使用点数）"按钮（绿色）
    - type=damage 且 需补付 = 0：显示"无需支付 ¥0"按钮（绿色）
    - 调用 `POST /api/pay/prepay { order_id, order_type, amount }`
+   - **乐币抵扣后现金差额 ≤ 0 仍调用 `POST /api/pay/prepay`**（纯乐币 0 元同样传 `amount=0` + `gift_used>0`，由服务端记账并扣减乐币批次；失败时显示错误，不得跳转成功页）
    - mock 模式：显示"支付成功"并跳转；付款页显示「模拟支付」「模拟退款」按钮（由 `GET /api/pay/config` 控制显隐）
    - 生产模式：微信 JSAPI 不可用（H5）→ 提示"暂不支持H5支付"；可调用（weapp）→ `Taro.requestPayment`
 

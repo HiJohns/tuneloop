@@ -921,6 +921,11 @@ API 来源：
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
+**证件照上传中/失败对「发起人脸识别」CTA 的阻断与离页恢复（#3531）**：
+- 任意证件照槽位上传中或存在失败未重试时，「发起人脸识别」CTA（`data-testid="edit-face-verify-cta"`）置灰弱化（`opacity: 0.5`、底色 `#fef3c7`）且点击不跳转——上传中 toast「证件照正在上传，请稍候」；失败未重试 toast「证件照上传未成功（{names}），请重新上传后再发起人脸识别」；仅上传成功且无失败时 CTA 可跳转。
+- 证件照区持久提示：上传中显示 `data-testid="edit-id-photo-uploading"`（「证件照正在上传，请稍候」）；失败未重试显示 `data-testid="edit-id-photo-upload-failed"`（「证件照上传未成功（{names}），请重新上传后再保存（{reason}）」；reason 为空时仅保留前半句）。
+- 离开页面再返回时恢复上传中/已保存/失败态与 CTA 门禁；上传完成返回后刷新照片 URL 与 `id_verify_status`。模块级 store 不持久化到 localStorage，整页刷新/杀进程后以 `GET /api/users/me` 服务端权威状态为准。
+
 **证件变更失效提示（#3161）**：`GET /api/users/me` 返回 `identity_invalidated_at` 非空且 `face_verified=false` 时，编辑资料页证件照区上方显示提示「证件已变更，需重新完成实名核身」；核身页在 `id_verify_status != verified` 且 `identity_invalidated_at` 非空时显示提示条「证件信息已变更，请重新完成实名核身（审核通过后可继续下单）」（不改变既有五态分支与任何状态可退出的出口）。
 
 **已认证卡片分行（#3071）**：`face_verified=true` 的四行（✅ 已认证 / 姓名 / 身份证掩码 / 认证时间）必须**逐行分列**——每行 `<Text>` 显式 `display:'block'`（weapp `<text>` 与 H5 Taro shim `<Text>`→`span` 默认都是 inline，不块级化会并作一行；且 `marginTop` 对 inline 元素垂直方向无效）；文案与顺序固定，**禁止**出现「已认证姓名：…身份证：…认证时间：…」连写。与 `docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款同源，H5 与 weapp 共用同一 `.jsx`。
@@ -4437,6 +4442,7 @@ components/
 ### 8.1 结算页三档
 
 - 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
+- 担保人新增表单口径（#3520）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；担保合同照片经 `POST /api/upload` 通用上传接口保存（不写入/不重置用户本人第二证件与审核状态，删除仅清本地状态不调用 `DELETE /api/user/id-photo`）；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
 - 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
 - 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。

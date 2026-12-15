@@ -1,0 +1,15 @@
+# build=1.0.d8839a6d1e63 # commit=d8839a6d1e639fe95b6b9ebb279b2ff463121c84 # dirty=false
+R3530_SCAN_H5_TARO_BAD_IMPORTS=0
+R3530_SCAN_PAGES_WEAPP_IMPORTS=1
+R3530_SCAN_PAGESHELL_H5_REFS=0
+R3530_SCAN_EDIT_PROFILE_PLATFORM=1
+-- static scan (pages / App-H5 / EditProfile / components) --
+scan.root=frontend-mobile/src/pages frontend-mobile/src/App-H5.jsx frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx
+scan.files=
+__CONTRACT_RECONCILE__
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

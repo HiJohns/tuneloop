@@ -532,8 +532,8 @@ export default function Payment() {
   const handlePay = async (payAmount) => {
     if (isPaying) return // 防抖：支付流程进行中忽略重复点击（QA #1819）
     if (payAmount <= 0) {
-      if (appliedCoupon || (pType === 'membership' && pSessionId)) {
-        // 服务端 waive（或会员 session 免单）：run prepay so
+      if (appliedCoupon || giftUsed > 0 || (pType === 'membership' && pSessionId)) {
+        // 服务端 waive / 纯乐币抵扣（#3521）/ 会员 session 免单：run prepay so
         // the server books the paid record and applies side effects
         // (#1719 通用化：任意支付类型的 waive 优惠码都走此路径).
         setIsPaying(true)

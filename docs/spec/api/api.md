@@ -5547,6 +5547,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 > **#1758 单位契约**：请求 `amount` / `gift_used` 为**元**（decimal，服务端 `FromYuan` 转分——前端把 calculate 响应的分值 /100 后提交）；响应为**分**契约（#1728 P3，前端 /100 显示）。**禁止分当元提交**（曾致 7d5cadd7 多扣 100 倍）。
 
+> **#3521 乐币零现金支付**：乐币抵扣后现金差额可为 0，`POST /api/pay/prepay` 接受 `amount=0` + `gift_used>0`（与 `coupon_code` 互斥，会员费不接受乐币）。服务端按订单应付总额（与 `/pay/calculate` 同一 loader）校验 `amount + gift_used == 应付额`，并校验乐币余额与 `pay_ratio` 比例上限；通过后同步记账 `order_payment_records.status=paid`、`method=points` 并扣减 FIFO 乐币批次（返回 `20000`，仅 `out_trade_no`，无 `prepay_id`/`code_url`）。乐币抵扣额持久化到独立列 `order_payment_records.gift_points_used`（分），是微信回调覆盖 `raw_response` 后的扣点权威列（旧记录回退读取 `raw_response.gift_used`）。校验失败返回 `40002`：乐币抵扣金额不合法 / 优惠码与乐币不可同时使用 / 用户信息不存在，请重新登录 / 乐币余额不足 / 乐币抵扣超出本单上限 / 支付金额与订单金额不一致，请返回支付页刷新后重试。
+
 > **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
 
 > **#3400 `membership` 支付形态（provider 判定 `payProviderFor`）**：

@@ -1,0 +1,15 @@
+# build=1.0.d8839a6d1e63 # commit=d8839a6d1e639fe95b6b9ebb279b2ff463121c84 # dirty=false
+R3530_H5_BUILD_EXIT=0
+R3530_H5_BUILD_BUNDLE=1
+-- npm run build (H5 Vite, rc=0) --
+dist/index.html                     0.56 kB │ gzip:   0.37 kB
+dist/assets/index-BAQ-SeI9.css     24.91 kB │ gzip:   4.78 kB
+dist/assets/index-DIvt7f_D.js   1,066.26 kB │ gzip: 317.68 kB
+✓ built in 4.65s
+__CONTRACT_RECONCILE__
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

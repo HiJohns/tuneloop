@@ -82,14 +82,14 @@ func loadOrderForRenewal(db *gorm.DB, orderID, userID string) (*models.Order, er
 
 func parseDatePtr(s *string) time.Time {
 	if s == nil || *s == "" {
-		return time.Now().Truncate(24 * time.Hour)
+		return services.BusinessDateStart(time.Now())
 	}
 	for _, layout := range []string{"2006-01-02", time.RFC3339, "2006-01-02T15:04:05"} {
 		if t, err := time.Parse(layout, *s); err == nil {
 			return t
 		}
 	}
-	return time.Now().Truncate(24 * time.Hour)
+	return services.BusinessDateStart(time.Now())
 }
 
 func loadRenewalPricing(db *gorm.DB, order *models.Order) (baseRate float64, pricingTiers []services.PricingTierConfig, cumulativeDiscount float64) {
@@ -151,7 +151,7 @@ func CalculateRenewal(c *gin.Context) {
 
 	startDate := parseDatePtr(order.StartDate)
 	endDate := parseDatePtr(order.EndDate)
-	today := time.Now().Truncate(24 * time.Hour)
+	today := services.BusinessDateStart(time.Now())
 
 	// consumedDays = original lease term (not up to today)
 	// #1761/#1762: lease_term may be stale when end_date was miscomputed at
@@ -253,7 +253,7 @@ func ConfirmRenewal(c *gin.Context) {
 
 	startDate := parseDatePtr(order.StartDate)
 	endDate := parseDatePtr(order.EndDate)
-	today := time.Now().Truncate(24 * time.Hour)
+	today := services.BusinessDateStart(time.Now())
 	leaseTerm := order.LeaseTerm
 	if leaseTerm <= 0 {
 		leaseTerm = services.CalculateDays(startDate, endDate)

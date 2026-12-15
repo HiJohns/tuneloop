@@ -51,6 +51,7 @@ vi.mock('../../src/platform', () => ({
   storage: { get: () => null, set: () => {}, remove: () => {}, removeItem: () => {} },
   session: { get: () => null, set: () => {}, remove: () => {}, removeItem: () => {} },
   wxLogin: vi.fn(async () => ({})),
+  useDidShow: () => {},
 }))
 
 vi.mock('../../src/platform/init', () => ({
