@@ -20,15 +20,23 @@ import (
 
 const (
 	// #3428: 私有前缀扩为集合（face_captures/ 生物特征 + agreements_signed/ 签署件）。
-	faceCaptureKeyPrefix   = "face_captures/"
-	agreementSignedPrefix  = "agreements_signed/"
+	faceCaptureKeyPrefix  = "face_captures/"
+	agreementSignedPrefix = "agreements_signed/"
+	// #3427：模板原件与订单实例 PDF 同样只走私有桶。
+	agreementTemplatePrefix = "agreements_template/"
+	agreementInstancePrefix = "agreements_instance/"
 	multipartThresholdBytes = 64 << 20 // >= 64MB goes multipart
 	multipartPartSizeBytes  = 8 << 20  // 8MB per part
 	defaultSignedURLTTL     = 900      // seconds (15 min)
 )
 
 // privateKeyPrefixes 是路由到私有桶的 key 前缀集合。
-var privateKeyPrefixes = []string{faceCaptureKeyPrefix, agreementSignedPrefix}
+var privateKeyPrefixes = []string{
+	faceCaptureKeyPrefix,
+	agreementSignedPrefix,
+	agreementTemplatePrefix,
+	agreementInstancePrefix,
+}
 
 // OSSStorageConfig mirrors docs/topics/media/oss.md §4.
 type OSSStorageConfig struct {

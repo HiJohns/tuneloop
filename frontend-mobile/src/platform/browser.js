@@ -112,6 +112,32 @@ export const uploadFile = (url, file, options = {}) => {
   return fetch(url, { method: 'POST', body: fd, ...rest, headers })
 }
 
+// #3427: 鉴权文件下载（H5：fetch + blob + 临时 <a download>）。
+// 与 uploadFile 同款：调用方（services/api）负责注入 Authorization，本层不发业务请求语义。
+export const downloadFile = async ({ url, headers = {}, fileName = 'agreement.pdf' } = {}) => {
+  const resp = await request(url, { headers })
+  if (!resp.ok) {
+    let backendMessage = ''
+    try {
+      const data = await resp.json()
+      backendMessage = data?.message || data?.data?.message || ''
+    } catch { /* non-JSON response body */ }
+    throw new Error(backendMessage || '下载失败，请稍后重试')
+  }
+  const blob = await resp.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = fileName || 'agreement.pdf'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  if (typeof URL.revokeObjectURL === 'function') {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 4000)
+  }
+  return { ok: true }
+}
+
 // #2214: 收敛 Taro 原生 showToast/showModal 的归宿。opts 保真原 Taro 语义：
 //   alert/confirm: { title }（H5 无独立标题栏 → 前置换行模拟）；toast: { icon, duration }（H5 忽略）。
 const withTitle = (msg, title) => (title ? `${title}\n\n${msg}` : msg)

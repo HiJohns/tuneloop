@@ -22,7 +22,7 @@ export function installFetchMock() {
     if (url.includes('/public/instruments/')) return json(fixtures.instrument)
     if (url.includes('/user/addresses')) return json({ list: fixtures.addresses })
     if (url.includes('/user/guarantors')) return json({ list: fixtures.guarantors })
-    if (url.includes('/user/deposit-waiver/eligibility')) return json({ eligible: true, reasons: [] })
+    if (url.includes('/user/deposit-waiver/eligibility')) return json({ eligible: true, reasons: [], id_photo_other_verified: true })
     if (url.includes('/users/me')) return json(fixtures.user)
     if (url.includes('/user/orders/counts')) return json(fixtures.counts)
     if (url.includes('/site-members/me')) return json(fixtures.siteMember)

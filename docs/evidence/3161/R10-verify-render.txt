@@ -1,0 +1,12 @@
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
+# #3161 R10：核身页/编辑资料展示证件已变更提示（jsdom render）
+ ✓ scripts/page-smoke/identity-invalidation-3161.test.jsx (8 tests) 5711ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+# vitest identity-invalidation-3161.test.jsx exit=0
+FACEVERIFY_INVALIDATED_BANNER=1
+FACEVERIFY_VERIFIED_NO_BANNER=1
+EDITPROFILE_INVALIDATED_HINT=1
+VERIFY_RENDER_FATAL=0
+RESULT: PASS

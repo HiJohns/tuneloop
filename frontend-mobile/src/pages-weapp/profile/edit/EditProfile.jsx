@@ -32,6 +32,7 @@ export default function EditProfile() {
   const [faceVerifiedAt, setFaceVerifiedAt] = useState('')
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
+  const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('') // #3161: 证件变更失效标记
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
   // #3007: 证件照上传态（失败 / 上传中）——保存门禁据此阻断「保存成功」假象。
@@ -88,6 +89,7 @@ export default function EditProfile() {
           setFaceVerifiedAt(result.data.face_verified_at || '')
           setIdVerifyStatus(result.data.id_verify_status || '')
           setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
+          setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
         }
       } catch (e) {
         // Silently ignore fetch errors on mount
@@ -109,6 +111,7 @@ export default function EditProfile() {
         setFaceVerifiedAt(result.data.face_verified_at || '')
         setIdVerifyStatus(result.data.id_verify_status || '')
         setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
+        setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
       }
     } catch (e) {
       // Keep current state on refresh failure; upload feedback remains visible
@@ -301,6 +304,11 @@ export default function EditProfile() {
             placeholder={email ? '' : '请输入邮箱'}
             style={{ width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 8, paddingLeft: 12, paddingRight: 12, fontSize: 14, boxSizing: 'border-box' }} />
         </View>
+        {identityInvalidatedAt && !faceVerified && (
+          <View data-testid="edit-identity-invalidated-hint" style={{ marginBottom: 12, padding: 10, backgroundColor: '#fffbeb', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
+            <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>{t('证件已变更，需重新完成实名核身')}</Text>
+          </View>
+        )}
         <View id="edit-id-photo-section" style={{ marginBottom: 20 }}>
           <Text style={{ fontSize: 14, color: '#6b7280', marginBottom: 10 }}>身份证照片</Text>
           {/* #1807: 正反面一行（各 ~48%） */}

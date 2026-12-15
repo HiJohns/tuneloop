@@ -921,6 +921,8 @@ API 来源：
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
+**证件变更失效提示（#3161）**：`GET /api/users/me` 返回 `identity_invalidated_at` 非空且 `face_verified=false` 时，编辑资料页证件照区上方显示提示「证件已变更，需重新完成实名核身」；核身页在 `id_verify_status != verified` 且 `identity_invalidated_at` 非空时显示提示条「证件信息已变更，请重新完成实名核身（审核通过后可继续下单）」（不改变既有五态分支与任何状态可退出的出口）。
+
 **已认证卡片分行（#3071）**：`face_verified=true` 的四行（✅ 已认证 / 姓名 / 身份证掩码 / 认证时间）必须**逐行分列**——每行 `<Text>` 显式 `display:'block'`（weapp `<text>` 与 H5 Taro shim `<Text>`→`span` 默认都是 inline，不块级化会并作一行；且 `marginTop` 对 inline 元素垂直方向无效）；文案与顺序固定，**禁止**出现「已认证姓名：…身份证：…认证时间：…」连写。与 `docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款同源，H5 与 weapp 共用同一 `.jsx`。
 
 **实名信息填写方**（#1807）：平台员工在 PC 实名审核队列根据身份证照核对填写 `real_name` + `id_card_no`（approve 时必填），落库后顾客端仅展示姓名 + 掩码身份证。
@@ -1642,6 +1644,22 @@ API 来源：
 | 员工 | 同上 | 只读状态徽标 + `message` + 驳回原因 | **无** |
 | 任意 | `required=false` | **不渲染卡片** | 无 |
 
+### 2.15c 担保协议下载（顾客/员工）
+
+**入口位置**: 订单详情「担保协议」卡片内（H5 `frontend-mobile/src/pages/OrderDetail.jsx` 与 weapp 独立副本 `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx` 对等）。
+
+**显示条件**: `required && template`（订单需要签署担保协议且存在适用启用模板时展示）。
+
+**控件**:
+- 「下载担保协议」按钮（`agreement-download-entry`）：点击经鉴权端点 `GET /api/orders/:id/agreement/instance` 下载服务端生成的实例 PDF；
+- weapp 走 `Taro.downloadFile`（带 `Authorization` 头）+ `Taro.openDocument({fileType:'pdf'})` 系统预览；
+- H5 走 `fetch`（带 `Authorization`）+ blob 浏览器下载；
+- 禁止拼接 `/uploads` 公开路径；失败文案原样展示后端 `message`（不静默吞掉）。
+
+**前置依赖（weapp）**: weapp 真机下载依赖微信公众平台「downloadFile 合法域名」加入 API 域（见 `docs/topics/wechat/weapp.md`）；未配置时真机表现为 `downloadFile:fail url not in domain list`，属配置前置，不得回退 `/uploads` 直链。
+
+---
+
 ### 2.16 归还流程 (ReturnProcess)
 
 **路由**: `/user/rentals/:id/return`
@@ -2055,7 +2073,7 @@ API 来源：
 ### 2.99 押金三态（#2321）
 
 - **全额**：默认；PC 乐器配置「押金」字段（0=零押金乐器）。
-- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足 D1/D4（#3162：实名 + 第二证件已审核 + 信用分 + 2 担保人；**不再要求学生/教师，推荐信已退役**）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣。
+- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足资格（#3161：实名 + 第二证件已审核 + ≥2 担保人；**不再要求学生/教师，推荐信已退役**）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣；用户不合格时不展示差额拉杆并渲染原因「差额押金需先完成第二证件认证」。
 - **零押金**：乐器全额押金=0；结算页显示「¥0（零押金）」，不要求担保人。
 - **批量**：仅当所有选中乐器均为零押金或配置差额时显示减免开关；否则提示「部分乐器未配置差额押金，按全额/零押金结算」。
 - **历史**：旧 `deposit_waived` 订单不追溯；后端旧字段仅兼容为 reduced。
@@ -3001,13 +3019,13 @@ const handleSyncUsersFromIAM = async () => {
 **创建维修师（#2679）**
 
 - **入口（两处，门控不同，以实现为准）**:
-  - 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+  - 人员管理页（`/staff`）卡片操作区「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update) && !isPlatformAdmin`——`system_admin` / `platform_staff` 在本页**不下发**该入口（`#2391` D4：该入口对平台管理员本就是 `40310` 死路，已收敛为不可见）；其余角色必须真的持有 `instrument:update` 权限位
   - 直属成员管理页（`/staff/direct`）保留原「创建维修师」入口：门控仍为仅 `merchant_admin`（判定 `business_role === 'merchant_admin'`），该页**不校验** `instrument:update`，`system_admin` 在此页不显示该按钮；原内联实现 `handleCreateTech` 已删除，按钮改挂同一共享对话框，行为不变
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
 - **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」）；**#3276 起撞库必须在同一提示内追加可行出口**（共享文案 `TECH_INVITE_HINT`：指向「直属成员管理 → 邀请身份=维修师傅」），禁止只留通用冲突文案让管理员无路可走（`#2402` 死路径），也**禁止**在创建对话框内内联发邀请（`#3276` D6）；**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
-- **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
+- **已知限制（#2247 → #2391 已收敛）**: `/staff` 已对平台管理员（`system_admin` / `platform_staff`）**隐藏**该入口（服务端归属规则对平台管理员返回 `40310`，原样透出该错误曾是死路）；`/staff/direct` 口径不变（`system_admin` 本就不显示）。若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
 
@@ -3657,6 +3675,7 @@ const handleSyncUsersFromIAM = async () => {
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
+  - 担保协议模板 (`/system/agreement-templates`，#3427) — cus_perm `banner:manage`：模板列表（适用范围/版本/标题/文件名/大小/sha256 短值/启用态/启用与停用时间）、上传控件（`.doc/.docx/.pdf`，≤20MB，仅 `.docx` 可启用）、启用冲突弹窗（409 → 替换确认后以 `replace=1` 重发）、停用（历史只读）、鉴权下载（`fetchBlob` 带 Authorization，禁止 `/uploads` 公开路径）；菜单与路由共用 `AGREEMENT_TEMPLATE_PERMISSION`
 - **租户即商户（#2518）**：本项目不存在独立的「租户管理」页面，租户 ≡ 商户，统一由「商户管理」(`/merchants`) 承载列表与新建；「客户端管理」不承载（OAuth client 属 IAM 概念，平台端无此实体）。
 
 
@@ -4242,10 +4261,26 @@ components/
 > 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
-- 卡片右上新增两个入口（由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 门控：`merchant_admin` / `system_admin` 显示）：
+- **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
+  `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
+  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+- **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
+  网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
+- **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
+  「创建员工」「批量导入」「创建维修师」「申请/邀请管理」「直属成员管理」（`POST /api/users` 对平台管理员恒 `40310`，是死路）。
+- 卡片右上两个管理入口由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 与
+  `canManageInvitesOnStaffPage(effectiveBusinessRole)` 合取门控（仅 `merchant_admin` 显示；平台管理员只读不下发）：
   - **申请/邀请管理**（文案唯一源 `INVITE_MANAGE_LABEL`）：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
   - **直属成员管理**：点击进入 `/staff/direct`
 - 入口的显示判断以 `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定）为权威来源：页面 `effectiveBusinessRole = meContext.businessRole || readCachedBusinessRole()`，`localStorage.user_business_role` 仅作请求返回前的兜底，不得只靠缓存 state 决定审批入口（#2686 / #3492）。前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色。
+- **Tab 策略（唯一判定 `frontend-pc/src/utils/staffMembersView.js::resolveStaffScopePolicy`）**：
+
+| business_role | Tab | 默认 scope | 可切换 |
+|---|---|:--:|:--:|
+| `merchant_admin` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `system_admin` / `platform_staff` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `site_admin` / `site_member` | 无（单一列表） | `all` | ❌ |
+| 未知 / 空 | 直属成员 / 全体成员 | `direct` | ✅（不得锁死，后端守卫是权威） |
 
 #### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
@@ -4315,13 +4350,14 @@ components/
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
-| 商户管理员 / 系统管理员 | 创建员工、批量导入、**申请/邀请管理**、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「**添加成员**」（唯一添加入口；无旧「申请加入」）；不显示创建/批量导入/申请邀请管理/直属 |
+| 商户管理员 | 「直属成员（默认）/ 全体成员」Tab；创建员工、批量导入、**申请/邀请管理**、直属成员管理 |
+| 平台管理员（`system_admin` / `platform_staff`） | 「直属成员（默认）/ 全体成员」Tab；**只读**：无创建员工、无批量导入、无创建维修师、无申请/邀请管理、无直属成员管理 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」（唯一添加入口；无旧「申请加入」）；不显示 Tab、创建/批量导入/申请邀请管理/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，#3492 收口，唯一实现）**
 
-- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。页面层再与 `frontend-pc/src/utils/staffMembersView.js::canManageInvitesOnStaffPage(businessRole)` 合取，`system_admin` / `platform_staff` 在本页只读、不下发「申请/邀请管理」「直属成员管理」入口（#2391 D4/D8）。
 - 网点管理员入口「网点成员管理」「添加成员」位于 **`/staff` 卡片操作区右上**（与商户「申请/邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。页面上不再渲染外层「申请加入」入口。
 - 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）；**内嵌时传 `showAddButton={false}`**，不渲染内层「添加成员」按钮/弹窗（成员列表、角色更新、移除保留）。
 - 「添加成员」= `components/SiteMemberApplyModal.jsx`（唯一弹窗，#3492）：直接添加本商户成员/新用户走 `POST /api/sites/:id/members`，成功提示「成员已添加，立即生效」；未注册/非本商户成员返回 `40311`（`need_apply`，HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定）或 `40911`（HTTP 409 结果对象响应分支）→ 确认框「需要商户管理员同意」→ `POST /api/sites/:id/members/apply`；提交成功显示审批角色「商户管理员」与审批入口「人员管理 → 申请/邀请管理（待审批列表）」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」。详见 §3.28.4。
@@ -4358,9 +4394,10 @@ components/
 
 ### 8.1 结算页三档
 
-- 乐器全额押金 > 0 时展示全额押金；配置了差额档时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增。
-- 全额押金 = 0 时不展示档位选择，押金显示 ¥0。
+- 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
+- 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
+- 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。
 
 ### 8.2 支付页「微信信用评测」入口
 

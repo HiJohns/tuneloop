@@ -1,0 +1,12 @@
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
+# #3161 R7：full 档无第二证件放行 + credit_score=0 不影响本单门禁
+# R7 --- PASS: TestIdentity3161R7FullTierCredit (0.88s)
+# R7 PASS
+# R7 ok  	tuneloop-backend/handlers	1.502s
+# go test ./handlers -run '^TestIdentity3161R7FullTierCredit$' exit=0
+FULL_NO_DOC_CODE=20000
+FULL_NO_DOC_DEPOSIT_YUAN=6000
+CRED_ZERO_REDUCED_WITH_DOC_CODE=20000
+CRED_ZERO_REDUCED_NO_DOC_CODE=40313
+RESULT: PASS

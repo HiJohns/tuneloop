@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Card, Table, Button, Modal, Form, Input, Select, message, Spin, Space, Popconfirm, Tag, Alert, Checkbox, Badge } from 'antd'
+import { Card, Table, Button, Modal, Form, Input, Select, message, Spin, Space, Popconfirm, Tag, Alert, Badge, Tabs } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined, MailOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
 import ReactQuill from 'react-quill'
 import PhotoUploader from '../components/PhotoUploader'
@@ -12,7 +12,17 @@ import InitialPasswordModal from '../components/InitialPasswordModal'
 import CreateTechnicianModal from '../components/CreateTechnicianModal'
 import { resolveCreateFeedback } from '../utils/createFeedback'
 import { resetPasswordSummary } from '../utils/resetPasswordSummary'
-import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
+import { attributionMissingBadge } from '../utils/personnelQuery'
+import {
+  STAFF_IDENTITY_OPTIONS,
+  buildStaffMembersQuery,
+  canCreateMemberOnStaffPage,
+  canManageInvitesOnStaffPage,
+  isPlatformAdminRole,
+  resolveStaffScope,
+  resolveStaffScopePolicy,
+  toStaffMemberRow,
+} from '../utils/staffMembersView'
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { buildStaffCreatePayload, resolveStaffCreateMode } from '../utils/staffCreateMode'
@@ -22,9 +32,9 @@ import SiteMemberApplyModal from '../components/SiteMemberApplyModal'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import { usePermission } from '../hooks/usePermission'
 import 'react-quill/dist/quill.snow.css'
-import { staffApi, sitesApi, personnelApi, invitesApi } from '../services/api'
+import { staffApi, sitesApi, invitesApi, staffMembersApi } from '../services/api'
 import { resolveErrorMessage } from '../services/errorMessages'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { userFacingErrorMessage } from '../services/apiError';
 
 const { Option } = Select
@@ -64,9 +74,14 @@ export default function StaffManagement() {
     businessRole: effectiveBusinessRole,
     siteId: meContext.siteId || lockedSiteId || '',
   })
-  // #3492：按 business_role 派生人员管理入口——网点管理员只有「网点成员管理」+ 唯一
+  // #2934 / #3492：按 business_role 派生人员管理入口——网点管理员只有「网点成员管理」+ 唯一
   // 「添加成员」（直接添加/申请双语义同处说明，不依赖 sys_perm bit10）。
   const siteEntries = resolveSiteMemberEntries(effectiveBusinessRole)
+  // #2391 D2/D3：人员管理 IA 壳——Tab 策略与 `?scope=` 同步（唯一判定在 utils/staffMembersView）。
+  // 角色取 `/users/me` 的权威值，落盘缓存只作请求返回前的兜底（与 siteEntries 同源）。
+  const scopePolicy = resolveStaffScopePolicy(effectiveBusinessRole)
+  const [urlSearchParams, setUrlSearchParams] = useSearchParams()
+  const activeScope = resolveStaffScope(urlSearchParams.get('scope'), scopePolicy)
   // #3492：唯一页面级「添加成员」弹窗（成员管理 Modal 内嵌 SiteMemberManagement
   // 时传 showAddButton={false} 去重）；申请走 POST /sites/:id/members/apply。
   const [memberManageOpen, setMemberManageOpen] = useState(false)
@@ -132,25 +147,27 @@ export default function StaffManagement() {
 
   useEffect(() => {
     fetchStaffList()
-  }, [pagination.current, pagination.pageSize, searchParams])
+    // #2391 D3：Tab（URL `?scope=`）变化必须重查当前页数据。
+  }, [pagination.current, pagination.pageSize, searchParams, activeScope])
 
   // #2065: 人员管理三视图——数据源按角色感知（merchant/site/system）；
+  // #2391 D1：列表数据源唯一化为 `GET /api/staff/members`（scope 由 Tab / 角色策略决定），
   // 列裁剪沿用文件既有 isSiteLevel 逻辑（按 site_name 键过滤，覆盖 site_member）
   const fetchStaffList = async () => {
     setLoading(true)
     try {
-      // #2427：查询参数统一经 buildPersonnelQuery 构造——空 siteId/空 name 不入参，
-      // 避免 `site_id=null` 这类非法值进入后端（D2）。
-      const params = buildPersonnelQuery({
-        name: searchParams.name,
+      // #2391 D5：查询参数唯一出口（空值省略、scope 恒有值），响应行经 toStaffMemberRow 适配。
+      const params = buildStaffMembersQuery({
+        scope: activeScope,
+        identity: searchParams.identity,
         siteId: searchParams.site_id,
-        direct: searchParams.direct === 'true',
+        keyword: searchParams.name,
         page: pagination.current,
         pageSize: pagination.pageSize,
       })
-      const result = await personnelApi.list(params)
+      const result = await staffMembersApi.list(params)
       if (result.code === 20000) {
-        const list = result.data?.list || []
+        const list = (result.data?.list || []).map(toStaffMemberRow).filter(Boolean)
         setStaffList(list)
         setPagination({
           ...pagination,
@@ -158,6 +175,7 @@ export default function StaffManagement() {
         })
       }
     } catch (error) {
+      // D9：失败不得静默——回传后端中文 message，不以空列表兜底。
       message.error(userFacingErrorMessage(error, '加载人员列表失败'))
     } finally {
       setLoading(false)
@@ -191,20 +209,24 @@ export default function StaffManagement() {
     return options
   }
 
-  // #2427 D1：直属开关即时生效——onChange 用当前表单值重查并回到第 1 页；
-  // 「搜索」按钮保留（兼容既有操作习惯）。
-  const handleSearch = (values = {}) => {
-    setSearchParams(buildPersonnelQuery({
-      name: values.name,
-      siteId: values.siteId,
-      direct: values.direct === true || values.direct === 'true',
-    }))
+  // #2391 D3：Tab 切换只写 URL（`replace` 不新增历史项；非法值由 resolveStaffScope 回落），
+  // 列表重查由 `activeScope` 变更驱动，并回到第 1 页。
+  const handleScopeChange = (key) => {
+    const next = resolveStaffScope(key, scopePolicy)
+    const params = new URLSearchParams(urlSearchParams)
+    params.set('scope', next)
+    setUrlSearchParams(params, { replace: true })
     setPagination(prev => ({ ...prev, current: 1 }))
   }
 
-  // #2427 D1：Checkbox 变更即提交查询（不依赖用户再点「搜索」）。
-  const handleDirectToggle = (checked) => {
-    handleSearch({ ...searchForm.getFieldsValue(), direct: checked })
+  // #2427 D1：筛选即时生效——用当前表单值重查并回到第 1 页；「搜索」按钮保留。
+  const handleSearch = (values = {}) => {
+    setSearchParams({
+      ...(values.name && values.name.trim() ? { name: values.name.trim() } : {}),
+      ...(values.siteId ? { site_id: values.siteId } : {}),
+      ...(values.identity ? { identity: values.identity } : {}),
+    })
+    setPagination(prev => ({ ...prev, current: 1 }))
   }
 
   const handleTableChange = (newPagination) => {
@@ -585,13 +607,16 @@ export default function StaffManagement() {
       }
     },
     {
-      title: '角色',
-      dataIndex: 'role',
-      key: 'role',
-      width: 130,
-      render: (role) => {
-        const roleMap = { site_admin: '管理员', site_member: '成员', merchant_staff: '商户直属员工', repair_technician: '维修师傅', STAFF: '成员', WORKER: '员工' }
-        return roleMap[role] || role || '-'
+      title: '身份',
+      key: 'identities',
+      width: 170,
+      // #2391 D5：`identities[]` 已由 toStaffMemberRow 映射为中文标签（去重保序）；
+      // 缺身份数据时回落到主角色码，避免出现空列。
+      render: (_, record) => {
+        const labels = record.identity_labels || []
+        if (labels.length > 0) return labels.join('、')
+        const roleMap = { site_admin: '网点管理员', site_member: '网点员工', merchant_staff: '商户员工', repair_technician: '维修师傅', STAFF: '成员', WORKER: '员工' }
+        return roleMap[record.role] || record.role || '-'
       }
     },
     {
@@ -610,7 +635,8 @@ export default function StaffManagement() {
       key: 'status',
       width: 80,
       render: (_, record) => {
-        if (!record.iam_sub) return <Tag color="red">未激活</Tag>
+        // #2391 D5：新数据源用派生字段 `has_iam`（旧 `iam_sub` 不在聚合响应里）。
+        if (!record.has_iam) return <Tag color="red">未激活</Tag>
         if (record.status === 'pending') return <Tag color="orange">待确认</Tag>
         if (record.status === 'active') return <Tag color="green">正常</Tag>
         return <Tag color="red">禁用</Tag>
@@ -631,7 +657,7 @@ export default function StaffManagement() {
           >
             编辑
           </Button>
-          {!record.iam_sub && (
+          {!record.has_iam && (
             <Button
               type="link"
               size="small"
@@ -682,7 +708,9 @@ export default function StaffManagement() {
   ]
 
   // Hide site column for site-level roles (they only see their own site)
-  const isSiteLevel = effectiveBusinessRole === 'site_admin' || effectiveBusinessRole === 'site_member'
+  // #2391 D2：业务角色与 Tab 策略同源（`/users/me` 权威值 → 缓存兜底），不再单独读 localStorage。
+  const businessRole = effectiveBusinessRole
+  const isSiteLevel = businessRole === 'site_admin' || businessRole === 'site_member'
 
   // #2447：「前往网点管理」入口仅对可访问 /organization/sites 的角色显示（与路由同一判定）；
   // 网点管理员只有 user_view(bit15)，点进去会被 ProtectedRoute 拦截 → 不渲染提示与入口。
@@ -704,13 +732,19 @@ export default function StaffManagement() {
     }
   })()
 
-  // #2679 R1：「创建维修师」入口 = (merchant_admin | system_admin) 且具备 instrument:update。
-  // 与 /staff 路由的权限口径对齐：system_admin 走平台级旁路（isSystemLevelRole，
-  // 同 ProtectedRoute），其余角色必须真的持有 instrument:update 权限位。
+  // #2679 R1 → #2391 D4：「创建维修师」入口 = (merchant_admin | system_admin) 且具备 instrument:update；
+  // #2391 起再与 `!isPlatformAdmin` 合取——平台管理员在本页只读（该入口对其本就是 40310 死路）。
   const { hasCusPerm } = usePermission()
-  const techRoleAllowed = isMerchantAdmin || effectiveBusinessRole === 'system_admin'
-  const techPermAllowed = isSystemLevelRole({ businessRole: effectiveBusinessRole }) || hasCusPerm('instrument:update')
+  const isPlatformAdmin = isPlatformAdminRole(businessRole)
+  const techRoleAllowed = (isMerchantAdmin || businessRole === 'system_admin') && !isPlatformAdmin
+  const techPermAllowed = isSystemLevelRole({ businessRole }) || hasCusPerm('instrument:update')
   const canCreateTechnician = techRoleAllowed && techPermAllowed
+
+  // #2391 D4/D8：创建员工 / 批量导入的唯一门控（平台管理员不下发；网点角色沿用 #2934）。
+  const canCreateMember = canCreateMemberOnStaffPage(businessRole)
+  // #2391 D4/D8：申请/邀请管理与直属成员管理入口同样受平台管理员只读约束
+  // （保留 #3492 的 siteEntries 语义，再经 canManageInvitesOnStaffPage 收敛）。
+  const canManageInvites = siteEntries.canManageInvites && canManageInvitesOnStaffPage(businessRole)
 
   const columns = isSiteLevel
     ? allColumns.filter(col => col.key !== 'site_name')
@@ -736,8 +770,8 @@ export default function StaffManagement() {
         title="人员管理" 
         extra={
           <Space>
-            {/* #2114 / #3492: 申请/邀请管理 + 直属成员管理入口（商户管理员 / 系统管理员） */}
-            {siteEntries.canManageInvites && (
+            {/* #2114 / #3492 / #2391 D4: 申请/邀请管理 + 直属成员管理入口（商户管理员；平台管理员只读不下发） */}
+            {canManageInvites && (
               <>
                 <Badge count={invitePending} size="small">
                   <Button icon={<TeamOutlined />} onClick={() => navigate('/staff/invites')}>
@@ -753,7 +787,7 @@ export default function StaffManagement() {
                 POST /admin/bulk-import/accounts 对其返回 403/40301）；改为
                 「网点成员管理」+ 唯一「添加成员」，两个入口都内联在本页，不依赖
                 sys_perm bit10（`/organization/sites` 对其是死链，#2447）。 */}
-            {siteEntries.canCreateStaff && (
+            {siteEntries.canCreateStaff && canCreateMember && (
               <Button
                 icon={<UploadOutlined />}
                 onClick={() => navigate('/staff/bulk-import')}
@@ -761,7 +795,7 @@ export default function StaffManagement() {
                 批量导入
               </Button>
             )}
-            {siteEntries.canCreateStaff && (
+            {siteEntries.canCreateStaff && canCreateMember && (
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -809,8 +843,22 @@ export default function StaffManagement() {
           />
         )}
 
+        {/* #2391 D2/D3：单入口 + 两 Tab（直属成员默认 / 全体成员）。
+            网点角色没有 Tab（后端已把 all 收敛到本人网点）；Tab 值写 URL `?scope=`。 */}
+        {scopePolicy.tabs && (
+          <Tabs
+            activeKey={activeScope}
+            onChange={handleScopeChange}
+            className="mb-2"
+            items={[
+              { key: 'direct', label: '直属成员' },
+              { key: 'all', label: '全体成员' },
+            ]}
+          />
+        )}
+
         <Form
-          form={searchForm} /* #2427: 供直属开关 onChange 读取当前筛选值 */
+          form={searchForm} /* #2427: 供筛选即时读取当前值 */
           name="staff-search" /* #2072: 命名空间化字段 id，避免与创建表单同名 id 致浏览器自动填充 */
           layout="inline"
           className="mb-4"
@@ -832,15 +880,17 @@ export default function StaffManagement() {
               ))}
             </Select>
           </Form.Item>
-          {/* #2067: 只看直属员工（商户直属+维修师傅）；仅商户管理员可见 */}
-          {isMerchantAdmin && (
-            <Form.Item name="direct" valuePropName="checked">
-              {/* #2427: 勾选/取消立即生效（onChange → handleSearch → 回第 1 页） */}
-              <Checkbox onChange={e => handleDirectToggle(e.target.checked)}>
-                只看直属员工（含维修师傅）
-              </Checkbox>
-            </Form.Item>
-          )}
+          {/* #2391 D1：原「只看直属员工（含维修师傅）」checkbox 被 Tab 取代；
+              取而代之的是身份筛选（管理员 / 员工 / 维修师），对全部角色可用。 */}
+          <Form.Item name="identity">
+            <Select placeholder="身份" style={{ width: 140 }} allowClear>
+              {STAFF_IDENTITY_OPTIONS.map(option => (
+                <Option key={option.value} value={option.value}>
+                  {option.label}
+                </Option>
+              ))}
+            </Select>
+          </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit">
               搜索
@@ -886,7 +936,7 @@ export default function StaffManagement() {
           dataSource={staffList}
           rowKey="id"
           loading={loading}
-          rowClassName={(record) => record.iam_sub ? '' : 'ant-table-row-inactive'}
+          rowClassName={(record) => record.has_iam ? '' : 'ant-table-row-inactive'}
           rowSelection={handleRowSelection}
           pagination={{
             ...pagination,

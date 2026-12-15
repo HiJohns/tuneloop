@@ -1,0 +1,15 @@
+# build=1.0.312121c9f9df # commit=312121c9f9dffc637e3f27f45d9ef782bb2e26b1 # dirty=false
+# FIX_REF=312121c9f9dffc637e3f27f45d9ef782bb2e26b1
+# #3161 R2：换证后下单 40310/not_verified + GET /users/me 失效字段
+# R2 --- PASS: TestIdentity3161R2OrderAfterChange (0.73s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.681s
+# go test ./handlers -run '^TestIdentity3161R2OrderAfterChange$' exit=0
+ORDER_AFTER_CHANGE_HTTP=403
+ORDER_AFTER_CHANGE_CODE=40310
+ORDER_AFTER_CHANGE_NOT_VERIFIED=1
+USERS_ME_NOT_VERIFIED=1
+USERS_ME_INVALIDATED_AT=1
+USERS_ME_INVALIDATION_REASON=1
+USERS_ME_FIELD_ABSENT_VERIFIED=1
+RESULT: PASS

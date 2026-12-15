@@ -87,6 +87,10 @@ const TECHNICIAN_PROFILES_PERMISSION = { cusPermCodes: ['member:invite'] }
 // RequireCusPerm("order:update") 一致）。菜单项与路由守卫共用该常量。
 const AGREEMENT_REVIEW_PERMISSION = { cusPermCodes: ['order:update'] }
 
+// #3427 担保协议模板管理：平台级配置位 `banner:manage`（与后端
+// RequireCusPerm("banner:manage") 一致）。菜单项与路由守卫共用该常量。
+const AGREEMENT_TEMPLATE_PERMISSION = { cusPermCodes: ['banner:manage'] }
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -105,6 +109,7 @@ export {
   SysPermBits,
   TECHNICIAN_PROFILES_PERMISSION,
   AGREEMENT_REVIEW_PERMISSION,
+  AGREEMENT_TEMPLATE_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,
