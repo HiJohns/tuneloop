@@ -51,7 +51,7 @@ vi.mock('../../src/platform', () => ({
   wxLogin: vi.fn(async () => ({})),
   navigation: { getOrigin: () => 'http://app.test', redirect: () => {}, safeBack: () => {} },
   eventBus: { on: () => {}, off: () => {}, emit: () => {} },
-  useDidShow: (cb) => { if (cb) cb() },
+  useDidShow: () => {},
 }))
 
 vi.mock('../../src/platform/init', () => ({
