@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3531,
+  "build": "1.0.a78864a50592",
+  "commit": "a78864a50592b21df73a59ed62f8026c71781053",
+  "dirty": false,
+  "plan_sha256": "487b4477b284aeeee6bd9ebffcf4596e191169010e218e169ccbb095c8d823c9",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-ui-interaction-check.md",
+    "i18n-scan.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3531.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3531/R1-cta-block-uploading.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CTA_BLOCKED_UPLOADING_H5=1` `CTA_NO_NAV_UPLOADING_H5=1` `CTA_BLOCKED_UPLOADING_WEAPP=1` `CTA_NO_NAV_UPLOADING_WEAPP=1` `CTA_DISABLED_VISUAL=1` `UPLOADING_HINT_VISIBLE=1`（jsdom `render(` + `fireEvent`）",
+      "actual": "CTA_BLOCKED_UPLOADING_H5=1; CTA_NO_NAV_UPLOADING_H5=1; CTA_BLOCKED_UPLOADING_WEAPP=1; CTA_NO_NAV_UPLOADING_WEAPP=1; CTA_DISABLED_VISUAL=1; UPLOADING_HINT_VISIBLE=1; RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "去掉上传中守卫 → `CTA_NO_NAV_UPLOADING_H5=0`/`CTA_BLOCKED_UPLOADING_H5=0`/`CTA_BLOCKED_UPLOADING_WEAPP=0`；去掉禁用样式 → `CTA_DISABLED_VISUAL=0`；去掉上传提示 → `UPLOADING_HINT_VISIBLE=0`",
+      "negative_result": "jsdom render+fireEvent 实测上传中点击 CTA 被守卫拦截（toast「证件照正在上传，请稍候」，H5 路由未进入 /face-verify、weapp navigateTo 0 次），CTA style.opacity=0.5，持久提示 edit-id-photo-uploading 可见；测试断言 token 均必须为 1（去守卫/样式/提示即失败）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3531.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3531/R2-cta-block-failed-retry.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CTA_BLOCKED_FAILED=1` `CTA_NO_NAV_FAILED=1` `FAILED_HINT_VISIBLE=1` `FAILED_HINT_HAS_REASON=1` `CTA_RECOVER_AFTER_RETRY=1`（jsdom `render(` + `fireEvent`）",
+      "actual": "CTA_BLOCKED_FAILED=1; CTA_NO_NAV_FAILED=1; FAILED_HINT_VISIBLE=1; FAILED_HINT_HAS_REASON=1; CTA_RECOVER_AFTER_RETRY=1; RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "去掉失败守卫 → `CTA_BLOCKED_FAILED=0`；无持久失败提示 → `FAILED_HINT_VISIBLE=0`；无失败原因 → `FAILED_HINT_HAS_REASON=0`；重试后仍阻断 → `CTA_RECOVER_AFTER_RETRY=0`",
+      "negative_result": "jsdom render+fireEvent 实测首次 500 失败后 CTA 被守卫拦截且持久失败提示含「身份证正面」与中文原因；再次上传成功后失败提示消失、edit-id-photo-saved 出现且 CTA 成功进入 /face-verify 探针；断言 token 均必须为 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3531.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3531/R3-restore-after-leave.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`RESTORE_SAVED_AFTER_REMOUNT=1` `RESTORE_PHOTO_URL_SYNC=1` `RESTORE_FAILURE_AFTER_REMOUNT=1` `RESTORE_FAILURE_BLOCKS_CTA=1`（jsdom `render(` + `fireEvent`）",
+      "actual": "RESTORE_SAVED_AFTER_REMOUNT=1; RESTORE_PHOTO_URL_SYNC=1; RESTORE_FAILURE_AFTER_REMOUNT=1; RESTORE_FAILURE_BLOCKS_CTA=1; RESULT: PASS",
+      "expected": "4 个 token 取上述值",
+      "negative": "无跨卸载 store → `RESTORE_SAVED_AFTER_REMOUNT=0`/`RESTORE_FAILURE_AFTER_REMOUNT=0`；不修 `initialUrl` 同步 → `RESTORE_PHOTO_URL_SYNC=0`；失败态重挂后不阻断 → `RESTORE_FAILURE_BLOCKS_CTA=0`",
+      "negative_result": "jsdom render+fireEvent 实测挂起上传→unmount→离页完成/失败→重新 render：完成分支恢复 edit-id-photo-saved、img[src] 同步新 URL 且 CTA 可跳转；失败分支恢复 edit-id-photo-upload-failed（含原因）且 CTA 仍阻断不跳转；断言 token 均必须为 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3531.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3531/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_3531=1` `DOC_CASES_3531=1` `DOC_OLD_ALWAYS_AVAILABLE_ABSENT=1`",
+      "actual": "DOC_UI_3531=1; DOC_CASES_3531=1; DOC_OLD_ALWAYS_AVAILABLE_ABSENT=1; RESULT: PASS",
+      "expected": "3 个 token 取上述值",
+      "negative": "删 ui.md 条款 → `DOC_UI_3531=0`；删 cases 小节 → `DOC_CASES_3531=0`；保留旧「始终可用」行 → `DOC_OLD_ALWAYS_AVAILABLE_ABSENT=0`",
+      "negative_result": "verify-3531.sh r4 对文档真身做 grep -F：ui.md 含 #3531 门禁/持久提示/弱化关键词；cases/id-photos.md 含 #3531 小节与新口径且旧独立行「发起人脸识别」：**始终可用** 不存在（命中即 DOC_OLD_ALWAYS_AVAILABLE_ABSENT=0）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3531.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3531/R5-regression-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`ESLINT_UNDEF=0` `ESLINT_EXIT=0` `H5_BUILD_EXIT=0` `WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `EXISTING_PAGE_SMOKE_PASS=1`",
+      "actual": "ESLINT_UNDEF=0; ESLINT_EXIT=0; H5_BUILD_EXIT=0; WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; EXISTING_PAGE_SMOKE_PASS=1; RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "未定义变量 → `ESLINT_UNDEF` 非 0；语法错误 → 构建 exit 非 0；weapp 路径原生 HTML → `WEAPP_RAW_HTML_COUNT` 非 0；既有 suite 回归失败 → `EXISTING_PAGE_SMOKE_PASS=0`",
+      "negative_result": "变更 3 个源文件 ESLint exit 0 且 no-undef=0；build:h5 exit 0；build:weapp exit 0 且 wxml 原生 HTML 命中 0；既有 3007（含 store 隔离）/3160/3486/3491 定向 page-smoke 全通过；断言 token 取 0/1 期望值。",
+      "pass": true
+    }
+  ]
+}
