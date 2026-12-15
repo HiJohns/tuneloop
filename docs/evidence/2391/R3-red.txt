@@ -1,0 +1,13 @@
+# build=1.0.a40d6150d64c # commit=a40d6150d64c5d61d6c8d11812e77352805cce42 # dirty=false
+# R3 红证据：回退 D6.1 的 mm JOIN 角色白名单后跑同一用例
+# 预期：定向用例失败（--- FAIL: TestStaffMembersShadow2391）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空
+# 日志：tmp/verify-2391/r3-red.log
+RED_EXIT=1
+RED_SHADOW_IN_DIRECT=1
+RESTORE_CLEAN=1
+VERIFY_HIT=51
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

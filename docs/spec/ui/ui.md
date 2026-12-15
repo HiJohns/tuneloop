@@ -3019,13 +3019,13 @@ const handleSyncUsersFromIAM = async () => {
 **创建维修师（#2679）**
 
 - **入口（两处，门控不同，以实现为准）**:
-  - 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+  - 人员管理页（`/staff`）卡片操作区「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update) && !isPlatformAdmin`——`system_admin` / `platform_staff` 在本页**不下发**该入口（`#2391` D4：该入口对平台管理员本就是 `40310` 死路，已收敛为不可见）；其余角色必须真的持有 `instrument:update` 权限位
   - 直属成员管理页（`/staff/direct`）保留原「创建维修师」入口：门控仍为仅 `merchant_admin`（判定 `business_role === 'merchant_admin'`），该页**不校验** `instrument:update`，`system_admin` 在此页不显示该按钮；原内联实现 `handleCreateTech` 已删除，按钮改挂同一共享对话框，行为不变
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
 - **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」）；**#3276 起撞库必须在同一提示内追加可行出口**（共享文案 `TECH_INVITE_HINT`：指向「直属成员管理 → 邀请身份=维修师傅」），禁止只留通用冲突文案让管理员无路可走（`#2402` 死路径），也**禁止**在创建对话框内内联发邀请（`#3276` D6）；**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
-- **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
+- **已知限制（#2247 → #2391 已收敛）**: `/staff` 已对平台管理员（`system_admin` / `platform_staff`）**隐藏**该入口（服务端归属规则对平台管理员返回 `40310`，原样透出该错误曾是死路）；`/staff/direct` 口径不变（`system_admin` 本就不显示）。若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
 
@@ -4261,10 +4261,26 @@ components/
 > 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
-- 卡片右上新增两个入口（由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 门控：`merchant_admin` / `system_admin` 显示）：
+- **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
+  `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
+  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+- **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
+  网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
+- **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
+  「创建员工」「批量导入」「创建维修师」「申请/邀请管理」「直属成员管理」（`POST /api/users` 对平台管理员恒 `40310`，是死路）。
+- 卡片右上两个管理入口由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 与
+  `canManageInvitesOnStaffPage(effectiveBusinessRole)` 合取门控（仅 `merchant_admin` 显示；平台管理员只读不下发）：
   - **申请/邀请管理**（文案唯一源 `INVITE_MANAGE_LABEL`）：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
   - **直属成员管理**：点击进入 `/staff/direct`
 - 入口的显示判断以 `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定）为权威来源：页面 `effectiveBusinessRole = meContext.businessRole || readCachedBusinessRole()`，`localStorage.user_business_role` 仅作请求返回前的兜底，不得只靠缓存 state 决定审批入口（#2686 / #3492）。前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色。
+- **Tab 策略（唯一判定 `frontend-pc/src/utils/staffMembersView.js::resolveStaffScopePolicy`）**：
+
+| business_role | Tab | 默认 scope | 可切换 |
+|---|---|:--:|:--:|
+| `merchant_admin` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `system_admin` / `platform_staff` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `site_admin` / `site_member` | 无（单一列表） | `all` | ❌ |
+| 未知 / 空 | 直属成员 / 全体成员 | `direct` | ✅（不得锁死，后端守卫是权威） |
 
 #### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
@@ -4334,13 +4350,14 @@ components/
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
-| 商户管理员 / 系统管理员 | 创建员工、批量导入、**申请/邀请管理**、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「**添加成员**」（唯一添加入口；无旧「申请加入」）；不显示创建/批量导入/申请邀请管理/直属 |
+| 商户管理员 | 「直属成员（默认）/ 全体成员」Tab；创建员工、批量导入、**申请/邀请管理**、直属成员管理 |
+| 平台管理员（`system_admin` / `platform_staff`） | 「直属成员（默认）/ 全体成员」Tab；**只读**：无创建员工、无批量导入、无创建维修师、无申请/邀请管理、无直属成员管理 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」（唯一添加入口；无旧「申请加入」）；不显示 Tab、创建/批量导入/申请邀请管理/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，#3492 收口，唯一实现）**
 
-- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。页面层再与 `frontend-pc/src/utils/staffMembersView.js::canManageInvitesOnStaffPage(businessRole)` 合取，`system_admin` / `platform_staff` 在本页只读、不下发「申请/邀请管理」「直属成员管理」入口（#2391 D4/D8）。
 - 网点管理员入口「网点成员管理」「添加成员」位于 **`/staff` 卡片操作区右上**（与商户「申请/邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。页面上不再渲染外层「申请加入」入口。
 - 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）；**内嵌时传 `showAddButton={false}`**，不渲染内层「添加成员」按钮/弹窗（成员列表、角色更新、移除保留）。
 - 「添加成员」= `components/SiteMemberApplyModal.jsx`（唯一弹窗，#3492）：直接添加本商户成员/新用户走 `POST /api/sites/:id/members`，成功提示「成员已添加，立即生效」；未注册/非本商户成员返回 `40311`（`need_apply`，HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定）或 `40911`（HTTP 409 结果对象响应分支）→ 确认框「需要商户管理员同意」→ `POST /api/sites/:id/members/apply`；提交成功显示审批角色「商户管理员」与审批入口「人员管理 → 申请/邀请管理（待审批列表）」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」。详见 §3.28.4。

@@ -509,6 +509,12 @@ export const personnelApi = {
   list: (params) => api.get('/admin/personnel', { params }),
 }
 
+// #2391（#2384 S1）：人员管理单入口数据源——聚合成员视图（只读）。
+// `scope=direct|all` 由页面 Tab 决定；`API_BASE_URL` 已含 `/api`，此处只写资源路径。
+export const staffMembersApi = {
+  list: (params) => api.get('/staff/members', { params }),
+}
+
 export const staffApi = {
   // #2073: 管理员为目标用户上传头像（multipart；使用 request 传 FormData，勿用 api.post —— #1967 教训）
   uploadUserAvatar: (id, formData) => request(`/admin/users/${id}/avatar`, { method: 'POST', body: formData }),

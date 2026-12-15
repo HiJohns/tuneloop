@@ -8217,6 +8217,84 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ---
 
+#### 10.18.9 成员聚合视图（`GET /api/staff/members`，#2386 / #2391）
+
+**接口**: `GET /api/staff/members`
+
+只读聚合视图，人员管理页（`/staff`）的唯一列表数据源（#2391 D1）。无任何写路由。
+
+**请求参数**:
+
+| 参数 | 类型 | 说明 |
+|---|---|---|
+| `scope` | string | `direct`（默认）/ `all`；非法值 → `400 40001` |
+| `identity` | string | `admin` / `staff` / `technician`（可选）；非法值 → `400 40001` |
+| `site_id` | string | 网点筛选（`site_members.site_id`；维修师不属网点，故被排除） |
+| `status` | string | `users.status` 精确筛选 |
+| `keyword` | string | 姓名 / 用户名 / 邮箱 / 手机号模糊匹配 |
+| `page` | int | 默认 `1` |
+| `page_size` | int | 默认 `20`，上限 `maxPageSize` |
+
+**响应**:
+
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": {
+    "list": [
+      {
+        "user_id": "<uuid>",
+        "username": "zhangsan",
+        "name": "张三",
+        "phone": "13800000000",
+        "email": "zhangsan@example.com",
+        "status": "active",
+        "role": "merchant_staff",
+        "merchant_role": "merchant_staff",
+        "identities": ["merchant_admin", "site_admin", "repair_technician"],
+        "sites": [{ "id": "<uuid>", "name": "东城网点", "roles": ["site_member"] }],
+        "is_direct": true,
+        "joined_at": "2026-11-01T00:00:00Z",
+        "has_iam": true,
+        "attribution_missing": false,
+        "position": "店长"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  }
+}
+```
+
+| 字段 | 语义 |
+|---|---|
+| `user_id` | `users.id`（页面 `rowKey`/行操作的键，前端适配为 `id`） |
+| `merchant_role` | 直属角色码；非直属为 `null`。只认 `services.DirectMerchantRoles()`（`merchant_admin` / `merchant_staff` / `repair_technician`），`member` / `site_member` / `site_admin` 等影子行不算直属（#2747 / #2391 D6.1） |
+| `identities` | 去重保序的身份码（直属角色 ∪ 网点角色 ∪ `users.role` ∪ 维修师档案） |
+| `sites` | 网点归属（`id` / `name` / `roles`） |
+| `is_direct` | 商户直属（含只有 `technician_profiles` 的商户级师傅，#2391 D6.2） |
+| `has_iam` | `users.iam_sub <> ''`；`false` = 「未激活」（#2391 D5） |
+| `attribution_missing` | `users.tenant_id` / `org_id` 为 nil UUID（#2526 存量数据标记，#2391 D5） |
+| `position` | `users.position` 自由文本职位（#2391 D5） |
+
+**口径**:
+
+- `scope=direct` = 真直属（`merchant_members` 直属角色）∪ 启用中的商户级维修师（`technician_profiles.status='active'`）。
+- `scope=all` = 真直属 ∪ 网点成员 ∪ 启用中的商户级维修师；网点角色（`site_admin` / `site_member`）的 `all` 收敛到本人所在网点。
+- 可见性：`users.deleted_at IS NULL` 且 `users.status IN ('active','pending')`（与 `/api/admin/personnel` 同口径，#2391 D6.3）。
+- 权限矩阵：
+
+| 角色 | `scope=direct` | `scope=all` |
+|---|---|---|
+| 商户管理员 | 本商户直属 ∪ 本商户师傅 | 本商户直属 ∪ 本商户全部网点 ∪ 本商户师傅 |
+| 网点管理员 / 网点员工 | 本人网点内、且为直属/师傅的行（通常为空） | 本人所在网点 |
+| 平台管理员（`system_admin`） | 全量（只读） | 全量（只读） |
+| 其它（顾客等） | `403 40300` | `403 40300` |
+
+---
+
 
 ### 10.19 平台员工管理（#1795 T6）
 
