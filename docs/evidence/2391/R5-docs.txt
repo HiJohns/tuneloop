@@ -1,0 +1,15 @@
+# build=1.0.1e5d5cddb1a3 # commit=1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64 # dirty=false
+# R5 文档静态断言（只证明文档写了什么，不替代 R4）：
+#   ui.md: 「两 Tab（#2391）」/「直属成员（默认）」/「平台管理员只读（#2391 D4）」
+#   features.md: 「直属成员（默认）」；api.md: §10.18.9 成员聚合视图
+DOC_UI_TAB=1
+DOC_UI_DEFAULT_DIRECT=1
+DOC_UI_PLATFORM_READONLY=1
+DOC_FEATURES_TAB=1
+DOC_API_SECTION=1
+VERIFY_HIT=51
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

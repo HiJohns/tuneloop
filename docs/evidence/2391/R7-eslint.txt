@@ -1,0 +1,11 @@
+# build=1.0.1e5d5cddb1a3 # commit=1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64 # dirty=false
+# R7 npx eslint（三个改动源文件；前端 eslint 配置忽略 **/*.test.js）
+# 日志：tmp/verify-2391/r7-eslint.log（rc=0）
+ESLINT_EXIT=0
+ESLINT_ERRORS=0
+VERIFY_HIT=51
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

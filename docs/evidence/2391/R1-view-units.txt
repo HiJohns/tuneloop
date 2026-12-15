@@ -1,0 +1,23 @@
+# build=1.0.1e5d5cddb1a3 # commit=1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64 # dirty=false
+# R1 纯函数：node --test frontend-pc/src/utils/staffMembersView.test.js（tap reporter）
+# 派生值由真实导出计算：resolveStaffScopePolicy / resolveStaffScope / canCreateMemberOnStaffPage / buildStaffMembersQuery / toStaffMemberRow
+# node-test rc=0 tokens rc=0
+UNITS_FAIL=0
+SCOPE_TABS_MERCHANT=1
+SCOPE_DEFAULT_MERCHANT_DIRECT=1
+SCOPE_TABS_SITE_ADMIN=0
+SCOPE_DEFAULT_SITE_ADMIN_ALL=1
+SCOPE_ACTIVE_INVALID_FALLBACK=1
+CREATE_MERCHANT_ALLOWED=1
+CREATE_PLATFORM_ALLOWED=0
+QUERY_OMITS_BLANK=1
+QUERY_SCOPE_ALL=1
+ROW_ID_IS_USER_ID=1
+ROW_SITE_NAMES=2
+ROW_IDENTITY_LABELS=3
+VERIFY_HIT=51
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
