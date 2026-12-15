@@ -1,12 +1,12 @@
 {
   "issue": 2391,
   "overall": "PASS",
-  "plan": "docs/evidence/2391/plan.md",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-2391/tmp/pre-ready-2391.6qQtSO/plan.md",
   "plan_sha256": "7d1fc39699d6e5f803eb9b3bb3922998002285805c9f1dcf66eb8cb3ca549f5b",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.1e5d5cddb1a3",
-    "commit": "1e5d5cddb1a3262136ff97bc68a9efd45f0d2e64",
+    "build": "1.0.a40d6150d64c",
+    "commit": "a40d6150d64c5d61d6c8d11812e77352805cce42",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-2391.md",
-  "timestamp": "20261215-011518",
+  "timestamp": "20261215-101423",
   "checks": [
     {
       "id": "P1",
@@ -134,7 +134,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/opencode-worktrees/tuneloop/wt-2391; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-2391"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2391; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-2391"
     },
     {
       "id": "P13",
