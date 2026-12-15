@@ -1,0 +1,23 @@
+# build=1.0.13a8f1ef0213 # commit=13a8f1ef02139ec8337dd89a4ba9f4d2c2d2b210 # dirty=false
+GENERATED_AT_HEAD=13a8f1ef02139ec8337dd89a4ba9f4d2c2d2b210
+# api.md complete semantics: queue_ep=5916 queue_sem=5944 hist_ep=5948 post_ep=5984 approve_sem=6013
+R5_API_COMPLETE_SEMANTICS=1
+EXPECT:R5_API_COMPLETE_SEMANTICS=1 OK
+# api.md history fallback: hist_ep=5948 fallback=5958 post_ep=5984
+R5_API_HISTORY_FALLBACK=1
+EXPECT:R5_API_HISTORY_FALLBACK=1 OK
+# ui.md review modal complete: section=1057 sem=1067 next=1082
+R5_UI_REVIEW_MODAL_COMPLETE=1
+EXPECT:R5_UI_REVIEW_MODAL_COMPLETE=1 OK
+# ui.md userdetail editable: section=1082 row=1095 complete_row=1096 module2=1103
+R5_UI_USERDETAIL_EDITABLE=1
+EXPECT:R5_UI_USERDETAIL_EDITABLE=1 OK
+# cases/id-photos.md partial reentry: flow=329 rule=332 end=336 detail_rule=303
+R5_CASES_PARTIAL_REENTRY=1
+EXPECT:R5_CASES_PARTIAL_REENTRY=1 OK
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
