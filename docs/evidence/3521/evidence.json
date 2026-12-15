@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "issue": 3521,
+  "build": "1.0.9d8d74809381",
+  "commit": "9d8d74809381695ec6f8adc20d5a93c560105eb1",
+  "dirty": false,
+  "plan_sha256": "ba1d7a0455a619dc33aaf3bc24b68140d5fe65a01f5f593d83043fc6ee292256",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3521.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R1-zero-cash-gift.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `TestPrepayGiftZeroCash_3521` 输出 token `P3521_ZERO_GIFT_OK=1`、`P3521_ZERO_GIFT_POINTS_DEDUCTED=1`、`P3521_ZERO_GIFT_ORDER_PAID=1`、`P3521_R1_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Go 定向测试 TestPrepayGiftZeroCash_3521 PASS：rent 订单 gross=10000 分、pay_ratio=1.0、乐币批次 10000 分；POST /api/pay/prepay {amount:0,gift_used:100} 返回 20000；payment record status=paid,method=points,amount=0,gift_points_used=10000；order status=paid,cash_paid=0,gift_points_used=10000；批次 remaining_cents=0；gift_used 交易恰 1 条 amount=10000；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_ZERO_GIFT_OK=1`、`P3521_ZERO_GIFT_POINTS_DEDUCTED=1`、`P3521_ZERO_GIFT_ORDER_PAID=1`、`P3521_R1_EXIT=0`",
+      "negative": "去掉纯乐币零元放行 → `P3521_ZERO_GIFT_OK`/`P3521_ZERO_GIFT_ORDER_PAID` 变 `0`；不扣批次 → `P3521_ZERO_GIFT_POINTS_DEDUCTED` 变 `0`",
+      "negative_result": "负例可证伪：去掉纯乐币零元放行（恢复 baseAmount==0 && coupon==\"\" 拒绝）→ 返回 40002，P3521_ZERO_GIFT_OK/P3521_ZERO_GIFT_ORDER_PAID=0；不扣批次 → P3521_ZERO_GIFT_POINTS_DEDUCTED=0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3521.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R2-callback-gift.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `TestGiftCallbackPersist_3521` 输出 `P3521_CALLBACK_GIFT_DEDUCTED=1`、`P3521_CALLBACK_GIFT_ONCE=1`、`P3521_CALLBACK_RED_PROOF=1`、`P3521_R2_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Go 定向测试 TestGiftCallbackPersist_3521 PASS：rent 订单 gross=10000 分、pay_ratio=0.3、批次 5000 分；prepay {amount:70,gift_used:30} 建 pending 记录 amount=7000,gift_points_used=3000；真实 processPaymentCallback 覆盖 raw_response 后 record status=paid,gift_points_used=3000、order status=paid,cash_paid=7000,gift_points_used=3000、批次 remaining_cents=2000、gift_used 交易 1 条 3000 分；重复回调不再扣减；旧 RawResponse 解析器读回调 JSON 得 0（red proof=1）；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_CALLBACK_GIFT_DEDUCTED=1`、`P3521_CALLBACK_GIFT_ONCE=1`、`P3521_CALLBACK_RED_PROOF=1`、`P3521_R2_EXIT=0`",
+      "negative": "回调后仅读 RawResponse → `P3521_CALLBACK_GIFT_DEDUCTED` 变 `0`；重复回调再扣 → `P3521_CALLBACK_GIFT_ONCE` 变 `0`",
+      "negative_result": "负例可证伪：若只读 RawResponse（回调覆盖后无 gift_used）→ 扣 0，P3521_CALLBACK_GIFT_DEDUCTED=0 且 P3521_CALLBACK_RED_PROOF 证明旧逻辑得 0；重复回调再扣 → 交易数 != 1，P3521_CALLBACK_GIFT_ONCE=0；断言失败使 go test 非 0 且 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3521.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R3-gift-validation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `TestPrepayGiftValidation_3521` 输出 `P3521_GIFT_VALIDATION_CASES=4`、`P3521_GIFT_VALIDATION_NO_RECORD=1`、`P3521_GIFT_VALIDATION_RED_PROOF=1`、`P3521_R3_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Go 定向测试 TestPrepayGiftValidation_3521 PASS：4 组非法请求（gift=60 超余额 → 乐币余额不足；gift=40 超比例上限 → 乐币抵扣超出本单上限；gift=30+amount=0 → 支付金额与订单金额不一致；gift=30+coupon_code → 优惠码与乐币不可同时使用）均返回 40002 对应中文文案且前后 payment record 数不变；合法边界 gift=30+amount=70 返回 20000；ratio 用例仅被比例上限拦截（red proof=1）；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_GIFT_VALIDATION_CASES=4`、`P3521_GIFT_VALIDATION_NO_RECORD=1`、`P3521_GIFT_VALIDATION_RED_PROOF=1`、`P3521_R3_EXIT=0`",
+      "negative": "去掉任一校验 → `P3521_GIFT_VALIDATION_CASES` 小于 `4` 或 `P3521_GIFT_VALIDATION_NO_RECORD` 变 `0`",
+      "negative_result": "负例可证伪：去掉余额/比例/一致性/互斥任一校验 → 对应非法请求不再返回期望 40002 或产生 payment record，P3521_GIFT_VALIDATION_CASES<4 或 P3521_GIFT_VALIDATION_NO_RECORD=0；ratio 用例满足其余校验仅被比例上限拦截（red proof=1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3521.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R4-migration-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向单测 `TestPaymentGiftMigrationArtifact_3521` 输出 `P3521_MIGRATION_ARTIFACT=1`、`P3521_MODEL_COLUMN=1`、`P3521_MIGRATION_PAIR=1`、`P3521_R4_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Go 定向测试 TestPaymentGiftMigrationArtifact_3521 PASS：database.MigrationArtifactRegisteredForTest(20261215001,order_payment_records,gift_points_used)=true；OrderPaymentRecord 模型 gift_points_used 列存在（HasColumn）；20261215001 成对 up/down 迁移文件存在且含 ADD COLUMN IF NOT EXISTS / DROP COLUMN IF EXISTS；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_MIGRATION_ARTIFACT=1`、`P3521_MODEL_COLUMN=1`、`P3521_MIGRATION_PAIR=1`、`P3521_R4_EXIT=0`",
+      "negative": "不登记工件 → `P3521_MIGRATION_ARTIFACT` 变 `0`；缺 down 文件 → `P3521_MIGRATION_PAIR` 变 `0`；漏模型字段 → `P3521_MODEL_COLUMN` 变 `0`",
+      "negative_result": "负例可证伪：不登记迁移工件 → P3521_MIGRATION_ARTIFACT=0；删 up/down 任一文件或缺 ADD/DROP 文本 → P3521_MIGRATION_PAIR=0；模型漏 GiftPointsUsed 字段 → P3521_MODEL_COLUMN=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3521.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R5-h5-zero-gift.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t '^R5 '`（`render(` + `fireEvent.click` + 路由探针）输出 `P3521_H5_PREPAY_GIFT_OK=1`、`P3521_H5_NO_FALSE_SUCCESS=1`、`P3521_H5_ERROR_BLOCKED=1`、`P3521_H5_RED_PROOF=1`、`P3521_R5_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "H5 Payment.jsx jsdom 真实渲染（vitest -t ^R5）PASS：输入乐币 100 后点击确认支付 ¥0 发出 POST /api/pay/prepay body {amount:0,gift_used:100}（无 coupon_code）；20000 后跳 /success?order_id=<id>；40002 不跳转并提示「乐币余额不足」且无成功提示；旧短路负例组件不调 prepay 直接成功（red proof=1）；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_H5_PREPAY_GIFT_OK=1`、`P3521_H5_NO_FALSE_SUCCESS=1`、`P3521_H5_ERROR_BLOCKED=1`、`P3521_H5_RED_PROOF=1`、`P3521_R5_EXIT=0`",
+      "negative": "恢复旧短路 → `P3521_H5_PREPAY_GIFT_OK`/`P3521_H5_NO_FALSE_SUCCESS` 变 `0`；40002 仍跳转 → `P3521_H5_ERROR_BLOCKED` 变 `0`",
+      "negative_result": "负例可证伪：内联旧短路组件复刻修前 H5 0 元分支（不调 prepay 直接成功）→ P3521_H5_RED_PROOF=1 且真实页面回归旧短路时 P3521_H5_PREPAY_GIFT_OK/P3521_H5_NO_FALSE_SUCCESS=0；40002 仍跳转 → P3521_H5_ERROR_BLOCKED=0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3521.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R6-weapp-zero-gift.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t '^R6 '`（`render(` + `fireEvent.click` + Taro stub）输出 `P3521_WEAPP_PREPAY_GIFT_OK=1`、`P3521_WEAPP_NO_FALSE_SUCCESS=1`、`P3521_WEAPP_ERROR_BLOCKED=1`、`P3521_WEAPP_RED_PROOF=1`、`P3521_R6_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "weapp Payment.jsx jsdom 真实渲染（Taro shim，vitest -t ^R6）PASS：输入乐币 100 后点击支付控件发出 POST /api/pay/prepay body {amount:0,gift_used:100}；20000 后 Taro.redirectTo /pages-weapp/success/index?order_id=<id>；40002 不 redirectTo 并提示「乐币余额不足」；旧短路负例组件不调 prepay 直接 toast+redirect（red proof=1）；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_WEAPP_PREPAY_GIFT_OK=1`、`P3521_WEAPP_NO_FALSE_SUCCESS=1`、`P3521_WEAPP_ERROR_BLOCKED=1`、`P3521_WEAPP_RED_PROOF=1`、`P3521_R6_EXIT=0`",
+      "negative": "恢复旧短路 → `P3521_WEAPP_PREPAY_GIFT_OK`/`P3521_WEAPP_NO_FALSE_SUCCESS` 变 `0`；40002 仍 redirectTo → `P3521_WEAPP_ERROR_BLOCKED` 变 `0`",
+      "negative_result": "负例可证伪：内联旧短路组件复刻修前 weapp 0 元分支（不调 prepay 直接成功跳转）→ P3521_WEAPP_RED_PROOF=1 且真实页面回归旧短路时 P3521_WEAPP_PREPAY_GIFT_OK/P3521_WEAPP_NO_FALSE_SUCCESS=0；40002 仍 redirectTo → P3521_WEAPP_ERROR_BLOCKED=0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3521.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R7-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npx eslint` 4 文件退出码与 `no-undef` 计数输出 `P3521_ESLINT_EXIT=0`、`P3521_ESLINT_NO_UNDEF=0`、`P3521_ESLINT_FILES=4`；末行 `RESULT: PASS`",
+      "actual": "frontend-mobile 下 ESLint 检查 4 个文件（Payment.jsx、pages-weapp/payment/Payment.jsx、format.js、payment-gift-3521.test.jsx）：exit 0、no-undef 计数 0、文件数 4；artifact 末行 RESULT: PASS",
+      "expected": "`P3521_ESLINT_EXIT=0`、`P3521_ESLINT_NO_UNDEF=0`、`P3521_ESLINT_FILES=4`",
+      "negative": "漏 import → `P3521_ESLINT_NO_UNDEF` 非 `0`；少 lint 文件 → `P3521_ESLINT_FILES` 变 `3`",
+      "negative_result": "负例可证伪：漏 import/未定义变量 → P3521_ESLINT_NO_UNDEF 非 0；少 lint 文件 → P3521_ESLINT_FILES 变 3；ESLint 非 0 → P3521_ESLINT_EXIT 非 0",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3521.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R8-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码与汇总输出 `P3521_SMOKE_EXIT=0`、`P3521_SMOKE_FAILED=0`、`P3521_SMOKE_PASSED_POSITIVE=1`；末行 `RESULT: PASS`",
+      "actual": "frontend-mobile 下 npm run smoke（全量 page-smoke，含本单新增 payment-gift-3521.test.jsx）：exit 0、失败计数 0、通过计数为正；artifact token 全为期望值且末行 RESULT: PASS",
+      "expected": "`P3521_SMOKE_EXIT=0`、`P3521_SMOKE_FAILED=0`、`P3521_SMOKE_PASSED_POSITIVE=1`",
+      "negative": "既有用例回归 → `P3521_SMOKE_EXIT` 非 `0`；汇总出现 failed → `P3521_SMOKE_FAILED` 非 `0`",
+      "negative_result": "负例可证伪：既有用例回归或新增用例失败 → P3521_SMOKE_EXIT 非 0 且 P3521_SMOKE_FAILED 非 0；从未通过的计数取 0 → P3521_SMOKE_PASSED_POSITIVE=0",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3521.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R9-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build` 退出码与产物存在 `P3521_H5_BUILD_EXIT=0`、`P3521_H5_BUILD_BUNDLE=1`；末行 `RESULT: PASS`",
+      "actual": "frontend-mobile 下 npm run build（Vite H5 生产构建）exit 0；dist/index.html 与 dist/assets/*.js 产物存在；artifact 末行 RESULT: PASS",
+      "expected": "`P3521_H5_BUILD_EXIT=0`、`P3521_H5_BUILD_BUNDLE=1`",
+      "negative": "构建失败 → `P3521_H5_BUILD_EXIT` 非 `0`；`dist/assets/index-*.js` 缺失 → `P3521_H5_BUILD_BUNDLE` 变 `0`",
+      "negative_result": "负例可证伪：Vite 构建失败 → P3521_H5_BUILD_EXIT 非 0；index.html 或缺 assets/*.js → P3521_H5_BUILD_BUNDLE=0",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3521.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R10-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:weapp` 退出码与产物存在 `P3521_WEAPP_BUILD_EXIT=0`、`P3521_WEAPP_BUILD_DIST=1`；末行 `RESULT: PASS`",
+      "actual": "frontend-mobile 下 npm run build:weapp（Taro weapp 生产构建）exit 0；dist-weapp/app.js 产物存在；artifact 末行 RESULT: PASS",
+      "expected": "`P3521_WEAPP_BUILD_EXIT=0`、`P3521_WEAPP_BUILD_DIST=1`",
+      "negative": "构建失败 → `P3521_WEAPP_BUILD_EXIT` 非 `0`；`dist-weapp/app.js` 缺失 → `P3521_WEAPP_BUILD_DIST` 变 `0`",
+      "negative_result": "负例可证伪：Taro weapp 构建失败 → P3521_WEAPP_BUILD_EXIT 非 0；缺 dist-weapp/app.js → P3521_WEAPP_BUILD_DIST=0",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3521.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3521/R11-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`grep -c` 计数输出 `P3521_DOC_API_ZERO_GIFT=1`、`P3521_DOC_API_GIFT_COLUMN=1`、`P3521_DOC_CASES_PREPAY=1`、`P3521_DOC_METHOD_POINTS=1`；末行 `RESULT: PASS`",
+      "actual": "docs/spec/api/api.md 含 amount=0 + gift_used>0 零现金乐币说明与 #3521、含 order_payment_records.gift_points_used 权威列与 method=points；docs/cases/cases.md 写明纯乐币 0 元仍调用 POST /api/pay/prepay；4 个文档断言 token 均为 1，末行 RESULT: PASS",
+      "expected": "`P3521_DOC_API_ZERO_GIFT=1`、`P3521_DOC_API_GIFT_COLUMN=1`、`P3521_DOC_CASES_PREPAY=1`、`P3521_DOC_METHOD_POINTS=1`",
+      "negative": "只改代码不改文档 → 4 个 token 均为 `0`；api.md 缺独立列说明 → `P3521_DOC_API_GIFT_COLUMN` 变 `0`",
+      "negative_result": "负例可证伪：只改代码不改文档 → 4 个文档 token 均为 0；api.md 缺独立列说明 → P3521_DOC_API_GIFT_COLUMN=0；cases.md 未写纯乐币 0 元仍调用 prepay → P3521_DOC_CASES_PREPAY=0",
+      "pass": true
+    }
+  ]
+}
