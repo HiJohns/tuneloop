@@ -335,12 +335,12 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			}
 		} else {
 			collected = targetUserFound && userHasCompleteIDInfo(&targetUser)
-			// #3166 compatibility: a photo-change identity re-review only restores
-			// verification for an already-collected legacy user; when the reviewer
-			// supplies no ID fields (re-verify only), keep the pre-#3519 behavior.
-			// When fields are supplied they go through the complete-info path below.
-			if !collected && batch.Kind == IdentityReviewKind && targetUserFound &&
-				userHasCoreIDInfo(&targetUser) &&
+			// Legacy approve compatibility (#1822/#3166/#3298): when a previously
+			// collected (core name+number) user is approved with an empty ID
+			// payload (re-verify only, no fields to write), keep the pre-#3519
+			// behavior. If any ID field is supplied, the complete-5-field path
+			// below applies (half-collected users with 2 fields still 400).
+			if !collected && targetUserFound && userHasCoreIDInfo(&targetUser) &&
 				strings.TrimSpace(req.RealName) == "" && strings.TrimSpace(req.IdCardNo) == "" &&
 				strings.TrimSpace(req.IdCardExpire) == "" && strings.TrimSpace(req.IdCardAuthority) == "" &&
 				strings.TrimSpace(req.IdCardAddress) == "" {
