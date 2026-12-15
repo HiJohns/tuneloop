@@ -12,7 +12,6 @@ docs/topics/frontpage.md
 docs/spec/ui/ui.md
 scripts/verify-2995.sh
 docs/evidence/2995/plan.md
-docs/evidence/2995/claim-base.json
 docs/evidence/2995/R1-summary-projection.txt
 docs/evidence/2995/R2-gzip-public.txt
 docs/evidence/2995/R3-home-fields-summary.txt

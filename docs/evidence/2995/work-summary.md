@@ -39,6 +39,14 @@
 
 - total: 5/5 rows PASS
 
+### 契约三向核对
+
+| 方向 | 计划 / API | 文档 | 实现 / handler-frontend |
+|------|-----------|------|------------------------|
+| `fields=summary` 投影 | B1/B2：可选 `fields`，仅 `summary` 生效；缺省/未知走 full 21 键；summary 恰好 10 个卡片键、`images` ≤1、排序/过滤/total/分页不变 | `docs/spec/api/api.md` §5.1.1 参数表 + §5.1.1.2：登记 `fields` 行、10 个响应键、坏数据降级与未知值回退 full | `backend/handlers/public.go` `normalizePublicInstrumentFields` + `truncatePublicInstrumentImages` + summary 响应分支；R1 断言 full/summary 逐 mode 的 id 序列、分页元数据、pricing/daily_rate_cents/stock_status 与夹具展示价逐件一致 |
+| publicGroup 透明 gzip | B3：仅 publicGroup 挂 gzip 中间件，按 `Accept-Encoding` 协商（含 `q=0` 拒绝），保留 NoCache 头 | `docs/spec/api/api.md` §5.1.1.2：`Content-Encoding: gzip`、`Vary: Accept-Encoding`、无头/`q=0` 明文、保留 no-store | `backend/middleware/gzip.go` + `backend/main.go` `publicGroup.Use(middleware.NoCache(), middleware.Gzip())`；R2 断言 50 条 summary 响应压缩往返逐字相等且体积 < 50% |
+| 首页请求投影 | B4/B5：H5/weapp 默认/价格模式/loadMore 统一带 `fields=summary`，既有胶囊/排序/缓存/回退契约不变 | `docs/topics/frontpage.md` §2.6 + `docs/spec/ui/ui.md` 首页价格排序入口规格表「数据」行同步投影与压缩口径 | `frontend-mobile/src/utils/homeSort.js` `HOME_LIST_FIELDS`；`pages/Home.jsx` 与 `pages-weapp/Home.jsx` `buildListUrl` 追加 `&fields=${HOME_LIST_FIELDS}`；R3 断言首屏/排序/loadMore URL 与既有 token 全绿 |
+
 ### Provenance
 
 - build: 1.0.2f422cc2ce38
