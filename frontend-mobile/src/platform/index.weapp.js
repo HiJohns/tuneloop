@@ -125,7 +125,10 @@ export const downloadFile = async ({ url, headers = {}, fileName = 'agreement.pd
   try {
     res = await Taro.downloadFile({ url, header: headers })
   } catch (err) {
-    throw new Error('下载失败，请重试')
+    // #3427：保留平台可诊断信息（如 downloadFile:fail url not in domain list），
+    // 禁止固定文案吞掉 errMsg；无诊断信息时回落中文提示。
+    const detail = err?.errMsg || err?.message
+    throw new Error(detail ? `下载失败：${detail}` : '下载失败，请重试')
   }
   const status = res?.statusCode
   if (typeof status === 'number' && (status < 200 || status >= 300)) {

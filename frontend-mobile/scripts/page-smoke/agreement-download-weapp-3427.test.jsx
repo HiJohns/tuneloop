@@ -107,4 +107,48 @@ describe('#3427 R8 weapp 下载路径', () => {
     expect(openArgs.fileType).toBe('pdf')
     emit('R8_OK=1')
   })
+
+  it('失败路径保留平台 errMsg 可诊断信息（不吞成固定文案）', async () => {
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+    window.history.replaceState({}, '', '/weapp-order-detail?id=order-1')
+
+    const taro = (await import('@tarojs/taro')).default
+    const errMsg = 'downloadFile:fail url not in domain list'
+    vi.spyOn(taro, 'downloadFile').mockRejectedValue({ errMsg })
+    taro.openDocument = vi.fn(async () => ({}))
+    taro.request = vi.fn((opts = {}) => {
+      const url = String(opts.url || '')
+      let payload = { code: 20000, data: { list: [] } }
+      if (url.includes('/agreement')) {
+        payload = agreementPayload
+      } else if (url.includes('/orders/') && url.includes('/logs')) {
+        payload = { code: 20000, data: { logs: [], total: 0 } }
+      } else if (url.includes('/orders/')) {
+        payload = { code: 20000, data: fixtures.order }
+      } else if (url.includes('/public/instruments/')) {
+        payload = { code: 20000, data: fixtures.instrument }
+      }
+      if (typeof opts.success === 'function') {
+        opts.success({ statusCode: 200, data: payload, header: { 'content-type': 'application/json' } })
+      }
+      return Promise.resolve({ statusCode: 200, data: payload })
+    })
+
+    const { default: WeappOrderDetail } = await import('../../src/pages-weapp/order-detail/OrderDetail')
+    render(
+      <MemoryRouter initialEntries={['/weapp-order-detail?id=order-1']}>
+        <WeappOrderDetail />
+      </MemoryRouter>,
+    )
+
+    const button = await waitFor(() => screen.getByText('下载担保协议'), { timeout: 20000 })
+    expect(button).toBeTruthy()
+    fireEvent.click(screen.getByTestId('agreement-download-entry'))
+    const errorEl = await waitFor(() => screen.getByTestId('agreement-download-error'), { timeout: 20000 })
+    const text = errorEl.textContent || ''
+    const diagnostic = text.includes(errMsg)
+    emit(`R8_ERROR_DIAGNOSTIC=${bit(diagnostic)}`)
+    expect(diagnostic).toBe(true)
+  })
 })

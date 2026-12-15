@@ -223,7 +223,8 @@ export async function ensureFreshToken() {
 }
 
 // #2046: 导出/模板下载专用 blob 请求 —— 对齐 auditLogApi.export 行为（getToken+Bearer，
-// 纯函数，不新增滑窗续期/401 重放）。返回 Blob；!ok 时抛「导出失败」。
+// 纯函数，不新增滑窗续期/401 重放）。返回 Blob；!ok 时读取响应体 JSON message
+// 并构造 ApiError（#3427：禁止固定吞掉后端 40003/40400/50000 文案）。
 async function fetchBlob(endpoint, { params, method = 'GET', body } = {}) {
   const qs = params
     ? '?' + new URLSearchParams(
@@ -238,7 +239,16 @@ async function fetchBlob(endpoint, { params, method = 'GET', body } = {}) {
     headers,
     ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   })
-  if (!resp.ok) throw new Error('导出失败')
+  if (!resp.ok) {
+    const payload = await resp.json().catch(() => null)
+    const failure = resolveHttpFailure(resp.status, payload)
+    if (failure.kind === 'throw') throw failure.value
+    const error = new Error((failure.value && failure.value.message) || '导出失败')
+    error.name = 'ApiError'
+    error.status = resp.status
+    if (failure.value && failure.value.code !== undefined) error.code = failure.value.code
+    throw error
+  }
   return await resp.blob()
 }
 

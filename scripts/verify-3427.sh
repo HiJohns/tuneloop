@@ -58,6 +58,15 @@ mkdir -p "$OUT_DIR" tmp || exit 2
 # shellcheck source=scripts/verify-lib.sh
 . "$REPO/scripts/verify-lib.sh"
 
+# Provenance dirty only counts product-code changes: regenerating tracked
+# artifacts under docs/evidence/<N>/ must not flip dirty to true (#3427/#2454/#3125).
+verify_lib_dirty() {
+  local out
+  out="$(git -C "$REPO" status --porcelain --untracked-files=no -- . \
+    ":(exclude)docs/evidence/$ISSUE" ':(exclude)tmp' 2>/dev/null)"
+  if [ -n "$out" ]; then printf 'true\n'; else printf 'false\n'; fi
+}
+
 # 证据归属 commit（默认 HEAD；fix 后可显式 FIX_REF=<sha> 固定）。
 FIX_REF="${FIX_REF:-HEAD}"
 export FIX_REF
@@ -196,8 +205,10 @@ PY
     && grep -q '#3427 R9_UPLOAD_FORMDATA=1' "$out" \
     && grep -q '#3427 R9_CONFLICT_REPLACE=1' "$out" \
     && grep -q '#3427 R9_BLOB_AUTH=1' "$out" \
+    && grep -q '#3427 R9_DOWNLOAD_ERROR_MESSAGE=1' "$out" \
     && grep -q '#3427 R9_MENU_PERMISSION=1' "$out" \
-    && grep -q '#3427 R9_NEG_PUBLIC_PATH=1' "$out"; then
+    && grep -q '#3427 R9_NEG_PUBLIC_PATH=1' "$out" \
+    && grep -q '#3427 R9_NEG_DOWNLOAD_MESSAGE=1' "$out"; then
     ok=1
   fi
   printf 'R9_OK=%s\n' "$ok"
@@ -261,11 +272,32 @@ run_r11() {
 
   hits="$(grep -cE '^\| `(GET|POST|PUT|DELETE|PATCH) /api/' "$sec" || true)"
 
-  local conflict=0 docx_only=0 selection=0
+  local conflict=0 docx_only=0 selection=0 stale_note_clean=0
   if grep -q '40900' "$sec" && grep -q '409' "$sec"; then conflict=1; fi
   if grep -q '仅 docx 可启用' "$sec" || grep -q '仅 \.docx 可启用' "$sec"; then docx_only=1; fi
-  if grep -q '模板选择口径' "$sec" && grep -q 'version DESC' "$sec" \
-    && grep -q '无档位优先' "$sec" && grep -q '#3481' "$sec"; then selection=1; fi
+  # Rev 4 / A8：模板选择口径必须登记实际共享实现（#3481 已合入），且不得残留旧口径/未来时。
+  if grep -q '模板选择口径' "$sec" \
+    && grep -q 'AgreementRequirementFor' "$sec" \
+    && grep -q 'selectAgreementTemplate' "$sec" \
+    && grep -q '存量豁免' "$sec" \
+    && grep -q '档位优先' "$sec" \
+    && grep -q 'enabled_at DESC' "$sec" \
+    && grep -q 'version DESC' "$sec" \
+    && grep -q 'id ASC' "$sec" \
+    && grep -q '#3481 已合入' "$sec" \
+    && ! grep -q '无档位优先' "$sec" \
+    && ! grep -q '改进见 #3481' "$sec"; then
+    selection=1
+  fi
+  # §6.18 末尾过期「后续单…待补齐」备注必须清理并指向 §6.19。
+  local sec618="$WORK/3427-api-section-618.md"
+  sed -n '/^### 6\.18 /,/^### 6\.19 /p' docs/spec/api/api.md > "$sec618"
+  if [ -s "$sec618" ] \
+    && ! grep -q '待补齐' "$sec618" \
+    && ! grep -q '后续单的端点在本节只登记路径' "$sec618" \
+    && grep -q '§6\.19' "$sec618"; then
+    stale_note_clean=1
+  fi
 
   local ui_download=0 ui_admin=0 cases_flow=0 features_chain=0
   if grep -q '^### 2.15c 担保协议下载' docs/spec/ui/ui.md \
@@ -286,6 +318,7 @@ run_r11() {
   printf 'R11_API_CONFLICT_CODE=%s\n' "$conflict"
   printf 'R11_API_DOCX_ONLY=%s\n' "$docx_only"
   printf 'R11_API_TEMPLATE_SELECTION=%s\n' "$selection"
+  printf 'R11_API_SECTION618_STALE_NOTE_CLEAN=%s\n' "$stale_note_clean"
   printf 'R11_UI_DOWNLOAD_ENTRY=%s\n' "$ui_download"
   printf 'R11_UI_TEMPLATE_ADMIN=%s\n' "$ui_admin"
   printf 'R11_CASES_FLOW=%s\n' "$cases_flow"
@@ -293,6 +326,7 @@ run_r11() {
   printf 'R11_ENDPOINT_SECTION_TOTAL=%s\n' "${total:-0}"
   printf 'R11_ENDPOINT_UNKNOWN=%s\n' "${unknown:-ERR}"
   if [ "$hits" = "6" ] && [ "$conflict" = "1" ] && [ "$docx_only" = "1" ] && [ "$selection" = "1" ] \
+    && [ "$stale_note_clean" = "1" ] \
     && [ "$ui_download" = "1" ] && [ "$ui_admin" = "1" ] && [ "$cases_flow" = "1" ] && [ "$features_chain" = "1" ] \
     && [ "${total:-0}" = "6" ] && [ "${unknown:-x}" = "0" ]; then
     printf 'R11_OK=1\n'

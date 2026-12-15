@@ -45,9 +45,16 @@ const countPublicRefs = (pageCode, apiCode) => `${pageCode}\n${apiCode}`.split('
 const evaluateBlobAuth = (page, api) => ({
   viaDownloadApi: /agreementAdminApi\.download\(row\.id\)/.test(page) &&
     /download:\s*\(id\)\s*=>\s*fetchBlob\(`\/admin\/agreement-templates\/\$\{id\}\/file`\)/.test(api),
-  fetchBlobAuth: /async function fetchBlob\(endpoint[\s\S]{0,600}headers\['Authorization'\] = `Bearer \$\{token\}`/.test(api) &&
-    /if \(!resp\.ok\) throw new Error\('导出失败'\)/.test(api),
+  fetchBlobAuth: /async function fetchBlob\(endpoint[\s\S]{0,600}headers\['Authorization'\] = `Bearer \$\{token\}`/.test(api),
   publicRefs: countPublicRefs(page, api),
+})
+
+// #3427 Rev 4 / Bug 2：下载非 2xx 必须读取响应体 JSON message 并以 ApiError 交给页面展示。
+const evaluateDownloadErrorMessage = (page, api) => ({
+  readsJsonBody: /if \(!resp\.ok\) \{[\s\S]{0,500}resp\.json\(\)/.test(api) &&
+    /resolveHttpFailure\(resp\.status,\s*payload\)/.test(api),
+  namedApiError: /error\.name = 'ApiError'/.test(api),
+  visibleOnPage: /catch \(e\) \{\s*message\.error\(userFacingErrorMessage\(e, '模板下载失败'\)\)/.test(page),
 })
 
 const evaluateMenu = (app, perms) => ({
@@ -79,6 +86,26 @@ test('R9 鉴权下载：fetchBlob 带 Authorization，无 /uploads 公开路径'
   assert.equal(got.viaDownloadApi, true, '下载必须走 agreementAdminApi.download → fetchBlob')
   assert.equal(got.fetchBlobAuth, true, 'fetchBlob 必须带 Authorization Bearer')
   assert.equal(got.publicRefs, 0, '页面与 api.js 不得出现 /uploads/ 或 storage_key 引用')
+})
+
+test('R9 下载失败：非 2xx 读取后端 message 且页面展示（不吞成固定文案）', () => {
+  const got = evaluateDownloadErrorMessage(src(PAGE), src(API))
+  console.log(`#3427 R9_DOWNLOAD_ERROR_MESSAGE=${bit(got.readsJsonBody && got.namedApiError && got.visibleOnPage)}`)
+  assert.equal(got.readsJsonBody, true, 'fetchBlob 非 2xx 必须读取响应体 JSON message')
+  assert.equal(got.namedApiError, true, '下载失败必须抛 ApiError（userFacingErrorMessage 才透传后端 message）')
+  assert.equal(got.visibleOnPage, true, '页面下载 catch 必须展示 userFacingErrorMessage 而非固定 fallback')
+})
+
+test('R9 注入负例：下载失败吞 message → 判红', () => {
+  const apiNaive = src(API).replace(
+    /if \(!resp\.ok\) \{[\s\S]*?throw error\s*\}/,
+    "if (!resp.ok) throw new Error('导出失败')",
+  )
+  const got = evaluateDownloadErrorMessage(src(PAGE), apiNaive)
+  const red = !got.readsJsonBody && !got.namedApiError
+  console.log(`#3427 R9_NEG_DOWNLOAD_MESSAGE=${bit(red)}`)
+  assert.equal(got.readsJsonBody, false, '吞 message 的实现必须判红（readsJsonBody=false）')
+  assert.equal(got.namedApiError, false, '吞 message 的实现不得产生 ApiError')
 })
 
 test('R9 菜单与路由权限：共用 AGREEMENT_TEMPLATE_PERMISSION(banner:manage)', () => {

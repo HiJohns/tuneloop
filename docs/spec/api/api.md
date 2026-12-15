@@ -4284,7 +4284,7 @@ POST /api/warehouse/orders/:id/assess-damage
 | `GET /api/agreements/pending-review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 本租户 `pending_review` 队列（分页 `page` / `page_size`）；字段含 `order_no`/`customer_name`/`instrument_sn`/`deposit_tier`/`upload_count`/`has_signed_file`；无 `tid` 403 |
 | `POST /api/orders/:id/agreement/review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 请求体 `{decision: approve\|reject, reason}`；驳回无原因 `40002`；跨租户 404；顾客 403 |
 
-> 后续单的端点在本节只登记路径、不登记 HTTP 方法（合入后由对应单补齐）：模板管理与订单实例 `/api/admin/agreement-templates`、`/api/admin/agreement-templates/:id/enable`、`/api/admin/agreement-templates/:id/disable`、`/api/admin/agreement-templates/:id/file`、`/api/orders/:id/agreement/instance` 属 #3427。
+> 模板管理与订单实例（#3427）的完整端点见 §6.19。
 
 ### 6.19 担保协议模板与订单实例（#3427）
 
@@ -4316,7 +4316,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 订单实例生成
 
-- 模板选择口径：唯一来源为 #3428 `AgreementRequirementFor`；同 `scope_type` 下档位与 `all` 同时启用按 `version DESC` 选取（**无档位优先**），再按 #3428 存量豁免判定；排序确定性改进见 #3481。
+- 模板选择口径：唯一来源为 #3428 `AgreementRequirementFor`；`selectAgreementTemplate` 先剔除存量豁免不适用候选（`agreementAppliesToOrder` false），再按档位优先（`scope_value = order.deposit_tier` 优先于 `all`）→ `enabled_at DESC`（nil 最后）→ `version DESC` → `id ASC` 选取；#3481 已合入（`af39ca57c`）。
 - 实例要素清单：订单号、乐器 SN、租期、月租+押金金额、承租人姓名、担保人（`reduced` 档要求 ≥2 位担保人）。要素缺失或 DB 读取失败 → `500 / 50000`，禁止静默产出空字段文书，也不落盘。
 - 首次生成即写入私有存储并记录 `instance_sha256` / `instance_generated_at`；后续下载返回原字节（模板停用/换版不影响已冻结实例）。
 - 业务码：`40002` 参数/格式非法、`40003` 文件类型/大小/占位符/非 docx 启用、`40100` 未认证、`40300` 缺权限、`40400` 无启用模板/订单不存在、`40900` 启用冲突、`50000` 渲染/存储/要素缺失失败。

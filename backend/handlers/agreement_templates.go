@@ -288,10 +288,6 @@ func CreateAgreementTemplate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "模板文件保存失败，请稍后重试"})
 		return
 	}
-	registry := services.NewMediaRegistry()
-	if err := registry.RegisterAsset(ctx, storageKey, services.SourceTypeAgreementTemplate, id, int64(len(data)), "document"); err != nil {
-		log.Printf("[AgreementTemplate] register template asset failed: key=%s err=%v", storageKey, err)
-	}
 
 	var tokenSetStr *string
 	if ext == ".docx" {
@@ -339,6 +335,10 @@ func CreateAgreementTemplate(c *gin.Context) {
 		return nil
 	})
 	if err != nil {
+		// #3427 Low（Audit Round 1）：事务失败不得留下孤儿私有对象/媒体注册记录。
+		if delErr := storage.Delete(ctx, storageKey); delErr != nil {
+			log.Printf("[AgreementTemplate] cleanup orphan template object failed: key=%s err=%v", storageKey, delErr)
+		}
 		if conflict || errors.Is(err, errAgreementEnableConflict) {
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该适用范围模板版本冲突，请刷新后重试"})
 			return
@@ -346,6 +346,11 @@ func CreateAgreementTemplate(c *gin.Context) {
 		log.Printf("[AgreementTemplate] create template failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "模板保存失败，请稍后重试"})
 		return
+	}
+	// 仅事务提交成功后登记媒体资产，避免失败事务留下孤儿注册记录。
+	registry := services.NewMediaRegistry()
+	if err := registry.RegisterAsset(ctx, storageKey, services.SourceTypeAgreementTemplate, id, int64(len(data)), "document"); err != nil {
+		log.Printf("[AgreementTemplate] register template asset failed: key=%s err=%v", storageKey, err)
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": agreementTemplatePayload(&template)})
 }
