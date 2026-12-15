@@ -115,6 +115,7 @@ func (f *fixture3166) routerFor(actor testutil.TestActor) *gin.Engine {
 	router.DELETE("/api/user/id-photo", onboarding.DeleteIdPhoto)
 	router.POST("/api/admin/user-management/:id/id-photo", onboarding.AdminUploadIDPhoto)
 	router.DELETE("/api/admin/user-management/:id/id-photo", onboarding.AdminDeleteIdPhoto)
+	router.GET("/api/users/me", staff.GetCurrentUser)
 	router.PUT("/api/users/me", staff.UpdateCurrentUser)
 	return router
 }
@@ -303,14 +304,27 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 	code, body = uploadPhoto3166(t, customerRouter, "/api/user/id-photo", "back")
 	require.Equal(t, http.StatusOK, code, body)
 
-	// #3161 owns the invalidation step (face_verified=false on document change).
-	// In this branch base #3161 is not merged yet; emulate its post-invalidation
-	// state so the requeue + order gate + approve closure can be verified here.
-	require.NoError(t, f.db.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
-		"face_verified":      false,
-		"face_verify_method": nil,
-		"face_verified_at":   nil,
-	}).Error)
+	// On the integrated branch the production endpoints themselves must clear
+	// face_verified (#3161) and enqueue the kind=identity batch (#3166).
+	// Assert both facts before touching the order gate.
+	var afterReupload models.User
+	require.NoError(t, f.db.Where("id = ?", userID).First(&afterReupload).Error)
+	require.False(t, afterReupload.FaceVerified, "reupload must clear face_verified via endpoint flow")
+	require.Nil(t, afterReupload.FaceVerifyMethod, "reupload must clear face_verify_method")
+	require.Nil(t, afterReupload.FaceVerifiedAt, "reupload must clear face_verified_at")
+	require.Equal(t, int64(1), f.countBatches(t, userID, IdentityReviewKind, "pending"),
+		"reupload must enqueue exactly one kind=identity pending batch")
+
+	meReq := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
+	meW := httptest.NewRecorder()
+	customerRouter.ServeHTTP(meW, meReq)
+	require.Equal(t, http.StatusOK, meW.Code, meW.Body.String())
+	var meResp struct {
+		Data map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(meW.Body.Bytes(), &meResp))
+	require.Equal(t, "pending_review", meResp.Data["id_verify_status"],
+		"reuploaded primary ID must derive pending_review on /api/users/me")
 
 	instID := seedTierInstrument(t, f.db, f.tenantID, f.orgID, 500, nil)
 	orderRouter := gin.New()
