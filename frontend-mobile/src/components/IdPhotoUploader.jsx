@@ -69,9 +69,19 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   // #1686: initialUrl arrives asynchronously (EditProfile fetchUser) — the
   // component state must follow the prop after mount, otherwise the saved
   // id photo never shows when re-opening the edit page.
+  // #3531: 离页期间上传完成→返回重挂/刷新后 initialUrl 变为新 URL 时也要同步
+  // （旧逻辑 `!url` 只在空预览时生效，会保留旧图/旧 URL）；上传中或 defer
+  // 已选本地文件时不覆盖预览。
+  const lastInitialUrlRef = useRef(initialUrl || '')
   useEffect(() => {
-    if (initialUrl && !url) setUrl(initialUrl)
-  }, [initialUrl])
+    if (!initialUrl) return
+    // 只在 initialUrl 真的切换到新值（或从上传态恢复后）同步；本地删除清空
+    // url 时 initialUrl prop 仍是旧值，不得用旧值把刚删除的照片回弹回来。
+    if (initialUrl === lastInitialUrlRef.current) return
+    if (uploading || pendingFile) return
+    lastInitialUrlRef.current = initialUrl
+    setUrl(initialUrl)
+  }, [initialUrl, uploading, pendingFile])
 
   const getToken = () => storage.getItem('token') || session.getItem('token')
 

@@ -921,6 +921,11 @@ API 来源：
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
+**证件照上传中/失败对「发起人脸识别」CTA 的阻断与离页恢复（#3531）**：
+- 任意证件照槽位上传中或存在失败未重试时，「发起人脸识别」CTA（`data-testid="edit-face-verify-cta"`）置灰弱化（`opacity: 0.5`、底色 `#fef3c7`）且点击不跳转——上传中 toast「证件照正在上传，请稍候」；失败未重试 toast「证件照上传未成功（{names}），请重新上传后再发起人脸识别」；仅上传成功且无失败时 CTA 可跳转。
+- 证件照区持久提示：上传中显示 `data-testid="edit-id-photo-uploading"`（「证件照正在上传，请稍候」）；失败未重试显示 `data-testid="edit-id-photo-upload-failed"`（「证件照上传未成功（{names}），请重新上传后再保存（{reason}）」；reason 为空时仅保留前半句）。
+- 离开页面再返回时恢复上传中/已保存/失败态与 CTA 门禁；上传完成返回后刷新照片 URL 与 `id_verify_status`。模块级 store 不持久化到 localStorage，整页刷新/杀进程后以 `GET /api/users/me` 服务端权威状态为准。
+
 **证件变更失效提示（#3161）**：`GET /api/users/me` 返回 `identity_invalidated_at` 非空且 `face_verified=false` 时，编辑资料页证件照区上方显示提示「证件已变更，需重新完成实名核身」；核身页在 `id_verify_status != verified` 且 `identity_invalidated_at` 非空时显示提示条「证件信息已变更，请重新完成实名核身（审核通过后可继续下单）」（不改变既有五态分支与任何状态可退出的出口）。
 
 **已认证卡片分行（#3071）**：`face_verified=true` 的四行（✅ 已认证 / 姓名 / 身份证掩码 / 认证时间）必须**逐行分列**——每行 `<Text>` 显式 `display:'block'`（weapp `<text>` 与 H5 Taro shim `<Text>`→`span` 默认都是 inline，不块级化会并作一行；且 `marginTop` 对 inline 元素垂直方向无效）；文案与顺序固定，**禁止**出现「已认证姓名：…身份证：…认证时间：…」连写。与 `docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款同源，H5 与 weapp 共用同一 `.jsx`。

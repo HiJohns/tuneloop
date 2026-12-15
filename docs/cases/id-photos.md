@@ -371,6 +371,13 @@ none（未上传证件照）
 - 状态查询失败 / `has_image`/`has_video` 缺失或非布尔 → 显示「上传状态查询失败，请重试」+ 重试入口，不显示恢复面板、不猜测完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
 - H5 `video_saved=false`：持久展示「视频保存失败，仅照片已提交」+「重试视频」（仅 video + batch_id 追加）或「仅提交照片」，不得静默成功。五态派生 / 审核队列 / `second_doc` 排除口径不变。
 
+**证件照上传中/失败入口门禁与离页恢复（#3531）**：
+
+- 入口门禁：任意证件照槽位上传中或存在失败未重试时，编辑资料页「发起人脸识别」CTA 置灰弱化且点击不跳转（上传中提示「证件照正在上传，请稍候」，失败提示「证件照上传未成功（…），请重新上传后再发起人脸识别」）；仅上传成功且无失败时可跳转。
+- 持久提示：证件照区显示「证件照正在上传，请稍候」（`edit-id-photo-uploading`）与「证件照上传未成功（{names}），请重新上传后再保存（{reason}）」（`edit-id-photo-upload-failed`，无原因时省略括号段）；重试成功后失败态清除并恢复「证件照已保存」。
+- 离页恢复：模块级上传态 store 保留上传中/失败/已保存状态，离开编辑资料页再返回时恢复提示与 CTA 门禁；上传完成返回后刷新照片 URL 与 `id_verify_status`；不持久化到 localStorage，整页刷新/杀进程后以 `GET /api/users/me` 服务端状态为准。
+- 边界：#3491 覆盖人脸视频/自拍上传离页恢复/进度/取消；本小节省略该范围，仅覆盖证件照上传与「发起人脸识别」入口交互。
+
 **批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。
 
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。
@@ -380,7 +387,7 @@ none（未上传证件照）
 **信息变更判定（#1807 修订）**：仅当提交值与现值**实际不同**才视为身份变更（`identityChanged` 做值比较）——顾客编辑资料（EditProfile）会原样重提交已上传的 `id_photo_front/back`，若按"字段存在"判定会误作废 pending 批次（真实事故：顾客提交自拍后再次保存资料 → 批次被作废 → 审核队列空）。同值重提交：保留 face_verified、保留 pending 批次。
 
 **核身采集入口**（#1811 修订）：
-- 「发起人脸识别」：**始终可用**——编辑资料页按 `id_verify_status` 显示链接（uploaded/rejected 态可点击），进入人脸识别页
+- 「发起人脸识别」：上传成功且无失败时始终可用——编辑资料页按 `id_verify_status` 显示链接（uploaded/rejected 态可点击），进入人脸识别页；证件照上传中提示「证件照正在上传，请稍候」并阻断跳转，上传失败未重试提示「证件照上传未成功（…），请重新上传后再发起人脸识别」并阻断跳转
 - 人脸识别页（weapp）：全屏 Camera 前摄预览 + 快门（拍照帧 → 过渡界面[确认照片 + 重新拍摄/继续录视频] → 录像 5s → 最后 2s 随机动作引导 → 停止）→ 分离上传 → 自动返回编辑资料页
 - 人脸识别页（H5）：卡片式上传（FaceCaptureUploader，自拍照片 + 动态视频，下期统一为前摄引导）
 

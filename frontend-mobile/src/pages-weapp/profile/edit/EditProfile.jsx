@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Input, Button } from '@tarojs/components'
 import { useNavigate } from 'react-router-dom'
@@ -8,6 +8,7 @@ import AddressManager from '../../../components/AddressManager'
 import { formatBeijingDateTimeShort } from '../../../utils/format'
 import { parseJWT } from '../../../platform/init'
 import IdPhotoUploader from '../../../components/IdPhotoUploader'
+import { getSnapshot, subscribe, reportUploadState, markPhotoSaved } from '../../../utils/idPhotoUploadStore'
 import { t } from '../../../i18n'
 
 
@@ -35,16 +36,32 @@ export default function EditProfile() {
   const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('') // #3161: 证件变更失效标记
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
-  // #3007: 证件照上传态（失败 / 上传中）——保存门禁据此阻断「保存成功」假象。
-  const [photoUploadFailures, setPhotoUploadFailures] = useState({})
-  const [photoUploading, setPhotoUploading] = useState({})
-  const [photoSaved, setPhotoSaved] = useState(false) // #3486: 上传/删除成功即已自动持久化
+  // #3007/#3531: 证件照上传聚合态（上传中 / 失败未重试 / 已保存）提升为模块级 store，
+  // 离页卸载后返回仍可恢复；保存门禁与「发起人脸识别」CTA 门禁均以此为准。
+  const [photoState, setPhotoState] = useState(() => getSnapshot())
+  const photoUploadFailures = photoState.failures
+  const photoUploading = photoState.uploading
+  const photoSaved = photoState.saved // #3486: 上传/删除成功即已自动持久化
+  const hadUploadingRef = useRef(false)
   const baseUrl = env.apiBaseUrl
   const navigate = useNavigate()
 
-  // #1807: 进入独立「人脸识别模式」页（自拍照片 + 动态视频采样）。
+  useEffect(() => subscribe(setPhotoState), [])
+
+  // #1807/#3531: 进入独立「人脸识别模式」页（自拍照片 + 动态视频采样）。
   // H5 用 react-router 路径；weapp 用完整 /pages-weapp/... 路径（#1665 跨端导航规则）。
+  // 上传中或存在失败未重试时阻断跳转，避免丢反馈/照片替换与核身批次竞态。
   const goFaceVerify = () => {
+    if (Object.keys(photoUploading).length > 0) {
+      dialog.toast(t('证件照正在上传，请稍候'))
+      return
+    }
+    const failedSides = Object.keys(photoUploadFailures)
+    if (failedSides.length > 0) {
+      const names = failedSides.map((side) => PHOTO_SIDE_LABELS[side] || side).join('、')
+      dialog.toast(t('证件照上传未成功（{names}），请重新上传后再发起人脸识别', { names }))
+      return
+    }
     if (!env.isMiniProgram) return navigate('/face-verify')
     Taro.navigateTo({ url: '/pages-weapp/face-verify/index' })
   }
@@ -124,10 +141,22 @@ export default function EditProfile() {
   const handlePhotoChange = (side, url) => {
     if (side === 'front') setIdPhotoFront(url || '')
     else if (side === 'back') setIdPhotoBack(url || '')
-    setPhotoSaved(true)
+    markPhotoSaved()
     const override = url ? {} : (side === 'front' ? { frontCleared: true } : { backCleared: true })
     refreshIdVerifyState(override)
   }
+
+  // #3531: 上一次仍有上传、本次已全部结束且无失败 → 刷新服务端权威
+  // id_verify_status / id_photo_*（覆盖离页期间完成的上传）。
+  useEffect(() => {
+    const hasUploading = Object.keys(photoUploading).length > 0
+    const hasFailures = Object.keys(photoUploadFailures).length > 0
+    const hadUploading = hadUploadingRef.current
+    hadUploadingRef.current = hasUploading
+    if (hadUploading && !hasUploading && !hasFailures) {
+      refreshIdVerifyState()
+    }
+  }, [photoUploading, photoUploadFailures])
 
   const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
   // #2239：从「证件照管理」/人脸识别页带 ?section=id-photo 直达 → 自动滚动到证件照区块
@@ -150,22 +179,14 @@ export default function EditProfile() {
     fetchUser()
   })
 
-  // #3007: 上传组件回传状态（uploading/done/failed）→ 记录每个槽位的失败/上传中。
-  // onChange 成功仍由各自 setter 处理；这里只维护保存门禁所需的聚合态。
+  // #3007/#3531: 上传组件回传状态（uploading/done/failed）→ 写入模块级 store。
+  // onChange 成功仍由各自 setter 处理；这里只维护保存/CTA 门禁所需的聚合态。
   const applyPhotoUploadState = (side, state, message) => {
-    const withoutSide = (obj) => {
-      if (!Object.prototype.hasOwnProperty.call(obj, side)) return obj
-      const next = { ...obj }
-      delete next[side]
-      return next
-    }
-    if (state === 'uploading' || state === 'failed') setPhotoSaved(false)
-    setPhotoUploading(prev => (state === 'uploading' ? { ...prev, [side]: true } : withoutSide(prev)))
-    setPhotoUploadFailures(prev => (
-      state === 'failed'
-        ? { ...prev, [side]: message || t('证件照上传失败，请重试') }
-        : withoutSide(prev)
-    ))
+    reportUploadState(
+      side,
+      state,
+      state === 'failed' ? (message || t('证件照上传失败，请重试')) : message,
+    )
   }
 
   const handleSave = async () => {
@@ -277,6 +298,31 @@ export default function EditProfile() {
     return null
   }
 
+  // #3531: 上传中/失败未重试的聚合展示与「发起人脸识别」CTA 弱化样式。
+  const failedPhotoSides = Object.keys(photoUploadFailures)
+  const hasPhotoUploading = Object.keys(photoUploading).length > 0
+  const hasPhotoFailures = failedPhotoSides.length > 0
+  const failedPhotoNames = failedPhotoSides
+    .map((side) => PHOTO_SIDE_LABELS[side] || side)
+    .join('、')
+  const failedPhotoReasons = failedPhotoSides
+    .map((side) => photoUploadFailures[side])
+    .filter(Boolean)
+    .join('；')
+  const faceCtaBlocked = hasPhotoUploading || hasPhotoFailures
+  const faceCtaStyle = {
+    marginTop: 8,
+    width: '100%',
+    height: 36,
+    backgroundColor: faceCtaBlocked ? '#fef3c7' : '#fde68a',
+    opacity: faceCtaBlocked ? 0.5 : 1,
+    borderRadius: 8,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+  }
+
   return (
     <View style={{ height: '100vh', backgroundColor: '#f4f4f5', display: 'flex', flexDirection: 'column' }}>
       <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 12, padding: 16 }}>
@@ -325,6 +371,16 @@ export default function EditProfile() {
           {photoSaved && (
             <Text data-testid="edit-id-photo-saved" style={{ fontSize: 12, color: '#16a34a', marginBottom: 8, display: 'block' }}>证件照已保存</Text>
           )}
+          {hasPhotoUploading && (
+            <Text data-testid="edit-id-photo-uploading" style={{ fontSize: 12, color: '#b45309', marginBottom: 8, display: 'block' }}>{t('证件照正在上传，请稍候')}</Text>
+          )}
+          {hasPhotoFailures && (
+            <Text data-testid="edit-id-photo-upload-failed" style={{ fontSize: 12, color: '#dc2626', marginBottom: 8, display: 'block' }}>
+              {failedPhotoReasons
+                ? t('证件照上传未成功（{names}），请重新上传后再保存（{reason}）', { names: failedPhotoNames, reason: failedPhotoReasons })
+                : t('证件照上传未成功（{names}），请重新上传后再保存', { names: failedPhotoNames })}
+            </Text>
+          )}
           {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
           <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
           <View>
@@ -366,7 +422,7 @@ export default function EditProfile() {
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
                 {idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '请重新发起人脸识别'}
               </Text>
-              <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+              <View data-testid="edit-face-verify-cta" onClick={goFaceVerify} style={faceCtaStyle}>
                 <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
               </View>
             </View>
@@ -374,7 +430,7 @@ export default function EditProfile() {
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
               <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>身份证照片已上传</Text>
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>待完成人脸识别</Text>
-              <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+              <View data-testid="edit-face-verify-cta" onClick={goFaceVerify} style={faceCtaStyle}>
                 <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
               </View>
             </View>
