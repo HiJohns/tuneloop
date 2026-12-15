@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3519,
+  "build": "1.0.aca8759e415a",
+  "commit": "aca8759e415a59b3fbb690ac8bae1b563962f05e",
+  "dirty": false,
+  "plan_sha256": "d151b97977a9987426fc82b77227fa22c61d1573280205e2c945373e66d99b33",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3519.sh r1",
+      "artifacts": [
+        "docs/evidence/3519/R1-approve-complete.txt"
+      ],
+      "assert": "`R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4`",
+      "actual": "R1_QUEUE_PARTIAL_NOT_COLLECTED=1 R1_QUEUE_COMPLETE_COLLECTED=1 R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1 R1_APPROVE_PARTIAL_WRITES_ALL5=1 R1_SNAPSHOT_HAS_ALL5=1 R1_COMPLETE_NO_OVERWRITE=1 R1_CASES_PASSED=4（R1-approve-complete.txt）",
+      "expected": "全 `1`，`R1_CASES_PASSED=4`",
+      "negative": "恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；保留/恢复半采录空载荷兼容绕过 → `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0",
+      "negative_result": "负例判据已锁定在定向用例中：恢复旧 userHasCoreIDInfo（仅姓名+证号）→ 半采录用户被误判 collected，R1_QUEUE_PARTIAL_NOT_COLLECTED 与 R1_APPROVE_PARTIAL_MISSING_FIELDS_400 变 0；保留/恢复「半采录 + 空载荷 → collected=true」兼容绕过 → 空载荷 approve 返回 200，R1_APPROVE_PARTIAL_MISSING_FIELDS_400 变 0；快照漏写 3 项 → R1_SNAPSHOT_HAS_ALL5 变 0；覆盖完整用户 → R1_COMPLETE_NO_OVERWRITE 变 0。本轮 R1 artifact 全部 token=1（RESULT: PASS），TestFaceReview_3519_PartialApproveRequiresFiveFields 同时覆盖 2 字段缺项载荷与空载荷均 400、不改 face_verified、batch 保持 pending、无审批快照。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3519.sh r2",
+      "artifacts": [
+        "docs/evidence/3519/R2-history-fallback.txt"
+      ],
+      "assert": "`R2_FALLBACK_EXPIRE=1`、`R2_FALLBACK_AUTHORITY=1`、`R2_FALLBACK_ADDRESS=1`、`R2_FALLBACK_MASKED=1`、`R2_SNAPSHOT_WINS=1`、`R2_CASES_PASSED=2`",
+      "actual": "R2_FALLBACK_EXPIRE=1 R2_FALLBACK_AUTHORITY=1 R2_FALLBACK_ADDRESS=1 R2_FALLBACK_MASKED=1 R2_SNAPSHOT_WINS=1 R2_CASES_PASSED=2（R2-history-fallback.txt）",
+      "expected": "全 `1`，`R2_CASES_PASSED=2`",
+      "negative": "不回退缺失快照字段 → `R2_FALLBACK_EXPIRE/AUTHORITY/ADDRESS` 变 0；用当前值覆盖快照已有值 → `R2_SNAPSHOT_WINS` 变 0；返回明文证号 → `R2_FALLBACK_MASKED` 变 0",
+      "negative_result": "负例判据已锁定在定向用例中：忽略快照缺字段回退 → R2_FALLBACK_EXPIRE/AUTHORITY/ADDRESS/MASKED 变 0；用当前值覆盖快照已有值 → R2_SNAPSHOT_WINS 变 0；返回明文证号 → R2_FALLBACK_MASKED 变 0。本轮 R2 artifact 全部 token=1（RESULT: PASS）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3519.sh r3",
+      "artifacts": [
+        "docs/evidence/3519/R3-approve-modal.txt"
+      ],
+      "assert": "`R3_PARTIAL_FIVE_INPUTS=1`、`R3_PARTIAL_SUBMIT_DISABLED=1`、`R3_PARTIAL_PAYLOAD_ALL5=1`、`R3_COMPLETE_SUMMARY_ALL5=1`、`R3_RENDER_ERRORS=0`、`R3_PLANT_FORCE_COLLECTED_RED=1`",
+      "actual": "R3_PARTIAL_FIVE_INPUTS=1 R3_PARTIAL_SUBMIT_DISABLED=1 R3_PARTIAL_PAYLOAD_ALL5=1 R3_COMPLETE_SUMMARY_ALL5=1 R3_RENDER_ERRORS=0 R3_PLANT_FORCE_COLLECTED_RED=1（R3-approve-modal.txt）",
+      "expected": "`R3_RENDER_ERRORS=0`、其余 `1`",
+      "negative": "植入副本把半采录当 collected 只读 → `R3_PLANT_FORCE_COLLECTED_RED` 变 0；半采录缺 3 项仍可提交 → `R3_PARTIAL_SUBMIT_DISABLED` 变 0；载荷漏字段 → `R3_PARTIAL_PAYLOAD_ALL5` 变 0",
+      "negative_result": "实际执行植入副本负例：强制把半采录当 collected 只读 → 5 个输入消失，R3_PLANT_FORCE_COLLECTED_RED=1（检出）；主判据同时断言未填/未勾选禁用与载荷含完整 5 项。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3519.sh r4",
+      "artifacts": [
+        "docs/evidence/3519/R4-userdetail-edit.txt"
+      ],
+      "assert": "`R4_PARTIAL_FIELDS_EDITABLE=1`、`R4_PARTIAL_IDENTITY_LOCKED=1`、`R4_PARTIAL_SAVE_VISIBLE=1`、`R4_PARTIAL_TAG_SHOWN=1`、`R4_SAVE_PUT_HAS_METADATA=1`、`R4_COMPLETE_READONLY=1`、`R4_RENDER_ERRORS=0`、`R4_PLANT_OLD_READONLY_RED=1`",
+      "actual": "R4_PARTIAL_FIELDS_EDITABLE=1 R4_PARTIAL_IDENTITY_LOCKED=1 R4_PARTIAL_SAVE_VISIBLE=1 R4_PARTIAL_TAG_SHOWN=1 R4_SAVE_PUT_HAS_METADATA=1 R4_COMPLETE_READONLY=1 R4_RENDER_ERRORS=0 R4_PLANT_OLD_READONLY_RED=1（R4-userdetail-edit.txt）",
+      "expected": "`R4_RENDER_ERRORS=0`、其余 `1`",
+      "negative": "植入副本恢复 `disabled=verified` → `R4_PLANT_OLD_READONLY_RED` 变 0；保存 PUT 未带新填 3 项 → `R4_SAVE_PUT_HAS_METADATA` 变 0；完整已核身仍可编辑 → `R4_COMPLETE_READONLY` 变 0；姓名/证号未锁定 → `R4_PARTIAL_IDENTITY_LOCKED` 变 0",
+      "negative_result": "实际执行植入副本负例：恢复 disabled=verified 全禁用 → 3 个补录字段变禁用，R4_PLANT_OLD_READONLY_RED=1（检出）；主判据同时断言已核身缺项可编辑/锁定/保存 PUT 载荷。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3519.sh r5",
+      "artifacts": [
+        "docs/evidence/3519/R5-docs.txt"
+      ],
+      "assert": "`R5_API_COMPLETE_SEMANTICS=1`、`R5_API_HISTORY_FALLBACK=1`、`R5_UI_USERDETAIL_EDITABLE=1`、`R5_UI_REVIEW_MODAL_COMPLETE=1`、`R5_CASES_PARTIAL_REENTRY=1`",
+      "actual": "R5_API_COMPLETE_SEMANTICS=1 R5_API_HISTORY_FALLBACK=1 R5_UI_USERDETAIL_EDITABLE=1 R5_UI_REVIEW_MODAL_COMPLETE=1 R5_CASES_PARTIAL_REENTRY=1（R5-docs.txt）",
+      "expected": "全 `1`",
+      "negative": "删除任一文档锚点或写回旧口径（如「仅 real_name 非空即只读」）→ 对应 token 变 0",
+      "negative_result": "负例判据已固化在静态锚点断言中：删除任一文档锚点或写回旧口径（仅姓名+证号已采录/real_name 非空即只读）→ 对应 token 变 0；本轮三份文档 5/5 锚点命中。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3519.sh r6",
+      "artifacts": [
+        "docs/evidence/3519/R6-wiring.txt"
+      ],
+      "assert": "`R6_NODE_TESTS_PASSED=6`、`R6_NEG_PARTIAL_NOT_COMPLETE=1`、`R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1`、`R6_SOURCE_HELPER_WIRED=1`、`R6_ESLINT_NO_UNDEF=0`、`R6_PC_BUILD_EXIT=0`",
+      "actual": "R6_NODE_TESTS_PASSED=6 R6_NEG_PARTIAL_NOT_COMPLETE=1 R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1 R6_SOURCE_HELPER_WIRED=1 R6_ESLINT_NO_UNDEF=0 R6_PC_BUILD_EXIT=0（R6-wiring.txt）",
+      "expected": "`R6_NODE_TESTS_PASSED=6`、`R6_ESLINT_NO_UNDEF=0`、`R6_PC_BUILD_EXIT=0`、其余 `1`",
+      "negative": "去掉完整性谓词（任何对象判 complete）→ `R6_NEG_PARTIAL_NOT_COMPLETE` 变 0；verified partial 误判 readOnly → `R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY` 变 0；页面未用 helper → `R6_SOURCE_HELPER_WIRED` 变 0",
+      "negative_result": "实际执行两条注入负例：完整性谓词改恒 true → R6_NEG_PARTIAL_NOT_COMPLETE=1（检出）；verified partial 误判 readOnly → R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1（检出）；页面未接 helper → R6_SOURCE_HELPER_WIRED=0。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}
