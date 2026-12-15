@@ -21,7 +21,7 @@ import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { CHECKOUT_BAR_MIN_CLEARANCE, computeBarClearance } from '../utils/scrollLayout'
-import { fetchWaiverEligibility, secondDocVerifiedOf } from '../utils/depositWaiver'
+import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
 
 // #3371：下单页底栏高度运行时测量（同 Home.jsx #2343 口径）；无 selector query
 // （smoke/H5/jsdom）一律回落下限，分支不得抛错。
@@ -454,7 +454,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       return
     }
     if (!gPhotoOther) {
-      dialog.alert(t("请上传其他证件照（学生证/工作证）"))
+      dialog.alert(t("请上传担保合同"))
       return
     }
     setSavingGuarantor(true)
@@ -601,6 +601,10 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                 <Text style={{ fontSize: 12, color: '#b45309', lineHeight: '18px' }}>{t("应提供两位担保人的联系方式。我们的员工将会与他们联系确认。")}</Text>
               </View>
 
+              <View data-testid="guarantee-template-download" onClick={() => downloadGuaranteeContractTemplate(env.apiBaseUrl)} style={{ marginBottom: 10 }}>
+                <Text style={{ fontSize: 12, color: '#915F38', textDecorationLine: 'underline' }}>{t("下载担保合同模板")}</Text>
+              </View>
+
               {guarantors.length > 0 && (
                 <View style={{ marginBottom: 10 }}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 6 }}>{t("已保存担保人")}</Text>
@@ -668,8 +672,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                       <IdPhotoUploader side="back" onChange={setGPhotoBack} />
                     </View>
                     <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                      <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("其他证件*")}</Text>
-                      <IdPhotoUploader side="other" onChange={setGPhotoOther} />
+                      <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("担保合同*")}</Text>
+                      <IdPhotoUploader side="other" uploadPath="/upload" label={t("担保合同")} onChange={setGPhotoOther} />
                     </View>
                   </View>
                   <Button onClick={savingGuarantor ? undefined : handleSaveGuarantor}

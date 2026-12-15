@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3520,
+  "build": "1.0.ac620291142f",
+  "commit": "ac620291142f884077b4f08cd97cb3907ae7ff36",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3520.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3520/R1-checkout-h5.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 断言全绿",
+      "actual": "H5 jsdom 真实渲染 /checkout?id=inst-1，点击「差额押金」+「+ 新增担保人」：渲染「担保合同*」且无「其他证件」；点击「下载担保合同模板」调用 window.open('/deposit-waiver-guarantee-contract-template.pdf', '_blank')；未上传合同时 dialog.alert 精确为「请上传担保合同」；上传合同命中 POST /api/upload 且无 /api/user/id-photo side=other；保存请求 body.other_cert_photo=/uploads/media/contract.jpg；artifact 全 token=1 且末行 RESULT: PASS",
+      "expected": "`R1_RENDER=1`、`R1_LABEL_CONTRACT=1`、`R1_OLD_LABEL_ABSENT=1`、`R1_TEMPLATE_LINK=1`、`R1_TEMPLATE_URL=1`、`R1_CONTRACT_REQUIRED_ALERT=1`、`R1_CONTRACT_UPLOAD_ENDPOINT=1`、`R1_SAVE_BODY_CONTRACT=1`、`R1_OK=1`",
+      "negative": "仍显示「其他证件*」或提示「请上传其他证件照（学生证/工作证）」→ `R1_OLD_LABEL_ABSENT`/`R1_CONTRACT_REQUIRED_ALERT` 取 0；第三槽仍上传 `/api/user/id-photo` → `R1_CONTRACT_UPLOAD_ENDPOINT` 取 0；模板链接 URL 缺文件名/不是新窗口 → `R1_TEMPLATE_URL` 取 0",
+      "negative_result": "负例可证伪：测试断言 label 「担保合同*」存在且 body 不含「其他证件」；若保留旧「其他证件*」→ R1_OLD_LABEL_ABSENT=0；缺少合同上传时若沿用旧提示 → R1_CONTRACT_REQUIRED_ALERT=0；第三槽若仍走 /api/user/id-photo(side=other) → R1_CONTRACT_UPLOAD_ENDPOINT=0；模板 window.open 参数不匹配 → R1_TEMPLATE_URL=0；上述任一断言失败使 vitest 退出非 0，runner 缺失 token 且 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3520.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3520/R2-checkout-weapp.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 断言全绿（weapp 分支）",
+      "actual": "weapp 分支 jsdom 真实渲染（window.__wxjs_environment=miniprogram + vi.resetModules()）：渲染「担保合同*」且无「其他证件」；模板点击成功路径调用 Taro.downloadFile(url 以 /deposit-waiver-guarantee-contract-template.pdf 结尾) → Taro.openDocument({fileType:'pdf'})；downloadFile reject 路径调用 Taro.setClipboardData({data:url}) + dialog.toast 提示；担保合同选图上传命中 POST /api/upload 且无 /api/user/id-photo；artifact 全 token=1 且末行 RESULT: PASS",
+      "expected": "`R2_RENDER=1`、`R2_LABEL_CONTRACT=1`、`R2_OLD_LABEL_ABSENT=1`、`R2_TEMPLATE_LINK=1`、`R2_TEMPLATE_URL=1`、`R2_DOWNLOAD_FILE=1`、`R2_OPEN_DOCUMENT=1`、`R2_FAIL_FALLBACK_CLIPBOARD=1`、`R2_CONTRACT_UPLOAD_ENDPOINT=1`、`R2_OK=1`",
+      "negative": "weapp 点击模板未调用 `downloadFile` 或未 `openDocument(fileType:'pdf')` → `R2_DOWNLOAD_FILE`/`R2_OPEN_DOCUMENT` 取 0；下载失败静默吞错（无 clipboard/toast）→ `R2_FAIL_FALLBACK_CLIPBOARD` 取 0；第三槽仍走 `/api/user/id-photo` → `R2_CONTRACT_UPLOAD_ENDPOINT` 取 0",
+      "negative_result": "负例可证伪：weapp 点击模板若未调用 downloadFile 或 openDocument(fileType 非 pdf) → R2_DOWNLOAD_FILE/R2_OPEN_DOCUMENT=0；downloadFile reject 若静默吞错无 clipboard/toast → R2_FAIL_FALLBACK_CLIPBOARD=0；第三槽仍走 /api/user/id-photo → R2_CONTRACT_UPLOAD_ENDPOINT=0；任一断言失败使测试失败且 runner RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3520.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3520/R3-template-docs.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 文件/文档静态断言 + 负例判定",
+      "actual": "静态资产与文档核对：deposit-waiver-guarantee-contract-template.pdf 存在、首 5 字节 %PDF-、24493 bytes (>2048)；depositWaiver 常量路径一致；ui.md/lease.md/features.md 含担保合同与下载担保合同模板口径，h5-weapp-differences.md 含 A33/downloadFile/openDocument；H5/weapp Checkout 已无旧文案；负例副本删关键文本后检测器判红（R3_NEG_MISSING_DOC_TEXT=1）；artifact 全 token=1 且末行 RESULT: PASS",
+      "expected": "`R3_TEMPLATE_EXISTS=1`、`R3_TEMPLATE_PDF_MAGIC=1`、`R3_TEMPLATE_SIZE_OK=1`、`R3_HELPER_PATH_MATCH=1`、`R3_UI_DOC=1`、`R3_CASES_DOC=1`、`R3_FEATURES_DOC=1`、`R3_H5_WEAPP_DIFF_DOC=1`、`R3_OLD_COPY_ABSENT=1`、`R3_NEG_MISSING_DOC_TEXT=1`、`R3_OK=1`",
+      "negative": "模板文件缺失/非 PDF/过小 → 对应 token 取 0；文档缺担保合同/模板下载口径 → 对应 token 取 0；Checkout 仍含旧文案 → `R3_OLD_COPY_ABSENT` 取 0；负例副本删关键文本后检测器未判红 → `R3_NEG_MISSING_DOC_TEXT` 取 0",
+      "negative_result": "负例实测：复制 ui.md 并 grep -v 删除含「担保合同」的行后，doc_contract_ok 检测器返回非 0，故 R3_NEG_MISSING_DOC_TEXT=1；若检测器不判红则为 0；模板缺失/非 PDF/≤2048 或旧 Checkout 文案残留同样使对应 token=0 且 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3520.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3520/R4-weapp-build.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + Node 22 weapp 构建 exit 0 + wxml 原生标签探针 + ESLint + 既有 page-smoke 全绿",
+      "actual": "Node 22 下 npm run build:weapp exit 0；dist-weapp/*.wxml（除 base.wxml）原生 HTML 交互/媒体标签命中 0；产物 JS 含担保合同模板文案（含 unicode 转义形态）；改动源文件 ESLint no-undef=0；既有 id-photo-flow-3160.test.jsx 回归全绿；artifact token（R4_BUILD_EXIT=0/R4_NATIVE_WXML_HITS=0/R4_BUNDLE_CONTRACT=1/R4_ESLINT_NOUNDEF=0/R4_IDPHOTO_REGRESSION=1/R4_OK=1）与末行 RESULT: PASS",
+      "expected": "`R4_BUILD_EXIT=0`、`R4_NATIVE_WXML_HITS=0`、`R4_BUNDLE_CONTRACT=1`、`R4_ESLINT_NOUNDEF=0`、`R4_IDPHOTO_REGRESSION=1`、`R4_OK=1`",
+      "negative": "构建失败 → `R4_BUILD_EXIT` 非 0；用原生 `<button>/<input>` 渲染模板下载/上传区 → `R4_NATIVE_WXML_HITS` > 0；改坏默认 `IdPhotoUploader` 上传 → `R4_IDPHOTO_REGRESSION` 取 0；lint 出现 `no-undef` → `R4_ESLINT_NOUNDEF` > 0",
+      "negative_result": "负例可证伪：build 失败 → R4_BUILD_EXIT 非 0；新增原生 button/input 渲染上传区 → R4_NATIVE_WXML_HITS > 0；破坏默认 IdPhotoUploader 上传路径 → id-photo-flow-3160 回归失败 → R4_IDPHOTO_REGRESSION=0；lint 出现 no-undef → R4_ESLINT_NOUNDEF > 0；任一条件不满足 R4_OK=0 且 RESULT: FAIL",
+      "pass": true
+    }
+  ]
+}

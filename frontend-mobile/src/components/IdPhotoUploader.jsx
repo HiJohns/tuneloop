@@ -60,7 +60,7 @@ const normalizeDeleteResponse = (res) => ({
   data: res?.data,
 })
 
-const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, onUploadStateChange }, ref) {
+const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
@@ -104,13 +104,17 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       const base = env.apiBaseUrl || '/api'
       // Determine upload endpoint: session-scoped (no auth) or user-scoped (with token)
       const useSession = sessionUpload?.sessionId
-      const uploadUrl = useSession
-        ? `${base}/auth/registration-sessions/${sessionUpload.sessionId}/id-photo`
-        : `${base}/user/id-photo`
+      const customUpload = !!uploadPath
+      const customPath = uploadPath ? (uploadPath.startsWith('/') ? uploadPath : `/${uploadPath}`) : ''
+      const uploadUrl = customUpload
+        ? `${base}${customPath}`
+        : useSession
+          ? `${base}/auth/registration-sessions/${sessionUpload.sessionId}/id-photo`
+          : `${base}/user/id-photo`
       // #2184: 统一走 platform.uploadFile；会话上传为匿名 public 端点 → auth:false，用户上传自动注入 token
       const resp = await uploadFile(uploadUrl, fileOrPath, {
         name: 'file',
-        formData: { side, ...extraFields },
+        formData: customUpload ? { ...extraFields } : { side, ...extraFields },
         auth: !useSession,
       })
       // #3160: 先解析响应体，再判定状态——旧的「先 throw 'upload failed'」会让
@@ -178,14 +182,18 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       try {
         const base = env.apiBaseUrl || '/api'
         const useSession = overrideSessionId || sessionUpload?.sessionId
-        const uploadUrl = useSession
-          ? `${base}/auth/registration-sessions/${useSession}/id-photo`
-          : `${base}/user/id-photo`
+        const customUpload = !!uploadPath
+        const customPath = uploadPath ? (uploadPath.startsWith('/') ? uploadPath : `/${uploadPath}`) : ''
+        const uploadUrl = customUpload
+          ? `${base}${customPath}`
+          : useSession
+            ? `${base}/auth/registration-sessions/${useSession}/id-photo`
+            : `${base}/user/id-photo`
 
         // #2184: 统一走 platform.uploadFile；会话上传匿名 auth:false，用户上传自动注入 token
         const resp = await uploadFile(uploadUrl, pendingFile, {
           name: 'file',
-          formData: { side, ...extraFields, ...(overrideExtraFields || {}) },
+          formData: customUpload ? { ...extraFields, ...(overrideExtraFields || {}) } : { side, ...extraFields, ...(overrideExtraFields || {}) },
           auth: !useSession,
         })
         // #3160: 与立即上传同一顺序——先解析响应体，再判定（延迟上传同样要展示服务端原文）。
@@ -242,6 +250,17 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     const confirmed = await dialog.confirm(t('删除后需重新上传并重新审核，确定删除该证件照？'))
     if (!confirmed) return
 
+    // #3520: custom upload slots (e.g. guarantee contract) only clear local state;
+    // never DELETE /user/id-photo (that would wipe the user's own ID photo).
+    if (uploadPath) {
+      setUrl('')
+      setPendingFile(null)
+      if (onChange) onChange('')
+      if (onClear) onClear()
+      reportUploadState('done')
+      return
+    }
+
     const base = env.apiBaseUrl || '/api'
     const headers = { Authorization: 'Bearer ' + getToken() }
     let resp
@@ -278,7 +297,7 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   const labelMap = { front: '正面', back: '反面', other: '其他证件' }
-  const label = labelMap[side] || side
+  const label = customLabel || labelMap[side] || side
 
   return (
     <View className={`flex flex-col ${leftAligned ? 'items-start' : 'items-center'}`}>
