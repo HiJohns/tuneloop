@@ -335,17 +335,6 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			}
 		} else {
 			collected = targetUserFound && userHasCompleteIDInfo(&targetUser)
-			// Legacy approve compatibility (#1822/#3166/#3298): when a previously
-			// collected (core name+number) user is approved with an empty ID
-			// payload (re-verify only, no fields to write), keep the pre-#3519
-			// behavior. If any ID field is supplied, the complete-5-field path
-			// below applies (half-collected users with 2 fields still 400).
-			if !collected && targetUserFound && userHasCoreIDInfo(&targetUser) &&
-				strings.TrimSpace(req.RealName) == "" && strings.TrimSpace(req.IdCardNo) == "" &&
-				strings.TrimSpace(req.IdCardExpire) == "" && strings.TrimSpace(req.IdCardAuthority) == "" &&
-				strings.TrimSpace(req.IdCardAddress) == "" {
-				collected = true
-			}
 			if !collected && (strings.TrimSpace(req.RealName) == "" || strings.TrimSpace(req.IdCardNo) == "" ||
 				strings.TrimSpace(req.IdCardExpire) == "" || strings.TrimSpace(req.IdCardAuthority) == "" ||
 				strings.TrimSpace(req.IdCardAddress) == "") {

@@ -1,7 +1,9 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3519 — 【bug】顾客上传身份证，人脸核验后，后台审核页面及用户详细信息页面，身份信息均显示不全。
 Checks-Index: v1
+
+> **Rev 2（plan_gap 补充）**：按 Issue 评论 `## Investigation Packet — plan gap (#3519)` 将 3 个依赖「半采录空载荷 approve 200」旧语义的既有测试加入 `### Files`（`backend/handlers/identity_requeue_3166_test.go`、`backend/handlers/face_review_history_test.go`、`backend/handlers/face_review_name_check_3298_test.go`），并明确 R1 必须覆盖半采录空载荷 400、禁止保留运行时兼容绕过、按 AGENTS.md §语义变更翻转旧断言。语义仍为 D1 严格 5 项，不新增/放宽任何验收口径，合同 token 名称与行数保持不变。
 
 Tags: bug, code:go, ui, doc, api-contract
 
@@ -40,6 +42,7 @@ Tags: bug, code:go, ui, doc, api-contract
 | F12 | 端点存在性（只读核对）：`POST /api/user/face-verify/token`、`GET /api/admin/face-review/queue`、`POST /api/admin/face-review/:batchId`、`GET /api/admin/face-review/history`、`GET /api/admin/user-management/:id`、`PUT /api/admin/user-management/:id/id-card` 均已在 `backend/main.go` 注册；本单**不改路由** | `backend/main.go:375-379`、`:496-507`、`:812-818` |
 | F13 | PC 无 jsdom/@testing-library/vitest；既有真实 DOM 证据形态 = esbuild 打包真实组件 + headless Chromium（`scripts/verify-3492-ui.mjs` / `verify-3298.mjs` 可复用） | `frontend-pc/package.json`；`scripts/verify-3492-ui.mjs` |
 | F14 | 现有 `face_review_1791_test.go` 的已采录 fixture 已含 5 项（`setupReviewUserCollected`），本单收紧谓词后既有断言保持通过；需新增半采录红绿用例 | `backend/handlers/face_review_1791_test.go:355-413` |
+| F15 | 3 个既有测试依赖「半采录（仅姓名+证号）空载荷 approve 200」旧语义，移除兼容绕过后按 D1 将返回 400 而变红，必须按 AGENTS.md §语义变更翻转旧断言/夹具：`TestIdentityRequeueClosure3166`（`seedUser` 只写姓名+证号，`:367-376` 空载荷 approve）、`TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298`（共享 `newFrhEnv` 的 `userR` 只写姓名+证号，`:305-308` 空载荷 approve） | `backend/handlers/identity_requeue_3166_test.go:56-78`、`:367-376`；`backend/handlers/face_review_history_test.go:58-65`；`backend/handlers/face_review_name_check_3298_test.go:305-308` |
 
 ## 1. 变更设计（实现前锁定）
 
@@ -57,6 +60,7 @@ func userHasCompleteIDInfo(u *models.User) bool { ... }
 
 - `Queue`：`id_info_collected = userHasCompleteIDInfo(user)`；仅完整时返回姓名/掩码证号/有效期/签发机关/住址摘要，半采录返回 `id_info_collected=false`（前端进入 5 项录入分支，员工按证件照重新填写完整 5 项）。
 - `Review`：`collected = targetUserFound && userHasCompleteIDInfo(&targetUser)`；`!collected` 时强制请求携带 5 项（既有 400 文案不变），并通过后将请求 5 项一并写入 `users`；`collected=true` 保持既有「只读摘要 + 不覆盖已存字段」语义（#1822 防覆盖不倒退）。
+  - **禁止任何兼容绕过**：不得保留「`userHasCoreIDInfo`（仅姓名+证号）+ 空载荷 → 视为 collected」的旧兼容分支（Round 1 Bug 1）。半采录用户无论请求是空载荷还是缺 3 项的 2 字段载荷，均返回 400，保持 `face_verified=false` 与 batch `pending`，不得写审批快照。
 - 快照：`!collected` 走请求值，`collected` 走库内完整 5 项 → 新审批快照必然含全 5 项（证件号仍仅掩码）。
 
 ### 1.2 历史详情补全：快照优先，缺字段回退用户当前值（只展示，不回写）
@@ -104,11 +108,15 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 
 - 新增 `backend/handlers/face_review_idcard_complete_3519_test.go`（真实 PG 测试库；复用同包 `faceReviewRouter`/`setupReviewUser*`）：
   - `TestFaceReview_3519_QueuePartialNotCollected`：仅 `real_name`+`id_card_no` 的用户出现在队列 → `id_info_collected=false`、无完整摘要；
-  - `TestFaceReview_3519_PartialApproveRequiresFiveFields`：半采录 approve 缺 `id_card_expire/authority/address` → 400，不落 `face_verified`；
+  - `TestFaceReview_3519_PartialApproveRequiresFiveFields`：半采录 approve **同时覆盖两种缺项载荷**——（a）缺 `id_card_expire/authority/address` 的 2 字段载荷与（b）完全空载荷 `{"action":"approve","name_matches_id_card":true}`——均返回 400，且 `face_verified=false` / batch 保持 `pending`、不写审批快照；
   - `TestFaceReview_3519_PartialApproveWritesAllFiveAndSnapshot`：半采录 approve 带 5 项 + `name_matches_id_card:true` → `users` 5 项齐全 + `audit_logs.details` 快照含有效期/签发机关/住址且证件号仅掩码；
   - `TestFaceReview_3519_CompleteStillProtected`：完整 5 项用户按旧方式只读确认通过 → 5 项未被空值覆盖（#1822 语义保持）。
   - `TestFaceReviewHistory_3519_FallbackMissingSnapshotFields`：旧快照缺 3 项 + 用户当前已补齐 → history 返回补齐后的 3 项与掩码证号；
   - `TestFaceReviewHistory_3519_SnapshotWinsOverCurrent`：快照已有值且与用户当前值不同 → 返回快照值（不被当前值覆盖）。
+- 既有半采录空载荷夹具/断言翻转（AGENTS.md §语义变更必须翻转旧断言；文件已列入 `### Files`，不得靠保留兼容绕过变绿）：
+  - `backend/handlers/identity_requeue_3166_test.go`：`seedUser`（`:58-78`）的 `realInfo=true` 夹具与 `:367-376` 的 approve 改为完整 5 项（身份复审场景走 `collected=true` 只读通过），保持 `APPROVE_IDENTITY_RESTORES_VERIFIED` 断言；如需覆盖空载荷 400 另在 3519 测试文件断言。
+  - `backend/handlers/face_review_history_test.go` + `backend/handlers/face_review_name_check_3298_test.go`：共享 `newFrhEnv` 的 `userR`（`:58-65`）补齐完整 5 项或 approve 请求携带 5 项，使 `#3298` 通过批次仍为 200；`TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298` 的过滤断言不变。
+  - Work Summary 必须列出上述语义翻转清单（旧期望 → 新期望 + 理由），且旧夹具不得保留「半采录 2 字段 + 空载荷 200」路径。
 - 新增 `frontend-pc/tests/idCardInfo-3519.test.mjs`（`node --test`，6 个用例）：`isIdCardComplete` 全 5 项/空串/空白/缺任一；`resolveIdCardEditState` 四态（verified complete / verified partial / collected / provided）与负例断言（半采录绝不能判 complete；verified partial 绝不能 readOnly）。
 - 新增 `scripts/verify-3519.mjs`（esbuild + headless Chromium，复用 `verify-3492-ui.mjs` 模式）：
   - `approve`：渲染真实 `FaceReviewApproveModal`；fixture A=半采录（`id_info_collected:false`）→ 5 个输入可见、未填写/未勾选时「确认通过」禁用、填写 5 项并勾选后提交载荷含 5 项且 `name_matches_id_card:true`；fixture B=完整已采录摘要含全部 5 项；植入副本（强制把 A 当 collected 只读）负例判红。
@@ -137,7 +145,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |--------|-----------|-----------|----------|----------|----------|------------------------|
-| R1 后端审核完整性：半采录判未采录、approve 强制 5 项并落库全 5 项+快照全 5 项；完整用户仍不覆盖 | `backend/handlers/face_review.go`、`backend/handlers/face_review_idcard_complete_3519_test.go` | `GET /api/admin/face-review/queue` / `POST /api/admin/face-review/:batchId` → `bash scripts/verify-3519.sh r1` | 真实 PG 测试库；fixture=仅姓名+证号半采录 / 完整 5 项 / approve 缺 3 项 / approve 带 5 项 | backend（Go 定向用例，真实 handler+DB） | `R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4` | `bash scripts/verify-3519.sh r1 > docs/evidence/3519/R1-approve-complete.txt 2>&1` |
+| R1 后端审核完整性：半采录判未采录、approve 强制 5 项（2 字段缺项与空载荷均 400）并落库全 5 项+快照全 5 项；完整用户仍不覆盖；#3166/#3298 旧夹具按新语义翻转通过 | `backend/handlers/face_review.go`、`backend/handlers/face_review_idcard_complete_3519_test.go`、`backend/handlers/identity_requeue_3166_test.go`、`backend/handlers/face_review_history_test.go`、`backend/handlers/face_review_name_check_3298_test.go` | `GET /api/admin/face-review/queue` / `POST /api/admin/face-review/:batchId` → `bash scripts/verify-3519.sh r1` | 真实 PG 测试库；fixture=仅姓名+证号半采录 / 完整 5 项 / approve 缺 3 项（2 字段）/ approve 空载荷 / approve 带 5 项 | backend（Go 定向用例，真实 handler+DB） | `R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4` | `bash scripts/verify-3519.sh r1 > docs/evidence/3519/R1-approve-complete.txt 2>&1` |
 | R2 历史详情补全：快照缺 3 项回退用户当前值（掩码仍仅后四位），快照已有值优先 | `backend/handlers/face_review.go`、`backend/handlers/face_review_idcard_complete_3519_test.go` | `GET /api/admin/face-review/history` → `bash scripts/verify-3519.sh r2` | 真实 PG；fixture=旧快照缺 3 项但用户当前已补齐 / 快照与当前值不同 | backend（Go 定向用例，真实 handler+DB） | `R2_FALLBACK_EXPIRE=1`、`R2_FALLBACK_AUTHORITY=1`、`R2_FALLBACK_ADDRESS=1`、`R2_FALLBACK_MASKED=1`、`R2_SNAPSHOT_WINS=1`、`R2_CASES_PASSED=2` | `bash scripts/verify-3519.sh r2 > docs/evidence/3519/R2-history-fallback.txt 2>&1` |
 | R3 PC 审核弹窗 DOM：半采录 fixture 显示 5 个输入，缺项/未勾选禁用通过，填全并勾选后载荷含 5 项；完整 fixture 只读摘要含全 5 项 | `frontend-pc/src/components/FaceReviewModals.jsx`、`frontend-pc/src/utils/faceReviewCheck.js`、`scripts/verify-3519.mjs` | 真实 DOM `render(` + 输入/点击 → `bash scripts/verify-3519.sh r3` | fixture A=半采录 `id_info_collected:false`；B=完整已采录；植入副本（A 强制只读） | PC（headless Chromium 真实 DOM，`evidence_type: render`） | `R3_PARTIAL_FIVE_INPUTS=1`、`R3_PARTIAL_SUBMIT_DISABLED=1`、`R3_PARTIAL_PAYLOAD_ALL5=1`、`R3_COMPLETE_SUMMARY_ALL5=1`、`R3_RENDER_ERRORS=0`、`R3_PLANT_FORCE_COLLECTED_RED=1` | `bash scripts/verify-3519.sh r3 > docs/evidence/3519/R3-approve-modal.txt 2>&1` |
 | R4 PC 用户详情 DOM：已核身缺 3 项时可编辑 3 字段、姓名/证号锁定、显示「待补全」与保存，保存 PUT 带新填 3 项；完整已核身只读无保存 | `frontend-pc/src/pages/System/UserManagement.jsx`、`frontend-pc/src/utils/idCardInfo.js`、`scripts/verify-3519.mjs` | 真实 DOM `render(` + 点击详情/展开/输入/保存 → `bash scripts/verify-3519.sh r4` | fixture A=已核身缺 3 项；B=已核身 5 项完整；植入副本（恢复全禁用） | PC（headless Chromium 真实 DOM，`evidence_type: render`） | `R4_PARTIAL_FIELDS_EDITABLE=1`、`R4_PARTIAL_IDENTITY_LOCKED=1`、`R4_PARTIAL_SAVE_VISIBLE=1`、`R4_PARTIAL_TAG_SHOWN=1`、`R4_SAVE_PUT_HAS_METADATA=1`、`R4_COMPLETE_READONLY=1`、`R4_RENDER_ERRORS=0`、`R4_PLANT_OLD_READONLY_RED=1` | `bash scripts/verify-3519.sh r4 > docs/evidence/3519/R4-userdetail-edit.txt 2>&1` |
@@ -148,7 +156,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 
 | 变更点 | fixture（输入/seed） | entry（生产入口） | artifact（路径/类型） |
 |--------|----------------------|-------------------|-----------------------|
-| R1 | `setupReviewUserPartial3519`（real_name+id_card_no 仅两项）与 `setupReviewUserComplete3519`（5 项齐全）+ pending batch；请求体三态：缺 3 项 / 带 5 项+confirm / 完整用户只带 confirm | `FaceReviewHandler.Queue` / `FaceReviewHandler.Review`（`GET /api/admin/face-review/queue`、`POST /api/admin/face-review/:batchId`） | `docs/evidence/3519/R1-approve-complete.txt`（文本：provenance + token + `RESULT:`） |
+| R1 | `setupReviewUserPartial3519`（real_name+id_card_no 仅两项）与 `setupReviewUserComplete3519`（5 项齐全）+ pending batch；请求体四态：缺 3 项（2 字段载荷）/ 空载荷 `{"action":"approve","name_matches_id_card":true}` / 带 5 项+confirm / 完整用户只带 confirm；另含 #3166/#3298 翻转后的完整 5 项夹具 | `FaceReviewHandler.Queue` / `FaceReviewHandler.Review`（`GET /api/admin/face-review/queue`、`POST /api/admin/face-review/:batchId`），旧路径 `TestIdentityRequeueClosure3166` / `TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298` | `docs/evidence/3519/R1-approve-complete.txt`（文本：provenance + token + `RESULT:`） |
 | R2 | 旧审批 audit_logs 快照缺 3 项 + 用户当前 5 项已补齐；另一条快照值与当前值不同 | `FaceReviewHandler.History`（`GET /api/admin/face-review/history`） | `docs/evidence/3519/R2-history-fallback.txt` |
 | R3 | DOM A=`{kind:'registration', id_info_collected:false, id_photos:[front,back]}`；B=`{...collected:true, real_name:'王五', id_card_no_masked:'****1234', id_card_expire:'2036-03-03', id_card_authority:'北京市公安局', id_card_address:'北京市朝阳区XX路3号'}` + 植入副本 | `render(<FaceReviewApproveModal open record=… onSubmit=…>)`（真实组件，headless Chromium） | `docs/evidence/3519/R3-approve-modal.txt` |
 | R4 | 页面 fetch mock：列表 1 用户 + 详情 A（`face_verified:true`, 仅 name+id）与 B（5 项齐全）；点击详情/展开/输入/保存；植入副本 | `render(<UserManagement/>)`（真实页面，MemoryRouter + fetch mock，headless Chromium） | `docs/evidence/3519/R4-userdetail-edit.txt` |
@@ -164,7 +172,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 - language：token 行与 `RESULT:` 行逐字一致；说明行中文/英文不限。
 - derived values：`R1_CASES_PASSED=4`、`R2_CASES_PASSED=2`、`R6_NODE_TESTS_PASSED=6`；`R3_RENDER_ERRORS=0`、`R4_RENDER_ERRORS=0`；`R6_ESLINT_NO_UNDEF=0`、`R6_PC_BUILD_EXIT=0`；其余 token=`1`。
 - provenance：六条产物必须由 fix commit 之后的干净树生成（`dirty=false`）。
-- negative：R1 恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 变 0、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；R2 忽略快照缺失回退 → `R2_FALLBACK_EXPIRE` 变 0；R3 植入副本把半采录当 collected → `R3_PLANT_FORCE_COLLECTED_RED` 变 0；R4 植入副本恢复 `disabled=verified` → `R4_PLANT_OLD_READONLY_RED` 变 0；R5 删除任一文档锚点/改回旧口径 → 对应 token 变 0；R6 去掉完整性谓词或让半采录判 complete → `R6_NEG_PARTIAL_NOT_COMPLETE` 变 0。
+- negative：R1 恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；保留/恢复「半采录 + 空载荷 → collected=true」兼容绕过 → `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0（空载荷返回 200 且不落 400）；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0；R2 忽略快照缺失回退 → `R2_FALLBACK_EXPIRE` 变 0；R3 植入副本把半采录当 collected → `R3_PLANT_FORCE_COLLECTED_RED` 变 0；R4 植入副本恢复 `disabled=verified` → `R4_PLANT_OLD_READONLY_RED` 变 0；R5 删除任一文档锚点/改回旧口径 → 对应 token 变 0；R6 去掉完整性谓词或让半采录判 complete → `R6_NEG_PARTIAL_NOT_COMPLETE` 变 0。
 
 ## Bug Reflection Matrix
 
@@ -175,15 +183,15 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 | 队列把半采录用户标成「实名已采录」 | 同上 | `Queue` 用 `userHasCoreIDInfo` 决定 `id_info_collected` | 只测了完整/空两种，无半采录 | 队列/弹窗摘要 | 后端 Queue 谓词同步 | R1 半采录 `id_info_collected=false` | 队列与 Review 共用同一谓词 |
 | 审核通过后快照缺 3 个证件字段 | 半采录 `collected=true` 分支快照取库内空值 | `!collected` 分支才取请求 5 项 | 快照测试只断言 `real_name` 等已有键 | 审批快照/历史详情 | Review 半采录走 `!collected` 并写全 5 项 | R1 `R1_SNAPSHOT_HAS_ALL5=1` | 快照字段断言新增 expire/authority/address + 掩码边界 |
 | 管理员在用户详情补录后，旧审批历史仍显示 `-` | 旧快照缺字段，History 不回退用户当前值 | `usersByID` 只查 `real_name`，其他字段无回退 | 历史回退只测 `real_name` | history 查询/详情展示 | History 快照缺失逐字段回退 users 当前值 | R2 回退 3 项 + 快照值优先 | 明示「快照优先、仅缺字段回退、不回写」并有双用例 |
-| 半采录 approve 接受 `{action:'approve', name_matches_id_card:true}` | 只校验 `collected` 分支 5 项，误判半采录为完整 | 完成谓词过松 | 负例只有完全无实名用户 | 其他需要「完整度」的校验 | 同 R1 | R1 缺失 3 项返回 400 且不改 `face_verified` | `userHasCompleteIDInfo` 单一判定 + 负例断言 |
+| 半采录 approve 接受 `{action:'approve', name_matches_id_card:true}` | 只校验 `collected` 分支 5 项，误判半采录为完整 | 完成谓词过松；Round 1 又发现「半采录 + 空载荷」兼容绕过使空载荷仍 200 并写缺项快照 | 负例只有完全无实名用户；首版 R1 只测 2 字段缺项载荷、未测空载荷 | 其他需要「完整度」的校验 | 同 R1；移除全部兼容绕过，`userHasCompleteIDInfo` 为唯一门槛 | R1 2 字段缺项与空载荷均返回 400 且不改 `face_verified` / batch 保持 `pending` | `userHasCompleteIDInfo` 单一判定 + 空载荷负例断言 + 旧夹具按新语义翻转 |
 | 前端仅凭构建通过/字符串存在宣告修复 | 只改后端或只看 summary 文案 | 当前 UI 控件禁用逻辑不在构建期可测 | 旧计划未对 `UserManagement` 做真实 DOM 渲染 | 其他详情弹窗是否可编辑 | R4 真实页面渲染 + 点击保存捕获 PUT | R4 DOM 断言可编辑/只读/保存载荷 | PC 证据脚本复用 `verify-3492-ui.mjs` 模式，必要时以 Owner 豁免覆盖 static 行 |
 | 既有完整用户被半采录修复覆盖为空 | 误把 `collected` 全设为 false 或把只读用户当未采录 | 修复过度收紧导致覆盖已存 5 项 | 旧 #1822 防覆盖用例可能被忽略 | 完整用户 approve/编辑 | 保留 `collected=true` 只读保护，仅 `!collected` 写 5 项 | R1 `R1_COMPLETE_NO_OVERWRITE=1` | 新旧用例并列锁定；D1 写明只收紧「已采录」定义 |
 | 半采录来源未在文档/用例标明，后续再次分叉 | 自动核身 token 只写 2 项、人工审核文档只写「未采录 5 项」 | 文档与用例缺少半采录形态 | 文档无静态锚点断言 | `api.md`/`ui.md`/`cases` | 三份文档同步半采录口径 | R5 五处锚点命中 | 文档先于代码同步（Core Update）+ 静态锚点行情 |
 
 ## Input Truth & Tool Preflight
 
-- **Source of truth**：① 后端审核/历史以 `backend/handlers/face_review.go` 的 `Queue`/`Review`/`History` 为准；② 前端审核弹窗以 `frontend-pc/src/components/FaceReviewModals.jsx` + `frontend-pc/src/utils/faceReviewCheck.js` 为准；③ 用户详情以 `frontend-pc/src/pages/System/UserManagement.jsx` 为准；④ 自动核身落库字段以 `backend/handlers/face_verify.go` 为准；⑤ 文档真值 = `docs/spec/api/api.md` / `docs/spec/ui/ui.md` / `docs/cases/id-photos.md` 当前文本。
-- **差异核对**：开工先 `git fetch origin --prune`，再 `git grep -n 'userHasCoreIDInfo\|userHasCompleteIDInfo\|id_info_collected\|isIdCardComplete' origin/develop -- backend frontend-pc`；若同义实现已存在 → 停手按 `plan_gap` 回 Architect，不猜。
+- **Source of truth**：① 后端审核/历史以 `backend/handlers/face_review.go` 的 `Queue`/`Review`/`History` 为准；② 前端审核弹窗以 `frontend-pc/src/components/FaceReviewModals.jsx` + `frontend-pc/src/utils/faceReviewCheck.js` 为准；③ 用户详情以 `frontend-pc/src/pages/System/UserManagement.jsx` 为准；④ 自动核身落库字段以 `backend/handlers/face_verify.go` 为准；⑤ 文档真值 = `docs/spec/api/api.md` / `docs/spec/ui/ui.md` / `docs/cases/id-photos.md` 当前文本；⑥ 旧语义翻转范围 = `backend/handlers/identity_requeue_3166_test.go`、`backend/handlers/face_review_history_test.go`、`backend/handlers/face_review_name_check_3298_test.go`。
+- **差异核对**：开工先 `git fetch origin --prune`，再 `git grep -n 'userHasCoreIDInfo\|userHasCompleteIDInfo\|id_info_collected\|isIdCardComplete' origin/develop -- backend frontend-pc`；若同义实现已存在 → 停手按 `plan_gap` 回 Architect，不猜。同时核对 3 个既有测试夹具是否仍依赖半采录空载荷 200（F15），按 §1.5 翻转并记录在 Work Summary。
 - **端点口径**：已只读核对 F12 六条端点均在 `backend/main.go` 注册；本单不改路由/HTTP 方法，不新增端点。
 - **工具预检**：写 runner 前先 `bash scripts/contract-tokens.sh --plan docs/evidence/3519/plan.md --checklist` 与 `--lint-plan`；`go test -run` 选择器在 heavy 上先 `-list` 确认非空（r1=4、r2=2 个顶层用例）；Chromium/esbuild 存在性由 `verify-3519.mjs` 的 `findChrome()` 判定，缺失 → `CHROMIUM_NOT_FOUND`（exit 2，**不得**当 PASS）。
 - **输入损坏拒绝**：r1–r2 若被 `TUNELOOP_TEST_ALLOW_SKIP` 跳过 → runner `unset` 该变量并判 FAIL（缺库不能算通过）；`gtg_verify_log` 零匹配即红。
@@ -194,7 +202,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 
 | 决策项 | 责任人 | 锁定条件 | 未锁定时的处理 |
 |--------|--------|----------|----------------|
-| D1 「已采录/完整实名」唯一判定 = 5 项（`real_name`/`id_card_no`/`id_card_expire`/`id_card_authority`/`id_card_address`）TrimSpace 后全部非空；仅姓名+证号 = 未采录，approve 必填 5 项并写入（不预填半采录摘要，避免泄露明文证号与半覆盖） | Architect（本单） | 截图与 F1–F7 证明半采录是根因；#1822 只要求「完整已存不覆盖」，不要求「半采录可跳过」 | 若 Owner 要求半采录仅补 3 项而非重填 5 项 → 另立需求（需队列返回可编辑字段与掩码/明文边界设计），本单按 5 项完整口径 |
+| D1 「已采录/完整实名」唯一判定 = 5 项（`real_name`/`id_card_no`/`id_card_expire`/`id_card_authority`/`id_card_address`）TrimSpace 后全部非空；仅姓名+证号 = 未采录，approve 必填 5 项并写入（不预填半采录摘要，避免泄露明文证号与半覆盖）；**空载荷与缺项载荷一律 400，禁止任何兼容绕过**（Round 1 Bug 1） | Architect（本单） | 截图与 F1–F7 证明半采录是根因；#1822 只要求「完整已存不覆盖」，不要求「半采录可跳过」 | 若 Owner 要求半采录仅补 3 项而非重填 5 项 → 另立需求（需队列返回可编辑字段与掩码/明文边界设计），本单按 5 项完整口径 |
 | D2 已核身但缺项的用户详情只开放 3 个证件元数据字段（有效期/签发机关/住址）补录；`real_name`/`id_card_no` 锁定不可改；完整已核身保持只读；不改变 `face_verified` 状态与 `UpdateIdCard` 既有语义 | Architect（本单） | F7/F8：缺口只在 UI 禁用；锁定身份字段避免已验证身份被改写；补齐元数据不需要重做核身 | 若需已核身用户改姓名/证号 → 另立身份变更与核身失效 Issue，本单不扩面 |
 | D3 历史详情「快照已有值优先；仅空字段回退 `users` 当前值（仅展示，不回写快照）」；证件号回退仍按 `maskIDCardNo` | Architect（本单） | 截图中的旧审批快照已缺字段；#2242 规定快照为审批时留存值，回退只补空白，不替换已记录值 | 若 Owner 要求历史严格不读当前值 → 保留 `-` 并通过用户详情补录；本单以「显示完整」优先且不篡改快照 |
 | D4 不做 OCR 自动填充（`/api/user/idcard-ocr` 仍仅担保人流程使用），不自动从证件照提取 3 项；员工人工核对录入 | Architect（本单） | 本单根因是「半采录被当完整」与「已核身无法补录」；OCR 需要外部配置，不能作为可用性前提 | 若 Owner 要求自动识别 → 另立 Issue（需 OCR 配置/降级与准确率验收） |
@@ -202,6 +210,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 | D6 前端证据形态：R3/R4 = 真实 DOM（esbuild 打包真实组件/页面 + headless Chromium `render(`/点击/输入），R5/R6 = 文档静态锚点 + node --test + ESLint/构建，按 **Owner 豁免（UI static exemption）** 登记 | Architect（本单） | `frontend-pc` 无 jsdom/@testing-library/vitest（F13），既有 #3298/#3492 同形态；R3/R4 才是控件可见可点判据，R5/R6 不替代渲染 | 若审计要求 R6 也做 DOM → 需先为 PC 建组件测试基础设施（另立 Issue），不得把 static 断言写成 render 证据 |
 | D7 全量回归归属：本单独立 Issue（无 `Parent:`），`go test ./...` 由 pre-ready **P5** 承担；合同行只跑 `-run` 定向用例 | Architect（本单） | `pre-ready-check.sh` 的 P5 定义 | 合同行出现全量套件 → `E_SUBTASK_GATE` / `E_LOCAL_FULL_SUITE`，回 Architect 改合同 |
 | D8 每条矩阵行至少一条负例断言；后端/前端均需有「旧行为不再发生」的负例（半采录不算完整、缺失字段 400、快照缺字段回退、旧只读禁用被负例检出） | Architect（本单） | #2339/#2435 长返工教训（只堆正向会让「根本没改」判绿） | 任一负例无法执行（缺夹具/缺注入点）→ 回 Architect 调整行，不得静默删除 |
+| D9 既有 #3166/#3298 夹具/断言按新语义翻转（AGENTS.md §语义变更必须翻转旧断言）：身份复审场景 seed/请求补齐完整 5 项或显式断言新 400；不得保留半采录空载荷 200 兼容绕过；3 个既有测试文件纳入 `### Files` 并在 Work Summary 列出翻转清单 | Architect（本单） | Round 1 Bug 1 + Issue 评论 plan_gap：移除兼容绕过后两既有测试必红，且 Acceptance Freeze 不允许 `/fixreview` 自行扩 Files | 若旧测试依赖其他旧语义例外 → 回 Architect 补 plan delta；不得静默放宽 D1/R1 |
 
 ## Dependencies
 
@@ -223,7 +232,7 @@ export function resolveIdCardEditState(user) {            // 返回 { complete, 
 
 | 行 ID | 命令 | 产物（仓库可见路径） | 断言（机器可判定） | 期望值 | 负例 | 责任人 |
 |-------|------|----------------------|--------------------|--------|------|--------|
-| R1 | `bash scripts/verify-3519.sh r1` | `docs/evidence/3519/R1-approve-complete.txt` | `R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4` | 全 `1`，`R1_CASES_PASSED=4` | 恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0 | dev |
+| R1 | `bash scripts/verify-3519.sh r1` | `docs/evidence/3519/R1-approve-complete.txt` | `R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4` | 全 `1`，`R1_CASES_PASSED=4` | 恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；保留/恢复半采录空载荷兼容绕过 → `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0 | dev |
 | R2 | `bash scripts/verify-3519.sh r2` | `docs/evidence/3519/R2-history-fallback.txt` | `R2_FALLBACK_EXPIRE=1`、`R2_FALLBACK_AUTHORITY=1`、`R2_FALLBACK_ADDRESS=1`、`R2_FALLBACK_MASKED=1`、`R2_SNAPSHOT_WINS=1`、`R2_CASES_PASSED=2` | 全 `1`，`R2_CASES_PASSED=2` | 不回退缺失快照字段 → `R2_FALLBACK_EXPIRE/AUTHORITY/ADDRESS` 变 0；用当前值覆盖快照已有值 → `R2_SNAPSHOT_WINS` 变 0；返回明文证号 → `R2_FALLBACK_MASKED` 变 0 | dev |
 | R3 | `bash scripts/verify-3519.sh r3` | `docs/evidence/3519/R3-approve-modal.txt` | `R3_PARTIAL_FIVE_INPUTS=1`、`R3_PARTIAL_SUBMIT_DISABLED=1`、`R3_PARTIAL_PAYLOAD_ALL5=1`、`R3_COMPLETE_SUMMARY_ALL5=1`、`R3_RENDER_ERRORS=0`、`R3_PLANT_FORCE_COLLECTED_RED=1` | `R3_RENDER_ERRORS=0`、其余 `1` | 植入副本把半采录当 collected 只读 → `R3_PLANT_FORCE_COLLECTED_RED` 变 0；半采录缺 3 项仍可提交 → `R3_PARTIAL_SUBMIT_DISABLED` 变 0；载荷漏字段 → `R3_PARTIAL_PAYLOAD_ALL5` 变 0 | dev |
 | R4 | `bash scripts/verify-3519.sh r4` | `docs/evidence/3519/R4-userdetail-edit.txt` | `R4_PARTIAL_FIELDS_EDITABLE=1`、`R4_PARTIAL_IDENTITY_LOCKED=1`、`R4_PARTIAL_SAVE_VISIBLE=1`、`R4_PARTIAL_TAG_SHOWN=1`、`R4_SAVE_PUT_HAS_METADATA=1`、`R4_COMPLETE_READONLY=1`、`R4_RENDER_ERRORS=0`、`R4_PLANT_OLD_READONLY_RED=1` | `R4_RENDER_ERRORS=0`、其余 `1` | 植入副本恢复 `disabled=verified` → `R4_PLANT_OLD_READONLY_RED` 变 0；保存 PUT 未带新填 3 项 → `R4_SAVE_PUT_HAS_METADATA` 变 0；完整已核身仍可编辑 → `R4_COMPLETE_READONLY` 变 0；姓名/证号未锁定 → `R4_PARTIAL_IDENTITY_LOCKED` 变 0 | dev |
@@ -257,7 +266,10 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ## Files（变更文件清单）
 
 - `backend/handlers/face_review.go`（完整谓词 `userHasCompleteIDInfo` + Queue/Review/History 语义与回退）
-- `backend/handlers/face_review_idcard_complete_3519_test.go`（新增：R1–R2 定向用例）
+- `backend/handlers/face_review_idcard_complete_3519_test.go`（新增：R1–R2 定向用例；R1 覆盖 2 字段缺项与空载荷均 400）
+- `backend/handlers/identity_requeue_3166_test.go`（既有夹具/断言翻转：完整 5 项 seed/approve，保持 `APPROVE_IDENTITY_RESTORES_VERIFIED`）
+- `backend/handlers/face_review_history_test.go`（既有共享夹具 `newFrhEnv` 的 `userR` 补齐完整 5 项，配合 #3298 通过场景）
+- `backend/handlers/face_review_name_check_3298_test.go`（既有 #3298 通过批次语义保持，依赖完整 5 项夹具/请求）
 - `frontend-pc/src/utils/idCardInfo.js`（新增：`isIdCardComplete` / `resolveIdCardEditState` 唯一判定）
 - `frontend-pc/src/pages/System/UserManagement.jsx`（已核身缺项可补录 3 项 + 待补全标签 + 保存控件）
 - `frontend-pc/src/components/FaceReviewModals.jsx`（回归覆盖：半采录走 5 项输入/完整走只读摘要；如需要可最小接线）
@@ -281,7 +293,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: M
-- Basis: 后端 1 handler + 1 测试文件、PC 1 页面 + 1 新 util + 2 个回归文件 + 1 node 测试、证据脚本 2 个、文档 3 份；无路由/DDL/迁移；跨前后端但改动面收敛在实名审核与用户详情
+- Basis: 后端 1 handler + 1 新增测试 + 3 个既有测试夹具按新语义翻转、PC 1 页面 + 1 新 util + 2 个回归文件 + 1 node 测试、证据脚本 2 个、文档 3 份；无路由/DDL/迁移；跨前后端但改动面收敛在实名审核与用户详情；Rev 2 仅追加 3 个测试文件到 Files 并加固 R1 空载荷断言，不新增合同行/token
 - Confidence: high（根因链路 F1–F14 逐条可复现；无外部依赖/无迁移风险）
 
 *Model: DeepSeek V4.1 Flash 1214*

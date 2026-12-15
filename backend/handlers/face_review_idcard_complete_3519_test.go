@@ -188,25 +188,43 @@ func TestFaceReview_3519_PartialApproveRequiresFiveFields(t *testing.T) {
 	userID, batchID, db := setupReviewUserPartial3519(t)
 	router := faceReviewRouter3519(t, uuid.New().String())
 
-	w := postReview3519(t, router, batchID, map[string]interface{}{
-		"action":               "approve",
-		"real_name":            "半采录用户",
-		"id_card_no":           "110101199001011234",
-		"name_matches_id_card": true,
-	})
-	missing := tokenBool3519(w.Code == http.StatusBadRequest)
-	t.Logf("R1_APPROVE_PARTIAL_MISSING_FIELDS_400=%d", missing)
-	assertBadRequest := w.Code == http.StatusBadRequest
-	require.True(t, assertBadRequest, w.Body.String())
-	require.Contains(t, w.Body.String(),
-		"real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required")
+	payloads := map[string]map[string]interface{}{
+		"two_fields_missing_three": {
+			"action":               "approve",
+			"real_name":            "半采录用户",
+			"id_card_no":           "110101199001011234",
+			"name_matches_id_card": true,
+		},
+		"empty_id_payload": {
+			"action":               "approve",
+			"name_matches_id_card": true,
+		},
+	}
+	missing := tokenBool3519(true)
+	for label, payload := range payloads {
+		w := postReview3519(t, router, batchID, payload)
+		if w.Code != http.StatusBadRequest {
+			missing = 0
+		}
+		require.Equal(t, http.StatusBadRequest, w.Code, "%s: %s", label, w.Body.String())
+		require.Contains(t, w.Body.String(),
+			"real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required", label)
 
-	var updated models.User
-	require.NoError(t, db.Where("id = ?", userID).First(&updated).Error)
-	require.False(t, updated.FaceVerified, "rejected incomplete approve must not set face_verified")
-	var batch models.FaceCaptureBatch
-	require.NoError(t, db.Where("id = ?", batchID).First(&batch).Error)
-	require.Equal(t, "pending", batch.Status)
+		var updated models.User
+		require.NoError(t, db.Where("id = ?", userID).First(&updated).Error)
+		require.False(t, updated.FaceVerified, "%s: rejected incomplete approve must not set face_verified", label)
+		var batch models.FaceCaptureBatch
+		require.NoError(t, db.Where("id = ?", batchID).First(&batch).Error)
+		require.Equal(t, "pending", batch.Status, "%s: rejected approve must keep batch pending", label)
+	}
+	t.Logf("R1_APPROVE_PARTIAL_MISSING_FIELDS_400=%d", missing)
+	require.Equal(t, 1, missing, "both partial-payload and empty-payload approve must return 400")
+
+	var snapshots int64
+	require.NoError(t, db.Model(&models.AuditLog{}).
+		Where("action = ? AND resource_id = ?", "face_review_approve", userID).
+		Count(&snapshots).Error)
+	require.Zero(t, snapshots, "rejected approve must not write an approval snapshot")
 }
 
 func TestFaceReview_3519_PartialApproveWritesAllFiveAndSnapshot(t *testing.T) {

@@ -58,11 +58,15 @@ func newFrhEnv(t *testing.T) (frhEnv, func() *gin.Engine) {
 	userR := uuid.NewString()
 	realNameR := "历史乙"
 	idNoR := "110101198802021234"
+	expireR := "2036-02-02"
+	authorityR := "北京市公安局"
+	addressR := "北京市海淀区XX路2号"
 	require.NoError(t, db.Create(&models.User{
 		ID: userR, IAMSub: uuid.NewString(), Name: "历史乙", Phone: "13900004402", Status: "active",
 		TenantID: "00000000-0000-0000-0000-000000000000",
 		OrgID:    "00000000-0000-0000-0000-000000000000",
 		RealName: &realNameR, IdCardNo: &idNoR,
+		IdCardExpire: &expireR, IdCardAuthority: &authorityR, IdCardAddress: &addressR,
 	}).Error)
 	batchR := uuid.NewString()
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{

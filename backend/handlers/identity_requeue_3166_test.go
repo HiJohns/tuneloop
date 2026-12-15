@@ -72,6 +72,9 @@ func (f *fixture3166) seedUser(t *testing.T, faceVerified, realInfo, front, back
 	if realInfo {
 		u.RealName = strPtr3166("张三")
 		u.IdCardNo = strPtr3166("110101199001011234")
+		u.IdCardExpire = strPtr3166("2036-03-03")
+		u.IdCardAuthority = strPtr3166("北京市公安局")
+		u.IdCardAddress = strPtr3166("北京市朝阳区XX路3号")
 	}
 	if front {
 		u.IdPhotoFront = strPtr3166("id_photos/front-" + userID[:8] + ".jpg")
