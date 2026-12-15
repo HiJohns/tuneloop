@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3166,
+  "build": "1.0.a24756c5b6a8",
+  "commit": "a24756c5b6a8c45d0432cbf3a474c867e28d8905",
+  "dirty": false,
+  "plan_sha256": "7ae89667eba5948acd42b3d40cc350978bbd545a9f6b73731b00e2a3e49badef",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3166.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R1-requeue-upload.txt"
+      ],
+      "assert": "exit 0 + verify_lib_finish 对账（token 值相等）+ 定向用例 PASS",
+      "actual": "REQ_CREATE_IDENTITY_BATCH=1 REQ_IDEMPOTENT_REPEAT=1 REQ_SINGLE_PENDING=1 REQ_FIRST_TIME_NO_BATCH=1 REQ_INCOMPLETE_PHOTOS_NO_BATCH=1",
+      "expected": "REQ_CREATE_IDENTITY_BATCH=1、REQ_IDEMPOTENT_REPEAT=1、REQ_SINGLE_PENDING=1、REQ_FIRST_TIME_NO_BATCH=1、REQ_INCOMPLETE_PHOTOS_NO_BATCH=1",
+      "negative": "从未实名用户被建出批次，或重复上传出现 2 个 pending → 本行 FAIL",
+      "negative_result": "从未实名用户被建出批次，或重复上传出现 2 个 pending → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3166.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R2-requeue-delete-admin.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "REQ_DELETE_NO_BATCH=1 REQ_ADMIN_UPLOAD_BATCH=1 REQ_ADMIN_DELETE_NO_BATCH=1 REQ_PENDING_SECOND_DOC_SKIP=1 REQ_SECOND_DOC_STILL_PENDING=1",
+      "expected": "REQ_DELETE_NO_BATCH=1、REQ_ADMIN_UPLOAD_BATCH=1、REQ_ADMIN_DELETE_NO_BATCH=1、REQ_PENDING_SECOND_DOC_SKIP=1、REQ_SECOND_DOC_STILL_PENDING=1",
+      "negative": "删除后仍新建批次，或抢占已存在的 second_doc pending → FAIL",
+      "negative_result": "删除后仍新建批次，或抢占已存在的 second_doc pending → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3166.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R3-requeue-putme.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "PUTME_REQUEUE_BATCH=1 PUTME_SAME_VALUE_NO_BATCH=1",
+      "expected": "PUTME_REQUEUE_BATCH=1、PUTME_SAME_VALUE_NO_BATCH=1",
+      "negative": "同值重提交产生新批次 → FAIL",
+      "negative_result": "同值重提交产生新批次 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3166.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R4-requeue-closure.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "ORDER_REUPLOAD_CODE=40310 ORDER_REUPLOAD_REASONS_NOT_VERIFIED=1 ORDER_REUPLOAD_MSG_REVIEW=1 APPROVE_IDENTITY_RESTORES_VERIFIED=1 APPROVE_IDENTITY_METHOD_MANUAL=1 ORDER_AFTER_APPROVE_CODE=20000",
+      "expected": "ORDER_REUPLOAD_CODE=40310、ORDER_REUPLOAD_REASONS_NOT_VERIFIED=1、ORDER_REUPLOAD_MSG_REVIEW=1、APPROVE_IDENTITY_RESTORES_VERIFIED=1、APPROVE_IDENTITY_METHOD_MANUAL=1、ORDER_AFTER_APPROVE_CODE=20000",
+      "negative": "approve 前下单返回 20000（负例未拦住）或 approve 后仍 40310 → FAIL",
+      "negative_result": "approve 前下单返回 20000（负例未拦住）或 approve 后仍 40310 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3166.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R5-pc-kind-label.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + node 真值表 PASS + 页面接线只读断言",
+      "actual": "KIND_IDENTITY_LABEL=1 KIND_SECOND_DOC_LABEL=1 KIND_DEFAULT_LABEL=1 KIND_PAGE_WIRED=2 KIND_PAGE_HARDCODE_LEFT=0",
+      "expected": "KIND_IDENTITY_LABEL=1、KIND_SECOND_DOC_LABEL=1、KIND_DEFAULT_LABEL=1、KIND_PAGE_WIRED=2、KIND_PAGE_HARDCODE_LEFT=0",
+      "negative": "页面未接线（词表函数引用次数不足 2）或仍有二分硬编码 → FAIL",
+      "negative_result": "页面未接线（词表函数引用次数不足 2）或仍有二分硬编码 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3166.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R6-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等（文档 grep 命中数）",
+      "actual": "DOC_CASES_REQUEUE_LIFECYCLE=1 DOC_CASES_DELETE_NO_BATCH=1 DOC_API_IDENTITY_BATCH=1 DOC_NO_40310_EXPANSION=1",
+      "expected": "DOC_CASES_REQUEUE_LIFECYCLE=1、DOC_CASES_DELETE_NO_BATCH=1、DOC_API_IDENTITY_BATCH=1、DOC_NO_40310_EXPANSION=1",
+      "negative": "文档仍写 40310 扩面，或缺少回流生命周期 → FAIL",
+      "negative_result": "文档仍写 40310 扩面，或缺少回流生命周期 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3166.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3166/R7-regression.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例族 PASS + 编译冒烟",
+      "actual": "REG_SUITE_EXIT=0 BUILD_EXIT=0 COMPILE_SMOKE_EXIT=0 PC_NODE_TEST_EXIT=0",
+      "expected": "REG_SUITE_EXIT=0、BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、PC_NODE_TEST_EXIT=0",
+      "negative": "受影响用例族非 0（既有上传用例被新批次打断）→ FAIL",
+      "negative_result": "受影响用例族非 0（既有上传用例被新批次打断）→ FAIL",
+      "pass": true
+    }
+  ]
+}

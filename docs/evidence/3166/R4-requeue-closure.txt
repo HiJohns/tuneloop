@@ -1,0 +1,14 @@
+# build=1.0.a24756c5b6a8 # commit=a24756c5b6a8c45d0432cbf3a474c867e28d8905 # dirty=false
+# FIX_REF=a24756c5b6a8c45d0432cbf3a474c867e28d8905
+# #3166 R4：重传 → 40310 审核中文案 → approve identity → 下单放行
+# R4 --- PASS: TestIdentityRequeueClosure3166 (1.02s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	1.958s
+# go test ./handlers -run '^TestIdentityRequeueClosure3166$' exit=0
+ORDER_REUPLOAD_CODE=40310
+ORDER_REUPLOAD_REASONS_NOT_VERIFIED=1
+ORDER_REUPLOAD_MSG_REVIEW=1
+APPROVE_IDENTITY_RESTORES_VERIFIED=1
+APPROVE_IDENTITY_METHOD_MANUAL=1
+ORDER_AFTER_APPROVE_CODE=20000
+RESULT: PASS

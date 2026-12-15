@@ -1,0 +1,16 @@
+# build=1.0.a24756c5b6a8 # commit=a24756c5b6a8c45d0432cbf3a474c867e28d8905 # dirty=false
+# FIX_REF=a24756c5b6a8c45d0432cbf3a474c867e28d8905
+# #3166 R5：PC 审核队列 kind 词表（node 真值表 + 页面接线只读断言）
+# Subtest: faceReviewKindLabel maps identity / second_doc / default
+ok 1 - faceReviewKindLabel maps identity / second_doc / default
+# pass 1
+# fail 0
+# node --test tests/faceReviewKind.test.mjs exit=0
+KIND_IDENTITY_LABEL=1
+KIND_SECOND_DOC_LABEL=1
+KIND_DEFAULT_LABEL=1
+# OK KIND_PAGE_WIRED=2
+KIND_PAGE_WIRED=2
+# OK KIND_PAGE_HARDCODE_LEFT=0
+KIND_PAGE_HARDCODE_LEFT=0
+RESULT: PASS
