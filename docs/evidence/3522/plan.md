@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3522 — 【bug】租期1天的订单。状态不正确。顾客刚刚确认收货，两分钟后归还失败，显示：订单状态超期，无法归还。
 Checks-Index: v1
@@ -8,6 +8,7 @@ Tags: code:go, bug
 > 来源：Issue 正文（preweb 订单 `4208c01f-58e8-459e-9408-c14e694f2df6`）+ 本轮只读代码核对（`git show`/`grep`/`sed`/只读 `gh`/只读预生产 DB 查询）+ `~/.config/opencode/scripts/select-checks.sh` 选中模块（`light-heavy` / `verification-matrix` / `plan-completeness` / `frontend-diag` / `contract-check`）；`WARN:CHECK_UNKNOWN_TAG status:todo` 为状态标签而非任务特征标签，已登记于 Decision Lock。
 > 未选中模块按 `SKIP:CHECK_NOT_SELECTED <module>` 处理（内联最小步骤见 `## Input Truth & Tool Preflight`），不额外打开未选中文件。
 > **light 边界**：本轮 `/analyze` 仅使用只读命令（`git log/show/grep`、`grep`、`sed`、`gh issue view`、只读 SQL）；未跑 `go build/test`、`npm`、`make`、全量 pre-ready，未建 worktree。行为证据由 `/work` 在 heavy 结点生成。
+> **Rev 2 变更（Plan Gap 修复）**：按 `/work` 的 `plan_gap` 回报（comment #2），仅在 `### Files（变更文件清单）` 补登 `docs/evidence/3522/evidence.json`（P12 schema v1 必需证据包，P6 要求声明的 changed file）。实现设计、Verification Matrix、G0 Golden Acceptance、Evidence Contract、Decision Lock 与 Out of Scope 均不变。因 plan 文本更新，`plan_sha256` 改变：`/work` 需以最新 Accepted Plan 评论刷新 `docs/evidence/3522/plan.md`，将 `docs/evidence/3522/evidence.json` 的 `plan_sha256` 更新为新 plan hash（fix commit / 工件 provenance 不变），在干净 worktree 重跑 `pre-ready-check.sh 3522`（生成持久 gate artifact `docs/evidence/3522/pre-ready-3522.json`）并确认 `scripts/verify-3522.sh r1|r2|r3` 产物仍全绿，再提交证据更新并重新收口。
 
 ## 0. 事实口径（只读核对，`origin/develop` 当前代码 + 预生产订单只读查询）
 
@@ -100,7 +101,7 @@ func BusinessDateStart(t time.Time) time.Time { return BusinessDateStartIn(t, ti
 
 - 实现：`backend/services/daycalc.go`、`backend/services/overdue_deduction_scheduler.go`、`backend/services/return_reminder_scheduler.go`、`backend/handlers/renewal.go`、`backend/handlers/order.go`
 - 测试：`backend/services/daycalc_3522_test.go`、`backend/handlers/overdue_scheduler_test.go`、`backend/handlers/order_return_expired_3522_test.go`
-- 证据脚本与产物：`scripts/verify-3522.sh`、`docs/evidence/3522/plan.md`、`docs/evidence/3522/R1-scheduler-redgreen.txt`、`docs/evidence/3522/R2-expired-return.txt`、`docs/evidence/3522/R3-build-neighbor.txt`、`docs/evidence/3522/pre-ready-3522.json`
+- 证据脚本与产物：`scripts/verify-3522.sh`、`docs/evidence/3522/plan.md`、`docs/evidence/3522/evidence.json`、`docs/evidence/3522/R1-scheduler-redgreen.txt`、`docs/evidence/3522/R2-expired-return.txt`、`docs/evidence/3522/R3-build-neighbor.txt`、`docs/evidence/3522/pre-ready-3522.json`
 
 ## Bug Reflection Matrix
 
@@ -213,4 +214,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - 不修复生产/预生产已有数据；不部署、不执行 `make release`。
 
 *Model: deepseek/deepseek-flash*
+
 
