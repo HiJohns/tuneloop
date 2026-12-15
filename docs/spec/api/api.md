@@ -5941,6 +5941,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **⚠️ 字段边界**: 仅返回审核所需证件照/自拍（平台员工可见）；**禁止返回**身份证号明文（real_name 可按需展示，id_card_no 必须脱敏或省略）。
 
+**字段口径（#3519）**: `id_info_collected=true` 当且仅当该用户 5 项实名信息（`real_name` / `id_card_no` / `id_card_expire` / `id_card_authority` / `id_card_address`）TrimSpace 后均非空；仅姓名+证号（自动核身 token 预写）或任一缺项按未采录处理（`id_info_collected=false`，不返回摘要字段）。
+
 ---
 
 **接口**: `GET /api/admin/face-review/history`（#2242）
@@ -5952,6 +5954,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **参数**: `page`（默认 1）/ `page_size`（默认 20）/ `real_name`（模糊匹配 **审批快照姓名 ∪ `users.real_name`**）/ `user_id` / `action`（`approve`|`reject`）
 
 > 展示口径（#2242 审计修复）：`real_name` **以审批快照为准**（改名不影响历史）；仅旧审批无快照时回退 users 当前值。搜索同时覆盖快照姓名与当前实名。
+
+> 快照缺字段回退（#3519）：`id_card_no_masked` / `id_card_expire` / `id_card_authority` / `id_card_address` 快照为空时回退 `users` 当前值（证件号仍仅后四位掩码 `****1234`）；快照已有值永远优先（不被当前值覆盖）；仅展示不回写 `audit_logs`。
 
 **响应**:
 ```json
@@ -6006,6 +6010,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
 **逻辑**:
+- **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
 - reject → 批次 rejected + reason（顾客可重新采集新批次）
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）

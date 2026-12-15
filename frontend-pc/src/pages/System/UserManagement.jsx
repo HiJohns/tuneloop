@@ -8,6 +8,7 @@ import FormConflictAlert from '../../components/FormConflictAlert'
 import { conflictText, isBusinessCorrectableConflict } from '../../utils/formConflict'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../utils/date'
 import { shouldShowWarning, orphanTitle, orphanEmptyText, isEmptyState } from '../../utils/orphanPanel'
+import { resolveIdCardEditState } from '../../utils/idCardInfo'
 import { userFacingErrorMessage } from '../../services/apiError';
 
 const { Text } = Typography
@@ -423,6 +424,8 @@ export default function UserManagement() {
   ]
 
   const idCardStatusTag = idCardStatus(detail)
+  // #3519：已核身缺项可补录 3 项（姓名/证号锁定）；完整已核身只读。
+  const idCardEditState = resolveIdCardEditState(detail)
   const verifyStatus = detail?.id_verify_status || 'none'
   // #2108: 员工（#2064 口径）不展示顾客专属资料区块（身份证照/第二证件照/介绍信/实名核身）
   const isStaffUser = detail?.personnel_type === 'staff'
@@ -542,6 +545,9 @@ export default function UserManagement() {
                     <IdcardOutlined />
                     <Text strong>身份证信息</Text>
                     {idCardStatusTag === 'verified' && <Tag color="green">已核身</Tag>}
+                    {idCardEditState.showIncompleteTag && (
+                      <Tag color="gold" data-testid="id-card-incomplete-tag">待补全</Tag>
+                    )}
                     {idCardStatusTag === 'collected' && <Tag color="blue">已采集</Tag>}
                     {idCardStatusTag === 'provided' && <Tag color="gold">待采集</Tag>}
                     {idCardStatusTag === 'none' && <Tag>未提供</Tag>}
@@ -554,17 +560,17 @@ export default function UserManagement() {
                     <Form
                       form={idCardForm}
                       layout="vertical"
-                      disabled={idCardStatusTag === 'verified'}
+                      disabled={idCardEditState.readOnly}
                       onValuesChange={() => { if (idCardConflict) setIdCardConflict('') }} // #2480 D8：改输入即清空
                     >
                       {/* #2487：业务可纠正冲突的持久提示（共享件，禁止本地 Alert） */}
                       <FormConflictAlert text={idCardConflict} testId="user-idcard-conflict" />
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
                         <Form.Item label="真实姓名" name="real_name">
-                          <Input placeholder="按证件照填写" />
+                          <Input placeholder="按证件照填写" disabled={idCardEditState.lockIdentity} />
                         </Form.Item>
                         <Form.Item label="身份证号" name="id_card_no">
-                          <Input placeholder="18 位，末位可为 X" maxLength={18} />
+                          <Input placeholder="18 位，末位可为 X" maxLength={18} disabled={idCardEditState.lockIdentity} />
                         </Form.Item>
                         <Form.Item label="有效期" name="id_card_expire">
                           <Input placeholder="YYYY-MM-DD 或「长期」" />
@@ -577,7 +583,9 @@ export default function UserManagement() {
                         </Form.Item>
                       </div>
                       <Space>
-                        <Button type="primary" onClick={handleSaveIdCard}>保存</Button>
+                        {idCardEditState.canSave && (
+                          <Button type="primary" onClick={handleSaveIdCard} data-testid="id-card-save">保存</Button>
+                        )}
                       </Space>
                     </Form>
                     {/* Bug 3 fix: 拒绝采用按钮移出 Form disabled 包裹，verified 状态下仍可点击 */}
