@@ -127,6 +127,8 @@ const values = {
     mod.resolveStaffScope('bogus', merchant) === 'direct' && mod.resolveStaffScope('direct', site) === 'all' ? 1 : 0,
   CREATE_MERCHANT_ALLOWED: mod.canCreateMemberOnStaffPage('merchant_admin') ? 1 : 0,
   CREATE_PLATFORM_ALLOWED: mod.canCreateMemberOnStaffPage('system_admin') ? 1 : 0,
+  INVITE_MERCHANT_ALLOWED: mod.canManageInvitesOnStaffPage('merchant_admin') ? 1 : 0,
+  INVITE_PLATFORM_ALLOWED: mod.canManageInvitesOnStaffPage('system_admin') ? 1 : 0,
   QUERY_OMITS_BLANK: Object.keys(query).sort().join(',') === 'page,page_size,scope' ? 1 : 0,
   QUERY_SCOPE_ALL: query.scope === 'all' ? 1 : 0,
   ROW_ID_IS_USER_ID: row && row.id === 'u1' ? 1 : 0,

@@ -11,6 +11,7 @@ import {
   STAFF_SCOPE_DIRECT,
   buildStaffMembersQuery,
   canCreateMemberOnStaffPage,
+  canManageInvitesOnStaffPage,
   identityLabels,
   isPlatformAdminRole,
   resolveStaffScope,
@@ -63,6 +64,14 @@ test('平台管理员判定与「创建成员」门控（D4）', () => {
   assert.equal(canCreateMemberOnStaffPage('site_admin'), false)
   assert.equal(canCreateMemberOnStaffPage('site_member'), false)
   assert.equal(canCreateMemberOnStaffPage(''), true, '未知/空不锁死（后端守卫是权威）')
+
+  // D4/D8：平台管理员只读——邀请/直属入口同样不下发（#3492 语义保留给商户管理员）。
+  assert.equal(canManageInvitesOnStaffPage('merchant_admin'), true)
+  assert.equal(canManageInvitesOnStaffPage('system_admin'), false)
+  assert.equal(canManageInvitesOnStaffPage('platform_staff'), false)
+  assert.equal(canManageInvitesOnStaffPage('site_admin'), false)
+  assert.equal(canManageInvitesOnStaffPage('site_member'), false)
+  assert.equal(canManageInvitesOnStaffPage(''), false)
 })
 
 test('buildStaffMembersQuery：scope 恒有值，空值筛选省略', () => {

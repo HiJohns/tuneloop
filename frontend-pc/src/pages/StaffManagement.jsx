@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Card, Table, Button, Modal, Form, Input, Select, message, Spin, Space, Popconfirm, Tag, Alert, Badge, Tabs } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined, SendOutlined, MailOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined, MailOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
 import ReactQuill from 'react-quill'
 import PhotoUploader from '../components/PhotoUploader'
 import FormConflictAlert from '../components/FormConflictAlert'
@@ -17,6 +17,7 @@ import {
   STAFF_IDENTITY_OPTIONS,
   buildStaffMembersQuery,
   canCreateMemberOnStaffPage,
+  canManageInvitesOnStaffPage,
   isPlatformAdminRole,
   resolveStaffScope,
   resolveStaffScopePolicy,
@@ -25,7 +26,7 @@ import {
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { buildStaffCreatePayload, resolveStaffCreateMode } from '../utils/staffCreateMode'
-import { resolveSiteMemberEntries } from '../utils/siteMemberEntry'
+import { resolveSiteMemberEntries, ADD_MEMBER_LABEL, INVITE_MANAGE_LABEL, SITE_MEMBER_MANAGE_LABEL } from '../utils/siteMemberEntry'
 import SiteMemberManagement from '../components/SiteMemberManagement'
 import SiteMemberApplyModal from '../components/SiteMemberApplyModal'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
@@ -64,25 +65,27 @@ export default function StaffManagement() {
   const [initialPasswords, setInitialPasswords] = useState([])
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
+  // #2766 / #3492：`/users/me` 的 business_role 是权威来源，localStorage 缓存仅作
+  // 请求返回前的兜底（入口派生、站点列裁剪、维修师入口共用同一口径）。
+  const effectiveBusinessRole = meContext.businessRole || readCachedBusinessRole()
   // #2934：创建模式由业务角色派生——site_admin / site_member → blockedReason=role
-  // （不提供创建入口，只能走「申请加入」）；其余/未知 → 商户直属员工。类型无第二来源。
+  // （不提供创建入口）；其余/未知 → 商户直属员工。类型无第二来源。
   const createMode = resolveStaffCreateMode({
-    businessRole: meContext.businessRole || readCachedBusinessRole(),
+    businessRole: effectiveBusinessRole,
     siteId: meContext.siteId || lockedSiteId || '',
   })
-  // #2934：按 business_role 派生人员管理入口——网点管理员不得到创建/批量导入，
-  // 只能「网点成员管理」+「申请加入」（不依赖 sys_perm bit10 / `/organization/sites`）。
-  const siteEntries = resolveSiteMemberEntries(meContext.businessRole || readCachedBusinessRole())
+  // #2934 / #3492：按 business_role 派生人员管理入口——网点管理员只有「网点成员管理」+ 唯一
+  // 「添加成员」（直接添加/申请双语义同处说明，不依赖 sys_perm bit10）。
+  const siteEntries = resolveSiteMemberEntries(effectiveBusinessRole)
   // #2391 D2/D3：人员管理 IA 壳——Tab 策略与 `?scope=` 同步（唯一判定在 utils/staffMembersView）。
   // 角色取 `/users/me` 的权威值，落盘缓存只作请求返回前的兜底（与 siteEntries 同源）。
-  const activeBusinessRole = meContext.businessRole || readCachedBusinessRole()
-  const scopePolicy = resolveStaffScopePolicy(activeBusinessRole)
+  const scopePolicy = resolveStaffScopePolicy(effectiveBusinessRole)
   const [urlSearchParams, setUrlSearchParams] = useSearchParams()
   const activeScope = resolveStaffScope(urlSearchParams.get('scope'), scopePolicy)
-  // #2934：网点管理员的两个入口弹窗（成员管理 Modal 内嵌 SiteMemberManagement；
-  // 申请加入走 POST /sites/:id/members/apply → pending_approval）。
+  // #3492：唯一页面级「添加成员」弹窗（成员管理 Modal 内嵌 SiteMemberManagement
+  // 时传 showAddButton={false} 去重）；申请走 POST /sites/:id/members/apply。
   const [memberManageOpen, setMemberManageOpen] = useState(false)
-  const [applyOpen, setApplyOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
   const [techOpen, setTechOpen] = useState(false)
 
@@ -706,7 +709,7 @@ export default function StaffManagement() {
 
   // Hide site column for site-level roles (they only see their own site)
   // #2391 D2：业务角色与 Tab 策略同源（`/users/me` 权威值 → 缓存兜底），不再单独读 localStorage。
-  const businessRole = activeBusinessRole
+  const businessRole = effectiveBusinessRole
   const isSiteLevel = businessRole === 'site_admin' || businessRole === 'site_member'
 
   // #2447：「前往网点管理」入口仅对可访问 /organization/sites 的角色显示（与路由同一判定）；
@@ -737,8 +740,11 @@ export default function StaffManagement() {
   const techPermAllowed = isSystemLevelRole({ businessRole }) || hasCusPerm('instrument:update')
   const canCreateTechnician = techRoleAllowed && techPermAllowed
 
-  // #2391 D4：创建员工 / 批量导入的唯一门控（平台管理员不下发；网点角色沿用 #2934）。
+  // #2391 D4/D8：创建员工 / 批量导入的唯一门控（平台管理员不下发；网点角色沿用 #2934）。
   const canCreateMember = canCreateMemberOnStaffPage(businessRole)
+  // #2391 D4/D8：申请/邀请管理与直属成员管理入口同样受平台管理员只读约束
+  // （保留 #3492 的 siteEntries 语义，再经 canManageInvitesOnStaffPage 收敛）。
+  const canManageInvites = siteEntries.canManageInvites && canManageInvitesOnStaffPage(businessRole)
 
   const columns = isSiteLevel
     ? allColumns.filter(col => col.key !== 'site_name')
@@ -764,12 +770,12 @@ export default function StaffManagement() {
         title="人员管理" 
         extra={
           <Space>
-            {/* #2114: 邀请管理 + 直属成员管理入口（商户管理员 / 系统管理员） */}
-            {(isMerchantAdmin || businessRole === 'system_admin') && (
+            {/* #2114 / #3492 / #2391 D4: 申请/邀请管理 + 直属成员管理入口（商户管理员；平台管理员只读不下发） */}
+            {canManageInvites && (
               <>
                 <Badge count={invitePending} size="small">
                   <Button icon={<TeamOutlined />} onClick={() => navigate('/staff/invites')}>
-                    邀请管理
+                    {INVITE_MANAGE_LABEL}
                   </Button>
                 </Badge>
                 <Button icon={<TeamOutlined />} onClick={() => navigate('/staff/direct')}>
@@ -777,9 +783,9 @@ export default function StaffManagement() {
                 </Button>
               </>
             )}
-            {/* #2934：网点管理员没有创建/批量导入入口（后端 POST /users、
+            {/* #2934 / #3492：网点管理员没有创建/批量导入入口（后端 POST /users、
                 POST /admin/bulk-import/accounts 对其返回 403/40301）；改为
-                「网点成员管理」+「申请加入」，两个入口都内联在本页，不依赖
+                「网点成员管理」+ 唯一「添加成员」，两个入口都内联在本页，不依赖
                 sys_perm bit10（`/organization/sites` 对其是死链，#2447）。 */}
             {siteEntries.canCreateStaff && canCreateMember && (
               <Button
@@ -804,16 +810,17 @@ export default function StaffManagement() {
                 disabled={!meContext.siteId}
                 onClick={() => setMemberManageOpen(true)}
               >
-                网点成员管理
+                {SITE_MEMBER_MANAGE_LABEL}
               </Button>
             )}
-            {siteEntries.canApplyJoin && (
+            {siteEntries.canAddSiteMember && (
               <Button
-                icon={<SendOutlined />}
+                type="primary"
+                icon={<PlusOutlined />}
                 disabled={!meContext.siteId}
-                onClick={() => setApplyOpen(true)}
+                onClick={() => setAddOpen(true)}
               >
-                申请加入
+                {ADD_MEMBER_LABEL}
               </Button>
             )}
             {/* #2679：维修师创建入口（内联对话框；不再需要先跳「直属成员管理」） */}
@@ -827,12 +834,12 @@ export default function StaffManagement() {
       >
         {/* #2934：没有归属网点的网点管理员无法管理成员/提交申请——显式说明，
             不让入口「点了没反应」。 */}
-        {(siteEntries.canManageOwnSite || siteEntries.canApplyJoin) && !meContext.siteId && (
+        {(siteEntries.canManageOwnSite || siteEntries.canAddSiteMember) && !meContext.siteId && (
           <Alert
             type="warning"
             showIcon
             className="mb-4"
-            message="未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
+            message="未找到您的归属网点，「网点成员管理」「添加成员」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
           />
         )}
 
@@ -1073,6 +1080,7 @@ export default function StaffManagement() {
         >
           <SiteMemberManagement
             siteId={meContext.siteId}
+            showAddButton={false}
             roles={[
               { code: 'site_admin', name: '网点管理员' },
               { code: 'site_member', name: '网点员工' },
@@ -1081,14 +1089,19 @@ export default function StaffManagement() {
         </Modal>
       )}
 
-      {/* #2934：「申请加入」——只调 POST /sites/:id/members/apply（不建号、不直加）。 */}
-      {siteEntries.canApplyJoin && (
+      {/* #3492：唯一「添加成员」弹窗——直接添加本商户成员立即生效；非本商户/新用户
+          提交申请后由商户管理员审批（弹窗内显示审批角色与入口）。 */}
+      {siteEntries.canAddSiteMember && (
         <SiteMemberApplyModal
-          open={applyOpen}
+          open={addOpen}
           siteId={meContext.siteId}
           siteName={meContext.siteName}
-          onClose={() => setApplyOpen(false)}
-          onSubmitted={fetchStaffList}
+          roles={[
+            { code: 'site_admin', name: '网点管理员' },
+            { code: 'site_member', name: '网点员工' },
+          ]}
+          onClose={() => setAddOpen(false)}
+          onAdded={fetchStaffList}
         />
       )}
 

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
 import { computeDisplayedCashCents } from '../utils/paymentAmount.mjs'
+// #3400: 会员费 URL amount 是「分」契约，必须经单一换算模块解析（非法 → 0 → 终止态）。
+import { membershipAmountCentsFromParam } from '../utils/membershipFee.mjs'
 import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch , resolveErrorMessage } from '../services/api'
@@ -54,6 +56,26 @@ export default function Payment() {
     if (isStaff) return
     if (missingParams) return
     const fetchData = async () => {
+      // #3400-BEGIN membership
+      // 会员费没有订单可算价：后端 `/pay/calculate` 不支持 `membership`（type switch
+      // 落 default → 40002），因此金额只在客户端从跳转方传入的 `amount`（分）装载，
+      // 与 weapp 同构（`pages-weapp/payment/Payment.jsx`）。缺失/非法 → data 保持 null
+      // → 渲染既有终止态「支付数据不存在」；**不发明价格**。
+      if (pType === 'membership') {
+        const cents = membershipAmountCentsFromParam(searchParams.get('amount'))
+        if (cents > 0) {
+          setData({
+            type: 'membership',
+            title: t('会员入会费'),
+            amount: cents,
+            details: { items: [{ label: t('VIP 会员注册'), amount: cents }] },
+            wallet: null,
+          })
+        }
+        setLoading(false)
+        return
+      }
+      // #3400-END membership
       if (pType === 'appeal') {
         // Appeal resolution receipt: load settled refund (#1576).
         try {
@@ -645,6 +667,20 @@ function renderDetailsBlock(details, type) {
         )}
         <div className="border-t border-zinc-100 pt-2 mt-1">
           <Row label={t("退款金额")} value={`¥${formatCents(Number(details.cash_refundable || 0))}`} bold color="#3b82f6" />
+        </div>
+      </div>
+    )
+  }
+  if (type === 'membership') {
+    // #3400: 会员费明细（对齐 weapp `pages-weapp/payment/Payment.jsx` 的 items + 合计结构）。
+    const items = details.items || []
+    return (
+      <div>
+        {items.map((item, i) => (
+          <Row key={i} label={item.label} value={`¥${formatCents(Number(item.amount || 0))}`} />
+        ))}
+        <div className="border-t border-zinc-100 pt-2 mt-1">
+          <Row label={t("合计")} value={`¥${formatCents(items.reduce((s, it) => s + Number(it.amount || 0), 0))}`} bold />
         </div>
       </div>
     )

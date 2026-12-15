@@ -23,7 +23,7 @@ import (
 type PrepayRequest struct {
 	OrderID    string  `json:"order_id"`                      // required for rent/repair/damage; empty allowed for renewal/membership
 	OrderType  string  `json:"order_type" binding:"required"` // rent | repair | damage | renewal | membership
-	Amount     float64 `json:"amount"`                        // membership: client base fee ignored — server re-prices from session+coupon (#1682)
+	Amount     float64 `json:"amount"`                        // membership: client base fee ignored — server re-prices from system_settings (#3400) or session+coupon (#1682)
 	OpenID     string  `json:"open_id,omitempty"`
 	GiftUsed   float64 `json:"gift_used"`
 	SessionID  string  `json:"session_id,omitempty"`  // membership: two-phase registration session (#1663)
@@ -249,6 +249,10 @@ func PrepayOrder(c *gin.Context) {
 	baseAmount := models.FromYuan(req.Amount)
 	if sessionFlow {
 		baseAmount = session.Amount
+	} else if req.OrderType == "membership" {
+		// #3400: 非 session 会费同样由服务端定价（system_settings.membership_fee，元→分），
+		// 客户端金额仅用于页面展示/优惠码预览 —— URL 可改，金额不可信。
+		baseAmount = models.FromYuan(getMembershipFee(db))
 	}
 	// #1942 维修服务单：金额由服务端按报价（或加价）重算，客户端金额不可信；
 	// 且只允许在可支付状态发起（初付 pending_payment / 加价补差 adjust_pending /
@@ -601,9 +605,8 @@ func PrepayOrder(c *gin.Context) {
 		})
 
 	case "membership":
-		// Membership registration fee — JSAPI payment (mini-program).
-		// Missing branch previously returned an empty 200 (no switch arm
-		// matched), leaving the client with a silent no-op on "发起支付".
+		// Membership registration fee — provider decided by payProviderFor (#3400):
+		// openid → JSAPI；无 openid + 小程序 → 显式拒绝；无 openid + 浏览器/PC → Native 扫码。
 		// openid 优先取两阶段 session 中已解析的微信身份（#1678）：weapp
 		// 创建 session 时已通过 wx code/exchange_token 解析并存库，前端
 		// 无需再调用 /api/wechat/openid。
@@ -611,13 +614,58 @@ func PrepayOrder(c *gin.Context) {
 		if sessionFlow && openid == "" {
 			openid = session.OpenID
 		}
-		if openid == "" {
+		provider := payProviderFor(isMiniProgramClient(c), openid)
+		if provider == payProviderReject {
+			// 小程序无 openid 时绝不静默降级 Native：weapp 无法展示二维码，
+			// 用户只会「到达付款页却未扣款」（2026-09-06 预生产 incident 口径）。
 			log.Printf("[PrepayOrder] membership prepay without openid refused: user=%s sessionFlow=%v", userID, sessionFlow)
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "membership payment requires open_id"})
 			return
 		}
+		if provider == payProviderNative {
+			// H5/PC 浏览器：Native 扫码（#3400，对齐 rent 家族 #1684/#2185）。
+			log.Printf("[PrepayOrder] membership native QR fallback (no openid): user=%s sessionFlow=%v", userID, sessionFlow)
+			result, err := client.CreateNativeOrder(ctx, wechatpay.NativeParams{
+				OutTradeNo:  outTradeNo,
+				TotalAmount: int64(record.Amount),
+				Description: "会员入会费",
+				NotifyURL:   cfg.NotifyURL,
+			})
+			if err != nil {
+				record.Status = "failed"
+				fr := err.Error()
+				record.FailReason = &fr
+				if err := db.Create(&record).Error; err != nil {
+					log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
+					return
+				}
+				log.Printf("[PrepayOrder] create membership native order failed: user=%s sessionFlow=%v outTradeNo=%s err=%v",
+					userID, sessionFlow, outTradeNo, err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
+				return
+			}
+			record.Method = strPtr("native")
+			record.CodeURL = &result.CodeURL
+			if err := db.Create(&record).Error; err != nil {
+				log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{
+				"code": 20000,
+				"data": PrepayResponse{
+					Success: true,
+					Data: &PrepayData{
+						OutTradeNo: outTradeNo,
+						CodeURL:    result.CodeURL,
+					},
+				},
+			})
+			return
+		}
 		// 金额已由通用优惠码逻辑服务端重算（record.Amount，#1719）：sessionFlow
-		// 用 session 价 + 优惠码，非 session 用客户端金额 + 优惠码。
+		// 用 session 价 + 优惠码，非 session 用服务端会费 + 优惠码（#3400）。
 		amount := record.Amount
 		result, err := client.CreateJSAPIOrder(ctx, wechatpay.JSAPIParams{
 			OutTradeNo:  outTradeNo,
@@ -667,6 +715,30 @@ func PrepayOrder(c *gin.Context) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// 支付 provider 判定取值（#3400）。payProviderFor 是 provider 选择的**单一 owner**：
+// rent 家族与 renewal 目前各有内联等价实现，迁移另立 #3401。
+const (
+	payProviderJSAPI  = "jsapi"  // 有 openid → 微信 JSAPI（小程序/公众号）
+	payProviderNative = "native" // 无 openid + 浏览器/PC → Native 扫码（code_url）
+	payProviderReject = "reject" // 无 openid + 小程序 → 无法展示二维码，必须显式拒绝
+)
+
+// payProviderFor 决定本次 prepay 的支付 provider。
+//
+//   - openid 非空 → jsapi（小程序内拉起 / 已绑定微信的手机浏览器均可复用）；
+//   - openid 为空且客户端是小程序 → reject（weapp 无二维码可扫，静默降级会让
+//     用户「到达付款页却未扣款」，见 2026-09-06 预生产 incident）；
+//   - openid 为空且客户端是浏览器/PC → native（H5/PC 扫码支付是正常路径 #1684/#2185）。
+func payProviderFor(isMiniProgram bool, openid string) string {
+	if openid != "" {
+		return payProviderJSAPI
+	}
+	if isMiniProgram {
+		return payProviderReject
+	}
+	return payProviderNative
+}
 
 // isMiniProgramClient reports whether the prepay request originates from the
 // WeChat mini-program. The weapp client marks itself with X-Client-Platform:

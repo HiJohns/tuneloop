@@ -106,6 +106,20 @@ export function canCreateMemberOnStaffPage(businessRole) {
   return resolveSiteMemberEntries(businessRole).canCreateStaff
 }
 
+/**
+ * 「申请/邀请管理 / 直属成员管理」入口门控（D4/D8）。
+ *
+ * 平台管理员在本页只读（无邀请入口）；其余角色沿用 #3492 的
+ * `resolveSiteMemberEntries(...).canManageInvites` 判定。
+ *
+ * @param {unknown} businessRole
+ * @returns {boolean}
+ */
+export function canManageInvitesOnStaffPage(businessRole) {
+  if (isPlatformAdminRole(businessRole)) return false
+  return resolveSiteMemberEntries(businessRole).canManageInvites
+}
+
 function isBlank(value) {
   return value === undefined || value === null || value === ''
 }

@@ -8,9 +8,10 @@
 //      （`/pay/*`、`/orders/`、`/user/settlements/`）；
 //   2. `/repair-quote` 缺 `request_id`（含 `?request_id=`）不得停在「加载中...」，
 //      必须渲染「维修工单不存在」，且零 `/repair-requests/` 请求；
-//   3. 带参主链路零回归：`/payment?type=rent&id=…` 与 `/payment?type=membership&amount=99`
-//      （无 `id`，注册漏斗合法形态）仍走 `/pay/calculate`；`/repair-quote?request_id=…`
-//      仍渲染费用明细与确认支付；canonical 路由仍直接指向两个组件本体；
+//   3. 带参主链路零回归：`/payment?type=rent&id=…` 仍走 `/pay/calculate`；
+//      `/payment?type=membership&amount=99`（无 `id`，注册漏斗合法形态）按 #3400 翻转后
+//      直接装载会员费页（「会员入会费」），不请求 `/pay/calculate` 与 `/pay/prepay`；
+//      `/repair-quote?request_id=…` 仍渲染费用明细与确认支付；canonical 路由仍直接指向两个组件本体；
 //   4. 可假性：同文件内联复刻修前形态（`useState(true)` + 有参才取数 + 无终止分支）
 //      在同一入口下**必然**出现「加载中...」，证明 R1/R2 的判据不是恒真断言。
 //
@@ -242,19 +243,25 @@ describe('R3 带参主链路回归 + membership 豁免 + canonical 接线', () =
         : 0
     cleanup()
 
-    // `/payment?type=membership&amount=99`（无 `id`）→ membership 豁免 `id` 必填，
-    // 不得落终止态，且仍请求 `/pay/calculate`（注册漏斗最后一跳不被改动）。
+    // `/payment?type=membership&amount=99`（无 `id`）→ membership 豁免 `id` 必填；
+    // #3400 翻转：直接装载会员费页（amount=99 分 → ¥0.99），不请求 `/pay/calculate`。
     const membershipMark = urls.length
     renderAt('/payment?type=membership&amount=99', '/payment', <Payment />)
     await waitFor(() => {
-      expect(urls.slice(membershipMark).some((u) => u.includes('/pay/calculate'))).toBe(true)
+      expect(document.body.textContent || '').toContain('会员入会费')
     })
+    const membershipWindow = urls.slice(membershipMark)
+    const membershipCalculateCalls = membershipWindow.filter((u) => u.includes('/pay/calculate')).length
+    const membershipPrepayCalls = membershipWindow.filter((u) => u.includes('/pay/prepay')).length
     const membershipWithoutId =
       screen.queryByText(PAYMENT_TERMINAL) === null
       && screen.queryByText(SPINNER) === null
-      && urls.slice(membershipMark).some((u) => u.includes('/pay/calculate'))
+      && (document.body.textContent || '').includes('会员入会费')
+      && membershipCalculateCalls === 0
         ? 1
         : 0
+    const membershipNoCalculate =
+      membershipCalculateCalls === 0 && membershipPrepayCalls === 0 ? 1 : 0
     cleanup()
 
     // `/repair-quote?request_id=req-1` → 费用明细 + 合计 + 确认支付按钮
@@ -287,11 +294,13 @@ describe('R3 带参主链路回归 + membership 豁免 + canonical 接线', () =
 
     emit(`R3_PAYMENT_WITH_PARAM=${paymentWithParam}`)
     emit(`R3_MEMBERSHIP_WITHOUT_ID=${membershipWithoutId}`)
+    emit(`R3_MEMBERSHIP_NO_CALCULATE=${membershipNoCalculate}`)
     emit(`R3_REPAIR_QUOTE_WITH_PARAM=${repairQuoteWithParam}`)
     emit(`R3_CANONICAL_ROUTES_WIRED=${wired}`)
 
     expect(paymentWithParam).toBe(1)
     expect(membershipWithoutId).toBe(1)
+    expect(membershipNoCalculate).toBe(1)
     expect(repairQuoteWithParam).toBe(1)
     expect(wired).toBe(2)
   })

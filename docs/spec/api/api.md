@@ -5489,6 +5489,13 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 > **#1758 单位契约**：请求 `amount` / `gift_used` 为**元**（decimal，服务端 `FromYuan` 转分——前端把 calculate 响应的分值 /100 后提交）；响应为**分**契约（#1728 P3，前端 /100 显示）。**禁止分当元提交**（曾致 7d5cadd7 多扣 100 倍）。
 
+> **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
+
+> **#3400 `membership` 支付形态（provider 判定 `payProviderFor`）**：
+> - 有 `open_id`（含 session 内已解析的微信身份）→ **JSAPI**，响应 `prepay_id`；
+> - 无 `open_id` + 浏览器/H5/PC（无 `X-Client-Platform: weapp`）→ **Native 扫码**，响应 `code_url`（H5 支付页据此渲染二维码并轮询 `POST /api/pay/query`）；
+> - 无 `open_id` + 小程序 → `40002 membership payment requires open_id`（小程序无二维码可扫，禁止静默降级）；拒绝时不落支付记录。
+
 **请求 Body**:
 | 字段 | 类型 | 说明 |
 |------|------|------|
@@ -5524,6 +5531,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
   "data": {
     "success": true,
     "data": { "out_trade_no": "rent65d2a8fb1785442641", "prepay_id": "wx..." }
+  }
+}
+```
+
+**响应（Native 扫码形态，#2185/#3400）**: 浏览器/H5/PC 无 `open_id` 时无 `prepay_id`，返回 `code_url`（前端据此渲染二维码并轮询 `POST /api/pay/query`）：
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "success": true,
+    "data": { "out_trade_no": "membership65d2a8fb1785442641", "code_url": "weixin://wxpay/bizpayurl?pr=..." }
   }
 }
 ```

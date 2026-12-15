@@ -161,6 +161,12 @@ function createButtons() {
     return targets.indexOf(text) >= 0;
   }).length;
 }
+function labelButtons(label) {
+  return Array.from(document.querySelectorAll('button')).filter((b) => {
+    const text = String(b.textContent || '').replace(/\\s+/g, '');
+    return text.indexOf(label) >= 0;
+  }).length;
+}
 function clickTab(label) {
   const el = tabs().find((t) => String(t.textContent || '').replace(/\\s+/g, '') === label);
   if (!el) return false;
@@ -192,6 +198,8 @@ async function main() {
   const activeText = activeTabText();
   const rowsDirect = rows().length;
   const merchantButtons = createButtons();
+  const inviteEntryButtons = labelButtons('申请/邀请管理');
+  const directEntryButtons = labelButtons('直属成员管理');
 
   let switched = 0;
   let rowsAll = 0;
@@ -215,6 +223,8 @@ async function main() {
     rowsAll: rowsAll,
     switched: switched,
     merchantButtons: merchantButtons,
+    inviteEntryButtons: inviteEntryButtons,
+    directEntryButtons: directEntryButtons,
     createButtons: createButtons(),
     urlAfter: urlAfter,
     scopes: staffReqs().map(scopeOf),
@@ -323,12 +333,14 @@ async function main() {
     DOM_PLATFORM_TABS: platformTabs,
     DOM_PLATFORM_CREATE_BUTTONS: platform.createButtons || 0,
     DOM_MERCHANT_CREATE_BUTTONS: merchant.createButtons || 0,
+    DOM_PLATFORM_INVITE_ENTRIES: (platform.inviteEntryButtons || 0) + (platform.directEntryButtons || 0),
+    DOM_MERCHANT_INVITE_ENTRIES: (merchant.inviteEntryButtons || 0) + (merchant.directEntryButtons || 0),
     DOM_SITE_TABS: siteTabs,
     DOM_SITE_SCOPE_ALL: (site.firstScope || '') === 'all' ? 1 : 0,
   }
 
   process.stdout.write(`# role=merchant tab_url_after_click=${merchant.urlAfter || ''} scopes=${(merchant.scopes || []).join(',')}\n`)
-  process.stdout.write(`# role=platform tabs=${platformTabs} create_buttons=${platform.createButtons || 0} scopes=${(platform.scopes || []).join(',')}\n`)
+  process.stdout.write(`# role=platform tabs=${platformTabs} create_buttons=${platform.createButtons || 0} invite_entries=${(platform.inviteEntryButtons || 0) + (platform.directEntryButtons || 0)} scopes=${(platform.scopes || []).join(',')}\n`)
   process.stdout.write(`# role=site tabs=${siteTabs} scopes=${(site.scopes || []).join(',')}\n`)
   if (errors.length > 0) {
     process.stdout.write(`# errors=${errors.slice(0, 5).join(' | ')}\n`)
@@ -346,6 +358,8 @@ async function main() {
     DOM_PLATFORM_TABS: 2,
     DOM_PLATFORM_CREATE_BUTTONS: 0,
     DOM_MERCHANT_CREATE_BUTTONS: 2,
+    DOM_PLATFORM_INVITE_ENTRIES: 0,
+    DOM_MERCHANT_INVITE_ENTRIES: 2,
     DOM_SITE_TABS: 0,
     DOM_SITE_SCOPE_ALL: 1,
   }
