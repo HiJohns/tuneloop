@@ -26,11 +26,15 @@ export default function OrderManagement() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
+  // #3515: restore sn/page from URL so reload and detail-page back navigation keep filters.
+  const [page, setPage] = useState(() => {
+    const p = parseInt(new URLSearchParams(window.location.search).get('page') || '1', 10)
+    return Number.isFinite(p) && p >= 1 ? p : 1
+  })
   // #2009: 支持 /orders?status=&lease_end_date_eq= 预置（仪表盘「生效租约/今日到期」联动）
   const [statusFilter, setStatusFilter] = useState(() => new URLSearchParams(window.location.search).get('status') || '')
   const [leaseEndDateEq] = useState(() => new URLSearchParams(window.location.search).get('lease_end_date_eq') || '')
-  const [snSearch, setSnSearch] = useState('')
+  const [snSearch, setSnSearch] = useState(() => new URLSearchParams(window.location.search).get('sn') || '')
   // #1971：支持 /orders?start_date=&end_date= 预置（仪表盘「今日新订单」联动）
   const [dateRange, setDateRange] = useState(() => {
     const sp = new URLSearchParams(window.location.search)
@@ -126,7 +130,7 @@ export default function OrderManagement() {
           options={Object.entries(PC_ORDER_STATUS_MAP).map(([k, v]) => ({ value: k, label: v.text }))}
         />
         <Input.Search
-          placeholder="搜索 SN" style={{ width: 200 }}
+          placeholder="搜索 SN" style={{ width: 200 }} defaultValue={snSearch}
           onSearch={v => { setSnSearch(v); setPage(1) }}
         />
         <DatePicker.RangePicker

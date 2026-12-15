@@ -54,7 +54,9 @@ const evaluateEventLabelSource = (detail, list, status) => {
 const evaluateListEntry = (list) => (
   /navigate\(`\/orders\/\$\{id\}`\)/.test(list) &&
   /onRow=\{/.test(list) &&
-  /replaceState/.test(list)
+  /replaceState/.test(list) &&
+  /new URLSearchParams\(window\.location\.search\)\.get\('sn'\)/.test(list) &&
+  /new URLSearchParams\(window\.location\.search\)\.get\('page'\)/.test(list)
 )
 
 const evaluateAgreementCard = (detail) => (
@@ -144,9 +146,10 @@ test('R2 PC order detail wiring tokens', () => {
   assert.equal(noRecompute, true, 'OrderDetail must not perform amount arithmetic')
 })
 
-test('R2 mutation negatives (6 injected defects must turn detectors red)', () => {
+test('R2 mutation negatives (8 injected defects must turn detectors red)', () => {
   const app = src(APP)
   const detail = src(DETAIL)
+  const list = src(LIST)
   const status = src(STATUS)
 
   // 1. remove route line
@@ -176,7 +179,21 @@ test('R2 mutation negatives (6 injected defects must turn detectors red)', () =>
   const writeCall = `${detail}\napi.put('/orders/x', {})\n`
   const redReadOnly = !evaluateReadOnly(writeCall)
 
-  const allRed = redRoute && redStatus && redMath && redDetail && redEvent && redReadOnly
+  // 7. drop sn URL backfill
+  const noSnRestore = list.replace(
+    /const \[snSearch, setSnSearch\] = useState\(\(\) => new URLSearchParams\(window\.location\.search\)\.get\('sn'\) \|\| ''\)/,
+    "const [snSearch, setSnSearch] = useState('')",
+  )
+  const redSnRestore = noSnRestore !== list && !evaluateListEntry(noSnRestore)
+
+  // 8. drop page URL backfill
+  const noPageRestore = list.replace(
+    /const \[page, setPage\] = useState\(\(\) => \{[\s\S]*?\}\)\n/,
+    'const [page, setPage] = useState(1)\n',
+  )
+  const redPageRestore = noPageRestore !== list && !evaluateListEntry(noPageRestore)
+
+  const allRed = redRoute && redStatus && redMath && redDetail && redEvent && redReadOnly && redSnRestore && redPageRestore
   console.log(`#3515 PC_MUTATION_RED=${bit(allRed)}`)
   assert.equal(redRoute, true, 'route deletion must be red')
   assert.equal(redStatus, true, 'status deletion must be red')
@@ -184,5 +201,7 @@ test('R2 mutation negatives (6 injected defects must turn detectors red)', () =>
   assert.equal(redDetail, true, 'detail render deletion must be red')
   assert.equal(redEvent, true, 'local EVENT_LABELS injection must be red')
   assert.equal(redReadOnly, true, 'PUT write call injection must be red')
-  assert.equal(allRed, true, 'all 6 mutations must be detected')
+  assert.equal(redSnRestore, true, 'sn URL restore deletion must be red')
+  assert.equal(redPageRestore, true, 'page URL restore deletion must be red')
+  assert.equal(allRed, true, 'all 8 mutations must be detected')
 })
