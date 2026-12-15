@@ -1,0 +1,4 @@
+# build=1.0.c7d5f51e3558 # commit=c7d5f51e3558a8bfca6e149d1879badeedcc94e2 # dirty=false
+P3528_H5_BUILD_EXIT=0
+P3528_H5_BUILD_BUNDLE=1
+RESULT: PASS

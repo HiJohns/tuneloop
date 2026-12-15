@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3528,
+  "build": "1.0.c7d5f51e3558",
+  "commit": "c7d5f51e3558a8bfca6e149d1879badeedcc94e2",
+  "dirty": false,
+  "plan_sha256": "9d9f879bf99fd1694df52cdc29a6ea5467018a1c6a9c2aadcd1a81cb65fd9fc2",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3528.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3528/R1-h5-register-password-mask.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `R1_SHIM_PASSWORD_TYPE=1`、`R1_SHIM_PASSWORD_ATTR_STRIPPED=1`、`R1_SHIM_TYPE_PRESERVED=1`、`R1_SHIM_REF_DOM=1`、`R1_LEGACY_PASSWORD_PROP_UNMASKED=1`、`R1_REGISTER_PASSWORD_TYPE=1`、`R1_REGISTER_CONFIRM_TYPE=1`、`R1_REGISTER_TEXT_INPUT_UNMASKED=1`、`R1_REGISTER_SUBMIT_OK=1`、`R1_VITEST_EXIT=0`",
+      "actual": "H5 jsdom 真实渲染 <Input password> → type=password 且 getAttribute('password')=null；<Input password type=\"text\"> 仍为 password；普通 Input type=text 与 type=number 保留；ref 指向 HTMLInputElement；旧形态 React.createElement('input', {password:true}) type=text（负例复现）；/register 两个密码框 type=password、姓名框 type=text；填写表单提交 POST /auth/register 请求体含 password 且跳转 /payment?type=membership&amount=9900；artifact 全 token 期望值且末行 RESULT: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "修前 `Input='input'` 注册页密码框 `type=text` → `R1_REGISTER_PASSWORD_TYPE=0` 或 `R1_REGISTER_CONFIRM_TYPE=0`；shim 未映射 `password` → `R1_SHIM_PASSWORD_TYPE=0`；`password` 属性透传 DOM → `R1_SHIM_PASSWORD_ATTR_STRIPPED=0`；`type` 被覆盖/丢失 → `R1_SHIM_TYPE_PRESERVED=0`；ref 未透传 → `R1_SHIM_REF_DOM=0`；旧形态负例未复现 → `R1_LEGACY_PASSWORD_PROP_UNMASKED=0`；非密码框被误遮罩 → `R1_REGISTER_TEXT_INPUT_UNMASKED=0`；提交未发出密码或未跳转 → `R1_REGISTER_SUBMIT_OK=0`；定向测试非 0 → `R1_VITEST_EXIT` 非 0 即判红",
+      "negative_result": "负例可证伪：修前 Input='input' 时 shim 与注册页密码框 type=text → R1_SHIM_PASSWORD_TYPE/R1_REGISTER_PASSWORD_TYPE/R1_REGISTER_CONFIRM_TYPE 取 0；未剥离 password 属性 → R1_SHIM_PASSWORD_ATTR_STRIPPED=0；type 被覆盖/丢失或 ref 未透传 → R1_SHIM_TYPE_PRESERVED/R1_SHIM_REF_DOM=0；旧形态若被误判为 masked → R1_LEGACY_PASSWORD_PROP_UNMASKED=0；注册提交未含密码或未跳转 → R1_REGISTER_SUBMIT_OK=0；vitest 失败 → R1_VITEST_EXIT 非 0 且 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3528.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3528/R2-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `P3528_ESLINT_EXIT=0`、`P3528_ESLINT_NO_UNDEF=0`、`P3528_ESLINT_FILES=2`",
+      "actual": "frontend-mobile 下 Node 22 npx eslint src/taro-shim.js src/pages/Register.jsx：exit 0，0 个 no-undef 错误（仅既有 i18n warning），检查文件数 2；artifact 末行 RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "ESLint 报任一 `no-undef` → `P3528_ESLINT_NO_UNDEF` 非 0；ESLint 退出码非 0 → `P3528_ESLINT_EXIT` 非 0；被检查文件缺失 → `P3528_ESLINT_FILES` 非 2 即判红",
+      "negative_result": "负例可证伪：ESLint 报任一 no-undef → P3528_ESLINT_NO_UNDEF > 0；ESLint 退出码非 0 → P3528_ESLINT_EXIT 非 0；文件缺失 → P3528_ESLINT_FILES 非 2，runner 对账失败并输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3528.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3528/R3-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `P3528_SMOKE_EXIT=0`、`P3528_SMOKE_PASSED_POSITIVE=1`、`P3528_SMOKE_FAILED_TOKENS=0`",
+      "actual": "Node 22 npm run smoke exit 0；Test Files 108 passed (108)、Tests 562 passed (562)；failed 计数 0；artifact 末行 RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "`npm run smoke` 退出码非 0 → `P3528_SMOKE_EXIT` 非 0；存在 failed 输出 → `P3528_SMOKE_FAILED_TOKENS` 非 0；无 passing Test Files → `P3528_SMOKE_PASSED_POSITIVE=0` 即判红",
+      "negative_result": "负例可证伪：page-smoke 任一用例失败或退出码非 0 → P3528_SMOKE_EXIT 非 0；输出出现 failed/FAIL → P3528_SMOKE_FAILED_TOKENS > 0；无 passing Test Files → P3528_SMOKE_PASSED_POSITIVE=0，runner 对账失败并输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3528.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3528/R4-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `P3528_H5_BUILD_EXIT=0`、`P3528_H5_BUILD_BUNDLE=1`",
+      "actual": "Node 22 npm run build exit 0；dist/index.html 与 dist/assets/*.js 存在；artifact 末行 RESULT: PASS",
+      "expected": "2 个 token 全为期望值",
+      "negative": "`npm run build` 失败 → `P3528_H5_BUILD_EXIT` 非 0；`dist/index.html` 或 assets JS 缺失 → `P3528_H5_BUILD_BUNDLE=0` 即判红",
+      "negative_result": "负例可证伪：Vite 构建失败 → P3528_H5_BUILD_EXIT 非 0；dist/index.html 或 assets JS 缺失 → P3528_H5_BUILD_BUNDLE=0，runner 对账失败并输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3528.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3528/R5-weapp-non-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `P3528_WEAPP_NO_SHIM_ALIAS=1`、`P3528_WEAPP_BUILD_EXIT=0`、`P3528_WEAPP_DIST=1`",
+      "actual": "frontend-mobile/config/index.js 无 taro-shim alias；Node 22 npm run build:weapp exit 0；dist-weapp/app.js 存在；artifact 末行 RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "`config/index.js` 含 taro-shim alias → `P3528_WEAPP_NO_SHIM_ALIAS=0`；`npm run build:weapp` 失败 → `P3528_WEAPP_BUILD_EXIT` 非 0；`dist-weapp` 缺失 → `P3528_WEAPP_DIST=0` 即判红",
+      "negative_result": "负例可证伪：config/index.js 误引用 taro-shim → P3528_WEAPP_NO_SHIM_ALIAS=0；weapp 构建失败 → P3528_WEAPP_BUILD_EXIT 非 0；dist-weapp/assets 缺失 → P3528_WEAPP_DIST=0，runner 对账失败并输出 RESULT: FAIL",
+      "pass": true
+    }
+  ]
+}
