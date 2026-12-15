@@ -5592,6 +5592,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: 上传身份证照片（multipart/form-data）
 
+**#3166（证件变更复审回流）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。
+
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
 **#3162（`side=other` 第二证件）**: 第二证件只需上传证件照 —— **无类型、无介绍信要求**。

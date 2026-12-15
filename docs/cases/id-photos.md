@@ -496,3 +496,13 @@ none（未上传证件照）
 | 空类型 | `id_photo_other` 有值且类型为空 | ~~小程序「请选择第二证件类型」+ 可保存；PC「待审核（用户可自报，审核员可修正）」~~；#3162 不再展示类型状态 |
 | 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口（不变） |
 | 已认证 | `id_photo_other_verified=true` | 「已认证」（#3162：不再附类型） |
+
+## 证件变更复审回流（#3166）
+
+- `kind` 词表：`registration`（注册核身，缺省）/ `second_doc`（第二证件复审）/ `identity`（身份证复审）。
+- 回流条件：用户已采录核心实名信息（`real_name` + `id_card_no`）、身份证正反面均齐备、且该用户无任何 `status=pending` 批次时，服务端幂等投递一个 `kind=identity`、`status=pending` 批次。
+- 覆盖入口：`POST /api/user/id-photo`、`DELETE /api/user/id-photo`、`POST /api/admin/user-management/:id/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me`（照片键实际变化）。
+- 删除不成批：删除任一面后双面不齐，不新建批次（仅记录失效，由重传补齐时入队）。
+- 首传不入队：从未实名/未采录用户不产生 `kind=identity` 批次，沿用人脸/自拍 `registration` 原流程。
+- 审核通过：员工 approve `kind=identity` 批次后恢复 `face_verified=true`、`face_verify_method=manual`、`face_verified_at=now`；此前下单 `40310` 文案为「审核中」（`not_verified` + pending 批次）。
+- 与已有 pending 共存：存在 `second_doc` 等任意 pending 批次时不抢占、不新建（单 pending 不变式）。
