@@ -1,0 +1,13 @@
+# build=1.0.297b08e87482 # commit=297b08e87482c992d60f8eaf3585f22263128150 # dirty=false
+# FIX_REF=297b08e87482c992d60f8eaf3585f22263128150
+# #3166 R1：已采录用户重传正/背面 → 恰 1 个 kind=identity pending（幂等）
+# R1 --- PASS: TestIdentityRequeueOnUpload3166 (0.87s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	1.625s
+# go test ./handlers -run '^TestIdentityRequeueOnUpload3166$' exit=0
+REQ_CREATE_IDENTITY_BATCH=1
+REQ_IDEMPOTENT_REPEAT=1
+REQ_SINGLE_PENDING=1
+REQ_FIRST_TIME_NO_BATCH=1
+REQ_INCOMPLETE_PHOTOS_NO_BATCH=1
+RESULT: PASS

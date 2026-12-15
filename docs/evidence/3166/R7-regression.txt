@@ -1,0 +1,44 @@
+# build=1.0.297b08e87482 # commit=297b08e87482c992d60f8eaf3585f22263128150 # dirty=false
+# FIX_REF=297b08e87482c992d60f8eaf3585f22263128150
+# #3166 R7：受影响既有用例族 + 编译冒烟 + go build + PC node 用例
+# R7 --- PASS: TestFaceReview_Approve (0.69s)
+# R7 --- PASS: TestFaceReview_Approve_LongExpire (0.59s)
+# R7 --- PASS: TestFaceReview_Reject (0.60s)
+# R7 --- PASS: TestFaceReview_Queue (0.59s)
+# R7 --- PASS: TestFaceReview_Queue_NormalizeDoublePrefix (0.54s)
+# R7 --- PASS: TestFaceReview_Reject_RequiresReason (0.54s)
+# R7 --- PASS: TestFaceReview_Approve_RequiresRealInfo (0.52s)
+# R7 --- PASS: TestFaceReview_Approve_CollectedSkipsFields (0.52s)
+# R7 --- PASS: TestFaceReview_Queue_CollectedSummary (0.57s)
+# R7 --- PASS: TestFaceReview_Queue_Uncollected (0.51s)
+# R7 --- PASS: TestFaceReview_Queue_ZeroTenantCustomer (0.52s)
+# R7 --- PASS: TestFaceReview_UserBatches_ZeroTenantCustomer (0.52s)
+# R7 --- PASS: TestFaceReview_SecondDoc_ApproveSetsVerifiedOnly (0.53s)
+# R7 --- PASS: TestFaceReview_SecondDoc_NoTypeStillApproved (0.59s)
+# R7 --- PASS: TestFaceReview_Registration_ApprovesWithoutSecondDocType (0.58s)
+# R7 --- PASS: TestFaceReview_Registration_StudentTypeDoesNotRequireIntroLetter (0.58s)
+# R7 --- PASS: TestFaceReview_Registration_AutoEnqueuesSecondDoc_2435 (0.58s)
+# R7 --- PASS: TestFaceReview_Registration_NoRequeueWhenSecondDocVerified_2435 (0.57s)
+# R7 --- PASS: TestFaceReview_Registration_RejectedBatchAllowsOneNewOpen_2435 (0.57s)
+# R7 --- PASS: TestIdentityRequeueOnUpload3166 (0.62s)
+# R7 --- PASS: TestIdentityRequeueDeleteAndAdmin3166 (0.65s)
+# R7 --- PASS: TestIdentityRequeuePutMe3166 (0.65s)
+# R7 --- PASS: TestIdentityRequeueClosure3166 (0.70s)
+# R7 --- PASS: TestIdPhotoUploadPersistsAndDeletes (0.69s)
+# R7 --- PASS: TestUploadIDPhoto_SecondDocTriggersReview (0.63s)
+# R7 --- PASS: TestIdPhotoAdminUploadDelete (0.59s)
+# R7 --- PASS: TestEnsureSecondDocBatch2305_Idempotent (0.55s)
+# R7 --- PASS: TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch (0.53s)
+# R7 PASS
+# R7 ok  	tuneloop-backend/handlers	16.965s
+# go test ./handlers -run '^(TestIdPhotoUploadPersistsAndDeletes|TestIdPhotoAdminUploadDelete|TestUploadIDPhoto_SecondDocTriggersReview|TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch|TestEnsureSecondDocBatch2305_Idempotent|TestFaceReview_.*|TestIdentityRequeue.*3166)$' exit=0
+REG_SUITE_EXIT=0
+# cd backend && go build ./... exit=0
+BUILD_EXIT=0
+# cd backend && go test ./... -run '^$' -count=1 exit=0
+COMPILE_SMOKE_EXIT=0
+# pass 1
+# fail 0
+# node --test tests/faceReviewKind.test.mjs exit=0
+PC_NODE_TEST_EXIT=0
+RESULT: PASS
