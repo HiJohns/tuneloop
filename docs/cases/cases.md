@@ -1625,7 +1625,7 @@ checkRule() - 权限位过滤
 1. 注册完成后跳转支付页（`/pages-weapp/payment/index?type=membership&amount=99`）
 2. 支付页显示**标准收据**（#1575）：
    - 费用明细：VIP 会员注册 ¥99.00 + 合计 ¥99.00
-   - 权益说明：解锁全部乐器租赁服务；获赠 99 赠点（每次最多抵扣租金 {max_pay_ratio}%）
+   - 权益说明：解锁全部乐器租赁服务；获赠 {membership_gift_points} 赠点（默认 99，可配置；每次最多抵扣租金 {max_pay_ratio}%）
    - 不显示点数抵扣滑块（membership 不适用点数支付）
 3. 支付（微信支付 / 模拟支付）→ 回调 `applySideEffects` case membership：
    - 按 `MembershipLevel.MinAmount ≤ 支付金额` 匹配最高等级 → 更新 `users.membership_level_id`
@@ -1635,7 +1635,7 @@ checkRule() - 权限位过滤
 **关键规则**：
 - 等级激活条件：`amount >= level.MinAmount`（如 99 元 → 初级/VIP 等级）
 - 会员中心显示当前等级（不再是"普通会员"）
-- `GET /user/points` 返回当前级别 `pay_ratio`（乐币规则 pay_ratio，供前端展示抵扣上限；旧 PointsPolicy.MaxPayRatio 默认 0.3 已并入乐币规则）
+- `GET /api/user/points/balance` 返回当前级别 `max_pay_ratio`（乐币规则 `gift_policies.pay_ratio`，供前端展示抵扣上限；旧 PointsPolicy.MaxPayRatio 默认 0.3 已并入乐币规则）与 `membership_gift_points`（来自 `system_settings.membership_gift_points`，默认 99）
 
 ---
 

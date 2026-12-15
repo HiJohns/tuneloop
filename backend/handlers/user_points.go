@@ -52,9 +52,10 @@ func (h *UserPointsHandler) GetBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
 		"data": gin.H{
-			"prepaid_points": localUser.PrepaidPoints,
-			"promo_points":   promoBalance,
-			"max_pay_ratio":  maxPayRatio,
+			"prepaid_points":         localUser.PrepaidPoints,
+			"promo_points":           promoBalance,
+			"max_pay_ratio":          maxPayRatio,
+			"membership_gift_points": getMembershipGiftPoints(db),
 		},
 	})
 }

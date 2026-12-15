@@ -612,17 +612,8 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 			} else {
 				refCode := newUser.ID[:8]
 				h.db.Model(&newUser).Update("ref_code", refCode)
-				// Membership registration gift points (#1533): credit
-				// promo_points on registration completion (default 99 元,
-				// configurable via system_settings membership_gift_points).
-				// #1757: promo_points stored in cents (1 点 = 1 分) → ×100.
-				giftPoints := 99.0
-				var giftSetting models.SystemSetting
-				if err := h.db.Where("setting_key = ?", "membership_gift_points").First(&giftSetting).Error; err == nil {
-					if v, perr := strconv.ParseFloat(giftSetting.SettingValue, 64); perr == nil {
-						giftPoints = v
-					}
-				}
+				// Membership registration gift points (#1533/#3402): single source helper.
+				giftPoints := getMembershipGiftPoints(h.db)
 				if giftPoints > 0 {
 					giftPointsCents := models.FromYuan(giftPoints)
 					// #1947 Sub-D / #1983: 建乐币批次（批次 SUM 为余额唯一真源，不再写 promo_points 快照）
