@@ -6,7 +6,7 @@
 - build: 1.0.2f422cc2ce38
 - commit: 2f422cc2ce381065781d1820edf4cbab314beb5e
 - dirty: false
-- gate: not recorded (docs/evidence/2995/pre-ready-2995.json absent)
+- gate: PASS (pre-ready-2995.json @ 20261216-071358)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
