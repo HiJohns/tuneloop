@@ -101,7 +101,16 @@ export const Swiper = 'div'
 export const SwiperItem = 'div'
 export const Video = 'video'
 export const Camera = 'div'
-export const Input = 'input'
+// #3528: Taro 的 `<Input password>` 是布尔 prop；H5 字符串映射下它只会被透传成
+// 普通 DOM 属性，浏览器仍按文本框渲染。组件化后剥离该 Taro 专有属性，并在
+// password 为真时映射为 DOM `type="password"`（优先于显式 type）；其余 props
+// （className/style/onChange/placeholder/value/type 等）与 ref 原样保留。
+export const Input = forwardRef((props, ref) => {
+  const { password, ...rest } = props
+  const domProps = { ...rest }
+  if (password) domProps.type = 'password'
+  return React.createElement('input', { ...domProps, ref })
+})
 export const Radio = 'input'
 export const Switch = 'input'
 export const Slider = 'input'
