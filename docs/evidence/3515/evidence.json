@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3515,
-  "build": "1.0.884f84a1e02e",
-  "commit": "884f84a1e02e113f62204ff81a649d8c85b72605",
+  "build": "1.0.96d3fa1520dc",
+  "commit": "96d3fa1520dc1a1244c66eabb1a323b9a84dd741",
   "dirty": false,
   "plan_sha256": "a48adc9b5e5f5042ac38e0854a40f119900dbc6aacd8478d32142425021aa5fb",
   "checks_applied": [
@@ -38,7 +38,7 @@
       "actual": "PC_ROUTE_ORDER_DETAIL=1; PC_STATUS_COUNT=15; PC_FEE_BLOCKS=3; PC_LOG_FETCH=1; PC_LOG_DETAIL_RENDER=1; PC_EVENT_LABEL_SOURCE=1; PC_LIST_ENTRY=1; PC_AGREEMENT_CARD=1; PC_INSTRUMENT_INFO=1; PC_READONLY=1; PC_NO_AMOUNT_RECOMPUTE=1; PC_MUTATION_RED=1; RESULT: PASS",
       "expected": "12 个 token 取上述值",
       "negative": "删路由 → PC_ROUTE_ORDER_DETAIL=0；删状态 → PC_STATUS_COUNT=14；金额重算 → PC_NO_AMOUNT_RECOMPUTE=0；删 detail 渲染 → PC_LOG_DETAIL_RENDER=0；本地 EVENT_LABELS → PC_EVENT_LABEL_SOURCE=0；加写操作 → PC_READONLY=0",
-      "negative_result": "同一 node --test 文件内注入 6 个变异片段（删路由/删状态/金额 *2/删 detail 渲染/注入本地 EVENT_LABELS/注入 PUT），全部判红（PC_MUTATION_RED=1）",
+      "negative_result": "同一 node --test 文件内注入 8 个变异片段（删路由/删状态/金额 *2/删 detail 渲染/注入本地 EVENT_LABELS/注入 PUT/删 sn URL 回填/删 page URL 回填），全部判红（PC_MUTATION_RED=1）",
       "pass": true
     },
     {

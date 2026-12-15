@@ -1,4 +1,4 @@
-# build=1.0.884f84a1e02e # commit=884f84a1e02e113f62204ff81a649d8c85b72605 # dirty=false
+# build=1.0.96d3fa1520dc # commit=96d3fa1520dc1a1244c66eabb1a323b9a84dd741 # dirty=false
 DOC_UI_PC_DETAIL=1
 DOC_UI_STATUS_ROWS=15
 DOC_API_SCOPE=1
