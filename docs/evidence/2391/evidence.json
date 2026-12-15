@@ -27,7 +27,7 @@
       "expected": "`1` / `1` / `0` / `1` / `1` / `1` / `0` / `1` / `1` / `1` / `2` / `3` / `0`",
       "negative": "网点角色默认 scope 改回 direct → `SCOPE_DEFAULT_SITE_ADMIN_ALL` 变 0；平台管理员放行创建按钮 → `CREATE_PLATFORM_ALLOWED` 变 1",
       "exit": 0,
-      "actual": "PASS：`node --test` 9/9 通过；13+2 个 token 由真实导出的纯函数计算（Tab 策略/默认 scope/非法回落/创建门控/邀请门控/查询省略空值/行适配），含 INVITE_MERCHANT_ALLOWED=1、INVITE_PLATFORM_ALLOWED=0。",
+      "actual": "PASS：`node --test` 8/8 通过；13+2 个 token 由真实导出的纯函数计算（Tab 策略/默认 scope/非法回落/创建门控/邀请门控/查询省略空值/行适配），含 INVITE_MERCHANT_ALLOWED=1、INVITE_PLATFORM_ALLOWED=0。",
       "negative_result": "负例可判定：把网点角色默认 scope 改回 direct → SCOPE_DEFAULT_SITE_ADMIN_ALL 变 0；平台管理员放行创建/邀请按钮 → CREATE/INVITE_PLATFORM_ALLOWED 变 1。",
       "pass": true
     },
