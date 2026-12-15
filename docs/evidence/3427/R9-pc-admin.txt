@@ -1,16 +1,18 @@
-# build=1.0.994c0989105b # commit=994c0989105b427a0efa4ce7c7638202775a8413 # dirty=false
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
 # --- cd frontend-pc && node --test tests/agreementTemplateWiring-3427.test.mjs ---
 node_test.exit=0
 R9_UPLOAD_FORMDATA=1
 R9_CONFLICT_REPLACE=1
 R9_BLOB_AUTH=1
+R9_DOWNLOAD_ERROR_MESSAGE=1
+R9_NEG_DOWNLOAD_MESSAGE=1
 R9_MENU_PERMISSION=1
 R9_NEG_PUBLIC_PATH=1
 # --- cd frontend-pc && npx eslint <changed pc files> -f json ---
 eslint.exit=0 errors=0
 R9_ESLINT_ERRORS=0
 R9_OK=1
-VERIFY_HIT=94
+VERIFY_HIT=97
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

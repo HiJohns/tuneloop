@@ -1,4 +1,4 @@
-# build=1.0.994c0989105b # commit=994c0989105b427a0efa4ce7c7638202775a8413 # dirty=false
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
 # --- cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/agreement-download-weapp-3427.test.jsx (exit=0) ---
 R8_RENDER=1
 R8_DOWNLOAD_HEADER=1
@@ -6,7 +6,8 @@ R8_NO_PUBLIC_PATH=1
 R8_OPEN_DOCUMENT=1
 R8_PDF_FILETYPE=1
 R8_OK=1
-VERIFY_HIT=94
+R8_ERROR_DIAGNOSTIC=1
+VERIFY_HIT=97
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

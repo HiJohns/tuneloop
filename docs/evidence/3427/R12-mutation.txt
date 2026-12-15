@@ -1,4 +1,4 @@
-# build=1.0.994c0989105b # commit=994c0989105b427a0efa4ce7c7638202775a8413 # dirty=false
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
 # --- mutation M1: 删要素校验（agreement_instance.go） ---
 m1.match_count=1
 # --- M1 mutated go test exit=1 ---
@@ -14,7 +14,7 @@ R12_M2_RED=1
 R12_RESTORED=1
 R12_GREEN=1
 R12_OK=1
-VERIFY_HIT=94
+VERIFY_HIT=97
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

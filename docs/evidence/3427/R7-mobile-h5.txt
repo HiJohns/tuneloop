@@ -1,4 +1,4 @@
-# build=1.0.994c0989105b # commit=994c0989105b427a0efa4ce7c7638202775a8413 # dirty=false
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
 # --- cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/agreement-download-3427.test.jsx (exit=0) ---
 R7_RENDER=1
 R7_BUTTON_VISIBLE=1
@@ -7,7 +7,7 @@ R7_NO_PUBLIC_PATH=1
 R7_OK=1
 R7_HIDDEN_WHEN_NOT_REQUIRED=1
 R7_ERROR_FROM_BACKEND=1
-VERIFY_HIT=94
+VERIFY_HIT=97
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
