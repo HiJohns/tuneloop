@@ -1,0 +1,24 @@
+# build=1.0.b53d6a8881d3 # commit=b53d6a8881d3563ff2cb98a66179f75167570efc # dirty=false
+# R3 gofmt + go build ./... + neighbor targeted regressions
+# gofmt -l changed Go files (unformatted=0)
+# go build ./... (rc=0)
+# handlers neighbor tests (rc=0); services neighbor tests (rc=0)
+GOFMT_UNFORMATTED=0
+GO_BUILD_EXIT=0
+NEIGHBOR_TESTS_EXIT=0
+TESTS_EXECUTED=11
+TESTS_PASSED=11
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+TESTS_EXECUTED=26
+TESTS_PASSED=26
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+VERIFY_HIT=14
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
