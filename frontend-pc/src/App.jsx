@@ -23,6 +23,7 @@ import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
 import OrderManagement from './pages/OrderManagement'
+import OrderDetail from './pages/OrderDetail' // #3515 PC 订单详情
 import LeaseLedger from './pages/LeaseLedger'
 import IAMSyncPage from './pages/IAMSyncPage'
 import DepositFlow from './pages/DepositFlow'
@@ -786,6 +787,7 @@ function onMenuClick(e) {
             <Route path="/instruments" element={<ProtectedRoute><InstrumentListUser /></ProtectedRoute>} />
             <Route path="/instruments/:id" element={<ProtectedRoute><InstrumentDetailUser /></ProtectedRoute>} />
             <Route path="/orders/:id/payment" element={<ProtectedRoute><OrderPayment /></ProtectedRoute>} />
+            <Route path="/orders/:id" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['order:read'] }}><OrderDetail /></ProtectedRoute>} /> {/* #3515 PC 订单详情 */}
             <Route path="/orders" element={<ProtectedRoute><OrderManagement /></ProtectedRoute>} />
             <Route path="/user/contracts/:id" element={<ProtectedRoute><ContractView /></ProtectedRoute>} />
           

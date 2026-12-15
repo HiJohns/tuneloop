@@ -1,22 +1,12 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Table, Card, Tag, Input, Select, Space, Spin, Button, Modal, message, DatePicker } from 'antd'
 import dayjs from 'dayjs'
 import api from '../services/api'
 import { formatBeijingDate } from '../utils/date'
+import { PC_ORDER_STATUS_MAP } from '../utils/orderStatus'
 
 const formatMD = formatBeijingDate
-
-const STATUS_MAP = {
-  reserved: { color: 'orange', text: '未支付' },
-  paid: { color: 'blue', text: '待发货' },
-  in_transit: { color: 'cyan', text: '运输中' },
-  shipped: { color: 'blue', text: '已发货' },
-  in_lease: { color: 'green', text: '租赁中' },
-  returning: { color: 'yellow', text: '归还中' },
-  returned: { color: 'default', text: '已归还' },
-  completed: { color: 'default', text: '已完成' },
-  cancelled: { color: 'red', text: '已取消' },
-}
 
 const NOT_STARTED = ['reserved', 'paid', 'in_transit', 'shipped']
 const NOT_RETURNED = ['reserved', 'paid', 'in_transit', 'shipped', 'in_lease']
@@ -32,6 +22,7 @@ const calcDays = (r) => {
 }
 
 export default function OrderManagement() {
+  const navigate = useNavigate()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
@@ -53,6 +44,24 @@ export default function OrderManagement() {
   useEffect(() => { api.get('/config').then(r => { if (r.code === 20000 && r.data?.debug_mode) setDebugMode(true) }).catch(() => {}) }, [])
 
   useEffect(() => { fetchOrders() }, [page, statusFilter, snSearch, dateRange])
+
+  // #3515: keep list filter state in URL query so returning from /orders/:id preserves it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (statusFilter) params.set('status', statusFilter); else params.delete('status')
+    if (snSearch) params.set('sn', snSearch); else params.delete('sn')
+    if (dateRange && dateRange[0] && dateRange[1]) {
+      params.set('start_date', dateRange[0].format('YYYY-MM-DD'))
+      params.set('end_date', dateRange[1].format('YYYY-MM-DD'))
+    } else {
+      params.delete('start_date')
+      params.delete('end_date')
+    }
+    if (page > 1) params.set('page', String(page)); else params.delete('page')
+    const qs = params.toString()
+    const next = `${window.location.pathname}${qs ? '?' + qs : ''}`
+    window.history.replaceState({}, '', next)
+  }, [statusFilter, snSearch, dateRange, page])
 
   const fetchOrders = async () => {
     setLoading(true)
@@ -78,10 +87,14 @@ export default function OrderManagement() {
   }
 
   const columns = [
-    { title: '订单号', dataIndex: 'id', key: 'id', width: 100, render: (id) => id.slice(0, 8) + '...' },
+    { title: '订单号', dataIndex: 'id', key: 'id', width: 140, render: (id, r) => (
+      <Button type="link" style={{ padding: 0 }} onClick={(e) => { e.stopPropagation(); navigate(`/orders/${id}`) }}>
+        {r.order_no || (id ? id.slice(0, 8) + '...' : '-')}
+      </Button>
+    )},
     { title: 'SN', dataIndex: 'instrument_sn', key: 'instrument_sn', width: 100 },
     { title: '状态', dataIndex: 'status', key: 'status', width: 80, render: (s) => {
-      const m = STATUS_MAP[s] || { color: 'default', text: s }
+      const m = PC_ORDER_STATUS_MAP[s] || { color: 'default', text: s }
       return <Tag color={m.color}>{m.text}</Tag>
     }},
     { title: '下单时间', dataIndex: 'created_at', key: 'created_at', width: 80, render: (v) => v ? formatMD(v) : '-' },
@@ -92,11 +105,14 @@ export default function OrderManagement() {
     { title: '租赁人', dataIndex: 'user_name', key: 'user_name', width: 100, render: (v) => v || '-' },
     ...(debugMode ? [{
       title: '操作', key: 'action', width: 80, render: (_, r) => (
-        <Button size="small" onClick={() => setDebugModal({
-          open: true, order: r, status: r.status,
-          deliveredAt: r.delivered_at ? dayjs(r.delivered_at) : null,
-          returnedAt: r.returned_at ? dayjs(r.returned_at) : null,
-        })}>调试</Button>
+        <Button size="small" onClick={(e) => {
+          e.stopPropagation()
+          setDebugModal({
+            open: true, order: r, status: r.status,
+            deliveredAt: r.delivered_at ? dayjs(r.delivered_at) : null,
+            returnedAt: r.returned_at ? dayjs(r.returned_at) : null,
+          })
+        }}>调试</Button>
       )
     }] : []),
   ]
@@ -107,7 +123,7 @@ export default function OrderManagement() {
         <Select
           placeholder="筛选状态" allowClear style={{ width: 140 }}
           onChange={v => { setStatusFilter(v || ''); setPage(1) }}
-          options={Object.entries(STATUS_MAP).map(([k, v]) => ({ value: k, label: v.text }))}
+          options={Object.entries(PC_ORDER_STATUS_MAP).map(([k, v]) => ({ value: k, label: v.text }))}
         />
         <Input.Search
           placeholder="搜索 SN" style={{ width: 200 }}
@@ -121,6 +137,10 @@ export default function OrderManagement() {
       <Spin spinning={loading}>
         <Table
           dataSource={orders} columns={columns} rowKey="id"
+          onRow={(record) => ({
+            onClick: () => navigate(`/orders/${record.id}`),
+            style: { cursor: 'pointer' },
+          })}
           pagination={{ current: page, total, pageSize: 20, onChange: setPage }}
           scroll={{ x: 800 }}
         />
@@ -176,7 +196,7 @@ export default function OrderManagement() {
         <div style={{ marginBottom: 12 }}>
           <div style={{ marginBottom: 4, fontSize: 12, color: '#888' }}>订单状态</div>
           <Select value={debugModal.status} onChange={v => setDebugModal(p => ({ ...p, status: v }))} style={{ width: '100%' }}>
-            {Object.entries(STATUS_MAP).map(([k, v]) => (
+            {Object.entries(PC_ORDER_STATUS_MAP).map(([k, v]) => (
               <Select.Option key={k} value={k}>{v.text}</Select.Option>
             ))}
           </Select>
