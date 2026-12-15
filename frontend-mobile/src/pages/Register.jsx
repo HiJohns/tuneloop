@@ -4,6 +4,8 @@ import { View, Text, Input, Button, ScrollView } from '@tarojs/components'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { dialog, env, storage, session, navigation } from '../platform'
 import { getWXConfig } from '../platform/init'
+// #3400: 服务端 membership_fee 是「元」，支付页 amount 是「分」——换算走单一模块。
+import { membershipFeeCentsFromYuan } from '../utils/membershipFee.mjs'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import regions from '../data/regions.json'
 import AgreementCheckbox from '../components/AgreementCheckbox'
@@ -147,9 +149,14 @@ export default function Register() {
           }
         }
 
-        // 跳转会员费支付
-        const fee = result.data?.membership_fee || 99
-        navigate(`/payment?type=membership&amount=${fee}`)
+        // #3400: 会员费（元）→ 分；缺值/非法不发明价格（旧实现 `|| 99` 会替用户编造 ¥99）。
+        const feeCents = membershipFeeCentsFromYuan(result.data?.membership_fee)
+        if (feeCents > 0) {
+          navigate(`/payment?type=membership&amount=${feeCents}`)
+        } else {
+          await dialog.alert('注册成功，会员费金额暂不可用，请稍后联系客服完成会员支付')
+          navigate('/', { replace: true })
+        }
       } else {
         dialog.alert(resolveErrorMessage(result, '注册失败, 请重试'))
       }

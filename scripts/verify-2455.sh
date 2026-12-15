@@ -20,8 +20,11 @@ ISSUE=2455
 EDIR="docs/evidence/$ISSUE"
 # Provenance 锚定到本单最新 fix commit（与 pre-ready P12/P14 同口径）：证据提交后重新生成
 # 仍保持一致，不会因 HEAD 后移（docs(evidence) 提交）导致 artifact 与 evidence.json 冲突。
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-[ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="f66d3beaf1856b885fc345b4aa5ff80b51187aa0"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: COMMIT not resolvable: $COMMIT" >&2; exit 2; }
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
 
