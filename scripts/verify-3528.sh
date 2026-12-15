@@ -70,6 +70,11 @@ export FIX_REF="${FIX_REF:-HEAD}"
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT
 
+# Capture provenance once from the tree as it is at invocation time, before the
+# runner writes any tracked evidence artifact (writing outputs must not itself
+# flip `dirty` for later rows or reruns after the evidence commit).
+PROVENANCE_LINE="$(verify_lib_provenance "$ISSUE")" || exit 2
+
 emit() { verify_lib_emit "$1=$2" || echo "EMIT_FAILED:$1=$2" >&2; }
 strip_ansi() { sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' "$1"; }
 
@@ -90,7 +95,7 @@ artifact_for() {
 }
 
 row_r1() {
-  verify_lib_provenance "$ISSUE" || return 2
+  printf '%s\n' "$PROVENANCE_LINE"
   local token_file="$WORK/tokens-r1.txt" log="$WORK/r1.log" rc=0 clean
   : > "$token_file"
   if [ ! -x "$REPO/$FM/node_modules/.bin/vitest" ]; then
@@ -126,7 +131,7 @@ row_r1() {
 }
 
 row_r2() {
-  verify_lib_provenance "$ISSUE" || return 2
+  printf '%s\n' "$PROVENANCE_LINE"
   local files="$WORK/r2-files.txt" log="$WORK/r2.log" rc=0 files_count=0 no_undef=0
   : > "$files"
   for f in src/taro-shim.js src/pages/Register.jsx; do
@@ -155,7 +160,7 @@ row_r2() {
 }
 
 row_r3() {
-  verify_lib_provenance "$ISSUE" || return 2
+  printf '%s\n' "$PROVENANCE_LINE"
   local log="$WORK/r3.log" end="$WORK/r3.end" rc=0 passed=0 failed_tokens=0
   ( cd "$REPO/$FM" && heavy npm run smoke ) > "$log" 2>&1
   rc=$?
@@ -176,7 +181,7 @@ row_r3() {
 }
 
 row_r4() {
-  verify_lib_provenance "$ISSUE" || return 2
+  printf '%s\n' "$PROVENANCE_LINE"
   local log="$WORK/r4.log" rc=0 bundle=0
   ( cd "$REPO/$FM" && heavy npm run build ) > "$log" 2>&1
   rc=$?
@@ -193,7 +198,7 @@ row_r4() {
 }
 
 row_r5() {
-  verify_lib_provenance "$ISSUE" || return 2
+  printf '%s\n' "$PROVENANCE_LINE"
   local log="$WORK/r5.log" rc=0 no_alias=1 dist=0
   if grep -q 'taro-shim' "$REPO/$FM/config/index.js" 2>/dev/null; then no_alias=0; fi
   ( cd "$REPO/$FM" && heavy npm run build:weapp ) > "$log" 2>&1
@@ -210,20 +215,23 @@ row_r5() {
 }
 
 run_row() { # <row>
-  local row="$1" artifact rrc=0
+  local row="$1" artifact tmp_out rrc=0
   artifact="$(artifact_for "$row")"
+  tmp_out="$WORK/row-$row.out"
   if [ "${DEFER_FINISH:-0}" = "1" ]; then
-    { "row_$row"; } 2>&1 | tee "$artifact"
-    rrc="${PIPESTATUS[0]}"
-    return "$rrc"
-  fi
-  {
-    "row_$row"
+    { "row_$row"; } > "$tmp_out" 2>&1
     rrc=$?
-    if [ "$rrc" = "2" ]; then exit 2; fi
-    verify_lib_finish "$ISSUE"
-  } 2>&1 | tee "$artifact"
-  rrc="${PIPESTATUS[0]}"
+  else
+    {
+      "row_$row"
+      rrc=$?
+      if [ "$rrc" != "2" ]; then
+        verify_lib_finish "$ISSUE"
+        rrc=$?
+      fi
+    } > "$tmp_out" 2>&1
+  fi
+  cat "$tmp_out" > "$artifact"
   return "$rrc"
 }
 
