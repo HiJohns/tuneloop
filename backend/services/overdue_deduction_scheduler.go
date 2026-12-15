@@ -64,8 +64,7 @@ func (s *OverdueDeductionScheduler) processOverdue() {
 	}()
 
 	now := time.Now()
-	today := now.Truncate(24 * time.Hour)
-	todayStr := today.Format("2006-01-02")
+	todayStr := BusinessDate(now)
 
 	// Status transition — in_lease → expired (always run).
 	// Daily overdue deduction was removed by design (#1490): overdue fees are
@@ -74,11 +73,13 @@ func (s *OverdueDeductionScheduler) processOverdue() {
 }
 
 // transitionToExpired moves in_lease orders past their end_date to expired status.
+// end_date is inclusive (CalculateEndDate = start + days - 1), so only a
+// business-today strictly after end_date is overdue.
 func (s *OverdueDeductionScheduler) transitionToExpired(todayStr string) {
 	now := time.Now()
 
 	var orders []models.Order
-	s.db.Where("status = ? AND end_date <= ?", models.OrderStatusInLease, todayStr).Find(&orders)
+	s.db.Where("status = ? AND end_date < ?", models.OrderStatusInLease, todayStr).Find(&orders)
 	if len(orders) == 0 {
 		return
 	}

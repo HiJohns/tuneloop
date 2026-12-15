@@ -65,6 +65,7 @@ export const PAY_METHOD_LABEL = {
   jsapi: t('微信支付'),
   native: t('扫码支付'),
   waived: t('优惠码免付'),
+  points: t('乐币抵扣'),
   mock: t('测试支付'),
 }
 

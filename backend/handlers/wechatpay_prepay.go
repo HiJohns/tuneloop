@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -70,6 +73,21 @@ func PrepayOrder(c *gin.Context) {
 	validTypes := map[string]bool{"rent": true, "repair": true, "damage": true, "renewal": true, "membership": true, "payment_shortfall": true, "loss": true}
 	if !validTypes[req.OrderType] {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付业务类型无效，请返回上一页重新发起"})
+		return
+	}
+
+	// #3521 乐币抵扣入口校验（prepay 侧统一判定，拒绝时不落支付记录）
+	giftUsedCents := models.FromYuan(req.GiftUsed)
+	if req.GiftUsed < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣金额不合法"})
+		return
+	}
+	if req.GiftUsed > 0 && req.CouponCode != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "优惠码与乐币不可同时使用"})
+		return
+	}
+	if req.GiftUsed > 0 && req.OrderType == "membership" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "会员费不支持乐币抵扣"})
 		return
 	}
 
@@ -316,6 +334,43 @@ func PrepayOrder(c *gin.Context) {
 		baseAmount = models.Cents(shortfallInt)
 	}
 
+	// #3521 乐币抵扣：服务端应付额校验 + 余额/比例上限校验，并以服务端应付额重算
+	// 现金缺口（修复 repair/loss 服务端重算金额后未减乐币的问题）。
+	if giftUsedCents > 0 {
+		grossCents, msg := resolvePrepayGrossCents(db, userID, tenantID, req.OrderType, effectiveOrderID)
+		if msg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": msg})
+			return
+		}
+		requestedAmountCents := models.FromYuan(req.Amount)
+		if requestedAmountCents+giftUsedCents != grossCents || giftUsedCents > grossCents {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付金额与订单金额不一致，请返回支付页刷新后重试"})
+			return
+		}
+		var localUser models.User
+		if err := db.WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "用户信息不存在，请重新登录"})
+			return
+		}
+		balance, err := services.GetUserPointsBalance(db, localUser.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询乐币余额失败，请稍后重试"})
+			return
+		}
+		if giftUsedCents > balance {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币余额不足"})
+			return
+		}
+		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), tenantID, "")
+		maxGift := models.Cents(math.Floor(float64(grossCents) * ratio))
+		if giftUsedCents > maxGift {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣超出本单上限"})
+			return
+		}
+		baseAmount = grossCents - giftUsedCents
+		record.GiftPointsUsed = giftUsedCents
+	}
+
 	record.Amount = baseAmount // server-priced; never trust the client amount
 
 	// #1744: 优惠码使用订单快照 — prepay 服务端重算后回写订单，
@@ -364,11 +419,30 @@ func PrepayOrder(c *gin.Context) {
 		}
 	}
 
-	// 零金额校验（#1682 调整）：无优惠码时金额必须为正；waive 优惠码后为 0
-	// 合法（走下方 waive 记账分支）。percent 优惠码后为 0 的极端场景同样允许。
-	if baseAmount < 0 || (baseAmount == 0 && couponApplied == "") {
+	// 零金额校验（#1682 调整）：无优惠码且无乐币抵扣时金额必须为正；waive 优惠码
+	// 或纯乐币（gift_used 覆盖整单）后为 0 合法（走下方 0 元记账分支）。
+	if baseAmount < 0 || (baseAmount == 0 && couponApplied == "" && giftUsedCents <= 0) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付金额必须大于 0"})
 		return
+	}
+
+	// #3521 audit: renewal days must be resolved before the zero-cash branch,
+	// otherwise a pure gift-point renewal reaches applyRenewalSideEffects with
+	// Days=nil and fails with "invalid renewal metadata".
+	if req.OrderType == "renewal" && record.Days == nil {
+		if req.OrderID != "" {
+			var prev models.OrderPaymentRecord
+			if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND days IS NOT NULL",
+				req.OrderID, "renewal", "payment").
+				Order("created_at desc").First(&prev).Error; err == nil && prev.Days != nil {
+				d := *prev.Days
+				record.Days = &d
+			}
+		}
+		if record.Days == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期信息缺失，请返回续期页重新发起"})
+			return
+		}
 	}
 
 	// Full waiver (amount = 0): no WeChat payment is created; the record is
@@ -377,7 +451,11 @@ func PrepayOrder(c *gin.Context) {
 	// 为 0 均走此路径（原仅 sessionFlow）。
 	if baseAmount == 0 {
 		record.Status = "paid"
-		record.Method = strPtr("waived")
+		if giftUsedCents > 0 && couponApplied == "" {
+			record.Method = strPtr("points")
+		} else {
+			record.Method = strPtr("waived")
+		}
 		now := time.Now()
 		record.UpdatedAt = now
 
@@ -543,22 +621,7 @@ func PrepayOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期支付缺少微信身份，请重新进入后重试"})
 			return
 		}
-		// 续期天数回填（#1826）：续期确认（ConfirmRenewal）已创建带 days 的
-		// record，但前端丢弃 confirm 的预付单、跳支付确认页后走 /pay/prepay
-		// 重建 record——此处必须回填 days，否则回调 applyRenewalSideEffects
-		// 因缺续期天数报 "invalid renewal metadata"，续期永不生效。
-		if record.Days == nil && req.OrderID != "" {
-			var prev models.OrderPaymentRecord
-			if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND days IS NOT NULL",
-				req.OrderID, "renewal", "payment").
-				Order("created_at desc").First(&prev).Error; err == nil && prev.Days != nil {
-				d := *prev.Days
-				record.Days = &d
-			} else {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期信息缺失，请返回续期页重新发起"})
-				return
-			}
-		}
+		// Renewal Days were already resolved before the zero-cash branch (#3521).
 		result, err := client.CreateJSAPIOrder(ctx, wechatpay.JSAPIParams{
 			OutTradeNo:  outTradeNo,
 			OpenID:      req.OpenID,
@@ -712,6 +775,48 @@ func PrepayOrder(c *gin.Context) {
 			},
 		})
 	}
+}
+
+// resolvePrepayGrossCents 解析 prepay 场景下的服务端应付总额（分），复用
+// /pay/calculate 的既有 loader，避免维护第二份金额口径（#3521）。
+// 返回非空字符串表示无法计算应付额时的用户可见错误。
+func resolvePrepayGrossCents(db *gorm.DB, userID, tenantID, orderType, orderID string) (models.Cents, string) {
+	var resp PaymentCalculateResponse
+	switch orderType {
+	case "rent":
+		loadRentPayment(db, userID, orderID, &resp)
+	case "repair":
+		var rr models.RepairRequest
+		if err := db.Select("id", "type").Where("id = ?", orderID).First(&rr).Error; err == nil && rr.Type == repairServiceTypeVal {
+			loadRepairServicePayment(db, userID, orderID, &resp)
+		} else {
+			loadRepairPayment(db, orderID, "repair", &resp)
+		}
+	case "damage":
+		loadDamagePayment(db, orderID, &resp)
+	case "renewal":
+		loadRenewalPayment(db, orderID, &resp)
+	case "payment_shortfall":
+		if msg := loadShortfallPayment(db, orderID, &resp); msg != "" {
+			return 0, msg
+		}
+	case "loss":
+		var shortfallInt int64
+		if err := db.Model(&models.OrderPaymentRecord{}).
+			Where("order_id = ? AND order_type = ? AND type = ? AND status = ? AND method = ?",
+				orderID, "loss", "payment", "pending", "loss").
+			Select("COALESCE(SUM(amount), 0)").Scan(&shortfallInt).Error; err != nil {
+			return 0, "无法计算订单应付金额，请返回上一页重试"
+		}
+		resp.Amount = float64(shortfallInt)
+	default:
+		return 0, "无法计算订单应付金额，请返回上一页重试"
+	}
+	grossCents := models.Cents(math.Round(resp.Amount))
+	if grossCents <= 0 {
+		return 0, "无法计算订单应付金额，请返回上一页重试"
+	}
+	return grossCents, ""
 }
 
 func strPtr(s string) *string { return &s }
