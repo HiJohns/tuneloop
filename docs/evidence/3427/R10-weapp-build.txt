@@ -1,0 +1,19 @@
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
+# --- node22: /home/coder/.nvm/versions/node/v22.23.5/bin ---
+# --- cd frontend-mobile && npm run build:weapp ---
+build.exit=0
+probe.native_wxml_hits=0
+probe.order_detail_route_registered=1
+# --- cd frontend-mobile && npx eslint <changed mobile files> -f json ---
+eslint.exit=0 errors=0
+R10_BUILD_EXIT=0
+R10_NATIVE_TAGS=0
+R10_ROUTE_PRESENT=1
+R10_ESLINT_NOUNDEF=0
+R10_OK=1
+VERIFY_HIT=97
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

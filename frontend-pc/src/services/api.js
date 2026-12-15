@@ -223,7 +223,8 @@ export async function ensureFreshToken() {
 }
 
 // #2046: 导出/模板下载专用 blob 请求 —— 对齐 auditLogApi.export 行为（getToken+Bearer，
-// 纯函数，不新增滑窗续期/401 重放）。返回 Blob；!ok 时抛「导出失败」。
+// 纯函数，不新增滑窗续期/401 重放）。返回 Blob；!ok 时读取响应体 JSON message
+// 并构造 ApiError（#3427：禁止固定吞掉后端 40003/40400/50000 文案）。
 async function fetchBlob(endpoint, { params, method = 'GET', body } = {}) {
   const qs = params
     ? '?' + new URLSearchParams(
@@ -238,7 +239,16 @@ async function fetchBlob(endpoint, { params, method = 'GET', body } = {}) {
     headers,
     ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   })
-  if (!resp.ok) throw new Error('导出失败')
+  if (!resp.ok) {
+    const payload = await resp.json().catch(() => null)
+    const failure = resolveHttpFailure(resp.status, payload)
+    if (failure.kind === 'throw') throw failure.value
+    const error = new Error((failure.value && failure.value.message) || '导出失败')
+    error.name = 'ApiError'
+    error.status = resp.status
+    if (failure.value && failure.value.code !== undefined) error.code = failure.value.code
+    throw error
+  }
   return await resp.blob()
 }
 
@@ -758,6 +768,17 @@ export const agreementApi = {
   review: (orderId, data) => api.post(`/orders/${orderId}/agreement/review`, data),
   // 签字件鉴权下载（fetchBlob 自带 Authorization；禁止拼 /uploads 公开路径）
   downloadSigned: (orderId) => fetchBlob(`/orders/${orderId}/agreement/signed`),
+}
+
+// #3427 PC 担保协议模板管理（平台级 banner:manage）。
+// 上传必须用 FormData（不可被 JSON.stringify 吞掉）；下载走 fetchBlob（自带 Authorization，
+// 禁止拼 /uploads 公开路径）；启用 409 后由页面传 { replace: 1 } 重发。
+export const agreementAdminApi = {
+  list: (params = {}) => api.get('/admin/agreement-templates', { params }),
+  upload: (formData) => api.uploadFile('/admin/agreement-templates', formData),
+  enable: (id, { replace = 0 } = {}) => api.post(`/admin/agreement-templates/${id}/enable`, { replace }),
+  disable: (id) => api.post(`/admin/agreement-templates/${id}/disable`),
+  download: (id) => fetchBlob(`/admin/agreement-templates/${id}/file`),
 }
 
 export { getToken, request, fetchBlob }

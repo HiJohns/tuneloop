@@ -295,6 +295,12 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		bannerAdmin.POST("/admin/banners", bannerHandler.CreateBanner)
 		bannerAdmin.PUT("/admin/banners/:id", bannerHandler.UpdateBanner)
 		bannerAdmin.DELETE("/admin/banners/:id", bannerHandler.DeleteBanner)
+		// #3427: 担保协议模板管理（平台配置位 banner:manage）
+		bannerAdmin.GET("/admin/agreement-templates", handlers.ListAgreementTemplates)
+		bannerAdmin.POST("/admin/agreement-templates", handlers.CreateAgreementTemplate)
+		bannerAdmin.POST("/admin/agreement-templates/:id/enable", handlers.EnableAgreementTemplate)
+		bannerAdmin.POST("/admin/agreement-templates/:id/disable", handlers.DisableAgreementTemplate)
+		bannerAdmin.GET("/admin/agreement-templates/:id/file", handlers.DownloadAgreementTemplate)
 
 		// Mall images — namespace_admin only (mall_image:manage cus_perm, #2210)
 		mallImageAdmin := authRequired.Group("")
@@ -775,6 +781,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				// #3428：担保协议（顾客本人读状态 / 上传签字件 / 鉴权读取签字件）。
 				// 顾客 tid 为空，必须挂在 userOptionalAuth（#833 教训）。
 				userOptionalAuth.GET("/orders/:id/agreement", handlers.GetOrderAgreement)
+				userOptionalAuth.GET("/orders/:id/agreement/instance", handlers.GetAgreementInstance)
 				userOptionalAuth.POST("/orders/:id/agreement/signed", handlers.UploadSignedAgreement)
 				userOptionalAuth.GET("/orders/:id/agreement/signed", handlers.GetSignedAgreement)
 				userOptionalAuth.GET("/orders/by-instrument-sn", handlers.GetOrderByInstrumentSN)

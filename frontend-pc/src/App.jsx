@@ -18,7 +18,7 @@ import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -42,6 +42,7 @@ import RepairConfigPage from './pages/admin/repair/RepairConfigPage'
 import MerchantRepairList from './pages/admin/repair/MerchantRepairList'
 import TechnicianProfiles from './pages/System/TechnicianProfiles'
 import AgreementReview from './pages/admin/agreement/AgreementReview' // #3428 担保协议审核
+import AgreementTemplates from './pages/admin/agreement/AgreementTemplates' // #3427 担保协议模板管理
 import WarningManagement from './pages/admin/warnings/WarningManagement'
 import WarningSettings from './pages/admin/warnings/WarningSettings'
 import SmtpSettings from './pages/admin/warnings/SmtpSettings'
@@ -432,6 +433,7 @@ function MainLayout() {
       { key: '/system/membership-levels', label: '会员级别管理', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/membership-handbook', label: '会员手册编辑', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/banners', label: '轮播图管理', permission: { cusPermCodes: ['banner:manage'] } },
+      { key: '/system/agreement-templates', label: '担保协议模板', permission: AGREEMENT_TEMPLATE_PERMISSION }, // #3427 与路由共用同一常量
     ]
   },
   {
@@ -490,7 +492,7 @@ function onMenuClick(e) {
     : [location.pathname]
   let openKeys = []
   if (['/instruments/categories', '/instruments/properties', '/instruments/list', '/site/stock'].includes(location.pathname) || location.pathname.startsWith('/instruments/')) openKeys = ['product']
-  else if (['/inventory/rent-setting', '/pricing/config', '/repair/settings', '/system/gift-policies', '/system/membership-levels', '/system/membership-handbook', '/system/banners'].includes(location.pathname)) openKeys = ['strategy']
+  else if (['/inventory/rent-setting', '/pricing/config', '/repair/settings', '/system/gift-policies', '/system/membership-levels', '/system/membership-handbook', '/system/banners', '/system/agreement-templates'].includes(location.pathname)) openKeys = ['strategy']
   else if (['/orders', '/warehouse', '/transit-center', '/overdue-alerts', '/merchant/invoices'].includes(location.pathname)) openKeys = ['transaction']
   else if (location.pathname.startsWith('/merchants') || ['/system/user-management', '/organization/sites', '/staff', '/technician-profiles', '/appeals', '/organization/iam-sync', '/system/permissions', '/system/warnings', '/system/warning-settings', '/system/smtp-settings', '/merchant/notification-settings', '/merchant/profile'].includes(location.pathname)) openKeys = ['platform']
   else if (['/', '/system/content-edit', '/system/audit-logs'].includes(location.pathname)) openKeys = ['system']
@@ -517,6 +519,7 @@ function onMenuClick(e) {
     '/instruments/categories': { title: '分类设置', parent: '商品管理' },
     '/instruments/properties': { title: '属性管理', parent: '商品管理' },
     '/system/banners': { title: '轮播图管理', parent: '策略配置' },
+    '/system/agreement-templates': { title: '担保协议模板', parent: '策略配置' },
     '/system/content-edit': { title: '内容编辑', parent: '系统设置' },
     '/inventory/rent-setting': { title: '租金设定', parent: '策略配置' },
     '/pricing/config': { title: '定价策略', parent: '策略配置' },
@@ -760,6 +763,7 @@ function onMenuClick(e) {
             <Route path="/maintenance/suppliers" element={<ProtectedRoute><SupplierDB /></ProtectedRoute>} />
             <Route path="/system/permissions" element={<ProtectedRoute requiredPermission={{ sysPermBits: [27] }}><PermissionManage /></ProtectedRoute>} />
             <Route path="/system/banners" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['banner:manage'] }}><BannerManagePage /></ProtectedRoute>} />
+            <Route path="/system/agreement-templates" element={<ProtectedRoute requiredPermission={AGREEMENT_TEMPLATE_PERMISSION}><AgreementTemplates /></ProtectedRoute>} />
             <Route path="/system/content-edit" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['category:manage'] }}><ContentEdit /></ProtectedRoute>} />
             <Route path="/system/membership-levels" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['membership:manage'] }}><MembershipLevelsPage /></ProtectedRoute>} />
             <Route path="/system/membership-handbook" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['membership:manage'] }}><MembershipHandbookPage /></ProtectedRoute>} />

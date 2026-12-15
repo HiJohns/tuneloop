@@ -1,0 +1,15 @@
+# build=1.0.d72444d7f7b4 # commit=d72444d7f7b4fff823f1554c9ba4e65954134f8b # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3427InstanceIncomplete$ -count=1 -v (exit=0) ---
+R4_NO_INSTRUMENT=500
+R4_NO_TENANT=500
+R4_NO_CUSTOMER=500
+R4_NO_GUARANTOR=500
+R4_NOT_PERSISTED=1
+R4_NO_PDF_BODY=1
+R4_OK=1
+VERIFY_HIT=97
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1642,6 +1642,22 @@ API 来源：
 | 员工 | 同上 | 只读状态徽标 + `message` + 驳回原因 | **无** |
 | 任意 | `required=false` | **不渲染卡片** | 无 |
 
+### 2.15c 担保协议下载（顾客/员工）
+
+**入口位置**: 订单详情「担保协议」卡片内（H5 `frontend-mobile/src/pages/OrderDetail.jsx` 与 weapp 独立副本 `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx` 对等）。
+
+**显示条件**: `required && template`（订单需要签署担保协议且存在适用启用模板时展示）。
+
+**控件**:
+- 「下载担保协议」按钮（`agreement-download-entry`）：点击经鉴权端点 `GET /api/orders/:id/agreement/instance` 下载服务端生成的实例 PDF；
+- weapp 走 `Taro.downloadFile`（带 `Authorization` 头）+ `Taro.openDocument({fileType:'pdf'})` 系统预览；
+- H5 走 `fetch`（带 `Authorization`）+ blob 浏览器下载；
+- 禁止拼接 `/uploads` 公开路径；失败文案原样展示后端 `message`（不静默吞掉）。
+
+**前置依赖（weapp）**: weapp 真机下载依赖微信公众平台「downloadFile 合法域名」加入 API 域（见 `docs/topics/wechat/weapp.md`）；未配置时真机表现为 `downloadFile:fail url not in domain list`，属配置前置，不得回退 `/uploads` 直链。
+
+---
+
 ### 2.16 归还流程 (ReturnProcess)
 
 **路由**: `/user/rentals/:id/return`
@@ -3657,6 +3673,7 @@ const handleSyncUsersFromIAM = async () => {
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
+  - 担保协议模板 (`/system/agreement-templates`，#3427) — cus_perm `banner:manage`：模板列表（适用范围/版本/标题/文件名/大小/sha256 短值/启用态/启用与停用时间）、上传控件（`.doc/.docx/.pdf`，≤20MB，仅 `.docx` 可启用）、启用冲突弹窗（409 → 替换确认后以 `replace=1` 重发）、停用（历史只读）、鉴权下载（`fetchBlob` 带 Authorization，禁止 `/uploads` 公开路径）；菜单与路由共用 `AGREEMENT_TEMPLATE_PERMISSION`
 - **租户即商户（#2518）**：本项目不存在独立的「租户管理」页面，租户 ≡ 商户，统一由「商户管理」(`/merchants`) 承载列表与新建；「客户端管理」不承载（OAuth client 属 IAM 概念，平台端无此实体）。
 
 
