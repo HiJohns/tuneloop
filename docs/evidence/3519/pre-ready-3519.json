@@ -1,30 +1,16 @@
 {
   "issue": 3519,
   "overall": "PASS",
-  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3519/tmp/pre-ready-3519.gjtII6/plan.md",
-  "plan_sha256": "2bde40c9f625b79ab4fba3a26d644c4a2f2cdafd21f309a6f77b0e5dfb418bd3",
-  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
+  "plan": "docs/evidence/3519/plan.md",
+  "plan_sha256": "d151b97977a9987426fc82b77227fa22c61d1573280205e2c945373e66d99b33",
+  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.368529a23619",
-    "commit": "368529a2361937b24bb2685ee3bf11539ce40e6e",
+    "build": "1.0.aca8759e415a",
+    "commit": "aca8759e415a59b3fbb690ac8bae1b563962f05e",
     "dirty": false
   },
-  "decision": {
-    "status": "N/A",
-    "decision_status": null,
-    "formal": null,
-    "accepted_by": null,
-    "level": null,
-    "scope": null,
-    "selector_revision": null,
-    "runner_revision": null,
-    "evidence_id": null,
-    "assurance": null,
-    "combination_assurance": null,
-    "override_sha256": null
-  },
   "summary": "tmp/work-summary-3519.md",
-  "timestamp": "20261215-181407",
+  "timestamp": "20261216-044524",
   "checks": [
     {
       "id": "P1",
@@ -59,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
     },
     {
       "id": "P15",
@@ -79,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 87b503f is an ancestor of HEAD"
+      "detail": "claim-time base 35ba9d2 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -97,14 +83,9 @@
       "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
-      "id": "P23",
-      "status": "N/A",
-      "detail": "no verification request (legacy evidence)"
-    },
-    {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit"
     },
     {
       "id": "P6",
@@ -134,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3519; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-3519"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3519; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3519"
     },
     {
       "id": "P13",
