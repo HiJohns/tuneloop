@@ -37,8 +37,11 @@ fi
 export PATH="/usr/local/go/bin:${PATH}"
 
 # provenance 锚定到本单最新的 fix commit：证据提交后再次生成仍保持一致。
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-[ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="b4f2b3c33e07c6d71a00c9b493efe80bc9ddc2ab"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_SHA}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: FIX_SHA not resolvable: $FIX_SHA" >&2; exit 2; }
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false
 if [ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude)docs/evidence/$ISSUE" ':(exclude)tmp')" ]; then DIRTY=true; fi

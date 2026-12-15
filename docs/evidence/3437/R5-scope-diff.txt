@@ -1,0 +1,27 @@
+# build=1.0.cd78c005c6cf # commit=cd78c005c6cffbadabe54a607ec337ee0a7adfb6 # dirty=false
+RUNNER_CHANGED:scripts/verify-2257.sh
+RUNNER_CHANGED:scripts/verify-2344-hygiene.sh
+RUNNER_CHANGED:scripts/verify-2349-hygiene.sh
+RUNNER_CHANGED:scripts/verify-2454.sh
+RUNNER_CHANGED:scripts/verify-2455.sh
+RUNNER_CHANGED:scripts/verify-2457.sh
+RUNNER_CHANGED:scripts/verify-2459.sh
+RUNNER_CHANGED:scripts/verify-2470.sh
+RUNNER_CHANGED:scripts/verify-2475.sh
+RUNNER_CHANGED:scripts/verify-2477.sh
+RUNNER_CHANGED:scripts/verify-2478.sh
+RUNNER_CHANGED:scripts/verify-2479.sh
+RUNNER_CHANGED:scripts/verify-2480.sh
+RUNNER_CHANGED:scripts/verify-2482.sh
+RUNNER_CHANGED:scripts/verify-2483.sh
+RUNNER_CHANGED:scripts/verify-3437.sh
+RUNNER_CHANGED:scripts/verify-3481.sh
+SCOPE_RUNNERS_CHANGED=16
+OUT_OF_SCOPE_RUNNERS_CHANGED=0
+ALLOWLIST_CHANGED=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

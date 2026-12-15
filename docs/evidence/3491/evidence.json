@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3491,
+  "build": "1.0.fc4f7814c634",
+  "commit": "fc4f7814c6349ed9646cdf8908495cac674d535e",
+  "dirty": false,
+  "plan_sha256": "7aa452b2ed5e7db30fba8bd17532805439ad8e855d4cd3d83e7e7424c2633296",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3491.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R1-status-assets.txt"
+      ],
+      "assert": "`A1_IMAGE_ONLY_FLAGS=1` `A2_APPEND_VIDEO_FLAG=1` `A3_APPEND_SAME_BATCH=1` `A4_RETRY_NO_DUP_ASSET=1`",
+      "actual": "go test -run TestFaceCaptureStatusAssets_3491：3 用户夹具（A 仅 image / B append video / C 重复 append video）+ second_doc-only 排除用例全部通过；A1_IMAGE_ONLY_FLAGS=1 A2_APPEND_VIDEO_FLAG=1 A3_APPEND_SAME_BATCH=1 A4_RETRY_NO_DUP_ASSET=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（仅照片批次 has_video 误真、append 后 has_video 仍假、append 新建批次、重试产生重复 asset 行）即 FAIL",
+      "negative_result": "负例断言覆盖：仅照片批次 has_video 误真→A1=0；append 后仍假→A2=0；append 新建批次→A3=0；重试重复 asset→A4=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3491.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R2-weapp-leave-cancel.txt"
+      ],
+      "assert": "`W1_LEAVE_SAFE_COPY=1` `W2_OLD_STAY_COPY_ABSENT=1` `W3_CANCEL_CONTROL=1` `W4_CANCEL_ABORT_MARK=1`",
+      "actual": "jsdom 真实 render(weapp)：相机拍照→录像→停止进入 Uploading 后显示「可离开本页」、无强制停留旧文案、存在 face-verify-upload-cancel，点击取消 abort 上传任务 + 保留 face_capture_upload_resume_v1(marker videoPath) + navigateBack；W1_LEAVE_SAFE_COPY=1 W2_OLD_STAY_COPY_ABSENT=1 W3_CANCEL_CONTROL=1 W4_CANCEL_ABORT_MARK=1；末行 RESULT: PASS；新增 weapp video_saved=false 真渲染：持久「视频保存失败，仅照片已提交」+ 重试视频 append batch_id + 仅提交照片，未静默成功",
+      "expected": "同左",
+      "negative": "`W1` 为 0（无「可离开本页」）或 `W2` 为 0（仍含「请勿离开」）或 `W3` 为 0（无取消控件）或 `W4` 为 0（未 abort 或未写 marker）即 FAIL",
+      "negative_result": "负例断言覆盖：仍含强制停留旧文案→W2=0；无取消控件→W3=0；取消未 abort 或未写 marker→W4=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3491.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R3-weapp-return-resume.txt"
+      ],
+      "assert": "`R1_RESUME_PANEL=1` `R2_RESUME_APPEND_BATCH=1` `R3_RESUME_COMPLETES=1` `R4_MARKER_CLEARED=1` `R5_VIDEO_PRESENT_NO_RESUME=1`",
+      "actual": "jsdom 真实 render(weapp)：marker + pending_review + latest_batch pending has_image=true has_video=false 显示恢复面板；点继续上传视频以 batch_id+video 追加并完成（toast 视频上传完成，等待审核）、清 marker；has_video=true 不显示面板且清陈旧 marker；R1_RESUME_PANEL=1 R2_RESUME_APPEND_BATCH=1 R3_RESUME_COMPLETES=1 R4_MARKER_CLEARED=1 R5_VIDEO_PRESENT_NO_RESUME=1；末行 RESULT: PASS；新增 weapp 重新采集→提交成功真渲染：captureOverride/phase 复位并回到「审核中」状态卡",
+      "expected": "同左",
+      "negative": "`R1` 为 0（返回无恢复面板）或 `R2` 为 0（续传未带 batch_id）或 `R3` 为 0（续传后状态未完成）或 `R4` 为 0（成功未清 marker）或 `R5` 为 0（has_video=true 仍显示恢复面板）即 FAIL",
+      "negative_result": "负例断言覆盖：无恢复面板→R1=0；续传未带 batch_id→R2=0；续传后未完成→R3=0；成功未清 marker→R4=0；has_video=true 仍显示面板→R5=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3491.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R4-h5-cancel-partial-retry.txt"
+      ],
+      "assert": "`H1_LEAVE_SAFE_COPY=1` `H2_CANCEL_ABORTS=1` `H3_CANCEL_FEEDBACK=1` `H4_PARTIAL_NOT_SILENT=1` `H5_RETRY_APPEND=1`",
+      "actual": "jsdom 真实 render(H5)：提交挂起显示「正在上传，可离开本页；返回后可查看上传状态」；点取消 AbortSignal aborted + 「已取消上传，可重试」；video_saved=false 显示持久 face-capture-partial + 重试视频/仅提交照片且不调用成功回调；重试请求 FormData 带 video+batch_id 且成功后清 marker/回调；H1_LEAVE_SAFE_COPY=1 H2_CANCEL_ABORTS=1 H3_CANCEL_FEEDBACK=1 H4_PARTIAL_NOT_SILENT=1 H5_RETRY_APPEND=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`H1` 为 0（无离开安全文案）或 `H2` 为 0（取消未 abort）或 `H3` 为 0（取消无反馈）或 `H4` 为 0（video_saved=false 仍成功）或 `H5` 为 0（重试未带 batch_id）即 FAIL",
+      "negative_result": "负例断言覆盖：无离开安全文案→H1=0；取消未 abort→H2=0；取消无反馈→H3=0；video_saved=false 仍成功→H4=0；重试未带 batch_id→H5=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3491.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R5-status-query-failure.txt"
+      ],
+      "assert": "`Q1_STATUS_QUERY_FAIL_VISIBLE=1` `Q2_STATUS_QUERY_RETRY_RECOVERS=1` `Q3_INVALID_FLAGS_REJECTED=1`",
+      "actual": "jsdom 真实 render(H5)：status 50000 显示 face-verify-batch-query-failed「上传状态查询失败，请重试」+ 重试入口且无恢复面板；点重试成功显示恢复面板；latest_batch 缺 has_video 布尔同样按查询失败显式提示；Q1_STATUS_QUERY_FAIL_VISIBLE=1 Q2_STATUS_QUERY_RETRY_RECOVERS=1 Q3_INVALID_FLAGS_REJECTED=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`Q1` 为 0（查询失败静默）或 `Q2` 为 0（重试不恢复）或 `Q3` 为 0（缺布尔字段被当作正常）即 FAIL",
+      "negative_result": "负例断言覆盖：查询失败静默→Q1=0；重试不恢复→Q2=0；缺字段被猜作正常→Q3=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3491.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R6-docs.txt"
+      ],
+      "assert": "`DOC_API_3491=1` `DOC_UI_3491=1` `DOC_CASES_3491=1` `DOC_DIFF_3491=1`",
+      "actual": "静态文档断言：api.md（#3491/has_image/has_video/media_assets/查询错误/追加模式）、ui.md（离开/取消/恢复/部分失败条款且无强制停留旧文案）、id-photos.md（上传离开与恢复 #3491）、h5-weapp-differences.md（A31 #3491 行）；DOC_API_3491=1 DOC_UI_3491=1 DOC_CASES_3491=1 DOC_DIFF_3491=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（核心文档/用例/平台差异未同步，或 ui.md 仍含「请勿离开」）即 FAIL",
+      "negative_result": "负例断言覆盖：任一文档缺标记或 ui.md 仍含强制停留旧文案→对应 DOC_*=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3491.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R7-regression.txt"
+      ],
+      "assert": "`EXISTING_FACEVERIFY_SUITES_PASS=1` `EXISTING_FACECAPTURE_GO_PASS=1`",
+      "actual": "vitest 既有 6 套 page-smoke（3006/3314/3065/3486/3160/3007）32 tests passed；go test ./handlers -run TestFaceCapture -count=1 ok；EXISTING_FACEVERIFY_SUITES_PASS=1 EXISTING_FACECAPTURE_GO_PASS=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（既有 3006/3314/3065/3160/3007 page-smoke 或 TestFaceCapture 回归失败）即 FAIL",
+      "negative_result": "负例断言覆盖：任一套件或 TestFaceCapture 失败→对应 token=0；本次均未触发（全 1）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3491.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3491/R8-build-lint.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `ESLINT_UNDEF=0` `ESLINT_EXIT=0`",
+      "actual": "go build ./... exit 0；eslint FaceVerify.jsx + FaceCaptureUploader.jsx exit 0 且 no-undef=0；GO_BUILD_EXIT=0 ESLINT_UNDEF=0 ESLINT_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`GO_BUILD_EXIT` 非 0（后端编译失败）或 `ESLINT_UNDEF` 非 0 或 `ESLINT_EXIT` 非 0 即 FAIL",
+      "negative_result": "负例断言覆盖：go build 非 0 或 ESLint no-undef/exit 非 0→对应 token 非 0；本次均未触发（0/0/0）",
+      "pass": true
+    }
+  ]
+}

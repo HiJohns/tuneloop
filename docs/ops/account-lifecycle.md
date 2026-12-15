@@ -123,12 +123,16 @@ sequenceDiagram
 
 1. 商户管理员 `approve`（或 `member:add` 免审批提交）→ tuneloop 调 IAM `CreateUser`：
    - `password_mode=none` + 邮箱非空：无密码、`skip_activation=false`、发送邀请/确认邮件 → IAM 发 `/confirm` 链接 → 用户 `/setup-password` 设密；
-   - `password_mode=none` + 邮箱为空：无密码、`skip_activation=false`、**不发送/不尝试邮件**（需 IAM 支持无邮箱 pending 建号）→ `pending_activation`（待扫码绑定）；管理端生成绑定二维码 X → 用户用已有个人账户 Y 的微信扫码 → 既有合并流程（needs_merge 二次确认 → `wx-merge-confirm`）→ X 废止、Y 保留并承接组织关系；**不给 X 设密码**；
+   - `password_mode=none` + 邮箱为空：无密码、`skip_activation=false`、**不发送/不尝试邮件**（需 IAM 支持无邮箱 pending 建号）→ `pending_activation`（待扫码绑定）；管理端生成绑定二维码 X → 用户扫码：
+     - 已有个人账户 Y → 既有合并流程（needs_merge 二次确认 → `wx-merge-confirm`）→ X 废止、Y 保留并承接组织关系；
+     - 无任何绑定账户 → 绑定页带 token 进**邀请专用简化注册页**（只保留姓名/手机号/协议，不显示身份证/第二证件/实名，**不收会员费**）→ 创建基础顾客 Y + 绑定 openid → 回 Bind 页确认合并；
+     **不给 X 设密码**；
    - `password_mode=auto|manual`：`skip_activation=true` + 初始密码 + `force_password_change`（邮箱选填）；
 2. 本地 `users`（`iam_sub`）+ 组织绑定（A:member / B:member / C:{role}）+ `site_members` 落库；写 X 的组织昵称初值=create.name（#3300）；`staff_invites` 记录 `activation_channel`/`activated_at`；
 3. 邀请邮件模式：用户点链接并设置密码成功后 → 状态 `accepted`（注意现有 IAM `user.activated` 在 `/confirm` 点击即触发，早于设密提交，不能单独据此判完成）；无邮箱模式：用户扫码确认合并 X→Y 后 → `accepted`（X obsolete、Y 保留；X 的组织昵称转 Y；Y 无登录凭据走 #2446 设置登录账号；取消/失败保持 `pending_activation` 待扫码）；密码模式：建号完成即 `accepted`；
 4. 失败不标记完成；IAM 建号成功但本地失败 → 补偿/孤儿记录，禁止静默。
-5. 能力/依赖（实现前补齐）：无邮箱 pending 建号不发送邮件；管理员为目标账号 X 生成绑定二维码（tuneloop 新端点）；IAM `wx-merge-confirm` 现有 `allowPendingFrom=true` 可合并 pending X（复用）；组织昵称建号初值/合并转移依赖 #3300（#3299 模型/解析器已合入）；扫码微信无任何存活个人账户 Y 的边界待定（不得把 X 当最终账号）。
+5. 能力/依赖（实现前补齐）：无邮箱 pending 建号不发送邮件；管理员为目标账号 X 生成绑定二维码（tuneloop 新端点，邀请上下文含商户名/网点名/角色，TTL 覆盖注册）；`wechat-bind/confirm` 对无账户微信返回 `needs_registration`（不得直接绑 X）；邀请简化注册接口（免会员费、无证件/实名，创建客户 Y、授予 customer、绑定 openid；处理预建 X 占用手机号/登录名冲突）；IAM `wx-merge-confirm` 现有 `allowPendingFrom=true` 可合并 pending X（复用）；组织昵称建号初值/合并转移依赖 #3300（#3299 模型/解析器已合入）。
+6. 会员费边界（#3499）：邀请入职简化注册**不收会员费**；员工**自助开顾客账户**（AccountSelect「注册为顾客」/结算拦截「尚未注册会员」→ 标准 `profile-complete` 两阶段注册）**保留会员费**与标准注册要求。
 
 ### invite（P2）接受时只绑定
 
@@ -141,7 +145,7 @@ sequenceDiagram
 - [ ] IAM `users` 有记录；`user_org_relations` 含 A:member / B:member / C:{role} 三段（member 为零权限枚举角色）
 - [ ] 本地 `users`（`iam_sub` 一致）+ `site_members`（网点关联）落库
 - [ ] assign 失败**不标记 accepted**（可重试）+ accept 幂等（已 bind 跳过，仅补 assign）；失败不静默吞错（红线）
-- [ ] 无邮箱 + `password_mode=none`：不发送邮件、生成绑定二维码、用户用已有个人账户 Y 扫码走既有合并 X→Y（X 废止、Y 承接组织关系、姓名转组织昵称）；不给 X 设密码；姓名 `invitee_name` 持久化并在列表展示
+- [ ] 无邮箱 + `password_mode=none`：不发送邮件、生成绑定二维码；已有个人账户直接合并 X→Y；无绑定账户先走邀请专用简化注册（免会员费/无证件实名）建基础顾客 Y 再回 Bind 合并（X 废止、Y 承接组织关系、姓名转组织昵称）；不给 X 设密码；姓名 `invitee_name` 持久化并在列表展示
 
 ## PC 管理后台静置超时（#2456）
 

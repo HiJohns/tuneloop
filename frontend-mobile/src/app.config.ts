@@ -59,6 +59,7 @@ const weappPages = [
   'pages-weapp/invoice-confirm/index',
   'pages-weapp/face-verify/index',
   'pages-weapp/about/index',
+  'pages-weapp/account-cancel/index',
   'pages-weapp/agreement-sign/index', // #3428: 担保协议签署件上传（weapp 原生页）
 ]
 
@@ -108,6 +109,7 @@ const h5Pages = [
   'pages/staff-receive-confirm/index',
   'pages/face-verify/index',
   'pages/about/index',
+  'pages/account-cancel/index',
   'pages/agreement-sign/index', // #3428: 担保协议签署件上传
 ]
 
