@@ -249,7 +249,7 @@ row_r3() {
 
   printf '%s\n' "$PROV"
   echo "# R3 红证据：回退 D6.1 的 mm JOIN 角色白名单后跑同一用例"
-  echo "# 预期：go test 失败（--- FAIL: TestStaffMembersShadow2391）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空"
+  echo "# 预期：定向用例失败（--- FAIL: TestStaffMembersShadow2391）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空"
   echo "# 日志：${log#"$ROOT"/}"
   emit "RED_EXIT=$red_failed"
   emit "RED_SHADOW_IN_DIRECT=$red_scope"

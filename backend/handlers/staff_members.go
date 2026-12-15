@@ -268,7 +268,7 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 		tq = tq.Where("tenant_id IN ?", anchors)
 	}
 	if err := tq.Scan(&techs).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load technician profiles"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加载维修师档案失败"})
 		return
 	}
 
