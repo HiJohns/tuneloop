@@ -12,6 +12,7 @@ import {
   SORT_LABEL,
   SORT_PAGE_SIZE,
   SORT_QUERY,
+  HOME_LIST_FIELDS,
   HOME_CARD_FIELDS,
   nextSortMode,
   computeMenuAvailWidth,
@@ -279,6 +280,10 @@ function sortParamOf(url) {
   return new URL(url, 'http://localhost').searchParams.get('sort') || ''
 }
 
+function fieldsParamOf(url) {
+  return new URL(url, 'http://localhost').searchParams.get('fields') || ''
+}
+
 function emitTokens(tokens) {
   // Console output is the primary channel (verify-3048.sh greps it), but
   // vitest can interleave/drop per-test stdout — mirror the tokens into
@@ -368,11 +373,16 @@ describe('H5 home price sort (server-side ordering)', () => {
     const priceRequests = requestsSince(mark)
     const pageSizes = priceRequests.map(url => Number(new URL(url, 'http://localhost').searchParams.get('pageSize')) || 0)
 
+    const firstFieldsOk = instrumentRequests.length > 0
+      && fieldsParamOf(instrumentRequests[0]) === HOME_LIST_FIELDS
+    const priceFieldsOk = priceRequests.length === 1
+      && fieldsParamOf(priceRequests[0]) === HOME_LIST_FIELDS
     const tokens = {
       R1_PRICE_REQUESTS: priceRequests.length,
       R1_SORT_PARAM: priceRequests.some(url => sortParamOf(url) === 'price_asc') ? 1 : 0,
       // 合同（R3）要求该 token 就是分页粒度本身（50），不是布尔标记。
       R1_PAGE_SIZE: pageSizes.length === 1 ? pageSizes[0] : 0,
+      FIELDS_SUMMARY_FIRST: (firstFieldsOk && priceFieldsOk) ? 1 : 0,
     }
     tokens.R1_OK = (
       tokens.R1_PRICE_REQUESTS === 1
@@ -482,10 +492,15 @@ describe('weapp home price sort (server-side ordering)', () => {
       && priceRequests[0].includes('pageSize=50')
     const orderOk = visibleOrder().join(',') === ASC_ORDER.join(',')
 
+    const firstFieldsOk = instrumentRequests.length > 0
+      && fieldsParamOf(instrumentRequests[0]) === HOME_LIST_FIELDS
+    const priceFieldsOk = priceRequests.length === 1
+      && fieldsParamOf(priceRequests[0]) === HOME_LIST_FIELDS
     const tokens = {
       WEAPP_PRICE_REQUESTS: priceRequests.length,
       WEAPP_SORT_PARAM: sortParamOf(priceRequests[0] || '') === 'price_asc' ? 1 : 0,
       WEAPP_ORDER_FROM_SERVER: orderOk ? 1 : 0,
+      WEAPP_FIELDS_SUMMARY: (firstFieldsOk && priceFieldsOk) ? 1 : 0,
     }
     // 两端同一条契约（D5：三态/口径/分页/回退语义一致）。
     tokens.WEAPP_PARITY = (sortOk && orderOk) ? 1 : 0
@@ -745,7 +760,9 @@ describe('#3048 R2b stale page append is dropped', () => {
       expect(visibleOrder()).toEqual(DEFAULT_ORDER)
 
       await triggerLoadMore(scrollSelector)
-      expect(instrumentRequests.filter(url => pageOf(url) === 2).length).toBe(1)
+      const page2Requests = instrumentRequests.filter(url => pageOf(url) === 2)
+      expect(page2Requests.length).toBe(1)
+      const loadMoreFieldsOk = fieldsParamOf(page2Requests[0]) === HOME_LIST_FIELDS
 
       // 第 2 页仍挂起时切到 价格↑
       await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
@@ -756,7 +773,11 @@ describe('#3048 R2b stale page append is dropped', () => {
       await act(async () => { release(); await sleep(120) })
       const afterRelease = visibleOrder()
       cleanup()
-      return { afterSwitch: afterSwitch.join(','), afterRelease: afterRelease.join(',') }
+      return {
+        afterSwitch: afterSwitch.join(','),
+        afterRelease: afterRelease.join(','),
+        loadMoreFieldsOk,
+      }
     }
 
     const h5 = await runScoped(H5Home, '.overflow-y-auto')
@@ -766,6 +787,7 @@ describe('#3048 R2b stale page append is dropped', () => {
     const tokens = {
       R2B_H5_STALE_APPEND: h5.afterRelease === expected ? 1 : 0,
       R2B_WEAPP_STALE_APPEND: weapp.afterRelease === expected ? 1 : 0,
+      FIELDS_SUMMARY_LOADMORE: (h5.loadMoreFieldsOk && weapp.loadMoreFieldsOk) ? 1 : 0,
     }
     emitTokens(tokens)
 
@@ -773,6 +795,7 @@ describe('#3048 R2b stale page append is dropped', () => {
     expect(weapp.afterSwitch).toBe(expected)
     expect(tokens.R2B_H5_STALE_APPEND).toBe(1)
     expect(tokens.R2B_WEAPP_STALE_APPEND).toBe(1)
+    expect(tokens.FIELDS_SUMMARY_LOADMORE).toBe(1)
   })
 
   it('R2b drops an in-flight page append when the category changes mid-flight', async () => {

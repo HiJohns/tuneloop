@@ -209,7 +209,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	// never serve stale instrument state — e.g. stock_status flips after
 	// order cancellation, #1625).
 	publicGroup := api.Group("")
-	publicGroup.Use(middleware.NoCache())
+	publicGroup.Use(middleware.NoCache(), middleware.Gzip())
 	{
 		publicGroup.GET("/public/instruments", handlers.GetPublicInstruments)
 		publicGroup.GET("/public/instruments/:id", handlers.GetPublicInstrumentByID)

@@ -10,6 +10,7 @@ import {
   SORT_LABEL,
   SORT_PAGE_SIZE,
   SORT_QUERY,
+  HOME_LIST_FIELDS,
   nextSortMode,
   computeMenuAvailWidth,
   getHomeDisplayPrice,
@@ -321,6 +322,7 @@ export default function Home() {
     if (sort) url += `&sort=${sort}`
     if (activeCategoryId) url += `&category_id=${activeCategoryId}`
     if (tenant) url += `&tenant=${tenant}`
+    url += `&fields=${HOME_LIST_FIELDS}`
     return url
   }, [baseUrl, tenant, activeCategoryId])
 
