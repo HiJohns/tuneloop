@@ -1,0 +1,10 @@
+# build=1.0.cda76933dd08 # commit=cda76933dd08c1ad0c1c3460c82ee6d6b078f89c # dirty=false
+# --- cd frontend-pc && npm run build (exit=0) ---
+PC_BUILD_RC=0
+EXPECT:PC_BUILD_RC=0 OK
+VERIFY_HIT=15
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
