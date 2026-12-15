@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "issue": 3522,
+  "build": "1.0.b53d6a8881d3",
+  "commit": "b53d6a8881d3563ff2cb98a66179f75167570efc",
+  "dirty": false,
+  "plan_sha256": "46592ab220e18c811d120ae0c8c069db05cf2136dd3a154252a871e81bff2728",
+  "fix_commits": [
+    "b53d6a8881d3563ff2cb98a66179f75167570efc"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3522.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3522/R1-scheduler-redgreen.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `SCHED_END_TODAY_IN_LEASE=1`、`SCHED_END_YESTERDAY_EXPIRED=1`、`SCHED_TZ_EARLY_MORNING_DATE_OK=1`、`OLD_LOGIC_PREMATURE_EXPIRE=1`、`NEW_LOGIC_PREMATURE_EXPIRE=0`、`R1_TESTS_EXIT=0`",
+      "actual": "SCHED_END_TODAY_IN_LEASE=1 SCHED_END_YESTERDAY_EXPIRED=1 SCHED_TZ_EARLY_MORNING_DATE_OK=1 OLD_LOGIC_PREMATURE_EXPIRE=1 NEW_LOGIC_PREMATURE_EXPIRE=0 R1_TESTS_EXIT=0",
+      "expected": "6 个 token 全为期望值",
+      "negative": "仍用 `<=` 致今日到期订单被判 expired（`SCHED_END_TODAY_IN_LEASE=0`）；仍用 `Truncate(24h)` 致北京 00:30 日期为前一天（`SCHED_TZ_EARLY_MORNING_DATE_OK=0`）；旧算法未复现（`OLD_LOGIC_PREMATURE_EXPIRE=0`）或新逻辑仍误判（`NEW_LOGIC_PREMATURE_EXPIRE=1`）；定向测试非 0（`R1_TESTS_EXIT` 非 0）即判红",
+      "negative_result": "新逻辑：end_date=今日保持 in_lease、end_date=昨日转 expired、北京 00:30 日期正确；旧算法复现提前过期=1，新算法=0；services 2/2 + handlers 4/4 PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3522.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3522/R2-expired-return.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `RETURN_EXPIRED_HTTP=200`、`RETURN_EXPIRED_STATUS_RETURNING=1`、`RETURN_HISTORY_FROM_EXPIRED=1`、`RETURN_COMPLETED_REJECTED=1`、`R2_TESTS_EXIT=0`",
+      "actual": "RETURN_EXPIRED_HTTP=200 RETURN_EXPIRED_STATUS_RETURNING=1 RETURN_HISTORY_FROM_EXPIRED=1 RETURN_COMPLETED_REJECTED=1 R2_TESTS_EXIT=0",
+      "expected": "5 个 token 全为期望值",
+      "negative": "expired 仍返回 400/40002（`RETURN_EXPIRED_HTTP` 非 200）；DB/响应状态非 returning（`RETURN_EXPIRED_STATUS_RETURNING=0`）；历史 StatusFrom 仍为 in_lease（`RETURN_HISTORY_FROM_EXPIRED=0`）；completed 负例被放行（`RETURN_COMPLETED_REJECTED=0`）；定向测试非 0（`R2_TESTS_EXIT` 非 0）即判红",
+      "negative_result": "expired 归还返回 200 且状态转 returning、历史 StatusFrom=expired；completed 负例 400/40002 且状态不变；2/2 PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3522.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3522/R3-build-neighbor.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `GOFMT_UNFORMATTED=0`、`GO_BUILD_EXIT=0`、`NEIGHBOR_TESTS_EXIT=0`",
+      "actual": "GOFMT_UNFORMATTED=0 GO_BUILD_EXIT=0 NEIGHBOR_TESTS_EXIT=0",
+      "expected": "3 个 token 全为期望值",
+      "negative": "gofmt 输出非空（`GOFMT_UNFORMATTED` 非 0）；`go build ./...` 失败（`GO_BUILD_EXIT` 非 0）；既有 lease/return/overdue/renewal 定向回归失败（`NEIGHBOR_TESTS_EXIT` 非 0）即判红",
+      "negative_result": "gofmt 无输出、go build ./... 通过；handlers 11/11 + services 26/26 相邻定向回归 PASS",
+      "pass": true
+    }
+  ]
+}
