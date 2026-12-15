@@ -11,6 +11,7 @@
 #   bash scripts/verify-3400.sh r4   # H5 会员费页终止态：缺/0/小数 amount
 #   bash scripts/verify-3400.sh r5   # 红绿实证：剔除装载分支的副本必须判红
 #   bash scripts/verify-3400.sh r6   # 文档收口：h5-weapp-differences + api.md §8.11.2
+#   bash scripts/verify-3400.sh r7   # 翻转 #3394 membership 断言：渲染会员入会费 + 0 calculate/prepay
 #   bash scripts/verify-3400.sh selfcheck  # 合同自检（lint-plan + 标记/文件存在性）
 #
 # 约定（#3046）：
@@ -23,9 +24,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|selfcheck) ;;
   *)
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac
@@ -58,6 +59,15 @@ export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
 # shellcheck source=scripts/verify-lib.sh
 . "$REPO/scripts/verify-lib.sh"
 
+# Provenance dirty 只看产品代码改动：重新生成 docs/evidence/<N>/ 下已跟踪的
+# 证据产物（以及 tmp/）不得把 dirty 翻成 true（与 #3491 同口径）。
+verify_lib_dirty() {
+  local out
+  out="$(git -C "$REPO" status --porcelain --untracked-files=no -- . \
+    ":(exclude)docs/evidence/$ISSUE" ':(exclude)tmp' 2>/dev/null)"
+  if [ -n "$out" ]; then printf 'true\n'; else printf 'false\n'; fi
+}
+
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 [ -x "$HEAVY_RUN" ] || { echo "ERROR: heavy-run.sh not executable: $HEAVY_RUN" >&2; exit 2; }
 
@@ -85,10 +95,10 @@ tok() {
   printf '%s\n' "$out" | grep -oE "(^|[^A-Za-z0-9_])$name=[0-9]+" | tail -1 | sed -E "s/.*$name=//"
 }
 
-# 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$PAY" "$REG" "$FEE" "$FEE_TEST" "$GO_SRC" "$GO_TEST" "$SMOKE" "$DEFECT_SPEC" "$DOCS_DIFF" "$DOCS_API" 2>/dev/null || true)"
-[ -n "$FIX_COMMIT" ] || FIX_COMMIT="$(git rev-parse HEAD)"
-export FIX_REF="$FIX_COMMIT"
+# 代码 fix 提交（不可变 pin，禁止从 git 历史反推 —— check-evidence-pins.sh #3434）。
+FIX_COMMIT_PIN="__FIX_COMMIT_PIN__"
+export FIX_REF="$FIX_COMMIT_PIN"
+FIX_COMMIT="$FIX_COMMIT_PIN"
 
 # Node 22（Taro v4 / Vite / vitest 工具链在 Node 22 下验证过）。
 NODE_BIN="$(command -v node || true)"
@@ -284,27 +294,61 @@ CFG
 run_r6() {
   header || return 2
 
-  local c6 c7 a2 api_section api_price api_native
-  c6="$(grep -cE '^\| C6 \|.*#3400' "$DOCS_DIFF" 2>/dev/null || true)"
-  c7="$(grep -cE '^\| C7 \|.*#3402' "$DOCS_DIFF" 2>/dev/null || true)"
+  local c6 c7 c8 a2 a29 a30 a31 a32 api_section api_price api_native
+  c6="$(grep -cE '^\| C6 \|.*#3381' "$DOCS_DIFF" 2>/dev/null || true)"
+  c7="$(grep -cE '^\| C7 \|.*#3400' "$DOCS_DIFF" 2>/dev/null || true)"
+  c8="$(grep -cE '^\| C8 \|.*#3402' "$DOCS_DIFF" 2>/dev/null || true)"
   a2="$(grep -cE '^\| A2 \|.*#3401' "$DOCS_DIFF" 2>/dev/null || true)"
+  a29="$(grep -cE '^\| A29 \|.*#3372' "$DOCS_DIFF" 2>/dev/null || true)"
+  a30="$(grep -cE '^\| A30 \|.*#3381' "$DOCS_DIFF" 2>/dev/null || true)"
+  a31="$(grep -cE '^\| A31 \|.*#3491' "$DOCS_DIFF" 2>/dev/null || true)"
+  a32="$(grep -cE '^\| A32 \|.*#3400' "$DOCS_DIFF" 2>/dev/null || true)"
   api_section="$(awk '/^### 8\.11\.2 创建预付支付/{flag=1} flag{print} flag && /^---$/{exit}' "$DOCS_API")"
   api_price="$(printf '%s\n' "$api_section" | grep -cF 'system_settings.membership_fee' || true)"
   api_native="$(printf '%s\n' "$api_section" | grep -cF 'code_url' || true)"
 
-  printf 'C6=%s C7=%s A2_NOTE=%s API_SECTION_LINES=%s API_PRICE=%s API_NATIVE=%s\n' \
-    "${c6:-0}" "${c7:-0}" "${a2:-0}" "$(printf '%s\n' "$api_section" | grep -c . || true)" "${api_price:-0}" "${api_native:-0}"
+  printf 'C6=%s C7=%s C8=%s A2_NOTE=%s A29=%s A30=%s A31=%s A32=%s API_SECTION_LINES=%s API_PRICE=%s API_NATIVE=%s\n' \
+    "${c6:-0}" "${c7:-0}" "${c8:-0}" "${a2:-0}" "${a29:-0}" "${a30:-0}" "${a31:-0}" "${a32:-0}" \
+    "$(printf '%s\n' "$api_section" | grep -c . || true)" "${api_price:-0}" "${api_native:-0}"
 
   # 损坏输入拒绝：段必须存在（空段不得当作「通过」）。
   if [ "$(printf '%s\n' "$api_section" | grep -c . || true)" -lt 5 ] 2>/dev/null; then
     fail "api.md §8.11.2 section not found or truncated"
   fi
+  # C6/A29/A30/A31 必须原样保留（各 ≥1），不能被本单覆盖。
+  [ "${a29:-0}" -ge 1 ] 2>/dev/null || fail "A29 (#3372) row lost"
+  [ "${a30:-0}" -ge 1 ] 2>/dev/null || fail "A30 (#3381) row lost"
+  [ "${a31:-0}" -ge 1 ] 2>/dev/null || fail "A31 (#3491) row lost"
+  [ "${c6:-0}" -ge 1 ] 2>/dev/null || fail "C6 (#3381) row lost"
 
-  want M3400_DOC_C6 1 "$([ "${c6:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
   want M3400_DOC_C7 1 "$([ "${c7:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
+  want M3400_DOC_C8 1 "$([ "${c8:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
+  want M3400_DOC_C6_PRESERVED 1 "$([ "${c6:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
   want M3400_DOC_A2_NOTE 1 "$([ "${a2:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
+  want M3400_DOC_A32_ROW 1 "$([ "${a32:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
+  want M3400_DOC_A31_PRESERVED 1 "$([ "${a31:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
   want M3400_DOC_API_PRICE 1 "$([ "${api_price:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
   want M3400_DOC_API_NATIVE 1 "$([ "${api_native:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0)"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# R7 — 翻转既有 #3394 membership 断言（渲染会员入会费 + 0 calculate/prepay）
+# ---------------------------------------------------------------------------
+run_r7() {
+  header || return 2
+  local out rc
+  out="$( cd frontend-mobile && heavy 1200 node_modules/.bin/vitest run \
+      --config vitest.config.js scripts/page-smoke/missing-param-terminal-3394.test.jsx \
+      --reporter=verbose 2>&1 )"
+  rc=$?
+  printf '%s\n' "$out" | grep -E '^R3_(MEMBERSHIP_WITHOUT_ID|MEMBERSHIP_NO_CALCULATE|PAYMENT_WITH_PARAM|REPAIR_QUOTE_WITH_PARAM|CANONICAL_ROUTES_WIRED)=[0-9]+' || true
+
+  want M3400_FLIPPED_3394_PASS 1 "$([ "${rc:-1}" = "0" ] && echo 1 || echo 0)"
+  want M3400_FLIPPED_3394_MEMBERSHIP_WITHOUT_ID 1 "$(tok R3_MEMBERSHIP_WITHOUT_ID "$out")"
+  want M3400_FLIPPED_3394_NO_CALCULATE 1 "$(tok R3_MEMBERSHIP_NO_CALCULATE "$out")"
+
+  [ "${rc:-1}" = "0" ] || fail "vitest missing-param-terminal-3394 exit=$rc"
   return 0
 }
 
@@ -335,6 +379,7 @@ case "$MODE" in
   r4) run_r4 ;;
   r5) run_r5 ;;
   r6) run_r6 ;;
+  r7) run_r7 ;;
   selfcheck) run_selfcheck; exit $? ;;
 esac
 MODE_RC=$?
