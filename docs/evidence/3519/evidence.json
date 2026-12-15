@@ -4,7 +4,7 @@
   "build": "1.0.aca8759e415a",
   "commit": "aca8759e415a59b3fbb690ac8bae1b563962f05e",
   "dirty": false,
-  "plan_sha256": "a216d8f10bb3c541c8e83fd644900a354dcaeacb977d8bb8ee1867cdd9cbeb29",
+  "plan_sha256": "d151b97977a9987426fc82b77227fa22c61d1573280205e2c945373e66d99b33",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -22,7 +22,7 @@
       "assert": "`R1_QUEUE_PARTIAL_NOT_COLLECTED=1`、`R1_QUEUE_COMPLETE_COLLECTED=1`、`R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1`、`R1_APPROVE_PARTIAL_WRITES_ALL5=1`、`R1_SNAPSHOT_HAS_ALL5=1`、`R1_COMPLETE_NO_OVERWRITE=1`、`R1_CASES_PASSED=4`",
       "actual": "R1_QUEUE_PARTIAL_NOT_COLLECTED=1 R1_QUEUE_COMPLETE_COLLECTED=1 R1_APPROVE_PARTIAL_MISSING_FIELDS_400=1 R1_APPROVE_PARTIAL_WRITES_ALL5=1 R1_SNAPSHOT_HAS_ALL5=1 R1_COMPLETE_NO_OVERWRITE=1 R1_CASES_PASSED=4（R1-approve-complete.txt）",
       "expected": "全 `1`，`R1_CASES_PASSED=4`",
-      "negative": "恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；保留/恢复「半采录 + 空载荷 → collected=true」兼容绕过 → `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0（空载荷返回 200 且不落 400）；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0",
+      "negative": "恢复旧 `userHasCoreIDInfo`（仅两项）→ `R1_QUEUE_PARTIAL_NOT_COLLECTED` 与 `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；保留/恢复半采录空载荷兼容绕过 → `R1_APPROVE_PARTIAL_MISSING_FIELDS_400` 变 0；快照漏写 3 项 → `R1_SNAPSHOT_HAS_ALL5` 变 0；覆盖完整用户 → `R1_COMPLETE_NO_OVERWRITE` 变 0",
       "negative_result": "负例判据已锁定在定向用例中：恢复旧 userHasCoreIDInfo（仅姓名+证号）→ 半采录用户被误判 collected，R1_QUEUE_PARTIAL_NOT_COLLECTED 与 R1_APPROVE_PARTIAL_MISSING_FIELDS_400 变 0；保留/恢复「半采录 + 空载荷 → collected=true」兼容绕过 → 空载荷 approve 返回 200，R1_APPROVE_PARTIAL_MISSING_FIELDS_400 变 0；快照漏写 3 项 → R1_SNAPSHOT_HAS_ALL5 变 0；覆盖完整用户 → R1_COMPLETE_NO_OVERWRITE 变 0。本轮 R1 artifact 全部 token=1（RESULT: PASS），TestFaceReview_3519_PartialApproveRequiresFiveFields 同时覆盖 2 字段缺项载荷与空载荷均 400、不改 face_verified、batch 保持 pending、无审批快照。",
       "exit": 0,
       "pass": true
