@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3514,
+  "build": "1.0.31da23411b8c",
+  "commit": "31da23411b8ca7eb49899c3d353183e0da4ee262",
+  "dirty": false,
+  "plan_sha256": "0403334a11eaacba34dfaf4cbf8131711796f4fe06227b90741e5e32e00376b0",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3514.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R1-terminal-unified.txt"
+      ],
+      "assert": "`R1_UNIFIED_TERMINAL=1`、`R1_TEXTS_PRESERVED=1`、`R1_ZERO_FETCH_MISSING_PARAM=1`、`R1_FETCH_FAILURE_TERMINAL=1`、`R1_WEAPP_DETAIL_PARITY=1`、`R1_NAIVE_TERMINAL_RED=1`、`R1_VITEST_EXIT=0`",
+      "actual": "R1_UNIFIED_TERMINAL=1、R1_TEXTS_PRESERVED=1、R1_ZERO_FETCH_MISSING_PARAM=1、R1_FETCH_FAILURE_TERMINAL=1、R1_WEAPP_DETAIL_PARITY=1、R1_NAIVE_TERMINAL_RED=1、R1_VITEST_EXIT=0（vitest 单文件 1 passed，覆盖 8 个缺参入口 + 4 个取数失败入口，文案与请求语义不变）",
+      "expected": "全部为 1，`R1_VITEST_EXIT=0`",
+      "negative": "任一终止态仍为裸 `p-4`/`padding:16` 或缺统一类 → `R1_UNIFIED_TERMINAL=0`；内联负例被判绿 → `R1_NAIVE_TERMINAL_RED=0`；文案被改 → `R1_TEXTS_PRESERVED=0`",
+      "negative_result": "同文件内联裸样式 NaiveP4Terminal（p-4）与 NaivePaddedTerminal（padding:16）经同一 assertUnifiedTerminal 判为 false，R1_NAIVE_TERMINAL_RED=1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3514.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R2-existing-terminal-regression.txt"
+      ],
+      "assert": "`R2_EXISTING_FILES_PASSED=4`、`R2_EXISTING_VITEST_EXIT=0`",
+      "actual": "R2_EXISTING_FILES_PASSED=4、R2_EXISTING_VITEST_EXIT=0（4 个既有测试文件 22 passed）",
+      "expected": "`4` / `0`",
+      "negative": "任一个既有测试文件失败 → `R2_EXISTING_FILES_PASSED` < 4 或 `R2_EXISTING_VITEST_EXIT` 非 0",
+      "negative_result": "既有四个测试文件零改动且全部通过（任一失败将导致 R2_EXISTING_FILES_PASSED<4 或退出码非 0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3514.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R3-smoke.txt"
+      ],
+      "assert": "`R3_SMOKE_EXIT=0`、`R3_SMOKE_PASSED_FILES_POSITIVE=1`、`R3_SMOKE_FAILED_TOKENS=0`",
+      "actual": "R3_SMOKE_EXIT=0、R3_SMOKE_PASSED_FILES_POSITIVE=1、R3_SMOKE_FAILED_TOKENS=0（Test Files 104 passed，Tests 547 passed，含新增 terminal-state-3514 用例）",
+      "expected": "`0` / `1` / `0`",
+      "negative": "新用例未收录 → `R3_SMOKE_PASSED_FILES_POSITIVE=0`；有失败汇总 → `R3_SMOKE_EXIT` 非 0 或 `R3_SMOKE_FAILED_TOKENS` 非 0",
+      "negative_result": "全量 smoke 已收录新用例（104 files > baseline）；R3_SMOKE_FAILED_TOKENS=0，无失败汇总",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3514.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R4-eslint.txt"
+      ],
+      "assert": "`R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=8`",
+      "actual": "R4_ESLINT_EXIT=0、R4_ESLINT_NO_UNDEF=0、R4_ESLINT_FILES=8（8 个改动源文件 lint 通过，仅既有 warning）",
+      "expected": "`0` / `0` / `8`",
+      "negative": "漏 import/未定义标识符 → `R4_ESLINT_NO_UNDEF` 非 0；文件数不足 → `R4_ESLINT_FILES` 非 8",
+      "negative_result": "ESLint no-undef 命中 0，且 8 个改动文件全部参与 lint",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3514.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R5-h5-build.txt"
+      ],
+      "assert": "`R5_H5_BUILD_EXIT=0`",
+      "actual": "R5_H5_BUILD_EXIT=0（Vite build 成功，dist 产物生成）",
+      "expected": "`0`",
+      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 0",
+      "negative_result": "Vite 构建退出码 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3514.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R6-weapp-probe.txt"
+      ],
+      "assert": "`R6_WEAPP_BUILD_EXIT=0`、`R6_WEAPP_NATIVE_TAGS=0`、`R6_WEAPP_PAGE_BUNDLE=1`",
+      "actual": "R6_WEAPP_BUILD_EXIT=0、R6_WEAPP_NATIVE_TAGS=0、R6_WEAPP_PAGE_BUNDLE=1（taro build:weapp 编译成功，无原生 HTML 标签，detail bundle 存在）",
+      "expected": "`0` / `0` / `1`",
+      "negative": "weapp 引入原生 HTML 标签 → `R6_WEAPP_NATIVE_TAGS` 非 0；详情页未进产物 → `R6_WEAPP_PAGE_BUNDLE=0`",
+      "negative_result": "wxml 原生标签探针命中 0（base.wxml 除外），详情页 bundle 存在",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3514.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3514/R7-layout-screenshots.txt"
+      ],
+      "assert": "`R7_SCREENSHOT_320_OK=1`、`R7_SCREENSHOT_375_OK=1`、`R7_CENTER_320_OK=1`、`R7_CENTER_375_OK=1`、`R7_BG_TEXT_320_OK=1`、`R7_BG_TEXT_375_OK=1`、`R7_NAIVE_BARE_LAYOUT_RED=1`、`R7_LAYOUT_EXIT=0`",
+      "actual": "R7_SCREENSHOT_320_OK=1、R7_SCREENSHOT_375_OK=1、R7_CENTER_320_OK=1、R7_CENTER_375_OK=1、R7_BG_TEXT_320_OK=1、R7_BG_TEXT_375_OK=1、R7_NAIVE_BARE_LAYOUT_RED=1、R7_LAYOUT_EXIT=0（两条 320x667 / 375x667 PNG 尺寸正确，三文案中心误差≤2px，背景/文字样式一致）",
+      "expected": "全部为 1，`R7_LAYOUT_EXIT=0`",
+      "negative": "截图缺失/尺寸不符 → `R7_SCREENSHOT_*` 非 1；布局不居中/背景文字不符 → `R7_CENTER_*` 或 `R7_BG_TEXT_*` 非 1；裸 `p-4` 被判绿 → `R7_NAIVE_BARE_LAYOUT_RED=0`",
+      "negative_result": "同一 Chromium harness 渲染裸 p-4 变体，被统一布局判据判为不通过（R7_NAIVE_BARE_LAYOUT_RED=1）；320/375 截图 IHDR 尺寸分别 320x667 / 375x667",
+      "pass": true
+    }
+  ]
+}

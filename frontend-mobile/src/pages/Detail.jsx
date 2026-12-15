@@ -9,6 +9,7 @@ import { env, storage, session, eventBus, getWindowSize, previewImage } from '..
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { View, Text, Image, Button, Video, ScrollView } from '@tarojs/components'
+import TerminalState from '../components/TerminalState'
 import { pendingOrderHint } from '../utils/pendingOrder.mjs'
 import { isStaffRole } from '../utils/role'
 
@@ -191,7 +192,7 @@ export default function Detail() {
 
   // #3395：缺参直达不渲染详情/可交互区块（复用既有终止文案）。
   if (!id) {
-    return <View className="p-4">乐器不存在</View>
+    return <TerminalState message="乐器不存在" />
   }
 
   if (loading) {
@@ -199,7 +200,7 @@ export default function Detail() {
   }
 
   if (!instrument) {
-    return <View className="p-4">乐器不存在</View>
+    return <TerminalState message="乐器不存在" />
   }
 
   const levelName = instrument.level_name || ''
