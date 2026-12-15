@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3402,
+  "build": "1.0.222306d02924",
+  "commit": "222306d02924a1a38919e83adc7368cba6dfa953",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3402.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R1-h5-card-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest run -t R1 + render( DOM 断言 M3402_H5_CARD_TITLE=1、M3402_H5_GIFT_POINTS=150、M3402_H5_RATIO_PERCENT=50、M3402_H5_BALANCE_CALLS=1、M3402_H5_WRONG_ROUTE_CALLS=0、M3402_R1_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_H5_CARD_TITLE=1; M3402_H5_GIFT_POINTS=150; M3402_H5_RATIO_PERCENT=50; M3402_H5_BALANCE_CALLS=1; M3402_H5_WRONG_ROUTE_CALLS=0; M3402_H5_CARD_TITLE=1; M3402_H5_GIFT_POINTS=150; M3402_H5_RATIO_PERCENT=50; M3402_H5_BALANCE_CALLS=1; M3402_H5_WRONG_ROUTE_CALLS=0; M3402_R1_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_H5_CARD_TITLE=1、M3402_H5_GIFT_POINTS=150、M3402_H5_RATIO_PERCENT=50、M3402_H5_BALANCE_CALLS=1、M3402_H5_WRONG_ROUTE_CALLS=0、M3402_R1_EXIT=0",
+      "negative": "改回字面量 99 / 0.3 兜底 → M3402_H5_GIFT_POINTS 变 99、M3402_H5_RATIO_PERCENT 变 30；改回裸 /user/points → M3402_H5_WRONG_ROUTE_CALLS 变 1、M3402_H5_BALANCE_CALLS 变 0",
+      "negative_result": "修复版实测 M3402_H5_GIFT_POINTS=150 / M3402_H5_RATIO_PERCENT=50 / M3402_H5_WRONG_ROUTE_CALLS=0；改回字面量 99 或 0.3 兜底或裸 /user/points 会使上述 token 判红（R4 同 fixture 缺陷副本即证）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3402.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R2-weapp-card-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest run -t R2 + weapp 页面 render( 断言 M3402_WEAPP_CARD_TITLE=1、M3402_WEAPP_GIFT_POINTS=150、M3402_WEAPP_RATIO_PERCENT=50、M3402_WEAPP_BALANCE_CALLS=1、M3402_WEAPP_WRONG_ROUTE_CALLS=0、M3402_R2_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_WEAPP_CARD_TITLE=1; M3402_WEAPP_GIFT_POINTS=150; M3402_WEAPP_RATIO_PERCENT=50; M3402_WEAPP_BALANCE_CALLS=1; M3402_WEAPP_WRONG_ROUTE_CALLS=0; M3402_WEAPP_CARD_TITLE=1; M3402_WEAPP_GIFT_POINTS=150; M3402_WEAPP_RATIO_PERCENT=50; M3402_WEAPP_BALANCE_CALLS=1; M3402_WEAPP_WRONG_ROUTE_CALLS=0; M3402_R2_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_WEAPP_CARD_TITLE=1、M3402_WEAPP_GIFT_POINTS=150、M3402_WEAPP_RATIO_PERCENT=50、M3402_WEAPP_BALANCE_CALLS=1、M3402_WEAPP_WRONG_ROUTE_CALLS=0、M3402_R2_EXIT=0",
+      "negative": "保留旧请求块 → M3402_WEAPP_WRONG_ROUTE_CALLS 变 1；保留 maxPayRatio 初值 → M3402_WEAPP_RATIO_PERCENT 变 30",
+      "negative_result": "修复版实测 M3402_WEAPP_GIFT_POINTS=150 / M3402_WEAPP_RATIO_PERCENT=50 / M3402_WEAPP_WRONG_ROUTE_CALLS=0；保留旧请求块或 maxPayRatio 0.3 兜底会分别令错误路由=1 / 比例=30。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3402.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R3-fallback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest run -t R3 + 组件 render( 断言 M3402_FALLBACK_CARD_TITLE=1、M3402_FALLBACK_GIFT_LINE=0、M3402_FALLBACK_RATIO_LINE=0、M3402_FALLBACK_WARN=1、M3402_R3_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_FALLBACK_CARD_TITLE=1; M3402_FALLBACK_GIFT_LINE=0; M3402_FALLBACK_RATIO_LINE=0; M3402_FALLBACK_WARN=1; M3402_FALLBACK_CARD_TITLE=1; M3402_FALLBACK_GIFT_LINE=0; M3402_FALLBACK_RATIO_LINE=0; M3402_FALLBACK_WARN=1; M3402_R3_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_FALLBACK_CARD_TITLE=1、M3402_FALLBACK_GIFT_LINE=0、M3402_FALLBACK_RATIO_LINE=0、M3402_FALLBACK_WARN=1、M3402_R3_EXIT=0",
+      "negative": "恢复 catch {} → M3402_FALLBACK_WARN 变 0；加回默认值 → M3402_FALLBACK_GIFT_LINE / M3402_FALLBACK_RATIO_LINE 变 1",
+      "negative_result": "500 与缺字段两种坏输入下标题仍在（M3402_FALLBACK_CARD_TITLE=1），赠点/比例行均不出现（=0），console.warn 命中 membership-benefits（=1）；恢复 catch{} 或加回默认值会分别令 WARN=0 / 数值行=1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3402.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R4-redgreen.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest run -t R4 缺陷副本 + 修复版双渲染断言 M3402_RG_LEGACY_GIFT_TEXT=99、M3402_RG_LEGACY_WRONG_ROUTE=1、M3402_RG_FIXED_GIFT_TEXT=150、M3402_RG_FIXED_WRONG_ROUTE=0、M3402_R4_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_RG_LEGACY_GIFT_TEXT=99; M3402_RG_LEGACY_WRONG_ROUTE=1; M3402_RG_FIXED_GIFT_TEXT=150; M3402_RG_FIXED_WRONG_ROUTE=0; M3402_RG_LEGACY_GIFT_TEXT=99; M3402_RG_LEGACY_WRONG_ROUTE=1; M3402_RG_FIXED_GIFT_TEXT=150; M3402_RG_FIXED_WRONG_ROUTE=0; M3402_R4_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_RG_LEGACY_GIFT_TEXT=99、M3402_RG_LEGACY_WRONG_ROUTE=1、M3402_RG_FIXED_GIFT_TEXT=150、M3402_RG_FIXED_WRONG_ROUTE=0、M3402_R4_EXIT=0",
+      "negative": "缺陷副本显示 150 → M3402_RG_LEGACY_GIFT_TEXT 不为 99（判定失效）；修复版仍请求裸路由 → M3402_RG_FIXED_WRONG_ROUTE 变 1",
+      "negative_result": "同 fixture 下修前形态渲染 M3402_RG_LEGACY_GIFT_TEXT=99 且 M3402_RG_LEGACY_WRONG_ROUTE=1，修复版渲染 150 且错误路由 0（M3402_RG_FIXED_GIFT_TEXT=150 / M3402_RG_FIXED_WRONG_ROUTE=0），证明判据可被修前形态证伪。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3402.sh r5（内部 go test ./handlers -run 'TestUserPointsBalanceGift3402' -count=1）",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R5-backend-gift-points.txt"
+      ],
+      "assert": "exit 0；首行 provenance；go test ./handlers -run 'TestUserPointsBalanceGift3402' -count=1 断言 M3402_GIFT_DEFAULT=99、M3402_GIFT_CONFIGURED=150、M3402_GIFT_INVALID=99、M3402_RATIO_FROM_POLICY_PCT=50、M3402_GO_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_GIFT_DEFAULT=99; M3402_RATIO_FROM_POLICY_PCT=50; M3402_GIFT_CONFIGURED=150; M3402_GIFT_INVALID=99; M3402_GIFT_DEFAULT=99; M3402_GIFT_CONFIGURED=150; M3402_GIFT_INVALID=99; M3402_RATIO_FROM_POLICY_PCT=50; M3402_GO_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_GIFT_DEFAULT=99、M3402_GIFT_CONFIGURED=150、M3402_GIFT_INVALID=99、M3402_RATIO_FROM_POLICY_PCT=50、M3402_GO_TEST_EXIT=0",
+      "negative": "响���漏字段 → M3402_GIFT_DEFAULT 变 -；比例来源写死 → M3402_RATIO_FROM_POLICY_PCT 变 30；测试失败 → M3402_GO_TEST_EXIT 非 0",
+      "negative_result": "实测三态 M3402_GIFT_DEFAULT=99 / M3402_GIFT_CONFIGURED=150 / M3402_GIFT_INVALID=99 且 M3402_RATIO_FROM_POLICY_PCT=50；响应漏字段会令 token 缺失，比例改读错来源会变 30。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3402.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R6-static-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；静态计数 + npx eslint 断言 M3402_LITERAL_GIFT_HITS=0、M3402_WRONG_ROUTE_LITERAL_HITS=0、M3402_RATIO_FALLBACK_LITERAL_HITS=0、M3402_BACKEND_DEFAULT_DUPES=0、M3402_ESLINT_EXIT=0、M3402_ESLINT_NO_UNDEF=0、M3402_ESLINT_FILES=5、M3402_R6_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_LITERAL_GIFT_HITS=0; M3402_WRONG_ROUTE_LITERAL_HITS=0; M3402_RATIO_FALLBACK_LITERAL_HITS=0; M3402_BACKEND_DEFAULT_DUPES=0; M3402_ESLINT_EXIT=0; M3402_ESLINT_NO_UNDEF=0; M3402_ESLINT_FILES=5; M3402_R6_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_LITERAL_GIFT_HITS=0、M3402_WRONG_ROUTE_LITERAL_HITS=0、M3402_RATIO_FALLBACK_LITERAL_HITS=0、M3402_BACKEND_DEFAULT_DUPES=0、M3402_ESLINT_EXIT=0、M3402_ESLINT_NO_UNDEF=0、M3402_ESLINT_FILES=5、M3402_R6_EXIT=0",
+      "negative": "漏删字面量 → M3402_LITERAL_GIFT_HITS 非 0；漏删旧请求 → M3402_WRONG_ROUTE_LITERAL_HITS 非 0；少 lint 一个文件 → M3402_ESLINT_FILES 变 4",
+      "negative_result": "静态计数实测 M3402_LITERAL_GIFT_HITS=0 / M3402_WRONG_ROUTE_LITERAL_HITS=0 / M3402_RATIO_FALLBACK_LITERAL_HITS=0 / M3402_BACKEND_DEFAULT_DUPES=0，5 个源文件 ESLint exit 0 且 no-undef=0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3402.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R7-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run build:weapp + wxml 探针 + 组件产物断言 M3402_WEAPP_BUILD_EXIT=0、M3402_WEAPP_NATIVE_TAGS=0、M3402_WEAPP_CARD_BUNDLE=1、M3402_R7_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_WEAPP_BUILD_EXIT=0; M3402_WEAPP_NATIVE_TAGS=0; M3402_WEAPP_CARD_BUNDLE=1; M3402_R7_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_WEAPP_BUILD_EXIT=0、M3402_WEAPP_NATIVE_TAGS=0、M3402_WEAPP_CARD_BUNDLE=1、M3402_R7_EXIT=0",
+      "negative": "卡片误用原生 div/span → M3402_WEAPP_NATIVE_TAGS 非 0；组件未进产物 → M3402_WEAPP_CARD_BUNDLE 变 0；Node 24 构建 → M3402_WEAPP_BUILD_EXIT 非 0",
+      "negative_result": "weapp 构建 exit 0，wxml 原生交互标签探针 0 命中，共享卡组件（[membership-benefits] 标记）进入 dist-weapp JS 产物（=1）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3402.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3402/R8-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run smoke 断言 M3402_SMOKE_EXIT=0、M3402_SMOKE_PASSED_FILES_POSITIVE=1、M3402_SMOKE_FAILED_TOKENS=0、M3402_R8_EXIT=0；末行 RESULT: PASS",
+      "actual": "M3402_SMOKE_EXIT=0; M3402_SMOKE_PASSED_FILES_POSITIVE=1; M3402_SMOKE_FAILED_TOKENS=0; M3402_R8_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; RESULT=PASS",
+      "expected": "M3402_SMOKE_EXIT=0、M3402_SMOKE_PASSED_FILES_POSITIVE=1、M3402_SMOKE_FAILED_TOKENS=0、M3402_R8_EXIT=0",
+      "negative": "既有用例回归 → M3402_SMOKE_EXIT 非 0；新用例未收录 → M3402_SMOKE_PASSED_FILES_POSITIVE 变 0；出现 failed → M3402_SMOKE_FAILED_TOKENS 非 0",
+      "negative_result": "npm run smoke 全量 exit 0，包含本单新用例且无 failed 行（M3402_SMOKE_FAILED_TOKENS=0）；既有 weapp 支付用例无回归。",
+      "pass": true
+    }
+  ]
+}
