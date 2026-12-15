@@ -426,6 +426,25 @@ func PrepayOrder(c *gin.Context) {
 		return
 	}
 
+	// #3521 audit: renewal days must be resolved before the zero-cash branch,
+	// otherwise a pure gift-point renewal reaches applyRenewalSideEffects with
+	// Days=nil and fails with "invalid renewal metadata".
+	if req.OrderType == "renewal" && record.Days == nil {
+		if req.OrderID != "" {
+			var prev models.OrderPaymentRecord
+			if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND days IS NOT NULL",
+				req.OrderID, "renewal", "payment").
+				Order("created_at desc").First(&prev).Error; err == nil && prev.Days != nil {
+				d := *prev.Days
+				record.Days = &d
+			}
+		}
+		if record.Days == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期信息缺失，请返回续期页重新发起"})
+			return
+		}
+	}
+
 	// Full waiver (amount = 0): no WeChat payment is created; the record is
 	// booked as paid and the callback-equivalent side effects run
 	// (server-side account creation) — #1719 通用化：任意 order type 优惠后
@@ -602,22 +621,7 @@ func PrepayOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期支付缺少微信身份，请重新进入后重试"})
 			return
 		}
-		// 续期天数回填（#1826）：续期确认（ConfirmRenewal）已创建带 days 的
-		// record，但前端丢弃 confirm 的预付单、跳支付确认页后走 /pay/prepay
-		// 重建 record——此处必须回填 days，否则回调 applyRenewalSideEffects
-		// 因缺续期天数报 "invalid renewal metadata"，续期永不生效。
-		if record.Days == nil && req.OrderID != "" {
-			var prev models.OrderPaymentRecord
-			if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND days IS NOT NULL",
-				req.OrderID, "renewal", "payment").
-				Order("created_at desc").First(&prev).Error; err == nil && prev.Days != nil {
-				d := *prev.Days
-				record.Days = &d
-			} else {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期信息缺失，请返回续期页重新发起"})
-				return
-			}
-		}
+		// Renewal Days were already resolved before the zero-cash branch (#3521).
 		result, err := client.CreateJSAPIOrder(ctx, wechatpay.JSAPIParams{
 			OutTradeNo:  outTradeNo,
 			OpenID:      req.OpenID,

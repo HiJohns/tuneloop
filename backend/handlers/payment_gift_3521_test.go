@@ -235,13 +235,83 @@ func TestPrepayGiftZeroCash_3521(t *testing.T) {
 		order.Status == models.OrderStatusPaid && order.CashPaid == 0 && order.GiftPointsUsed == 10000
 	pointsDeducted := batch.RemainingCents == 0 && txCount == 1 && tx.Amount == 10000
 
+	// Renewal zero-cash gift path: Days must be resolved before the zero-cash
+	// branch so applyRenewalSideEffects can extend the order and write term_version.
+	days := 10
+	prevRenewal := models.OrderPaymentRecord{
+		ID:        uuid.New().String(),
+		TenantID:  f.tenantID,
+		UserID:    f.userID,
+		OrderID:   &f.orderID,
+		OrderType: "renewal",
+		Type:      "payment",
+		Status:    "pending",
+		Amount:    models.Cents(10000),
+		Days:      &days,
+		CreatedAt: time.Now().Add(time.Second),
+		UpdatedAt: time.Now().Add(time.Second),
+	}
+	require.NoError(t, f.db.Create(&prevRenewal).Error)
+	renewalBatchID := uuid.NewString()
+	require.NoError(t, f.db.Create(&models.PointBatch{
+		ID:             renewalBatchID,
+		UserID:         f.userID,
+		SourceType:     "manual",
+		AmountCents:    models.Cents(10000),
+		RemainingCents: models.Cents(10000),
+		AcquiredAt:     time.Now(),
+	}).Error)
+
+	rw, rresp := postPrepay3521(t, f.router, map[string]interface{}{
+		"order_id":   f.orderID,
+		"order_type": "renewal",
+		"amount":     0,
+		"gift_used":  100,
+	})
+	renewalOK := rw.Code == http.StatusOK && rresp.Code == 20000
+
+	var renewalRecord models.OrderPaymentRecord
+	_ = f.db.Where("order_id = ? AND order_type = ? AND status = ?", f.orderID, "renewal", "paid").
+		Order("created_at desc").First(&renewalRecord).Error
+	var renewedOrder models.Order
+	_ = f.db.Where("id = ?", f.orderID).First(&renewedOrder).Error
+	var termVersion models.OrderTermVersion
+	_ = f.db.Where("order_id = ? AND version = ?", f.orderID, 1).First(&termVersion).Error
+	var secondBatch models.PointBatch
+	_ = f.db.Where("id = ?", renewalBatchID).First(&secondBatch).Error
+
+	renewalRecordOK := renewalRecord.ID != "" && renewalRecord.Status == "paid" &&
+		renewalRecord.Method != nil && *renewalRecord.Method == "points" &&
+		renewalRecord.Amount == 0 && renewalRecord.GiftPointsUsed == 10000
+	actualEndDate := ""
+	if renewedOrder.EndDate != nil {
+		actualEndDate = *renewedOrder.EndDate
+	}
+	termEndDate := ""
+	if termVersion.EndDate != nil {
+		termEndDate = *termVersion.EndDate
+	}
+	renewalOrderOK := strings.HasPrefix(actualEndDate, "2027-01-10") &&
+		renewedOrder.Status == models.OrderStatusInLease
+	renewalTermOK := termVersion.ID != "" && termVersion.Days == 10 &&
+		strings.HasPrefix(termEndDate, "2027-01-10")
+
 	t.Logf("P3521_ZERO_GIFT_OK=%d", b2i3521(ok))
 	t.Logf("P3521_ZERO_GIFT_POINTS_DEDUCTED=%d", b2i3521(pointsDeducted))
 	t.Logf("P3521_ZERO_GIFT_ORDER_PAID=%d", b2i3521(orderPaid))
+	t.Logf("P3521_ZERO_GIFT_RENEWAL_OK=%d", b2i3521(renewalOK))
+	t.Logf("P3521_ZERO_GIFT_RENEWAL_RECORD=%d", b2i3521(renewalRecordOK))
+	t.Logf("P3521_ZERO_GIFT_RENEWAL_ORDER=%d", b2i3521(renewalOrderOK))
+	t.Logf("P3521_ZERO_GIFT_RENEWAL_TERM=%d", b2i3521(renewalTermOK))
 
 	require.True(t, ok, "zero-cash gift prepay should return 20000, got http=%d resp=%+v body=%s", w.Code, resp, w.Body.String())
 	require.True(t, orderPaid, "order/record must be paid via points, got record=%+v order=%+v", record, order)
 	require.True(t, pointsDeducted, "gift batch must be consumed once, batch=%+v txCount=%d tx=%+v", batch, txCount, tx)
+	require.True(t, renewalOK, "zero-cash gift renewal should return 20000, got http=%d resp=%+v body=%s", rw.Code, rresp, rw.Body.String())
+	require.True(t, renewalRecordOK, "renewal record must be paid via points with gift_points_used, got %+v", renewalRecord)
+	require.True(t, renewalOrderOK, "renewal must extend end date by 10 days and set in_lease, got end_date=%q status=%s", actualEndDate, renewedOrder.Status)
+	require.True(t, renewalTermOK, "renewal must write term_version, got id=%q days=%d end_date=%q", termVersion.ID, termVersion.Days, termEndDate)
+	require.Equal(t, models.Cents(0), secondBatch.RemainingCents, "renewal gift points must be deducted")
 }
 
 // R2: 部分乐币抵扣经真实 processPaymentCallback（覆盖 raw_response）仍扣点一次。
