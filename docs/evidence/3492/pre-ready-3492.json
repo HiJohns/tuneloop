@@ -1,7 +1,7 @@
 {
   "issue": 3492,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3492/tmp/pre-ready-3492.94d1so/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3492/tmp/pre-ready-3492.cxjnFN/plan.md",
   "plan_sha256": "d1e89464c132b7e8b2fc8af4609e04de766f64f6d8d8f50d1b626307761c9087",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/fix-summary-3492.md",
-  "timestamp": "20261214-231032",
+  "timestamp": "20261215-011414",
   "checks": [
     {
       "id": "P1",
