@@ -110,6 +110,7 @@ func TestMembershipFlow(t *testing.T) {
 	})
 	req = httptest.NewRequest("POST", "/api/pay/prepay", bytes.NewBuffer(prepayBody))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Client-Platform", "weapp")
 	w = httptest.NewRecorder()
 	prepayRouter.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "prepay: %s", w.Body.String())
@@ -257,6 +258,7 @@ func TestPrepayMembership_NonMock(t *testing.T) {
 	})
 	req := httptest.NewRequest("POST", "/api/pay/prepay", bytes.NewBuffer(prepayBody))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Client-Platform", "weapp")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -374,6 +376,7 @@ func TestPrepayRent_OpenIDResolvedFromBindings(t *testing.T) {
 	})
 	req := httptest.NewRequest("POST", "/api/pay/prepay", bytes.NewBuffer(prepayBody))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Client-Platform", "weapp")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -557,6 +560,7 @@ func TestPrepayMembership_SessionOpenIDBackfill(t *testing.T) {
 	})
 	req := httptest.NewRequest("POST", "/api/pay/prepay", bytes.NewBuffer(prepayBody))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Client-Platform", "weapp")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -721,6 +725,7 @@ func TestPrepayRentWithCoupon_ENO(t *testing.T) {
 	})
 	req := httptest.NewRequest("POST", "/api/pay/prepay", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Client-Platform", "weapp")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "prepay: %s", w.Body.String())

@@ -490,33 +490,31 @@ func PrepayOrder(c *gin.Context) {
 
 	switch req.OrderType {
 	case "rent", "repair", "damage", "payment_shortfall", "loss":
-		// #1684: backfill openid from the local users cache (wx_openid bound
-		// at registration) — the weapp Payment.jsx no longer sends open_id
-		// (#1678), so mini-program rent payments must resolve it server-side.
-		// PC keeps the Native (QR) fallback when no openid exists.
-		// #2016 S2: openid 权威源 = beaconiam 绑定表（本地 users.wx_openid 缓存列已废弃）。
-		// middleware.GetUserID returns the IAM sub → 直接按 IAM sub 解析。
-		if req.OpenID == "" && userID != "" {
+		// #3401: provider 由客户端能力决定（单一 owner payProviderFor）：
+		//   - 非小程序（H5/PC 浏览器）→ Native 扫码，与 openid 无关，跳过 IAM 解析；
+		//   - 小程序 → 按需回填 openid（body open_id → IAM），缺 openid 显式 40002。
+		isMiniProgram := isMiniProgramClient(c)
+		if isMiniProgram && req.OpenID == "" && userID != "" {
+			// #1684/#2016 S2: openid 权威源 = beaconiam 绑定表；middleware.GetUserID
+			// returns the IAM sub → 直接按 IAM sub 解析。
 			if oid, rErr := services.NewIAMClient().ResolveUserOpenid(userID); rErr != nil {
 				log.Printf("[PrepayOrder] resolve openid failed: user=%s err=%v", userID, rErr)
 			} else if oid != "" {
 				req.OpenID = oid
 			}
 		}
-		if req.OpenID == "" {
+		provider := payProviderFor(isMiniProgram, req.OpenID)
+		if provider == payProviderReject {
 			// 小程序端没有 openid 时绝不静默降级 Native 扫码：weapp 无法展示
-			// 二维码，用户只会「到达付款页却未扣款」（2026-09-06 预生产 incident，
-			// 根因：本地 users.wx_openid 缓存缺失）→ 必须显式报错。
-			// PC/H5 保留 Native (QR) fallback（#1684，PC 扫码支付是正常路径）。
-			if isMiniProgramClient(c) {
-				log.Printf("[PrepayOrder] weapp prepay without openid refused: orderType=%s user=%s orderID=%q tenant=%s",
-					req.OrderType, userID, effectiveOrderID, tenantID)
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "微信支付身份缺失，请退出后重新登录再试"})
-				return
-			}
-			log.Printf("[PrepayOrder] native QR fallback (no local openid): orderType=%s user=%s orderID=%q",
+			// 二维码，用户只会「到达付款页却未扣款」（2026-09-06 预生产 incident）。
+			log.Printf("[PrepayOrder] weapp prepay without openid refused: orderType=%s user=%s orderID=%q tenant=%s",
+				req.OrderType, userID, effectiveOrderID, tenantID)
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "微信支付身份缺失，请退出后重新登录再试"})
+			return
+		}
+		if provider == payProviderNative {
+			log.Printf("[PrepayOrder] native QR (browser client): orderType=%s user=%s orderID=%q",
 				req.OrderType, userID, effectiveOrderID)
-			// Native payment (QR code) for PC
 			result, err := client.CreateNativeOrder(ctx, wechatpay.NativeParams{
 				OutTradeNo:  outTradeNo,
 				TotalAmount: int64(record.Amount),
@@ -604,21 +602,64 @@ func PrepayOrder(c *gin.Context) {
 		})
 
 	case "renewal":
-		// #1719: backfill openid from the local users cache — same as the
-		// rent/repair/damage branch (the weapp Payment.jsx no longer sends
-		// open_id per #1678), otherwise renewal payment fails with 400.
-		// #2016 S2: openid 权威源 = beaconiam 绑定表（本地 users.wx_openid 缓存列已废弃）。
-		// middleware.GetUserID returns the IAM sub → 直接按 IAM sub 解析。
-		if req.OpenID == "" && userID != "" {
+		// #3401: provider 由客户端能力决定（单一 owner payProviderFor）：
+		// 浏览器恒 Native（与 openid 无关，跳过 IAM 解析）；小程序需 openid，
+		// 缺 openid 显式 40002。
+		isMiniProgram := isMiniProgramClient(c)
+		if isMiniProgram && req.OpenID == "" && userID != "" {
+			// #1719/#2016 S2: openid 权威源 = beaconiam 绑定表；middleware.GetUserID
+			// returns the IAM sub → 直接按 IAM sub 解析。
 			if oid, rErr := services.NewIAMClient().ResolveUserOpenid(userID); rErr != nil {
 				log.Printf("[PrepayOrder] resolve openid failed: user=%s err=%v", userID, rErr)
 			} else if oid != "" {
 				req.OpenID = oid
 			}
 		}
-		if req.OpenID == "" {
+		provider := payProviderFor(isMiniProgram, req.OpenID)
+		if provider == payProviderReject {
 			log.Printf("[PrepayOrder] renewal prepay without openid refused: user=%s", userID)
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期支付缺少微信身份，请重新进入后重试"})
+			return
+		}
+		if provider == payProviderNative {
+			log.Printf("[PrepayOrder] renewal native QR (browser client): user=%s", userID)
+			result, err := client.CreateNativeOrder(ctx, wechatpay.NativeParams{
+				OutTradeNo:  outTradeNo,
+				TotalAmount: int64(record.Amount),
+				Description: "租赁续期支付",
+				NotifyURL:   cfg.NotifyURL,
+			})
+			if err != nil {
+				record.Status = "failed"
+				fr := err.Error()
+				record.FailReason = &fr
+				if err := db.Create(&record).Error; err != nil {
+					log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
+					return
+				}
+				log.Printf("[PrepayOrder] create renewal native order failed: user=%s outTradeNo=%s err=%v",
+					userID, outTradeNo, err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
+				return
+			}
+			record.Method = strPtr("native")
+			record.CodeURL = &result.CodeURL
+			if err := db.Create(&record).Error; err != nil {
+				log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{
+				"code": 20000,
+				"data": PrepayResponse{
+					Success: true,
+					Data: &PrepayData{
+						OutTradeNo: outTradeNo,
+						CodeURL:    result.CodeURL,
+					},
+				},
+			})
 			return
 		}
 		// Renewal Days were already resolved before the zero-cash branch (#3521).
@@ -668,8 +709,8 @@ func PrepayOrder(c *gin.Context) {
 		})
 
 	case "membership":
-		// Membership registration fee — provider decided by payProviderFor (#3400):
-		// openid → JSAPI；无 openid + 小程序 → 显式拒绝；无 openid + 浏览器/PC → Native 扫码。
+		// Membership registration fee — provider decided by payProviderFor (#3400/#3401):
+		// 非小程序（浏览器/PC）→ Native 扫码（与 openid 无关）；小程序 → JSAPI，缺 openid → 显式拒绝。
 		// openid 优先取两阶段 session 中已解析的微信身份（#1678）：weapp
 		// 创建 session 时已通过 wx code/exchange_token 解析并存库，前端
 		// 无需再调用 /api/wechat/openid。
@@ -677,7 +718,9 @@ func PrepayOrder(c *gin.Context) {
 		if sessionFlow && openid == "" {
 			openid = session.OpenID
 		}
-		provider := payProviderFor(isMiniProgramClient(c), openid)
+		isMiniProgram := isMiniProgramClient(c)
+		provider := payProviderFor(isMiniProgram, openid)
+		log.Printf("[PrepayOrder] provider=%s orderType=%s user=%s miniProgram=%v", provider, req.OrderType, userID, isMiniProgram)
 		if provider == payProviderReject {
 			// 小程序无 openid 时绝不静默降级 Native：weapp 无法展示二维码，
 			// 用户只会「到达付款页却未扣款」（2026-09-06 预生产 incident 口径）。
@@ -686,8 +729,8 @@ func PrepayOrder(c *gin.Context) {
 			return
 		}
 		if provider == payProviderNative {
-			// H5/PC 浏览器：Native 扫码（#3400，对齐 rent 家族 #1684/#2185）。
-			log.Printf("[PrepayOrder] membership native QR fallback (no openid): user=%s sessionFlow=%v", userID, sessionFlow)
+			// H5/PC 浏览器：Native 扫码（#3400/#3401，对齐 rent 家族 #1684/#2185）。
+			log.Printf("[PrepayOrder] membership native QR (browser client): user=%s sessionFlow=%v", userID, sessionFlow)
 			result, err := client.CreateNativeOrder(ctx, wechatpay.NativeParams{
 				OutTradeNo:  outTradeNo,
 				TotalAmount: int64(record.Amount),
@@ -821,37 +864,43 @@ func resolvePrepayGrossCents(db *gorm.DB, userID, tenantID, orderType, orderID s
 
 func strPtr(s string) *string { return &s }
 
-// 支付 provider 判定取值（#3400）。payProviderFor 是 provider 选择的**单一 owner**：
-// rent 家族与 renewal 目前各有内联等价实现，迁移另立 #3401。
+// 支付 provider 判定取值（#3400/#3401）。payProviderFor 是 provider 选择的**单一 owner**：
+// rent 家族、renewal、membership 全部复用同一判定。
 const (
-	payProviderJSAPI  = "jsapi"  // 有 openid → 微信 JSAPI（小程序/公众号）
-	payProviderNative = "native" // 无 openid + 浏览器/PC → Native 扫码（code_url）
-	payProviderReject = "reject" // 无 openid + 小程序 → 无法展示二维码，必须显式拒绝
+	payProviderJSAPI  = "jsapi"  // 小程序 + openid → 微信 JSAPI
+	payProviderNative = "native" // 非小程序（H5/PC 浏览器）→ Native 扫码（code_url）
+	payProviderReject = "reject" // 小程序 + 无 openid → 无法展示二维码，必须显式拒绝
 )
 
-// payProviderFor 决定本次 prepay 的支付 provider。
+// payProviderFor 决定本次 prepay 的支付 provider（#3401：按客户端能力，不按 openid）。
 //
-//   - openid 非空 → jsapi（小程序内拉起 / 已绑定微信的手机浏览器均可复用）；
-//   - openid 为空且客户端是小程序 → reject（weapp 无二维码可扫，静默降级会让
-//     用户「到达付款页却未扣款」，见 2026-09-06 预生产 incident）；
-//   - openid 为空且客户端是浏览器/PC → native（H5/PC 扫码支付是正常路径 #1684/#2185）。
+//   - 非小程序（H5/PC 浏览器）→ native，与 openid 是否存在无关（浏览器没有
+//     requestPayment，无法完成 JSAPI 支付）；
+//   - 小程序 + 无 openid → reject（weapp 无二维码可扫，静默降级会让用户
+//     「到达付款页却未扣款」，见 2026-09-06 预生产 incident）；
+//   - 小程序 + openid → jsapi。
 func payProviderFor(isMiniProgram bool, openid string) string {
-	if openid != "" {
-		return payProviderJSAPI
+	if !isMiniProgram {
+		return payProviderNative
 	}
-	if isMiniProgram {
+	if openid == "" {
 		return payProviderReject
 	}
-	return payProviderNative
+	return payProviderJSAPI
 }
 
 // isMiniProgramClient reports whether the prepay request originates from the
-// WeChat mini-program. The weapp client marks itself with X-Client-Platform:
-// weapp; UA fallback catches legacy builds (Taro/WeChat request UA contains
-// "miniProgram"). PC/H5 browsers carry neither → Native QR fallback stays valid.
+// WeChat mini-program. Explicit X-Client-Platform wins over UA: the weapp client
+// sends weapp/miniprogram, browser clients send h5/web/pc/browser. UA fallback
+// (substring "miniProgram") catches legacy builds without the header; an explicit
+// browser platform is never overridden by a misleading UA (e.g. web-view inside
+// the mini-program).
 func isMiniProgramClient(c *gin.Context) bool {
-	if strings.EqualFold(c.GetHeader("X-Client-Platform"), "weapp") {
+	switch strings.ToLower(strings.TrimSpace(c.GetHeader("X-Client-Platform"))) {
+	case "weapp", "miniprogram", "mini-program":
 		return true
+	case "h5", "web", "pc", "browser":
+		return false
 	}
 	return strings.Contains(c.GetHeader("User-Agent"), "miniProgram")
 }

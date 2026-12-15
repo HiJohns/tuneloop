@@ -299,7 +299,7 @@ func TestMembershipPrepay3400JSAPIWithOpenID(t *testing.T) {
 		"order_type": "membership",
 		"amount":     99.0,
 		"open_id":    "mem-openid-3400",
-	}, nil)
+	}, map[string]string{"X-Client-Platform": "weapp"})
 	require.Equal(t, http.StatusOK, w.Code, "membership prepay with open_id: %s", w.Body.String())
 
 	var resp prepay3400Resp
@@ -330,7 +330,7 @@ func TestPayProvider3400(t *testing.T) {
 		{"browser-no-openid", false, "", payProviderNative, "H5/PC 无 openid → Native 扫码"},
 		{"weapp-no-openid", true, "", payProviderReject, "小程序无 openid 无二维码可扫 → 拒绝"},
 		{"weapp-with-openid", true, "openid-3400", payProviderJSAPI, "小程序有 openid → JSAPI"},
-		{"browser-with-openid", false, "openid-3400", payProviderJSAPI, "有 openid → JSAPI（#3401 收敛客户端能力判定）"},
+		{"browser-with-openid", false, "openid-3400", payProviderNative, "非小程序（浏览器）恒 Native，与 openid 无关（#3401 客户端能力判定）"},
 	}
 	matched := 0
 	for _, tc := range cases {

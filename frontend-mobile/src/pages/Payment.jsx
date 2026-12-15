@@ -451,6 +451,7 @@ export default function Payment() {
         try {
           const resp = await apiFetch(`${baseUrl}/pay/prepay`, {
             method: 'POST',
+            headers: { 'x-client-platform': 'h5' },
             body: JSON.stringify({
               order_id: pId,
               order_type: pType,
@@ -477,6 +478,7 @@ export default function Payment() {
     try {
       const resp = await apiFetch(`${baseUrl}/pay/prepay`, {
         method: 'POST',
+        headers: { 'x-client-platform': 'h5' },
         body: JSON.stringify({
           order_id: pId,
           order_type: pType,
@@ -491,7 +493,8 @@ export default function Payment() {
       const result = await resp.json()
       if (result.code === 20000) {
         // #2185: H5 Native 扫码——prepay 返回 code_url 则展示二维码 + 轮询查单；
-        // 缺 code_url 说明未创建支付（禁止假成功，与 weapp 守卫口径一致）。
+        // #3401: 服务端按客户端能力选 provider，浏览器不应拿到 JSAPI 参数；
+        // 若仍收到 prepay_id，显式失败（浏览器没有 requestPayment，禁止假成功）。
         const pd = result.data?.data
         if (pd?.code_url) {
           setQrPay({
@@ -499,6 +502,8 @@ export default function Payment() {
             out_trade_no: pd.out_trade_no,
             amount: (appliedCoupon ? data.amount : payAmount),
           })
+        } else if (pd?.prepay_id) {
+          dialog.alert(t('当前浏览器无法完成微信支付，请重新发起支付'))
         } else {
           dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) || '无法获取支付参数，请稍后重试' }))
         }

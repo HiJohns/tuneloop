@@ -5551,10 +5551,12 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 > **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
 
-> **#3400 `membership` 支付形态（provider 判定 `payProviderFor`）**：
-> - 有 `open_id`（含 session 内已解析的微信身份）→ **JSAPI**，响应 `prepay_id`；
-> - 无 `open_id` + 浏览器/H5/PC（无 `X-Client-Platform: weapp`）→ **Native 扫码**，响应 `code_url`（H5 支付页据此渲染二维码并轮询 `POST /api/pay/query`）；
-> - 无 `open_id` + 小程序 → `40002 membership payment requires open_id`（小程序无二维码可扫，禁止静默降级）；拒绝时不落支付记录。
+> **客户端能力与支付 provider（#3401）**：
+> - 单一判定 `payProviderFor(isMiniProgram, openid)`：非小程序（H5/PC 浏览器）恒 **Native**（`code_url`），与 `open_id` 是否存在无关；小程序恒 **JSAPI**（`prepay_id`），缺 openid 显式 `40002`（不静默降级 Native）。rent 家族、renewal、membership 全部复用该判定。
+> - `X-Client-Platform` 取值与优先级：显式声明优先于 UA——`weapp` / `miniprogram` / `mini-program` → 小程序；`h5` / `web` / `pc` / `browser` → 浏览器；缺头时回退 User-Agent 含 `miniProgram`。
+> - 响应形态：小程序 → `prepay_id` + 签名参数（`app_id`/`time_stamp`/`nonce_str`/`package`/`sign_type`/`pay_sign`）；H5/PC 浏览器 → `code_url`（无 `prepay_id`，前端渲染二维码并轮询 `POST /api/pay/query`）。
+> - `open_id` 请求字段仅对 JSAPI 有意义；浏览器请求不再调用 IAM 回填 openid。
+> - 小程序缺 openid → `40002`（rent 家族「微信支付身份缺失，请退出后重新登录再试」/ renewal「续期支付缺少微信身份，请重新进入后重试」/ membership `membership payment requires open_id`），且不落支付记录。
 
 **请求 Body**:
 | 字段 | 类型 | 说明 |

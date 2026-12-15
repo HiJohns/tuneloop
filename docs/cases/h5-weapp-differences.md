@@ -24,7 +24,7 @@
 | # | 维度 | H5（非微信手机浏览器） | weapp（小程序） | 判定依据 |
 |---|------|------------------------|-----------------|----------|
 | A1 | 登录/身份 | OAuth / 账号密码 / 短信（无微信 JSAPI） | `wx.login` 无感登录 + 微信授权手机号/头像 | 平台能力；**登录后的会话/权限语义须等价** |
-| A2 | 支付 | **Native 扫码**（后端 `code_url` 二维码）+ **轮询 `POST /pay/query`** 判定成功（Native 无客户端回调） | **JSAPI**（`Taro.requestPayment` 一键拉起，客户端 success 回调） | 平台能力；**支付结果/订单状态语义须等价、禁止假成功**（#2185）。**H5 必须拿到 `code_url`；服务端返回 JSAPI `prepay_id` 时 H5 无可用支付方式（见 #3401）** |
+| A2 | 支付 | **Native 扫码**（后端 `code_url` 二维码）+ **轮询 `POST /pay/query`** 判定成功（Native 无客户端回调） | **JSAPI**（`Taro.requestPayment` 一键拉起，客户端 success 回调） | 平台能力；**支付结果/订单状态语义须等价、禁止假成功**（#2185）。**H5 必须拿到 `code_url`；服务端返回 JSAPI `prepay_id` 时 H5 无可用支付方式（见 #3401）**；服务端按客户端能力选 provider（weapp=JSAPI；H5/PC=Native，与 openid 无关，#3401） |
 | A2b | 会员支付两阶段提示 | 无（H5 注册即建号） | 「注册处理中 / 会员已激活，赠点已到账 / 注册成功」等（**两阶段注册 #1663 专属**） | 平台/流程差异；weapp 两阶段注册专属，**H5 不适用**（#2198 登记） |
 | A3 | 导航栏/返回 | 浏览器地址栏；无系统返回 → **页内补 `←`** | 系统导航栏 + 原生 `←` + 手势返回 | 平台 UI；**标题文案与返回目标须一致** |
 | A4 | 导航机制 | react-router（无动画） | `switchTab`（tab，无动画）/ `navigateTo`（滑入） | 机制差异；**tab 集合与 active 判定须一致** |
@@ -63,6 +63,7 @@
 | 行为 | H5 | weapp | 依据 |
 |------|----|-------|------|
 | 推广/分享二维码落地 | **首页**（`/?ref=<code>`，落地存 `ref_code`） | **首页**（小程序码 `scene=ref=<code>`，首页 `useDidShow` 捕获） | 两端均**落首页、落地即捕获邀请码、注册时消费**（#2203）；禁止改回"落注册页" |
+| 支付 provider 选择（#3401） | 浏览器（H5/PC）恒 Native 扫码（`code_url` + `/pay/query` 轮询），与 openid 是否存在无关；prepay 请求声明 `x-client-platform: h5` | 小程序恒 JSAPI（缺 openid 显式 `40002`，不静默降级 Native） | 服务端 `payProviderFor(isMiniProgram, openid)` 单一判定：`!isMiniProgram → native`、`isMiniProgram && openid=="" → reject`、否则 `jsapi`（#3401） |
 | 下单页 D1 物流费提醒 | 单件 `/checkout?id=` 与批量 `/checkout` 均显示；批量按合计有效押金判定 | 同 H5（双副本同构） | 两端单件/批量同文案、同判定（#2299；`docs/spec/ui/ui.md` §2.22） |
 | 维修服务支付成功落地（#3405） | `navigate('/repair-service-detail?order_id=…')`（`pages/Payment.jsx` `afterPaySuccess`） | `Taro.redirectTo('/pages-weapp/repair-service-detail/index?order_id=…')`（`pages-weapp/payment/Payment.jsx`，#2115） | 两端结果等价：回维修单详情、可继续寄出/查看时间线与补缴，**不落租赁口径成功页 `/success`** |
 | 首页价格排序实例缓存与失效 | 缓存放组件实例 `useRef`；离开即卸载 → 重挂载天然失效 | 同样放实例 `useRef`；返回页面（`useDidShow` 非首次）先 `clear()` 再重取 | 两端等价：键 `tenant\|category_id`、TTL 60s、LRU 3、命中 0 请求（#2993）；陈旧上界 ≤60s，返回页面立即失效 |
@@ -89,6 +90,7 @@
 | C6 | ~~`scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族）~~ **已收敛**：`taro-shim.js` 的 `ScrollView` 在 `scrollX` 为真时合并 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 横向契约，调用点零改动，页面不再被撑宽且可横滑（#3381） | #3381 已修复 |
 | C7 | ~~H5 会员费支付页缺 `membership` 装载分支~~ **已收敛（#3400）**：H5 支付页补会员费装载分支（分值契约 + 缺金额终止态），prepay 给浏览器/Native 回退（`code_url`），非 session 会费改服务端定价；weapp 仍 JSAPI（有 openid） | #3400 已修复 |
 | C8 | 会员费权益卡差异（收敛中）：weapp 支付页的「VIP 权益」卡（赠点文案 + `max_pay_ratio`）在 H5 会员费页无对等实现，且 weapp 侧请求了不存在的 `/user/points`（真实为 `/user/points/balance`），比例恒回退 0.3 | #3402（收敛中） |
+| C9 | ~~H5/PC 支付页拿到 JSAPI prepay_id 时无可用支付方式（服务端按 openid 而非客户端能力选 provider）~~ **已收敛（#3401）**：单一口径 payProviderFor 按客户端能力选 provider（weapp=JSAPI；H5/PC=Native，与 openid 无关），H5 支付页声明 x-client-platform: h5 且对 JSAPI 参数显式失败不假成功 | #3401 已修复 |
 
 ## 5. 维护
 
