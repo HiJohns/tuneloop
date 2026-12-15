@@ -1,0 +1,12 @@
+# build=1.0.d8839a6d1e63 # commit=d8839a6d1e639fe95b6b9ebb279b2ff463121c84 # dirty=false
+R3530_WEAPP_BUILD_EXIT=0
+R3530_WEAPP_DIST=1
+-- npm run build:weapp (Taro, rc=0) --
+  Compiled successfully in 12.37s
+__CONTRACT_RECONCILE__
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
