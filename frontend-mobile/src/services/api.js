@@ -1,4 +1,4 @@
-import { storage, session, cookie, request as platformRequest, dialog, navigation, env, wxLogin as wxLoginCode, eventBus } from '../platform'
+import { storage, session, cookie, request as platformRequest, downloadFile as platformDownloadFile, dialog, navigation, env, wxLogin as wxLoginCode, eventBus } from '../platform'
 import { isContextDrift } from '../utils/sessionContext'
 // #2497：错误出口必须经统一解析层，5xx 内部诊断（code>=50000 的中文 err 串）不得透传。
 import { resolveErrorMessage } from './errorMessages'
@@ -629,6 +629,16 @@ export const instrumentsApi = {
   get: (id) => api.get(`/instruments/${id}`),
   getPricing: (id) => api.get(`/instruments/${id}/pricing`),
   create: (data) => api.post('/instruments', data),
+}
+
+// #3427: 订单担保协议实例 PDF 下载（鉴权端点，禁止拼 /uploads 公开路径）。
+// token 只在此处注入；weapp/H5 的传输差异由 platform.downloadFile 抽象。
+export async function downloadOrderAgreement(orderId) {
+  const token = getToken()
+  const headers = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+  const url = `${env.apiBaseUrl}/orders/${orderId}/agreement/instance`
+  return platformDownloadFile({ url, headers, fileName: '担保协议.pdf' })
 }
 
 export const ordersApi = {

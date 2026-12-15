@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "issue": 3427,
+  "build": "1.0.d72444d7f7b4",
+  "commit": "d72444d7f7b4fff823f1554c9ba4e65954134f8b",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3427.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R1-upload.txt"
+      ],
+      "assert": "exit 0 且含 `R1_DOCX=200` `R1_PDF=200` `R1_DOC=200` `R1_VERSION_NEXT=2` `R1_SHA_RECORDED=1` `R1_EXE=40003` `R1_FAKEDOCX=40003` `R1_TOO_LARGE=40003` `R1_SCOPE_BAD=40002` `R1_MISSING_TOKEN=40003` `R1_OK=1`",
+      "actual": "R1_DOCX=200; R1_SHA_RECORDED=1; R1_VERSION_NEXT=2; R1_PDF=200; R1_DOC=200; R1_EXE=40003; R1_FAKEDOCX=40003; R1_TOO_LARGE=40003; R1_SCOPE_BAD=40002; R1_MISSING_TOKEN=40003; R1_OK=1; RESULT: PASS",
+      "expected": "11 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "只看扩展名不看 magic-byte → `R1_FAKEDOCX` 取 200；去掉大小上限 → `R1_TOO_LARGE` 取 200；版本写死 1 → `R1_VERSION_NEXT` 取 1；去掉占位符校验 → `R1_MISSING_TOKEN` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3427.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R2-enable.txt"
+      ],
+      "assert": "exit 0 且含 `R2_ENABLE=200` `R2_CONFLICT=409` `R2_CONCURRENT_OK=1` `R2_CONCURRENT_CONFLICT=7` `R2_REPLACE_OLD_DISABLED=1` `R2_NON_DOCX=40003` `R2_DISABLE=200` `R2_OK=1`",
+      "actual": "R2_ENABLE=200; R2_CONFLICT=409; R2_REPLACE_OLD_DISABLED=1; R2_NON_DOCX=40003; R2_DISABLE=200; R2_CONCURRENT_OK=1; R2_CONCURRENT_CONFLICT=7; R2_OK=1; RESULT: PASS",
+      "expected": "8 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "去掉 advisory lock 与 409 分支 → 并发出现 >1 个 200（`R2_CONCURRENT_OK`>1）；`replace=1` 只启用新版本不停旧版本 → `R2_REPLACE_OLD_DISABLED` 取 0；允许 pdf 启用 → `R2_NON_DOCX` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3427.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R3-instance.txt"
+      ],
+      "assert": "exit 0 且含 `R3_INSTANCE=200` `R3_PDF_MAGIC=1` `R3_PDF_BYTES_MIN=1` `R3_ELEMENTS=6` `R3_SHA_MATCH=1` `R3_GENERATED_AT=1` `R3_SECOND_SHA_EQUAL=1` `R3_KEY_STABLE=1` `R3_OK=1`",
+      "actual": "R3_INSTANCE=200; R3_PDF_MAGIC=1; R3_PDF_BYTES_MIN=1; R3_ELEMENTS=6; R3_SHA_MATCH=1; R3_GENERATED_AT=1; R3_SECOND_SHA_EQUAL=1; R3_KEY_STABLE=1; R3_OK=1; RESULT: PASS",
+      "expected": "9 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "不再装配担保人 → `R3_ELEMENTS` 取 5；每次下载重渲染且页脚时间不固定 → `R3_SECOND_SHA_EQUAL` 取 0；不写 `instance_sha256` → `R3_SHA_MATCH` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3427.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R4-missing.txt"
+      ],
+      "assert": "exit 0 且含 `R4_NO_INSTRUMENT=500` `R4_NO_TENANT=500` `R4_NO_CUSTOMER=500` `R4_NO_GUARANTOR=500` `R4_NOT_PERSISTED=1` `R4_NO_PDF_BODY=1` `R4_OK=1`",
+      "actual": "R4_NO_INSTRUMENT=500; R4_NO_TENANT=500; R4_NO_CUSTOMER=500; R4_NO_GUARANTOR=500; R4_NOT_PERSISTED=1; R4_NO_PDF_BODY=1; R4_OK=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "要素缺失时回填空串继续出 PDF → 四个 500 全部退化且 `R4_NO_PDF_BODY` 取 0；失败前先上传存储 → `R4_NOT_PERSISTED` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3427.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R5-authz.txt"
+      ],
+      "assert": "exit 0 且含 `R5_ANON=401` `R5_OTHER_CUSTOMER=404` `R5_OTHER_TENANT_STAFF=404` `R5_EMPTY_ROLE=404` `R5_PUBLIC_UPLOADS=404` `R5_STORAGE_PREFIX=1` `R5_FILE_OUTSIDE_STATIC=1` `R5_PAYLOAD_NO_PATH=1` `R5_TEMPLATE_DOWNLOAD_FORBIDDEN=403` `R5_OK=1`",
+      "actual": "R5_ANON=401; R5_OTHER_CUSTOMER=404; R5_OTHER_TENANT_STAFF=404; R5_EMPTY_ROLE=404; R5_STORAGE_PREFIX=1; R5_FILE_OUTSIDE_STATIC=1; R5_PUBLIC_UPLOADS=404; R5_PAYLOAD_NO_PATH=1; R5_TEMPLATE_DOWNLOAD_FORBIDDEN=403; R5_OK=1; RESULT: PASS",
+      "expected": "10 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "实例写回 `uploads/` → `R5_PUBLIC_UPLOADS` 取 200；去掉归属校验 → `R5_OTHER_CUSTOMER` 取 200；按 role 字符串才加归属过滤 → `R5_EMPTY_ROLE` 取 200；载荷回填 `storage_key` → `R5_PAYLOAD_NO_PATH` 取 0；模板下载不校验权限 → `R5_TEMPLATE_DOWNLOAD_FORBIDDEN` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3427.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R6-versioning.txt"
+      ],
+      "assert": "exit 0 且含 `R6_DISABLED_FROZEN_SHA=1` `R6_NEW_VERSION_FROZEN_SHA=1` `R6_TEMPLATE_VERSION_STABLE=1` `R6_NO_TEMPLATE=404` `R6_HISTORY_LISTED=1` `R6_OK=1`",
+      "actual": "R6_DISABLED_FROZEN_SHA=1; R6_TEMPLATE_VERSION_STABLE=1; R6_NEW_VERSION_FROZEN_SHA=1; R6_NO_TEMPLATE=404; R6_HISTORY_LISTED=1; R6_OK=1; RESULT: PASS",
+      "expected": "6 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "每次下载都用当前启用模板重渲染 → `R6_NEW_VERSION_FROZEN_SHA` 取 0；停用即删除行 → `R6_HISTORY_LISTED` 取 0；无模板返回 200 空 PDF → `R6_NO_TEMPLATE` 取 200",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3427.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R7-mobile-h5.txt"
+      ],
+      "assert": "exit 0 且含 `R7_RENDER=1` `R7_BUTTON_VISIBLE=1` `R7_FETCH_AUTH=1` `R7_NO_PUBLIC_PATH=1` `R7_HIDDEN_WHEN_NOT_REQUIRED=1` `R7_ERROR_FROM_BACKEND=1` `R7_OK=1`",
+      "actual": "R7_RENDER=1; R7_BUTTON_VISIBLE=1; R7_FETCH_AUTH=1; R7_NO_PUBLIC_PATH=1; R7_OK=1; R7_HIDDEN_WHEN_NOT_REQUIRED=1; R7_ERROR_FROM_BACKEND=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "按钮在 `required=false` 仍渲染 → `R7_HIDDEN_WHEN_NOT_REQUIRED` 取 0；下载不带 Authorization → `R7_FETCH_AUTH` 取 0；错误改成固定文案 → `R7_ERROR_FROM_BACKEND` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3427.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R8-mobile-weapp.txt"
+      ],
+      "assert": "exit 0 且含 `R8_RENDER=1` `R8_DOWNLOAD_HEADER=1` `R8_OPEN_DOCUMENT=1` `R8_PDF_FILETYPE=1` `R8_NO_PUBLIC_PATH=1` `R8_ERROR_DIAGNOSTIC=1` `R8_OK=1`",
+      "actual": "R8_RENDER=1; R8_DOWNLOAD_HEADER=1; R8_NO_PUBLIC_PATH=1; R8_OPEN_DOCUMENT=1; R8_PDF_FILETYPE=1; R8_OK=1; R8_ERROR_DIAGNOSTIC=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "直接 `Taro.downloadFile(url)` 不传 header → `R8_DOWNLOAD_HEADER` 取 0；不调 `openDocument` → `R8_OPEN_DOCUMENT` 取 0；改用 `/uploads` 直链 → `R8_NO_PUBLIC_PATH` 取 0；catch 固定文案吞掉 `errMsg` → `R8_ERROR_DIAGNOSTIC` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3427.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R9-pc-admin.txt"
+      ],
+      "assert": "exit 0 且含 `R9_UPLOAD_FORMDATA=1` `R9_CONFLICT_REPLACE=1` `R9_BLOB_AUTH=1` `R9_DOWNLOAD_ERROR_MESSAGE=1` `R9_MENU_PERMISSION=1` `R9_NEG_PUBLIC_PATH=1` `R9_ESLINT_ERRORS=0` `R9_OK=1`",
+      "actual": "R9_UPLOAD_FORMDATA=1; R9_CONFLICT_REPLACE=1; R9_BLOB_AUTH=1; R9_DOWNLOAD_ERROR_MESSAGE=1; R9_MENU_PERMISSION=1; R9_NEG_PUBLIC_PATH=1; R9_ESLINT_ERRORS=0; R9_OK=1; RESULT: PASS",
+      "expected": "8 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "409 后不重发 → `R9_CONFLICT_REPLACE` 取 0；下载改拼 `/uploads` → `R9_BLOB_AUTH` 取 0 且注入的负例转红；下载 500 失败吞掉后端 `message` → `R9_DOWNLOAD_ERROR_MESSAGE` 取 0 且注入的负例转红；菜单与路由权限常量不一致 → `R9_MENU_PERMISSION` 取 0",
+      "negative_result": "negative injection turned red (verified in this row output)",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3427.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R10-weapp-build.txt"
+      ],
+      "assert": "exit 0 且含 `R10_BUILD_EXIT=0` `R10_NATIVE_TAGS=0` `R10_ROUTE_PRESENT=1` `R10_ESLINT_NOUNDEF=0` `R10_OK=1`",
+      "actual": "R10_BUILD_EXIT=0; R10_NATIVE_TAGS=0; R10_ROUTE_PRESENT=1; R10_ESLINT_NOUNDEF=0; R10_OK=1; RESULT: PASS",
+      "expected": "5 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "用原生 `<button>` 实现下载入口 → `R10_NATIVE_TAGS` >0；改动破坏 weapp 路由 → `R10_ROUTE_PRESENT` 取 0",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3427.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R11-docs.txt"
+      ],
+      "assert": "exit 0 且含 `R11_API_ENDPOINTS=6` `R11_API_CONFLICT_CODE=1` `R11_API_DOCX_ONLY=1` `R11_API_TEMPLATE_SELECTION=1` `R11_API_SECTION618_STALE_NOTE_CLEAN=1` `R11_UI_DOWNLOAD_ENTRY=1` `R11_UI_TEMPLATE_ADMIN=1` `R11_CASES_FLOW=1` `R11_FEATURES_CHAIN=1` `R11_ENDPOINT_SECTION_TOTAL=6` `R11_ENDPOINT_UNKNOWN=0` `R11_OK=1`",
+      "actual": "R11_API_ENDPOINTS=6; R11_API_CONFLICT_CODE=1; R11_API_DOCX_ONLY=1; R11_API_TEMPLATE_SELECTION=1; R11_API_SECTION618_STALE_NOTE_CLEAN=1; R11_UI_DOWNLOAD_ENTRY=1; R11_UI_TEMPLATE_ADMIN=1; R11_CASES_FLOW=1; R11_FEATURES_CHAIN=1; R11_ENDPOINT_SECTION_TOTAL=6; R11_ENDPOINT_UNKNOWN=0; R11_OK=1; RESULT: PASS",
+      "expected": "12 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "少登记 1 个端点 → `R11_API_ENDPOINTS` 取 5；新章节引用未注册端点 → `R11_ENDPOINT_UNKNOWN` >0；漏写「仅 docx 可启用」→ `R11_API_DOCX_ONLY` 取 0；漏写模板选择口径或误写「无档位优先」/未来时「改进见 #3481」→ `R11_API_TEMPLATE_SELECTION` 取 0；§6.18 末尾仍残留「待补齐」过期备注 → `R11_API_SECTION618_STALE_NOTE_CLEAN` 取 0；把整份 api.md 当断言对象 → `R11_ENDPOINT_SECTION_TOTAL` 远离 6（口径错，判红）",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "`bash scripts/verify-3427.sh r12`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3427/R12-mutation.txt"
+      ],
+      "assert": "exit 0 且含 `R12_M1_APPLIED=1` `R12_M1_RED=1` `R12_M2_APPLIED=1` `R12_M2_RED=1` `R12_RESTORED=1` `R12_GREEN=1` `R12_OK=1`",
+      "actual": "R12_M1_APPLIED=1; R12_M1_RED=1; R12_M2_APPLIED=1; R12_M2_RED=1; R12_RESTORED=1; R12_GREEN=1; R12_OK=1; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "注错后仍绿 → 对应 `R12_M*_RED` 取 0（断言不可证伪）；恢复后 sha256 不一致 → `R12_RESTORED` 取 0",
+      "negative_result": "negative did not occur (mutation red/green verified in this row output)",
+      "pass": true
+    }
+  ]
+}

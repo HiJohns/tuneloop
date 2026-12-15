@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3437,
+  "build": "1.0.cd78c005c6cf",
+  "commit": "cd78c005c6cffbadabe54a607ec337ee0a7adfb6",
+  "dirty": false,
+  "plan_sha256": "0a193be62d9e10df8e3ceaa6006861e583f7cc5441a2ea10c7a67f0982b242a9",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3437.sh r1 > docs/evidence/3437/R1-guard-scan.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R1-guard-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `ALLOWLISTED=193`、`ALLOWLIST_BASELINE=193`、`ALLOWLIST_REMOVED=15`、`SCOPE_PATHS_ALLOWLISTED=0`、`DERIVE_VIOLATIONS=0`、`ALLOWLIST_STALE=0`、`ALLOWLIST_GROWTH=0`",
+      "actual": "check-evidence-pins.sh 输出 PINNED=65 ALLOWLISTED=193 ALLOWLIST_BASELINE=193 DERIVE_VIOLATIONS=0 ALLOWLIST_STALE=0 ALLOWLIST_GROWTH=0 且含 RESULT: PASS；本批 scope 路径 allowlist 命中 0；ALLOWLIST_REMOVED=15（pre=208 -> cur=193）；BASELINE_PRE=208；末行 RESULT: PASS",
+      "expected": "7 个 token 全为期望值",
+      "negative": "任一 runner 恢复 `git log` 反推 → `DERIVE_VIOLATIONS` 大于 0；pin 后 allowlist 留 stale 条目 → `ALLOWLIST_STALE` 大于 0；往 allowlist 追加 → `ALLOWLIST_GROWTH` 大于 0；漏删本批路径 → `SCOPE_PATHS_ALLOWLISTED` 大于 0",
+      "negative_result": "负例由 r1 谓词覆盖：任一 runner 恢复 git log 反推→DERIVE_VIOLATIONS>0（实测 0 未触发）；pin 后 allowlist 留 stale 条目→ALLOWLIST_STALE>0（实测 0 未触发）；往 allowlist 追加→ALLOWLIST_GROWTH>0（实测 0 未触发）；漏删本批路径→SCOPE_PATHS_ALLOWLISTED>0（实测 0 未触发）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3437.sh r2 > docs/evidence/3437/R2-pin-baseline.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R2-pin-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PIN_TOTAL=16`、`BASELINE_MATCH=16`、`PIN_RESOLVABLE=16`、`PIN_ANCESTOR=16`、`PIN_SUBJECT_OWN_ISSUE=16`、`PIN_UNIQUE=16`",
+      "actual": "16 个 runner 的 pin 常量均等于各自证据基线（14 个 provenance 众数 + 2344 R5-hygiene 首行 commit + 2349 R3-hygiene BASE 行）；PIN_TOTAL=16 BASELINE_MATCH=16 PIN_RESOLVABLE=16 PIN_ANCESTOR=16 PIN_SUBJECT_OWN_ISSUE=16 PIN_UNIQUE=16；末行 RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "pin 与基线不符 → `BASELINE_MATCH` 小于 16；pin 不可解析 → `PIN_RESOLVABLE` 小于 16；pin 非 HEAD 祖先 → `PIN_ANCESTOR` 小于 16；pin subject 指向别的 issue → `PIN_SUBJECT_OWN_ISSUE` 小于 16；两个 runner 同 pin → `PIN_UNIQUE` 小于 16",
+      "negative_result": "负例由 r2 谓词覆盖：pin 与基线不符→BASELINE_MATCH<16；pin 不可解析/非 40-hex→PIN_RESOLVABLE<16；非 HEAD 祖先→PIN_ANCESTOR<16；subject 指向别 Issue→PIN_SUBJECT_OWN_ISSUE<16；两个 runner 同 pin→PIN_UNIQUE<16；本次均未触发（全 16）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3437.sh r3 > docs/evidence/3437/R3-pin-wiring.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R3-pin-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PIN_CONST_DEFINED=16`、`PIN_CONSUMED=16`、`VERIFY_SELF_CHECK=16`、`DERIVE_LINES_IN_SCOPE=0`",
+      "actual": "16 个 runner 均定义 FIX_COMMIT_PIN/FIX_FIRST_PIN、被 FIX_SHA/COMMIT/FIX_REF/BASE 消费并含 git rev-parse --verify 自检，残余反推行 0；PIN_CONST_DEFINED=16 PIN_CONSUMED=16 VERIFY_SELF_CHECK=16 DERIVE_LINES_IN_SCOPE=0；末行 RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "常量未消费 → `PIN_CONSUMED` 小于 16；反推未删净 → `DERIVE_LINES_IN_SCOPE` 大于 0；缺 `git rev-parse --verify` 自检 → `VERIFY_SELF_CHECK` 小于 16",
+      "negative_result": "负例由 r3 谓词覆盖：只加常量不消费→PIN_CONSUMED<16；漏删反推行→DERIVE_LINES_IN_SCOPE>0；漏写 rev-parse --verify 自检→VERIFY_SELF_CHECK<16；本次均未触发",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3437.sh r4 > docs/evidence/3437/R4-bash-n.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R4-bash-n.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `BASH_N_TOTAL=17`、`BASH_N_FAIL=0`",
+      "actual": "16 个 scope runner + scripts/verify-3437.sh 共 17 个脚本 bash -n 全部通过；BASH_N_TOTAL=17 BASH_N_FAIL=0；末行 RESULT: PASS",
+      "expected": "2 个 token 为期望值",
+      "negative": "任一脚本语法残缺 → `BASH_N_FAIL` 大于 0；漏跑改动文件 → `BASH_N_TOTAL` 小于 17",
+      "negative_result": "负例由 r4 谓词覆盖：任一脚本语法残缺→BASH_N_FAIL>0；漏跑改动文件→BASH_N_TOTAL<17；本次均未触发（0）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3437.sh r5 > docs/evidence/3437/R5-scope-diff.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R5-scope-diff.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `SCOPE_RUNNERS_CHANGED=16`、`OUT_OF_SCOPE_RUNNERS_CHANGED=0`、`ALLOWLIST_CHANGED=1`",
+      "actual": "git diff --name-only origin/develop -- 'scripts/verify-*.sh' 命中 17 个（16 scope + scripts/verify-3437.sh）；scope 命中 16、越界 0；allowlist 改动 1；SCOPE_RUNNERS_CHANGED=16 OUT_OF_SCOPE_RUNNERS_CHANGED=0 ALLOWLIST_CHANGED=1；末行 RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "改了清单外第 17 个 runner → `OUT_OF_SCOPE_RUNNERS_CHANGED` 大于 0；allowlist 未改 → `ALLOWLIST_CHANGED` 等于 0；少改本批某个 runner → `SCOPE_RUNNERS_CHANGED` 小于 16",
+      "negative_result": "负例由 r5 谓词覆盖：清单外第 17 个 runner 被改→OUT_OF_SCOPE_RUNNERS_CHANGED>0；未改 allowlist→ALLOWLIST_CHANGED=0；少改本批 runner→SCOPE_RUNNERS_CHANGED<16；本次均未触发",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3437.sh r6 > docs/evidence/3437/R6-no-product-diff.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3437/R6-no-product-diff.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PRODUCT_DIFF_FILES=0`",
+      "actual": "git diff --name-only origin/develop -- backend frontend-pc frontend-mobile docs/spec 为空；PRODUCT_DIFF_FILES=0；末行 RESULT: PASS",
+      "expected": "1 个 token 为期望值",
+      "negative": "本单夹带产品改动 → `PRODUCT_DIFF_FILES` 大于 0",
+      "negative_result": "负例由 r6 谓词覆盖：产品路径（backend/frontend-pc/frontend-mobile/docs/spec）有任何改动→PRODUCT_DIFF_FILES>0；本次未触发（0）",
+      "pass": true
+    }
+  ]
+}

@@ -179,7 +179,10 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 			continue
 		}
 		// #3428: 担保协议签署件（私有前缀）同样豁免目录扫描。
-		if strings.HasPrefix(f, AgreementSignedKeyPrefix) {
+		// #3427: 模板原件 / 订单实例 PDF 同样豁免。
+		if strings.HasPrefix(f, AgreementSignedKeyPrefix) ||
+			strings.HasPrefix(f, AgreementTemplateKeyPrefix) ||
+			strings.HasPrefix(f, AgreementInstanceKeyPrefix) {
 			continue
 		}
 		if registered[f] {

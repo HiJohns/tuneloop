@@ -1,2 +1,4 @@
 # 强制移动端源码 CSS 使用 LF，消除 autocrlf 造成的 CRLF 假 M 噪音
 frontend-mobile/src/*.css text eol=lf
+# #3427: 协议 PDF 内嵌字体为源资产（sha256 pin），禁止跨平台 EOL 转换破坏字节
+backend/assets/fonts/*.ttf binary

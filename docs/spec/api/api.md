@@ -4291,7 +4291,42 @@ POST /api/warehouse/orders/:id/assess-damage
 | `GET /api/agreements/pending-review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 本租户 `pending_review` 队列（分页 `page` / `page_size`）；字段含 `order_no`/`customer_name`/`instrument_sn`/`deposit_tier`/`upload_count`/`has_signed_file`；无 `tid` 403 |
 | `POST /api/orders/:id/agreement/review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 请求体 `{decision: approve\|reject, reason}`；驳回无原因 `40002`；跨租户 404；顾客 403 |
 
-> 后续单的端点在本节只登记路径、不登记 HTTP 方法（合入后由对应单补齐）：模板管理与订单实例 `/api/admin/agreement-templates`、`/api/admin/agreement-templates/:id/enable`、`/api/admin/agreement-templates/:id/disable`、`/api/admin/agreement-templates/:id/file`、`/api/orders/:id/agreement/instance` 属 #3427。
+> 模板管理与订单实例（#3427）的完整端点见 §6.19。
+
+### 6.19 担保协议模板与订单实例（#3427）
+
+> 范围：平台级协议模板管理 + 订单侧服务端生成实例 PDF + 鉴权下载（本单 #3427）。
+> 签署件上传/审核属 #3428；未签门禁属 #3429。
+
+#### 端点
+
+| 方法 + 路径 | 权限 / 组 | 说明 |
+|-------------|-----------|------|
+| `GET /api/admin/agreement-templates` | `authRequired` + `banner:manage` | 模板列表（含历史版本、`is_enabled`/`enabled_at`/`disabled_at`/`file_sha256`/`token_set`），分页 `page` / `page_size`；载荷不含任何存储路径 |
+| `POST /api/admin/agreement-templates` | `authRequired` + `banner:manage` | multipart：`file`（`.doc/.docx/.pdf`）+ `scope_value`（`full|reduced|zero|all`，缺省 `all`）+ `title`；落未启用草稿，同 scope 版本自增 |
+| `POST /api/admin/agreement-templates/:id/enable` | `authRequired` + `banner:manage` | `replace=0`（默认）冲突 `409 / 40900`；`replace=1` 同事务先停旧再启用新 |
+| `POST /api/admin/agreement-templates/:id/disable` | `authRequired` + `banner:manage` | 停用（`is_enabled=false`，`enabled_at` 保留，历史只读） |
+| `GET /api/admin/agreement-templates/:id/file` | `authRequired` + `banner:manage` | 鉴权回模板原件字节（`Content-Disposition` 原名） |
+| `GET /api/orders/:id/agreement/instance` | `userOptionalAuth`（承租人 / 本租户员工） | 服务端生成/取回订单实例 PDF（首次冻结、后续同字节）；无启用模板 `404 / 40400` |
+
+#### 模板校验与启用
+
+- 上传校验：扩展名限 `.doc` / `.docx` / `.pdf`；按 **magic-byte** 判定内容（PDF `%PDF-`、`.doc` OLE2、`.docx` zip 且含 `word/document.xml`），内容与扩展名不符 → `400 / 40003`；单文件 ≤ **20MiB**，超限 → `400 / 40003`；`scope_value` 非法 → `400 / 40002`。
+- **仅 docx 可启用**（仅 `.docx` 可启用）：`.doc`/`.pdf` 可上传、可列表、可鉴权下载（归档/参考），启用返回 `400 / 40003`「该格式不支持实例生成」。
+- `.docx` 必须包含必需占位符 `{{order_no}}`、`{{customer_name}}`（缺失 → `400 / 40003` + `data.missing_tokens`）。
+- 启用唯一性：同一 `scope_type`（`deposit_tier`）下同一 `scope_value` 同时只允许一个启用版本；`replace=0` 冲突返回 `409 / 40900`（复用既有冲突码族，不新占码位），`replace=1` 原子替换；事务内 advisory lock 串行 + DB 部分唯一索引兜底；并发启用同范围 N 个草稿恰 1 个成功，其余 `409`。
+
+#### 私有存储与鉴权口径
+
+- 模板原件与订单实例 PDF 存放于私有存储（key 前缀 `agreements_template/`、`agreements_instance/`），**不得**落入 `/uploads` 公开静态路径；读取只经鉴权端点回字节，列表/状态载荷不含 `storage_key` 等存储路径；公开 `/uploads/<key>` 直取必须 `404`。
+- 拒绝口径：未携带 token（匿名）`401 / 40100`；他人顾客 / 跨租户员工 / 无本地用户顾客 `404 / 40400`（防枚举，不暴露订单存在性）；已认证但缺 `banner:manage` 访问模板端点 `403 / 40300`。
+
+#### 订单实例生成
+
+- 模板选择口径：唯一来源为 #3428 `AgreementRequirementFor`；`selectAgreementTemplate` 先剔除存量豁免不适用候选（`agreementAppliesToOrder` false），再按档位优先（`scope_value = order.deposit_tier` 优先于 `all`）→ `enabled_at DESC`（nil 最后）→ `version DESC` → `id ASC` 选取；#3481 已合入（`af39ca57c`）。
+- 实例要素清单：订单号、乐器 SN、租期、月租+押金金额、承租人姓名、担保人（`reduced` 档要求 ≥2 位担保人）。要素缺失或 DB 读取失败 → `500 / 50000`，禁止静默产出空字段文书，也不落盘。
+- 首次生成即写入私有存储并记录 `instance_sha256` / `instance_generated_at`；后续下载返回原字节（模板停用/换版不影响已冻结实例）。
+- 业务码：`40002` 参数/格式非法、`40003` 文件类型/大小/占位符/非 docx 启用、`40100` 未认证、`40300` 缺权限、`40400` 无启用模板/订单不存在、`40900` 启用冲突、`50000` 渲染/存储/要素缺失失败。
 
 ## 七、维保服务模块
 
@@ -5496,6 +5531,13 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 > **#1758 单位契约**：请求 `amount` / `gift_used` 为**元**（decimal，服务端 `FromYuan` 转分——前端把 calculate 响应的分值 /100 后提交）；响应为**分**契约（#1728 P3，前端 /100 显示）。**禁止分当元提交**（曾致 7d5cadd7 多扣 100 倍）。
 
+> **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
+
+> **#3400 `membership` 支付形态（provider 判定 `payProviderFor`）**：
+> - 有 `open_id`（含 session 内已解析的微信身份）→ **JSAPI**，响应 `prepay_id`；
+> - 无 `open_id` + 浏览器/H5/PC（无 `X-Client-Platform: weapp`）→ **Native 扫码**，响应 `code_url`（H5 支付页据此渲染二维码并轮询 `POST /api/pay/query`）；
+> - 无 `open_id` + 小程序 → `40002 membership payment requires open_id`（小程序无二维码可扫，禁止静默降级）；拒绝时不落支付记录。
+
 **请求 Body**:
 | 字段 | 类型 | 说明 |
 |------|------|------|
@@ -5531,6 +5573,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
   "data": {
     "success": true,
     "data": { "out_trade_no": "rent65d2a8fb1785442641", "prepay_id": "wx..." }
+  }
+}
+```
+
+**响应（Native 扫码形态，#2185/#3400）**: 浏览器/H5/PC 无 `open_id` 时无 `prepay_id`，返回 `code_url`（前端据此渲染二维码并轮询 `POST /api/pay/query`）：
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "success": true,
+    "data": { "out_trade_no": "membership65d2a8fb1785442641", "code_url": "weixin://wxpay/bizpayurl?pr=..." }
   }
 }
 ```

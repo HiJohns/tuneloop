@@ -118,6 +118,33 @@ export const uploadFile = (url, filePath, options = {}) => {
   }))
 }
 
+// #3427: 鉴权文件下载（weapp：Taro.downloadFile 带 Authorization header → openDocument）。
+// 调用方（services/api）注入 token；失败必须抛错携带后端 message，禁止静默吞掉。
+export const downloadFile = async ({ url, headers = {}, fileName = 'agreement.pdf' } = {}) => {
+  let res
+  try {
+    res = await Taro.downloadFile({ url, header: headers })
+  } catch (err) {
+    // #3427：保留平台可诊断信息（如 downloadFile:fail url not in domain list），
+    // 禁止固定文案吞掉 errMsg；无诊断信息时回落中文提示。
+    const detail = err?.errMsg || err?.message
+    throw new Error(detail ? `下载失败：${detail}` : '下载失败，请重试')
+  }
+  const status = res?.statusCode
+  if (typeof status === 'number' && (status < 200 || status >= 300)) {
+    let backendMessage = ''
+    try {
+      const raw = Taro.getFileSystemManager?.()?.readFileSync?.(res.tempFilePath, 'utf8')
+      if (raw) backendMessage = JSON.parse(raw)?.message || ''
+    } catch { /* response body is not JSON */ }
+    throw new Error(backendMessage || '下载失败，请重试')
+  }
+  const filePath = res?.tempFilePath || res?.filePath
+  if (!filePath) throw new Error('下载失败，请重试')
+  await Taro.openDocument({ filePath, fileType: 'pdf' })
+  return { ok: true, filePath, fileName }
+}
+
 export const previewImage = (args) => Taro.previewImage(args)
 
 // 未挂载时的唯一原生回退入口（#2415 D2：全仓仅此 1 处 showModal）。
