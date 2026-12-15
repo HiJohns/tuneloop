@@ -9,6 +9,7 @@ import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/a
 import { dialog, env, uploadFile, getInputValue } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
+import TerminalState from '../components/TerminalState'
 import { t } from '../i18n'
 
 export default function StaffReceiveConfirm() {
@@ -129,9 +130,7 @@ export default function StaffReceiveConfirm() {
 
   // #3392：缺参直达不渲染可交互但无上下文的接收面板（订单 / 乐器均未知）。
   if (!orderId) {
-    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
-      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
-    </View>
+    return <TerminalState message={t("订单不存在")} />
   }
 
   if (loading) {
@@ -142,9 +141,7 @@ export default function StaffReceiveConfirm() {
 
   // #3414：订单取数失败时不放行接收面板（拍照/定损/确认接收都依赖订单上下文）。
   if (!order) {
-    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
-      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
-    </View>
+    return <TerminalState message={t("订单不存在")} />
   }
 
   return (

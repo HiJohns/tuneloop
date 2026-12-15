@@ -6,6 +6,7 @@ import { apiFetch } from '../services/api'
 import { env, eventBus, storage } from '../platform'
 import { AGREEMENT_CONSENT_EVENT, AGREEMENT_CONSENT_RESULT_KEY } from '../components/AgreementCheckbox'
 import RichContent from '../components/RichContent'
+import TerminalState from '../components/TerminalState'
 
 export default function ContentPage() {
   const [searchParams] = useSearchParams()
@@ -117,20 +118,24 @@ export default function ContentPage() {
     if (key) fetchContent()
   }, [key])
 
+  const h5Header = !env.isMiniProgram ? (
+    // Navigation bar — H5 only, weapp uses native nav (#1511)
+    <View style={{ backgroundColor: "#FDF4E7" }} className="flex items-center px-4 pt-3 pb-2">
+      <Text className="text-xl font-bold text-black mr-4" onClick={goBack}>❮</Text>
+      <Text className="text-lg font-black text-black">{titles[key] || '内容'}</Text>
+    </View>
+  ) : null
+
+  // #3514: 缺参直达渲染统一终止态（全屏居中），H5 保留返回 header。
+  if (!key) {
+    return <TerminalState message="暂无内容" header={h5Header} />
+  }
+
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen">
-      {/* Navigation bar — H5 only, weapp uses native nav (#1511) */}
-      {!env.isMiniProgram && (
-        <View style={{ backgroundColor: "#FDF4E7" }} className="flex items-center px-4 pt-3 pb-2">
-          <Text className="text-xl font-bold text-black mr-4" onClick={goBack}>❮</Text>
-          <Text className="text-lg font-black text-black">{titles[key] || '内容'}</Text>
-        </View>
-      )}
+      {h5Header}
       <View className="px-4 py-4" style={consentMode ? { paddingBottom: 96 } : undefined}>
-        {!key ? (
-          // #3391: 缺参直达不得永久停留在「加载中...」；复用本页既有「暂无内容」口径。
-          <Text className="text-zinc-400">暂无内容</Text>
-        ) : loading ? (
+        {loading ? (
           <Text className="text-zinc-400">加载中...</Text>
         ) : key === 'related_agreements' ? (
           sections.map((seg, i) => (
