@@ -4242,19 +4242,17 @@ components/
 > 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
-- 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
-  - **邀请管理**：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
+- 卡片右上新增两个入口（由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 门控：`merchant_admin` / `system_admin` 显示）：
+  - **申请/邀请管理**（文案唯一源 `INVITE_MANAGE_LABEL`）：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
   - **直属成员管理**：点击进入 `/staff/direct`
-- 入口的显示判断：`isMerchantAdmin = (user_business_role === 'merchant_admin')`。其值来自
-  `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定，PC 端登录/刷新后写入
-  `localStorage.user_business_role`）；前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色（#2686）。
+- 入口的显示判断以 `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定）为权威来源：页面 `effectiveBusinessRole = meContext.businessRole || readCachedBusinessRole()`，`localStorage.user_business_role` 仅作请求返回前的兜底，不得只靠缓存 state 决定审批入口（#2686 / #3492）。前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色。
 
-#### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
+#### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **列表列**：提交网点（`site_name`，商户级显示「商户直属」，平台级显示「平台」）/ 对象（姓名 + 手机/邮箱；create 申请必须显示申请时填写的姓名，不得因 `invitee_name` 丢失显示 `-`）/ 类型·职位 / 时间 / 状态 / 操作
 - **状态**：`pending_approval` 待审批（橙）/ `pending_activation` 待激活（新建模式：已创建、已批准但尚未登录；子态：**邀请邮件已发** / **待扫码绑定**）/ `pending` 待接受（邀请模式，蓝）/ `accepted` 已完成（绿）/ `abandoned` 已放弃（商户拒绝）/ `rejected` 已拒绝（用户拒绝，红）/ `expired` 已过期 / `cancelled` 已取消
 - **操作**：`pending_approval` → 「同意 / 拒绝」；`pending_activation`：有邮箱子态 → 「重发邀请邮件 / 查看激活状态」；无邮箱子态 → 「生成绑定二维码」（展示小程序码 + 有效期 + 刷新，可重新生成；提示用户用已有个人账户微信扫码合并；不得显示绑定/激活成功，直到合并确认完成）；`pending` 等待对方接受。同意 → `POST /api/admin/invites/:id/approve`：create 模式按 `password_mode`/邮箱分支建号（见 §3.28.4），invite 模式转 `pending`；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
-- 顶部按状态筛选 + 刷新。
+- 顶部按状态筛选 + 刷新；卡片标题「申请/邀请管理」（`INVITE_MANAGE_LABEL`），默认筛选 `pending_approval`（待审批，进入即待审批列表），清空筛选可看全部状态（#3492）。
 - **网点管理员可见的申请记录**：提交申请的 `site_admin` 在人员管理/添加成员入口可查看本网点/本人提交的申请状态（含 `pending_approval`、`pending_activation` 两子态、`accepted`/`rejected`/`expired`）；对 `pending_activation` 无邮箱（待扫码绑定）的行提供「生成绑定二维码」（与商户管理员共用端点，限本网点范围），解决「申请创建后不知道审批去向/状态」问题（另见 #3492）。
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
@@ -4273,18 +4271,13 @@ components/
   - **三处邀请发送点都必须选身份**（同一 util + 同一控件）：① 本页「邀请直属成员」弹窗；② 人员管理「创建员工」撞库确认框（`StaffManagement.jsx`，`#2402` 死路径的收敛点）；③ 商户详情「添加管理员」跨租户分支（`MerchantMemberManagement.jsx`）。
   - **网点角色边界（`#3276` D2，非静默丢弃）**：商户级邀请端点固定 `SiteID: nil`，**无法**承载网点管理员/网点员工；网点角色走「网点成员管理」（`SiteMemberManagement.jsx`，`site_admin`/`site_member` + 网点上下文）与 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流。因此三处商户邀请弹窗的身份下拉**只出现商户级两类**，不得出现「选择后发不出去」的网点选项；人员管理 IA 统一（含网点选择）见 `#2384`/`#2391`。
 
-#### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，v2）
-- 入口/标题为「**添加成员**」（不再叫「申请加入」）；顶部提示「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」（有 `member:add` 时提示免审批）。
-- 先按手机号/邮箱 lookup：
-  - 未注册 → **create** 表单：姓名/登录名/**邮箱（选填）**/手机号/职位/简介/角色/备注 + 密码模式（`none` 完全不生成/不设置密码（默认）/ `auto` 自动生成 / `manual` 手动填写）；**不含照片**；
-    - 填写邮箱 + `none` → 提示「审批通过后发送邀请邮件，用户点链接设置密码」；
-    - 未填邮箱 + `none` → 提示「未填写邮箱：审批通过后将生成绑定二维码，用户扫码后（无账户时先简化注册）合并到本人账户，姓名保留为组织内昵称」；不得再出现「无邮箱无法发送邀请邮件」或强制改用 auto/manual；
-    - 姓名必填且提交后持久化（列表「对象」列显示），不得丢弃；
-  - 已注册非本商户 → **invite**（默认需审批，`member:add` 可免审批）；
-  - 已注册同商户 → **invite**（免审批）。
-- 提交 → `POST /api/sites/:id/members/apply`（create 带完整字段/`password_mode=none|auto|manual`，invite 只带 identifier/role/note）；状态见 §3.28.2。
-- 不再使用旧 `40311 need_apply` 二次确认文案；直接由 lookup 结果驱动表单。
-> **历史口径（#2939）**：v2 之前由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；v2 起改由 `members/lookup` 结果驱动 create/invite 表单，该二次确认路径删除（错误文案/透出规则仍适用）。
+#### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，#3492 统一）
+- 唯一「添加成员」弹窗（标题 `ADD_MEMBER_LABEL` =「添加成员」，不再叫「申请加入」）；顶部固定 Alert 使用唯一文案源 `APPROVAL_GUIDE`（`utils/siteMemberEntry.js`）同处说明两条路径语义：本商户成员直接添加立即生效、无需审批；新用户或非本商户成员提交申请由本商户的**商户管理员**（`merchant_admin`）审批，审批入口「人员管理 → 申请/邀请管理」。
+- 直接添加（同商户成员 / 新建用户）：`POST /api/sites/:id/members`，成功显示「成员已添加，立即生效」（无需审批，成员已绑定到本网点；有初始密码继续弹一次性密码 Modal）。
+- 申请：`40311`（HTTP 403 异常形态，catch 侧 `isNeedApplyError` 判定）/ `40911`（HTTP 409 result 分支）→ 确认框「需要商户管理员同意」（明确审批角色与入口）→ `POST /api/sites/:id/members/apply`；提交成功（`20100`）后 `Modal.success` 显示审批角色「商户管理员」与审批入口「人员管理 → 申请/邀请管理（待审批列表）」；`40900` 等冲突保持表单内持久提示。
+- `SiteMemberManagement.jsx` 不再内联添加表单/按钮；`/staff` 内嵌时传 `showAddButton={false}`（仅管理现有成员列表/角色/移除：`PUT /api/sites/:id/members/:id`、`DELETE /api/sites/:id/members/:id`）；独立调用方（如 `/organization/sites`）保持 `showAddButton` 默认 `true` 复用同一弹窗。
+- **v2 目标口径（#3122 / #3493，尚未合并实现）**：后续由 `members/lookup` 结果驱动 create/invite 表单（create：姓名/登录名/邮箱选填/手机号/职位/简介/角色/备注 + `password_mode=none|auto|manual`，不含照片；invite：identifier/role/note）；`pending_activation` 无邮箱行生成绑定二维码（用户扫码无账户时先进入 §2.6.1a 邀请专用简化注册页，免会员费/无证件实名）。在 #3122 实现合并前，本弹窗仍保留 #2939 的 `40311/40911 need_apply` 二次确认与直接添加路径（#3492 Out of Scope 明确不实现 v2 lookup 表单）。
+> **历史口径（#2939）**：由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；错误文案/透出规则保持。v2 起改由 lookup 结果驱动表单为后续收敛方向。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4322,17 +4315,18 @@ components/
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
-| 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示创建/批量导入/邀请/直属 |
+| 商户管理员 / 系统管理员 | 创建员工、批量导入、**申请/邀请管理**、直属成员管理 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」（唯一添加入口；无旧「申请加入」）；不显示创建/批量导入/申请邀请管理/直属 |
 | 网点成员 | 无管理入口 |
 
-**入口落地（#2934，唯一实现）**
+**入口落地（#2934，#3492 收口，唯一实现）**
 
-- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
-- 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
-- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
-- 「添加成员」= `components/SiteMemberApplyModal.jsx`（v2）：先 `members/lookup`，再按 create/invite 展示字段。create 字段：姓名/登录名/**邮箱（选填）**/手机号/职位/简介/角色/备注 + 密码模式（`none` 全不生成/不设置（默认）/ `auto` / `manual`）；**不含照片**。invite 仅 identifier/role/note。提交成功提示「已提交，等待商户管理员审批」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」；其它失败原样透出后端中文 `message`。
-- 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批。状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。
+- 网点管理员入口「网点成员管理」「添加成员」位于 **`/staff` 卡片操作区右上**（与商户「申请/邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。页面上不再渲染外层「申请加入」入口。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）；**内嵌时传 `showAddButton={false}`**，不渲染内层「添加成员」按钮/弹窗（成员列表、角色更新、移除保留）。
+- 「添加成员」= `components/SiteMemberApplyModal.jsx`（唯一弹窗，#3492）：直接添加本商户成员/新用户走 `POST /api/sites/:id/members`，成功提示「成员已添加，立即生效」；未注册/非本商户成员返回 `40311`（`need_apply`，HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定）或 `40911`（HTTP 409 结果对象响应分支）→ 确认框「需要商户管理员同意」→ `POST /api/sites/:id/members/apply`；提交成功显示审批角色「商户管理员」与审批入口「人员管理 → 申请/邀请管理（待审批列表）」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」。详见 §3.28.4。
+- 商户管理员「申请/邀请管理」入口文案为 `INVITE_MANAGE_LABEL`，带待审批徽标，落页 `/staff/invites` 默认筛选 `pending_approval`（待审批），可清空看全部；状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
+- 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批（v2 目标口径，见 §3.28.4）。
 - 新建模式审批通过后由 tuneloop 调 IAM 建号：`password_mode=none` + 有邮箱 → 邀请邮件设密码（tuneloop 不保存密码）；`none` + 无邮箱 → 不发送邮件、`pending_activation`（待扫码绑定），管理端生成绑定二维码，用户用已有个人账户微信扫码走既有合并流程；若扫码微信无任何绑定账户 → 先进入 §2.6.1a 邀请专用简化注册页（免会员费、无证件/实名）创建基础顾客 Y 并绑定 openid，再回 Bind 页确认合并（展示「邀请加入 XX（商户名）· YY（网点名）」）；X 废止、Y 保留并承接组织关系、X 姓名保留为组织昵称；不给 X 设密码，Y 无凭据走 #2446 设置登录账号；`auto`/`manual` → 初始密码直接激活并加密暂存。邀请模式审批通过后 `pending`，用户接受后绑定网点 + 分配角色。
 - 网点管理员提交的申请可在人员管理/添加成员入口查看状态；`pending_activation` 无邮箱行可生成绑定二维码（限本网点权限）；扫码合并完成后人员管理按 #3299 组织昵称展示管理员指定姓名（不显示为顾客个人昵称）。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
