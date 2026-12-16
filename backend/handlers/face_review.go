@@ -302,14 +302,15 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	// #3298 校验顺序锁定：reason → reject_code → batch(404) → second_doc → 5 项实名 → 姓名确认。
-	// 前两条与既有测试文案绑定（bind_migration_2880_test.go:312 依赖 reason 文案）。
-	if req.Action == "reject" && req.Reason == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
-		return
-	}
+	// #3298/#3547 校验顺序锁定：reject_code → other 的 reason → batch(404) → second_doc → 5 项实名 → 姓名确认。
+	// 标准 4 类（name_mismatch/id_photo_unclear/selfie_mismatch/id_expired）reason 选填（空串/空白接受）；
+	// 仅 reject_code=other 时 reason 必填（保持既有文案，bind_migration_2880_test.go 依赖该文案）。
 	if req.Action == "reject" && !validRejectCode(req.RejectCode) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+		return
+	}
+	if req.Action == "reject" && req.RejectCode == "other" && strings.TrimSpace(req.Reason) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
 		return
 	}
 
@@ -357,7 +358,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 
 	// #3162: 介绍信门禁（40912）随类型退役一并删除。
 
-	// #3298: 结构化驳回 → 顾客可见文案（标签 + 指引 + 可选备注），落库/通知/快照同源。
+	// #3298/#3547: 结构化驳回 → 顾客可见文案（标准 4 类 = 标签 + 指引；仅 other 追加审核备注），落库/通知/快照同源。
 	rejectText := ""
 	if req.Action == "reject" {
 		rejectText = rejectReasonText(req.RejectCode, req.Reason)
@@ -490,6 +491,10 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		snapshot["result"] = "rejected"
 		snapshot["reject_reason"] = rejectText
 		snapshot["reject_code"] = req.RejectCode
+		// #3547: 标准 4 类可选备注不展示给顾客，但仍写入审计快照便于追溯（trimmed，空则省略该键）。
+		if note := strings.TrimSpace(req.Reason); note != "" {
+			snapshot["reject_note"] = note
+		}
 	}
 	action := "face_review_approve"
 	if req.Action == "reject" {
@@ -577,12 +582,12 @@ func rejectCodeText(code string) (string, string) {
 	}
 }
 
-// #3298: rejectReasonText 拼装写入 face_capture_batches.reject_reason 的顾客可见文案：
-// "<标签>：<指引>"，审核备注非空时追加 "（审核备注：<reason>）"。
+// #3298/#3547: rejectReasonText 拼装写入 face_capture_batches.reject_reason 的顾客可见文案：
+// 标准 4 类恒为 "<标签>：<指引>"（不追加审核备注）；仅 other 追加 "（审核备注：<reason>）"。
 func rejectReasonText(code, note string) string {
 	label, guidance := rejectCodeText(code)
 	text := label + "：" + guidance
-	if strings.TrimSpace(note) != "" {
+	if code == "other" && strings.TrimSpace(note) != "" {
 		text += "（审核备注：" + strings.TrimSpace(note) + "）"
 	}
 	return text

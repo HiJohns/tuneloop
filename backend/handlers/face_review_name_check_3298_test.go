@@ -169,10 +169,10 @@ func TestFaceReviewNameCheck_RejectCodeRequired_3298(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", batchID).First(&batch).Error)
 	assert.Equal(t, "pending", batch.Status, "被拒的请求不得改变批次状态")
 
-	// 顺序锁定：缺 reason 仍报 reason（既有文案，bind_migration_2880_test.go 依赖）。
+	// #3547 顺序翻转：缺 reject_code（无论有无 reason）先报 code 缺失；other 缺 reason 由 3547 测试覆盖。
 	w = postReview(t, router, batchID, map[string]interface{}{"action": "reject"})
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "reason is required for reject")
+	assert.Contains(t, w.Body.String(), "reject_code is required for reject")
 }
 
 // TestFaceReviewNameCheck_RejectStructuredReason_3298: 结构化驳回 → 标签+指引文案落
