@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3436,
-  "build": "1.0.9af745bbf807",
-  "commit": "9af745bbf80722953d0bc5eef075dbe51ccd14be",
+  "build": "1.0.79e834afdb74",
+  "commit": "79e834afdb746de969b5663874b6b6786ecaa569",
   "dirty": false,
-  "plan_sha256": "117a04dab327e34a7651c44338af932eadf3367ceb9b9790b9b14b7420ec8c36",
+  "plan_sha256": "aa6e20071f1d5bd3bfee10e7eb665ea67b22f8cc8853b9fc1802fb973afcfef4",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
