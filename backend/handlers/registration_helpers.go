@@ -170,15 +170,8 @@ func grantRegistrationRewards(db *gorm.DB, user *models.User, form *registerForm
 	refCode := user.ID[:8]
 	db.Model(user).Update("ref_code", refCode)
 
-	// Membership registration gift points (#1533): default 99, configurable
-	// via system_settings membership_gift_points.
-	giftPoints := 99.0
-	var giftSetting models.SystemSetting
-	if err := db.Where("setting_key = ?", "membership_gift_points").First(&giftSetting).Error; err == nil {
-		if v, perr := strconv.ParseFloat(giftSetting.SettingValue, 64); perr == nil {
-			giftPoints = v
-		}
-	}
+	// Membership registration gift points (#1533/#3402): single source helper.
+	giftPoints := getMembershipGiftPoints(db)
 	if giftPoints > 0 {
 		giftPointsCents := models.FromYuan(giftPoints) // cents (1 点 = 1 分)
 		// #1947 Sub-D / #1983: 建乐币批次（批次 SUM 为余额唯一真源）
@@ -385,6 +378,20 @@ func persistRegistrationAddressBestEffort(tx *gorm.DB, user *models.User, form *
 	log.Printf("[register] address persist failed user=%s: %v", user.ID, err)
 	writeAuditLog(tx, user.TenantID, user.ID, registrationAddressAuditAction, "user", user.ID,
 		map[string]interface{}{"error": err.Error(), "source": "registration_session"})
+}
+
+// getMembershipGiftPoints returns the membership registration gift points from
+// system_settings.membership_gift_points (default 99). Single source for both
+// registration crediting and GET /api/user/points/balance (#3402).
+func getMembershipGiftPoints(db *gorm.DB) float64 {
+	points := 99.0
+	var giftSetting models.SystemSetting
+	if err := db.Where("setting_key = ?", "membership_gift_points").First(&giftSetting).Error; err == nil {
+		if v, perr := strconv.ParseFloat(giftSetting.SettingValue, 64); perr == nil {
+			points = v
+		}
+	}
+	return points
 }
 
 // getMembershipFee returns the membership registration fee from

@@ -5460,14 +5460,20 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **接口**: `GET /api/user/points/balance`
 
-**说明**: 查询当前用户点数余额（分）
+**说明**: 查询当前用户点数余额（分），并下发会员费权益卡所需的配置数值（#3402）。
+
+- `max_pay_ratio`（0~1）：当前会员等级的乐币抵扣比例，来自 `gift_policies.pay_ratio`（无等级策略时回落 level 0，默认 `0.3`）。
+- `membership_gift_points`（数值，单位同乐币元）：会员注册赠点数，来自 `system_settings.membership_gift_points`（默认 `99`，解析失败回落默认值）。
+- 前端会员费权益卡以这两个字段为**唯一数值源**，字段缺失/请求失败时不显示对应数值行（不得硬编码默认值）。
 
 **响应**:
 ```json
 {
   "code": 20000,
   "data": {
-    "promo_points": 9900
+    "promo_points": 9900,
+    "max_pay_ratio": 0.3,
+    "membership_gift_points": 99
   }
 }
 ```
