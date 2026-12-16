@@ -34,13 +34,9 @@ export default function ProfileComplete() {
   // Two-phase registration (#1663): resume an existing pending session.
   const [resumeSid, setResumeSid] = useState('')
   const [sessionAmount, setSessionAmount] = useState(0)
-  // #1807: 第三证件类型（学生证/教师证/工作证/其他）
   // #1845: resume 会话时回填服务端已上传的证件侧（defer 本地无预览，
   // 以 id_photos map 键为凭）→ 满足身份证必填校验。
   const [uploadedSides, setUploadedSides] = useState({})
-  // #1845: 其他证件（学生证）槽本轮是否已选图（onSelect 回调，供豁免判定与标签）。
-  const [otherPicked, setOtherPicked] = useState(false)
-  const ID_TYPE_OPTIONS = ['学生证', '教职工证', '教师证', '工作证', '其他']
   const idBaseReady = !!(uploadedSides.front && uploadedSides.back)
 
   const provinceNames = regions.map(r => r.name)
@@ -151,8 +147,7 @@ export default function ProfileComplete() {
     if (!name.trim()) { dialog.toast(t("请输入姓名")); return }
     if (!phone.trim()) { dialog.toast(t("请输入手机号")); return }
     if (!agreed) { dialog.toast(t("请阅读并同意《相关协议》")); return }
-    // #1924: 身份证正反面必填（取消学生证豁免）；第二证件可选，类型由平台
-    // 审核时指定（顾客提交时保持「未定」）。
+    // #1924/#3162: 身份证正反面必填；第二证件可选，只需上传证件照，无类型/介绍信。
     const frontReady = uploadedSides.front || !!idPhotoFrontRef.current?.hasFile()
     const backReady = uploadedSides.back || !!idPhotoBackRef.current?.hasFile()
     if (!frontReady || !backReady) {
@@ -348,7 +343,7 @@ export default function ProfileComplete() {
           style={{ flex: 1, fontSize: 14, height: '20px', padding: 0 }} />
       </View>
 
-      {/* #1845: 默认身份证必填；选择「学生证」类型并已传学生证后提示可豁免 */}
+      {/* #1924/#3162: 身份证正反面必填；第二证件照（可选） */}
       <Text style={{ fontSize: 16, fontWeight: '700', color: '#000', width: '100%', marginBottom: 12 }}>
         {t("身份证照片")}<Text style={{ color: '#ef4444' }}>{t("（必填）")}</Text>
       </Text>
@@ -370,8 +365,7 @@ export default function ProfileComplete() {
 
       <View style={{ display: 'flex', width: '100%', marginBottom: 24 }}>
         {idBaseReady ? (
-          <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer sessionUpload={{ sessionId: resumeSid || undefined }} leftAligned
-            onSelect={() => setOtherPicked(true)} onClear={() => setOtherPicked(false)} />
+          <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer sessionUpload={{ sessionId: resumeSid || undefined }} leftAligned />
         ) : (
           <Text style={{ fontSize: 12, color: '#a1a1aa' }}>{t("请先上传身份证正反面，再上传第二证件")}</Text>
         )}

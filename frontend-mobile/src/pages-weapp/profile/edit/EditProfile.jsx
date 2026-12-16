@@ -13,8 +13,6 @@ import { t } from '../../../i18n'
 
 
 
-const ID_TYPE_OPTIONS = ['学生证', '教职工证', '教师证', '工作证', '其他']
-
 // #3007: 证件照槽位中文名（保存门禁提示用）。
 const PHOTO_SIDE_LABELS = { front: '身份证正面', back: '身份证反面', other: '第二证件' }
 
