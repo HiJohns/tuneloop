@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3551,
+  "build": "1.0.3938f340aa8f",
+  "commit": "3938f340aa8fbb6a7b343bcd96fa3a7acdd9c3db",
+  "dirty": false,
+  "plan_sha256": "0c1c17307ff442c997325975ab27b21cf1f061d976bb285b79f5596fbb63aa74",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3551.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R1-shortfall-no-refund.txt"
+      ],
+      "assert": "`SHORTFALL_REFUND_RECORDS=0` `SHORTFALL_REFUND_CALLS=0` `SETTLEMENT_REFUND_STATUS_COMPLETED=1` `ORDER_STATUS_COMPLETED=1` `CASH_REFUNDABLE_CENTS=0` `PENDING_SHORTFALL_LEFT=0` `INSTRUMENT_AVAILABLE=1`",
+      "actual": "go test ./handlers -run '^TestShortfallSettlement3551_Flow$' -count=1 -v 通过（order_shipping 与 additional_shipping 两子用例）：补缴 20 分到账后订单 completed、cash_paid=120、settlement refund_status=completed、cash_refundable=0、补缴超收退款记录=0、微信退款调用=0、pending 补缴=0、乐器 available；产物 token 取上述 7 值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`SHORTFALL_REFUND_RECORDS>0` 或 `SHORTFALL_REFUND_CALLS>0` 或 `PENDING_SHORTFALL_LEFT>0` 或任一完成态 token 为 0 即 FAIL",
+      "negative_result": "红样本已实证：修复前旧 due 公式（rent 100c + shipping 10c 或 0c，未计定损/追加物流）跑同一两子用例得到 SHORTFALL_REFUND_RECORDS=2、SHORTFALL_REFUND_CALLS=2、SETTLEMENT_REFUND_STATUS_COMPLETED=0、CASH_REFUNDABLE_CENTS=30，测试断言失败；修复后产物 7 个 token 均取期望值，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3551.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R2-due-resolver.txt"
+      ],
+      "assert": "`DUE_ISSUE_CENTS=120` `EXCESS_ISSUE_CENTS=0` `DUE_ADDITIONAL_SHIPPING_CENTS=120` `DUE_DISCOUNTED_CENTS=100` `DUE_LEGACY_FALLBACK_CENTS=300000` `EXCESS_TRUE_OVERPAY_CENTS=70000` `TRUE_OVERPAY_REFUND_CALLS=1` `TRUE_OVERPAY_REFUND_RECORDS=1`",
+      "actual": "go test ./handlers -run '^TestShortfallSettlement3551_Due$' -count=1 -v 通过：纯函数短表 snapshot (cash_paid=100, net_cash=-20→due=120, excess=0)、legacy 追加物流+定损(due=120)、legacy 折后租金(due=100)、空 Breakdown 列回退(due=300000)；真超收回归 cash_paid 370000/due 300000→excess=70000，退款 stub 调用 1 次且仅 1 条补缴超收退款记录；产物 token 取上述 8 值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`DUE_ISSUE_CENTS` 不等 120 或 `EXCESS_ISSUE_CENTS` 不为 0 或 `DUE_LEGACY_FALLBACK_CENTS` 不等 300000 或 `TRUE_OVERPAY_REFUND_CALLS` 不为 1 即 FAIL",
+      "negative_result": "负例判据已锁定在纯函数 table 与真超收回归断言中：snapshot due≠120 或 excess≠0、legacy 追加物流/折后值漂移、空 Breakdown 列回退≠300000、或真实多收退款调用/记录≠1 均使测试断言失败；本次产物全部 token 取期望值，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3551.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R3-build-regression.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `EXISTING_SHORTFALL_TESTS_EXIT=0`",
+      "actual": "cd backend && go build ./... exit=0；既有 TestMatrix_ShortfallExcessRefund_2268 与 TestShortfallExcess_NoRentPayment_2278 定向测试 exit=0（空 Breakdown 旧路径 70000 分超收退款与幂等语义保持不变）；产物 token GO_BUILD_EXIT=0、EXISTING_SHORTFALL_TESTS_EXIT=0，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`GO_BUILD_EXIT` 非 0 或 `EXISTING_SHORTFALL_TESTS_EXIT` 非 0 即 FAIL",
+      "negative_result": "负例判据已锁定在命令退出码：编译失败或既有两条补缴回归测试任一失败即对应 token 非 0 且 runner 判失败；本次两条命令均 exit=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3551.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R4-docs.txt"
+      ],
+      "assert": "`DOC_DUE_SNAPSHOT_RULE=1` `DOC_NO_AUTO_REFUND_RULE=1`",
+      "actual": "静态文档断言通过：docs/cases/settlement-accounting-rules.md §4 含超收应结取落库结算快照 cash_paid - net_cash（分，net_cash 可为负）规则与「补缴仅补齐应付时不得生成补缴超收退款」规则；两个 token 均=1，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`DOC_DUE_SNAPSHOT_RULE` 为 0 或 `DOC_NO_AUTO_REFUND_RULE` 为 0 即 FAIL",
+      "negative_result": "负例判据已锁定在 grep 静态断言：删除快照公式文本 → DOC_DUE_SNAPSHOT_RULE=0；删除「补缴仅补齐应付时不得生成补缴超收退款」→ DOC_NO_AUTO_REFUND_RULE=0；本次两 token 均为 1",
+      "pass": true
+    }
+  ]
+}
