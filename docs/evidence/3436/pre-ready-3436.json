@@ -1,12 +1,12 @@
 {
   "issue": 3436,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3436/tmp/pre-ready-3436.AzOshI/plan.md",
-  "plan_sha256": "117a04dab327e34a7651c44338af932eadf3367ceb9b9790b9b14b7420ec8c36",
+  "plan": "/tmp/opencode/tuneloop/wt-3436/tmp/pre-ready-3436.mrGlWk/plan.md",
+  "plan_sha256": "aa6e20071f1d5bd3bfee10e7eb665ea67b22f8cc8853b9fc1802fb973afcfef4",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.0fa86ec29313",
-    "commit": "0fa86ec29313dad8fd15194fe349e498bdb0fb53",
+    "build": "1.0.79e834afdb74",
+    "commit": "79e834afdb746de969b5663874b6b6786ecaa569",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "docs/evidence/3436/work-summary.md",
-  "timestamp": "20261216-041558",
+  "timestamp": "20261216-044343",
   "checks": [
     {
       "id": "P1",
@@ -93,8 +93,8 @@
     },
     {
       "id": "P22",
-      "status": "N/A",
-      "detail": "diff does not touch backend/handlers or backend/middleware"
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=aac8d8a0866270baa7ef6b46e1494b063af2728f trunk=origin/develop"
     },
     {
       "id": "P23",
