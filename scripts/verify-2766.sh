@@ -52,8 +52,25 @@ fi
 
 EDIR="docs/evidence/$ISSUE"
 # Provenance 锚定到本单 fix commit（与 pre-ready P12/P14 同口径）。
-COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
+resolve_pinned_commit() { # <pin> <issue> <default_issue>
+  local pin="$1" issue="$2" default_issue="$3" json commit
+  if [ "$issue" = "$default_issue" ]; then
+    printf '%s\n' "$pin"
+    return 0
+  fi
+  json="docs/evidence/$issue/evidence.json"
+  commit="$(sed -n 's/^[[:space:]]*"commit":[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' "$json" 2>/dev/null | head -1)"
+  if [ -z "$commit" ]; then
+    echo "ERROR: issue $issue has no pinned commit in $json; set COMMIT=<40-hex>" >&2
+    return 2
+  fi
+  printf '%s\n' "$commit"
+}
+if [ -z "${COMMIT:-}" ]; then
+  COMMIT="$(resolve_pinned_commit "$FIX_COMMIT_PIN" "$ISSUE" "2766")" || exit 2
+fi
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
+git rev-parse --verify "${COMMIT}^{commit}" >/dev/null 2>&1 || { echo "ERROR: COMMIT not resolvable: $COMMIT" >&2; exit 2; }
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
 

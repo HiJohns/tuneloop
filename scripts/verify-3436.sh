@@ -476,6 +476,48 @@ run_r3() {
   runner_lines="$(allowlist_runner_lines)"
   baseline_count="$(sed -n 's/^#[[:space:]]*baseline_count:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$ALLOWLIST_FILE" | head -1)"
 
+  local ov_ok=1 ov_file ov_default ov_override ov_expect ov_pin ov_src ov_got ov_rc
+  while IFS='|' read -r ov_file ov_default ov_override ov_expect; do
+    [ -n "$ov_file" ] || continue
+    ov_src="$(awk '/^resolve_pinned_commit\(\) \{/{f=1} f{print} f&&/^}$/{exit}' "$REPO/$ov_file")"
+    ov_pin="$(sed -n 's/^[[:space:]]*FIX_COMMIT_PIN="\([0-9a-f]\{40\}\)".*/\1/p' "$REPO/$ov_file" | head -1)"
+    if [ -z "$ov_src" ] \
+      || ! grep -qF 'resolve_pinned_commit "$FIX_COMMIT_PIN"' "$REPO/$ov_file" \
+      || ! grep -qF 'git rev-parse --verify "${COMMIT}^{commit}"' "$REPO/$ov_file"; then
+      echo "OVERRIDE_FAIL:$ov_file:wiring"
+      ov_ok=0
+      continue
+    fi
+    ov_got="$(bash -c "$ov_src
+resolve_pinned_commit \"\$1\" \"\$2\" \"\$3\"" _ "$ov_pin" "$ov_default" "$ov_default" 2>/dev/null)" || { echo "OVERRIDE_FAIL:$ov_file:default_rc"; ov_ok=0; }
+    if [ "$ov_got" != "$ov_pin" ]; then
+      echo "OVERRIDE_FAIL:$ov_file:default got=$ov_got expected=$ov_pin"
+      ov_ok=0
+    fi
+    ov_got="$(bash -c "$ov_src
+resolve_pinned_commit \"\$1\" \"\$2\" \"\$3\"" _ "$ov_pin" "$ov_override" "$ov_default" 2>/dev/null)" || { echo "OVERRIDE_FAIL:$ov_file:override_rc"; ov_ok=0; }
+    if [ "$ov_got" != "$ov_expect" ]; then
+      echo "OVERRIDE_FAIL:$ov_file:override issue=$ov_override got=$ov_got expected=$ov_expect"
+      ov_ok=0
+    fi
+    ov_rc=0
+    bash -c "$ov_src
+resolve_pinned_commit \"\$1\" \"\$2\" \"\$3\"" _ "$ov_pin" 999999 "$ov_default" >/dev/null 2>&1 || ov_rc=$?
+    if [ "$ov_rc" != "2" ]; then
+      echo "OVERRIDE_FAIL:$ov_file:missing_issue_rc=$ov_rc"
+      ov_ok=0
+    fi
+  done <<'EOF'
+scripts/verify-2771.sh|2771|3128|9608badb248484717b1a0a7645178e521b3028e9
+scripts/verify-2647.sh|2647|2657|675470c1947ee8ecde0c7000592e40a3123e4349
+scripts/verify-2653.sh|2653|2657|675470c1947ee8ecde0c7000592e40a3123e4349
+scripts/verify-2657.sh|2657|2647|fe596aed634c3a75d156840a28f5793dfca057c4
+scripts/verify-2743.sh|2743|2749|758edf060cea7eadb0377733777a83bab2863c2a
+scripts/verify-2755.sh|2755|2749|758edf060cea7eadb0377733777a83bab2863c2a
+scripts/verify-2766.sh|2766|2749|758edf060cea7eadb0377733777a83bab2863c2a
+scripts/verify-2866.sh|2866|2749|758edf060cea7eadb0377733777a83bab2863c2a
+EOF
+
   echo "PIN_CONST_DEFINED_R3=$defined"
   want SCOPE_TOTAL 198 "$total"
   want SEMANTIC_PIN_CONSUMED 198 "$consumed"
@@ -483,6 +525,7 @@ run_r3() {
   want RESIDUAL_DERIVE_LINES_IN_SCOPE 0 "$residual"
   want ALLOWLIST_RUNNER_LINES 0 "$runner_lines"
   want ALLOWLIST_BASELINE_COUNT 0 "${baseline_count:-missing}"
+  want OVERRIDE_PIN_RESOLUTION 1 "$ov_ok"
 }
 
 run_r4() {
@@ -494,7 +537,7 @@ run_r4() {
   local t
   for t in FIXTURE_TIE_AMBIGUOUS FIXTURE_NO_PROV_MANUAL FIXTURE_INSERTS_PIN \
            FIXTURE_PRESERVES_FIRST FIXTURE_DRY_RUN_NO_WRITE FIXTURE_IDEMPOTENT \
-           FIXTURE_UNSUPPORTED_MANUAL FIXTURE_ALLOWLIST_PRUNE; do
+           FIXTURE_UNSUPPORTED_MANUAL FIXTURE_ALLOWLIST_PRUNE FIXTURE_PATH_REF; do
     want "$t" 1 "$(tok "$out" "$t")"
   done
 }

@@ -260,6 +260,53 @@ EOF
   token UNSUPPORTED_MANUAL "$ok"
 }
 
+# --- fixture 9: path selectors freeze against --ref, not HEAD ----------------
+run_path_ref() {
+  local d="$WORK/pathref" issue=9108 c_before c_add c_fix out rc before after file
+  git_repo "$d"
+  commit_base "$d"
+  c_before="$(git -C "$d" rev-parse HEAD)"
+  printf 'echo path\n' > "$d/scripts/path-$issue.sh"
+  git -C "$d" add scripts/path-$issue.sh >/dev/null 2>&1
+  git -C "$d" commit -qm "chore: add path fixture"
+  c_add="$(git -C "$d" rev-parse HEAD)"
+  c_fix="$(commit_file "$d" "fix(issue-$issue): fix" "fix")"
+  write_prov "$d" "$issue" R1.txt "$c_fix"
+  write_prov "$d" "$issue" R2.txt "$c_fix"
+  file="$d/scripts/verify-$issue.sh"
+  cat > "$file" <<EOF
+#!/usr/bin/env bash
+set -uo pipefail
+ISSUE=$issue
+legacy_commit="\$(git log --reverse --format=%H -- scripts/path-$issue.sh | head -1)"
+echo "\$legacy_commit"
+EOF
+  chmod +x "$file"
+  write_allowlist "$d" "scripts/verify-$issue.sh"
+  local ok=1
+  # --ref before the path existed: path must be unresolved (--ref is a revision,
+  # not a pathspec after --), marked manual, and --apply must not rewrite.
+  out="$(bash "$TOOL" --root "$d" --allowlist "$d/scripts/evidence-pins-allowlist.txt" --ref "$c_before" --list 2>&1)"
+  rc=$?
+  [ "$rc" = "0" ] || ok=0
+  printf '%s\n' "$out" | grep -q "UNSUPPORTED_SHAPE scripts/verify-$issue.sh reason=path_unresolved" || ok=0
+  before="$(sha256sum "$file" | awk '{print $1}')"
+  bash "$TOOL" --root "$d" --allowlist "$d/scripts/evidence-pins-allowlist.txt" --ref "$c_before" --apply >/dev/null 2>&1
+  rc=$?
+  after="$(sha256sum "$file" | awk '{print $1}')"
+  [ "$rc" = "3" ] || ok=0
+  [ "$before" = "$after" ] || ok=0
+  # --ref after the path add: pins the commit selected on --ref.
+  bash "$TOOL" --root "$d" --allowlist "$d/scripts/evidence-pins-allowlist.txt" --ref "$c_fix" --apply >/dev/null 2>&1
+  rc=$?
+  [ "$rc" = "0" ] || ok=0
+  grep -qF "FIX_COMMIT_PIN=\"$c_fix\"" "$file" || ok=0
+  grep -qF "LEGACY_COMMIT_PIN=\"$c_add\"" "$file" || ok=0
+  grep -qF 'legacy_commit="${legacy_commit:-$LEGACY_COMMIT_PIN}"' "$file" || ok=0
+  if grep -Eq 'git log.*(--grep=|--format=%H -- )' "$file"; then ok=0; fi
+  token PATH_REF "$ok"
+}
+
 run_tie_ambiguous
 run_no_prov_manual
 run_inserts_pin
@@ -267,6 +314,7 @@ run_preserves_first
 run_dry_run_no_write
 run_idempotent_and_prune
 run_unsupported_manual
+run_path_ref
 
 if [ "$FAILED" = "0" ]; then
   echo "RESULT: PASS"

@@ -212,7 +212,7 @@ def resolve_freeze(root, ref, kind, cmd, issue):
         args = ["log", "--format=%H"]
         if "--diff-filter=A" in cmd:
             args += ["--diff-filter=A"]
-        args += ["--", path, ref]
+        args += [ref, "--", path]
         p = run_git(root, *args)
         commits = [x.strip() for x in p.stdout.splitlines() if x.strip()]
         if p.returncode != 0 or not commits:
