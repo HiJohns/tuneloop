@@ -816,6 +816,8 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 |---|---|---|
 | `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
+| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；无类型选择口径不变 |
+| `id_photo_other_reject_reason` | string | #3518：仅 `id_photo_other_status=rejected` 时为最新 `second_doc` 批次 `reject_reason` 去除首尾空白；其它状态恒为 `""`；兼容新增字段，旧客户端忽略；不得重新引入类型写入 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
 
@@ -5942,6 +5944,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **证件照分组（#3548）**：审核队列的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`），`second_doc` 仅返回第二证件照（`id_photo_other`），不再把三张混入同一数组。
 
+**最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
+
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离
 
 **响应**:
@@ -6013,6 +6017,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **留存口径（#2242）**: `POST /api/admin/face-review/:batchId` 的 `audit_logs.details` 增补审批快照
 （`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；#3162：`second_doc_type` 不再写入新快照，历史快照字段保留可读）；
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
+**第二证件快照素材引用（#3518）**：`kind=second_doc` 的快照新增 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组，含照片与视频；仅 storage key，不存临时签名 URL）；仍不写 `second_doc_type`，不改变 `face_verified` 与 `id_verify_status` 五态。
 
 ---
 

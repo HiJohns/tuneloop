@@ -18,6 +18,15 @@ const (
 	faceBatchKindPredicate   = "kind IS DISTINCT FROM ?"
 )
 
+// #3518: 第二证件审核状态（与实名核身五态严格独立）。
+const (
+	SecondDocStatusNone       = "none"
+	SecondDocStatusPending    = "pending"
+	SecondDocStatusApproved   = "approved"
+	SecondDocStatusRejected   = "rejected"
+	SecondDocStatusUnverified = "unverified"
+)
+
 // 实名核身五态（#1787/#1789 T1）
 const (
 	IdVerifyStatusNone          = "none"           // 未上传证件照
@@ -149,5 +158,39 @@ func deriveIdVerifyStatusBulk(user *models.User, latestBatchStatus string) strin
 		return IdVerifyStatusRejected
 	default:
 		return IdVerifyStatusUploaded
+	}
+}
+
+// deriveSecondDocStatusAndReason (#3518): 派生第二证件审核状态与驳回原因。
+// 与 deriveIdVerifyStatusAndReason 严格独立（#3314）：不影响实名核身五态。
+func deriveSecondDocStatusAndReason(db *gorm.DB, user *models.User) (status string, rejectReason string) {
+	if user == nil {
+		return SecondDocStatusNone, ""
+	}
+	if user.IdPhotoOther == nil || strings.TrimSpace(*user.IdPhotoOther) == "" {
+		return SecondDocStatusNone, ""
+	}
+	if user.IdPhotoOtherVerified {
+		return SecondDocStatusApproved, ""
+	}
+	var batch models.FaceCaptureBatch
+	if err := db.Where("user_id = ? AND kind = ?", user.ID, faceCaptureKindSecondDoc).
+		Order("submitted_at DESC").First(&batch).Error; err != nil {
+		if err != gorm.ErrRecordNotFound {
+			log.Printf("[deriveSecondDocStatusAndReason] batch query failed for user %s: %v", user.ID, err)
+		}
+		return SecondDocStatusUnverified, ""
+	}
+	switch batch.Status {
+	case "pending":
+		return SecondDocStatusPending, ""
+	case "rejected":
+		reason := ""
+		if batch.RejectReason != nil {
+			reason = strings.TrimSpace(*batch.RejectReason)
+		}
+		return SecondDocStatusRejected, reason
+	default:
+		return SecondDocStatusUnverified, ""
 	}
 }

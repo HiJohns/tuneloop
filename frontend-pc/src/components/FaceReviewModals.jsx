@@ -21,10 +21,75 @@ import {
   validateRejectForm,
 } from '../utils/faceReviewCheck'
 import { faceReviewQueueLabel, faceReviewApproveTitle, faceReviewRejectTitle } from '../utils/faceReviewKind'
+import { formatBeijingDateTimeShort } from '../utils/date'
 
 const { Text } = Typography
 
 const labelStyle = { width: 90, display: 'inline-block' }
+
+// #3518: 最近核身/注册核身批次素材按扩展名分流照片与视频。
+const FACE_CAPTURE_VIDEO_RE = /\.(mp4|mov|webm)(\?|$)/i
+
+function secondDocCaptureKindLabel(kind) {
+  if (!kind || kind === 'registration') return '注册核身'
+  if (kind === 'identity') return '身份证复审'
+  return kind
+}
+
+function SecondDocFaceCapture({ capture }) {
+  if (!capture) {
+    return (
+      <div data-testid="second-doc-face-capture" style={{ marginTop: 16 }}>
+        <Text type="secondary" style={{ display: 'block' }}>最近核身/注册核身批次自拍照片与视频</Text>
+        <Text type="secondary" style={{ display: 'block', marginTop: 4 }}>最近核身/注册核身批次：无</Text>
+      </div>
+    )
+  }
+  const urls = Array.isArray(capture.selfie_urls) ? capture.selfie_urls : []
+  const photos = urls.filter((u) => u && !FACE_CAPTURE_VIDEO_RE.test(u))
+  const videos = urls.filter((u) => u && FACE_CAPTURE_VIDEO_RE.test(u))
+  return (
+    <div data-testid="second-doc-face-capture" style={{ marginTop: 16 }}>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>最近核身/注册核身批次自拍照片与视频</Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+        来源批次：{capture.batch_id} · {secondDocCaptureKindLabel(capture.kind)} · 提交时间：{formatBeijingDateTimeShort(capture.submitted_at)}
+      </Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>自拍照片</Text>
+      {photos.length > 0 ? (
+        <Space size={12} style={{ marginBottom: 12 }} wrap>
+          {photos.map((url, index) => (
+            <Image
+              key={`${url}-${index}`}
+              src={url}
+              width={180}
+              height={120}
+              style={{ objectFit: 'cover', borderRadius: 4, background: '#f4f4f5' }}
+              preview={{ src: url }}
+            />
+          ))}
+        </Space>
+      ) : (
+        <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>无</Text>
+      )}
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>自拍视频</Text>
+      {videos.length > 0 ? (
+        <Space size={12} wrap>
+          {videos.map((url, index) => (
+            <video
+              key={`${url}-${index}`}
+              src={url}
+              controls
+              preload="metadata"
+              style={{ width: 220, height: 140, borderRadius: 4, background: '#000' }}
+            />
+          ))}
+        </Space>
+      ) : (
+        <Text type="secondary" style={{ display: 'block' }}>无</Text>
+      )}
+    </div>
+  )
+}
 
 // 证件照对照：#3162 起 second_doc 复审批次只展示第二证件照（无类型/介绍信）。
 function IDPhotoCompare({ photos, variant }) {
@@ -224,6 +289,10 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
               第二证件复审：请核对第二证件照内容（类型与介绍信已停止区分，不涉及姓名录入核对）。确认无误后通过即完成认证。
             </Text>
+            <Text style={{ display: 'block', marginBottom: 8 }}>
+              <Text type="secondary">用户姓名：</Text>
+              <Text strong data-testid="second-doc-user-name">{record.user_name || '-'}</Text>
+            </Text>
             <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
             {record && record.id_photo_other_type && (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
@@ -242,6 +311,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
                 />
               </div>
             )}
+            <SecondDocFaceCapture capture={record && record.latest_face_capture} />
           </div>
         )}
         {!gate.ok && formError && (
