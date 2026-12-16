@@ -505,6 +505,15 @@ none（未上传证件照）
 | 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口（不变） |
 | 已认证 | `id_photo_other_verified=true` | 「已认证」（#3162：不再附类型） |
 
+## 审核队列类型区分与照片分组（#3548）
+
+同一用户同时存在 `registration` 与 `second_doc` 两条 `pending` 批次时，PC 实名审核队列按 `kind` 区分展示与分组照片：
+
+- **审核类型列**：独立「审核类型」列行级显示——`registration` →「实名核身审核（身份证+人脸）」、`second_doc` →「第二证件复审（仅第二证件照）」、`identity` →「身份证复审（身份证正反面）」；同用户两条待审行标签不同，可一眼区分。
+- **照片分组**：`GET /api/admin/face-review/queue` 的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`，2 张），`second_doc` 仅返回第二证件照（`id_photo_other`，1 张），不再把三张混入同一数组。
+- **弹窗**：标题随类型变化——`second_doc`：「通过第二证件复审」/「驳回第二证件复审」；注册核身：「通过实名核身审核」/「驳回实名核身审核」；`identity`：「通过身份证复审」/「驳回身份证复审」。弹窗内展示审核类型标签；`second_doc` 照片标签仅「第二证件照」，注册核身照片标签为「证件照正面」「证件照反面」；不再显示「通过核身申请」/「驳回核身申请」。
+- **自拍列**：`second_doc` 行自拍照片/自拍视频显示「不适用」。
+
 ## 证件变更复审回流（#3166）
 
 - `kind` 词表：`registration`（注册核身，缺省）/ `second_doc`（第二证件复审）/ `identity`（身份证复审）。

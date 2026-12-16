@@ -20,6 +20,7 @@ import {
   canSubmitApprove,
   validateRejectForm,
 } from '../utils/faceReviewCheck'
+import { faceReviewQueueLabel, faceReviewApproveTitle, faceReviewRejectTitle } from '../utils/faceReviewKind'
 
 const { Text } = Typography
 
@@ -112,7 +113,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
     <Modal
       open={open}
       width={760}
-      title="通过核身申请"
+      title={faceReviewApproveTitle(record)}
       okText="确认通过"
       cancelText="取消"
       onOk={handleOk}
@@ -120,6 +121,9 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
       okButtonProps={{ loading: submitting, disabled: !gate.ok, 'data-testid': 'approve-submit' }}
     >
       <div data-testid="approve-modal">
+        <Tag data-testid="approve-kind-label" style={{ marginBottom: 8 }}>
+          {faceReviewQueueLabel(record && record.kind)}
+        </Tag>
         {!isSecondDoc && (
           <>
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
@@ -279,7 +283,7 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
     <Modal
       open={open}
       width={560}
-      title="驳回核身申请"
+      title={faceReviewRejectTitle(record)}
       okText="确认驳回"
       cancelText="取消"
       onOk={handleOk}
@@ -287,6 +291,9 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
       okButtonProps={{ danger: true, loading: submitting, disabled: !gate.ok, 'data-testid': 'reject-submit' }}
     >
       <div data-testid="reject-modal">
+        <Tag data-testid="reject-kind-label" style={{ marginBottom: 8 }}>
+          {faceReviewQueueLabel(record && record.kind)}
+        </Tag>
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
           驳回类型与原因都会展示给顾客。姓名与身份证不一致请选择「姓名与身份证不一致」。
         </Text>
