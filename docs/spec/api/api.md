@@ -6033,6 +6033,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
 - reject → 批次 rejected + reason（顾客可重新采集新批次）
+- **审核结果通知（#3545）**: 事务提交后按 `batch.kind` 发系统通知（`ntype=id_verify`、`ref_id=user_id`、`ref_type=user`；不新增通知类型、不改前端 `typeConfig`、无需数据迁移）；`kind=second_doc` 使用第二证件语义（approve 标题「第二证件审核已通过」/正文「您的第二证件已审核通过」；reject 标题「第二证件审核未通过，请重新提交」/正文「您的第二证件审核未通过，请重新提交。原因：<rejectText>」，不得出现「人脸核身」「实名认证已通过/未通过」表述）；其余 `kind` 保持既有人脸核身通知文案不变；`second_doc` 审核只更新 `id_photo_other_verified`，不改变 `face_verified` 与 `id_verify_status` 五态派生
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）
 
 **响应**:
