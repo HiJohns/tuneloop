@@ -174,10 +174,10 @@ describe('h5-scroll-3369: batch scroll contract', () => {
 
     const recipient = await screen.findByPlaceholderText('姓名')
     const phone = screen.getByPlaceholderText('手机号')
-    const selects = Array.from(document.querySelectorAll('select'))
-    const province = selects[0]
-    const city = selects[1]
-    const district = selects[2]
+    const initialSelects = Array.from(document.querySelectorAll('select'))
+    expect(initialSelects.length).toBe(2)
+    const province = initialSelects[0]
+    const city = initialSelects[1]
     const detail = screen.getByPlaceholderText('详细地址')
     const postal = screen.getByPlaceholderText('邮编')
 
@@ -185,12 +185,19 @@ describe('h5-scroll-3369: batch scroll contract', () => {
     emit(`H5_FIELD_PHONE=${phone ? 1 : 0}`)
     emit(`H5_FIELD_PROVINCE=${province && selectFirstOption(province) === '省' ? 1 : 0}`)
     emit(`H5_FIELD_CITY=${city && selectFirstOption(city) === '市' ? 1 : 0}`)
-    emit(`H5_FIELD_DISTRICT=${district && selectFirstOption(district) === '区' ? 1 : 0}`)
     emit(`H5_FIELD_DETAIL=${detail ? 1 : 0}`)
     emit(`H5_FIELD_POSTAL=${postal ? 1 : 0}`)
     expect(recipient && phone && detail && postal, '新地址表单字段必须齐备').toBeTruthy()
     expect(selectFirstOption(province)).toBe('省')
     expect(selectFirstOption(city)).toBe('市')
+
+    // #3558：未选到有区城市时不渲染「区」；普通省份选择省/市后第三框出现且首项为「区」
+    fireEvent.change(province, { target: { value: '河北省' } })
+    await waitFor(() => expect(document.querySelectorAll('select')[1].options.length).toBeGreaterThan(1))
+    fireEvent.change(document.querySelectorAll('select')[1], { target: { value: '石家庄市' } })
+    await waitFor(() => expect(document.querySelectorAll('select').length).toBe(3))
+    const district = document.querySelectorAll('select')[2]
+    emit(`H5_FIELD_DISTRICT=${district && selectFirstOption(district) === '区' ? 1 : 0}`)
     expect(selectFirstOption(district)).toBe('区')
 
     const container = scrollEl()
