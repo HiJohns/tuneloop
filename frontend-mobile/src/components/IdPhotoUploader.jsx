@@ -178,6 +178,11 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   useImperativeHandle(ref, () => ({
+    // #3518: 父组件（编辑资料「重新提交第二证件照」CTA）触发重新选择文件。
+    chooseFile: () => {
+      if (env.isMiniProgram) handleWeappChoose()
+      else fileInputRef.current?.click()
+    },
     // True when the user picked a local image (defer) or an uploaded URL exists.
     hasFile: () => !!(pendingFile || url),
     // Explicit upload for defer mode (registration pages): returns URL or null.

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3518,
+  "build": "1.0.59bf31a24e69",
+  "commit": "59bf31a24e6976f1ca572badb1cd4a10095f9499",
+  "dirty": false,
+  "plan_sha256": "20b91f5b967904cef377dc1499558077dfb90deabb918539a168c6a542eb0d71",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3518.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R1-face-review-second-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_LATEST_FACE_BATCH=1` `R1_LATEST_SELFIE_PHOTO=1` `R1_LATEST_SELFIE_VIDEO=1` `R1_LATEST_SOURCE_TIME=1` `R1_NO_FACE_OMITTED=1` `R1_ID_PHOTOS_GROUPED=1` `R1_SNAPSHOT_PHOTO_KEY=1` `R1_SNAPSHOT_FACE_REFS=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "go test -run ^TestFaceReviewSecondDoc3518$ 通过：second_doc 队列 latest_face_capture 指向最新 registration 批次（含 image+video selfie_urls 与提交时间），无核身批次用户字段缺省，id_photos 仍仅第二证件照；Review approve/reject second_doc 的 audit_logs 快照含 second_doc_photo、latest_face_capture_batch_id、latest_face_capture_media_keys 且不含 second_doc_type、face_verified 不变；首行 provenance，末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "不取最新 registration 或取当前 second_doc → `R1_LATEST_FACE_BATCH=0`；不返回素材 → `R1_LATEST_SELFIE_PHOTO=0`/`R1_LATEST_SELFIE_VIDEO=0`；无批次仍返回对象 → `R1_NO_FACE_OMITTED=0`；破坏 #3548 分组 → `R1_ID_PHOTOS_GROUPED=0`；快照缺 photo/refs → `R1_SNAPSHOT_PHOTO_KEY=0`/`R1_SNAPSHOT_FACE_REFS=0`",
+      "negative_result": "定向用例锁定负例：取旧/当前批次而非最新 registration → R1_LATEST_FACE_BATCH=0；不查 media_assets → R1_LATEST_SELFIE_PHOTO/VIDEO=0；无批次仍返回对象 → R1_NO_FACE_OMITTED=0；破坏 #3548 分组 → R1_ID_PHOTOS_GROUPED=0；快照缺 photo/refs 或写 second_doc_type → R1_SNAPSHOT_PHOTO_KEY/REFS=0；本次均取期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3518.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R2-second-doc-resubmit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ME_STATUS_REJECTED=1` `R2_ME_REJECT_REASON=1` `R2_ME_STATUS_PENDING=1` `R2_ME_STATUS_APPROVED=1` `R2_ME_NO_OTHER_NONE=1` `R2_RESUBMIT_NEW_PENDING=1` `R2_OLD_REJECTED_KEPT=1` `R2_FACE_VERIFIED_UNCHANGED=1` `R2_ID_VERIFY_STATUS_UNCHANGED=1` `R2_HISTORY_TYPE_KEPT=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "go test -run ^TestSecondDocResubmit3518$ 通过：GET /api/users/me 对 rejected/pending/approved/none 返回正确 id_photo_other_status 与 reject_reason；second_doc rejected 后 POST /api/user/id-photo side=other 新建恰好 1 条 pending、旧 rejected 保留、id_photo_other_verified=false、face_verified 与 id_verify_status 不变、历史类型保留，随后 /users/me 转 pending 且原因清空；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "状态派生复用五态或 pending/approved 带原因 → 对应 token 0；不建新 pending/覆盖旧 rejected → `R2_RESUBMIT_NEW_PENDING=0`/`R2_OLD_REJECTED_KEPT=0`；改动 face_verified/五态 → `R2_FACE_VERIFIED_UNCHANGED=0`/`R2_ID_VERIFY_STATUS_UNCHANGED=0`；清历史类型 → `R2_HISTORY_TYPE_KEPT=0`",
+      "negative_result": "定向用例锁定负例：状态派生复用五态或 pending/approved 带原因 → 对应 token=0；重提不建新 pending 或复用旧 rejected → R2_RESUBMIT_NEW_PENDING/OLD_REJECTED_KEPT=0；重提改 face_verified/五态 → R2_FACE_VERIFIED_UNCHANGED/ID_VERIFY_STATUS_UNCHANGED=0；清历史类型 → R2_HISTORY_TYPE_KEPT=0；本次均取期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3518.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R3-pc-modal-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/DOM 断言 `R3_USER_NAME_SHOWN=1` `R3_SECOND_PHOTO_SHOWN=1` `R3_HISTORY_TYPE_SHOWN=1` `R3_HISTORY_TYPE_EMPTY_ABSENT=1` `R3_SOURCE_BATCH_SHOWN=1` `R3_SOURCE_TIME_SHOWN=1` `R3_SELFIE_PHOTO_SHOWN=1` `R3_SELFIE_PHOTO_PREVIEW=1` `R3_SELFIE_VIDEO_CONTROLS=1` `R3_NO_FACE_CAPTURE_NONE=1` `R3_NO_FRONT_BACK_LABELS=1` `R3_NO_TYPE_SELECT=1` `R3_RENDER_ERRORS=0`",
+      "actual": "esbuild 打包真实 FaceReviewPage + MemoryRouter + fetch stub，headless Chromium 渲染两个 second_doc fixture 并点击通过打开弹窗：显示用户姓名/第二证件照/历史类型（空值不渲染）/来源批次与时间/自拍照片（点击出现 antd preview）/自拍视频（video controls）/无核身批次显示无；无 front-back 标签、无类型选择，R3_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "13 个 token 取上述值",
+      "negative": "缺姓名/来源/自拍照片/视频 → 对应 token 0；视频无 controls → `R3_SELFIE_VIDEO_CONTROLS=0`；无核身批次不显示「无」→ `R3_NO_FACE_CAPTURE_NONE=0`；出现 front/back → `R3_NO_FRONT_BACK_LABELS=0`；出现类型选择 → `R3_NO_TYPE_SELECT=0`；渲染抛错 → `R3_RENDER_ERRORS>0`",
+      "negative_result": "渲染断言锁定负例：缺姓名/来源/自拍照片/视频 → 对应 token=0；视频无 controls → R3_SELFIE_VIDEO_CONTROLS=0；无批次不显示无 → R3_NO_FACE_CAPTURE_NONE=0；出现 front/back → R3_NO_FRONT_BACK_LABELS=0；出现类型选择 → R3_NO_TYPE_SELECT=0；渲染抛错 → R3_RENDER_ERRORS>0；本次 token 全期望值",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3518.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R4-mobile-resubmit-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/fireEvent DOM 断言 `R4_H5_REJECTED_PANEL=1` `R4_H5_REJECT_REASON=1` `R4_H5_RESUBMIT_CTA=1` `R4_H5_RESUBMIT_UPLOADS_OTHER=1` `R4_H5_PENDING_AFTER_SUBMIT=1` `R4_H5_FACE_VERIFIED_KEPT=1` `R4_H5_NO_FACE_NAV=1` `R4_WEAPP_RESUBMIT_CTA=1` `R4_WEAPP_CHOOSE_IMAGE=1` `R4_WEAPP_UPLOAD_OTHER=1` `R4_WEAPP_PENDING_AFTER_SUBMIT=1` `R4_WEAPP_NO_FACE_NAV=1` `R4_VITEST_EXIT=0`",
+      "actual": "vitest 真实 render/fireEvent 渲染 EditProfile（H5 与 weapp 分支）：显示第二证件驳回面板/原因/重新提交 CTA；H5 触发隐藏 file input 选择、weapp 调用 Taro.chooseImage；上传请求 /user/id-photo side=other，刷新返回 pending 显示「第二证件照审核中」；保留 face_verified 绿卡、未跳转 /face-verify、无类型选择；首行 provenance，末行 RESULT: PASS",
+      "expected": "13 个 token 取上述值",
+      "negative": "缺驳回面板/原因/CTA → 对应 token 0；不触发选择或上传 → `R4_*_CHOOSE_IMAGE=0`/`R4_*_UPLOAD_OTHER=0`；跳 `/face-verify` → `R4_*_NO_FACE_NAV=0`；状态不转 pending → `R4_*_PENDING_AFTER_SUBMIT=0`；丢已认证绿卡 → `R4_H5_FACE_VERIFIED_KEPT=0`",
+      "negative_result": "render/fireEvent 断言锁定负例：缺驳回面板/原因/CTA → 对应 token=0；按钮不触发文件选择/chooseImage → R4_H5_RESUBMIT_UPLOADS_OTHER=0/R4_WEAPP_CHOOSE_IMAGE=0；跳 /face-verify → R4_*_NO_FACE_NAV=0；状态不转 pending → R4_*_PENDING_AFTER_SUBMIT=0；丢已认证绿卡 → R4_H5_FACE_VERIFIED_KEPT=0；本次 token 全期望值",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3518.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_API_LATEST_FACE=1` `R5_API_USERS_ME_STATUS=1` `R5_UI_MODAL_SECOND_DOC=1` `R5_UI_RESUBMIT=1` `R5_CASES_RESUBMIT_MODAL=1` `R5_FEATURES=1` `R5_NO_TYPE_SELECTION=1`",
+      "actual": "静态文档断言通过：api.md 含 latest_face_capture/second_doc_photo/latest_face_capture_batch_id/latest_face_capture_media_keys/selfie_urls 与 id_photo_other_status/id_photo_other_reject_reason 五态说明；ui.md 含弹窗 recent capture 区块与 second-doc-resubmit 驳回重提契约；cases 与 features 同步新口径；四份文档保持无类型选择；首行 provenance，末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "删任一文档条款 → 对应 token 0；文档要求类型选择 → `R5_NO_TYPE_SELECTION=0`；缺字段名/来源/无则无 → 对应 token 0",
+      "negative_result": "静态断言锁定负例：删任一文档新条款 → 对应 token=0；文档写成要求类型选择 → R5_NO_TYPE_SELECTION=0；api.md 缺字段名或 ui/cases 缺来源/无则「无」→ 对应 token=0；本次 7 个 token 均=1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3518.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3518/R6-regression-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_GO_BUILD_EXIT=0` `R6_PC_BUILD_EXIT=0` `R6_PC_ESLINT_UNDEF=0` `R6_PC_ESLINT_EXIT=0` `R6_MOBILE_ESLINT_UNDEF=0` `R6_MOBILE_ESLINT_EXIT=0` `R6_MOBILE_H5_BUILD_EXIT=0` `R6_MOBILE_WEAPP_BUILD_EXIT=0` `R6_WEAPP_RAW_HTML_COUNT=0`（DOM 探针） `R6_EXISTING_GO_TESTS_EXIT=0` `R6_EXISTING_MOBILE_TESTS_EXIT=0`",
+      "actual": "go build ./... exit 0；PC vite build exit 0；PC/Mobile 改动文件 ESLint no-undef=0/exit=0；移动 build:h5 与 build:weapp exit 0，weapp 原生 HTML 探针命中 0；既有 Go 定向回归（3548/3545/3314/user_id_photos 等 16 用例）exit 0；既有移动端定向回归（3160/3531/3486）exit 0；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "编译/构建失败 → 对应 `*_EXIT` 非 0；未定义变量 → `*_ESLINT_UNDEF>0`；weapp 含原生 HTML → `R6_WEAPP_RAW_HTML_COUNT>0`；既有定向测试失败 → `R6_EXISTING_*_EXIT` 非 0",
+      "negative_result": "构建/回归断言锁定负例：编译或构建失败 → 对应 *_EXIT 非 0；未定义变量 → *_ESLINT_UNDEF>0；weapp 产物含原生 HTML 交互标签 → R6_WEAPP_RAW_HTML_COUNT>0；既有定向测试失败 → R6_EXISTING_*_TESTS_EXIT 非 0；本次全部期望值",
+      "pass": true
+    }
+  ]
+}
