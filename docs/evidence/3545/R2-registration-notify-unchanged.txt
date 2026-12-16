@@ -1,0 +1,22 @@
+# build=1.0.56ba955765c9 # commit=56ba955765c972b2814130660addc3e3a90cb687 # dirty=false
+# #3545 R2：registration 批次 approve/reject 通知保持原人脸核身文案与 ntype=id_verify 不变
+TESTS_EXECUTED=2
+TESTS_PASSED=2
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+--- PASS: TestFaceReviewNotify3545_Registration_Approve (0.77s)
+--- PASS: TestFaceReviewNotify3545_Registration_Reject (0.61s)
+ok  	tuneloop-backend/handlers	1.946s
+N3545_REG_APPROVE_TITLE=1
+N3545_REG_APPROVE_CONTENT=1
+N3545_REG_REJECT_TITLE=1
+N3545_REG_REJECT_CONTENT=1
+N3545_REG_NTYPE=1
+N3545_REG_TEST_EXIT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

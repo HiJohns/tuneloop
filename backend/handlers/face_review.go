@@ -512,8 +512,18 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	tx.Commit()
 
 	// #1816: 审核通过/驳回后通知顾客（ntype=id_verify，与 user_management_idcard.go 一致）。
+	// #3545: second_doc（第二证件复审批次）使用第二证件语义，不得声称人脸核身/实名认证结果；
+	// 其余 kind（registration / identity / 历史空值）逐字保留既有人脸核身文案。
 	if targetUser.ID != "" {
-		if req.Action == "approve" {
+		if batch.Kind == "second_doc" {
+			if req.Action == "approve" {
+				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核已通过",
+					"您的第二证件已审核通过", targetUser.ID, "user")
+			} else {
+				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核未通过，请重新提交",
+					"您的第二证件审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
+			}
+		} else if req.Action == "approve" {
 			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {

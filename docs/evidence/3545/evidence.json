@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3545,
+  "build": "1.0.56ba955765c9",
+  "commit": "56ba955765c972b2814130660addc3e3a90cb687",
+  "dirty": false,
+  "plan_sha256": "ef833ee32be80d6029594adeefd02d4ebf6e0d0836d51f78d4e8971bbe00cf5a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3545.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3545/R1-second-doc-notify.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`N3545_SD_REJECT_TITLE=1`、`N3545_SD_REJECT_CONTENT=1`、`N3545_SD_REJECT_NO_FACE_COPY=1`、`N3545_SD_REJECT_NTYPE=1`、`N3545_SD_REJECT_REG_PENDING_KEPT=1`、`N3545_SD_APPROVE_TITLE=1`、`N3545_SD_APPROVE_CONTENT=1`、`N3545_SD_APPROVE_NO_FACE_COPY=1`、`N3545_SD_APPROVE_NTYPE=1`、`N3545_SD_APPROVE_FACE_UNCHANGED=1`、`N3545_SD_TEST_EXIT=0`",
+      "actual": "go test ./handlers -run '^TestFaceReviewNotify3545_SecondDoc'：reject 标题/正文=第二证件文案且不含人脸核身/实名认证字样，registration pending 保留；approve 仅置 id_photo_other_verified、face_verified 不变；N3545_SD_REJECT_TITLE=1 N3545_SD_REJECT_CONTENT=1 N3545_SD_REJECT_NO_FACE_COPY=1 N3545_SD_REJECT_NTYPE=1 N3545_SD_REJECT_REG_PENDING_KEPT=1 N3545_SD_APPROVE_TITLE=1 N3545_SD_APPROVE_CONTENT=1 N3545_SD_APPROVE_NO_FACE_COPY=1 N3545_SD_APPROVE_NTYPE=1 N3545_SD_APPROVE_FACE_UNCHANGED=1 N3545_SD_TEST_EXIT=0；go-test-guard 确认用例执行；首行 provenance；末行 RESULT: PASS",
+      "expected": "11 个 token 全为期望值",
+      "negative": "旧实现不区分 `kind` → `N3545_SD_REJECT_TITLE=0`/`N3545_SD_REJECT_NO_FACE_COPY=0`/`N3545_SD_APPROVE_TITLE=0`/`N3545_SD_APPROVE_NO_FACE_COPY=0`；reject 误改 registration 批次 → `N3545_SD_REJECT_REG_PENDING_KEPT=0`；approve 误改 `face_verified` → `N3545_SD_APPROVE_FACE_UNCHANGED=0`",
+      "negative_result": "负例断言覆盖：旧实现不区分 kind → N3545_SD_REJECT_TITLE=0 / N3545_SD_REJECT_NO_FACE_COPY=0 / N3545_SD_APPROVE_TITLE=0 / N3545_SD_APPROVE_NO_FACE_COPY=0；误改 registration 批次 → N3545_SD_REJECT_REG_PENDING_KEPT=0；误改 face_verified → N3545_SD_APPROVE_FACE_UNCHANGED=0；本次负例均未触发（10 token 全 1，TEST_EXIT=0）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3545.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3545/R2-registration-notify-unchanged.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`N3545_REG_APPROVE_TITLE=1`、`N3545_REG_APPROVE_CONTENT=1`、`N3545_REG_REJECT_TITLE=1`、`N3545_REG_REJECT_CONTENT=1`、`N3545_REG_NTYPE=1`、`N3545_REG_TEST_EXIT=0`",
+      "actual": "go test ./handlers -run '^TestFaceReviewNotify3545_Registration'：registration approve 标题「实名认证已通过」/正文「您的人脸核身已审核通过，实名认证已完成」，reject 标题「实名认证未通过，请重新采集」/正文含结构化 rejectText；ntype=id_verify；N3545_REG_APPROVE_TITLE=1 N3545_REG_APPROVE_CONTENT=1 N3545_REG_REJECT_TITLE=1 N3545_REG_REJECT_CONTENT=1 N3545_REG_NTYPE=1 N3545_REG_TEST_EXIT=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "registration 标题/正文被第二证件文案替换 → 对应 `N3545_REG_APPROVE_*`/`N3545_REG_REJECT_*` 变 0；`ntype` 变更 → `N3545_REG_NTYPE=0`",
+      "negative_result": "负例断言覆盖：registration 文案被第二证件文案覆盖 → N3545_REG_APPROVE_TITLE/CONTENT=0、N3545_REG_REJECT_TITLE/CONTENT=0；ntype 变更 → N3545_REG_NTYPE=0；本次负例均未触发（5 token 全 1，TEST_EXIT=0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3545.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3545/R3-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`N3545_GO_BUILD_EXIT=0`、`N3545_FACE_REVIEW_TESTS_EXIT=0`、`N3545_EXISTING_APPROVE_PASS=1`、`N3545_EXISTING_REJECT_PASS=1`",
+      "actual": "cd backend && go build ./... 成功；go test ./handlers -run '^TestFaceReview_(Approve|Reject|SecondDoc)' 成功（含既有 TestFaceReview_Approve / TestFaceReview_Reject 与 SecondDoc 定向回归）；N3545_GO_BUILD_EXIT=0 N3545_FACE_REVIEW_TESTS_EXIT=0 N3545_EXISTING_APPROVE_PASS=1 N3545_EXISTING_REJECT_PASS=1；首行 provenance；末行 RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "编译失败 → `N3545_GO_BUILD_EXIT` 非 0；既有 `TestFaceReview_Approve`/`TestFaceReview_Reject` 失败 → `N3545_EXISTING_*_PASS=0` 或 `N3545_FACE_REVIEW_TESTS_EXIT` 非 0",
+      "negative_result": "负例断言覆盖：编译失败 → N3545_GO_BUILD_EXIT 非 0；既有 TestFaceReview_Approve/Reject 失败 → N3545_EXISTING_*_PASS=0 或 N3545_FACE_REVIEW_TESTS_EXIT 非 0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3545.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3545/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`N3545_DOC_API_SECOND_DOC=1`、`N3545_DOC_UI_SECOND_DOC=1`、`N3545_DOC_UI_FACE_KEPT=1`、`N3545_DOC_NTYPE_COMPAT=1`",
+      "actual": "静态 grep 验证 docs/spec/api/api.md 与 docs/spec/ui/ui.md：api 含 #3545 第二证件通知口径与 ntype=id_verify 兼容说明，ui 新增 second_doc 通知行且保留人脸批次通知行；N3545_DOC_API_SECOND_DOC=1 N3545_DOC_UI_SECOND_DOC=1 N3545_DOC_UI_FACE_KEPT=1 N3545_DOC_NTYPE_COMPAT=1；首行 provenance；末行 RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "api.md 缺第二证件通知口径 → `N3545_DOC_API_SECOND_DOC=0`；ui.md 缺第二证件通知行 → `N3545_DOC_UI_SECOND_DOC=0`；既有人脸批次通知行被删 → `N3545_DOC_UI_FACE_KEPT=0`；未写明 `ntype=id_verify` → `N3545_DOC_NTYPE_COMPAT=0`",
+      "negative_result": "负例断言覆盖：api.md 缺第二证件通知口径 → N3545_DOC_API_SECOND_DOC=0；ui.md 缺第二证件通知行 → N3545_DOC_UI_SECOND_DOC=0；既有人脸批次通知行被删 → N3545_DOC_UI_FACE_KEPT=0；未写明 ntype=id_verify 兼容 → N3545_DOC_NTYPE_COMPAT=0；本次负例均未触发",
+      "pass": true
+    }
+  ]
+}
