@@ -1,0 +1,36 @@
+# build=1.0.01b59910f7b6 # commit=01b59910f7b683781c18cfb36f78158370914678 # dirty=false
+# #3547 R3：前端纯函数真值表（标准 4 类空原因 ok / other 空原因拒绝）+ 旧 #3298 断言翻转 + 2 条注入负例 + 定向 ESLint + PC 构建
+# --- node --test frontend-pc/tests/faceReviewCheck-3547.test.mjs (exit=0) ---
+# tests 5
+# pass 5
+# fail 0
+# --- node --test frontend-pc/tests/faceReviewCheck-3298.test.mjs (exit=0) ---
+# tests 5
+# pass 5
+# fail 0
+# tests 8
+# pass 8
+# fail 0
+R3_STD_EMPTY_OK=1
+R3_OTHER_REQUIRED=1
+R3_LEGACY_3298_FLIP=1
+R3_NEG_STD_REQUIRED_RED=1
+R3_NEG_OTHER_OPTIONAL_RED=1
+# eslint files=3 no-undef=0
+R3_ESLINT_NO_UNDEF=0
+# --- cd frontend-pc && vite build (exit=0) ---
+# build: dist/assets/index-BB7dNtj7.js   2,697.98 kB │ gzip: 833.97 kB
+# build: 
+# build: (!) Some chunks are larger than 500 kB after minification. Consider:
+# build: - Using dynamic import() to code-split the application
+# build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+# build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+# build: ✓ built in 33.49s
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797417189346 hold_ms=34397
+R3_PC_BUILD_EXIT=0
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

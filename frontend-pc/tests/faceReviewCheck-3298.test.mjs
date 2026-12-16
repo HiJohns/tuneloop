@@ -132,17 +132,20 @@ test('通过载荷键集合：注册核身必带确认字段，second_doc 不带
   assert.equal(Object.prototype.hasOwnProperty.call(secondDoc, 'name_matches_id_card'), false)
 })
 
-test('驳回：类型与原因都必填，载荷为 {action, reject_code, reason}', () => {
+test('驳回：类型必填，仅其他（见审核备注）必填原因（#3547），载荷为 {action, reject_code, reason}', () => {
   assert.equal(util.validateRejectForm({}).ok, false)
-  assert.equal(util.validateRejectForm({ rejectCode: 'name_mismatch' }).ok, false)
+  // #3547: 标准 4 类原因选填（翻转旧断言：旧语义「标准码缺原因不通过」已废止）。
+  assert.equal(util.validateRejectForm({ rejectCode: 'name_mismatch' }).ok, true)
   assert.equal(util.validateRejectForm({ reason: '照片与本人不符' }).ok, false)
   assert.equal(util.validateRejectForm({ rejectCode: 'bogus', reason: 'x' }).ok, false)
+  assert.equal(util.validateRejectForm({ rejectCode: 'other' }).ok, false)
 
   const ok = util.validateRejectForm({ rejectCode: 'name_mismatch', reason: '  证件与本人不符  ' })
   assert.equal(ok.ok, true)
   assert.deepEqual(util.buildRejectPayload({ rejectCode: 'name_mismatch', reason: '  证件与本人不符  ' }), {
     action: 'reject', reject_code: 'name_mismatch', reason: '证件与本人不符',
   })
+  emit('R3_LEGACY_3298_FLIP', 1)
 })
 
 test('历史展示：旧记录没有确认留痕 → 未记录（不推断为已确认）', () => {

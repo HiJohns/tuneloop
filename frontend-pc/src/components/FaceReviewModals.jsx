@@ -5,7 +5,7 @@
 //   * 待确认姓名：未采录 = 5 项输入；已采录 = 只读摘要；
 //   * 勾选框默认不勾选，未勾选时「确认通过」禁用（后端 400 双保险）。
 // #3162：第二证件复审批次只复核第二证件照（无类型选择、无介绍信、不要求姓名确认）。
-// 驳回弹窗要求结构化类型（5 类）+ 原因，提交载荷 `{reject_code, reason}`。
+// 驳回弹窗要求结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547），提交载荷 `{reject_code, reason}`。
 //
 // 运行时行为（渲染/点击/载荷）由 scripts/verify-3298.mjs 的真实 DOM 证据承担（R4/R5）。
 import { useState } from 'react'
@@ -254,7 +254,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
   )
 }
 
-// 驳回弹窗：结构化类型（5 类）+ 原因；两者齐备前「确认驳回」禁用。
+// 驳回弹窗：必须选结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547）。
 export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCancel }) {
   const [session, setSession] = useState(null)
   const [rejectCode, setRejectCode] = useState('')
@@ -270,6 +270,8 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
   }
 
   const gate = validateRejectForm({ rejectCode, reason })
+  const isOther = rejectCode === 'other'
+  const otherReasonMissing = isOther && String(reason || '').trim() === ''
 
   const handleOk = () => {
     if (!gate.ok) {
@@ -295,7 +297,7 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
           {faceReviewQueueLabel(record && record.kind)}
         </Tag>
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-          驳回类型与原因都会展示给顾客。姓名与身份证不一致请选择「姓名与身份证不一致」。
+          驳回类型会展示给顾客；仅「其他（见审核备注）」需要填写驳回原因/审核备注。
         </Text>
         <Select
           className="reject-code-select"
@@ -310,10 +312,17 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
           rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="驳回原因（必填，将展示给顾客并写入审核备注）"
+          placeholder={isOther
+            ? '驳回原因（必填，将展示给顾客并写入审核备注）'
+            : '审核备注（选填，仅供内部留痕；标准驳回类型无需填写）'}
           maxLength={200}
           showCount
         />
+        {otherReasonMissing && (
+          <div style={{ marginTop: 6 }} data-testid="reject-other-reason-hint">
+            <Text type="danger">选择「其他」时请填写驳回原因</Text>
+          </div>
+        )}
         <div style={{ marginTop: 12 }}>
           <Tag color="orange">顾客可见：类型标签 + 处理指引</Tag>
         </div>
