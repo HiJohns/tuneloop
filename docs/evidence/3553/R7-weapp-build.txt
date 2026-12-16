@@ -1,0 +1,9 @@
+# build=1.0.7ba5083c9820 # commit=7ba5083c9820c9c7b997b0eb6ad350ae6b558d8f # dirty=false
+# #3553 R7：frontend-mobile npm run build:weapp + wxml 原生 HTML 标签探针
+# npm run build:weapp exit=0
+# wxml native-html probe files=0
+# OK R7_WEAPP_BUILD_EXIT=0
+# OK R7_WEAPP_NATIVE_HTML_TAGS=0
+R7_WEAPP_BUILD_EXIT=0
+R7_WEAPP_NATIVE_HTML_TAGS=0
+RESULT: PASS

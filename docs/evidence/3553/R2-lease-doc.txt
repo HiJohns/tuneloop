@@ -1,0 +1,12 @@
+# build=1.0.7ba5083c9820 # commit=7ba5083c9820c9c7b997b0eb6ad350ae6b558d8f # dirty=false
+# #3553 R2：docs/cases/lease.md 零差额档资格去推荐信 + 历史说明保留
+# negative fixture recommend-letter check=0 (want 0)
+# OK R2_ZERO_TIER_L336_OK=1
+R2_ZERO_TIER_L336_OK=1
+# OK R2_ZERO_TIER_L1075_OK=1
+R2_ZERO_TIER_L1075_OK=1
+# OK R2_RECOMMEND_LETTER_ABSENT_IN_TIER=1
+R2_RECOMMEND_LETTER_ABSENT_IN_TIER=1
+# OK R2_HISTORY_NOTE_KEPT=1
+R2_HISTORY_NOTE_KEPT=1
+RESULT: PASS

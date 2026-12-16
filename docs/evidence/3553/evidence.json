@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3553,
+  "build": "1.0.7ba5083c9820",
+  "commit": "7ba5083c9820c9c7b997b0eb6ad350ae6b558d8f",
+  "dirty": false,
+  "plan_sha256": "f34fa3a26c80106d3bb75727ce463259eb9889598cb3c7ffef8443132d07610e",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3553.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R1-cases-doc.txt"
+      ],
+      "assert": "`R1_SECTION_PRESENT=1` `R1_ID_PHOTO_REQUIRED=1` `R1_SECOND_DOC_OPTIONAL_NO_TYPE=1` `R1_OLD_CLIENT_FIELDS_IGNORED=1` `R1_NO_FORCE_FACE_VERIFY=1` `R1_SECOND_DOC_BATCH_NOTE=1` `R1_STUDENT_TERMS_ABSENT=1`",
+      "actual": "R1_SECTION_PRESENT=1 R1_ID_PHOTO_REQUIRED=1 R1_SECOND_DOC_OPTIONAL_NO_TYPE=1 R1_OLD_CLIENT_FIELDS_IGNORED=1 R1_NO_FORCE_FACE_VERIFY=1 R1_SECOND_DOC_BATCH_NOTE=1 R1_STUDENT_TERMS_ABSENT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一必需口径缺失或小节残留学生证豁免/`reg_student_exempt`/学生证即可/证件类型 Picker → 对应 token 为 0 或 synthetic 旧文本未被检出即 FAIL",
+      "negative_result": "synthetic 旧口径夹具检出 R1_STUDENT_TERMS_ABSENT=0（期望 0），检测器有效",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3553.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R2-lease-doc.txt"
+      ],
+      "assert": "`R2_ZERO_TIER_L336_OK=1` `R2_ZERO_TIER_L1075_OK=1` `R2_RECOMMEND_LETTER_ABSENT_IN_TIER=1` `R2_HISTORY_NOTE_KEPT=1`",
+      "actual": "R2_ZERO_TIER_L336_OK=1 R2_ZERO_TIER_L1075_OK=1 R2_RECOMMEND_LETTER_ABSENT_IN_TIER=1 R2_HISTORY_NOTE_KEPT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "零差额档行仍要求推荐信或缺少实名/第二证件已审核/担保人 → 对应 token 为 0 即 FAIL",
+      "negative_result": "synthetic 塞回推荐信夹具检出 R2_RECOMMEND_LETTER_ABSENT_IN_TIER=0（期望 0），检测器有效",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3553.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R3-faceverify-copy.txt"
+      ],
+      "assert": "`R3_FACEVERIFY_H5_COPY_OK=1` `R3_FACEVERIFY_WEAPP_COPY_OK=1` `R3_FACEVERIFY_STUDENT_ABSENT=1` `R3_FACEVERIFY_RENDER_FATAL=0`",
+      "actual": "R3_FACEVERIFY_H5_COPY_OK=1 R3_FACEVERIFY_WEAPP_COPY_OK=1 R3_FACEVERIFY_STUDENT_ABSENT=1 R3_FACEVERIFY_RENDER_FATAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "回退旧文案或页面出现「学生证」→ `*_COPY_OK=0`/`STUDENT_ABSENT=0`；render 抛错 → `RENDER_FATAL>0` 即 FAIL",
+      "negative_result": "旧文案/学生证回归时 *_COPY_OK=0 或 STUDENT_ABSENT=0；render 抛错时 RENDER_FATAL>0（本次均为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3553.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R4-legacy-residuals.txt"
+      ],
+      "assert": "`R4_PROFILE_COMPLETE_RESIDUAL_ABSENT=1` `R4_EDIT_PROFILE_RESIDUAL_ABSENT=1` `R4_UPLOADER_COMMENT_RESIDUAL_ABSENT=1` `R4_PC_INTRO_READONLY_LABEL=1` `R4_PC_INTRO_OLD_LABEL_ABSENT=1` `R4_PC_RENDER_FATAL=0`",
+      "actual": "R4_PROFILE_COMPLETE_RESIDUAL_ABSENT=1 R4_EDIT_PROFILE_RESIDUAL_ABSENT=1 R4_UPLOADER_COMMENT_RESIDUAL_ABSENT=1 R4_PC_INTRO_READONLY_LABEL=1 R4_PC_INTRO_OLD_LABEL_ABSENT=1 R4_PC_RENDER_FATAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "死常量/死状态/旧注释或旧 PC label 残留 → 对应 `ABSENT=0`；PC DOM render 失败 → `RENDER_FATAL>0` 即 FAIL",
+      "negative_result": "死常量/旧注释残留使对应 *_ABSENT=0；PC 旧 label 命中使 OLD_LABEL_ABSENT=0；render 异常使 RENDER_FATAL>0（本次均为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3553.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R5-inventory-regression.txt"
+      ],
+      "assert": "`R5_I18N_BUILD_EXIT=0` `R5_I18N_VERIFY_EXIT=0` `R5_I18N_PARITY_DIFF=0` `R5_I18N_SUPPLEMENTAL_LOST=0` `R5_I18N_STALE_COPY_ABSENT=1` `R5_LEGACY_PAGE_TEST_EXIT=0` `R5_ESLINT_EXIT=0` `R5_ESLINT_NO_UNDEF=0`",
+      "actual": "R5_I18N_BUILD_EXIT=0 R5_I18N_VERIFY_EXIT=0 R5_I18N_PARITY_DIFF=0 R5_I18N_SUPPLEMENTAL_LOST=0 R5_I18N_STALE_COPY_ABSENT=1 R5_LEGACY_PAGE_TEST_EXIT=0 R5_ESLINT_EXIT=0 R5_ESLINT_NO_UNDEF=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "inventory verify/parity/supplemental 非 0 或旧文案仍在或既有 #3162 render 回归失败或 ESLint no-undef 非 0 → 对应 token 非期望即 FAIL",
+      "negative_result": "inventory parity/supplemental 非 0 或旧文案仍在使对应 token 非期望；既有 #3162 render 回归失败使 LEGACY_PAGE_TEST_EXIT 非 0；注入未定义变量使 ESLINT_NO_UNDEF>0（本次均为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3553.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R6-mobile-smoke.txt"
+      ],
+      "assert": "`R6_MOBILE_SMOKE_EXIT=0`",
+      "actual": "R6_MOBILE_SMOKE_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`npm run smoke`（render 套件）任一用例失败 → `R6_MOBILE_SMOKE_EXIT` 非 0 即 FAIL",
+      "negative_result": "任一 page-smoke 用例失败时 R6_MOBILE_SMOKE_EXIT 非 0（本次为 0）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3553.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3553/R7-weapp-build.txt"
+      ],
+      "assert": "`R7_WEAPP_BUILD_EXIT=0` `R7_WEAPP_NATIVE_HTML_TAGS=0`",
+      "actual": "R7_WEAPP_BUILD_EXIT=0 R7_WEAPP_NATIVE_HTML_TAGS=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`build:weapp` 非 0 或产物 wxml 命中原生 HTML 交互/媒体标签 → 对应 token 非 0 即 FAIL",
+      "negative_result": "build:weapp 失败时 R7_WEAPP_BUILD_EXIT 非 0；wxml 探针命中原生 HTML 时 R7_WEAPP_NATIVE_HTML_TAGS>0（本次均为 0）",
+      "pass": true
+    }
+  ]
+}

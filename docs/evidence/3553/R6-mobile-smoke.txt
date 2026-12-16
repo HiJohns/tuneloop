@@ -1,0 +1,6 @@
+# build=1.0.7ba5083c9820 # commit=7ba5083c9820c9c7b997b0eb6ad350ae6b558d8f # dirty=false
+# #3553 R6：frontend-mobile npm run smoke 全量 page-smoke
+# npm run smoke exit=0
+# OK R6_MOBILE_SMOKE_EXIT=0
+R6_MOBILE_SMOKE_EXIT=0
+RESULT: PASS
