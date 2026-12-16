@@ -402,12 +402,23 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	}
 	primaryDeleted := side != "other" && oldKey != ""
 	if side == "other" {
-		if err := db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+		// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+				return err
+			}
+			return withdrawPendingPhotoReviewBatches(tx, userID, side)
+		}); err != nil {
+			log.Printf("[DeleteIdPhoto] clear/withdraw failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 			return
 		}
+		if oldKey != "" {
+			notifySecondDocInvalidated(db, userTenantID, userID)
+		}
 	} else {
 		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
 		if err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
 				return err
@@ -417,24 +428,18 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 					return err
 				}
 			}
-			return requeueIdentityReview(tx, userID)
+			if err := requeueIdentityReview(tx, userID); err != nil {
+				return err
+			}
+			return withdrawPendingPhotoReviewBatches(tx, userID, side)
 		}); err != nil {
 			log.Printf("[DeleteIdPhoto] clear/requeue failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 			return
 		}
-	}
-	if side == "other" {
-		if err := db.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
-			Updates(map[string]interface{}{"status": "rejected", "reject_reason": "second document deleted"}).Error; err != nil {
-			log.Printf("[DeleteIdPhoto] reject pending second_doc batches failed: %v", err)
+		if primaryDeleted {
+			notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 		}
-		if oldKey != "" {
-			notifySecondDocInvalidated(db, userTenantID, userID)
-		}
-	} else if primaryDeleted {
-		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -684,12 +689,20 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		updates["intro_letter_url"] = nil
 	}
 	if side == "other" {
-		if err := db.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
+		// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
+				return err
+			}
+			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
+		}); err != nil {
+			log.Printf("[AdminDeleteIdPhoto] clear/withdraw failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 			return
 		}
 	} else {
 		// #3166/#3517: admin deletion uses the same invalidation + requeue.
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
 		if err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
 				return err
@@ -699,7 +712,10 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 					return err
 				}
 			}
-			return requeueIdentityReview(tx, targetID)
+			if err := requeueIdentityReview(tx, targetID); err != nil {
+				return err
+			}
+			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
 		}); err != nil {
 			log.Printf("[AdminDeleteIdPhoto] clear/requeue failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
@@ -707,13 +723,6 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		}
 		if primaryDeleted {
 			notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
-		}
-	}
-	if side == "other" {
-		if err := db.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND kind = ? AND status = ?", targetID, "second_doc", "pending").
-			Updates(map[string]interface{}{"status": "rejected", "reject_reason": "second document deleted"}).Error; err != nil {
-			log.Printf("[AdminDeleteIdPhoto] reject pending second_doc batches failed: %v", err)
 		}
 	}
 

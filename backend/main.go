@@ -1084,6 +1084,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	// #3560: 启动时幂等撤回无有效证件照素材的存量 pending 审核申请；
+	// 失败只告警不阻塞启动（Queue 读取侧同样过滤空素材行）。
+	if n, err := handlers.WithdrawEmptyPendingReviewBatches(db); err != nil {
+		log.Printf("[FaceReview] withdraw empty pending review batches failed: %v", err)
+	} else if n > 0 {
+		log.Printf("[FaceReview] withdrew %d empty pending review batch(es)", n)
+	}
+
 	// #2457 / #2459: 只读漂移报告（sites.name / merchants.name vs IAM organizations.name）。
 	// 没有任何写路径：存量对齐由 Owner 裁定后交 ops 执行（Decision Lock D6）。
 	if *siteNameDrift {
