@@ -214,7 +214,6 @@ export default function FaceVerify() {
       setIdPhotoState('unknown')
       setRejectReason('')
       setIdentityInvalidatedAt('')
-      setIdentityInvalidationReason('')
       setLatestBatch(null)
       setBatchQueryFailed(false)
       dialog.toast('加载失败，请稍后重试')
@@ -853,8 +852,8 @@ export default function FaceVerify() {
     if (idPhotoState === 'no') {
       return (
         <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⚠️ 请先上传身份证或学生证照片</Text>
-          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>人脸识别前需先上传身份证件照（学生可上传学生证）。</Text>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⚠️ 请先上传身份证正反面照片</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>人脸识别前需先上传身份证正反面照片。</Text>
           <View onClick={goUploadId} style={{ marginTop: 8 }}>
             <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline', display: 'block' }}>去上传身份证 ›</Text>
           </View>

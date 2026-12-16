@@ -1,0 +1,7 @@
+# build=1.0.85e174bc2a6b # commit=85e174bc2a6bf399ec7aaa3c94db805765dfa1d8 # dirty=false
+# R2 tier_l336_len=112 tier_l1075_len=134 recommend_letter_absent=1 history_note=1
+R2_ZERO_TIER_L336_OK=1
+R2_ZERO_TIER_L1075_OK=1
+R2_RECOMMEND_LETTER_ABSENT_IN_TIER=1
+R2_HISTORY_NOTE_KEPT=1
+RESULT: PASS
