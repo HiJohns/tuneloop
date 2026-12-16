@@ -46,6 +46,7 @@
 - **裁定**：到账 → `cash_paid += record.Amount`；关闭 pending 记录；触发结算重算与 `executeRefund`（含超收退款）；幂等键 `(order_id, order_type, out_trade_no)`。
 - 依据：`wechatpay_callback.go:357-392` 已有分支但缺累加/退款触发；P0 实证 `YL20260914-003` 差 5 分。
 - 状态：**[已确认 2026-10-24]**（P2a 执行；幂等键 + 超收退款）。
+- **超收应结口径（#3551）**：超收应结现金只取落库结算快照 `cash_paid - net_cash`（单位分，`net_cash` 可为负；负数反转后应结仍不小于 0）；旧结算无该快照时按 `Breakdown` 字段回退（段模型 `discounted_rent`、`overdue_fee`、`damage_deducted`、`deposit_deducted_shipping`），无 `Breakdown` 时保留列口径回退。**补缴仅补齐应付时不得生成补缴超收退款**（`excess = 0`，无退款流水/无微信退款调用）；真实多收仍按既有幂等流程退回。
 
 ## 5. `total_spending` 单位
 
