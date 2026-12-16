@@ -5944,6 +5944,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **证件照分组（#3548）**：审核队列的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`），`second_doc` 仅返回第二证件照（`id_photo_other`），不再把三张混入同一数组。
 
+**空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration` / `identity`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
+
 **最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
 
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离

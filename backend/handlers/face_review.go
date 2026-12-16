@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -30,6 +31,69 @@ type FaceReviewHandler struct{}
 func (h *FaceReviewHandler) platformDB(c *gin.Context) *gorm.DB {
 	ctx := context.WithValue(c.Request.Context(), database.TenantIDKey, "")
 	return database.GetDB().WithContext(ctx)
+}
+
+const faceReviewEmptyMaterialRejectReason = "证件照缺失，审核申请已自动撤回"
+
+// faceReviewValidMaterialSQL is the shared "pending batch has valid ID photo
+// material" predicate (#3560). An empty/whitespace-only photo column or a
+// missing user row counts as no material. second_doc needs id_photo_other;
+// registration/identity/(empty/unknown) need front or back.
+const faceReviewValidMaterialSQL = `((face_capture_batches.kind = ? AND BTRIM(COALESCE(u.id_photo_other, ''), E' \t\n\r\f\v') <> '')
+ OR (face_capture_batches.kind IS DISTINCT FROM ? AND (BTRIM(COALESCE(u.id_photo_front, ''), E' \t\n\r\f\v') <> '' OR BTRIM(COALESCE(u.id_photo_back, ''), E' \t\n\r\f\v') <> '')))`
+
+// faceReviewValidMaterialWhere restricts a face_capture_batches query to rows
+// that still have valid photo material for their kind (#3560). Queue Count and
+// Find share it so total and list stay consistent.
+func faceReviewValidMaterialWhere(q *gorm.DB) *gorm.DB {
+	return q.Where(
+		"EXISTS (SELECT 1 FROM users u WHERE u.id = face_capture_batches.user_id AND "+faceReviewValidMaterialSQL+")",
+		faceCaptureKindSecondDoc, faceCaptureKindSecondDoc,
+	)
+}
+
+// WithdrawEmptyPendingReviewBatches idempotently rejects legacy pending
+// batches that no longer have valid ID photo material (#3560). It is called
+// once at startup after BootstrapDatabase so pre-existing empty rows are
+// cleaned up; Queue also filters them out as a read-side safety net.
+func WithdrawEmptyPendingReviewBatches(db *gorm.DB) (int64, error) {
+	res := db.Model(&models.FaceCaptureBatch{}).
+		Where(
+			"status = ? AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = face_capture_batches.user_id AND "+faceReviewValidMaterialSQL+")",
+			"pending", faceCaptureKindSecondDoc, faceCaptureKindSecondDoc,
+		).
+		Updates(map[string]interface{}{
+			"status":        "rejected",
+			"reject_reason": faceReviewEmptyMaterialRejectReason,
+		})
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	return res.RowsAffected, nil
+}
+
+// withdrawPendingPhotoReviewBatches rejects pending review batches that match
+// the deleted/cleared ID photo side (#3560). Deleting a second document
+// withdraws pending second_doc batches; deleting a primary side withdraws all
+// pending non-second_doc batches. Errors are returned to the caller so the
+// surrounding transaction can roll back (never swallowed).
+func withdrawPendingPhotoReviewBatches(tx *gorm.DB, userID, side string) error {
+	q := tx.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND status = ?", userID, "pending")
+	reason := faceReviewEmptyMaterialRejectReason
+	if side == "other" {
+		q = q.Where("kind = ?", faceCaptureKindSecondDoc)
+		reason = "second document deleted"
+	} else {
+		q = q.Where(faceBatchKindPredicate, faceCaptureKindSecondDoc)
+	}
+	if err := q.Updates(map[string]interface{}{
+		"status":        "rejected",
+		"reject_reason": reason,
+	}).Error; err != nil {
+		return fmt.Errorf("withdraw pending photo review batches: %w", err)
+	}
+	return nil
 }
 
 // faceReviewItem 审核队列条目（含用户证件照三张 + 自拍素材 URL + 实名信息采集状态）。
@@ -154,6 +218,9 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 
 	var batches []models.FaceCaptureBatch
 	q := db.Model(&models.FaceCaptureBatch{}).Where("status = ?", "pending")
+	// #3560: only pending batches that still have valid photo material for
+	// their kind are listed/counted (empty legacy rows are hidden).
+	q = faceReviewValidMaterialWhere(q)
 	// #1813: optional user_id filter for single-user focus from user management detail.
 	if uid := c.Query("user_id"); uid != "" {
 		q = q.Where("user_id = ?", uid)

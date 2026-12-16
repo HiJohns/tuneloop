@@ -12,7 +12,7 @@ import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
 import { REJECT_CODE_OPTIONS, SECOND_DOC_TYPE_LABELS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
-import { faceReviewKindLabel, faceReviewQueueLabel } from '../../../utils/faceReviewKind'
+import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
@@ -134,32 +134,25 @@ export default function FaceReviewPage() {
 
   const columns = [
     {
+      // #3560: 最左「认证对象」纯文本列（不用 Tag/不加多余标签），同用户两条待审一眼可辨。
+      title: '认证对象',
+      key: 'review_target',
+      render: (_, record) => (
+        <Text data-testid="queue-review-target">
+          {faceReviewKindLabel(record.kind) === '第二证件复审' ? '第二证件' : '身份证'}
+        </Text>
+      ),
+    },
+    {
       title: '用户',
       dataIndex: 'user_name',
       key: 'user_name',
       render: (name, record) => (
         <Space direction="vertical" size={0}>
-          <Space size={6}>
-            <Text strong>{name || '-'}</Text>
-            {record.id_info_collected && <Tag color="green" style={{ fontSize: 12 }}>实名已采录</Tag>}
-          </Space>
+          <Text strong>{name || '-'}</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>{record.user_id}</Text>
         </Space>
       ),
-    },
-    {
-      // #3548: 独立「审核类型」列，同用户两条待审一眼可辨（不再只靠照片列小 Tag）。
-      title: '审核类型',
-      key: 'review_kind',
-      render: (_, record) => {
-        const shortLabel = faceReviewKindLabel(record.kind)
-        const color = shortLabel === '第二证件复审' ? 'blue' : shortLabel === '身份证复审' ? 'purple' : 'green'
-        return (
-          <Tag color={color} data-testid="queue-kind-label">
-            {faceReviewQueueLabel(record.kind)}
-          </Tag>
-        )
-      },
     },
     {
       title: '证件照片',
@@ -170,11 +163,6 @@ export default function FaceReviewPage() {
             <Image key={i} src={url} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 4 }} />
           ))}
           {(record.id_photos || []).length === 0 && <Text type="secondary">无</Text>}
-          {record.has_second_doc && (
-            <Tag color={record.id_photo_other_verified ? 'green' : 'orange'}>
-              第二证件{record.id_photo_other_verified ? '已认证' : '未认证'}
-            </Tag>
-          )}
         </Space>
       ),
     },
