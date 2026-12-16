@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3401,
+  "build": "1.0.635d34564e87",
+  "commit": "635d34564e8799323e312cf3ffc1e7dd448df0f2",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3401.sh r1 > docs/evidence/3401/R1-provider-rent.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R1-provider-rent.txt"
+      ],
+      "assert": "`E3401_PROVIDER_ROWS=4`、`E3401_PROVIDER_BROWSER_OPENID_JSAPI=0`、`E3401_PROVIDER_BROWSER_OPENID_NATIVE=1`、`E3401_PROVIDER_BROWSER_NOOPENID_NATIVE=1`、`E3401_PROVIDER_WEAPP_OPENID_JSAPI=1`、`E3401_PROVIDER_WEAPP_NOOPENID_REJECT=1`、`E3401_RENT_BROWSER_CODEURL=1`、`E3401_RENT_BROWSER_PREPAYID_EMPTY=1`、`E3401_RENT_BROWSER_JSAPI_CALLS=0`、`E3401_RENT_BROWSER_METHOD_NATIVE=1`、`E3401_RENT_BROWSER_IAM_CALLS=0`、`E3401_RENT_WEAPP_PREPAYID=1`、`E3401_RENT_WEAPP_NATIVE_CALLS=0`、`E3401_RENT_WEAPP_METHOD_JSAPI=1`、`E3401_RENT_WEAPP_NOOPENID_CODE=40002`、`E3401_RENT_WEAPP_NOOPENID_RECORDS=0`、`E3401_RG_LEGACY_BROWSER_OPENID_JSAPI=1`、`E3401_RG_NEW_BROWSER_OPENID_NATIVE=1`、`E3401_RG_DIFF=1`",
+      "actual": "E3401_PROVIDER_ROWS=4; E3401_PROVIDER_BROWSER_OPENID_JSAPI=0; E3401_PROVIDER_BROWSER_OPENID_NATIVE=1; E3401_PROVIDER_BROWSER_NOOPENID_NATIVE=1; E3401_PROVIDER_WEAPP_OPENID_JSAPI=1; E3401_PROVIDER_WEAPP_NOOPENID_REJECT=1; E3401_RENT_BROWSER_CODEURL=1; E3401_RENT_BROWSER_PREPAYID_EMPTY=1; E3401_RENT_BROWSER_JSAPI_CALLS=0; E3401_RENT_BROWSER_METHOD_NATIVE=1; E3401_RENT_BROWSER_IAM_CALLS=0; E3401_RENT_WEAPP_PREPAYID=1; E3401_RENT_WEAPP_NATIVE_CALLS=0; E3401_RENT_WEAPP_METHOD_JSAPI=1; E3401_RENT_WEAPP_NOOPENID_CODE=40002; E3401_RENT_WEAPP_NOOPENID_RECORDS=0; E3401_RG_LEGACY_BROWSER_OPENID_JSAPI=1; E3401_RG_NEW_BROWSER_OPENID_NATIVE=1; E3401_RG_DIFF=1; RESULT=PASS",
+      "expected": "`4` / `0` / `1` / `1` / `1` / `1` / `1` / `1` / `0` / `1` / `0` / `1` / `0` / `1` / `40002` / `0` / `1` / `1` / `1`",
+      "negative": "把 `payProviderFor` 改回「有 openid → jsapi」→ `E3401_PROVIDER_BROWSER_OPENID_NATIVE` 变 0 且 `E3401_PROVIDER_BROWSER_OPENID_JSAPI` 变 1；让浏览器先解析 IAM → `E3401_RENT_BROWSER_IAM_CALLS` 变 1；让小程序缺 openid 静默 Native → `E3401_RENT_WEAPP_NOOPENID_CODE` 变 200 且 `E3401_RENT_WEAPP_NOOPENID_RECORDS` 变 1",
+      "negative_result": "浏览器 + open_id 返回 code_url 且 JSAPI 调用 0、浏览器无 open_id 时 IAM 调用 0；小程序缺 openid 40002 且记录 0；canary 证明旧口径 (browser,openid)=jsapi 与新口径 native 不同源",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3401.sh r2 > docs/evidence/3401/R2-renewal.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R2-renewal.txt"
+      ],
+      "assert": "`E3401_RENEWAL_BROWSER_CODEURL=1`、`E3401_RENEWAL_BROWSER_METHOD_NATIVE=1`、`E3401_RENEWAL_BROWSER_JSAPI_CALLS=0`、`E3401_RENEWAL_DAYS=1`、`E3401_RENEWAL_AMOUNT_CENTS=3600`、`E3401_RENEWAL_WEAPP_PREPAYID=1`、`E3401_RENEWAL_WEAPP_METHOD_JSAPI=1`、`E3401_RENEWAL_WEAPP_NOOPENID_CODE=40002`、`E3401_RENEWAL_WEAPP_NOOPENID_RECORDS=0`",
+      "actual": "E3401_RENEWAL_BROWSER_CODEURL=1; E3401_RENEWAL_BROWSER_METHOD_NATIVE=1; E3401_RENEWAL_BROWSER_JSAPI_CALLS=0; E3401_RENEWAL_DAYS=1; E3401_RENEWAL_AMOUNT_CENTS=3600; E3401_RENEWAL_WEAPP_PREPAYID=1; E3401_RENEWAL_WEAPP_METHOD_JSAPI=1; E3401_RENEWAL_WEAPP_NOOPENID_CODE=40002; E3401_RENEWAL_WEAPP_NOOPENID_RECORDS=0; RESULT=PASS",
+      "expected": "`1` / `1` / `0` / `1` / `3600` / `1` / `1` / `40002` / `0`",
+      "negative": "renewal 分支改回「无 openid 一律 40002」→ `E3401_RENEWAL_BROWSER_CODEURL` 变 0；丢掉 days 回填 → `E3401_RENEWAL_DAYS` 变 0；小程序缺 openid 静默 Native → `E3401_RENEWAL_WEAPP_NOOPENID_CODE` 变 200",
+      "negative_result": "浏览器 renewal 不需 openid 即得 code_url 且 days=1/金额 3600 分；小程序缺 openid 40002 且无新记录——旧拒绝/降级行为不再发生",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3401.sh r3 > docs/evidence/3401/R3-membership.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R3-membership.txt"
+      ],
+      "assert": "`E3401_MEMBERSHIP_BROWSER_CODEURL=1`、`E3401_MEMBERSHIP_BROWSER_PREPAYID_EMPTY=1`、`E3401_MEMBERSHIP_BROWSER_METHOD_NATIVE=1`、`E3401_MEMBERSHIP_BROWSER_JSAPI_CALLS=0`、`E3401_MEMBERSHIP_WEAPP_PREPAYID=1`、`E3401_MEMBERSHIP_WEAPP_METHOD_JSAPI=1`、`E3401_MEMBERSHIP_WEAPP_NOOPENID_CODE=40002`、`E3401_M3400_SUITE_EXIT=0`",
+      "actual": "E3401_MEMBERSHIP_BROWSER_CODEURL=1; E3401_MEMBERSHIP_BROWSER_PREPAYID_EMPTY=1; E3401_MEMBERSHIP_BROWSER_METHOD_NATIVE=1; E3401_MEMBERSHIP_BROWSER_JSAPI_CALLS=0; E3401_MEMBERSHIP_WEAPP_PREPAYID=1; E3401_MEMBERSHIP_WEAPP_METHOD_JSAPI=1; E3401_MEMBERSHIP_WEAPP_NOOPENID_CODE=40002; E3401_M3400_SUITE_EXIT=0; RESULT=PASS",
+      "expected": "`1` / `1` / `1` / `0` / `1` / `1` / `40002` / `0`",
+      "negative": "membership 分支保留 openid 判定 → `E3401_MEMBERSHIP_BROWSER_METHOD_NATIVE` 变 0、`E3401_MEMBERSHIP_BROWSER_JSAPI_CALLS` 变 1；#3400 套件未翻转 → `E3401_M3400_SUITE_EXIT` 非 0",
+      "negative_result": "membership 浏览器 + open_id 返回 code_url、JSAPI 调用 0；小程序 JSAPI/缺 openid 40002；#3400 套件翻转后 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3401.sh r4 > docs/evidence/3401/R4-h5-render.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R4-h5-render.txt"
+      ],
+      "assert": "`E3401_H5_PREPAY_HEADER_H5=1`、`E3401_H5_PREPAY_ORDER_TYPE_RENEWAL=1`、`E3401_H5_QR_OVERLAY=1`、`E3401_H5_QR_TITLE=1`、`E3401_H5_QUERY_CALLS=1`、`E3401_H5_PREPAYID_OVERLAY=0`、`E3401_H5_PREPAYID_ALERT=1`、`E3401_H5_PREPAYID_QUERY_CALLS=0`、`E3401_H5_PREPAYID_SUCCESS=0`",
+      "actual": "E3401_H5_PREPAY_HEADER_H5=1; E3401_H5_PREPAY_ORDER_TYPE_RENEWAL=1; E3401_H5_QR_OVERLAY=1; E3401_H5_QR_TITLE=1; E3401_H5_QUERY_CALLS=1; E3401_H5_PREPAYID_OVERLAY=0; E3401_H5_PREPAYID_ALERT=1; E3401_H5_PREPAYID_QUERY_CALLS=0; E3401_H5_PREPAYID_SUCCESS=0; RESULT=PASS",
+      "expected": "`1` / `1` / `1` / `1` / `1` / `0` / `1` / `0` / `0`",
+      "negative": "删掉 `x-client-platform: h5` → `E3401_H5_PREPAY_HEADER_H5` 变 0；把 `prepay_id` 当成功 → `E3401_H5_PREPAYID_OVERLAY` 变 1 或 `E3401_H5_PREPAYID_SUCCESS` 变 1；不轮询 → `E3401_H5_QUERY_CALLS` 变 0",
+      "negative_result": "H5 收到 prepay_id 时无二维码浮层、/pay/query 0 次、显式提示「当前浏览器无法完成微信支付，请重新发起支付」且无假成功；code_url 时浮层+轮询且带 x-client-platform: h5",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3401.sh r5 > docs/evidence/3401/R5-regression.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R5-regression.txt"
+      ],
+      "assert": "`E3401_REGRESSION_EXIT=0`、`E3401_REGRESSION_PASS=12`、`E3401_REGRESSION_FAIL=0`、`E3401_WEAPP_HEADER_SITES=6`",
+      "actual": "E3401_REGRESSION_EXIT=0; E3401_REGRESSION_PASS=12; E3401_REGRESSION_FAIL=0; E3401_WEAPP_HEADER_SITES=6; RESULT=PASS",
+      "expected": "`0` / `12` / `0` / `6`",
+      "negative": "漏翻任一用例（仍无头且断言 JSAPI）→ `E3401_REGRESSION_EXIT` 非 0；漏加头 → `E3401_WEAPP_HEADER_SITES` 小于 6",
+      "negative_result": "12 个既有/同族 prepay 用例全 PASS（exit 0、FAIL 0）；membership_flow_test.go 的 X-Client-Platform 站点为 6（1 既有 + 5 翻转）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3401.sh r6 > docs/evidence/3401/R6-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3401/R6-docs.txt"
+      ],
+      "assert": "`E3401_DOC_API_CONTRACT=1`、`E3401_DOC_API_HEADER=1`、`E3401_DOC_API_BROWSER_NATIVE=1`、`E3401_DOC_API_WEAPP_JSAPI=1`、`E3401_DOC_FEATURES_NATIVE=1`、`E3401_DOC_FEATURES_MWEB=0`、`E3401_DOC_H5WEAPP_A2=1`、`E3401_DOC_H5WEAPP_21=1`、`E3401_DOC_H5WEAPP_C9=1`、`E3401_DOC_H5WEAPP_C7_PRESERVED=1`、`E3401_DOC_H5WEAPP_C8_PRESERVED=1`",
+      "actual": "E3401_DOC_API_CONTRACT=1; E3401_DOC_API_HEADER=1; E3401_DOC_API_BROWSER_NATIVE=1; E3401_DOC_API_WEAPP_JSAPI=1; E3401_DOC_FEATURES_NATIVE=1; E3401_DOC_FEATURES_MWEB=0; E3401_DOC_H5WEAPP_A2=1; E3401_DOC_H5WEAPP_21=1; E3401_DOC_H5WEAPP_C9=1; E3401_DOC_H5WEAPP_C7_PRESERVED=1; E3401_DOC_H5WEAPP_C8_PRESERVED=1; RESULT=PASS",
+      "expected": "`1` / `1` / `1` / `1` / `1` / `0` / `1` / `1` / `1` / `1` / `1`",
+      "negative": "只改 api.md 不改 features.md → `E3401_DOC_FEATURES_NATIVE` 变 0；漏登 C9 或误用 C8 → `E3401_DOC_H5WEAPP_C9` 变 0 且 `E3401_DOC_H5WEAPP_C8_PRESERVED` 变 0；覆盖 C7(#3400) → `E3401_DOC_H5WEAPP_C7_PRESERVED` 变 0；遗漏 §2.1 provider 行 → `E3401_DOC_H5WEAPP_21` 变 0；A2 未保留既有 `见 #3401` 或未追加 provider 措辞 → `E3401_DOC_H5WEAPP_A2` 变 0；保留「H5 移动端」→ `E3401_DOC_FEATURES_MWEB` 变 1",
+      "negative_result": "api.md 四要素齐备、features.md 已删除「H5 移动端」且保留 Native 口径；差异文档 A2 追注+§2.1 provider 行+C9 已登记，C7(#3400)/C8(#3402) 原样保留",
+      "pass": true
+    }
+  ]
+}

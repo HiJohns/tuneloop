@@ -1,0 +1,25 @@
+# build=1.0.635d34564e87 # commit=635d34564e8799323e312cf3ffc1e7dd448df0f2 # dirty=false
+node=v22.23.5
+postgres=127.0.0.1:15433
+--- PASS: TestPrepayCoupon_ENO_Permille10 (0.76s)
+--- PASS: TestPrepayCoupon_Consistency_2291 (0.56s)
+--- PASS: TestPrepayMembership_NotPaid_Proceeds (0.55s)
+--- PASS: TestMembershipFlow (0.58s)
+--- PASS: TestPrepayMembership_NonMock (0.60s)
+--- PASS: TestPrepayRent_OpenIDResolvedFromBindings (0.56s)
+--- PASS: TestPrepayRent_WeappNoOpenID_Rejects (0.54s)
+--- PASS: TestPrepayRent_NoOpenID_PCNativeFallback (0.54s)
+--- PASS: TestPrepayMembership_SessionOpenIDBackfill (0.55s)
+--- PASS: TestPrepayRentWithCoupon_ENO (0.59s)
+--- PASS: TestPrepayMembershipWithCoupon_ENO (0.68s)
+--- PASS: TestPrepayRenewal_BackfillsDaysFromConfirmRecord (0.63s)
+E3401_REGRESSION_EXIT=0
+E3401_REGRESSION_PASS=12
+E3401_REGRESSION_FAIL=0
+E3401_WEAPP_HEADER_SITES=6
+VERIFY_HIT=60
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
