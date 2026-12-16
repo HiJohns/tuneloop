@@ -318,7 +318,7 @@ row_r7() {
   MODE_FAIL=0
   info "R7：既有相关测试回归（#1789/#1807/#3161/#3166/#3314/#3328/#3486/#3491 + F4/F5）"
   local log="$WORK/r7.log" rc
-  local selector='TestDeriveIdVerifyStatus|TestUpdateCurrentUser_SameValue_KeepsBatches|TestUpdateCurrentUser_IdentityChange_InvalidatesBatches|TestUploadIDPhoto_SecondDocTriggersReview|TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch|TestFaceCapture_Status|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestIdentity3161|TestIdentityRequeue|TestFaceCaptureStatusAssets_3491|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestCheckIdentityForOrder_SecondDocPending_3314|TestUpdateShipping|TestIntegration_Scenario2_WarehouseProcess'
+  local selector='TestDeriveIdVerifyStatus|TestUpdateCurrentUser_SameValue_KeepsBatches|TestUpdateCurrentUser_IdentityChange_InvalidatesBatches|TestUploadIDPhoto_SecondDocTriggersReview|TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch|TestFaceCapture_Status|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestIdentity3161|TestIdentityRequeue|TestFaceCaptureStatusAssets_3491|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestCheckIdentityForOrder_SecondDocPending_3314|TestUpdateShipping|TestIntegration_Scenario2_WarehouseProcess|TestShippingFlow_StaffToken|TestStaffFlow_UnauthenticatedDenied|TestReceiveFlow_StaffToken'
   run_go_test "R7" "$selector" "$log"
   rc=$?
   info "cd backend && go test ./handlers -run '<affected>' -count=1 exit=$rc"

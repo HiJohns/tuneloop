@@ -75,7 +75,7 @@ func TestShippingFlow_StaffToken(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", order.UserID).
-		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg"}).Error)
+		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg", "id_photo_back": "/uploads/id-back.jpg"}).Error)
 
 	handler := NewWarehouseHandler()
 	router := staffTestRouter(tenantID, orgID, staffID, handler)
@@ -155,7 +155,7 @@ func TestReceiveFlow_StaffToken(t *testing.T) {
 		testfixtures.SeedOrderParents(t, db, &o) // #2443: strict schema order FKs
 		require.NoError(t, db.Create(&o).Error)
 		require.NoError(t, db.Model(&models.User{}).Where("id = ?", o.UserID).
-			Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg"}).Error)
+			Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg", "id_photo_back": "/uploads/id-back.jpg"}).Error)
 		return inst, o
 	}
 
@@ -234,7 +234,7 @@ func TestStaffFlow_UnauthenticatedDenied(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", order.UserID).
-		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg"}).Error)
+		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg", "id_photo_back": "/uploads/id-back.jpg"}).Error)
 
 	handler := NewWarehouseHandler()
 	router := staffTestRouter(tenantID, orgID, staffID, handler)
