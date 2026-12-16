@@ -20,6 +20,9 @@
 # 注：默认库名用本单专属 `tuneloop_test_2755`（计划 Input Truth 里的 `tuneloop_test_local`
 # 是 analyze 期的共享库名；共享库会被其它并发节点 DROP，导致用例 skip → token 缺失）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="74e8630adb474e10e67f8b5a864bc30d3330a2f8"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -44,7 +47,7 @@ if [ "${#ROWS[@]}" -eq 0 ]; then
 fi
 
 EDIR="docs/evidence/$ISSUE"
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"

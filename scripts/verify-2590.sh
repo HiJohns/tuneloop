@@ -13,6 +13,11 @@
 # 本单为纯文档结构改动，无重命令，不经 heavy-run 取锁（计划「变更点 3」）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="65dd30fe4e8a4660ec85da60ecbc02d8d2970089"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="65dd30fe4e8a4660ec85da60ecbc02d8d2970089"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -32,7 +37,7 @@ REQ_HEADING="### 12.4 审计日志"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-    FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse | head -1 2>/dev/null || true)"
+    FIX_REF="${FIX_REF:-$FIX_FIRST_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }

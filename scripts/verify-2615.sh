@@ -17,6 +17,9 @@
 # 因此脚本在把 LOG 复制成 artifact 之后**不得再向 stdout 写任何字节**（否则 shell 的
 # fd 偏移会从 0 覆盖 provenance 首行），状态行一律走 stderr。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="b56bea461b4781e6c1e77b12cbc4d0b884a88789"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -34,7 +37,7 @@ OUT_DIR="${OUT_DIR:-$REPO/docs/evidence/$ISSUE}"; mkdir -p "$OUT_DIR"
 EVIDENCE_DIR="docs/evidence/$ISSUE"
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_COMMIT:-}" ]; then
-  FIX_COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_COMMIT:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: fix commit not ancestor of HEAD" >&2; exit 3; }

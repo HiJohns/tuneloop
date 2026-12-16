@@ -43,6 +43,11 @@
 #   * 产物由脚本自身写盘（不是靠调用方重定向），避免旧产物冒充新证据。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="2cc2e03b2ced36f14c429ff6f9856ddfe765de60"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="2cc2e03b2ced36f14c429ff6f9856ddfe765de60"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -88,7 +93,7 @@ heavy() {
 }
 
 # 修前基准 = 第一个 fix(issue-3089) 提交的父提交（计划 G0 的 `<first-fix>^`）。
-FIX_FIRST="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1)"
+FIX_FIRST="${FIX_FIRST:-$FIX_FIRST_PIN}"
 if [ -z "$FIX_FIRST" ]; then
   echo "ERROR: no fix(issue-$ISSUE) commit found; run r1..r5 after the fix commit lands" >&2
   exit 2

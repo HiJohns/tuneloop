@@ -21,6 +21,9 @@
 #   # build=1.0.<fix短码> # commit=<fix 完整哈希> # dirty=<bool>
 # 次行为 # tree=<HEAD>，随后是可 grep 的 TOKEN=VALUE 断言行。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="a7f8e84ad5561217c77ae14a4a65772d7deac525"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -31,7 +34,7 @@ WORK="$ROOT/tmp/evidence-$ISSUE"
 BASE="$ROOT/scripts/verify-2647.sh"
 mkdir -p "$EDIR" "$WORK"
 
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"

@@ -15,6 +15,11 @@
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，次行 `# tree=<HEAD sha>`。
 # 站点口径唯一实现 = scripts/scan-catch-guard-2609.sh（本单新增 --table / --base）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="89f8d434f676398bf0e3b2aa5786955973fb64f1"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="fce5ce63afb51774dc1e56475c699bb1d7c1b392"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -32,14 +37,14 @@ OUT_DIR="${OUT_DIR:-$REPO/docs/evidence/$ISSUE}"; mkdir -p "$OUT_DIR"
 EVIDENCE_DIR="docs/evidence/$ISSUE"
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_COMMIT:-}" ]; then
-  FIX_COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_COMMIT:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: fix commit not ancestor of HEAD" >&2; exit 3; }
 FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
 # Rev.3 D8：PRE_REF（最早 fix 的父提交 = 修前快照 + diff 基座）与 FIX_REF（最新 fix = provenance）分离。
 if [ -z "${PRE_REF:-}" ]; then
-  PRE_REF="$(git rev-parse "$(git log --format=%H --grep="^fix(issue-$ISSUE)" | tail -1)^" 2>/dev/null || true)"
+  PRE_REF="$(git rev-parse "${FIX_FIRST_PIN}^" 2>/dev/null || true)"
 fi
 [ -n "$PRE_REF" ] || { echo "FATAL: cannot resolve PRE_REF" >&2; exit 3; }
 git merge-base --is-ancestor "$PRE_REF" "$HEAD_SHA" || { echo "FATAL: PRE_REF not ancestor of HEAD" >&2; exit 3; }

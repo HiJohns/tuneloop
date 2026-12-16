@@ -14,6 +14,9 @@
 #   R5 入口门控 + 真实链路接线（静态）
 #   R6 PC 构建 + 双端 lint
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="9ee0eef85e77817fae9c6e84278d8e862724876f"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,7 +41,7 @@ EXPECT_FALLBACK_TEXT="操作失败，请重试"
 cd "$REPO_ROOT" || exit 2
 mkdir -p "$OUT_DIR" "$REPO_ROOT/tmp"
 
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false

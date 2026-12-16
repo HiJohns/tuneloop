@@ -66,6 +66,11 @@
 #   r1 → r3 → r5 → r4 → r2（此时五份产物齐备，r2 判绿）→ 再按同一顺序跑一遍（幂等，全绿）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="564386335842dbebf9d54b45298fde76f9ca2015"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="3ad3e2a61e526ec7352031289802500a49a9996d"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -98,9 +103,9 @@ heavy() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 # BASE_REF — 「修前」快照的固定基点 = 本单**首个** fix 提交的父提交。
 # 不得改用 `FIX_REF^`：每新增一个 `fix(issue-N)` 提交，FIX_REF 前移一档，`FIX_REF^`
@@ -108,7 +113,7 @@ export FIX_REF="${FIX_REF:-HEAD}"
 # 冻结集合 parent 读数全部失真（#3092 Round 1 审计点出的 FIX_REF 陷阱）。
 # FIX_REF 仍指**最新** fix 提交，供 provenance / P12 / P14 使用；BASE_REF 只用于「修前」。
 if [ -z "${BASE_REF:-}" ]; then
-  FIRST_FIX_REF="$(git log --reverse --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1 || true)"
+  FIRST_FIX_REF="${FIRST_FIX_REF:-$FIX_FIRST_PIN}"
   if [ -n "$FIRST_FIX_REF" ]; then
     BASE_REF="${FIRST_FIX_REF}^"
   else

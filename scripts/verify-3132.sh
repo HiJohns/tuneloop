@@ -46,6 +46,11 @@
 #   r1 → r3 → r4 → r2（此时四份产物齐备，r2 判绿）→ 再按同一顺序跑一遍（幂等，全绿）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="49d3c26ba3256dbe10e25b9f70e90909053edf29"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="49d3c26ba3256dbe10e25b9f70e90909053edf29"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -78,12 +83,12 @@ heavy() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 if [ -z "${BASE_REF:-}" ]; then
-  FIRST_FIX_REF="$(git log --reverse --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1 || true)"
+  FIRST_FIX_REF="${FIRST_FIX_REF:-$FIX_FIRST_PIN}"
   if [ -n "$FIRST_FIX_REF" ]; then
     BASE_REF="${FIRST_FIX_REF}^"
   else

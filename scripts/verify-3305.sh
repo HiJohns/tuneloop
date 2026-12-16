@@ -25,6 +25,9 @@
 #     `release-preflight` / `make -n release`。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="7604e8ba3ad730050ffe6be0620ea20aeecabaee"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -55,9 +58,9 @@ esac
 
 # 归属本轮 fix commit（可被 FIX_REF 覆盖；必须是 HEAD 祖先，见 verify-lib）
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 TEST="$REPO/scripts/tests/test_release_data_gate.sh"
 CHECKLIST="$REPO/docs/ops/release-checklist.md"

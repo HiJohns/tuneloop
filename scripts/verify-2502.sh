@@ -14,6 +14,9 @@
 # - r12 校验 canonical gate 报告（docs/evidence/2502/pre-ready-2502.json）为 PASS。
 # R8（pre-ready gate）由 canonical pre-ready-check.sh 产出，不在此脚本内。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="405cb8f20dfc75300e02981fcfca4ada2f456406"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -42,7 +45,7 @@ if [ -z "$NODE22" ] && ! command -v node >/dev/null 2>&1; then
 fi
 [ -n "$NODE22" ] && export PATH="$NODE22:$PATH"
 
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false

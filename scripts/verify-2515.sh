@@ -11,6 +11,9 @@
 # artifact under docs/evidence/2515/ and fails (exit 1) when any expected
 # assertion token is missing. Heavy commands go through scripts/heavy-run.sh.
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="12f7e2009ba71485d96ab07cb03f86299661b116"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 ISSUE=2515
@@ -45,7 +48,7 @@ case "$ROW" in
 esac
 
 # 证据锚定本单 fix commit（plan Artifact Provenance：证据收尾提交不改变锚点）。
-COMMIT="$(git log --format=%H --grep='^fix(issue-2515)' -1)"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
 if [ -z "$COMMIT" ]; then
   COMMIT="$(git rev-parse HEAD)"
 fi

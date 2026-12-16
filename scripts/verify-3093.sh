@@ -38,6 +38,11 @@
 #     前先跑的那一行会得 RESULT: FAIL（预期）。全 4 份落盘后再各跑一遍即全绿。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="158b2f2ce227c400eeaba26e5d501dff67ffe37d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="3ff98fbe87b03e1ef1c0eaa71ecaf49fe6ae9e6f"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -69,9 +74,9 @@ PIN_COMMIT="${FROZEN_PIN_COMMIT:-427b66f09a6aeaed133529399da45719924f6ad0}"
 BAD_PIN="$(printf '0%.0s' $(seq 1 40))"
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 if ! verify_lib_provenance "$ISSUE"; then
   echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2
@@ -244,7 +249,7 @@ PROBE_PY
 
     # 4. pre-fix script replay on the probed tree: assertions/inputs untouched, only
     #    the evidence directory redirected (so #2827 artifacts are never overwritten).
-    first_fix="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -n 1)"
+    first_fix="${first_fix:-$FIX_FIRST_PIN}"
     rm -rf "$pre"; mkdir -p "$pre"
     if [ -n "$first_fix" ] && git show "${first_fix}^:scripts/verify-2827.sh" > "$PREFIX_SCRIPT" 2>/dev/null; then
       sed -i 's#^EDIR="docs/evidence/\$ISSUE"$#EDIR="docs/evidence/3093/prefix-red"#' "$PREFIX_SCRIPT"

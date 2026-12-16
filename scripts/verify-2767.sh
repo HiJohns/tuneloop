@@ -17,6 +17,9 @@
 # Environment overrides: FIX_REF=<sha>, POSTGRES_HOST/PORT/USER/PASSWORD,
 #   TUNELOOP_TEST_DB (default tuneloop_test_2767), TMPDIR/GOCACHE.
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="70a7d27f6232b9450ecef30850369e5eb08176fb"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -38,7 +41,7 @@ fi
 EDIR="docs/evidence/$ISSUE"
 FIX_REF="${FIX_REF:-}"
 if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"

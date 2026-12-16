@@ -21,6 +21,13 @@
 # 重命令一律经 heavy-run.sh 取锁（D8）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="6bfc3f0593c3f35c080ea3c2a34804a14c8e468e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="34aba1b3721d27421851c637b0aeebcc6d5b16ad"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
+DOC_COMMIT_PIN="89140de06cb1b55518f639e8cc5aa8c2fcfb6d83"
+git rev-parse --verify "${DOC_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: DOC_COMMIT_PIN not resolvable: $DOC_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 EXPECT_RED=0
@@ -55,7 +62,7 @@ export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse | head -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_FIRST_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }
@@ -415,8 +422,8 @@ case "$MODE" in
       # 文档先行：以本单**最早**的 docs 提交 vs **最新**的 fix 提交比较。
       # （多轮返工下 docs 提交必然晚于 Rev.1 的最早 fix；用「最早 fix」会把演进后的
       #  文档先行判成 0，属口径错误。真正要守的是「文档提交存在于代码落地之前」。）
-      DOC_COMMIT="$(git log --format=%ct --grep='docs(issue-2579)' --reverse | head -1)"
-      CODE_COMMIT="$(git log --format=%ct --grep='^fix(issue-2579)' | head -1)"
+      DOC_COMMIT="$(git show -s --format=%ct "$DOC_COMMIT_PIN")"
+      CODE_COMMIT="$(git show -s --format=%ct "$FIX_COMMIT_PIN")"
       if [ -n "$DOC_COMMIT" ] && [ -n "$CODE_COMMIT" ] && [ "$DOC_COMMIT" -le "$CODE_COMMIT" ]; then
         echo "DOC_BEFORE_CODE=1"
       else

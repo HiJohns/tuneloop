@@ -38,6 +38,9 @@
 #     命令列回退为 `{js,jsx}` → AGENTS_LINT_CMD_MJS=0 且 AGENTS_STALE_JSJSX_ONLY=1。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="acfbcda1d98a07bbb098252099cd0ec23925c39d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -77,7 +80,7 @@ heavy() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 # 只在本进程内使用：不要 export，否则子 runner（如 verify-3108.sh）会继承本单的
 # fix commit，把它自己的冻结合同 provenance 改成本单 commit。
