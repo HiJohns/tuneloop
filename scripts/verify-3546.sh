@@ -116,7 +116,7 @@ row_r1() {
   local log="$WORK/r1.log" rc=2
   (
     cd "$BACKEND_DIR" || exit 2
-    heavy go test ./handlers -run 'TestGetCurrentUser_3546_NeedsCredentialsStaffOnly|TestGetCurrentUser_2446_NeedsCredentials' -count=1 -v
+    heavy go test ./handlers -run 'Test_ZZZ3546_NeedsCredentialsStaffOnly|TestGetCurrentUser_2446_NeedsCredentials' -count=1 -v
   ) > "$log" 2>&1
   rc=$?
   if [ "$rc" -eq 0 ]; then

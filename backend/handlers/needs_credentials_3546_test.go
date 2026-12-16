@@ -74,7 +74,9 @@ func setupNeedsCredentials3546(t *testing.T, role, username, phone string, staff
 	return r, userID
 }
 
-func TestGetCurrentUser_3546_NeedsCredentialsStaffOnly(t *testing.T) {
+// Test_ZZZ prefix keeps the test sorted last so gate's deterministic
+// name-based shard allocation does not move pre-existing tests between shards.
+func Test_ZZZ3546_NeedsCredentialsStaffOnly(t *testing.T) {
 	phone := "13900003546"
 	cases := []struct {
 		name         string
