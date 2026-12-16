@@ -1,0 +1,49 @@
+# build=1.0.9d0501297b10 # commit=9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09 # dirty=false
+GENERATED_AT_HEAD=9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09
+# --- node --test frontend-pc/tests/faceReviewKind.test.mjs (exit=0) ---
+# tests 3
+# pass 3
+# fail 0
+R4_KIND_NODE_TEST_EXIT=0
+EXPECT:R4_KIND_NODE_TEST_EXIT=0 OK
+# --- node --test frontend-pc/tests/faceReviewCheck-3298.test.mjs (exit=0) ---
+# tests 8
+# pass 8
+# fail 0
+R4_CHECK_NODE_TEST_EXIT=0
+EXPECT:R4_CHECK_NODE_TEST_EXIT=0 OK
+# eslint files=3 no-undef=0 exit=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797410669312 wait_ms=64
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=64
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797410669762 hold_ms=450
+R4_ESLINT_UNDEF=0
+EXPECT:R4_ESLINT_UNDEF=0 OK
+R4_ESLINT_EXIT=0
+EXPECT:R4_ESLINT_EXIT=0 OK
+# --- cd backend && go build ./... (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797410669895 wait_ms=64
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=64
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797410671964 hold_ms=2069
+R4_GO_BUILD_EXIT=0
+EXPECT:R4_GO_BUILD_EXIT=0 OK
+# --- cd frontend-pc && vite build (exit=0) ---
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
+dist/assets/index-CutDArZ4.js   2,697.75 kB │ gzip: 833.87 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 8.35s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797410680671 hold_ms=7945
+R4_PC_BUILD_EXIT=0
+EXPECT:R4_PC_BUILD_EXIT=0 OK
+R4_KIND_PAGE_WIRED=2
+EXPECT:R4_KIND_PAGE_WIRED=2 OK
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
