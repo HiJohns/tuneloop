@@ -1,4 +1,4 @@
-# build=1.0.0fa86ec29313 # commit=0fa86ec29313dad8fd15194fe349e498bdb0fb53 # dirty=false
+# build=1.0.9af745bbf807 # commit=9af745bbf80722953d0bc5eef075dbe51ccd14be # dirty=false
 DRIFT_PAIRS_CONFIRMED=2
 DRIFT_3361_SUBJECT_OWN=1
 DRIFT_3389_SUBJECT_OWN=1

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3436,
-  "build": "1.0.0fa86ec29313",
-  "commit": "0fa86ec29313dad8fd15194fe349e498bdb0fb53",
+  "build": "1.0.9af745bbf807",
+  "commit": "9af745bbf80722953d0bc5eef075dbe51ccd14be",
   "dirty": false,
   "plan_sha256": "117a04dab327e34a7651c44338af932eadf3367ceb9b9790b9b14b7420ec8c36",
   "checks_applied": [
@@ -49,10 +49,10 @@
         "docs/evidence/3436/R3-pin-wiring.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `SCOPE_TOTAL=198`、`SEMANTIC_PIN_CONSUMED=198`、`VERIFY_SELF_CHECK=198`、`RESIDUAL_DERIVE_LINES_IN_SCOPE=0`、`ALLOWLIST_RUNNER_LINES=0`、`ALLOWLIST_BASELINE_COUNT=0",
-      "actual": "198 个 scope runner 均声明并实际消费 pin 常量（FIX_COMMIT_PIN / FIX_FIRST_PIN / FIRST_ISSUE_PIN / LEGACY_COMMIT_PIN / FIXTURE_ADD_PIN / DOC_COMMIT_PIN）且含 git rev-parse --verify 自检；scope 内残余反推行 0；allowlist 无 runner 行且 baseline_count=0；SCOPE_TOTAL=198 SEMANTIC_PIN_CONSUMED=198 VERIFY_SELF_CHECK=198 RESIDUAL_DERIVE_LINES_IN_SCOPE=0 ALLOWLIST_RUNNER_LINES=0 ALLOWLIST_BASELINE_COUNT=0；末行 RESULT: PASS",
+      "actual": "198 个 scope runner 均声明并实际消费 pin 常量（FIX_COMMIT_PIN / FIX_FIRST_PIN / FIRST_ISSUE_PIN / LEGACY_COMMIT_PIN / FIXTURE_ADD_PIN / DOC_COMMIT_PIN）且含 git rev-parse --verify 自检；scope 内残余反推行 0；8 个支持跨单复用的 runner（verify-2771 EVIDENCE_ISSUE、2647/2653/2657 ISSUE_OVERRIDE、2743/2755/2766/2866 --issue）解析各自 pinned evidence.json commit（默认走 FIX_COMMIT_PIN）且缺失时 exit 2；allowlist 无 runner 行且 baseline_count=0；SCOPE_TOTAL=198 SEMANTIC_PIN_CONSUMED=198 VERIFY_SELF_CHECK=198 RESIDUAL_DERIVE_LINES_IN_SCOPE=0 ALLOWLIST_RUNNER_LINES=0 ALLOWLIST_BASELINE_COUNT=0 OVERRIDE_PIN_RESOLUTION=1；末行 RESULT: PASS",
       "expected": "6 个 token 全为期望值",
       "negative": "反推未删净 → `RESIDUAL_DERIVE_LINES_IN_SCOPE` 大于 0；pin 常量未被消费 → `SEMANTIC_PIN_CONSUMED` 小于 198；缺自检 → `VERIFY_SELF_CHECK` 小于 198；allowlist 头注非 0 → `ALLOWLIST_BASELINE_COUNT` 非 0",
-      "negative_result": "负例由 r3 谓词覆盖：只定义不消费、漏删反推行、漏写自检、allowlist 头注非 0 均使对应 token 偏离期望；本次均未触发",
+      "negative_result": "负例由 r3 谓词覆盖：只定义不消费、漏删反推行、漏写自检、allowlist 头注非 0、跨单覆盖解析缺失或指向错误 commit（含 EVIDENCE_ISSUE=3128 断言）均使对应 token 偏离期望；本次未触发",
       "pass": true
     },
     {
@@ -63,10 +63,10 @@
         "docs/evidence/3436/R4-tool-selftest.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `TOOL_SELFTEST_EXIT=0`、`FIXTURE_TIE_AMBIGUOUS=1`、`FIXTURE_NO_PROV_MANUAL=1`、`FIXTURE_INSERTS_PIN=1`、`FIXTURE_PRESERVES_FIRST=1`、`FIXTURE_DRY_RUN_NO_WRITE=1`、`FIXTURE_IDEMPOTENT=1`、`FIXTURE_UNSUPPORTED_MANUAL=1`、`FIXTURE_ALLOWLIST_PRUNE=1",
-      "actual": "scripts/tests/test_pin_evidence_runners.sh 在 <repo>/tmp 下以独立 git fixture 验证 8 个场景（并列众数不改写、无 provenance 进人工清单不改写、标准 latest 插入 pin、first-fix 保留语义、--list 只读、重复 --apply 幂等、未知形状 UNSUPPORTED_SHAPE、allowlist 剪枝归零）全部通过；TOOL_SELFTEST_EXIT=0 FIXTURE_TIE_AMBIGUOUS=1 FIXTURE_NO_PROV_MANUAL=1 FIXTURE_INSERTS_PIN=1 FIXTURE_PRESERVES_FIRST=1 FIXTURE_DRY_RUN_NO_WRITE=1 FIXTURE_IDEMPOTENT=1 FIXTURE_UNSUPPORTED_MANUAL=1 FIXTURE_ALLOWLIST_PRUNE=1；末行 RESULT: PASS",
+      "actual": "scripts/tests/test_pin_evidence_runners.sh 在 <repo>/tmp 下以独立 git fixture 验证 9 个场景（并列众数不改写、无 provenance 进人工清单不改写、标准 latest 插入 pin、first-fix 保留语义、--list 只读、重复 --apply 幂等、未知形状 UNSUPPORTED_SHAPE、allowlist 剪枝归零、path selector 的 --ref 语义含 ref 先于 pathspec 的 PATH_REF fixture）全部通过；TOOL_SELFTEST_EXIT=0 FIXTURE_TIE_AMBIGUOUS=1 FIXTURE_NO_PROV_MANUAL=1 FIXTURE_INSERTS_PIN=1 FIXTURE_PRESERVES_FIRST=1 FIXTURE_DRY_RUN_NO_WRITE=1 FIXTURE_IDEMPOTENT=1 FIXTURE_UNSUPPORTED_MANUAL=1 FIXTURE_ALLOWLIST_PRUNE=1 FIXTURE_PATH_REF=1；末行 RESULT: PASS",
       "expected": "9 个 token 全为期望值",
       "negative": "工具对并列/无 provenance 猜 pin 或改写 → `FIXTURE_TIE_AMBIGUOUS` / `FIXTURE_NO_PROV_MANUAL` 变 0；first-fix 语义被覆盖 → `FIXTURE_PRESERVES_FIRST` 变 0；dry-run 写文件 → `FIXTURE_DRY_RUN_NO_WRITE` 变 0；非幂等 → `FIXTURE_IDEMPOTENT` 变 0",
-      "negative_result": "负例由 fixture 断言覆盖：并列/无 provenance 被猜或改写、first-fix 被主 pin 覆盖、--list 写文件、非幂等、未知形状被改写均使对应 FIXTURE token=0；本次全 1",
+      "negative_result": "负例由 fixture 断言覆盖：并列/无 provenance 被猜或改写、first-fix 被主 pin 覆盖、--list 写文件、非幂等、未知形状被改写、path selector 忽略 --ref 均使对应 FIXTURE token=0 或自测 exit 非 0；本次全 1",
       "pass": true
     },
     {
