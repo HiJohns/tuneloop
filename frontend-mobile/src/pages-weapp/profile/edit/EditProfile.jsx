@@ -34,6 +34,7 @@ export default function EditProfile() {
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
   const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('') // #3161: 证件变更失效标记
+  const [needsCredentials, setNeedsCredentials] = useState(false) // #3546: 员工 PC 登录凭据设置入口
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
   // #3007/#3531: 证件照上传聚合态（上传中 / 失败未重试 / 已保存）提升为模块级 store，
@@ -107,6 +108,7 @@ export default function EditProfile() {
           setIdVerifyStatus(result.data.id_verify_status || '')
           setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
           setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
+          setNeedsCredentials(result.data.needs_credentials === true) // #3546
         }
       } catch (e) {
         // Silently ignore fetch errors on mount
@@ -442,6 +444,16 @@ export default function EditProfile() {
             <View onClick={handleBindWx}
               style={{ width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
               <Text style={{ fontSize: 14, color: '#915F38', fontWeight: '600' }}>{bindingWx ? '绑定中...' : '绑定微信账户'}</Text>
+            </View>
+          </View>
+        )}
+        {env.isMiniProgram && isStaff && needsCredentials && (
+          <View style={{ marginBottom: 20 }}>
+            <Text style={{ fontSize: 14, color: '#6b7280', marginBottom: 10 }}>登录账号</Text>
+            <View data-testid="edit-credentials-entry"
+              onClick={() => Taro.navigateTo({ url: '/pages-weapp/credentials/index' })}
+              style={{ width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+              <Text style={{ fontSize: 14, color: '#915F38', fontWeight: '600' }}>设置登录账号</Text>
             </View>
           </View>
         )}

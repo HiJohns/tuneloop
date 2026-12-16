@@ -940,6 +940,8 @@ API 来源：
 
 **已认证用户修改姓名/身份证号** → 由员工在审核流程维护；信息变更后后端重置 `face_verified=false`（需重新核身）
 
+**登录账号入口（#3546，并入个人资料）**：设置 PC 登录凭据的入口不再作为个人中心独立菜单行，**并入个人资料页**（`pages-weapp/profile/edit/index`）内，weapp-only、在「微信账户」区块之后显示「设置登录账号」可点击行；仅当 `env.isMiniProgram && isStaff && /users/me.needs_credentials=true` 时渲染，点击进入 `/pages-weapp/credentials/index`。纯顾客（`role=USER`/空，无员工上下文）、`needs_credentials=false` 或 H5 端不渲染该区块（无空白占位）。员工/合并后员工的凭据设置主链路见下。
+
 **绑定微信与账户合并（#2228 P3）**：`绑定微信账户` 按钮（`POST /users/me/wx-bind`）。若该微信**已绑定其他账户** → 弹窗「发现您已使用此微信号注册有账户，将合并：当前账户的组织关系与密码将迁移至该微信账户，当前账户作废并需重新登录」：
 - **拒绝** → 放弃绑定（当前账户不变）；
 - **同意** → `POST /users/me/wx-merge`（本人令牌）→ 成功 toast「账户已合并，请重新登录」+ **自动登出**（清会话回首页）；重登（微信）后可见「切换登录点」（多上下文时）。
@@ -1164,7 +1166,6 @@ API 来源：
 | 📄 平台规则 | `!isGuest` / 全员 | `/pages-weapp/setting/index` / `/setting` |
 | 👑 会员中心 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/membership/index` / `/membership` |
 | ✏️ 个人资料 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index` / `/profile/edit` |
-| 🔐 设置登录账号 | `!isGuest && user.needs_credentials` / 无（weapp-only） | `/pages-weapp/credentials/index` / —（H5 不适用，见 `h5-weapp-differences.md` A22） |
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
@@ -1181,7 +1182,7 @@ API 来源：
 >
 > **「加入商户」合并条目与数量角标（#3087）**：「加入商户」行尾显示**合并后的条目数**角标；弹窗按合并条目展示——同一商户有网点级邀请时，商户级 `merchant_member` 不单独占一条（1 条网点级 = 1 个岗位条目），计数与「我的」tab 角标同口径（见 §2.20）。仅商户级邀请时保留 1 条「商户成员」；商户无法唯一解析（歧义/悬空网点）时不合并，两条各自展示。
 
-> **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
+> **设置登录账号（#2446 / #3546）**：weapp-only 页面 `pages-weapp/credentials/index`；入口已**并入个人资料页**（§2.6.2），仅员工上下文（`isStaff`）且 `/users/me` 返回 `needs_credentials=true` 时显示，**纯顾客不显示**，个人中心不再保留独立 🔐 菜单行；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。H5 无入口（A22）。
 
 #### 2.6.4a 个人中心「切换登录点」按钮（weapp，头部，与「退出登录」并列）
 

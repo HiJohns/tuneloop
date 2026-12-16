@@ -793,8 +793,11 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 #### 2.4.1 当前用户资料（`GET/PUT /api/users/me`）
 
 **GET**：返回当前登录用户的本地资料（`username` / `name` / `nickname` / `phone` / `email` 等），并返回 `needs_credentials`：
-- `needs_credentials=true`：`username` 为空或仍等于手机号（微信自助注册的自动形态）；
-- `needs_credentials=false`：用户已设置独立用户名。
+- 仅员工上下文（`GetBusinessRole != customer`，含员工/合并后员工）按以下规则返回；**纯顾客恒为 `false`**（#3546，即使 `username` 为空或仍等于手机号）；
+- `needs_credentials=true`：员工上下文下 `username` 为空或仍等于手机号（微信自助注册的自动形态）；
+- `needs_credentials=false`：员工已设置独立用户名，或当前为纯顾客上下文。
+
+`PUT /api/users/me` 与 `POST /api/wechat-bind/merge` 响应中的 `needs_credentials` 语义不变（#2446 主链路保持，仅收口 `GET /api/users/me` 的暴露面，#3546）。
 
 **GET 组织上下文字段（#2449 / #2117 / #2502）**：
 
