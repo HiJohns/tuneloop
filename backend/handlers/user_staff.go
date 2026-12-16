@@ -2303,17 +2303,21 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	idPhotoBackChanged := false
 	frontHadValue := false
 	backHadValue := false
+	frontCleared := false
+	backCleared := false
 	if req.IdPhotoFront != nil {
 		cur := ""
 		if currentUser.IdPhotoFront != nil {
 			cur = *currentUser.IdPhotoFront
 		}
-		if normalizeMediaKey(cur) != normalizeMediaKey(*req.IdPhotoFront) {
-			localUpdates["id_photo_front"] = normalizeMediaKey(*req.IdPhotoFront)
+		next := normalizeMediaKey(*req.IdPhotoFront)
+		if normalizeMediaKey(cur) != next {
+			localUpdates["id_photo_front"] = next
 			idPhotoFrontChanged = true
 			if normalizeMediaKey(cur) != "" {
 				frontHadValue = true
 			}
+			frontCleared = next == ""
 		}
 	}
 	if req.IdPhotoBack != nil {
@@ -2321,12 +2325,14 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		if currentUser.IdPhotoBack != nil {
 			cur = *currentUser.IdPhotoBack
 		}
-		if normalizeMediaKey(cur) != normalizeMediaKey(*req.IdPhotoBack) {
-			localUpdates["id_photo_back"] = normalizeMediaKey(*req.IdPhotoBack)
+		next := normalizeMediaKey(*req.IdPhotoBack)
+		if normalizeMediaKey(cur) != next {
+			localUpdates["id_photo_back"] = next
 			idPhotoBackChanged = true
 			if normalizeMediaKey(cur) != "" {
 				backHadValue = true
 			}
+			backCleared = next == ""
 		}
 	}
 	// #3161: replacing/removing a side that already had a photo invalidates the
@@ -2339,9 +2345,11 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		localUpdates["face_verified_at"] = nil
 		localUpdates["face_verify_method"] = nil
 	}
-	if req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName) {
+	realNameChanged := req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName)
+	if realNameChanged {
 		localUpdates["real_name"] = *req.RealName
 	}
+	idCardNoChanged := false
 	if req.IdCardNo != nil {
 		if !idCardRegex.MatchString(*req.IdCardNo) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid id_card_no format, must be 18 digits (last may be X)"})
@@ -2349,6 +2357,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		}
 		if currentUser.IdCardNo == nil || *currentUser.IdCardNo != *req.IdCardNo {
 			localUpdates["id_card_no"] = *req.IdCardNo
+			idCardNoChanged = true
 			// If user was previously verified, changing id_card_no invalidates verification (#1787).
 			if currentUser.FaceVerified {
 				localUpdates["face_verified"] = false
@@ -2357,11 +2366,12 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			}
 		}
 	}
-	// #1789 T1 R2 C4: 信息变更（real_name/id_card_no/证件照）作废 pending 批次——
+	// #1789 T1 R2 C4: 信息变更（real_name/id_card_no）作废 pending 人脸批次——
 	// 防止员工审核基于旧身份信息提交的批次。事务内完成。
 	// #1807: 仅"值实际变化"时判定变更（归一化比较，同值重提交不算，避免误作废）。
-	identityChanged := (req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName)) ||
-		(req.IdCardNo != nil && (currentUser.IdCardNo == nil || *currentUser.IdCardNo != *req.IdCardNo)) ||
+	// #3517: 证件照变化单独由 invalidatePrimaryIdentity 作废非 second_doc 人脸批次；
+	// 信息变化只作废人脸批次（second_doc 独立保留），不再无条件拒绝全部 pending。
+	identityChanged := realNameChanged || idCardNoChanged ||
 		idPhotoFrontChanged || idPhotoBackChanged
 	primaryInvalidated := false
 	if identityChanged {
@@ -2380,23 +2390,29 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 						auditTenant = middleware.GetTenantID(ctx)
 					}
 					if frontInvalidated {
-						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", "changed", currentUser.FaceVerified); err != nil {
+						frontVerb := "changed"
+						if frontCleared {
+							frontVerb = "deleted"
+						}
+						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", frontVerb, currentUser.FaceVerified); err != nil {
 							return err
 						}
 					}
 					if backInvalidated {
-						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", "changed", currentUser.FaceVerified); err != nil {
+						backVerb := "changed"
+						if backCleared {
+							backVerb = "deleted"
+						}
+						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", backVerb, currentUser.FaceVerified); err != nil {
 							return err
 						}
 					}
 					primaryInvalidated = true
 				}
-				// 作废 pending 批次（仅当确实存在待审核批次）。
-				rejectReason := "身份信息已变更，请重新采集"
-				if err := tx.Model(&models.FaceCaptureBatch{}).
-					Where("user_id = ? AND status = ?", localUser.ID, "pending").
-					Updates(map[string]interface{}{"status": "rejected", "reject_reason": rejectReason}).Error; err != nil {
-					return err
+				if realNameChanged || idCardNoChanged {
+					if err := rejectPendingFaceBatches(tx, localUser.ID, identityInfoInvalidatedBatchRejectReason); err != nil {
+						return err
+					}
 				}
 				// #3166: photo key actually changed → requeue kind=identity review
 				// after voiding old pending batches (same transaction).

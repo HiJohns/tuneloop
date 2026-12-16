@@ -1,0 +1,41 @@
+# build=1.0.aca8759e415a # commit=aca8759e415a59b3fbb690ac8bae1b563962f05e # dirty=false
+GENERATED_AT_HEAD=7671df2e984431ed5d1645ebc0ce5c9da8895a20
+# --- node --test frontend-pc/tests/idCardInfo-3519.test.mjs (exit=0) ---
+# tests 6
+# pass 6
+# fail 0
+R6_NODE_TESTS_PASSED=6
+EXPECT:R6_NODE_TESTS_PASSED=6 OK
+R6_NEG_PARTIAL_NOT_COMPLETE=1
+EXPECT:R6_NEG_PARTIAL_NOT_COMPLETE=1 OK
+R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1
+EXPECT:R6_NEG_VERIFIED_INCOMPLETE_NOT_READONLY=1 OK
+R6_SOURCE_HELPER_WIRED=1
+EXPECT:R6_SOURCE_HELPER_WIRED=1 OK
+# eslint files=2 no-undef=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797366707706 wait_ms=59
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=59
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797366708104 hold_ms=398
+R6_ESLINT_NO_UNDEF=0
+EXPECT:R6_ESLINT_NO_UNDEF=0 OK
+# --- cd frontend-pc && npm run build (exit=0) ---
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-zMRgzDly.css     38.22 kB │ gzip:   7.11 kB
+dist/assets/index-D9p0tCYV.js   2,696.61 kB │ gzip: 833.53 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 8.25s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797366716723 hold_ms=8497
+R6_PC_BUILD_EXIT=0
+EXPECT:R6_PC_BUILD_EXIT=0 OK
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

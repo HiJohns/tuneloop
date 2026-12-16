@@ -221,6 +221,7 @@ func TestFaceCaptureStatus_SecondDocOnly_3314(t *testing.T) {
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
 		Username: "seconddoc-status-" + uuid.NewString()[:8], Status: "active",
 		IdPhotoFront: strPtr("/uploads/media/id-front.jpg"),
+		IdPhotoBack:  strPtr("/uploads/media/id-back.jpg"),
 	}
 	require.NoError(t, db.Create(&u1).Error)
 	newBatch3314(t, db, u1.ID, "second_doc", "pending", now)
@@ -232,6 +233,7 @@ func TestFaceCaptureStatus_SecondDocOnly_3314(t *testing.T) {
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
 		Username: "facepending-status-" + uuid.NewString()[:8], Status: "active",
 		IdPhotoFront: strPtr("/uploads/media/id-front.jpg"),
+		IdPhotoBack:  strPtr("/uploads/media/id-back.jpg"),
 	}
 	require.NoError(t, db.Create(&u2).Error)
 	newBatch3314(t, db, u2.ID, "registration", "pending", now)

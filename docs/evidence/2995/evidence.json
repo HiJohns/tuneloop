@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "issue": 2995,
+  "build": "1.0.2f422cc2ce38",
+  "commit": "2f422cc2ce381065781d1820edf4cbab314beb5e",
+  "dirty": false,
+  "plan_sha256": "e7478da738132f35cf72b3316ef8bf3661e20dd54eda043e542642a50a202f90",
+  "tooling_commit": "984e1977ac4af8b53eadb60700269cbf652014d3",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2995; Go 1.x + PostgreSQL 127.0.0.1:15433/tuneloop_test_2995; Node v22.23.4 vitest/jsdom + ESLint; scripts/verify-2995.sh r1..r5",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2995.sh r1 > docs/evidence/2995/R1-summary-projection.txt",
+      "artifacts": [
+        "docs/evidence/2995/R1-summary-projection.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SUMMARY_KEYS=10`、`SUMMARY_SORT_ORDER_MATCH=1`、`SUMMARY_PRICE_MATCH=1`、`SUMMARY_IMAGES_MAX1=1`、`SUMMARY_FIELDS_ABSENT=1`、`SUMMARY_PAGINATION_SAME=1`、`SUMMARY_UNKNOWN_FIELDS_FULL=1`、`SUMMARY_BAD_IMAGES_OK=1`、`SUMMARY_TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "SUMMARY_KEYS=10 SUMMARY_SORT_ORDER_MATCH=1 SUMMARY_PRICE_MATCH=1 SUMMARY_IMAGES_MAX1=1 SUMMARY_FIELDS_ABSENT=1 SUMMARY_PAGINATION_SAME=1 SUMMARY_UNKNOWN_FIELDS_FULL=1 SUMMARY_BAD_IMAGES_OK=1 SUMMARY_TEST_EXIT=0（R1-summary-projection.txt；RESULT: PASS）",
+      "expected": "9 token 全为期望值",
+      "negative": "summary 混入 description 或非卡片字段 → `SUMMARY_FIELDS_ABSENT=0`；images 超过 1 张 → `SUMMARY_IMAGES_MAX1=0`；summary 顺序或价格与 full 不一致 → `SUMMARY_SORT_ORDER_MATCH=0` 或 `SUMMARY_PRICE_MATCH=0`；坏 images 导致 500 → `SUMMARY_BAD_IMAGES_OK=0`",
+      "negative_result": "负例判据已固化在 TestPublicInstrumentsSummary2995：summary 混入禁止键 → SUMMARY_FIELDS_ABSENT=0；images >1 → SUMMARY_IMAGES_MAX1=0；序列/价格漂移 → SUMMARY_SORT_ORDER_MATCH/SUMMARY_PRICE_MATCH=0；坏 images 500 → SUMMARY_BAD_IMAGES_OK=0。本轮全部 token 为期望值，RESULT: PASS。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2995.sh r2 > docs/evidence/2995/R2-gzip-public.txt",
+      "artifacts": [
+        "docs/evidence/2995/R2-gzip-public.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `GZIP_ENCODING=1`、`GZIP_VARY=1`、`GZIP_ROUNDTRIP_MATCH=1`、`GZIP_NO_HEADER_PLAIN=1`、`GZIP_Q0_PLAIN=1`、`GZIP_RATIO_OK=1`、`GZIP_TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "GZIP_ENCODING=1 GZIP_VARY=1 GZIP_ROUNDTRIP_MATCH=1 GZIP_NO_HEADER_PLAIN=1 GZIP_Q0_PLAIN=1 GZIP_RATIO_OK=1 GZIP_TEST_EXIT=0（R2-gzip-public.txt；真实 PG 50 条 summary + 中间件单测，RESULT: PASS）",
+      "expected": "7 token 全为期望值",
+      "negative": "浏览器声明 gzip 但响应未压缩 → `GZIP_ENCODING=0`；解压后与明文不一致 → `GZIP_ROUNDTRIP_MATCH=0`；`gzip;q=0` 仍压缩 → `GZIP_Q0_PLAIN=0`；压缩后不小于原始 50% → `GZIP_RATIO_OK=0`",
+      "negative_result": "负例判据已固化在 TestGzip2995 + TestPublicInstrumentsSummaryGzip2995：声明 gzip 却明文 → GZIP_ENCODING=0；往返不等 → GZIP_ROUNDTRIP_MATCH=0；q=0 仍压缩 → GZIP_Q0_PLAIN=0；压缩后不小于原始 50% → GZIP_RATIO_OK=0。本轮全部 token 为期望值，RESULT: PASS。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2995.sh r3 > docs/evidence/2995/R3-home-fields-summary.txt",
+      "artifacts": [
+        "docs/evidence/2995/R3-home-fields-summary.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIELDS_SUMMARY_FIRST=1`、`FIELDS_SUMMARY_LOADMORE=1`、`WEAPP_FIELDS_SUMMARY=1`、`R1_PRICE_REQUESTS=1`、`R1_SORT_PARAM=1`、`R1_PAGE_SIZE=50`、`R2_ROLLBACK=1`、`WEAPP_PARITY=1`、`RENDER_TOKENS=1`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "FIELDS_SUMMARY_FIRST=1 FIELDS_SUMMARY_LOADMORE=1 WEAPP_FIELDS_SUMMARY=1 R1_PRICE_REQUESTS=1 R1_SORT_PARAM=1 R1_PAGE_SIZE=50 R2_ROLLBACK=1 WEAPP_PARITY=1 RENDER_TOKENS=1 VITEST_EXIT=0（R3-home-fields-summary.txt；vitest 19/19，RESULT: PASS）",
+      "expected": "10 token 全为期望值",
+      "negative": "首屏缺 `fields=summary` → `FIELDS_SUMMARY_FIRST=0`；loadMore 缺 `fields=summary` → `FIELDS_SUMMARY_LOADMORE=0`；weapp 未同步 → `WEAPP_FIELDS_SUMMARY=0`；测试退化源码 grep 无 render/fireEvent/screen → `RENDER_TOKENS=0`；既有排序/回滚回归 → 对应 token 非期望值",
+      "negative_result": "负例判据已固化在 home-sort.test.jsx：首屏缺 fields=summary → FIELDS_SUMMARY_FIRST=0；loadMore 缺 → FIELDS_SUMMARY_LOADMORE=0；weapp 未同步 → WEAPP_FIELDS_SUMMARY=0；测试无 render/fireEvent/screen → RENDER_TOKENS=0；既有排序/回滚回归 → 对应 token 非期望值。本轮全部 token 为期望值，RESULT: PASS。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2995.sh r4 > docs/evidence/2995/R4-doc-contract.txt",
+      "artifacts": [
+        "docs/evidence/2995/R4-doc-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `API_DOC_FIELDS=1`、`API_DOC_SUMMARY=1`、`API_DOC_GZIP=1`、`FRONTPAGE_DOC_SUMMARY=1`、`UI_DOC_SUMMARY=1`、`ENDPOINT_REGISTRY_OK=1`、`DOC_STALE=0`；末行 `RESULT: PASS`",
+      "actual": "API_DOC_FIELDS=1 API_DOC_SUMMARY=1 API_DOC_GZIP=1 FRONTPAGE_DOC_SUMMARY=1 UI_DOC_SUMMARY=1 ENDPOINT_REGISTRY_OK=1 DOC_STALE=0（R4-doc-contract.txt；GET /api/public/instruments OK=1 UNKNOWN=0 TOTAL=1，RESULT: PASS）",
+      "expected": "7 token 全为期望值",
+      "negative": "api.md 缺 `fields=summary` → `API_DOC_FIELDS=0` 或 `API_DOC_SUMMARY=0`；缺 gzip 说明 → `API_DOC_GZIP=0`；frontpage/ui 未同步 → 对应 token=0；任一文档残留「无投影」旧口径 → `DOC_STALE=1`；文档写成新端点或改方法 → `ENDPOINT_REGISTRY_OK=0`",
+      "negative_result": "负例判据已固化在 verify-2995.sh r4：api.md 缺 fields/summary/gzip 锚点 → API_DOC_*=0；frontpage/ui 未同步 → 对应 token=0；残留旧口径 → DOC_STALE=1；文档新增/改端点 → ENDPOINT_REGISTRY_OK=0。本轮全部 token 为期望值，RESULT: PASS。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2995.sh r5 > docs/evidence/2995/R5-quality.txt",
+      "artifacts": [
+        "docs/evidence/2995/R5-quality.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `GO_BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "GO_BUILD_EXIT=0 ESLINT_NO_UNDEF=0 ESLINT_EXIT=0（R5-quality.txt；backend go build ./... + 前端定向 ESLint，RESULT: PASS）",
+      "expected": "3 token 全为期望值",
+      "negative": "后端编译失败 → `GO_BUILD_EXIT` 非 0；前端引入未定义引用 → `ESLINT_NO_UNDEF>0` 或 `ESLINT_EXIT` 非 0",
+      "negative_result": "负例判据已固化在 verify-2995.sh r5：编译失败 → GO_BUILD_EXIT 非 0；未定义引用 → ESLINT_NO_UNDEF>0 且 ESLINT_EXIT 非 0。本轮全部 token 为期望值，RESULT: PASS。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}

@@ -676,7 +676,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 **证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）
 
-**#3161 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`，以及 `PUT /api/users/me` 修改证件照键）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 pending `registration` 批次，写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；首次上传（该侧无旧值）不算变更（无审计、无消息）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」。
+**#3161/#3517 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`、`POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换，以及 `PUT /api/admin/user-management/:id`）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（含 `registration`/`identity`/存量空 kind，reason=`证件已变更，请重新采集`），`second_doc` pending 独立保留；写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；同值重提交 no-op（不写列、不重置、不审计；管理员 PUT 仅有同值照片字段时返回 200 成功），首次上传（该侧无旧值）不算变更（无审计、无消息）。`real_name`/`id_card_no` 信息变更作废非 `second_doc` pending 人脸批次（reason=`身份信息已变更，请重新采集`）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」；删除 `side=other` 同时拒绝 pending `second_doc`；第二证件操作永不改 `face_verified`。派生（#3517）：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；上述两种作废 reason 的 `rejected` 批次不参与最新人脸批次派生（视为无有效批次）；`PUT /api/admin/user-management/:id` 纳入同一入口规则。
 
 **审核端（#3162 取代 #2057 裁定3）**: 第二证件类型与介绍信已退役 —— `kind=second_doc` 的 approve **不再要求** `second_doc_type`、**不再返回** `40912 no_intro_letter`，只写 `id_photo_other_verified=true`；请求若仍带 `second_doc_type` 一律接受并忽略。审核队列条目仍返回历史只读的 `id_photo_other_type` / `intro_letter_url`（历史值可能为空，前端须容忍）。
 
@@ -811,7 +811,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314） |
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
@@ -1996,6 +1996,7 @@ POST /api/confirmation-sessions/:id/reject
 | level_id | string | 级别 ID (可选) |
 | tenant | string | 租户 ID (可选, 不传则返回所有租户) |
 | sort | string | 服务端排序（可选）：`price_asc` / `price_desc`。大小写不敏感、两端去空格；缺省或未知值 → 保持 `created_at DESC`（#3047） |
+| fields | string | 响应字段投影（可选）：仅 `summary` 生效。大小写不敏感、两端去空格；缺省或未知值 → full（保持既有 21 键响应）。`fields=summary` 只返回卡片所需 10 键（`id`、`sn`、`category_name`、`level_name`、`cover_image`、`thumbnail`、`images`、`daily_rate_cents`、`pricing`、`stock_status`），`images` 截断为最多 1 项（空值/非数组/坏 JSON 降级为 `[]`）；排序、过滤、`total`、分页与 full 逐件一致（#2995） |
 
 **响应**:
 ```json
@@ -2064,6 +2065,15 @@ POST /api/confirmation-sessions/:id/reject
 **可见性**：`sort` 模式下服务端**排除** `stock_status IN ('archived','lost')`（与前端 `normalizeHomeInstrumentPages` 的丢弃语义一致，保证 `total` 与实际页长自洽）。本端点**不新增** `exclude_status` 参数。
 
 **缺省不回归**：`sort` 缺省或未知值 → `ORDER BY created_at DESC`，且**不过滤** `archived`/`lost`（与 #2451 契约一致）；`page` / `pageSize`（最大 100）/ `total` 语义不变，`sort` 只影响 `ORDER BY` 与归档/丢失过滤。
+
+
+#### 5.1.1.2 响应字段投影 `fields=summary` 与透明压缩（#2995）
+
+**接口**：`GET /api/public/instruments`（新增可选查询参数 `fields`；**不新增端点、不改方法**，排序/过滤/`total`/分页与 full 完全复用现有路径）。
+
+`fields=summary` 返回首页卡片所需的 **10 个响应键**：`id`、`sn`、`category_name`、`level_name`、`cover_image`、`thumbnail`、`images`、`daily_rate_cents`、`pricing`、`stock_status`；省略 `description`、`site_*`、`tenant_*`、`category_id`、`level_id`、`base_daily_rate`、`total_price` 等非卡片字段。`pricing`/`daily_rate_cents`/`stock_status` 与 full 逐件相同；`images` 保持 JSON 数组字符串 wire 类型且最多 1 项（空值/非数组/坏 JSON 降级为 `[]`，不得 500）。缺省或未知 `fields` 值（如 `full` / `unknown`）按 full 21 键响应处理。
+
+**透明压缩**：publicGroup 对 `Accept-Encoding: gzip` 做响应压缩——客户端接受 gzip 时返回 `Content-Encoding: gzip` 与 `Vary: Accept-Encoding`，解压后 JSON 与明文逐字相等；缺失 `Accept-Encoding` 或 `gzip;q=0` 时返回原明文且不设置 `Content-Encoding`；保留 `Cache-Control: no-store` 等 no-cache 头。
 
 
 ### 5.1.2 乐器详情
@@ -5557,10 +5567,12 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 > **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
 
-> **#3400 `membership` 支付形态（provider 判定 `payProviderFor`）**：
-> - 有 `open_id`（含 session 内已解析的微信身份）→ **JSAPI**，响应 `prepay_id`；
-> - 无 `open_id` + 浏览器/H5/PC（无 `X-Client-Platform: weapp`）→ **Native 扫码**，响应 `code_url`（H5 支付页据此渲染二维码并轮询 `POST /api/pay/query`）；
-> - 无 `open_id` + 小程序 → `40002 membership payment requires open_id`（小程序无二维码可扫，禁止静默降级）；拒绝时不落支付记录。
+> **客户端能力与支付 provider（#3401）**：
+> - 单一判定 `payProviderFor(isMiniProgram, openid)`：非小程序（H5/PC 浏览器）恒 **Native**（`code_url`），与 `open_id` 是否存在无关；小程序恒 **JSAPI**（`prepay_id`），缺 openid 显式 `40002`（不静默降级 Native）。rent 家族、renewal、membership 全部复用该判定。
+> - `X-Client-Platform` 取值与优先级：显式声明优先于 UA——`weapp` / `miniprogram` / `mini-program` → 小程序；`h5` / `web` / `pc` / `browser` → 浏览器；缺头时回退 User-Agent 含 `miniProgram`。
+> - 响应形态：小程序 → `prepay_id` + 签名参数（`app_id`/`time_stamp`/`nonce_str`/`package`/`sign_type`/`pay_sign`）；H5/PC 浏览器 → `code_url`（无 `prepay_id`，前端渲染二维码并轮询 `POST /api/pay/query`）。
+> - `open_id` 请求字段仅对 JSAPI 有意义；浏览器请求不再调用 IAM 回填 openid。
+> - 小程序缺 openid → `40002`（rent 家族「微信支付身份缺失，请退出后重新登录再试」/ renewal「续期支付缺少微信身份，请重新进入后重试」/ membership `membership payment requires open_id`），且不落支付记录。
 
 **请求 Body**:
 | 字段 | 类型 | 说明 |
@@ -5658,7 +5670,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: 上传身份证照片（multipart/form-data）
 
-**#3166（证件变更复审回流）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。
+**#3166/#3517（证件变更复审回流与全部入口一致）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化、`PUT /api/admin/user-management/:id` 替换/清空与同值 no-op），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。#3517：`PUT /admin/user-management/:id` 照片字段按归一化 key 比较，仅值实际变化写归一化 key 并同事务触发失效/回流；同值仅照片字段返回 `20000` 成功 no-op。
 
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
@@ -5666,7 +5678,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - 表单字段 `second_doc_type` / `intro_letter_url` 仍接受（旧客户端兼容），但**不校验、不落库、不报错**（不再有 `40902 no_intro_letter`，非法枚举也不返回 `40002`）
 - `id_photo_other_type` / `intro_letter_url` 为历史只读列：提交/更换第二证件只重置 `id_photo_other_verified=false`，历史值原样保留（不回填、不清空）
 - **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
-- **#3161（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 pending `registration` 批次、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息
+- **#3161/#3517（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason=`证件已变更，请重新采集`，`second_doc` pending 保留）、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息；`front/back 任一缺失` 时派生 `none`；`PUT /api/admin/user-management/:id` 同规则
 
 **响应**:
 ```json
@@ -5949,6 +5961,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **⚠️ 字段边界**: 仅返回审核所需证件照/自拍（平台员工可见）；**禁止返回**身份证号明文（real_name 可按需展示，id_card_no 必须脱敏或省略）。
 
+**字段口径（#3519）**: `id_info_collected=true` 当且仅当该用户 5 项实名信息（`real_name` / `id_card_no` / `id_card_expire` / `id_card_authority` / `id_card_address`）TrimSpace 后均非空；仅姓名+证号（自动核身 token 预写）或任一缺项按未采录处理（`id_info_collected=false`，不返回摘要字段）。
+
 ---
 
 **接口**: `GET /api/admin/face-review/history`（#2242）
@@ -5960,6 +5974,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **参数**: `page`（默认 1）/ `page_size`（默认 20）/ `real_name`（模糊匹配 **审批快照姓名 ∪ `users.real_name`**）/ `user_id` / `action`（`approve`|`reject`）
 
 > 展示口径（#2242 审计修复）：`real_name` **以审批快照为准**（改名不影响历史）；仅旧审批无快照时回退 users 当前值。搜索同时覆盖快照姓名与当前实名。
+
+> 快照缺字段回退（#3519）：`id_card_no_masked` / `id_card_expire` / `id_card_authority` / `id_card_address` 快照为空时回退 `users` 当前值（证件号仍仅后四位掩码 `****1234`）；快照已有值永远优先（不被当前值覆盖）；仅展示不回写 `audit_logs`。
 
 **响应**:
 ```json
@@ -6014,6 +6030,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
 **逻辑**:
+- **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
 - reject → 批次 rejected + reason（顾客可重新采集新批次）
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）

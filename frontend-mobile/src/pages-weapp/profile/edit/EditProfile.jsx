@@ -387,7 +387,7 @@ export default function EditProfile() {
             <IdPhotoUploader side="other" initialUrl={idPhotoOther}
               beforeUpload={gateSecondDoc}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
-              onChange={(u) => { setIdPhotoOther(u); if (u) setIdPhotoOtherVerified(false) }} leftAligned />
+              onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
           </View>
           {/* #2039: 第二证件以身份证正反面为前提（后端强制；此处前置提示） */}
           {(!idPhotoFront || !idPhotoBack) && (

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3157,
+  "build": "1.0.cda76933dd08",
+  "commit": "cda76933dd08c1ad0c1c3460c82ee6d6b078f89c",
+  "dirty": false,
+  "plan_sha256": "90315fde43e7eb360a0dde447d91eef55e26b2e2b5dd840d35f7dd6c8fb25567",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3157.sh r1 > docs/evidence/3157/R1-identity-unit.txt`",
+      "artifacts": [
+        "docs/evidence/3157/R1-identity-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`ID_FULL=1`、`ID_NO_SITE=1`、`ID_NO_ORG=1`、`ID_EMAIL_FALLBACK=1`、`ID_NO_LEAD_TRAIL=1`、`ID_ORDER=1`",
+      "actual": "ID_FULL=1 ID_NO_SITE=1 ID_NO_ORG=1 ID_EMAIL_FALLBACK=1 ID_NO_LEAD_TRAIL=1 ID_ORDER=1（R1-identity-unit.txt，RESULT: PASS）",
+      "expected": "6 个 token 取期望值",
+      "negative": "漏 siteName → `ID_NO_SITE=0`；无 org 仍带分隔符 → `ID_NO_LEAD_TRAIL=0`；顺序错 → `ID_ORDER=0`",
+      "negative_result": "identity.test.js R1-2 注入负例实测：naiveJoin（缺段不省略/无组织仍带分隔符）→ ID_NO_SITE=0 且 ID_NO_LEAD_TRAIL=0；组织段顺序颠倒 → ID_ORDER=0。本轮生产函数 token 全 1（RESULT: PASS）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3157.sh r2 > docs/evidence/3157/R2-pc-wiring.txt`",
+      "artifacts": [
+        "docs/evidence/3157/R2-pc-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_ME_TENANT=1`、`PC_ME_SITE=1`、`PC_TOPBAR_USES_IDENTITY=1`、`PC_WIRING_NEG_RED=1`、`PC_ESLINT_NOUNDEF=0`",
+      "actual": "PC_ME_TENANT=1 PC_ME_SITE=1 PC_TOPBAR_USES_IDENTITY=1 PC_WIRING_NEG_RED=1 PC_ESLINT_NOUNDEF=0（R2-pc-wiring.txt，RESULT: PASS）",
+      "expected": "5 个 token 取期望值",
+      "negative": "删 tenant_name 消费 → `PC_ME_TENANT=0`；删 site_name → `PC_ME_SITE=0`；旧顶栏渲染 → `PC_TOPBAR_USES_IDENTITY=0`",
+      "negative_result": "topbarIdentity-3157.test.mjs R2-3 注入负例实测：删 tenant_name 消费 → PC_ME_TENANT=0；删 site_name 消费 → PC_ME_SITE=0；顶栏改回旧渲染 → PC_TOPBAR_USES_IDENTITY=0；PC_WIRING_NEG_RED=1。ESLint no-undef=0。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3157.sh r3 > docs/evidence/3157/R3-pc-build.txt`",
+      "artifacts": [
+        "docs/evidence/3157/R3-pc-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_BUILD_RC=0`",
+      "actual": "PC_BUILD_RC=0（R3-pc-build.txt，RESULT: PASS）",
+      "expected": "1 个 token 取期望值",
+      "negative": "语法错误 → `PC_BUILD_RC` ≠ 0",
+      "negative_result": "R3 构建干净工作树 exit=0；语法错误/构建失败时 npm run build 非 0，PC_BUILD_RC 变为非 0 使断言失败（脚本按实际 rc 输出并 expect 0）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3157.sh r4 > docs/evidence/3157/R4-docs.txt`",
+      "artifacts": [
+        "docs/evidence/3157/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_IDENTITY_FORMAT=1`、`DOC_UI_ORIGIN=1`、`DOC_UI_NO_STALE_JWT_ROLE=1`",
+      "actual": "DOC_UI_IDENTITY_FORMAT=1 DOC_UI_ORIGIN=1 DOC_UI_NO_STALE_JWT_ROLE=1（R4-docs.txt，RESULT: PASS）",
+      "expected": "3 个 token 取期望值",
+      "negative": "保留旧格式 → `DOC_UI_IDENTITY_FORMAT=0`；缺来源说明 → `DOC_UI_ORIGIN=0`",
+      "negative_result": "ui.md §三 已移除旧格式 👤 **{name}** (**{role}**) 与过期 JWT role 行；若保留旧格式 DOC_UI_IDENTITY_FORMAT=0，若缺 tenant_name/site_name 来源说明 DOC_UI_ORIGIN=0，若保留旧 role 行 DOC_UI_NO_STALE_JWT_ROLE=0。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}
