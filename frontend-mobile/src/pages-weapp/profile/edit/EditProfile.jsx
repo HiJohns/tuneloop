@@ -27,6 +27,8 @@ export default function EditProfile() {
   const [idPhotoBack, setIdPhotoBack] = useState('')
   const [idPhotoOther, setIdPhotoOther] = useState('')
   const [idPhotoOtherVerified, setIdPhotoOtherVerified] = useState(false) // #1924: 第二证件审核态
+  const [idPhotoOtherStatus, setIdPhotoOtherStatus] = useState('') // #3518: 第二证件审核状态
+  const [idPhotoOtherRejectReason, setIdPhotoOtherRejectReason] = useState('') // #3518: 第二证件驳回原因
   const [realName, setRealName] = useState('')
   const [idCardNo, setIdCardNo] = useState('')
   const [faceVerified, setFaceVerified] = useState(false)
@@ -44,6 +46,7 @@ export default function EditProfile() {
   const photoUploading = photoState.uploading
   const photoSaved = photoState.saved // #3486: 上传/删除成功即已自动持久化
   const hadUploadingRef = useRef(false)
+  const idPhotoOtherRef = useRef(null)
   const baseUrl = env.apiBaseUrl
   const navigate = useNavigate()
 
@@ -101,6 +104,8 @@ export default function EditProfile() {
           setIdPhotoBack(result.data.id_photo_back || '')
           setIdPhotoOther(result.data.id_photo_other || '')
           setIdPhotoOtherVerified(result.data.id_photo_other_verified || false) // #1924
+          setIdPhotoOtherStatus(result.data.id_photo_other_status || '') // #3518
+          setIdPhotoOtherRejectReason(result.data.id_photo_other_reject_reason || '') // #3518
           setRealName(result.data.real_name || '')
           setIdCardNo(result.data.id_card_no || '')
           setFaceVerified(result.data.face_verified || false)
@@ -126,6 +131,8 @@ export default function EditProfile() {
         setIdPhotoBack(localOverride.backCleared ? '' : (result.data.id_photo_back || ''))
         setIdPhotoOther(result.data.id_photo_other || '')
         setIdPhotoOtherVerified(result.data.id_photo_other_verified || false)
+        setIdPhotoOtherStatus(result.data.id_photo_other_status || '') // #3518
+        setIdPhotoOtherRejectReason(result.data.id_photo_other_reject_reason || '') // #3518
         setFaceVerified(result.data.face_verified || false)
         setFaceVerifiedAt(result.data.face_verified_at || '')
         setIdVerifyStatus(result.data.id_verify_status || '')
@@ -386,11 +393,31 @@ export default function EditProfile() {
           {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
           <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
           <View>
-            <IdPhotoUploader side="other" initialUrl={idPhotoOther}
+            <IdPhotoUploader ref={idPhotoOtherRef} side="other" initialUrl={idPhotoOther}
               beforeUpload={gateSecondDoc}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
               onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
           </View>
+          {/* #3518: 第二证件审核状态/驳回重提入口（保持 #3162：无类型选择、无介绍信） */}
+          {idPhotoOtherStatus === 'pending' && (
+            <Text data-testid="second-doc-pending" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>第二证件照审核中</Text>
+          )}
+          {idPhotoOtherStatus === 'approved' && (
+            <Text data-testid="second-doc-approved" style={{ fontSize: 12, color: '#16a34a', marginTop: 6, display: 'block' }}>第二证件已认证</Text>
+          )}
+          {idPhotoOtherStatus === 'rejected' && (
+            <View data-testid="second-doc-rejected" style={{ marginTop: 8, padding: 10, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca' }}>
+              <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>第二证件审核未通过</Text>
+              {idPhotoOtherRejectReason ? (
+                <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>{`驳回原因：${idPhotoOtherRejectReason}`}</Text>
+              ) : null}
+              <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>仅需重新提交第二证件照，无需重新进行人脸识别</Text>
+              <View data-testid="second-doc-resubmit" onClick={() => idPhotoOtherRef.current?.chooseFile()}
+                style={{ marginTop: 8, height: 36, backgroundColor: '#fee2e2', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+                <Text style={{ fontSize: 13, color: '#b91c1c', fontWeight: '700' }}>重新提交第二证件照</Text>
+              </View>
+            </View>
+          )}
           {/* #2039: 第二证件以身份证正反面为前提（后端强制；此处前置提示） */}
           {(!idPhotoFront || !idPhotoBack) && (
             <Text style={{ fontSize: 12, color: '#a16207', marginTop: 6, display: 'block' }}>

@@ -52,6 +52,42 @@ type faceReviewItem struct {
 	IDCardExpire    string   `json:"id_card_expire,omitempty"`    // #1822: 已采录摘要（弹窗只读核对）
 	IDCardAuthority string   `json:"id_card_authority,omitempty"` // #1822: 已采录摘要
 	IDCardAddress   string   `json:"id_card_address,omitempty"`   // #1822: 已采录摘要
+	// #3518: 仅 second_doc 队列条目返回用户最近一次核身/注册核身批次的
+	// 自拍照片与视频（来源 batch_id/kind/提交时间）；无可取批次时缺省。
+	LatestFaceCapture *latestFaceCapture `json:"latest_face_capture,omitempty"`
+}
+
+// latestFaceCapture is the latest non-second_doc/non-identity capture batch
+// attached to a second_doc queue item (#3518).
+type latestFaceCapture struct {
+	BatchID     string   `json:"batch_id"`
+	Kind        string   `json:"kind"`
+	SubmittedAt string   `json:"submitted_at"`
+	SelfieURLs  []string `json:"selfie_urls"`
+}
+
+// latestFaceCaptureBatch returns the user's most recent face-capture batch
+// excluding second_doc (#3162/#3314) and identity (#3166) batches.
+func latestFaceCaptureBatch(db *gorm.DB, userID string) (*models.FaceCaptureBatch, error) {
+	var batch models.FaceCaptureBatch
+	if err := db.Where("user_id = ? AND kind IS DISTINCT FROM ? AND kind IS DISTINCT FROM ?", userID, faceCaptureKindSecondDoc, "identity").
+		Order("submitted_at DESC").First(&batch).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &batch, nil
+}
+
+// faceCaptureMediaAssets returns the media_assets bound to a face_capture batch.
+func faceCaptureMediaAssets(db *gorm.DB, batchID string) ([]models.MediaAsset, error) {
+	var assets []models.MediaAsset
+	if err := db.Where("source_id = ? AND source_type = ?", batchID, "face_capture").
+		Order("created_at ASC").Find(&assets).Error; err != nil {
+		return nil, err
+	}
+	return assets, nil
 }
 
 // maskIDCardNo（#2242）：证件号仅保留后四位（与队列展示同口径）。
@@ -201,6 +237,28 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 			Order("created_at ASC").Find(&assets)
 		for _, a := range assets {
 			item.SelfieURLs = append(item.SelfieURLs, resolveSelfieURL(c.Request.Context(), a.StorageKey))
+		}
+		// #3518: second_doc 条目附带最近核身/注册核身批次的自拍照片与视频。
+		if b.Kind == faceCaptureKindSecondDoc {
+			captureBatch, err := latestFaceCaptureBatch(db, b.UserID)
+			if err != nil {
+				log.Printf("[FaceReview] latest face capture batch query failed for user %s: %v", b.UserID, err)
+			} else if captureBatch != nil {
+				captureAssets, err := faceCaptureMediaAssets(db, captureBatch.ID)
+				if err != nil {
+					log.Printf("[FaceReview] latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
+				}
+				urls := make([]string, 0, len(captureAssets))
+				for _, a := range captureAssets {
+					urls = append(urls, resolveSelfieURL(c.Request.Context(), a.StorageKey))
+				}
+				item.LatestFaceCapture = &latestFaceCapture{
+					BatchID:     captureBatch.ID,
+					Kind:        captureBatch.Kind,
+					SubmittedAt: captureBatch.SubmittedAt.Format(time.RFC3339),
+					SelfieURLs:  urls,
+				}
+			}
 		}
 		items = append(items, item)
 	}
@@ -476,6 +534,29 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 	if addr != "" {
 		snapshot["id_card_address"] = addr
+	}
+	// #3518: second_doc 快照记录当时第二证件照存储键与最近核身批次素材引用
+	// （仅 storage key，不存临时签名 URL；不写 second_doc_type，保持 #3162/#3298）。
+	if batch.Kind == faceCaptureKindSecondDoc {
+		if targetUser.IdPhotoOther != nil {
+			if photoKey := normalizeMediaKey(strings.TrimSpace(*targetUser.IdPhotoOther)); photoKey != "" {
+				snapshot["second_doc_photo"] = photoKey
+			}
+		}
+		if captureBatch, err := latestFaceCaptureBatch(db, batch.UserID); err != nil {
+			log.Printf("[FaceReview] snapshot latest face capture query failed for user %s: %v", batch.UserID, err)
+		} else if captureBatch != nil {
+			snapshot["latest_face_capture_batch_id"] = captureBatch.ID
+			if captureAssets, err := faceCaptureMediaAssets(db, captureBatch.ID); err != nil {
+				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
+			} else {
+				keys := make([]string, 0, len(captureAssets))
+				for _, a := range captureAssets {
+					keys = append(keys, normalizeMediaKey(a.StorageKey))
+				}
+				snapshot["latest_face_capture_media_keys"] = keys
+			}
+		}
 	}
 	if req.Action == "approve" {
 		snapshot["result"] = "approved"
