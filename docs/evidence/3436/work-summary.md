@@ -6,7 +6,7 @@
 - build: 1.0.0fa86ec29313
 - commit: 0fa86ec29313dad8fd15194fe349e498bdb0fb53
 - dirty: false
-- gate: not recorded (docs/evidence/3436/pre-ready-3436.json absent)
+- gate: PASS (pre-ready-3436.json @ 20261216-041558)
 - evidence rows: 7/7 PASS
 
 ### Evidence Contract
@@ -48,7 +48,7 @@
 - commit: 0fa86ec29313dad8fd15194fe349e498bdb0fb53
 - dirty: false
 - plan_sha256: 117a04dab327e34a7651c44338af932eadf3367ceb9b9790b9b14b7420ec8c36
-- head: 0fa86ec29313dad8fd15194fe349e498bdb0fb53
+- head: 953c4100e7c3ccd2fecae29f97e04b08a762da2b
 
 ### Conclusion
 
