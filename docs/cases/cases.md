@@ -1365,7 +1365,7 @@ sequenceDiagram
 5. **绑定语义（#2016/#2025 一人一记录）**：绑定关系唯一权威源 = `wx_user_bindings`（openid ↔ user_id）；`users.wx_openid`（旧缓存列）已废弃。同一微信号在兼容期内可存在多条历史绑定（存量多户），新流程按一人一记录收敛（不再为同一人新建第二户）。PC 扫码确认（#2410）只走 IAM `/api/v1/auth/wx-bind`，`exchange_token` 为唯一权威；`IAMClient.UpdateUser` / `UpdateUserWithToken` 对非空 `wx_openid` 在发请求前直接拒绝，空值解绑仍走 IAM 删除绑定行，禁止绕过 `needs_merge`
 6. **解绑（#2020，D4 衔接）**：`POST /api/users/me/wechat-unbind` 必须**删除该用户对应的 `wx_user_bindings` 行**（beaconiam `UpdateUser` 空 `wx_openid` 分支由 no-op 改为 DELETE）；解绑后 `wx-accounts` 不再返回该账户
 7. **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 的 `merge_ticket` 是唯一授权（一次性、5 分钟）。合并方向固定为 **X（绑定二维码目标/管理员预建）→ obsolete，Y（openid 已绑定的员工个人账户）保留**。**不迁移 X 的密码**（防止管理员初始密码静默覆盖员工个人密码）；组织关系/职能角色由 IAM 迁移，本地 `site_members` / `merchant_members` / `technician_profiles` 由 tuneloop 同步（`user.account_merged` 回调兜底）；合并后小程序清理会话，重新登录即可在个人中心看到「切换登录点」。
-8. **合并后设置登录凭据（#2446）**：P1 合并响应返回 `needs_credentials` / `suggested_username`。若为 true，Bind 成功页显示「设置登录账号」；员工个人中心在 `/users/me.needs_credentials=true` 时显示同一入口。表单用户名 4–32 位字母/数字/下划线、**不得等于手机号**（否则 `needs_credentials` 仍为 true）；密码 ≥8 位且含大小写/数字。`PUT /users/me` 成功返回 `relogin=true`，清会话重新登录；之后用新用户名/密码登录 PC 后台。
+8. **合并后设置登录凭据（#2446 / #3546）**：P1 合并响应返回 `needs_credentials` / `suggested_username`。若为 true，Bind 成功页显示「设置登录账号」；员工个人中心在 `/users/me.needs_credentials=true` 时不再显示独立行，入口**并入「个人资料」页**（weapp-only、仅员工上下文且 `needs_credentials=true` 时显示，点击进入 `/pages-weapp/credentials/index`）；纯顾客不显示（`GET /api/users/me` 对纯顾客恒返回 `needs_credentials=false`）。表单用户名 4–32 位字母/数字/下划线、**不得等于手机号**（否则 `needs_credentials` 仍为 true）；密码 ≥8 位且含大小写/数字。`PUT /users/me` 成功返回 `relogin=true`，清会话重新登录；之后用新用户名/密码登录 PC 后台。
 
 ## 4.2 人员管理
 
@@ -1579,39 +1579,36 @@ checkRule() - 权限位过滤
 **入口/前置**：微信小程序内无账号游客进入注册页（`/pages-weapp/profile-complete/index`，标题「注册账号」）；可携带 `?session_id=`（中断恢复）、`?ref=`/`scene=ref=`（推荐码）、`?phone=`。
 
 **提交前校验（本地，不建号）**：
-- 必填：姓名、手机号
-- 实名证件（#1845 口径：身份证默认必填；**学生证豁免**——选择「学生证」类型并上传学生证照即可跳过身份证正反面，**不做年龄判定**；其余证件类型不豁免）
-- 校验失败 toast 阻断，不发任何请求
+- 必填：姓名、手机号、协议同意（#1923）
+- 实名证件（#1924/#3162 现行口径）：**身份证正面/反面均必填并上传**（不做年龄判定）；**第二证件照（`side=other`）选填**，只需上传证件照，**无类型选择、无介绍信**；旧客户端传入的 `second_doc_type` / `intro_letter_url` 接受并忽略、不落库
+- 校验失败 toast「请先上传身份证正反面照片」阻断，不发任何请求
 
-| 用户证件组合 | 身份证正/反面 | 学生证（other + 类型=学生证） | 其他证件类型（教职工/教师/工作/其他） | 放行 |
-|------|:---:|:---:|:---:|:---:|
-| 有身份证（默认） | 必填并上传 | 可选 | 可选 | ✅ |
-| 学生（能提供学生证） | **可跳过** | 必填并上传（豁免条件） | — | ✅ 注册后强制引导人脸识别 |
-| 选了「学生证」但未传学生证图 | 回退为必填 | ❌ 未满足 | — | ❌ toast「请先上传身份证正反面照片」 |
-| 仅教职工/教师/工作证等其他类型、无身份证 | 必填并上传 | — | 可上传 | ❌ 同上 |
+| 证件照片槽位 | 是否必填 | 说明 |
+|------|:---:|------|
+| 身份证正面（`side=front`） | 必填 | #1924 取消旧豁免，与反面一起纳入必填校验 |
+| 身份证反面（`side=back`） | 必填 | 同上 |
+| 第二证件照（`side=other`） | 选填 | 仅上传证件照；不区分类型、无介绍信（#3162） |
 
 **提交流程**：
-1. 通过校验 → `POST /auth/registration-sessions` 创建 pending session（exchange_token + 新 wx_code；姓名/昵称/手机/邮箱/地址/证件类型随表单）→ 拿 `session_id`
+1. 通过校验 → `POST /auth/registration-sessions` 创建 pending session（exchange_token + 新 wx_code；表单只含姓名/昵称/手机/邮箱/地址等，**不含已退役的类型/介绍信字段**）→ 拿 `session_id`；旧客户端传入 `second_doc_type` / `intro_letter_url` 由服务端接受并忽略、不落库
 2. **仅对「本地已选图」的槽位**调用 `uploadPending(session_id)` 串行上传（会话级匿名端点）；空槽返回 skip **不计失败**（修复：只传身份证不再误报「证件照上传失败」）；resume 会话已传侧自动跳过
 3. 真实上传失败 → modal 精确到失败侧面（如「身份证正面上传失败，可在注册后于『编辑资料』补传」）[继续支付 / 重试]
-4. 学生证豁免路径：提交前写标记 `reg_student_exempt`（供支付完成页引导人脸）
-5. `redirectTo /payment?type=membership&session_id=xxx&amount=xx`
+4. `redirectTo /payment?type=membership&session_id=xxx&amount=xx`
 
-**resume 中断恢复**（带 `?session_id=` 重进）：GET session → 回填姓名/昵称/手机/邮箱/地址/**证件类型**/**已上传证件侧**（id_photos map）→ 必填校验按「已传侧 ∪ 本轮新选图」计算，不重复上传旧照片
+**resume 中断恢复**（带 `?session_id=` 重进）：GET session → 回填姓名/昵称/手机/邮箱/地址/**已上传证件侧**（`id_photos` map，前端只认 `front`/`back`/`other`）→ **不回填已退役的类型字段**；必填校验按「已传侧 ∪ 本轮新选图」计算，不重复上传旧照片
 
 **支付与入会（payment 页 membership）**：
 1. 微信支付成功 → toast「支付成功，注册处理中」→ 1.5s 后轮询 `GET /auth/registration-sessions/:id/status`（≤20 次 × 1s，约 20s 窗口）等待回调建号（`completeRegistrationFromSession`）
 2. 会话 completed → 以新用户身份自动登录（wx-accounts 取 exchange_token → wx-login-select 指定 user_id），落地顺序：
    - ① `post_auth_redirect`（购物车/立即租赁来源）回跳原页
-   - ② 学生证豁免 → `redirectTo /pages-weapp/face-verify/index`（**强制人脸识别引导**）
-   - ③ 其余 → switchTab 个人中心
+   - ② 否则 `switchTab` 个人中心/回首页，并提示「可稍后完成实名认证」（#3006，**不强制进入 `face-verify`**）
 3. 轮询超时（>20s）/ 异常 / 请求永不返回 → **35s 保险丝兜底必达出口**：modal「注册处理中，请稍后返回首页刷新」→ 2s 后回首页；redirectTo 失败也 fallback switchTab——任何路径不得滞留「处理中」按钮（#1845 修复：支付成功卡死只能杀进程）
-4. 人脸核身：FaceVerify 页以 `id_photo_front/back/other` 任一存在即放行采样（学生证即可）；提交 `face-capture` → 员工 `face_review` approve → `face_verified=true`
+4. 人脸核身：FaceVerify 基于已上传证件照状态进入采集（**身份证正/反面是实名前置**；第二证件照不参与人脸核身、不影响 `face_verified`）；提交 `face-capture` → 员工 `face_review` approve → `face_verified=true`
    - **#2105 视频失败口径**：提交响应 `video_saved=false`（视频格式不支持/保存失败）→ 前端 toast「视频保存失败，仅照片已提交，请稍后重试」；批次照常 pending 但仅含照片（不再静默）
-   - ⚠️ 开放问题（见 #1845 评论）：无身份证号学生经 face_review 批准时后端现要求员工填 5 项实名（real_name/id_card_no/…）——**学生证无身份证号，批准路径待产品确认口径**（录学号 / 允许 id_card_no 空置仅核姓名）
+5. 第二证件独立复审（#2311/#3162）：注册完成时若存在第二证件照，服务端**幂等创建 `kind=second_doc`、`status=pending` 批次**；approve 只写 `id_photo_other_verified=true`，**不影响 `face_verified`**
 
 **关键规则**：
-- 证件照片三槽：身份证正面/反面（约 48% 宽）+「学生证、教职工等其他证件」区（选填，标题含学校师生专属绿色通道说明）；证件类型 Picker = 学生证/教职工证/教师证/工作证/其他
+- 证件照片三槽：身份证正面/反面（约 48% 宽，必填）+ 第二证件照（选填；标题「第二证件照（可选）」；无类型选择、无介绍信）
 - 「继续支付」保留：个别证件上传失败不阻断入会，注册后可在编辑资料补传
 - 会员费 99 元 → 回调 `applySideEffects` membership：按金额匹配最高会员等级 + 赠点（规则同下节「会员注册 — 支付 — 激活」）
 

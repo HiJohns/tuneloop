@@ -12,7 +12,7 @@ import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
 import { REJECT_CODE_OPTIONS, SECOND_DOC_TYPE_LABELS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
-import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
+import { faceReviewKindLabel, faceReviewQueueLabel } from '../../../utils/faceReviewKind'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
@@ -148,10 +148,24 @@ export default function FaceReviewPage() {
       ),
     },
     {
+      // #3548: 独立「审核类型」列，同用户两条待审一眼可辨（不再只靠照片列小 Tag）。
+      title: '审核类型',
+      key: 'review_kind',
+      render: (_, record) => {
+        const shortLabel = faceReviewKindLabel(record.kind)
+        const color = shortLabel === '第二证件复审' ? 'blue' : shortLabel === '身份证复审' ? 'purple' : 'green'
+        return (
+          <Tag color={color} data-testid="queue-kind-label">
+            {faceReviewQueueLabel(record.kind)}
+          </Tag>
+        )
+      },
+    },
+    {
       title: '证件照片',
       key: 'id_photos',
       render: (_, record) => (
-        <Space>
+        <Space data-testid="queue-id-photos">
           {(record.id_photos || []).map((url, i) => (
             <Image key={i} src={url} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 4 }} />
           ))}
@@ -161,11 +175,6 @@ export default function FaceReviewPage() {
               第二证件{record.id_photo_other_verified ? '已认证' : '未认证'}
             </Tag>
           )}
-          {record.kind && record.kind !== 'registration' && (
-            <Tag color={record.kind === 'second_doc' ? 'blue' : 'purple'}>
-              {faceReviewKindLabel(record.kind)}
-            </Tag>
-          )}
         </Space>
       ),
     },
@@ -173,6 +182,7 @@ export default function FaceReviewPage() {
       title: '自拍照',
       key: 'selfie_photos',
       render: (_, record) => {
+        if (record.kind === 'second_doc') return <Text type="secondary">不适用</Text>
         const photos = (record.selfie_urls || []).filter((u) => !/\.(mp4|mov|webm)(\?|$)/i.test(u))
         return (
           <Space>
@@ -188,6 +198,7 @@ export default function FaceReviewPage() {
       title: '自拍视频',
       key: 'selfie_videos',
       render: (_, record) => {
+        if (record.kind === 'second_doc') return <Text type="secondary">不适用</Text>
         const videos = (record.selfie_urls || []).filter((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u))
         return (
           <Space direction="vertical" size={4}>

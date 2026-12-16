@@ -52,6 +52,42 @@ type faceReviewItem struct {
 	IDCardExpire    string   `json:"id_card_expire,omitempty"`    // #1822: 已采录摘要（弹窗只读核对）
 	IDCardAuthority string   `json:"id_card_authority,omitempty"` // #1822: 已采录摘要
 	IDCardAddress   string   `json:"id_card_address,omitempty"`   // #1822: 已采录摘要
+	// #3518: 仅 second_doc 队列条目返回用户最近一次核身/注册核身批次的
+	// 自拍照片与视频（来源 batch_id/kind/提交时间）；无可取批次时缺省。
+	LatestFaceCapture *latestFaceCapture `json:"latest_face_capture,omitempty"`
+}
+
+// latestFaceCapture is the latest non-second_doc/non-identity capture batch
+// attached to a second_doc queue item (#3518).
+type latestFaceCapture struct {
+	BatchID     string   `json:"batch_id"`
+	Kind        string   `json:"kind"`
+	SubmittedAt string   `json:"submitted_at"`
+	SelfieURLs  []string `json:"selfie_urls"`
+}
+
+// latestFaceCaptureBatch returns the user's most recent face-capture batch
+// excluding second_doc (#3162/#3314) and identity (#3166) batches.
+func latestFaceCaptureBatch(db *gorm.DB, userID string) (*models.FaceCaptureBatch, error) {
+	var batch models.FaceCaptureBatch
+	if err := db.Where("user_id = ? AND kind IS DISTINCT FROM ? AND kind IS DISTINCT FROM ?", userID, faceCaptureKindSecondDoc, "identity").
+		Order("submitted_at DESC").First(&batch).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &batch, nil
+}
+
+// faceCaptureMediaAssets returns the media_assets bound to a face_capture batch.
+func faceCaptureMediaAssets(db *gorm.DB, batchID string) ([]models.MediaAsset, error) {
+	var assets []models.MediaAsset
+	if err := db.Where("source_id = ? AND source_type = ?", batchID, "face_capture").
+		Order("created_at ASC").Find(&assets).Error; err != nil {
+		return nil, err
+	}
+	return assets, nil
 }
 
 // maskIDCardNo（#2242）：证件号仅保留后四位（与队列展示同口径）。
@@ -180,15 +216,20 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 				item.IDCardAddress = *user.IdCardAddress
 			}
 		}
-		// 证件照三张（隐私边界：仅审核用，不返回身份证号）。
-		if user.IdPhotoFront != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront))
-		}
-		if user.IdPhotoBack != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoBack))
-		}
-		if user.IdPhotoOther != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
+		// #3548: 证件照按批次 kind 分组，避免同用户两条待审互相污染照片标签。
+		//   second_doc → 仅第二证件照（id_photo_other）
+		//   registration / identity / 缺省 → 仅身份证正反面（front、back 顺序）
+		if b.Kind == "second_doc" {
+			if user.IdPhotoOther != nil && *user.IdPhotoOther != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
+			}
+		} else {
+			if user.IdPhotoFront != nil && *user.IdPhotoFront != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront))
+			}
+			if user.IdPhotoBack != nil && *user.IdPhotoBack != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoBack))
+			}
 		}
 		// 自拍素材（media_assets source_id=batch_id，#1790 M5 关联键）。
 		var assets []models.MediaAsset
@@ -196,6 +237,28 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 			Order("created_at ASC").Find(&assets)
 		for _, a := range assets {
 			item.SelfieURLs = append(item.SelfieURLs, resolveSelfieURL(c.Request.Context(), a.StorageKey))
+		}
+		// #3518: second_doc 条目附带最近核身/注册核身批次的自拍照片与视频。
+		if b.Kind == faceCaptureKindSecondDoc {
+			captureBatch, err := latestFaceCaptureBatch(db, b.UserID)
+			if err != nil {
+				log.Printf("[FaceReview] latest face capture batch query failed for user %s: %v", b.UserID, err)
+			} else if captureBatch != nil {
+				captureAssets, err := faceCaptureMediaAssets(db, captureBatch.ID)
+				if err != nil {
+					log.Printf("[FaceReview] latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
+				}
+				urls := make([]string, 0, len(captureAssets))
+				for _, a := range captureAssets {
+					urls = append(urls, resolveSelfieURL(c.Request.Context(), a.StorageKey))
+				}
+				item.LatestFaceCapture = &latestFaceCapture{
+					BatchID:     captureBatch.ID,
+					Kind:        captureBatch.Kind,
+					SubmittedAt: captureBatch.SubmittedAt.Format(time.RFC3339),
+					SelfieURLs:  urls,
+				}
+			}
 		}
 		items = append(items, item)
 	}
@@ -297,14 +360,15 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	// #3298 校验顺序锁定：reason → reject_code → batch(404) → second_doc → 5 项实名 → 姓名确认。
-	// 前两条与既有测试文案绑定（bind_migration_2880_test.go:312 依赖 reason 文案）。
-	if req.Action == "reject" && req.Reason == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
-		return
-	}
+	// #3298/#3547 校验顺序锁定：reject_code → other 的 reason → batch(404) → second_doc → 5 项实名 → 姓名确认。
+	// 标准 4 类（name_mismatch/id_photo_unclear/selfie_mismatch/id_expired）reason 选填（空串/空白接受）；
+	// 仅 reject_code=other 时 reason 必填（保持既有文案，bind_migration_2880_test.go 依赖该文案）。
 	if req.Action == "reject" && !validRejectCode(req.RejectCode) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+		return
+	}
+	if req.Action == "reject" && req.RejectCode == "other" && strings.TrimSpace(req.Reason) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
 		return
 	}
 
@@ -352,7 +416,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 
 	// #3162: 介绍信门禁（40912）随类型退役一并删除。
 
-	// #3298: 结构化驳回 → 顾客可见文案（标签 + 指引 + 可选备注），落库/通知/快照同源。
+	// #3298/#3547: 结构化驳回 → 顾客可见文案（标准 4 类 = 标签 + 指引；仅 other 追加审核备注），落库/通知/快照同源。
 	rejectText := ""
 	if req.Action == "reject" {
 		rejectText = rejectReasonText(req.RejectCode, req.Reason)
@@ -471,6 +535,29 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if addr != "" {
 		snapshot["id_card_address"] = addr
 	}
+	// #3518: second_doc 快照记录当时第二证件照存储键与最近核身批次素材引用
+	// （仅 storage key，不存临时签名 URL；不写 second_doc_type，保持 #3162/#3298）。
+	if batch.Kind == faceCaptureKindSecondDoc {
+		if targetUser.IdPhotoOther != nil {
+			if photoKey := normalizeMediaKey(strings.TrimSpace(*targetUser.IdPhotoOther)); photoKey != "" {
+				snapshot["second_doc_photo"] = photoKey
+			}
+		}
+		if captureBatch, err := latestFaceCaptureBatch(db, batch.UserID); err != nil {
+			log.Printf("[FaceReview] snapshot latest face capture query failed for user %s: %v", batch.UserID, err)
+		} else if captureBatch != nil {
+			snapshot["latest_face_capture_batch_id"] = captureBatch.ID
+			if captureAssets, err := faceCaptureMediaAssets(db, captureBatch.ID); err != nil {
+				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
+			} else {
+				keys := make([]string, 0, len(captureAssets))
+				for _, a := range captureAssets {
+					keys = append(keys, normalizeMediaKey(a.StorageKey))
+				}
+				snapshot["latest_face_capture_media_keys"] = keys
+			}
+		}
+	}
 	if req.Action == "approve" {
 		snapshot["result"] = "approved"
 		// #3298: 注册核身审批记录「姓名一致性核对」结论与确认时间（可追溯）。
@@ -485,6 +572,10 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		snapshot["result"] = "rejected"
 		snapshot["reject_reason"] = rejectText
 		snapshot["reject_code"] = req.RejectCode
+		// #3547: 标准 4 类可选备注不展示给顾客，但仍写入审计快照便于追溯（trimmed，空则省略该键）。
+		if note := strings.TrimSpace(req.Reason); note != "" {
+			snapshot["reject_note"] = note
+		}
 	}
 	action := "face_review_approve"
 	if req.Action == "reject" {
@@ -572,12 +663,12 @@ func rejectCodeText(code string) (string, string) {
 	}
 }
 
-// #3298: rejectReasonText 拼装写入 face_capture_batches.reject_reason 的顾客可见文案：
-// "<标签>：<指引>"，审核备注非空时追加 "（审核备注：<reason>）"。
+// #3298/#3547: rejectReasonText 拼装写入 face_capture_batches.reject_reason 的顾客可见文案：
+// 标准 4 类恒为 "<标签>：<指引>"（不追加审核备注）；仅 other 追加 "（审核备注：<reason>）"。
 func rejectReasonText(code, note string) string {
 	label, guidance := rejectCodeText(code)
 	text := label + "：" + guidance
-	if strings.TrimSpace(note) != "" {
+	if code == "other" && strings.TrimSpace(note) != "" {
 		text += "（审核备注：" + strings.TrimSpace(note) + "）"
 	}
 	return text

@@ -1954,7 +1954,8 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 
 	// #1983 阶段 2：余额 = 未过期批次 SUM（users.promo_points 快照已废弃）。
 	promoBalance, _ := services.GetUserPointsBalance(db, user.ID)
-	idVerifyStatus, idVerifyRejectReason := deriveIdVerifyStatusAndReason(db, &user) // #3486: 同源派生状态+驳回原因
+	idVerifyStatus, idVerifyRejectReason := deriveIdVerifyStatusAndReason(db, &user)    // #3486: 同源派生状态+驳回原因
+	secondDocStatus, secondDocRejectReason := deriveSecondDocStatusAndReason(db, &user) // #3518: 第二证件状态/原因（独立于五态）
 
 	result := gin.H{
 		"id":                    user.ID,
@@ -1991,6 +1992,10 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"face_verify_method":      user.FaceVerifyMethod,
 		"id_verify_status":        idVerifyStatus,       // #1789 T1: 五态派生
 		"id_verify_reject_reason": idVerifyRejectReason, // #3486: 仅 rejected 非空
+		// #3518: 第二证件独立状态（none/pending/approved/rejected/unverified）
+		// 与驳回原因；不改变 id_verify_status 五态。
+		"id_photo_other_status":        secondDocStatus,
+		"id_photo_other_reject_reason": secondDocRejectReason,
 	}
 	// #3161: expose the latest primary-identity invalidation fact. Only query
 	// for users who are not verified (verified users take zero extra queries).
@@ -2103,7 +2108,9 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 	}
 
 	// #2446: P2 credential prompt (username auto = phone or missing).
-	result["needs_credentials"] = needsCredentialsSetup(&user)
+	// #3546: expose the prompt only in staff contexts; pure customers always get false.
+	result["needs_credentials"] = middleware.GetBusinessRole(ctx) != middleware.BusinessRoleCustomer &&
+		needsCredentialsSetup(&user)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,

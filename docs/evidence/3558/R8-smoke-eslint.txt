@@ -1,0 +1,6 @@
+# build=1.0.e3baa6dbb5e9 # commit=e3baa6dbb5e9b87738af699e010931a1aebcc1b2 # dirty=false
+# r8 smoke_exit=0 eslint_raw_exit=0 no_undef=0
+R8_SMOKE_EXIT=0
+R8_ESLINT_EXIT=0
+R8_ESLINT_NO_UNDEF=0
+RESULT: PASS

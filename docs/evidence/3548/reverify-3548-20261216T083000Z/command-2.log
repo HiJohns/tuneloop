@@ -1,0 +1,34 @@
+PROVENANCE: fix=9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09 request=3548-20261216T083000Z ts=2026-12-16T10:06:07Z
+COMMAND: (cd tmp/red-3548 && git show 9d0501297^:frontend-pc/src/components/FaceReviewModals.jsx > frontend-pc/src/components/FaceReviewModals.jsx && node scripts/verify-3548.mjs page)
+EXPECTED: FAIL (defect version: generic titles 通过核身申请/驳回核身申请)
+--- output ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-336ab254 at_ms=1797415567531 wait_ms=213
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-336ab254 wait_ms=213
+[1216/100611.524819:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/100611.531279:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+Fontconfig error: Cannot load default config file: File not found
+[1216/100611.585039:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/100611.587328:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/100611.742480:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[1216/100611.798452:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1216/100611.798775:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1216/100611.800954:WARNING:device/bluetooth/dbus/bluez_dbus_manager.cc:209] Floss manager service not available, cannot set Floss enable/disable.
+[1216/100611.836264:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+HARNESS_OK=13
+R2_RENDER_ERRORS=0
+HARNESS_ASSERT_OK=0
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1797415573690 hold_ms=6159
+--- measurements ---
+R2_ROW_KIND_DISTINCT=1
+R2_REG_ROW_LABEL_OK=1
+R2_SECOND_ROW_LABEL_OK=1
+R2_REG_ROW_PHOTOS=2
+R2_SECOND_ROW_PHOTOS=1
+R2_APPROVE_SECOND_TITLE_OK=0
+R2_APPROVE_SECOND_PHOTO_LABELS_OK=1
+R2_APPROVE_REG_TITLE_OK=0
+R2_APPROVE_REG_PHOTO_LABELS_OK=1
+R2_REJECT_SECOND_TITLE_OK=0
+R2_APPROVE_KIND_LABEL_OK=0
+R2_GENERIC_TITLE_ABSENT=0
+R2_RENDER_ERRORS=0

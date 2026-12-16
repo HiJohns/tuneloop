@@ -5,7 +5,7 @@
 //   * 待确认姓名：未采录 = 5 项输入；已采录 = 只读摘要；
 //   * 勾选框默认不勾选，未勾选时「确认通过」禁用（后端 400 双保险）。
 // #3162：第二证件复审批次只复核第二证件照（无类型选择、无介绍信、不要求姓名确认）。
-// 驳回弹窗要求结构化类型（5 类）+ 原因，提交载荷 `{reject_code, reason}`。
+// 驳回弹窗要求结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547），提交载荷 `{reject_code, reason}`。
 //
 // 运行时行为（渲染/点击/载荷）由 scripts/verify-3298.mjs 的真实 DOM 证据承担（R4/R5）。
 import { useState } from 'react'
@@ -20,10 +20,76 @@ import {
   canSubmitApprove,
   validateRejectForm,
 } from '../utils/faceReviewCheck'
+import { faceReviewQueueLabel, faceReviewApproveTitle, faceReviewRejectTitle } from '../utils/faceReviewKind'
+import { formatBeijingDateTimeShort } from '../utils/date'
 
 const { Text } = Typography
 
 const labelStyle = { width: 90, display: 'inline-block' }
+
+// #3518: 最近核身/注册核身批次素材按扩展名分流照片与视频。
+const FACE_CAPTURE_VIDEO_RE = /\.(mp4|mov|webm)(\?|$)/i
+
+function secondDocCaptureKindLabel(kind) {
+  if (!kind || kind === 'registration') return '注册核身'
+  if (kind === 'identity') return '身份证复审'
+  return kind
+}
+
+function SecondDocFaceCapture({ capture }) {
+  if (!capture) {
+    return (
+      <div data-testid="second-doc-face-capture" style={{ marginTop: 16 }}>
+        <Text type="secondary" style={{ display: 'block' }}>最近核身/注册核身批次自拍照片与视频</Text>
+        <Text type="secondary" style={{ display: 'block', marginTop: 4 }}>最近核身/注册核身批次：无</Text>
+      </div>
+    )
+  }
+  const urls = Array.isArray(capture.selfie_urls) ? capture.selfie_urls : []
+  const photos = urls.filter((u) => u && !FACE_CAPTURE_VIDEO_RE.test(u))
+  const videos = urls.filter((u) => u && FACE_CAPTURE_VIDEO_RE.test(u))
+  return (
+    <div data-testid="second-doc-face-capture" style={{ marginTop: 16 }}>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>最近核身/注册核身批次自拍照片与视频</Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+        来源批次：{capture.batch_id} · {secondDocCaptureKindLabel(capture.kind)} · 提交时间：{formatBeijingDateTimeShort(capture.submitted_at)}
+      </Text>
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>自拍照片</Text>
+      {photos.length > 0 ? (
+        <Space size={12} style={{ marginBottom: 12 }} wrap>
+          {photos.map((url, index) => (
+            <Image
+              key={`${url}-${index}`}
+              src={url}
+              width={180}
+              height={120}
+              style={{ objectFit: 'cover', borderRadius: 4, background: '#f4f4f5' }}
+              preview={{ src: url }}
+            />
+          ))}
+        </Space>
+      ) : (
+        <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>无</Text>
+      )}
+      <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>自拍视频</Text>
+      {videos.length > 0 ? (
+        <Space size={12} wrap>
+          {videos.map((url, index) => (
+            <video
+              key={`${url}-${index}`}
+              src={url}
+              controls
+              preload="metadata"
+              style={{ width: 220, height: 140, borderRadius: 4, background: '#000' }}
+            />
+          ))}
+        </Space>
+      ) : (
+        <Text type="secondary" style={{ display: 'block' }}>无</Text>
+      )}
+    </div>
+  )
+}
 
 // 证件照对照：#3162 起 second_doc 复审批次只展示第二证件照（无类型/介绍信）。
 function IDPhotoCompare({ photos, variant }) {
@@ -112,7 +178,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
     <Modal
       open={open}
       width={760}
-      title="通过核身申请"
+      title={faceReviewApproveTitle(record)}
       okText="确认通过"
       cancelText="取消"
       onOk={handleOk}
@@ -120,6 +186,9 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
       okButtonProps={{ loading: submitting, disabled: !gate.ok, 'data-testid': 'approve-submit' }}
     >
       <div data-testid="approve-modal">
+        <Tag data-testid="approve-kind-label" style={{ marginBottom: 8 }}>
+          {faceReviewQueueLabel(record && record.kind)}
+        </Tag>
         {!isSecondDoc && (
           <>
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
@@ -220,6 +289,10 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
               第二证件复审：请核对第二证件照内容（类型与介绍信已停止区分，不涉及姓名录入核对）。确认无误后通过即完成认证。
             </Text>
+            <Text style={{ display: 'block', marginBottom: 8 }}>
+              <Text type="secondary">用户姓名：</Text>
+              <Text strong data-testid="second-doc-user-name">{record.user_name || '-'}</Text>
+            </Text>
             <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
             {record && record.id_photo_other_type && (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
@@ -238,6 +311,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
                 />
               </div>
             )}
+            <SecondDocFaceCapture capture={record && record.latest_face_capture} />
           </div>
         )}
         {!gate.ok && formError && (
@@ -250,7 +324,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
   )
 }
 
-// 驳回弹窗：结构化类型（5 类）+ 原因；两者齐备前「确认驳回」禁用。
+// 驳回弹窗：必须选结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547）。
 export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCancel }) {
   const [session, setSession] = useState(null)
   const [rejectCode, setRejectCode] = useState('')
@@ -266,6 +340,8 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
   }
 
   const gate = validateRejectForm({ rejectCode, reason })
+  const isOther = rejectCode === 'other'
+  const otherReasonMissing = isOther && String(reason || '').trim() === ''
 
   const handleOk = () => {
     if (!gate.ok) {
@@ -279,7 +355,7 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
     <Modal
       open={open}
       width={560}
-      title="驳回核身申请"
+      title={faceReviewRejectTitle(record)}
       okText="确认驳回"
       cancelText="取消"
       onOk={handleOk}
@@ -287,8 +363,11 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
       okButtonProps={{ danger: true, loading: submitting, disabled: !gate.ok, 'data-testid': 'reject-submit' }}
     >
       <div data-testid="reject-modal">
+        <Tag data-testid="reject-kind-label" style={{ marginBottom: 8 }}>
+          {faceReviewQueueLabel(record && record.kind)}
+        </Tag>
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-          驳回类型与原因都会展示给顾客。姓名与身份证不一致请选择「姓名与身份证不一致」。
+          驳回类型会展示给顾客；仅「其他（见审核备注）」需要填写驳回原因/审核备注。
         </Text>
         <Select
           className="reject-code-select"
@@ -303,10 +382,17 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
           rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="驳回原因（必填，将展示给顾客并写入审核备注）"
+          placeholder={isOther
+            ? '驳回原因（必填，将展示给顾客并写入审核备注）'
+            : '审核备注（选填，仅供内部留痕；标准驳回类型无需填写）'}
           maxLength={200}
           showCount
         />
+        {otherReasonMissing && (
+          <div style={{ marginTop: 6 }} data-testid="reject-other-reason-hint">
+            <Text type="danger">选择「其他」时请填写驳回原因</Text>
+          </div>
+        )}
         <div style={{ marginTop: 12 }}>
           <Tag color="orange">顾客可见：类型标签 + 处理指引</Tag>
         </div>

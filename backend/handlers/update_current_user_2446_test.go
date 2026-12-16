@@ -89,6 +89,9 @@ func setupCredentialTest(t *testing.T, stub *credIAMStub) (*gorm.DB, http.Handle
 	r.Use(func(c *gin.Context) {
 		ctx := context.WithValue(c.Request.Context(), middleware.ContextKeyTenantID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
+		// #3546: GET /users/me only exposes needs_credentials in staff contexts.
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "STAFF")
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})

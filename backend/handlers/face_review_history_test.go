@@ -165,7 +165,7 @@ func TestFaceReviewHistory_RejectAndActionFilter_2242(t *testing.T) {
 	var log models.AuditLog
 	require.NoError(t, conn.Where("action = ? AND resource_id = ?", "face_review_reject", env.userR).First(&log).Error)
 	require.NotNil(t, log.Details)
-	assert.Contains(t, *log.Details, "证件模糊")
+	assert.Contains(t, *log.Details, "证件模糊", "标准码可选备注仍写入审计快照 reject_note")
 	assert.Contains(t, *log.Details, "****1234")
 	assert.NotContains(t, *log.Details, "110101198802021234", "驳回快照同样不得含明文")
 
@@ -180,7 +180,10 @@ func TestFaceReviewHistory_RejectAndActionFilter_2242(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(body), &resp))
 	require.Equal(t, 1, resp.Data.Total)
 	assert.Equal(t, "reject", resp.Data.List[0]["result"])
-	assert.Contains(t, resp.Data.List[0]["reject_reason"], "证件模糊", "生成文案保留审核备注")
+	assert.NotContains(t, resp.Data.List[0]["reject_reason"], "证件模糊", "#3547 标准码顾客文案不展示审核备注")
+	assert.NotContains(t, resp.Data.List[0]["reject_reason"], "审核备注")
+	assert.Contains(t, resp.Data.List[0]["reject_reason"], "身份证照片不清晰或不完整")
+	assert.Contains(t, resp.Data.List[0]["reject_reason"], "请重新上传清晰、完整的身份证正反面照片")
 	assert.Equal(t, "历史乙", resp.Data.List[0]["real_name"])
 }
 

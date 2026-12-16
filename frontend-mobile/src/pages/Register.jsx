@@ -72,6 +72,7 @@ export default function Register() {
   const cityNames = selectedProv ? selectedProv.children.map(c => c.name) : []
   const selectedCity = selectedProv ? selectedProv.children.find(c => c.name === city) : null
   const districtNames = selectedCity ? selectedCity.children.map(d => d.name) : []
+  const hasDistrict = districtNames.length > 0
 
   const goLogin = () => {
     // #2244: 离开注册流程去登录时清除草稿（含内存中的密码），避免残留。
@@ -127,6 +128,7 @@ export default function Register() {
 
         // 保存收货地址
         if (province && city && detail) {
+          const effectiveDistrict = hasDistrict ? district : ''
           let addrOk = false
           try {
             const addrResp = await apiFetch(`${baseUrl}/user/addresses`, {
@@ -134,7 +136,7 @@ export default function Register() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 recipient_name: name.trim(), phone: phone.trim(),
-                province, city, district, detail,
+                province, city, district: effectiveDistrict, detail,
                 postal_code: postalCode, is_default: true,
               }),
             })
@@ -218,16 +220,18 @@ export default function Register() {
               <option value="">省</option>
               {provinceNames.map((r, i) => <option key={i} value={r}>{r}</option>)}
             </select>
-            <select style={{ width: '25%' }} className="border border-gray-300 rounded-lg px-2 py-3 text-sm bg-white"
+            <select style={{ width: hasDistrict ? '25%' : '50%' }} className="border border-gray-300 rounded-lg px-2 py-3 text-sm bg-white"
               value={city} onChange={e => { setCity(e.target.value); setDistrict('') }}>
               <option value="">市</option>
               {cityNames.map((c, i) => <option key={i} value={c}>{c}</option>)}
             </select>
-            <select style={{ width: '25%' }} className="border border-gray-300 rounded-lg px-2 py-3 text-sm bg-white"
-              value={district} onChange={e => setDistrict(e.target.value)}>
-              <option value="">区</option>
-              {districtNames.map((d, i) => <option key={i} value={d}>{d}</option>)}
-            </select>
+            {hasDistrict && (
+              <select style={{ width: '25%' }} className="border border-gray-300 rounded-lg px-2 py-3 text-sm bg-white"
+                value={district} onChange={e => setDistrict(e.target.value)}>
+                <option value="">区</option>
+                {districtNames.map((d, i) => <option key={i} value={d}>{d}</option>)}
+              </select>
+            )}
           </View>
           <Input className="w-full border border-gray-300 rounded-lg px-4 py-3 text-sm mb-2"
             placeholder="详细地址" value={detail} onChange={e => setDetail(e.target.value)} />

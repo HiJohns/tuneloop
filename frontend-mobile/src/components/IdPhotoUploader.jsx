@@ -158,8 +158,7 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
 
   // Defer mode: keep the file locally until uploadPending() is called.
   const handleSelect = (fileOrPath) => {
-    // #2057: 第二证件存在前置条件（先选类型；student 必传介绍信）——
-    // 返回错误文案时中断上传，避免服务端 40902。
+    // 保留 beforeUpload 前置钩子；证件类型/介绍信已退役。
     if (beforeUpload) {
       const msg = beforeUpload(fileOrPath)
       if (msg) {
@@ -171,13 +170,18 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     if (defer) {
       setPendingFile(fileOrPath)
       setUrl(env.isMiniProgram ? fileOrPath : URL.createObjectURL(fileOrPath))
-      if (onSelect) onSelect(fileOrPath) // #1845: 通知父组件已选图（豁免判定/标签）
+      if (onSelect) onSelect(fileOrPath) // #1845: 通知父组件已选图
       return
     }
     uploadToServer(fileOrPath)
   }
 
   useImperativeHandle(ref, () => ({
+    // #3518: 父组件（编辑资料「重新提交第二证件照」CTA）触发重新选择文件。
+    chooseFile: () => {
+      if (env.isMiniProgram) handleWeappChoose()
+      else fileInputRef.current?.click()
+    },
     // True when the user picked a local image (defer) or an uploaded URL exists.
     hasFile: () => !!(pendingFile || url),
     // Explicit upload for defer mode (registration pages): returns URL or null.
@@ -299,8 +303,7 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     setUrl('')
     setPendingFile(null)
     if (onChange) onChange('')
-    // #1845 R1: 删图后同步撤销 onSelect 记录的父组件状态（如学生证豁免
-    // otherPicked），否则父组件误判「已传证」而放行无证提交。
+    // 删图后同步撤销 onSelect 记录的父组件状态。
     if (onClear) onClear()
     // #3160: 删除成功后清除该槽的历史上传失败态，否则保存门禁会一直拦住用户。
     reportUploadState('done')

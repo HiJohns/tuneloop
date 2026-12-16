@@ -309,7 +309,8 @@ func bind2880BusinessCases() []bind2880BizCase {
 		// pure business (#16): batch_id missing, code AND wording stay verbatim
 		{key: "MEDIA_BATCH", name: "instrument_media.SetMediaDisplay", method: http.MethodPut, route: "/instruments/:id/media/display", path: "/instruments/" + uuid.New().String() + "/media/display", body: `{}`, wantCode: 40003, wantMsg: "batch_id is required", actor: siteAdmin, handle: SetMediaDisplay},
 		// pure business (#21): reject without reason, code AND wording stay verbatim
-		{key: "FACE_REJECT_REASON", name: "face_review.Review", method: http.MethodPost, route: "/admin/face-review/:batchId", path: "/admin/face-review/" + uuid.New().String(), body: `{"action":"reject"}`, wantCode: 40002, wantMsg: "reason is required for reject", actor: siteAdmin, handle: faceReview.Review},
+		// #3547: reason 必填仅适用于 reject_code=other（标准 4 类 reason 选填）。
+		{key: "FACE_REJECT_REASON", name: "face_review.Review", method: http.MethodPost, route: "/admin/face-review/:batchId", path: "/admin/face-review/" + uuid.New().String(), body: `{"action":"reject","reject_code":"other"}`, wantCode: 40002, wantMsg: "reason is required for reject", actor: siteAdmin, handle: faceReview.Review},
 	}
 }
 

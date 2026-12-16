@@ -51,10 +51,13 @@ async function fillForm() {
   fireEvent.change(screen.getByPlaceholderText('请再次输入密码'), { target: { value: 'Passw0rd!' } })
 
   const selects = document.querySelectorAll('select')
-  expect(selects.length).toBe(3)
+  expect(selects.length).toBe(2)
   fireEvent.change(selects[0], { target: { value: '上海市' } })
   await waitFor(() => expect(selects[1].options.length).toBeGreaterThan(1))
   fireEvent.change(selects[1], { target: { value: '徐汇区' } })
+  // #3558：直辖市无第三级区，第三「区」下拉框不渲染
+  expect(document.querySelectorAll('select').length).toBe(2)
+  expect(selects[1].value).toBe('徐汇区')
   fireEvent.change(screen.getByPlaceholderText('详细地址'), { target: { value: '五角场' } })
   fireEvent.change(screen.getByPlaceholderText('邮编（选填）'), { target: { value: '200001' } })
 }

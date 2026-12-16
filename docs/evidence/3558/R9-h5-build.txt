@@ -1,0 +1,5 @@
+# build=1.0.e3baa6dbb5e9 # commit=e3baa6dbb5e9b87738af699e010931a1aebcc1b2 # dirty=false
+# r9 build_exit=0 bundle=1
+R9_H5_BUILD_EXIT=0
+R9_H5_BUILD_BUNDLE=1
+RESULT: PASS

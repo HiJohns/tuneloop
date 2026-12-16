@@ -793,8 +793,11 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 #### 2.4.1 当前用户资料（`GET/PUT /api/users/me`）
 
 **GET**：返回当前登录用户的本地资料（`username` / `name` / `nickname` / `phone` / `email` 等），并返回 `needs_credentials`：
-- `needs_credentials=true`：`username` 为空或仍等于手机号（微信自助注册的自动形态）；
-- `needs_credentials=false`：用户已设置独立用户名。
+- 仅员工上下文（`GetBusinessRole != customer`，含员工/合并后员工）按以下规则返回；**纯顾客恒为 `false`**（#3546，即使 `username` 为空或仍等于手机号）；
+- `needs_credentials=true`：员工上下文下 `username` 为空或仍等于手机号（微信自助注册的自动形态）；
+- `needs_credentials=false`：员工已设置独立用户名，或当前为纯顾客上下文。
+
+`PUT /api/users/me` 与 `POST /api/wechat-bind/merge` 响应中的 `needs_credentials` 语义不变（#2446 主链路保持，仅收口 `GET /api/users/me` 的暴露面，#3546）。
 
 **GET 组织上下文字段（#2449 / #2117 / #2502）**：
 
@@ -813,6 +816,8 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 |---|---|---|
 | `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
+| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；无类型选择口径不变 |
+| `id_photo_other_reject_reason` | string | #3518：仅 `id_photo_other_status=rejected` 时为最新 `second_doc` 批次 `reject_reason` 去除首尾空白；其它状态恒为 `""`；兼容新增字段，旧客户端忽略；不得重新引入类型写入 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
 
@@ -5935,7 +5940,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **接口**: `GET /api/admin/face-review/queue`
 
-**说明**: 实名核身人工审核队列（待审核批次 + 关联用户证件照三张 + 自拍素材 URL）
+**说明**: 实名核身人工审核队列（待审核批次 + 按批次 `kind` 分组的证件照 + 自拍素材 URL）
+
+**证件照分组（#3548）**：审核队列的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`），`second_doc` 仅返回第二证件照（`id_photo_other`），不再把三张混入同一数组。
+
+**最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
 
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离
 
@@ -5946,15 +5955,25 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
   "data": {
     "list": [
       {
-        "batch_id": "uuid",
+        "batch_id": "uuid-registration",
         "user_id": "uuid",
         "user_name": "张三",
-        "id_photos": ["/uploads/media/id_photos/front.jpg", "/uploads/media/id_photos/back.jpg", "/uploads/media/id_photos/other.jpg"],
+        "kind": "registration",
+        "id_photos": ["/uploads/media/id_photos/front.jpg", "/uploads/media/id_photos/back.jpg"],
         "selfie_urls": ["/uploads/media/face_captures/{userID}/{batchID}/selfie.jpg"],
         "submitted_at": "2026-08-28T10:00:00Z"
+      },
+      {
+        "batch_id": "uuid-second-doc",
+        "user_id": "uuid",
+        "user_name": "张三",
+        "kind": "second_doc",
+        "id_photos": ["/uploads/media/id_photos/other.jpg"],
+        "selfie_urls": [],
+        "submitted_at": "2026-08-28T10:05:00Z"
       }
     ],
-    "total": 1
+    "total": 2
   }
 }
 ```
@@ -5996,8 +6015,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **留存口径（#2242）**: `POST /api/admin/face-review/:batchId` 的 `audit_logs.details` 增补审批快照
-（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；#3162：`second_doc_type` 不再写入新快照，历史快照字段保留可读）；
+（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；#3162：`second_doc_type` 不再写入新快照，历史快照字段保留可读；#3547：reject 快照新增可选 `reject_note` = trimmed 原始审核备注，空则省略该键——标准 4 类备注不展示给顾客但须留审计快照）；
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
+**第二证件快照素材引用（#3518）**：`kind=second_doc` 的快照新增 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组，含照片与视频；仅 storage key，不存临时签名 URL）；仍不写 `second_doc_type`，不改变 `face_verified` 与 `id_verify_status` 五态。
 
 ---
 
@@ -6018,21 +6038,21 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|:---:|------|
 | `action` | string | ✅ | `approve` / `reject` |
-| `reason` | string | ❌ | 驳回原因（reject 时必填） |
+| `reason` | string | ❌ | 驳回原因（仅 `reject_code=other` 时必填；标准 4 类选填，空串接受） |
 | `name_matches_id_card` | bool | ✅（approve，注册核身批次） | 员工已核对「证件照上的姓名 == 待确认姓名」；缺失或 `false` → `40002`（`name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)`）。`kind=second_doc` 复审批次不要求（该批次无姓名录入对象） |
 | `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`） |
 
 **姓名一致性确认（#3298，强制）**:
 
 - **已采录 / 未采录两条分支都必须确认**：`approve` 请求必须带 `name_matches_id_card: true`，缺失与显式 `false` 同为 `40002`。
-- **校验顺序（锁定）**：`reason`（reject）→ `reject_code`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。前序错误文案不变（前端/既有集成依赖）。
+- **校验顺序（锁定，`#3547` 起）**：`reject_code`（reject）→ `other` 的 `reason`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。标准 4 类（`name_mismatch`/`id_photo_unclear`/`selfie_mismatch`/`id_expired`）`reason` 选填（空串/空白接受）；仅 `reject_code=other` 时 `reason` trim 后必须非空（缺失/空白 → `40002` `reason is required for reject`）。前序错误文案不变（前端/既有集成依赖）。
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
-- reject → 批次 rejected + reason（顾客可重新采集新批次）
+- reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`
 - **审核结果通知（#3545）**: 事务提交后按 `batch.kind` 发系统通知（`ntype=id_verify`、`ref_id=user_id`、`ref_type=user`；不新增通知类型、不改前端 `typeConfig`、无需数据迁移）；`kind=second_doc` 使用第二证件语义（approve 标题「第二证件审核已通过」/正文「您的第二证件已审核通过」；reject 标题「第二证件审核未通过，请重新提交」/正文「您的第二证件审核未通过，请重新提交。原因：<rejectText>」，不得出现「人脸核身」「实名认证已通过/未通过」表述）；其余 `kind` 保持既有人脸核身通知文案不变；`second_doc` 审核只更新 `id_photo_other_verified`，不改变 `face_verified` 与 `id_verify_status` 五态派生
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）
 
@@ -6053,7 +6073,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `reject_code` | string | 结构化驳回类型（仅 reject） |
 
 支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
-驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`，审核备注非空时追加 `（审核备注：<reason>）`。
+驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
