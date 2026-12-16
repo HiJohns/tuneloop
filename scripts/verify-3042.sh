@@ -26,6 +26,9 @@
 # 重命令（go test）一律经 heavy-run.sh 持 host 锁（#2651）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="2ca8b4c8bf30a9af6ef544162f830af05cef7b35"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # #2918：零用例守卫（选择器零匹配 / 全 skip 不得判绿）
@@ -84,7 +87,7 @@ export TMPDIR GOCACHE
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }

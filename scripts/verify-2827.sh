@@ -17,6 +17,11 @@
 # 重命令（go build/go test）经 ~/.config/opencode/scripts/heavy-run.sh（host 锁，#2651）。
 # 本机 /tmp 是 3.8G tmpfs：TMPDIR/GOCACHE 默认放 $HOME。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="158b2f2ce227c400eeaba26e5d501dff67ffe37d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="427b66f09a6aeaed133529399da45719924f6ad0"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -77,11 +82,11 @@ FROZEN_FILES=(
 FROZEN_PIN_PREFIX="427b66f09"
 FROZEN_PIN_COMMIT="${FROZEN_PIN_COMMIT:-427b66f09a6aeaed133529399da45719924f6ad0}"
 
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 # R1 的「修前」快照取**首个** fix commit 的父提交（pre-#2827 树），与 provenance 用的
 # 最新 fix commit 无关；fixreview 追加 fix commit 后仍能复现 BEFORE_UNIQUE=131。
-PREFIX_COMMIT="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1)"
+PREFIX_COMMIT="${PREFIX_COMMIT:-$FIX_FIRST_PIN}"
 [ -n "$PREFIX_COMMIT" ] || PREFIX_COMMIT="$COMMIT"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"

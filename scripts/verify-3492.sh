@@ -23,6 +23,11 @@
 #     以第二遍（产物齐备、树干净）为验收值。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="61bcccacd639cdd5f76a73388d8a779b340ec5b8"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="b57c12b401cefef0e76c05582bc1a77d251ab496"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODES=()
 while [ $# -gt 0 ]; do
@@ -46,7 +51,7 @@ mkdir -p "$OUT_DIR" tmp || exit 2
 
 # fix commit：按 commit message 定位，缺失时回退 HEAD（不硬编码 issue 标识）。
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep='^fix(issue-3492)' -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
   [ -n "$FIX_REF" ] || FIX_REF="HEAD"
 fi
 export FIX_REF
@@ -54,7 +59,7 @@ export FIX_REF
 # 旧源码负例基线：锚到**首个** fix(issue-3492) 提交的父提交，而不是最新 fix 的父提交
 #（最新 fix 的父提交可能已是修复后源码）。测试可显式读取 OLD_SOURCE_REF。
 if [ -z "${OLD_SOURCE_REF:-}" ]; then
-  first_fix="$(git log --format=%H --grep='^fix(issue-3492)' 2>/dev/null | tail -1 || true)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   [ -n "$first_fix" ] || first_fix="$FIX_REF"
   OLD_SOURCE_REF="${first_fix}^"
 fi
@@ -133,7 +138,7 @@ run_r1() {
     ENTRY_UNKNOWN_CREATE ENTRY_UNKNOWN_INVITES \
     GUIDE_APPROVER_ROLE GUIDE_ENTRY_LABEL GUIDE_DIRECT_IMMEDIATE GUIDE_APPLY_APPROVAL
   local first_fix
-  first_fix="$(git log --format=%H --grep='^fix(issue-3492)' 2>/dev/null | tail -1 || true)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   [ -n "$first_fix" ] || first_fix="$FIX_REF"
   old_src="$(git show "${first_fix}^:frontend-pc/src/pages/StaffManagement.jsx" 2>/dev/null || true)"
   case "$old_src" in

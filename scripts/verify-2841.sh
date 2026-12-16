@@ -18,6 +18,9 @@
 # 环境：node 22（`$HOME/.nvm/versions/node/v22.*`，缺失记 RISK:no-node-v22 并非 0 退出）；
 #       重命令经 ~/.config/opencode/scripts/heavy-run.sh 取 host 锁。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="913ab692cec04c87b19aa4904d91103fe5951c1a"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -31,7 +34,7 @@ case "$ROW" in
 esac
 
 # Provenance 锚定本单 fix commit（P12/P14 同口径）。
-FIX="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX="${FIX:-$FIX_COMMIT_PIN}"
 [ -n "$FIX" ] || FIX="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=7 "$FIX")"
 BUILD="1.0.$SHORT"

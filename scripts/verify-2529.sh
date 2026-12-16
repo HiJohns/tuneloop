@@ -14,6 +14,9 @@
 # scripts/evidence-artifacts.sh (P14):
 #   # build=1.0.<short-sha> # commit=<full-sha> # dirty=<true|false>
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="ed39cccd43d217124b5886a89bf90769bb7898cb"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 case "$ROW" in
@@ -32,7 +35,7 @@ fi
 # Provenance is anchored to this Issue's fix commit (same convention as #2455):
 # regenerating evidence from a later evidence/harness commit must not shift the
 # recorded build/commit, otherwise artifact and evidence.json (P12/P14) diverge.
-FIX_SHA="$(git log --format=%H --grep='^fix(issue-2529)' -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 HEAD_SHA="$(git rev-parse --verify "${FIX_SHA}^{commit}")"
 SHORT_SHA="$(git rev-parse --short "$HEAD_SHA")"

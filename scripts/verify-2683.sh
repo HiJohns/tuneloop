@@ -20,6 +20,11 @@
 # 重命令一律经 heavy-run.sh 取锁（#135）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="da2b6267721cafc5b3781a9bdb4f664c02009101"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="da2b6267721cafc5b3781a9bdb4f664c02009101"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -43,7 +48,7 @@ REPO="$(git rev-parse --show-toplevel)"; cd "$REPO" || exit 2
 ISSUE=2683
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse | head -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_FIRST_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || {

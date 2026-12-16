@@ -9,6 +9,11 @@
 # and whose last line is `# RESULT=PASS|FAIL`. Tokens (`NAME=VALUE`) are the only
 # asserted output — no raw test logs, no full-suite traces (pre-ready P20).
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="92a38d6679ae80e8c40f71e556e3a7ab89137f6d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="894273825e8823f8303e5bc8a0d34e04647d4ee9"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -161,7 +166,7 @@ r1() {
   # fixreview 在同一分支追加 fix commit 后，`<最新 fix>^` 已是「含守卫」的树，
   # 再用它当红树就复现不出修前状态；与 #2827 同口径固定到首个 fix commit 的父提交。
   local first_fix
-  first_fix="$(git log --format=%H --reverse --grep='^fix(issue-2934)' | head -1)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   [ -n "$first_fix" ] || first_fix="$FIX_SHA"
   local red_base
   red_base="$(git rev-parse "${first_fix}^")"
@@ -319,7 +324,7 @@ r5() {
   # api.md 里参数表被章节标题截断。与 r1 同口径：fixreview 追加 fix commit 后
   # `<最新 fix>^` 已含修复，再用它当修前样本就复现不出「断表」。
   local first_fix
-  first_fix="$(git log --format=%H --reverse --grep='^fix(issue-2934)' | head -1)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   [ -n "$first_fix" ] || first_fix="$FIX_SHA"
   git show "$(git rev-parse "${first_fix}^"):docs/spec/api/api.md" >"$prefix_api" 2>/dev/null || : >"$prefix_api"
 

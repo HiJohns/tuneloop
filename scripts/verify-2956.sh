@@ -19,6 +19,11 @@
 #       只输出 NAME=VALUE token（构建/eslint 原始日志留 TMPDIR，退出清理）
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="9935d5d2eba313c80a4bd18b7a3529069542b391"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="697dfa979a7e52cca763350cec593f5752def4b2"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -80,7 +85,7 @@ STALE_TOKENS="DOC_COVERAGE_ROWS DOC_COVERAGE_IMPL_ROWS DOC_COVERAGE_UNIMPL_ROWS 
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor" >&2; exit 3; }
@@ -152,7 +157,7 @@ ref_hits() { # 源码树引用计数（BrandProvider + pages/Login 两个模式�
 BASE_REF="$(git rev-parse "$FIX_SHA^")"
 # R1 红样必须取「删除前」的基线：首个 fix(issue-2956) 提交的父提交
 # （后续返工提交的父提交已不含死代码，不能作为删除类红样）。
-FIRST_FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+FIRST_FIX_SHA="${FIRST_FIX_SHA:-$FIX_FIRST_PIN}"
 R1_BASE_REF="$(git rev-parse "${FIRST_FIX_SHA:-$FIX_SHA}^")"
 
 case "$MODE" in

@@ -26,6 +26,9 @@
 #   * 不跑全量 `go test ./...`（P20）：只跑本单定向用例 + 两次 -overlay 注入。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="26c80b34de07e467c9311feffeb64777d3514d6a"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -70,9 +73,9 @@ pick_node() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT

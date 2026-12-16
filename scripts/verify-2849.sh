@@ -20,6 +20,9 @@
 # lib 的 dirty 判定看到刚被截断的已跟踪文件 → 恒 dirty=true）。
 # 重命令（go test / vitest）经 host 锁（scripts/heavy-run.sh，#2651）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="72cca8e61295dde75a61dd4f9b66b87947e32f04"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -55,7 +58,7 @@ fi
 
 FIX_REF="${FIX_REF:-}"
 if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"

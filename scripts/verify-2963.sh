@@ -20,6 +20,11 @@
 #   * vitest 子集按 `it` 标题前缀 `R1-`/`R2-`/`R3-` 过滤；子集为空不算通过——
 #     每个 mode 断言 token 行数下限（TOKEN_MIN）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="0a3c4fbbc0293c96286024201ea5a675a168e722"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="0a3c4fbbc0293c96286024201ea5a675a168e722"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -216,7 +221,7 @@ r4() {
 
   # 本单新增行不得引入 weapp 禁区类（space-x/y、分数类、变体类、透明度类、任意值 [...]）。
   local first_fix base added forbidden=0
-  first_fix="$(git log --format=%H --reverse --grep='issue-2963' | head -1)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   if [ -n "$first_fix" ] && git rev-parse --verify "${first_fix}^" >/dev/null 2>&1; then
     base="$(git rev-parse "${first_fix}^")"
   else

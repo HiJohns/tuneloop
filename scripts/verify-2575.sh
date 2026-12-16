@@ -17,6 +17,11 @@
 # dirty 计算忽略 docs/evidence/2575/ 自身 churn。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="061e06682bb7644ca976f677ebe899c3f0eae2a9"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="bc778f5e33f4e5f7c9adb3f0e27ce4c9531fab88"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -41,7 +46,7 @@ HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep='^fix(issue-2575)' -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF is not an ancestor of HEAD" >&2; exit 3; }
@@ -61,7 +66,7 @@ heavy() {
 # soon as a later audit-follow-up commit becomes the newest `fix(issue-2575)`
 # commit, silently turning the red assertions green. Provenance (first printed
 # line) still carries the latest fix commit.
-RED_BASE="$(git log --format=%H --grep='^fix(issue-2575)' --reverse 2>/dev/null | head -1)"
+RED_BASE="${RED_BASE:-$FIX_FIRST_PIN}"
 [ -n "$RED_BASE" ] || RED_BASE="$FIX_SHA"
 
 REJECT_BODY_OLD="$(git show "$RED_BASE^:backend/handlers/confirmation_session.go" 2>/dev/null \

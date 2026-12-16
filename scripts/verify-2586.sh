@@ -20,6 +20,11 @@
 # 重命令一律经 heavy-run.sh 取锁（D8）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="fd8dc424b264b54d6aeefa8fbce9481e8cc3eb56"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="8ebc823e51c5eff4f15a0e2cf9352ed378abbb1d"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -54,7 +59,7 @@ export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse | head -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_FIRST_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }
@@ -137,7 +142,7 @@ case "$MODE" in
     go_test_2586 . 'TestInstrumentPermRoutes2586' "$WORK/r3.test.log"; TEST_RC=$?
     # 红样：fix 前 main.go 的未守卫数量（绿样由上面的结构断言给出）
     if [ -z "${RED_REF:-}" ]; then
-      FIRST_FIX="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse | head -1 2>/dev/null || true)"
+      FIRST_FIX="${FIRST_FIX:-$FIX_FIRST_PIN}"
       RED_REF="${FIRST_FIX:-$FIX_SHA}^"
     fi
     git show "$RED_REF:$MAIN_GO" > "$WORK/main.before.go" 2>/dev/null || {

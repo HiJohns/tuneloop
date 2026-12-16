@@ -15,6 +15,9 @@
 #   * 重命令（node --test / eslint / vite build）经 heavy-run.sh（host 锁只覆盖命令本身）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="cda76933dd08c1ad0c1c3460c82ee6d6b078f89c"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -47,9 +50,9 @@ ARTIFACTS=(docs/evidence/3157/R1-identity-unit.txt docs/evidence/3157/R2-pc-wiri
 OUT="$(artifact_for "$MODE" 2>/dev/null || true)"
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 HEAVY_TIMEOUT="${HEAVY_LOCK_TIMEOUT:-3600}"

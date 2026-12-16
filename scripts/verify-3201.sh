@@ -26,6 +26,9 @@
 #   * no `__pycache__` (compile() instead of py_compile), scratch files in tmp/.
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="cba560fac649964662d25564262237a8c867120e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -92,8 +95,8 @@ count_blob_home_hits() { # count_blob_home_hits <git ref> <file> — HEAD-blob f
 # evidence commit. Provenance is computed once, before any artifact is written,
 # so the dirty flag reflects the state the evidence describes.
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-  export FIX_REF="${FIX_REF:-HEAD}"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+  export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 PROV="$(verify_lib_provenance "$ISSUE")" || {
   echo "ERROR: provenance unavailable (FIX_REF=${FIX_REF:-HEAD})" >&2

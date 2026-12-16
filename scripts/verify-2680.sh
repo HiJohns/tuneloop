@@ -19,6 +19,9 @@
 # 本脚本自身不持锁。测试库为一次性 PostgreSQL（127.0.0.1:15433，见 scripts/lib-2341-env.sh），
 # **不使用** dev 的 jobmaster-postgres。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="9c07e72e39f26fe896926b944cd2994f45bd1b38"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 case "$ROW" in
@@ -52,7 +55,7 @@ fi
 export GOCACHE="${GOCACHE:-$HOME/.cache/go-build}"
 mkdir -p "$TMPDIR" "$GOCACHE" 2>/dev/null || true
 
-FIX_SHA="$(git log --format=%H --grep='^fix(issue-2680)' -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 ANCHOR_SHA="${FIX_COMMIT:-${FIX_SHA:-$(git rev-parse HEAD)}}"
 SHORT_SHA="$(git rev-parse --short "$ANCHOR_SHA")"
 BUILD="1.0.${SHORT_SHA}"

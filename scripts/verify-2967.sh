@@ -21,6 +21,11 @@
 #   * R4 全量 smoke 口径（§0.1 / D9）：失败文件集 ⊆ {cart-item-nav-2963.test.jsx}，
 #     该既存红与本单无关（#2964 接管）；出现其它失败文件即本单引入回归。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="5b812c0df178c3b7e2041fa7f3d655a4f0ce8a8d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="5b812c0df178c3b7e2041fa7f3d655a4f0ce8a8d"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -258,7 +263,7 @@ r4() {
 
   # ⑤ 本单新增行不得引入 weapp 禁区类（space-x/y、分数类、变体类、透明度类、任意值 [...]）。
   local first_fix base added forbidden=0
-  first_fix="$(git log --format=%H --reverse --grep='issue-2967' | head -1)"
+  first_fix="${first_fix:-$FIX_FIRST_PIN}"
   if [ -n "$first_fix" ] && git rev-parse --verify "${first_fix}^" >/dev/null 2>&1; then
     base="$(git rev-parse "${first_fix}^")"
   else

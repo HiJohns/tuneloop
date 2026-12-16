@@ -24,6 +24,9 @@
 #   * 不跑全量 `go test ./...`（D6/P20）：只跑 handlers 包编译冒烟 `-run '^$'`。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="dc4a0bb991424b55b26567904e4dcee33e7d6a7d"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -77,8 +80,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 # Attribute the artifact to the fix commit (not the later evidence commit).
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-  export FIX_REF="${FIX_REF:-HEAD}"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+  export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 
 # The contract requires the provenance line to be the FIRST line of the artifact.

@@ -21,6 +21,9 @@
 #   POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_2794
 #   FIX_REF=<sha> 覆盖 fix 锚点（默认取 `fix(issue-2794)` 提交）
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="78370e2200df6c95d5b561b1f19d1cf2d90b3539"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -42,7 +45,7 @@ fi
 EDIR="docs/evidence/$ISSUE"
 FIX_REF="${FIX_REF:-}"
 if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"

@@ -18,6 +18,9 @@
 # lib 的 dirty 判定看到刚被截断的已跟踪文件 → 恒 dirty=true）。
 # 重命令（go test、vitest、build:weapp）一律经 ~/.config/opencode/scripts/heavy-run.sh（host 锁）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="e89699a9e1e64c4e1623981a8886c8dea3674baf"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -35,7 +38,7 @@ if [ "${1:-}" = "selfcheck" ]; then
   verify_lib_finish "$ISSUE"
   exit $?
 fi
-COMMIT="${FIX_REF:-$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)}"
+COMMIT="${FIX_REF:-$FIX_COMMIT_PIN}"
 [ -n "${COMMIT:-}" ] || COMMIT="$(git rev-parse HEAD)"
 BASE_REF="${BASE_REF:-$(git merge-base origin/develop HEAD 2>/dev/null || git rev-parse HEAD)}"
 

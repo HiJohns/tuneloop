@@ -22,6 +22,9 @@
 #     Gate-Board #2450 承担。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="2f2dd97b9c4532911390ab4d51a93e28ad324de4"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "ERROR: not a git repository" >&2; exit 2; }
 cd "$REPO" || exit 2
@@ -48,9 +51,9 @@ if [ -z "${FIX_REF:-}" ]; then
   # audit Bug 2 / Observation: fix commits may be `feat(issue-3080)` or
   # `fix(issue-3080)`; matching only `^fix(...)` silently falls back to HEAD and
   # makes `build` drift from evidence.json when rerun on a later HEAD.
-  FIX_REF="$(git log --format=%H --grep="^\(feat\|fix\)(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 if ! verify_lib_provenance "$ISSUE" > tmp/provenance-$ISSUE.txt; then
   echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2

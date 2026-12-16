@@ -18,6 +18,9 @@
 # scripts/evidence-artifacts.sh (P14):
 #   # build=1.0.<short-sha> # commit=<full-sha> # dirty=<true|false>
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="220785f52d7eee81d62efcfa5b35c7da923535c5"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 case "$ROW" in
@@ -36,7 +39,7 @@ fi
 # committed after the fix, and the plan requires the artifacts to keep pointing
 # at the fix commit so a later re-run (e.g. /fixreview) does not silently move
 # the anchor. Override with FIX_COMMIT=<sha> if needed.
-FIX_SHA="${FIX_COMMIT:-$(git log --format=%H --grep='^fix(issue-2511)' -1 2>/dev/null)}"
+FIX_SHA="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 ANCHOR_SHA="${FIX_SHA:-$(git rev-parse HEAD)}"
 HEAD_SHA="$ANCHOR_SHA"
 SHORT_SHA="$(git rev-parse --short "$ANCHOR_SHA")"

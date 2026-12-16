@@ -35,6 +35,9 @@
 #     再用便宜模式复跑一次即可让四份产物都落到 RESULT: PASS（r3 只构建一次）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="06028855a0c41e8e31f01a84c7f2ad4a78b8caa3"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -73,7 +76,7 @@ fi
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "${FIX_REF:-}" ] || FIX_REF="$HEAD_SHA"
 FIX_SHA="$(git rev-parse "${FIX_REF}^{commit}")" || { echo "ERROR: FIX_REF=$FIX_REF 不存在" >&2; exit 2; }
