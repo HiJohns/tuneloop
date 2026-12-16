@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3547,
+  "build": "1.0.01b59910f7b6",
+  "commit": "01b59910f7b683781c18cfb36f78158370914678",
+  "dirty": false,
+  "plan_sha256": "0d0110a26f09182309904ff07b2d058116cd494096c2e6c8491056e59b13d776",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3547.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3547/R1-backend-reason.txt"
+      ],
+      "assert": "`R1_STD_EMPTY_REASON_200=1`、`R1_STD_TEXT_NO_NOTE=1`、`R1_STD_NOTIFY_NO_NOTE=1`、`R1_STD_AUDIT_CODE=1`、`R1_STD_NOTE_NOT_VISIBLE=1`、`R1_STD_AUDIT_NOTE_KEPT=1`、`R1_OTHER_EMPTY_REASON_400=1`、`R1_OTHER_BLANK_REASON_400=1`、`R1_OTHER_WITH_REASON_200=1`、`R1_OTHER_TEXT_WITH_NOTE=1`、`R1_OTHER_BATCH_PENDING_ON_400=1`、`R1_CODE_BEFORE_REASON=1`、`R1_CASES_PASSED=9`",
+      "actual": "go test ./handlers -run 9 个定向用例全部通过（真实 PG handler+DB）：标准 4 类空/空白 reason 200 且文案/通知无审核备注后缀、可选备注留审计 reject_note（空则省略键）；other 缺/空白 reason 400 且批次保持 pending、无 audit 行；other 带 reason 200 且文案含审核备注；缺/非法 reject_code 先报 reject_code 文案；9 个顶层用例全 PASS（go-test-guard TESTS_PASSED=14）；R1_* 13 个 token 全为期望值；RESULT: PASS",
+      "expected": "全 `1`，`R1_CASES_PASSED=9`",
+      "negative": "恢复无条件 reason 必填 → `R1_STD_EMPTY_REASON_200` 变 0；去掉 other reason 校验 → `R1_OTHER_EMPTY_REASON_400` 变 0；标准码仍拼备注后缀 → `R1_STD_TEXT_NO_NOTE` 变 0；不写 reject_note → `R1_STD_AUDIT_NOTE_KEPT` 变 0；校验顺序倒回 reason 先 → `R1_CODE_BEFORE_REASON` 变 0",
+      "negative_result": "负例断言已落入测试：标准码空 reason 被拒即 R1_STD_EMPTY_REASON_200=0；other 缺 reason 被放行即 R1_OTHER_EMPTY_REASON_400/BLANK=0；标准码文案含备注即 R1_STD_TEXT_NO_NOTE/R1_STD_NOTE_NOT_VISIBLE=0；未写 reject_note 即 R1_STD_AUDIT_NOTE_KEPT=0；校验顺序颠倒即 R1_CODE_BEFORE_REASON=0；本次负例均未触发（13 token 全为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3547.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3547/R2-reject-modal.txt"
+      ],
+      "assert": "`R2_DOM_STD_SUBMIT_NO_REASON=1`、`R2_DOM_STD_PAYLOAD_EMPTY_REASON=1`、`R2_DOM_OTHER_DISABLED_NO_REASON=1`、`R2_DOM_OTHER_HINT_VISIBLE=1`、`R2_DOM_OTHER_ENABLED_WITH_REASON=1`、`R2_DOM_OTHER_PAYLOAD=1`、`R2_DOM_RENDER_ERRORS=0`、`R2_DOM_PLANT_OTHER_GATE_RED=1`",
+      "actual": "headless Chromium 真实 DOM 渲染 FaceReviewRejectModal：标准类型选中后未填原因即可提交，payload={action:'reject',reject_code:'name_mismatch',reason:''}，placeholder 为选填备注；other 未填原因按钮禁用并显示「选择「其他」时请填写驳回原因」，填入「请补充材料」后可用并提交 payload；植入副本去掉 other 原因门后可提交（判据检出）；渲染错误 0；R2_* 8 个 token 全为期望值；RESULT: PASS",
+      "expected": "`R2_DOM_RENDER_ERRORS=0`，其余 `1`",
+      "negative": "植入副本去掉 other 原因门 → `R2_DOM_PLANT_OTHER_GATE_RED` 变 0；标准类型仍要求 reason → `R2_DOM_STD_SUBMIT_NO_REASON` 变 0；other 缺原因提示缺失 → `R2_DOM_OTHER_HINT_VISIBLE` 变 0；other 未填原因仍可提交 → `R2_DOM_OTHER_DISABLED_NO_REASON` 变 0",
+      "negative_result": "负例断言可执行：植入副本（gate 改为只校验 reject_code）下 other 空原因可提交 → R2_DOM_PLANT_OTHER_GATE_RED=1 表示判据成功检出；若判据本身失效则变 0；本次负例均未触发（8 token 为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3547.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3547/R3-frontend-wiring.txt"
+      ],
+      "assert": "`R3_STD_EMPTY_OK=1`、`R3_OTHER_REQUIRED=1`、`R3_LEGACY_3298_FLIP=1`、`R3_NEG_STD_REQUIRED_RED=1`、`R3_NEG_OTHER_OPTIONAL_RED=1`、`R3_ESLINT_NO_UNDEF=0`、`R3_PC_BUILD_EXIT=0`",
+      "actual": "node --test 运行 faceReviewCheck-3547.test.mjs 与翻转后的 faceReviewCheck-3298.test.mjs 全通过：标准 4 类空/空白 reason ok，other 空/空白 reason 拒绝、填写后 ok，旧 #3298 断言翻转并 emit；两条注入负例（标准码强制 reason / other 放空 reason）均被同一判据检出；定向 ESLint 三文件 no-undef=0；PC vite build exit=0；R3_* 7 个 token 全为期望值；RESULT: PASS",
+      "expected": "`R3_ESLINT_NO_UNDEF=0`、`R3_PC_BUILD_EXIT=0`，其余 `1`",
+      "negative": "保留旧「标准码也必须 reason」→ `R3_STD_EMPTY_OK` 与 `R3_LEGACY_3298_FLIP` 变 0；other 允许空原因 → `R3_OTHER_REQUIRED` 变 0；负例注入判据失效 → `R3_NEG_STD_REQUIRED_RED` 或 `R3_NEG_OTHER_OPTIONAL_RED` 变 0",
+      "negative_result": "负例断言已落入测试：注入「标准码也必须 reason」→ mutated 校验返回 false 被检出；注入「other 可空 reason」→ mutated 校验返回 true 被检出；本次负例均未触发（7 token 为期望值）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3547.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3547/R4-docs.txt"
+      ],
+      "assert": "`R4_API_REASON_OPTIONAL=1`、`R4_API_VALIDATION_ORDER=1`、`R4_API_STD_NO_SUFFIX=1`、`R4_UI_OTHER_REQUIRED=1`、`R4_CASES_GATE_UPDATED=1`",
+      "actual": "静态锚点验证 docs/spec/api/api.md（reason 仅 other 必填/标准 4 类选填空串接受；校验顺序 reject_code→other reason→batch(404)；标准 4 类文案无审核备注后缀且备注留 audit reject_note）、docs/spec/ui/ui.md §2.6.2c（标准 4 类选填、仅其他必填+禁用提示）、docs/cases/id-photos.md（controls/gate/rule 同步）；R4_* 5 个 token 全为期望值；RESULT: PASS",
+      "expected": "全 `1`",
+      "negative": "删除任一文档锚点或写回「reason reject 时必填」→ 对应 token 变 0",
+      "negative_result": "负例断言已落入 runner：api.md 出现旧文案「驳回原因（reject 时必填）」或缺失新字段行 → R4_API_REASON_OPTIONAL=0；校验顺序段缺失/位置错 → R4_API_VALIDATION_ORDER=0；标准文案后缀口径或 reject_note 缺失 → R4_API_STD_NO_SUFFIX=0；ui 缺 other 必填/提示 → R4_UI_OTHER_REQUIRED=0；cases gate/controls/rule 未同步 → R4_CASES_GATE_UPDATED=0；本次负例均未触发",
+      "pass": true
+    }
+  ]
+}

@@ -186,12 +186,18 @@ func TestFaceReview_Reject(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", batchID).First(&batch).Error)
 	require.Equal(t, "rejected", batch.Status)
 	require.NotNil(t, batch.RejectReason)
-	require.Contains(t, *batch.RejectReason, "照片与证件不符", "审核备注原文保留在生成文案中")
+	// #3547: 标准 4 类顾客可见文案只含标签+指引，不带「（审核备注：…）」后缀。
+	require.NotContains(t, *batch.RejectReason, "照片与证件不符", "标准码顾客文案不展示审核备注")
+	require.NotContains(t, *batch.RejectReason, "审核备注")
 	require.Contains(t, *batch.RejectReason, "身份证照片不清晰或不完整", "结构化标签")
 	require.Contains(t, *batch.RejectReason, "请重新上传清晰、完整的身份证正反面照片", "顾客可见指引")
 
 	var audit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_reject", userID).First(&audit).Error)
+	require.NotNil(t, audit.Details)
+	var snap map[string]interface{}
+	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snap))
+	require.Equal(t, "照片与证件不符", snap["reject_note"], "可选备注留审计快照")
 
 	// 用户 face_verified 仍为 false。
 	var user models.User
@@ -202,7 +208,9 @@ func TestFaceReview_Reject(t *testing.T) {
 	var notif models.Notification
 	require.NoError(t, db.Where("user_id = ? AND type = ?", userID, "id_verify").First(&notif).Error)
 	require.Equal(t, "实名认证未通过，请重新采集", notif.Title)
-	require.Contains(t, notif.Content, "照片与证件不符")
+	require.NotContains(t, notif.Content, "照片与证件不符")
+	require.NotContains(t, notif.Content, "审核备注")
+	require.Contains(t, notif.Content, "请重新上传清晰、完整的身份证正反面照片")
 }
 
 // TestFaceReview_Queue (#1791): 队列返回 pending 批次 + 证件照 + 自拍素材。

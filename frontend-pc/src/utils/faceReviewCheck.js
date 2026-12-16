@@ -141,7 +141,7 @@ export function buildApprovePayload({
   return payload
 }
 
-// 驳回弹窗校验：类型 + 原因都必须齐备。
+// 驳回弹窗校验：类型必须选；仅「其他（见审核备注）」要求填写原因（#3547）。
 export function validateRejectForm({ rejectCode, reason } = {}) {
   const errors = {}
   if (!trimmed(rejectCode)) {
@@ -149,7 +149,7 @@ export function validateRejectForm({ rejectCode, reason } = {}) {
   } else if (!REJECT_CODE_VALUES.includes(rejectCode)) {
     errors.reject_code = '驳回类型无效'
   }
-  if (!trimmed(reason)) errors.reason = '请填写驳回原因'
+  if (rejectCode === 'other' && !trimmed(reason)) errors.reason = '请填写驳回原因'
   const ok = Object.keys(errors).length === 0
   return { ok, errors, message: ok ? '' : Object.values(errors)[0] }
 }
