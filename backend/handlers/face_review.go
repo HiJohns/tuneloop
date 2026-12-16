@@ -180,15 +180,20 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 				item.IDCardAddress = *user.IdCardAddress
 			}
 		}
-		// 证件照三张（隐私边界：仅审核用，不返回身份证号）。
-		if user.IdPhotoFront != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront))
-		}
-		if user.IdPhotoBack != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoBack))
-		}
-		if user.IdPhotoOther != nil {
-			item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
+		// #3548: 证件照按批次 kind 分组，避免同用户两条待审互相污染照片标签。
+		//   second_doc → 仅第二证件照（id_photo_other）
+		//   registration / identity / 缺省 → 仅身份证正反面（front、back 顺序）
+		if b.Kind == "second_doc" {
+			if user.IdPhotoOther != nil && *user.IdPhotoOther != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
+			}
+		} else {
+			if user.IdPhotoFront != nil && *user.IdPhotoFront != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront))
+			}
+			if user.IdPhotoBack != nil && *user.IdPhotoBack != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoBack))
+			}
 		}
 		// 自拍素材（media_assets source_id=batch_id，#1790 M5 关联键）。
 		var assets []models.MediaAsset

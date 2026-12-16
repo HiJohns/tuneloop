@@ -1,0 +1,38 @@
+{
+  "measurements": {
+    "R2_ROW_KIND_DISTINCT": 1,
+    "R2_REG_ROW_LABEL_OK": 1,
+    "R2_SECOND_ROW_LABEL_OK": 1,
+    "R2_REG_ROW_PHOTOS": 2,
+    "R2_SECOND_ROW_PHOTOS": 1,
+    "R2_APPROVE_SECOND_TITLE_OK": 0,
+    "R2_APPROVE_SECOND_PHOTO_LABELS_OK": 1,
+    "R2_APPROVE_REG_TITLE_OK": 0,
+    "R2_APPROVE_REG_PHOTO_LABELS_OK": 1,
+    "R2_REJECT_SECOND_TITLE_OK": 0,
+    "R2_APPROVE_KIND_LABEL_OK": 0,
+    "R2_GENERIC_TITLE_ABSENT": 0,
+    "R2_RENDER_ERRORS": 0
+  },
+  "details": {
+    "regLabel": "实名核身审核（身份证+人脸）",
+    "secondLabel": "第二证件复审（仅第二证件照）",
+    "approveSecond": {
+      "title": "通过核身申请",
+      "secondKindText": "",
+      "secondCompareImgs": 1,
+      "secondCompareText": "Preview第二证件照"
+    },
+    "approveReg": {
+      "title": "通过核身申请",
+      "regKindText": "",
+      "regCompareImgs": 2,
+      "regCompareText": "Preview证件照正面Preview证件照反面"
+    },
+    "rejectSecond": {
+      "title": "驳回核身申请",
+      "rejectKindText": ""
+    }
+  },
+  "errors": []
+}

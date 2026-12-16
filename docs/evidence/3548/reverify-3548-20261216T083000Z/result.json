@@ -1,0 +1,42 @@
+{
+  "request_id": "3548-20261216T083000Z",
+  "fix_commit": "9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09",
+  "ts": "2026-12-16T10:08:40Z",
+  "result": "PASS",
+  "commands": [
+    {
+      "index": 1,
+      "command": "red backend: revert backend/handlers/face_review.go to 9d0501297^ and run go test ./handlers -run '^TestFaceReviewQueueKindPhotos3548$' -count=1 -v",
+      "expected": "FAIL",
+      "exit": 1,
+      "log": "command-1.log"
+    },
+    {
+      "index": 2,
+      "command": "red frontend: revert frontend-pc/src/components/FaceReviewModals.jsx to 9d0501297^ and run node scripts/verify-3548.mjs page",
+      "expected": "FAIL",
+      "exit": 1,
+      "log": "command-2.log"
+    },
+    {
+      "index": 3,
+      "command": "fixed: bash scripts/verify-3548.sh r1",
+      "expected": "PASS",
+      "exit": 0,
+      "log": "command-3.log"
+    },
+    {
+      "index": 4,
+      "command": "fixed: bash scripts/verify-3548.sh r2",
+      "expected": "PASS",
+      "exit": 0,
+      "log": "command-4.log"
+    }
+  ],
+  "red_green": {
+    "r1_red": "R1_REG_PHOTOS=3 R1_SECOND_PHOTOS=3 R1_REG_NO_OTHER=0 R1_SECOND_ONLY_OTHER=0; FAIL",
+    "r1_green": "R1_REG_PHOTOS=2 R1_SECOND_PHOTOS=1 R1_REG_NO_OTHER=1 R1_SECOND_ONLY_OTHER=1; RESULT: PASS",
+    "r2_red": "R2_GENERIC_TITLE_ABSENT=0 R2_APPROVE_SECOND_TITLE_OK=0 R2_APPROVE_REG_TITLE_OK=0 R2_REJECT_SECOND_TITLE_OK=0; HARNESS_ASSERT_OK=0",
+    "r2_green": "R2_GENERIC_TITLE_ABSENT=1 R2_APPROVE_SECOND_TITLE_OK=1 R2_APPROVE_REG_TITLE_OK=1 R2_REJECT_SECOND_TITLE_OK=1; RESULT: PASS"
+  }
+}

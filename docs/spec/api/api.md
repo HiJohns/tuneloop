@@ -5938,7 +5938,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **接口**: `GET /api/admin/face-review/queue`
 
-**说明**: 实名核身人工审核队列（待审核批次 + 关联用户证件照三张 + 自拍素材 URL）
+**说明**: 实名核身人工审核队列（待审核批次 + 按批次 `kind` 分组的证件照 + 自拍素材 URL）
+
+**证件照分组（#3548）**：审核队列的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`），`second_doc` 仅返回第二证件照（`id_photo_other`），不再把三张混入同一数组。
 
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离
 
@@ -5949,15 +5951,25 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
   "data": {
     "list": [
       {
-        "batch_id": "uuid",
+        "batch_id": "uuid-registration",
         "user_id": "uuid",
         "user_name": "张三",
-        "id_photos": ["/uploads/media/id_photos/front.jpg", "/uploads/media/id_photos/back.jpg", "/uploads/media/id_photos/other.jpg"],
+        "kind": "registration",
+        "id_photos": ["/uploads/media/id_photos/front.jpg", "/uploads/media/id_photos/back.jpg"],
         "selfie_urls": ["/uploads/media/face_captures/{userID}/{batchID}/selfie.jpg"],
         "submitted_at": "2026-08-28T10:00:00Z"
+      },
+      {
+        "batch_id": "uuid-second-doc",
+        "user_id": "uuid",
+        "user_name": "张三",
+        "kind": "second_doc",
+        "id_photos": ["/uploads/media/id_photos/other.jpg"],
+        "selfie_urls": [],
+        "submitted_at": "2026-08-28T10:05:00Z"
       }
     ],
-    "total": 1
+    "total": 2
   }
 }
 ```
