@@ -1,4 +1,4 @@
-# build=1.0.290218f39de3 # commit=290218f39de3993df91ce775ccbf1637a5432bb2 # dirty=false
+# build=1.0.89049c642969 # commit=89049c6429692aa8d308c6e981468fddba4b5e25 # dirty=false
 # # #3546 R3：EditProfile 员工 weapp 入口可见可点并跳凭据页；纯顾客/无需求/H5 三类负例不渲染
 EDIT_CREDENTIAL_ENTRY_STAFF=1
 EDIT_CREDENTIAL_ENTRY_CLICK_NAV=1
