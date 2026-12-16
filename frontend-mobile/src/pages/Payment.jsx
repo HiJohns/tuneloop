@@ -12,6 +12,7 @@ import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../u
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
+import MembershipBenefitsCard from '../components/MembershipBenefitsCard'
 import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
@@ -260,6 +261,8 @@ export default function Payment() {
           </div>
         )}
       </div>
+
+      {pType === 'membership' && <MembershipBenefitsCard />}
 
       {!isRefund && !appliedCoupon && pType !== 'appeal' && data.amount > 0 && maxGift > 0 && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">

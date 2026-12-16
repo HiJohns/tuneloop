@@ -11,6 +11,7 @@ import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../.
 import { t } from '../../i18n'
 import { isStaffRole } from '../../utils/role'
 import { postMembershipLanding } from '../../utils/identityGate'
+import MembershipBenefitsCard from '../../components/MembershipBenefitsCard'
 
 
 
@@ -77,7 +78,6 @@ export default function Payment() {
   const [giftUsed, setGiftUsed] = useState(0)
   const [prepayData, setPrepayData] = useState(null)
   const [isPaying, setIsPaying] = useState(false)
-  const [maxPayRatio, setMaxPayRatio] = useState(0.3)
   // #2327 S4/D5: 支付分信用态（reduced/zero 未 approved 时禁用支付）
   const [credit, setCredit] = useState(null)
   const [creditBlocked, setCreditBlocked] = useState(false)
@@ -108,12 +108,6 @@ export default function Payment() {
       if (pType === 'membership') {
         setData({ type: 'membership', title: '会员入会费', amount: pAmount, details: { items: [{ label: 'VIP 会员注册', amount: pAmount }] }, wallet: null })
         setLoading(false)
-        // Fetch max_pay_ratio for the benefits note (#1575).
-        try {
-          const resp = await apiFetch(`${baseUrl}/user/points`)
-          const result = await resp.json()
-          if (result.code === 20000) setMaxPayRatio(result.data?.max_pay_ratio ?? 0.3)
-        } catch {}
         return
       }
       if (pType === 'appeal') {
@@ -702,19 +696,8 @@ export default function Payment() {
           </View>
         )}
 
-        {/* Membership benefits note (#1575) */}
-        {pType === 'membership' && (
-          <View style={{ backgroundColor: '#fef9ec', margin: 16, borderRadius: 16, padding: 16 }}>
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#92400e', marginBottom: 8 }}>{t("成为 VIP 会员后，你将获得以下权益：")}</Text>
-            <View style={{ marginBottom: 4 }}>
-              <Text style={{ fontSize: 12, color: '#92400e', lineHeight: '18px' }}>{t("· 解锁全部乐器租赁服务")}</Text>
-            </View>
-            <View>
-              <Text style={{ fontSize: 12, color: '#92400e', lineHeight: '18px' }}>{t("· 获赠 99 赠点，可用于抵扣租金")}</Text>
-              <Text style={{ fontSize: 11, color: '#a16207', lineHeight: '16px', paddingLeft: 12 }}>{t("（每次最多抵扣租金的")} {Math.round((maxPayRatio || 0.3) * 100)}%）</Text>
-            </View>
-          </View>
-        )}
+        {/* Membership benefits note (#3402): shared component with H5 */}
+        {pType === 'membership' && <MembershipBenefitsCard />}
 
         {/* 优惠码（#1719 通用化）：所有付款类支付页显示；退款/申诉结果页除外 */}
         {!isRefund && pType !== 'appeal' && !prepayData?.data && (

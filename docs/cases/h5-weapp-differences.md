@@ -89,7 +89,7 @@
 | C5 | ~~H5 批量结算缺 D1 物流费提示~~ **已收敛**：两端 `BatchCheckout` 均补齐（按合计有效押金判定）；weapp 批量此前同样缺失，现与 H5 单件/批量一致 | #2299 已修复 |
 | C6 | ~~`scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族）~~ **已收敛**：`taro-shim.js` 的 `ScrollView` 在 `scrollX` 为真时合并 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 横向契约，调用点零改动，页面不再被撑宽且可横滑（#3381） | #3381 已修复 |
 | C7 | ~~H5 会员费支付页缺 `membership` 装载分支~~ **已收敛（#3400）**：H5 支付页补会员费装载分支（分值契约 + 缺金额终止态），prepay 给浏览器/Native 回退（`code_url`），非 session 会费改服务端定价；weapp 仍 JSAPI（有 openid） | #3400 已修复 |
-| C8 | 会员费权益卡差异（收敛中）：weapp 支付页的「VIP 权益」卡（赠点文案 + `max_pay_ratio`）在 H5 会员费页无对等实现，且 weapp 侧请求了不存在的 `/user/points`（真实为 `/user/points/balance`），比例恒回退 0.3 | #3402（收敛中） |
+| C8 | ~~会员费权益卡差异~~ **已收敛（#3402）**：两端统一渲染共享组件 `MembershipBenefitsCard`（同文案、同服务端数值源 `GET /api/user/points/balance` 的 `membership_gift_points` + `max_pay_ratio`、同回退口径「缺值隐藏数值行 + 显式 warn」），不再硬编码 99/0.3，也不再请求不存在的 `/user/points` | #3402 已修复 |
 | C9 | ~~H5/PC 支付页拿到 JSAPI prepay_id 时无可用支付方式（服务端按 openid 而非客户端能力选 provider）~~ **已收敛（#3401）**：单一口径 payProviderFor 按客户端能力选 provider（weapp=JSAPI；H5/PC=Native，与 openid 无关），H5 支付页声明 x-client-platform: h5 且对 JSAPI 参数显式失败不假成功 | #3401 已修复 |
 
 ## 5. 维护
