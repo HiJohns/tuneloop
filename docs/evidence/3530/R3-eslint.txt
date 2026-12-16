@@ -1,0 +1,13 @@
+# build=1.0.d8839a6d1e63 # commit=d8839a6d1e639fe95b6b9ebb279b2ff463121c84 # dirty=false
+R3530_ESLINT_EXIT=0
+R3530_ESLINT_NO_UNDEF=0
+R3530_ESLINT_FILES=1
+-- eslint src/pages-weapp/profile/edit/EditProfile.jsx -f json (rc=0) --
+/tmp/opencode/tuneloop/wt-3530/frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx: errors=0 warnings=35
+__CONTRACT_RECONCILE__
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

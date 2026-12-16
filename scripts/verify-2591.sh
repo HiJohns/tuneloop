@@ -10,6 +10,9 @@
 #   * 所有判定 token 一律 KEY=VALUE 单行输出，便于机器 grep 断言。
 #   * 纯文档改动：无重命令，不取 host 锁，也不新增 go/npm 合同行。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="3a4249633bc785194eef922c2104f98be126f50c"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -17,7 +20,7 @@ cd "$ROOT" || exit 2
 TARGET="docs/spec/api/api.md"
 FIX_COMMIT="${FIX_COMMIT:-}"
 if [ -z "$FIX_COMMIT" ]; then
-  FIX_COMMIT="$(git log --format=%H --grep='^fix(issue-2591)' -1 2>/dev/null || true)"
+  FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_COMMIT" ] || FIX_COMMIT="$(git rev-parse HEAD)"
 FIX_SHORT="$(git rev-parse --short "$FIX_COMMIT")"

@@ -165,20 +165,90 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		}
 		updates["status"] = *req.Status
 	}
+	frontInvalidated := false
+	backInvalidated := false
+	frontVerb := ""
+	backVerb := ""
+	photoChanged := false
 	if req.IdPhotoFront != nil {
-		updates["id_photo_front"] = *req.IdPhotoFront
+		cur := ""
+		if user.IdPhotoFront != nil {
+			cur = *user.IdPhotoFront
+		}
+		next := normalizeMediaKey(*req.IdPhotoFront)
+		if normalizeMediaKey(cur) != next {
+			updates["id_photo_front"] = next
+			photoChanged = true
+			if normalizeMediaKey(cur) != "" {
+				frontInvalidated = true
+				if next == "" {
+					frontVerb = "deleted"
+				} else {
+					frontVerb = "changed"
+				}
+			}
+		}
 	}
 	if req.IdPhotoBack != nil {
-		updates["id_photo_back"] = *req.IdPhotoBack
+		cur := ""
+		if user.IdPhotoBack != nil {
+			cur = *user.IdPhotoBack
+		}
+		next := normalizeMediaKey(*req.IdPhotoBack)
+		if normalizeMediaKey(cur) != next {
+			updates["id_photo_back"] = next
+			photoChanged = true
+			if normalizeMediaKey(cur) != "" {
+				backInvalidated = true
+				if next == "" {
+					backVerb = "deleted"
+				} else {
+					backVerb = "changed"
+				}
+			}
+		}
 	}
+	hasPhotoField := req.IdPhotoFront != nil || req.IdPhotoBack != nil
 	if len(updates) == 0 {
+		if hasPhotoField {
+			// #3517: same-value photo resubmission is a successful no-op.
+			c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "success"})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "未提供可修改的内容"})
 		return
 	}
 
-	if err := db.Model(&user).Updates(updates).Error; err != nil {
+	primaryInvalidated := false
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&user).Updates(updates).Error; err != nil {
+			return err
+		}
+		if frontInvalidated {
+			if err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "front", frontVerb, user.FaceVerified); err != nil {
+				return err
+			}
+			primaryInvalidated = true
+		}
+		if backInvalidated {
+			if err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "back", backVerb, user.FaceVerified); err != nil {
+				return err
+			}
+			primaryInvalidated = true
+		}
+		if photoChanged {
+			if err := requeueIdentityReview(tx, user.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		log.Printf("[UserManagement.Update] update failed for %s: %v", user.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user"})
 		return
+	}
+	if primaryInvalidated {
+		notifyPrimaryIdentityInvalidated(db, user.TenantID, user.ID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "success"})

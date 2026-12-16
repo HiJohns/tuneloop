@@ -6,6 +6,9 @@
 # 每行把结果写入 docs/evidence/2484/R*-*.txt（首行为 provenance），
 # 并打印机器可判定的断言键值；任一行失败以非 0 退出。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="827f9d1dc70e496d4ed08b49499fc1309e3b63e9"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +24,7 @@ usage() { echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7>" >&2; exit 2; }
 [ -n "$ROW" ] || usage
 mkdir -p "$OUT_DIR"
 
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false

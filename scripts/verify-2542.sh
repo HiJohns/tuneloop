@@ -19,6 +19,9 @@
 # TUNELOOP_TEST_ALLOW_SKIP is intentionally NOT set: a skipped DB test is a red
 # (the fixture must run against the real Postgres test DB, #2341).
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="7ef3e027143c3ec41896c79a2c68aa87b9f1357f"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 case "$ROW" in
@@ -45,7 +48,7 @@ mkdir -p "$TMPDIR" "$GOCACHE" docs/evidence/2542
 
 EVIDENCE_DIR="docs/evidence/2542"
 
-FIX_COMMIT="${FIX_COMMIT:-$(git log --format=%H --grep='^fix(issue-2542)' -1 2>/dev/null || true)}"
+FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_COMMIT" ] || FIX_COMMIT="$(git rev-parse HEAD)"
 FIX_COMMIT="$(git rev-parse "${FIX_COMMIT}^{commit}")"
 BUILD="1.0.$(git rev-parse --short "$FIX_COMMIT")"

@@ -63,10 +63,33 @@ func maskIDCardNo(cardNo string) string {
 }
 
 // userHasCoreIDInfo 判断用户是否已采录核心实名信息（真实姓名 + 身份证号，#1822）。
-// 仅这两项被视为「采集完成」门槛：expire/authority/address 可后补（用户管理
-// id-card 入口维护），但姓名与号码缺失则无法做证/人核验。
+// 供身份照片复审队列（#3166）判定「先前曾采集过核心实名」使用；人工核身审核的
+// 「完整实名信息」判定以 userHasCompleteIDInfo 为准（#3519）。
 func userHasCoreIDInfo(u *models.User) bool {
 	return u.RealName != nil && *u.RealName != "" && u.IdCardNo != nil && *u.IdCardNo != ""
+}
+
+// trimmedDeref returns the trimmed string value of a nullable user field.
+func trimmedDeref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return strings.TrimSpace(*p)
+}
+
+// userHasCompleteIDInfo 判断用户 5 项实名信息是否完整（#3519）：
+// real_name / id_card_no / id_card_expire / id_card_authority / id_card_address
+// TrimSpace 后均非空。仅姓名+证号（如自动核身 token 预写）或任何缺项 = 未采录，
+// 必须由员工在人工审核弹窗按证件照补齐 5 项。
+func userHasCompleteIDInfo(u *models.User) bool {
+	if u == nil {
+		return false
+	}
+	return trimmedDeref(u.RealName) != "" &&
+		trimmedDeref(u.IdCardNo) != "" &&
+		trimmedDeref(u.IdCardExpire) != "" &&
+		trimmedDeref(u.IdCardAuthority) != "" &&
+		trimmedDeref(u.IdCardAddress) != ""
 }
 
 // resolveSelfieURL 组装核身素材（自拍/证件照）访问 URL。
@@ -138,8 +161,8 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 		if user.IntroLetterURL != nil && *user.IntroLetterURL != "" {
 			item.IntroLetterURL = resolveSelfieURL(c.Request.Context(), *user.IntroLetterURL) // #2057
 		}
-		// #1822: 实名信息采集状态（已采录时展示脱敏摘要，审核员无需重复抄录）。
-		if userHasCoreIDInfo(&user) {
+		// #1822/#3519: 实名信息采集状态（仅 5 项完整视为已采录，展示脱敏摘要）。
+		if userHasCompleteIDInfo(&user) {
 			item.IDInfoCollected = true
 			if user.RealName != nil {
 				item.RealName = *user.RealName
@@ -311,9 +334,10 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 				return
 			}
 		} else {
-			collected = targetUserFound && userHasCoreIDInfo(&targetUser)
-			if !collected && (req.RealName == "" || req.IdCardNo == "" || req.IdCardExpire == "" ||
-				req.IdCardAuthority == "" || req.IdCardAddress == "") {
+			collected = targetUserFound && userHasCompleteIDInfo(&targetUser)
+			if !collected && (strings.TrimSpace(req.RealName) == "" || strings.TrimSpace(req.IdCardNo) == "" ||
+				strings.TrimSpace(req.IdCardExpire) == "" || strings.TrimSpace(req.IdCardAuthority) == "" ||
+				strings.TrimSpace(req.IdCardAddress) == "") {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required for approve (user has no existing ID info)"})
 				return
 			}
@@ -488,8 +512,18 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	tx.Commit()
 
 	// #1816: 审核通过/驳回后通知顾客（ntype=id_verify，与 user_management_idcard.go 一致）。
+	// #3545: second_doc（第二证件复审批次）使用第二证件语义，不得声称人脸核身/实名认证结果；
+	// 其余 kind（registration / identity / 历史空值）逐字保留既有人脸核身文案。
 	if targetUser.ID != "" {
-		if req.Action == "approve" {
+		if batch.Kind == "second_doc" {
+			if req.Action == "approve" {
+				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核已通过",
+					"您的第二证件已审核通过", targetUser.ID, "user")
+			} else {
+				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核未通过，请重新提交",
+					"您的第二证件审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
+			}
+		} else if req.Action == "approve" {
 			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {
@@ -640,7 +674,8 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 	usersByID := map[string]models.User{}
 	if len(userIDs) > 0 {
 		var users []models.User
-		db.Select("id, name, real_name").Where("id IN ?", userIDs).Find(&users)
+		db.Select("id, name, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address").
+			Where("id IN ?", userIDs).Find(&users)
 		for _, u := range users {
 			usersByID[u.ID] = u
 		}
@@ -691,8 +726,22 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 		}
 		if u, ok := usersByID[b.UserID]; ok {
 			item.UserName = u.Name
+			// #3519: 旧审批快照缺字段时回退 users 当前值（仅展示，不回写快照）；
+			// 快照已有值时下方快照赋值优先。
 			if u.RealName != nil {
 				item.RealName = *u.RealName
+			}
+			if trimmedDeref(u.IdCardNo) != "" {
+				item.IDCardNoMasked = maskIDCardNo(*u.IdCardNo)
+			}
+			if trimmedDeref(u.IdCardExpire) != "" {
+				item.IDCardExpire = *u.IdCardExpire
+			}
+			if trimmedDeref(u.IdCardAuthority) != "" {
+				item.IDCardAuthority = *u.IdCardAuthority
+			}
+			if trimmedDeref(u.IdCardAddress) != "" {
+				item.IDCardAddress = *u.IdCardAddress
 			}
 		}
 		if b.Status == "approved" {
@@ -710,10 +759,19 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 			item.ReviewedAt = b.ReviewedAt.Format(time.RFC3339)
 		}
 		if snap, ok := snapByBatch[b.ID]; ok {
-			item.IDCardNoMasked = snap.IDCardNoMasked
-			item.IDCardExpire = snap.IDCardExpire
-			item.IDCardAuthority = snap.IDCardAuthority
-			item.IDCardAddress = snap.IDCardAddress
+			// #3519: 快照已有值永远优先；仅空字段回退 users 当前值（见上方）。
+			if snap.IDCardNoMasked != "" {
+				item.IDCardNoMasked = snap.IDCardNoMasked
+			}
+			if snap.IDCardExpire != "" {
+				item.IDCardExpire = snap.IDCardExpire
+			}
+			if snap.IDCardAuthority != "" {
+				item.IDCardAuthority = snap.IDCardAuthority
+			}
+			if snap.IDCardAddress != "" {
+				item.IDCardAddress = snap.IDCardAddress
+			}
 			item.SecondDocType = snap.SecondDocType
 			// #3298: 确认结论/时间/驳回码（旧快照无这些键 → 零值，不推断为已确认）。
 			item.NameChecked = snap.NameChecked

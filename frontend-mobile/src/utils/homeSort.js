@@ -30,6 +30,10 @@ export const SORT_QUERY = Object.freeze({
   [SORT_MODE.DESC]: 'price_desc',
 })
 
+// #2995: home list requests ask the server for the card-only projection
+// (10 keys, images truncated to <=1) on both first screen and loadMore.
+export const HOME_LIST_FIELDS = 'summary'
+
 // #2993 D6: the home card only consumes these 11 fields
 // (Home.jsx / pages-weapp/Home.jsx InstrumentCard). `pricing`,
 // `daily_rate_cents` and `stock_status` MUST survive trimming, otherwise the

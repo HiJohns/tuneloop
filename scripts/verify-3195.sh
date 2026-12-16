@@ -8,6 +8,11 @@
 # Every subcommand writes docs/evidence/3195/R<N>-<slug>.txt, whose first line is
 # the provenance line and whose last line is RESULT: PASS|FAIL (#3046).
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="34bcf066e343218e35022c6238947d31be2d22c0"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="7e6470f44f8805dccf1df85dca529a5bc29235bb"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -88,7 +93,7 @@ precondition_symlinks() { # D3: fail closed (no artifact may stay PASS)
   local ref path mode
   ref="${VERIFY_PRECONDITION_REF:-}"
   if [ -z "$ref" ]; then
-    ref="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+    ref="${ref:-$FIX_FIRST_PIN}"
     if [ -n "$ref" ]; then
       ref="${ref}^"
     else

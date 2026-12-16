@@ -24,6 +24,9 @@
 # 环境（可用环境变量覆盖）：POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433
 # POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_local
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -49,8 +52,25 @@ fi
 
 EDIR="docs/evidence/$ISSUE"
 # Provenance 锚定到本单 fix commit（与 pre-ready P12/P14 同口径）。
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+resolve_pinned_commit() { # <pin> <issue> <default_issue>
+  local pin="$1" issue="$2" default_issue="$3" json commit
+  if [ "$issue" = "$default_issue" ]; then
+    printf '%s\n' "$pin"
+    return 0
+  fi
+  json="docs/evidence/$issue/evidence.json"
+  commit="$(sed -n 's/^[[:space:]]*"commit":[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' "$json" 2>/dev/null | head -1)"
+  if [ -z "$commit" ]; then
+    echo "ERROR: issue $issue has no pinned commit in $json; set COMMIT=<40-hex>" >&2
+    return 2
+  fi
+  printf '%s\n' "$commit"
+}
+if [ -z "${COMMIT:-}" ]; then
+  COMMIT="$(resolve_pinned_commit "$FIX_COMMIT_PIN" "$ISSUE" "2766")" || exit 2
+fi
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
+git rev-parse --verify "${COMMIT}^{commit}" >/dev/null 2>&1 || { echo "ERROR: COMMIT not resolvable: $COMMIT" >&2; exit 2; }
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
 

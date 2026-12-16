@@ -1,0 +1,26 @@
+# build=1.0.56ba955765c9 # commit=56ba955765c972b2814130660addc3e3a90cb687 # dirty=false
+# #3545 R3：go build ./... 通过且既有 face-review 定向测试（approve/reject/second_doc）不回归
+TESTS_EXECUTED=8
+TESTS_PASSED=8
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+--- PASS: TestFaceReview_Approve (0.75s)
+--- PASS: TestFaceReview_Approve_LongExpire (0.62s)
+--- PASS: TestFaceReview_Reject (0.62s)
+--- PASS: TestFaceReview_Reject_RequiresReason (0.63s)
+--- PASS: TestFaceReview_Approve_RequiresRealInfo (0.66s)
+--- PASS: TestFaceReview_Approve_CollectedSkipsFields (0.95s)
+--- PASS: TestFaceReview_SecondDoc_ApproveSetsVerifiedOnly (0.95s)
+--- PASS: TestFaceReview_SecondDoc_NoTypeStillApproved (0.68s)
+ok  	tuneloop-backend/handlers	6.466s
+N3545_GO_BUILD_EXIT=0
+N3545_FACE_REVIEW_TESTS_EXIT=0
+N3545_EXISTING_APPROVE_PASS=1
+N3545_EXISTING_REJECT_PASS=1
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

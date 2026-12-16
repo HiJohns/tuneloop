@@ -15,6 +15,11 @@
 # A0：canonical checkout 读数不符 → exit 2（INFRA-BLOCKED），绝不输出「提交不存在」结论。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="db4e4ec976cb52d2c66b05ae9445314cef50ac68"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="db4e4ec976cb52d2c66b05ae9445314cef50ac68"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -47,7 +52,7 @@ export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+  FIX_REF="${FIX_REF:-$FIX_FIRST_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }

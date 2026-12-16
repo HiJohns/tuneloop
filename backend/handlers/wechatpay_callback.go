@@ -481,19 +481,24 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 }
 
 func deductPointsFromRecord(tx *gorm.DB, record *models.OrderPaymentRecord, now time.Time) error {
-	if record.RawResponse == nil || *record.RawResponse == "" {
-		return nil
-	}
-	var points struct {
-		GiftUsed float64 `json:"gift_used"`
-	}
-	// #1728 P3：raw_response gift_used 为分；#1757：promo_points 分运算。
-	if err := json.Unmarshal([]byte(*record.RawResponse), &points); err != nil {
-		return nil // silently ignore malformed raw_response
-	}
-	giftUsedCents := points.GiftUsed
+	// #3521: 乐币抵扣额优先读独立列（微信回调会覆盖 raw_response）；旧记录回退
+	// 解析 raw_response.gift_used（兼容修复前落库的记录与既有夹具）。
+	giftUsedCents := float64(record.GiftPointsUsed)
 	if giftUsedCents <= 0 {
-		return nil
+		if record.RawResponse == nil || *record.RawResponse == "" {
+			return nil
+		}
+		var points struct {
+			GiftUsed float64 `json:"gift_used"`
+		}
+		// #1728 P3：raw_response gift_used 为分；#1757：promo_points 分运算。
+		if err := json.Unmarshal([]byte(*record.RawResponse), &points); err != nil {
+			return nil // silently ignore malformed raw_response
+		}
+		giftUsedCents = points.GiftUsed
+		if giftUsedCents <= 0 {
+			return nil
+		}
 	}
 	// #1983 阶段 2：不再扣减 users.promo_points 快照；余额 = 批次 SUM（下方 FIFO 扣减为准）。
 	if record.OrderID != nil {

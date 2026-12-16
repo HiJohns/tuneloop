@@ -1992,6 +1992,18 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"id_verify_status":        idVerifyStatus,       // #1789 T1: 五态派生
 		"id_verify_reject_reason": idVerifyRejectReason, // #3486: 仅 rejected 非空
 	}
+	// #3161: expose the latest primary-identity invalidation fact. Only query
+	// for users who are not verified (verified users take zero extra queries).
+	var identityInvalidatedAt interface{}
+	var identityInvalidationReason interface{}
+	if !user.FaceVerified {
+		if invalidatedAt, reason, ok := latestIdentityInvalidation(db, user.ID); ok {
+			identityInvalidatedAt = invalidatedAt.UTC().Format(time.RFC3339)
+			identityInvalidationReason = reason
+		}
+	}
+	result["identity_invalidated_at"] = identityInvalidatedAt
+	result["identity_invalidation_reason"] = identityInvalidationReason
 
 	// Resolve membership level name
 	if user.MembershipLevelID != nil {
@@ -2261,7 +2273,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	// 会原样提交已上传的 id_photo_front/back，仅"值变化"才算身份信息变更，
 	// 否则误作废 pending 核身批次）。
 	var currentUser models.User
-	if err := db.Select("face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other_verified, id_photo_other_type").
+	if err := db.Select("id, tenant_id, face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other_verified, id_photo_other_type").
 		Where("iam_sub = ?", userID).First(&currentUser).Error; err != nil {
 		log.Printf("[UpdateCurrentUser] load current user failed for %s: %v", userID, err)
 	}
@@ -2289,14 +2301,23 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	// 写入时归一化为纯 key。
 	idPhotoFrontChanged := false
 	idPhotoBackChanged := false
+	frontHadValue := false
+	backHadValue := false
+	frontCleared := false
+	backCleared := false
 	if req.IdPhotoFront != nil {
 		cur := ""
 		if currentUser.IdPhotoFront != nil {
 			cur = *currentUser.IdPhotoFront
 		}
-		if normalizeMediaKey(cur) != normalizeMediaKey(*req.IdPhotoFront) {
-			localUpdates["id_photo_front"] = normalizeMediaKey(*req.IdPhotoFront)
+		next := normalizeMediaKey(*req.IdPhotoFront)
+		if normalizeMediaKey(cur) != next {
+			localUpdates["id_photo_front"] = next
 			idPhotoFrontChanged = true
+			if normalizeMediaKey(cur) != "" {
+				frontHadValue = true
+			}
+			frontCleared = next == ""
 		}
 	}
 	if req.IdPhotoBack != nil {
@@ -2304,14 +2325,31 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		if currentUser.IdPhotoBack != nil {
 			cur = *currentUser.IdPhotoBack
 		}
-		if normalizeMediaKey(cur) != normalizeMediaKey(*req.IdPhotoBack) {
-			localUpdates["id_photo_back"] = normalizeMediaKey(*req.IdPhotoBack)
+		next := normalizeMediaKey(*req.IdPhotoBack)
+		if normalizeMediaKey(cur) != next {
+			localUpdates["id_photo_back"] = next
 			idPhotoBackChanged = true
+			if normalizeMediaKey(cur) != "" {
+				backHadValue = true
+			}
+			backCleared = next == ""
 		}
 	}
-	if req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName) {
+	// #3161: replacing/removing a side that already had a photo invalidates the
+	// previous real-name verification. First-time setup (no old value on that
+	// side) is not a change.
+	frontInvalidated := idPhotoFrontChanged && frontHadValue
+	backInvalidated := idPhotoBackChanged && backHadValue
+	if frontInvalidated || backInvalidated {
+		localUpdates["face_verified"] = false
+		localUpdates["face_verified_at"] = nil
+		localUpdates["face_verify_method"] = nil
+	}
+	realNameChanged := req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName)
+	if realNameChanged {
 		localUpdates["real_name"] = *req.RealName
 	}
+	idCardNoChanged := false
 	if req.IdCardNo != nil {
 		if !idCardRegex.MatchString(*req.IdCardNo) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid id_card_no format, must be 18 digits (last may be X)"})
@@ -2319,6 +2357,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		}
 		if currentUser.IdCardNo == nil || *currentUser.IdCardNo != *req.IdCardNo {
 			localUpdates["id_card_no"] = *req.IdCardNo
+			idCardNoChanged = true
 			// If user was previously verified, changing id_card_no invalidates verification (#1787).
 			if currentUser.FaceVerified {
 				localUpdates["face_verified"] = false
@@ -2327,12 +2366,14 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			}
 		}
 	}
-	// #1789 T1 R2 C4: 信息变更（real_name/id_card_no/证件照）作废 pending 批次——
+	// #1789 T1 R2 C4: 信息变更（real_name/id_card_no）作废 pending 人脸批次——
 	// 防止员工审核基于旧身份信息提交的批次。事务内完成。
 	// #1807: 仅"值实际变化"时判定变更（归一化比较，同值重提交不算，避免误作废）。
-	identityChanged := (req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName)) ||
-		(req.IdCardNo != nil && (currentUser.IdCardNo == nil || *currentUser.IdCardNo != *req.IdCardNo)) ||
+	// #3517: 证件照变化单独由 invalidatePrimaryIdentity 作废非 second_doc 人脸批次；
+	// 信息变化只作废人脸批次（second_doc 独立保留），不再无条件拒绝全部 pending。
+	identityChanged := realNameChanged || idCardNoChanged ||
 		idPhotoFrontChanged || idPhotoBackChanged
+	primaryInvalidated := false
 	if identityChanged {
 		if len(localUpdates) > 0 {
 			if err := db.Transaction(func(tx *gorm.DB) error {
@@ -2343,18 +2384,55 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 				if err := tx.Select("id").Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
 					return err
 				}
-				// 作废 pending 批次（仅当确实存在待审核批次）。
-				rejectReason := "身份信息已变更，请重新采集"
-				if err := tx.Model(&models.FaceCaptureBatch{}).
-					Where("user_id = ? AND status = ?", localUser.ID, "pending").
-					Updates(map[string]interface{}{"status": "rejected", "reject_reason": rejectReason}).Error; err != nil {
-					return err
+				if frontInvalidated || backInvalidated {
+					auditTenant := currentUser.TenantID
+					if auditTenant == "" {
+						auditTenant = middleware.GetTenantID(ctx)
+					}
+					if frontInvalidated {
+						frontVerb := "changed"
+						if frontCleared {
+							frontVerb = "deleted"
+						}
+						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", frontVerb, currentUser.FaceVerified); err != nil {
+							return err
+						}
+					}
+					if backInvalidated {
+						backVerb := "changed"
+						if backCleared {
+							backVerb = "deleted"
+						}
+						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", backVerb, currentUser.FaceVerified); err != nil {
+							return err
+						}
+					}
+					primaryInvalidated = true
+				}
+				if realNameChanged || idCardNoChanged {
+					if err := rejectPendingFaceBatches(tx, localUser.ID, identityInfoInvalidatedBatchRejectReason); err != nil {
+						return err
+					}
+				}
+				// #3166: photo key actually changed → requeue kind=identity review
+				// after voiding old pending batches (same transaction).
+				if idPhotoFrontChanged || idPhotoBackChanged {
+					if err := requeueIdentityReview(tx, localUser.ID); err != nil {
+						return err
+					}
 				}
 				return nil
 			}); err != nil {
 				log.Printf("[UpdateCurrentUser] identity change transaction failed for %s: %v", userID, err)
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "资料保存失败，请重试"})
 				return
+			}
+			if primaryInvalidated && currentUser.ID != "" {
+				auditTenant := currentUser.TenantID
+				if auditTenant == "" {
+					auditTenant = middleware.GetTenantID(ctx)
+				}
+				notifyPrimaryIdentityInvalidated(db, auditTenant, currentUser.ID)
 			}
 			localUpdates = nil // 事务已提交全部更新
 		}

@@ -17,12 +17,14 @@ import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
-import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION } from './config/menuPermissions'
+import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
+import { buildTopbarIdentity } from './utils/identity'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
 import OrderManagement from './pages/OrderManagement'
+import OrderDetail from './pages/OrderDetail' // #3515 PC 订单详情
 import LeaseLedger from './pages/LeaseLedger'
 import IAMSyncPage from './pages/IAMSyncPage'
 import DepositFlow from './pages/DepositFlow'
@@ -42,6 +44,7 @@ import RepairConfigPage from './pages/admin/repair/RepairConfigPage'
 import MerchantRepairList from './pages/admin/repair/MerchantRepairList'
 import TechnicianProfiles from './pages/System/TechnicianProfiles'
 import AgreementReview from './pages/admin/agreement/AgreementReview' // #3428 担保协议审核
+import AgreementTemplates from './pages/admin/agreement/AgreementTemplates' // #3427 担保协议模板管理
 import WarningManagement from './pages/admin/warnings/WarningManagement'
 import WarningSettings from './pages/admin/warnings/WarningSettings'
 import SmtpSettings from './pages/admin/warnings/SmtpSettings'
@@ -303,11 +306,19 @@ function MainLayout() {
             if (resp.code !== 20000) return
             const data = resp.data || {}
             const rawRole = typeof data.business_role === 'string' ? data.business_role.trim() : ''
-            if (!rawRole) return
-            const authoritative = writeCachedBusinessRole(rawRole)
+            // #3157：顶栏组织段只取 /users/me 的 tenant_name/site_name（oid/tid 反查），
+            // 前端不本地拼接；缺省存空串以清除切换组织前的旧值。
+            const tenantName = typeof data.tenant_name === 'string' ? data.tenant_name.trim() : ''
+            const siteName = typeof data.site_name === 'string' ? data.site_name.trim() : ''
+            const authoritative = rawRole ? writeCachedBusinessRole(rawRole) : ''
             setUserInfo(prev => {
               if (!prev) return prev
-              const next = { ...prev, businessRole: authoritative }
+              const next = {
+                ...prev,
+                tenantName,
+                siteName,
+                ...(authoritative ? { businessRole: authoritative } : {}),
+              }
               // 兼容既有行为：JWT 缺姓名/邮箱时用 /users/me 回填展示名。
               if ((!prev.name || !prev.email) && data.name) next.name = data.name
               return next
@@ -315,7 +326,9 @@ function MainLayout() {
             // 同步 user_info 缓存（部分页面只在初始化时读 user_info）。
             try {
               const cachedUserInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
-              localStorage.setItem('user_info', JSON.stringify({ ...cachedUserInfo, businessRole: authoritative }))
+              const cachedNext = { ...cachedUserInfo, tenantName, siteName }
+              if (authoritative) cachedNext.businessRole = authoritative
+              localStorage.setItem('user_info', JSON.stringify(cachedNext))
             } catch (e) {
               // 缓存损坏不阻断 bootstrap
             }
@@ -432,6 +445,7 @@ function MainLayout() {
       { key: '/system/membership-levels', label: '会员级别管理', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/membership-handbook', label: '会员手册编辑', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/banners', label: '轮播图管理', permission: { cusPermCodes: ['banner:manage'] } },
+      { key: '/system/agreement-templates', label: '担保协议模板', permission: AGREEMENT_TEMPLATE_PERMISSION }, // #3427 与路由共用同一常量
     ]
   },
   {
@@ -490,7 +504,7 @@ function onMenuClick(e) {
     : [location.pathname]
   let openKeys = []
   if (['/instruments/categories', '/instruments/properties', '/instruments/list', '/site/stock'].includes(location.pathname) || location.pathname.startsWith('/instruments/')) openKeys = ['product']
-  else if (['/inventory/rent-setting', '/pricing/config', '/repair/settings', '/system/gift-policies', '/system/membership-levels', '/system/membership-handbook', '/system/banners'].includes(location.pathname)) openKeys = ['strategy']
+  else if (['/inventory/rent-setting', '/pricing/config', '/repair/settings', '/system/gift-policies', '/system/membership-levels', '/system/membership-handbook', '/system/banners', '/system/agreement-templates'].includes(location.pathname)) openKeys = ['strategy']
   else if (['/orders', '/warehouse', '/transit-center', '/overdue-alerts', '/merchant/invoices'].includes(location.pathname)) openKeys = ['transaction']
   else if (location.pathname.startsWith('/merchants') || ['/system/user-management', '/organization/sites', '/staff', '/technician-profiles', '/appeals', '/organization/iam-sync', '/system/permissions', '/system/warnings', '/system/warning-settings', '/system/smtp-settings', '/merchant/notification-settings', '/merchant/profile'].includes(location.pathname)) openKeys = ['platform']
   else if (['/', '/system/content-edit', '/system/audit-logs'].includes(location.pathname)) openKeys = ['system']
@@ -517,6 +531,7 @@ function onMenuClick(e) {
     '/instruments/categories': { title: '分类设置', parent: '商品管理' },
     '/instruments/properties': { title: '属性管理', parent: '商品管理' },
     '/system/banners': { title: '轮播图管理', parent: '策略配置' },
+    '/system/agreement-templates': { title: '担保协议模板', parent: '策略配置' },
     '/system/content-edit': { title: '内容编辑', parent: '系统设置' },
     '/inventory/rent-setting': { title: '租金设定', parent: '策略配置' },
     '/pricing/config': { title: '定价策略', parent: '策略配置' },
@@ -703,10 +718,13 @@ function onMenuClick(e) {
                 <div className="flex items-center gap-2">
                   <UserOutlined className="text-gray-600 text-lg" />
                   <span className="text-gray-700 font-medium">
-                    {userInfo.name || userInfo.email}
-                  </span>
-                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">
-                    {businessRoleLabel(userInfo.businessRole)}
+                    {buildTopbarIdentity({
+                      name: userInfo.name,
+                      email: userInfo.email,
+                      tenantName: userInfo.tenantName,
+                      siteName: userInfo.siteName,
+                      businessRole: userInfo.businessRole,
+                    })}
                   </span>
                 </div>
               ) : (
@@ -760,6 +778,7 @@ function onMenuClick(e) {
             <Route path="/maintenance/suppliers" element={<ProtectedRoute><SupplierDB /></ProtectedRoute>} />
             <Route path="/system/permissions" element={<ProtectedRoute requiredPermission={{ sysPermBits: [27] }}><PermissionManage /></ProtectedRoute>} />
             <Route path="/system/banners" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['banner:manage'] }}><BannerManagePage /></ProtectedRoute>} />
+            <Route path="/system/agreement-templates" element={<ProtectedRoute requiredPermission={AGREEMENT_TEMPLATE_PERMISSION}><AgreementTemplates /></ProtectedRoute>} />
             <Route path="/system/content-edit" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['category:manage'] }}><ContentEdit /></ProtectedRoute>} />
             <Route path="/system/membership-levels" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['membership:manage'] }}><MembershipLevelsPage /></ProtectedRoute>} />
             <Route path="/system/membership-handbook" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['membership:manage'] }}><MembershipHandbookPage /></ProtectedRoute>} />
@@ -782,6 +801,7 @@ function onMenuClick(e) {
             <Route path="/instruments" element={<ProtectedRoute><InstrumentListUser /></ProtectedRoute>} />
             <Route path="/instruments/:id" element={<ProtectedRoute><InstrumentDetailUser /></ProtectedRoute>} />
             <Route path="/orders/:id/payment" element={<ProtectedRoute><OrderPayment /></ProtectedRoute>} />
+            <Route path="/orders/:id" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['order:read'] }}><OrderDetail /></ProtectedRoute>} /> {/* #3515 PC 订单详情 */}
             <Route path="/orders" element={<ProtectedRoute><OrderManagement /></ProtectedRoute>} />
             <Route path="/user/contracts/:id" element={<ProtectedRoute><ContractView /></ProtectedRoute>} />
           

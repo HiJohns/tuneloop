@@ -22,6 +22,9 @@
 # The anchor is the issue's fix commit (FIX_COMMIT overrides), never HEAD after
 # the evidence commit, so a later re-run keeps pointing at the same source.
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="18c81bd365683226edebc86111fde80139cabe2e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 case "$ROW" in
@@ -47,7 +50,7 @@ export TMPDIR="${TMPDIR:-$ROOT/tmp/gobuild}"
 export GOCACHE="${GOCACHE:-$ROOT/tmp/gocache}"
 mkdir -p "$TMPDIR" "$GOCACHE"
 
-FIX_SHA="${FIX_COMMIT:-$(git log --format=%H --grep='^fix(issue-2598)' -1 2>/dev/null)}"
+FIX_SHA="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 ANCHOR_SHA="${FIX_SHA:-$(git rev-parse HEAD)}"
 SHORT_SHA="$(git rev-parse --short "$ANCHOR_SHA")"
 BUILD="1.0.${SHORT_SHA}"

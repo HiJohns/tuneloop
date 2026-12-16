@@ -12,10 +12,12 @@ export default function Setting() {
   const navigate = useNavigate()
 
   // #1686: cross-end nav — H5 short path vs weapp full path.
+  // #3169: `/account-cancel` 必须在白名单内，否则 weapp 会跳 `/pages/account-cancel/index`
+  // （真实注册页是 `pages-weapp/account-cancel/index`）并静默失败。
   const nav = (to) => {
     if (!env.isMiniProgram) { navigate(to); return }
     const [path, query] = to.split('?')
-    const page = { '/content': 'content' }[path]
+    const page = { '/content': 'content', '/account-cancel': 'account-cancel' }[path]
     if (!page) { navigate(to); return }
     Taro.navigateTo({ url: `/pages-weapp/${page}/index${query ? '?' + query : ''}` })
   }
@@ -36,7 +38,7 @@ export default function Setting() {
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
       <ScrollView style={{ width: '100%' }}>
-        <View className="mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 divide-y divide-zinc-100">
+        <View className="mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 divide-y divide-zinc-100" data-testid="agreement-list">
           {rows.map((row, i) => (
             <View
               key={i}
@@ -50,6 +52,21 @@ export default function Setting() {
               <Text className="text-sm text-zinc-300">❯</Text>
             </View>
           ))}
+        </View>
+        {/* 危险操作：#3169 我的 → 设置 → 注销账号（独立页二次确认）。
+            与协议卡片分开，避免与协议类条目混排（#1840 入口分层）。 */}
+        <View className="mx-4 mt-3 bg-white rounded-2xl shadow-sm p-4" data-testid="account-cancel-entry-danger">
+          <View
+            className="flex justify-between items-center py-3.5"
+            data-testid="account-cancel-entry"
+            onClick={() => nav('/account-cancel')}
+          >
+            <View className="flex items-center gap-2">
+              <Text className="text-lg">⚠️</Text>
+              <Text className="text-base font-bold" style={{ color: '#ef4444' }}>注销账号</Text>
+            </View>
+            <Text className="text-sm text-zinc-300">❯</Text>
+          </View>
         </View>
       </ScrollView>
     </View>

@@ -19,6 +19,11 @@
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=<bool>`
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="fe6006a1d6252c89e80a94d34cb328757988a5c0"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIRST_ISSUE_PIN="28bca204d5892978d8b95020d32efeb833d0b97e"
+git rev-parse --verify "${FIRST_ISSUE_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIRST_ISSUE_PIN not resolvable: $FIRST_ISSUE_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -47,7 +52,7 @@ export PATH="$NODE22_BIN:$PATH"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor" >&2; exit 3; }
@@ -275,7 +280,7 @@ r6)
 
   # fix commit 的 4 个改动页面新增行不得引入 weapp 禁区类。
   # 用「本 Issue 第一个提交 → FIX_SHA」的全量 diff 覆盖多提交实现（避免只看最后一个提交）。
-  FIRST_ISSUE_COMMIT="$(git log --format=%H --grep="issue-$ISSUE" --reverse | head -1)"
+  FIRST_ISSUE_COMMIT="${FIRST_ISSUE_COMMIT:-$FIRST_ISSUE_PIN}"
   [ -n "$FIRST_ISSUE_COMMIT" ] || FIRST_ISSUE_COMMIT="$FIX_SHA"
   ADDED="$(git diff "$FIRST_ISSUE_COMMIT^" "$FIX_SHA" -- "${IMPL_FILES[@]}" | grep -E '^\+' | grep -v '^+++' || true)"
   FORBIDDEN="$(printf '%s\n' "$ADDED" | grep -E 'text-\[|space-y|space-x|active:|hover:|focus:|first:|last:|sm:|md:|lg:|bg-[a-z]+-[0-9]+/[0-9]|w-[0-9]+/[0-9]|top-[0-9]+/[0-9]' || true)"

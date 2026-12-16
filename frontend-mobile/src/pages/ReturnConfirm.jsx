@@ -9,6 +9,7 @@ import { formatBeijingDate } from '../utils/format'
 import { NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import InstrumentInfo from '../components/InstrumentInfo'
 import OrderTimeline from '../components/OrderTimeline'
+import TerminalState from '../components/TerminalState'
 import { t } from '../i18n'
 
 export default function ReturnConfirm() {
@@ -153,9 +154,7 @@ export default function ReturnConfirm() {
 
   // #3392：缺参直达不渲染可交互但无上下文的归还表单（订单 / 乐器均未知）。
   if (!orderId) {
-    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
-      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
-    </View>
+    return <TerminalState message={t("订单不存在")} />
   }
 
   if (loading) {
@@ -167,9 +166,7 @@ export default function ReturnConfirm() {
   // #3414：order_id 存在但取数失败（伪 id / 已删除 / 跨租户 / 网络异常）——
   // 订单上下文为空时不放行可交互的归还表单（提交必然失败）。
   if (!order) {
-    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
-      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
-    </View>
+    return <TerminalState message={t("订单不存在")} />
   }
 
   return (

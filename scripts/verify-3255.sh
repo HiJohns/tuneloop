@@ -32,6 +32,11 @@
 #     再跑一次让每个产物都带 `RESULT: PASS`（runner 幂等）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="e13909db83d5622d585ba80e3511886858bf9e0f"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+LEGACY_COMMIT_PIN="b3c04472778a4550e68c92e169003294e0796443"
+git rev-parse --verify "${LEGACY_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: LEGACY_COMMIT_PIN not resolvable: $LEGACY_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -77,7 +82,7 @@ mkdir -p "$TMPDIR" "$GOCACHE" "$REPO/tmp"
 
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
-    FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+    FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" 2>/dev/null || {
@@ -312,7 +317,7 @@ r4)
     expect_token FIXTURE_DETAIL_LINES 1
 
     note "=== 缺陷版 R4（Rev 1 legacy 脚本，由 git 历史取得；D-13）==="
-    legacy_commit="$(git log --reverse --format=%H -- scripts/owner-compliance-report.sh | head -1)"
+    legacy_commit="${legacy_commit:-$LEGACY_COMMIT_PIN}"
     [ -n "$legacy_commit" ] || {
         echo "FATAL: cannot locate the commit that introduced scripts/owner-compliance-report.sh" >&2
         exit 2

@@ -35,6 +35,9 @@ func setupVerifyUser(t *testing.T, opts map[string]interface{}) (*models.User, *
 	if v, ok := opts["id_photo_front"].(string); ok {
 		user.IdPhotoFront = &v
 	}
+	if v, ok := opts["id_photo_back"].(string); ok {
+		user.IdPhotoBack = &v
+	}
 	if v, ok := opts["face_verified"].(bool); ok {
 		user.FaceVerified = v
 	}
@@ -53,6 +56,7 @@ func TestDeriveIdVerifyStatus_None(t *testing.T) {
 func TestDeriveIdVerifyStatus_Verified(t *testing.T) {
 	user, db := setupVerifyUser(t, map[string]interface{}{
 		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
 		"face_verified":  true,
 	})
 	// 存在 rejected 批次也不影响（verified 优先级最高）。
@@ -67,6 +71,7 @@ func TestDeriveIdVerifyStatus_Verified(t *testing.T) {
 func TestDeriveIdVerifyStatus_PendingReview(t *testing.T) {
 	user, db := setupVerifyUser(t, map[string]interface{}{
 		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
 	})
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
 		ID: uuid.New().String(), UserID: user.ID, Status: "pending",
@@ -79,6 +84,7 @@ func TestDeriveIdVerifyStatus_PendingReview(t *testing.T) {
 func TestDeriveIdVerifyStatus_Rejected(t *testing.T) {
 	user, db := setupVerifyUser(t, map[string]interface{}{
 		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
 	})
 	reason := "照片不清晰"
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
@@ -92,6 +98,7 @@ func TestDeriveIdVerifyStatus_Rejected(t *testing.T) {
 func TestDeriveIdVerifyStatus_Uploaded(t *testing.T) {
 	user, db := setupVerifyUser(t, map[string]interface{}{
 		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
 	})
 	require.Equal(t, IdVerifyStatusUploaded, deriveIdVerifyStatus(db, user))
 }
@@ -100,6 +107,7 @@ func TestDeriveIdVerifyStatus_Uploaded(t *testing.T) {
 func TestDeriveIdVerifyStatus_LatestBatch(t *testing.T) {
 	user, db := setupVerifyUser(t, map[string]interface{}{
 		"id_photo_front": "/uploads/media/front.jpg",
+		"id_photo_back":  "/uploads/media/back.jpg",
 	})
 	now := time.Now()
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{

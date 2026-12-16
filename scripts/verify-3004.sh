@@ -12,6 +12,9 @@
 # 其余行为可 grep 的 TOKEN=VALUE 断言行 + `# RESULT=PASS`；dirty=true 判失败。
 # 重命令（vitest 定向跑）经 scripts/heavy-run.sh（host 锁，#2651）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="1d7d71aa1cafcf276d49c2a2ac1d9686cb3fc493"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -31,7 +34,7 @@ esac
 
 FIX_REF="${FIX_REF:-}"
 if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"

@@ -22,6 +22,7 @@ import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { computeBarClearance, CHECKOUT_BAR_MIN_CLEARANCE } from '../utils/scrollLayout'
+import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -92,6 +93,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [user, setUser] = useState(null)
+  const [waiver, setWaiver] = useState(null)
   const [selectedAddressId, setSelectedAddressId] = useState('')
   const [discountCode, setDiscountCode] = useState('')
   const [discountInfo, setDiscountInfo] = useState(null)
@@ -224,12 +226,23 @@ function SingleCheckout({ id, navigate, resumePending }) {
     fetchUser()
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    fetchWaiverEligibility(env.apiBaseUrl).then((w) => {
+      if (!cancelled) setWaiver(w)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   const totalRent = pricingV2 ? computeTieredRent(pricingV2, days, pricingV2.base_daily_rate || 0) : 0
   const depositReduced = pricingV2?.deposit_reduced ?? null
   const deposit = pricingV2?.deposit ?? instrument?.deposit ?? parsePricing(instrument?.pricing)[0]?.deposit ?? 0
   const isZeroDeposit = Number(deposit) === 0
+  const secondDocVerified = secondDocVerifiedOf(waiver)
   // #2357 修正：deposit_reduced = 0/空 表示未配置；必须 0 < reduced < full 才提供差额档。
-  const canReduceDeposit = !isZeroDeposit && depositReduced != null && Number(depositReduced) > 0 && Number(depositReduced) < Number(deposit)
+  const hasReducedTier = !isZeroDeposit && depositReduced != null && Number(depositReduced) > 0 && Number(depositReduced) < Number(deposit)
+  // #3161: reduced tier also requires an approved second certificate.
+  const canReduceDeposit = hasReducedTier && secondDocVerified === true
   // #2357: 默认全额；打开「差额押金」拉杆后按 deposit_reduced 计价。
   const effectiveDeposit = depositWaived && canReduceDeposit ? Number(depositReduced) : (isZeroDeposit ? 0 : deposit)
   // Shipping fee is not determined at order time (#1570): staff fills the
@@ -321,7 +334,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
       return
     }
     if (!gPhotoOther) {
-      dialog.alert(t("请上传其他证件照（学生证/工作证）"))
+      dialog.alert(t("请上传担保合同"))
       return
     }
     setSavingGuarantor(true)
@@ -379,6 +392,11 @@ function SingleCheckout({ id, navigate, resumePending }) {
 
   const handleSubmit = async () => {
     if (!getToken()) { dialog.alert(t("请先登录才能下单")); return }
+    // #3161: zero-deposit order requires an approved second certificate.
+    if (isZeroDeposit && secondDocVerified === false) {
+      dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
+      return
+    }
     // #2357: 差额档需 ≥2 位本人担保人（确认页选择）
     if (depositWaived && canReduceDeposit && selectedGuarantorIds.length < 2) {
       dialog.alert(t("差额押金订单需至少选择 2 位担保人"))
@@ -453,6 +471,8 @@ function SingleCheckout({ id, navigate, resumePending }) {
         }
       } else if (resp.code === 40310) {
         await handleIdentityGate(resp, body, navigate)
+      } else if (resp.code === 40313) {
+        dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
       }
@@ -460,6 +480,9 @@ function SingleCheckout({ id, navigate, resumePending }) {
       if (err?.code === 40310) {
         // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
         await handleIdentityGate(err, body, navigate)
+      } else if (err?.code === 40313) {
+        // #3161: 差额档第二证件门禁按可关闭对话框展示后端原文，不新增全局跳转。
+        dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage({ code: err.code, message: err.message }, '未知错误') }))
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
       }
@@ -503,6 +526,12 @@ function SingleCheckout({ id, navigate, resumePending }) {
 
         {/* #2357（Owner 2026-11-15 改判）：差额押金回到确认页，用拉杆展开；
             全额押金=0 的乐器不显示（零押金场景）。 */}
+        {hasReducedTier && secondDocVerified === false && (
+          <View className="bg-white rounded-2xl shadow-sm px-4 py-3 mb-3">
+            <Text className="text-xs text-amber-700">{t("差额押金需先完成第二证件认证")}</Text>
+          </View>
+        )}
+
         {canReduceDeposit && (
           <View className="bg-white rounded-2xl shadow-sm p-4 mb-3">
             <View
@@ -533,6 +562,9 @@ function SingleCheckout({ id, navigate, resumePending }) {
         {depositWaived && canReduceDeposit && (
           <View className="bg-white rounded-2xl shadow-sm p-4 mb-3">
             <Text className="font-black text-black mb-1">{t("担保人信息")}</Text>
+            <View data-testid="guarantee-template-download" className="mb-2" onClick={() => downloadGuaranteeContractTemplate(env.apiBaseUrl)}>
+              <Text className="text-xs text-brand-primary underline">{t("下载担保合同模板")}</Text>
+            </View>
             <Text className="text-zinc-400 mb-3">{t("已选")} {selectedGuarantorIds.length}/2</Text>
             {guarantors.length > 0 && (
               <View className="mb-3">
@@ -586,8 +618,8 @@ function SingleCheckout({ id, navigate, resumePending }) {
                     <IdPhotoUploader side="back" onChange={setGPhotoBack} />
                   </View>
                   <View className="flex-1 flex flex-col items-center text-center">
-                    <Text className="text-gray-500 mb-1">{t("其他证件*")}</Text>
-                    <IdPhotoUploader side="other" onChange={setGPhotoOther} />
+                    <Text className="text-gray-500 mb-1">{t("担保合同*")}</Text>
+                    <IdPhotoUploader side="other" uploadPath="/upload" label={t("担保合同")} onChange={setGPhotoOther} />
                   </View>
                 </View>
                 <View className="flex gap-2 mt-3">
@@ -886,6 +918,7 @@ function BatchCheckout({ navigate }) {
   const [previewImages, setPreviewImages] = useState([])
   const [previewIndex, setPreviewIndex] = useState(-1)
   const [user, setUser] = useState(null)
+  const [waiver, setWaiver] = useState(null)
   const depositWaived = false // #2352 Rev.2 D5: 旧免押/差额复选框已退役
   const [guarantors, setGuarantors] = useState([])
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState([])
@@ -952,6 +985,14 @@ function BatchCheckout({ navigate }) {
     fetchUser()
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    fetchWaiverEligibility(env.apiBaseUrl).then((w) => {
+      if (!cancelled) setWaiver(w)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   const groups = useMemo(() => {
     const map = {}
     cartItems.forEach(item => {
@@ -986,6 +1027,11 @@ function BatchCheckout({ navigate }) {
     if (cartItems.length === 0) return false
     return groups.every(group => group.items.every(item => Number(getItemPricing(item).deposit) === 0))
   }, [groups, cartItems.length])
+  const hasZeroDepositItem = useMemo(() => {
+    if (cartItems.length === 0) return false
+    return groups.some(group => group.items.some(item => Number(getItemPricing(item).deposit) === 0))
+  }, [groups, cartItems.length])
+  const secondDocVerified = secondDocVerifiedOf(waiver)
 
   const effectiveGroupDeposit = (group) => {
     let total = 0
@@ -1076,6 +1122,11 @@ function BatchCheckout({ navigate }) {
   const handleSubmit = async () => {
     if (!getToken()) { dialog.alert(t("请先登录才能下单")); return }
     if (cartItems.length === 0) return
+    // #3161: any zero-deposit item requires an approved second certificate.
+    if (hasZeroDepositItem && secondDocVerified === false) {
+      dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
+      return
+    }
     // #2352 Rev.2 D3: 档位/担保人改在支付页选择。
     // #2352 D2: 旧 #1867 资格校验/推荐信已退役；差额档仅保留 2 位担保人 + 信用评测。
     if (!useNewAddress && !selectedAddressId) {
@@ -1147,12 +1198,16 @@ function BatchCheckout({ navigate }) {
           }
         } else if (orderResp.code === 40310) {
           await handleIdentityGate(orderResp, body, navigate)
+        } else if (orderResp.code === 40313) {
+          dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
     } catch (err) {
       if (err?.code === 40310) {
         await handleIdentityGate(err, body, navigate)
+      } else if (err?.code === 40313) {
+        dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage({ code: err.code, message: err.message }, '未知错误') }))
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
       }

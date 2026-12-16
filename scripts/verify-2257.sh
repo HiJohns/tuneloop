@@ -31,8 +31,11 @@ AUDIT="docs/ops/tenant-id-audit.md"
 MIGRATION="backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql"
 BASE_REF="${BASE_REF:-origin/develop}"
 
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-[ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="76c7d1a81acaf535130f27c02b71dee49caeee96"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: COMMIT not resolvable: $COMMIT" >&2; exit 2; }
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
 HEAD_SHA="$(git rev-parse HEAD)"

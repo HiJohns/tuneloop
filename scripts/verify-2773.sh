@@ -18,6 +18,9 @@
 # 测试库 = 一次性 PostgreSQL（POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433，不触达 dev/prod）。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="efa7ca80beadf48c3b4a87203356f627794f350e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -48,7 +51,7 @@ mkdir -p "$TMPDIR"
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
   # 证据必须锚定**最新**的 fix 提交（pre-ready P12：evidence.commit == latest fix commit）。
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }

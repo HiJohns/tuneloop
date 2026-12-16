@@ -22,6 +22,9 @@
 # 重命令（go build/test）经 heavy-run.sh 持 host 锁；已处锁内（gate）时用
 # VERIFY_2592_NO_LOCK=1 跳过二次取锁。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="5310dee9443aae25de6317109ff8418f18acbf37"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -90,7 +93,7 @@ if ! git rev-parse --verify "$BASELINE_REF" >/dev/null 2>&1; then
     exit 2
 fi
 
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false

@@ -20,6 +20,9 @@
 #   ~/.config/opencode/scripts/heavy-run.sh -- bash scripts/verify-2512.sh r6
 # r6 以 NESTED_LOCK_REFS=0 作为防漂移断言（脚本内出现 heavy-lock/heavy-run 即 FAIL）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="670597f731453d620bba57034eef33d38bdc368e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROW="${1:-}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -35,7 +38,7 @@ mkdir -p "$OUT_DIR" "$REPO_ROOT/tmp"
 usage() { echo "usage: $0 <r1|r2|r3|r4|r5|r6|gate>" >&2; exit 2; }
 [ -n "$ROW" ] || usage
 
-FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
 [ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=8 "$FIX_SHA")"
 DIRTY=false

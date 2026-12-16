@@ -20,6 +20,9 @@
 #   POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_2816
 #   TMPDIR / RED_DIR default outside the repo (this host's /tmp is a small tmpfs with a per-user quota)
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="6c9a5e6ab4981e8d8c38ec99abdf34a239895efb"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -39,7 +42,7 @@ if [ "${#ROWS[@]}" -eq 0 ]; then
 fi
 
 EDIR="docs/evidence/$ISSUE"
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+COMMIT="${COMMIT:-$FIX_COMMIT_PIN}"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"

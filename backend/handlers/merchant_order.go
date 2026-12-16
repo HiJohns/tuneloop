@@ -20,16 +20,11 @@ func ListMerchantOrders(c *gin.Context) {
 
 	role := middleware.GetBusinessRole(ctx)
 	tenantID := middleware.GetTenantID(ctx)
-	orgID := middleware.GetOrgID(ctx)
 
 	q := db.Model(&models.Order{}).Order("created_at DESC")
 
-	// Role-based scope
-	if role == "site_admin" || role == "site_member" {
-		q = q.Where("orders.org_id = ?", orgID)
-	} else {
-		q = q.Where("orders.tenant_id = ?", tenantID)
-	}
+	// Role-based scope — single visibility predicate shared with detail/logs/agreement (#3515 D-1).
+	q = applyOrderVisibilityScope(q, ctx)
 
 	// Optional filters
 	if status := c.Query("status"); status != "" {

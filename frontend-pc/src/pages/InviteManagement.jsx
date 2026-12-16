@@ -4,8 +4,10 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { invitesApi } from '../services/api'
 import { formatBeijingDate } from '../utils/date'
 import { userFacingErrorMessage } from '../services/apiError';
+import { INVITE_MANAGE_LABEL } from '../utils/siteMemberEntry';
 
-// #2114 邀请管理（子页）：网点管理员的加入申请 → 商户管理员审批。
+// #2114 邀请/申请管理（子页）：网点管理员的加入申请 → 商户管理员审批。
+// #3492：标题统一「申请/邀请管理」，默认筛选待审批（pending_approval），可清空看全部。
 const STATUS_META = {
   pending_approval: { color: 'orange', text: '待审批' },
   pending: { color: 'blue', text: '等待中' },
@@ -37,7 +39,7 @@ export default function InviteManagement() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
-  const [status, setStatus] = useState(undefined)
+  const [status, setStatus] = useState('pending_approval')
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -179,7 +181,7 @@ export default function InviteManagement() {
   return (
     <div className="p-6">
       <Card
-        title="邀请管理"
+        title={INVITE_MANAGE_LABEL}
         extra={
           <Space>
             <Select

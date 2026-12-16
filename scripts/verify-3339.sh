@@ -30,6 +30,11 @@
 # artifact on purpose: a separate file would be an undeclared path and pre-ready
 # P6 fails on changed files that the Accepted Plan does not list.
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="e557c364670b7f63623b6cdcde0b95e6d5a8fa9f"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIXTURE_ADD_PIN="fe6ab86b6ae53968400a1fe2b3526505c3f8951d"
+git rev-parse --verify "${FIXTURE_ADD_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIXTURE_ADD_PIN not resolvable: $FIXTURE_ADD_PIN" >&2; exit 2; }
 
 # --- Rev 4 (audit Round 1, Bug 1): never inherit the skip-on-missing-DB escape
 # hatch. testfixtures/db.go turns "no test database" into t.Skipf when
@@ -65,7 +70,8 @@ RUNNER="${RUNNER:-unknown}"
 # statement on R1 (MEASURED_AT_COMMIT + the three integer tokens), never a
 # second anchor. Compute it before any artifact is written: verify_lib_dirty()
 # counts tracked files, so per-row recomputation would turn rows 2..4 dirty.
-ANCHOR="${FIX_REF:-HEAD}"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+ANCHOR="${FIX_REF:-$FIX_COMMIT_PIN}"
 PROV_LINE="$(FIX_REF="$ANCHOR" verify_lib_provenance "$ISSUE")" || exit 2
 case "$PROV_LINE" in
   *'dirty=false'*) : ;;
@@ -282,7 +288,7 @@ emit_r1() { # <out-file>
   # DDL-fallback guard), so "last commit touching the file" would drift to the
   # repair commit and break the cross-check against the cached base tree without
   # saying anything new about the cache.
-  fixture_commit="$(git log --diff-filter=A --format=%H -- backend/handlers/testperf_3339_test.go 2>/dev/null | tail -1)"
+  fixture_commit="${fixture_commit:-$FIXTURE_ADD_PIN}"
   [ -n "$fixture_commit" ] && [ "$fixture_commit" = "$measured" ] && match=1
   if git cat-file -e "${measured}:backend/handlers/testfixtures/db.go" 2>/dev/null; then
     local schema_hits

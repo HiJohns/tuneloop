@@ -1,4 +1,6 @@
-// #2939 R2：`SiteMemberManagement.handleSubmit` 的 catch 接线守卫（源码结构断言）。
+// #2939 R2：`SiteMemberApplyModal.handleSubmit` 的 catch 接线守卫（源码结构断言）。
+// #3492：添加弹窗表单从 SiteMemberManagement 迁入唯一弹窗 SiteMemberApplyModal，
+// 断言语义不变，仅迁移读取路径。
 //
 // 组件无 React 测试运行器（frontend-pc 无 test script / 无 @testing-library），
 // 因此「点击 → 确认框」的真实渲染不在本单证据内（D6 Owner 豁免，预生产回评覆盖）。
@@ -18,7 +20,7 @@ import { dirname, join } from 'node:path'
 import * as util from '../src/utils/siteMemberApply.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const SRC = readFileSync(join(here, '../src/components/SiteMemberManagement.jsx'), 'utf8')
+const SRC = readFileSync(join(here, '../src/components/SiteMemberApplyModal.jsx'), 'utf8')
 
 const bit = (v) => (v ? '1' : '0')
 // 与 scripts/scan-catch-guard-2609.sh 的 RAW_RE 同口径，但限定在 catch 片段内

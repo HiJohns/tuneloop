@@ -189,7 +189,7 @@ steps:
     api:
       - {method: GET, path: /admin/face-review/queue, params: []}
       - {method: POST, path: /admin/face-review/:batchId, params: [action], gate: "approve（注册核身）必填 name_matches_id_card=true（缺失/false → 40002）+ 未采录时必填 real_name+id_card_no+id_card_expire+id_card_authority+id_card_address（宽松校验：非空即可）；approve（second_doc）不要求姓名确认、不要求 second_doc_type（#3162 类型退役，传了也忽略）；reject 必填 reject_code（5 值之一，缺失/非法 → 40002）+ reason"}
-    rule: "#1807/#3298: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写；**姓名必须与身份证一致**，员工需显式勾选确认（默认不勾选、未勾选禁用通过），不一致只能选「姓名与身份证不一致」驳回，不允许未核对即通过；审计记录 name_checked/name_checked_at/name_consistency，驳回记录 reject_code；顾客可见文案由服务端生成（类型标签+处理指引），如「姓名与身份证不一致：请重新上传本人身份证照片…」；字段边界：审核队列不返回身份证号明文，仅证件照供核对；**#3162 第二证件复审**：类型与介绍信已退役 —— 弹窗不再有类型选择、不再因缺介绍信禁用通过（40912/40902 no_intro_letter 均不再返回），只复核第二证件照；仅有历史值时只读展示「历史第二证件类型」与历史介绍信图片；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
+    rule: "#1807/#3298/#3519: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写；**仅姓名+身份证号视为未采录，员工需按证件照补录完整 5 项**（`id_info_collected` 仅在 5 项齐全时为 true）；**姓名必须与身份证一致**，员工需显式勾选确认（默认不勾选、未勾选禁用通过），不一致只能选「姓名与身份证不一致」驳回，不允许未核对即通过；审计记录 name_checked/name_checked_at/name_consistency，驳回记录 reject_code；顾客可见文案由服务端生成（类型标签+处理指引），如「姓名与身份证不一致：请重新上传本人身份证照片…」；字段边界：审核队列不返回身份证号明文，仅证件照供核对；**#3162 第二证件复审**：类型与介绍信已退役 —— 弹窗不再有类型选择、不再因缺介绍信禁用通过（40912/40902 no_intro_letter 均不再返回），只复核第二证件照；仅有历史值时只读展示「历史第二证件类型」与历史介绍信图片；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
 ---
 
 # P-04 身份证照片全流程管理
@@ -300,6 +300,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - PC 管理员（namespace_admin）可查看和替换任意用户身份证
 - 无身份证时显示「未上传」占位，不显示空白或错误
 - **删除规则（#3160）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25「删除后需重新上传并重新审核，确定删除该证件照？」）；取消时零副作用（不发 `DELETE`）。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
+- **用户详情补录（#3519）**：已核身缺字段可补录 3 项（有效期/签发机关/住址，姓名/证号锁定），保存后补齐；补齐后历史快照展示回退补齐（快照缺字段回退 users 当前值，仅展示不回写）；已核身且 5 项完整只读。
 
 ### 人脸识别核身规则（#1787，#1807 修订）
 
@@ -328,8 +329,8 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 **人工审核流程**（#1807 修订：员工填写 5 项实名信息）：
 1. 顾客提交自拍 → `uploaded → pending_review`（新增待审核态）
 2. PC「实名审核队列」（**平台员工/系统管理员**，SysPerm user 类权限，非 org 隔离）：查看证件照三张 + 自拍图/视频
-3. **员工根据身份证照核对填写 真实姓名 + 身份证号 + 身份证有效期 + 签发机关 + 住址**（宽松校验：非空即可；有效期 `YYYY-MM-DD` 或「长期」；OCR 可用时预填辅助）→ 通过（approve 必填 5 项）；驳回（reject 必填原因）→ 顾客重新采集
-4. 通过 → `verified`（method=manual）+ 5 项实名信息一并落库；驳回 → `rejected` + 原因
+3. **员工根据身份证照核对填写 真实姓名 + 身份证号 + 身份证有效期 + 签发机关 + 住址**（宽松校验：非空即可；有效期 `YYYY-MM-DD` 或「长期」；OCR 可用时预填辅助）→ 通过（approve 必填 5 项）；驳回（reject 必填原因）→ 顾客重新采集。**#3519：仅姓名+身份证号视为未采录**（自动核身 token 预写姓名+证号留下的半采录），队列 `id_info_collected=false`，员工需按证件照补录完整 5 项后通过
+4. 通过 → `verified`（method=manual）+ 5 项实名信息一并落库（审批快照同步写入完整 5 项）；驳回 → `rejected` + 原因
 5. 自动比对（tencent）失败**不自动降级**人工——慧眼失败 ≠ 自拍无效，由顾客重新发起
 
 **客户（商户）需完成的外部配置**（未完成时功能自动降级，不阻塞）：
@@ -352,7 +353,7 @@ none（未上传证件照）
 
 | 状态 | 判定 | 顾客端展示 | 员工端 |
 |------|------|-----------|--------|
-| `none` | 三张照片均未上传 | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
+| `none` | 身份证 front/back 任一缺失（front/back 任一缺失；#3517） | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
 | `uploaded` | 有照片未提交自拍 | 正反面齐（或首帧空值）显示「身份证照片已上传 / 待完成人脸识别」（琥珀色，非红）+ CTA「发起人脸识别」→ 人脸识别页（weapp 全屏 Camera 引导采集 / H5 卡片式上传）；不得出现「审核未通过」/「重新发起」 | 角标「未核身」+ 发货按钮置灰 |
 | `pending_review` | 自拍已提交，审核中 | 琥珀色标题「⏳ 实名认证待审核」+ 审核中说明（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）；**无 CTA**，不显示「审核未通过」/「重新发起」 | 角标「审核中」（发货按钮置灰） |
 | `verified` | 审核/比对通过 | 无警告 | 正常发货 |
@@ -363,16 +364,31 @@ none（未上传证件照）
 - 上传/删除正反面成功后服务端立即持久化（无需额外点「保存」），编辑资料页同页重取 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`（离开再回来照片仍在；正反面齐后立即出现对应状态与核身入口）；上传成功后页面显示「证件照已保存」状态提示，且该局部刷新不得覆盖用户未保存的姓名/昵称/手机号/邮箱输入。
 - 核身页取数失败（`/api/users/me` 失败 / 证件照状态 `unknown`）显示「加载失败，请稍后重试」，**文案与重试入口分行**，重试入口点击后恢复真实状态；不得把失败态伪装为「没上传证件照」。
 
+**上传离开与恢复（#3491）**：
+
+- 上传中用户可离开/取消：weapp 显示「可离开本页」文案与「取消上传并返回」；H5 显示「正在上传，可离开本页；返回后可查看上传状态」与「取消上传」（取消后提示「已取消上传，可重试」）。取消/卸载只 abort 本地上传并保留本地恢复标记 `face_capture_upload_resume_v1`（`{ videoPath, startedAt }`；H5 `videoPath` 为空），不承诺离开后继续后台上传。
+- 返回/切回前台（platform `useDidShow`）重新查询 `GET /api/users/me` 与 `GET /api/user/face-capture/status`；批次素材完整度唯一来源为后端 `latest_batch.has_image` / `has_video`（由 `media_assets` 中 `source_type=face_capture` + `source_id=batch_id` 的 `file_type` 派生）。
+- `pending_review` + 后端批次 `pending` + `has_image=true` + `has_video=false` + 本地 marker → 显示恢复面板「实名认证上传未完成」，可「继续上传视频」（weapp 临时视频路径仍有效，带 `batch_id` 追加既有批次）、「重新采集」或「仅提交照片」；临时视频失效/缺失时显式提示「原视频临时文件已失效，请重新采集视频或仅提交照片。」。
+- 状态查询失败 / `has_image`/`has_video` 缺失或非布尔 → 显示「上传状态查询失败，请重试」+ 重试入口，不显示恢复面板、不猜测完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
+- H5 `video_saved=false`：持久展示「视频保存失败，仅照片已提交」+「重试视频」（仅 video + batch_id 追加）或「仅提交照片」，不得静默成功。五态派生 / 审核队列 / `second_doc` 排除口径不变。
+
+**证件照上传中/失败入口门禁与离页恢复（#3531）**：
+
+- 入口门禁：任意证件照槽位上传中或存在失败未重试时，编辑资料页「发起人脸识别」CTA 置灰弱化且点击不跳转（上传中提示「证件照正在上传，请稍候」，失败提示「证件照上传未成功（…），请重新上传后再发起人脸识别」）；仅上传成功且无失败时可跳转。
+- 持久提示：证件照区显示「证件照正在上传，请稍候」（`edit-id-photo-uploading`）与「证件照上传未成功（{names}），请重新上传后再保存（{reason}）」（`edit-id-photo-upload-failed`，无原因时省略括号段）；重试成功后失败态清除并恢复「证件照已保存」。
+- 离页恢复：模块级上传态 store 保留上传中/失败/已保存状态，离开编辑资料页再返回时恢复提示与 CTA 门禁；上传完成返回后刷新照片 URL 与 `id_verify_status`；不持久化到 localStorage，整页刷新/杀进程后以 `GET /api/users/me` 服务端状态为准。
+- 边界：#3491 覆盖人脸视频/自拍上传离页恢复/进度/取消；本小节省略该范围，仅覆盖证件照上传与「发起人脸识别」入口交互。
+
 **批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。
 
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。
 
-**核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户所有 pending 批次**（rejected, reason="身份信息已变更，请重新采集"）——防止审核基于旧身份信息提交的批次。
+**核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户非 `second_doc` 的 pending 人脸批次**（rejected, reason="身份信息已变更，请重新采集"，`second_doc` pending 保留；#3517）——防止审核基于旧身份信息提交的批次。
 
 **信息变更判定（#1807 修订）**：仅当提交值与现值**实际不同**才视为身份变更（`identityChanged` 做值比较）——顾客编辑资料（EditProfile）会原样重提交已上传的 `id_photo_front/back`，若按"字段存在"判定会误作废 pending 批次（真实事故：顾客提交自拍后再次保存资料 → 批次被作废 → 审核队列空）。同值重提交：保留 face_verified、保留 pending 批次。
 
 **核身采集入口**（#1811 修订）：
-- 「发起人脸识别」：**始终可用**——编辑资料页按 `id_verify_status` 显示链接（uploaded/rejected 态可点击），进入人脸识别页
+- 「发起人脸识别」：上传成功且无失败时始终可用——编辑资料页按 `id_verify_status` 显示链接（uploaded/rejected 态可点击），进入人脸识别页；证件照上传中提示「证件照正在上传，请稍候」并阻断跳转，上传失败未重试提示「证件照上传未成功（…），请重新上传后再发起人脸识别」并阻断跳转
 - 人脸识别页（weapp）：全屏 Camera 前摄预览 + 快门（拍照帧 → 过渡界面[确认照片 + 重新拍摄/继续录视频] → 录像 5s → 最后 2s 随机动作引导 → 停止）→ 分离上传 → 自动返回编辑资料页
 - 人脸识别页（H5）：卡片式上传（FaceCaptureUploader，自拍照片 + 动态视频，下期统一为前摄引导）
 
@@ -488,3 +504,23 @@ none（未上传证件照）
 | 空类型 | `id_photo_other` 有值且类型为空 | ~~小程序「请选择第二证件类型」+ 可保存；PC「待审核（用户可自报，审核员可修正）」~~；#3162 不再展示类型状态 |
 | 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口（不变） |
 | 已认证 | `id_photo_other_verified=true` | 「已认证」（#3162：不再附类型） |
+
+## 证件变更复审回流（#3166）
+
+- `kind` 词表：`registration`（注册核身，缺省）/ `second_doc`（第二证件复审）/ `identity`（身份证复审）。
+- 回流条件：用户已采录核心实名信息（`real_name` + `id_card_no`）、身份证正反面均齐备、且该用户无任何 `status=pending` 批次时，服务端幂等投递一个 `kind=identity`、`status=pending` 批次。
+- 覆盖入口：`POST /api/user/id-photo`、`DELETE /api/user/id-photo`、`POST /api/admin/user-management/:id/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me`（照片键实际变化）、`PUT /api/admin/user-management/:id`（照片值实际变化；同值 200 no-op）。
+- 删除不成批：删除任一面后双面不齐，不新建批次（仅记录失效，由重传补齐时入队）。
+- 首传不入队：从未实名/未采录用户不产生 `kind=identity` 批次，沿用人脸/自拍 `registration` 原流程。
+- 审核通过：员工 approve `kind=identity` 批次后恢复 `face_verified=true`、`face_verify_method=manual`、`face_verified_at=now`；此前下单 `40310` 文案为「审核中」（`not_verified` + pending 批次）。
+- 与已有 pending 共存：存在 `second_doc` 等任意 pending 批次时不抢占、不新建（单 pending 不变式）。
+
+## 证件照变更与认证重置（#3517）
+
+1. **已认证后替换/删除 front 或 back**（全部入口一致：用户 `POST/DELETE /api/user/id-photo`、管理员 `POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换、`PUT /api/admin/user-management/:id`）：同事务重置 `face_verified=false`、`face_verified_at=nil`、`face_verify_method=nil`；作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason `证件已变更，请重新采集`；`second_doc` pending 保留）；写 `identity_invalidated` 审计（reason `id_photo_<side>_changed|deleted`）并通知「证件已变更，需重新核身」；随后按 #3166 回流 `kind=identity` pending（条件满足时）。
+2. **删除任一面后状态回退**：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）派生 `none`，不满足实名条件；编辑资料页立即显示置灰占位「上传身份证正反面后开启实名认证」，无已认证绿卡。
+3. **替换后状态**：双面齐时若有 core info（real_name+id_card_no）且无任何 pending → 回流 `kind=identity` pending，`id_verify_status=pending_review`；未回流（无 core info 或已有 pending 如 `second_doc`）→ `uploaded`；`GET /api/users/me` 即时反映。
+4. **第二证件（other）独立**：替换第二证件 → `id_photo_other_verified=false` + 待审核 `second_doc` 批次（幂等保留 pending），**不改变 `face_verified`**；删除第二证件 → 清空照片 + `id_photo_other_verified=false` + 拒绝 pending `second_doc` 批次，**不改变 `face_verified`**；编辑资料页删除/替换第二证件刷新 `/api/users/me` 并保留已认证绿卡。
+5. **同值不误重置**：`PUT /api/users/me` 与管理员 `PUT /api/admin/user-management/:id` 按归一化 key 比较，同值重提交不写列、不重置、不写审计/通知、不新建批次（#1807 语义保持）；管理员 PUT 仅有同值照片字段时返回 `code:20000` 成功 no-op。
+6. **作废 reason 忽略**：派生/批量派生时，`rejected` 批次若 `reject_reason` 为 `证件已变更，请重新采集` 或 `身份信息已变更，请重新采集`，视为无效批次（不显示审核未通过）；真实审核驳回原因保持 `rejected` + 原原因（#3486）。
+7. **未认证首次上传链路不变**：首次上传（该侧旧值为空）不触发失效/审计/通知；未采录用户不产生 `kind=identity` 批次；`second_doc` 不影响 `face_verified`（#3314 保持）。

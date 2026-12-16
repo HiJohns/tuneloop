@@ -1,0 +1,14 @@
+# build=1.0.befff614fa1a # commit=befff614fa1afed4a65f4c02415553df1300057c # dirty=false
+R1_RENDER_ERRORS=0
+R1_ENTRY_PRESENT=1
+R1_ENTRY_NAV=1
+R1_AGREEMENT_ROWS=8
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R1 设置页危险入口 > renders the entry outside the agreement card and navigates to the confirm page 384ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+vitest_exit=0
+R1_RENDER_ERRORS=0
+R1_ENTRY_PRESENT=1
+R1_ENTRY_NAV=1
+R1_AGREEMENT_ROWS=8
+RESULT: PASS

@@ -16,6 +16,11 @@
 #   $HOME/.cache/tuneloop-build-2686（worktree 位于小 tmpfs 时必需）。
 #   - #2681 fix 4f6093da1 必须是 HEAD 祖先（R1 红绿成立的前提）
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="f0c3574ddd577f3001aeed60d3f09afbc414d6c8"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="f0c3574ddd577f3001aeed60d3f09afbc414d6c8"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -74,7 +79,7 @@ heavy() {
 
 # --- provenance -------------------------------------------------------------
 # 本单 fix 提交（参数化：按提交信息 grep，禁止硬编码 hash）。
-FIX_COMMIT="$(git log --format=%H --grep='fix(issue-2686)' --reverse | head -1)"
+FIX_COMMIT="${FIX_COMMIT:-$FIX_FIRST_PIN}"
 PROV_REF="${PROV_REF:-${FIX_COMMIT:-HEAD}}"
 PROV_COMMIT="$(git rev-parse "${PROV_REF}")" || { echo "FATAL: bad PROV_REF=$PROV_REF" >&2; exit 3; }
 git merge-base --is-ancestor "$PROV_COMMIT" HEAD || { echo "FATAL: provenance commit $PROV_COMMIT not an ancestor of HEAD" >&2; exit 3; }

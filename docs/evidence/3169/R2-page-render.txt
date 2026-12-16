@@ -1,0 +1,18 @@
+# build=1.0.befff614fa1a # commit=befff614fa1afed4a65f4c02415553df1300057c # dirty=false
+R2_RENDER_ERRORS=0
+R2_NOTICE_ITEMS=4
+R2_CONFIRM_INPUT=1
+R2_PASSWORD_INPUT=1
+R2_SUBMIT_BUTTON=1
+R2_SUBMIT_HEIGHT=48
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R2 确认页渲染 > renders notices, both inputs and the 48px submit button 401ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+vitest_exit=0
+R2_RENDER_ERRORS=0
+R2_NOTICE_ITEMS=4
+R2_CONFIRM_INPUT=1
+R2_PASSWORD_INPUT=1
+R2_SUBMIT_BUTTON=1
+R2_SUBMIT_HEIGHT=48
+RESULT: PASS

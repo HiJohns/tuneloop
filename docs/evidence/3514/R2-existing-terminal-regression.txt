@@ -1,0 +1,13 @@
+# build=1.0.31da23411b8c # commit=31da23411b8ca7eb49899c3d353183e0da4ee262 # dirty=false
+R2_EXISTING_FILES_PASSED=4
+R2_EXISTING_VITEST_EXIT=0
+-- vitest four existing files (rc=0) --
+ Test Files  4 passed (4)
+      Tests  22 passed (22)
+__CONTRACT_RECONCILE__
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

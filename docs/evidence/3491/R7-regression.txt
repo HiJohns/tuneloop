@@ -1,0 +1,11 @@
+# build=1.0.fc4f7814c634 # commit=fc4f7814c6349ed9646cdf8908495cac674d535e # dirty=false
+# #3491 R7：既有核身/证件照 page-smoke 套件 + TestFaceCapture 后端用例回归
+ok  	tuneloop-backend/handlers	0.808s
+EXISTING_FACEVERIFY_SUITES_PASS=1
+EXISTING_FACECAPTURE_GO_PASS=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

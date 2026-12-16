@@ -43,6 +43,9 @@
 #   * 不跑全量 `go test ./...`（P20）：全量由 pre-ready P5 baseline 差分承担。
 # =============================================================================
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="17511240e77ec2e036b560624b83793e9308ddd8"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -81,9 +84,9 @@ heavy() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
-export FIX_REF="${FIX_REF:-HEAD}"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 # 红样基准（r0 / r5 的 -overlay 输入）：默认 `FIX_REF^`。
 # 第二轮起 Issue 内会有多个 fix commit，`FIX_REF^` 可能已含前一轮的修复，

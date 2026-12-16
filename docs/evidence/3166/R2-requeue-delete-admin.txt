@@ -1,0 +1,13 @@
+# build=1.0.297b08e87482 # commit=297b08e87482c992d60f8eaf3585f22263128150 # dirty=false
+# FIX_REF=297b08e87482c992d60f8eaf3585f22263128150
+# #3166 R2：删除不成批 + 管理员上传/删除同口径 + 不抢占已有 pending
+# R2 --- PASS: TestIdentityRequeueDeleteAndAdmin3166 (0.74s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.415s
+# go test ./handlers -run '^TestIdentityRequeueDeleteAndAdmin3166$' exit=0
+REQ_DELETE_NO_BATCH=1
+REQ_ADMIN_UPLOAD_BATCH=1
+REQ_ADMIN_DELETE_NO_BATCH=1
+REQ_PENDING_SECOND_DOC_SKIP=1
+REQ_SECOND_DOC_STILL_PENDING=1
+RESULT: PASS

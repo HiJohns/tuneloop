@@ -230,11 +230,32 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 		"face_verify_method": localUser.FaceVerifyMethod,
 	}
 	if batchFound {
+		// #3491：暴露批次素材完整度（has_image / has_video），由 media_assets 派生。
+		// 查询失败显式 50000，不得静默回退 false（前端据此决定是否展示恢复入口）。
+		var assetTypes []string
+		if err := db.Model(&models.MediaAsset{}).
+			Where("source_type = ? AND source_id = ?", services.SourceTypeFaceCapture, batch.ID).
+			Pluck("file_type", &assetTypes).Error; err != nil {
+			log.Printf("[FaceCapture] status assets query failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询人脸采集素材状态失败"})
+			return
+		}
+		hasImage, hasVideo := false, false
+		for _, ft := range assetTypes {
+			switch ft {
+			case "image":
+				hasImage = true
+			case "video":
+				hasVideo = true
+			}
+		}
 		data["latest_batch"] = gin.H{
 			"id":            batch.ID,
 			"status":        batch.Status,
 			"reject_reason": batch.RejectReason,
 			"submitted_at":  batch.SubmittedAt,
+			"has_image":     hasImage,
+			"has_video":     hasVideo,
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": data})

@@ -13,6 +13,11 @@
 # 判定口径唯一实现 = scripts/scan-catch-guard-2609.sh（本脚本只消费，不改口径）；
 # 全站护栏 = scripts/verify-2612.sh gate（#2612 锁定；本脚本同样只消费）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 case "$MODE" in
@@ -37,7 +42,7 @@ EVIDENCE_DIR="docs/evidence/$ISSUE"
 HEAD_SHA="$(git rev-parse HEAD)"
 
 if [ -z "${FIX_COMMIT:-}" ]; then
-  FIX_COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
 fi
 FIX_SHA="$(git rev-parse "${FIX_COMMIT:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || {
@@ -99,7 +104,7 @@ case "$MODE" in
   r1)
     NAME="R1-red.txt"
     # 修前快照 = 最早 fix(issue-2700) 提交的父提交（工作树保持在 fix commit，不动）。
-    BASE_REF="${BASE_REF:-$(git rev-parse "$(git log --format=%H --grep="^fix(issue-$ISSUE)" | tail -1)^" 2>/dev/null || true)}"
+    BASE_REF="${BASE_REF:-$(git rev-parse "${FIX_FIRST_PIN}^" 2>/dev/null || true)}"
     if [ -z "$BASE_REF" ]; then
       { printf '%s\n%s\n' "$PROV" "$TREE_LINE"
         echo "BASE_REF="

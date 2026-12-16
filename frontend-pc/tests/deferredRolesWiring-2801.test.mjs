@@ -20,7 +20,9 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const SITE = readFileSync(join(here, '../src/components/SiteMemberManagement.jsx'), 'utf8')
+// #3492：网点成员添加表单迁入唯一弹窗 SiteMemberApplyModal，读取路径随迁，
+// 顺延提示消费语义（existing 分支内 message.info）不变。
+const SITE = readFileSync(join(here, '../src/components/SiteMemberApplyModal.jsx'), 'utf8')
 const MERCHANT = readFileSync(join(here, '../src/components/MerchantMemberManagement.jsx'), 'utf8')
 
 const CALL = 'pendingActivationNotice(response.data)'

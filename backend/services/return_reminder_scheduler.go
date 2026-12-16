@@ -48,8 +48,8 @@ func (s *ReturnReminderScheduler) checkReturnReminders() {
 		}
 	}()
 
-	today := time.Now().Truncate(24 * time.Hour)
-	reminderDate := today.Add(5 * 24 * time.Hour)
+	today := BusinessDateStart(time.Now())
+	reminderDate := today.AddDate(0, 0, 5)
 	reminderDateStr := reminderDate.Format("2006-01-02")
 
 	var orders []models.Order

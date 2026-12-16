@@ -5,6 +5,7 @@ import { View, Text } from '@tarojs/components'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { env } from '../platform'
+import TerminalState from '../components/TerminalState'
 
 export default function ReturnSettlement() {
   const [searchParams] = useSearchParams()
@@ -69,11 +70,7 @@ export default function ReturnSettlement() {
 
   // #3392：缺参直达不渲染空收据——金额全 0 会被误读为「结算为 0」。
   if (!orderId) {
-    return (
-      <View className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FDFBF7' }}>
-        <Text className="text-zinc-400 font-medium">订单不存在</Text>
-      </View>
-    )
+    return <TerminalState message="订单不存在" />
   }
 
   if (loading) {
@@ -87,11 +84,7 @@ export default function ReturnSettlement() {
   // #3414：结算取数失败（伪 id / 已删除 / 网络异常）不渲染收据——
   // 空对象会被渲染成「暂无差额 + ¥0.00」，与「结算为 0」无法区分。
   if (!settlement) {
-    return (
-      <View className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FDFBF7' }}>
-        <Text className="text-zinc-400 font-medium">订单不存在</Text>
-      </View>
-    )
+    return <TerminalState message="订单不存在" />
   }
 
   return (

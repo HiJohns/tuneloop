@@ -423,6 +423,12 @@ func validateReducedDepositRequest(c *gin.Context, db *gorm.DB, userID string, g
 //   - internal（默认）：沿用 #1867 内部免押资格 + 2 担保人（#3162：推荐信退役）；
 //   - payscore：不要求内部资格，但仍需 2 位本人担保人。
 func validateCreditPathDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter, creditPath string) bool {
+	// #3161: reduced tier requires an approved second certificate on every
+	// credit path (both internal and payscore). Runs before the guarantor
+	// check so 40313 precedes 40002.
+	if !requireSecondDocVerified(c, db, userID) {
+		return false
+	}
 	if creditPath == models.DepositCreditPathPayscore {
 		return validateGuarantors(c, db, userID, guarantorIDs)
 	}
@@ -1182,6 +1188,9 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "押金信用方式无效"})
 		return
 	}
+	// #3161 decision 5: server fixes the credit path for both single and batch
+	// orders; the client-supplied value is ignored after validation.
+	creditPath = models.DepositCreditPathPayscore
 
 	db := database.GetDB().WithContext(ctx)
 

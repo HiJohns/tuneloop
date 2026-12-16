@@ -21,6 +21,7 @@ import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { CHECKOUT_BAR_MIN_CLEARANCE, computeBarClearance } from '../utils/scrollLayout'
+import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
 
 // #3371：下单页底栏高度运行时测量（同 Home.jsx #2343 口径）；无 selector query
 // （smoke/H5/jsdom）一律回落下限，分支不得抛错。
@@ -117,6 +118,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [user, setUser] = useState(null)
+  const [waiver, setWaiver] = useState(null)
   const [selectedAddressId, setSelectedAddressId] = useState('')
   const [useNewAddress, setUseNewAddress] = useState(false)
   const [newAddress, setNewAddress] = useState({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '' })
@@ -262,12 +264,23 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     fetchUser()
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    fetchWaiverEligibility(env.apiBaseUrl).then((w) => {
+      if (!cancelled) setWaiver(w)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   const totalRent = pricingV2 ? computeTieredRent(pricingV2, days, pricingV2.base_daily_rate || 0) : 0
   const depositReduced = pricingV2?.deposit_reduced ?? null
   const deposit = pricingV2?.deposit ?? instrument?.deposit ?? parsePricing(instrument?.pricing)[0]?.deposit ?? 0
   const isZeroDeposit = Number(deposit) === 0
+  const secondDocVerified = secondDocVerifiedOf(waiver)
   // #2357 修正：deposit_reduced = 0/空 表示未配置；必须 0 < reduced < full 才提供差额档。
-  const canReduceDeposit = !isZeroDeposit && depositReduced != null && Number(depositReduced) > 0 && Number(depositReduced) < Number(deposit)
+  const hasReducedTier = !isZeroDeposit && depositReduced != null && Number(depositReduced) > 0 && Number(depositReduced) < Number(deposit)
+  // #3161: reduced tier also requires an approved second certificate.
+  const canReduceDeposit = hasReducedTier && secondDocVerified === true
   // 确认页：默认全额；打开差额拉杆后按 deposit_reduced 计价。
   const effectiveDeposit = depositWaived && canReduceDeposit ? Number(depositReduced) : (isZeroDeposit ? 0 : deposit)
   // Shipping fee is not determined at order time (#1570): the staff fills
@@ -311,6 +324,11 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   }
 
   const handleSubmit = async () => {
+    // #3161: zero-deposit order requires an approved second certificate.
+    if (isZeroDeposit && secondDocVerified === false) {
+      dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
+      return
+    }
     if (!useNewAddress && !selectedAddressId) {
       dialog.alert(t("请选择收货地址"))
       return
@@ -399,6 +417,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       } else {
         if (resp.code === 40310) {
           await handleIdentityGateWeapp(resp, body)
+        } else if (resp.code === 40313) {
+          dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
         }
@@ -407,6 +427,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       if (err?.code === 40310) {
         // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
         await handleIdentityGateWeapp(err, body)
+      } else if (err?.code === 40313) {
+        dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage({ code: err.code, message: err.message }, '未知错误') }))
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
       }
@@ -432,7 +454,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       return
     }
     if (!gPhotoOther) {
-      dialog.alert(t("请上传其他证件照（学生证/工作证）"))
+      dialog.alert(t("请上传担保合同"))
       return
     }
     setSavingGuarantor(true)
@@ -553,6 +575,12 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         {/* #2357（Owner 2026-11-15 改判）：差额押金回到确认页，用拉杆展开；
             全额押金=0 的乐器不显示该拉杆（零押金场景）。 */}
 
+        {hasReducedTier && secondDocVerified === false && (
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: '#b45309' }}>{t("差额押金需先完成第二证件认证")}</Text>
+          </View>
+        )}
+
         {canReduceDeposit && (
         <View style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12 }}>
           <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }} onClick={() => {
@@ -571,6 +599,10 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             <View style={{ marginTop: 12, borderTop: '1px dashed #e4e4e7', paddingTop: 12 }}>
               <View style={{ backgroundColor: '#fffbeb', border: '1px solid #fef3c7', borderRadius: 8, padding: 10, marginBottom: 10 }}>
                 <Text style={{ fontSize: 12, color: '#b45309', lineHeight: '18px' }}>{t("应提供两位担保人的联系方式。我们的员工将会与他们联系确认。")}</Text>
+              </View>
+
+              <View data-testid="guarantee-template-download" onClick={() => downloadGuaranteeContractTemplate(env.apiBaseUrl)} style={{ marginBottom: 10 }}>
+                <Text style={{ fontSize: 12, color: '#915F38', textDecorationLine: 'underline' }}>{t("下载担保合同模板")}</Text>
               </View>
 
               {guarantors.length > 0 && (
@@ -640,8 +672,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                       <IdPhotoUploader side="back" onChange={setGPhotoBack} />
                     </View>
                     <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                      <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("其他证件*")}</Text>
-                      <IdPhotoUploader side="other" onChange={setGPhotoOther} />
+                      <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("担保合同*")}</Text>
+                      <IdPhotoUploader side="other" uploadPath="/upload" label={t("担保合同")} onChange={setGPhotoOther} />
                     </View>
                   </View>
                   <Button onClick={savingGuarantor ? undefined : handleSaveGuarantor}
@@ -842,6 +874,7 @@ function BatchCheckout({ nav }) {
   const [newAddress, setNewAddress] = useState({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '' })
   const [saveAddress, setSaveAddress] = useState(true)
   const [user, setUser] = useState(null)
+  const [waiver, setWaiver] = useState(null)
 
   // #2352 Rev.2 D3: 档位在支付页自选，确认页不再有 depositWaived 语义。
   const [guarantors, setGuarantors] = useState([])
@@ -925,6 +958,14 @@ function BatchCheckout({ nav }) {
     fetchUser()
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    fetchWaiverEligibility(env.apiBaseUrl).then((w) => {
+      if (!cancelled) setWaiver(w)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   const groups = useMemo(() => {
     const map = {}
     cartItems.forEach(item => {
@@ -957,6 +998,11 @@ function BatchCheckout({ nav }) {
     if (cartItems.length === 0) return false
     return groups.every(group => group.items.every(item => Number(getItemPricing(item).deposit) === 0))
   }, [groups, cartItems.length])
+  const hasZeroDepositItem = useMemo(() => {
+    if (cartItems.length === 0) return false
+    return groups.some(group => group.items.some(item => Number(getItemPricing(item).deposit) === 0))
+  }, [groups, cartItems.length])
+  const secondDocVerified = secondDocVerifiedOf(waiver)
   const effectiveGroupDeposit = (group) => {
     let total = 0
     for (const item of group.items) {
@@ -1004,6 +1050,11 @@ function BatchCheckout({ nav }) {
 
   const handleSubmit = async () => {
     if (cartItems.length === 0) return
+    // #3161: any zero-deposit item requires an approved second certificate.
+    if (hasZeroDepositItem && secondDocVerified === false) {
+      dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
+      return
+    }
     if (!useNewAddress && !selectedAddressId) {
       dialog.alert(t("请选择收货地址"))
       return
@@ -1088,6 +1139,8 @@ function BatchCheckout({ nav }) {
       } else {
         if (orderResp.code === 40310) {
           await handleIdentityGateWeapp(orderResp, body)
+        } else if (orderResp.code === 40313) {
+          dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
@@ -1096,6 +1149,8 @@ function BatchCheckout({ nav }) {
       if (err?.code === 40310) {
         // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
         await handleIdentityGateWeapp(err, body)
+      } else if (err?.code === 40313) {
+        dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage({ code: err.code, message: err.message }, '未知错误') }))
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
       }

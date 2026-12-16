@@ -73,7 +73,7 @@ func TestUpdateShipping(t *testing.T) {
 	db.Create(&order)
 
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", order.UserID).
-		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg"}).Error)
+		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg", "id_photo_back": "/uploads/id-back.jpg"}).Error)
 	handler := NewWarehouseHandler()
 	router := gin.New()
 	router.Use(func(c *gin.Context) {

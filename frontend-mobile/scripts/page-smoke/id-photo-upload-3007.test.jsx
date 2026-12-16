@@ -18,6 +18,7 @@ import { dialog, env } from '../../src/platform'
 import IdPhotoUploader from '../../src/components/IdPhotoUploader'
 import FaceCaptureUploader from '../../src/components/FaceCaptureUploader'
 import EditProfile from '../../src/pages-weapp/profile/edit/EditProfile'
+import { resetIdPhotoUploadStore } from '../../src/utils/idPhotoUploadStore'
 
 const emit = (token) => process.stdout.write(`${token}\n`)
 
@@ -153,6 +154,10 @@ describe('FaceCapture', () => {
 })
 
 describe('EditProfile', () => {
+  // #3531: 上传聚合态提升为模块级 store，用例间必须清理，避免失败态泄漏到后续用例。
+  beforeEach(() => resetIdPhotoUploadStore())
+  afterEach(() => resetIdPhotoUploadStore())
+
   const renderProfile = () => render(
     <MemoryRouter>
       <EditProfile />

@@ -1,0 +1,10 @@
+# build=1.0.297b08e87482 # commit=297b08e87482c992d60f8eaf3585f22263128150 # dirty=false
+# FIX_REF=297b08e87482c992d60f8eaf3585f22263128150
+# #3166 R3：PUT /api/users/me 改照片回流；同值重复提交不入队
+# R3 --- PASS: TestIdentityRequeuePutMe3166 (0.71s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.218s
+# go test ./handlers -run '^TestIdentityRequeuePutMe3166$' exit=0
+PUTME_REQUEUE_BATCH=1
+PUTME_SAME_VALUE_NO_BATCH=1
+RESULT: PASS

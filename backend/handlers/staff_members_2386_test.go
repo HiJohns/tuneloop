@@ -106,8 +106,8 @@ func TestStaffMembersAggregate_2386(t *testing.T) {
 	u3 := f.user(t, "multi", "site_member")
 	u4 := f.user(t, "site4", "site_member")
 	u5 := f.user(t, "site5", "repair_technician")
-	f.direct(t, u1, "site_member", base)
-	f.direct(t, u2, "site_admin", base.Add(time.Hour))
+	f.direct(t, u1, "merchant_staff", base)
+	f.direct(t, u2, "merchant_admin", base.Add(time.Hour))
 	f.siteMember(t, f.siteA, u3, "site_member", []string{"site_member", "site_admin"}, base.Add(2*time.Hour))
 	f.siteMember(t, f.siteB, u3, "site_member", []string{"site_member"}, base.Add(3*time.Hour))
 	f.siteMember(t, f.siteA, u4, "site_member", []string{"site_member"}, base)
@@ -158,7 +158,7 @@ func TestStaffMembersScope_2386(t *testing.T) {
 	u3 := f.user(t, "multi", "site_member")
 	u4 := f.user(t, "site4", "site_member")
 	f.siteMember(t, f.siteA, admin, "site_admin", []string{"site_admin"}, base)
-	f.direct(t, u1, "site_member", base)
+	f.direct(t, u1, "merchant_staff", base)
 	f.siteMember(t, f.siteA, u3, "site_member", []string{"site_member"}, base)
 	f.siteMember(t, f.siteA, u4, "site_member", []string{"site_member"}, base)
 
@@ -179,7 +179,7 @@ func TestStaffMembersPlatform_2386(t *testing.T) {
 	f := newStaffFixture2386(t)
 	base := time.Now().Add(-12 * time.Hour)
 	u1 := f.user(t, "direct1", "site_member")
-	f.direct(t, u1, "site_member", base)
+	f.direct(t, u1, "merchant_staff", base)
 
 	r := staffRouter2386(f.tenantID, f.tenantID, u1.ID, "NAMESPACE_ADMIN")
 	code, resp := getStaffMembers2386(t, r, "/staff/members?scope=all&page_size=50")
@@ -200,7 +200,7 @@ func TestStaffMembersDefaultScope_2386(t *testing.T) {
 	base := time.Now().Add(-24 * time.Hour)
 	u1 := f.user(t, "d1", "site_member")
 	u2 := f.user(t, "s2", "site_member")
-	f.direct(t, u1, "site_member", base)
+	f.direct(t, u1, "merchant_staff", base)
 	f.siteMember(t, f.siteA, u2, "site_member", []string{"site_member"}, base)
 
 	r := staffRouter2386(f.tenantID, f.tenantID, u1.ID, "ADMIN")
@@ -240,7 +240,7 @@ func TestStaffMembersMerchantRole_2386(t *testing.T) {
 	base := time.Now().Add(-24 * time.Hour)
 	u1 := f.user(t, "d1", "site_member")
 	u2 := f.user(t, "s2", "site_member")
-	f.direct(t, u1, "site_admin", base)
+	f.direct(t, u1, "merchant_staff", base)
 	f.siteMember(t, f.siteA, u2, "site_member", []string{"site_member"}, base)
 
 	r := staffRouter2386(f.tenantID, f.tenantID, u1.ID, "ADMIN")
@@ -251,7 +251,7 @@ func TestStaffMembersMerchantRole_2386(t *testing.T) {
 		row := it.(map[string]interface{})
 		byID[row["user_id"].(string)] = row
 	}
-	assert.Equal(t, "site_admin", byID[u1.ID]["merchant_role"])
+	assert.Equal(t, "merchant_staff", byID[u1.ID]["merchant_role"])
 	assert.Nil(t, byID[u2.ID]["merchant_role"])
 }
 

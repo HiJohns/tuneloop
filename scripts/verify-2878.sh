@@ -14,6 +14,9 @@
 # 其余行为 KEY=VALUE 断言行，末行 `RESULT: PASS|FAIL`；dirty=true 判失败。
 # 重命令（go test / go build）经 scripts/heavy-run.sh（host 锁，#2651）。
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="e1f2b93b984cccb68e4ead9a066e779c23e3ab71"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -38,7 +41,7 @@ fi
 
 FIX_REF="${FIX_REF:-}"
 if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"

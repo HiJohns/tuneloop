@@ -1,0 +1,13 @@
+# build=1.0.96d3fa1520dc # commit=96d3fa1520dc1a1244c66eabb1a323b9a84dd741 # dirty=false
+# --- cd frontend-pc && npx eslint <changed files> -f json ---
+eslint.exit=0 errors=0
+# --- cd frontend-pc && npm run build ---
+build.exit=0
+PC_ESLINT_NOUNDEF=0
+PC_BUILD_RC=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

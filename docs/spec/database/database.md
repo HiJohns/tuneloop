@@ -98,7 +98,7 @@
 | reviewed_at | TIMESTAMPTZ | | 审核时间 |
 | created_at | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | 创建时间 |
 
-**说明**: 每次自拍采集一条批次；人工审核通过/驳回后留痕（reviewed_by/at）；信息变更（real_name/id_card_no/证件照）时 pending 批次自动作废（rejected, reason=「身份信息已变更，请重新采集」）。自拍素材存 `media_assets`（source_type=face_capture，GC 豁免）。
+**说明**: 每次自拍采集一条批次；人工审核通过/驳回后留痕（reviewed_by/at）；信息变更（real_name/id_card_no/证件照）时 pending 批次自动作废（rejected）。#3517/#3161 口径：证件照（front/back）变更同事务清 `users.face_verified`/`face_verified_at`/`face_verify_method`；pending 人脸批次作废谓词 `kind IS DISTINCT FROM 'second_doc'`（`second_doc` pending 独立保留）；主证件照片变更 reason `证件已变更，请重新采集`，real_name/id_card_no 变更 reason `身份信息已变更，请重新采集`；派生时两种作废 reason 的 rejected 批次视为无效（不展示审核未通过）。自拍素材存 `media_assets`（source_type=face_capture，GC 豁免）。
 
 迁移：`20260829003_face_capture_batches.{up,down}.sql`
 

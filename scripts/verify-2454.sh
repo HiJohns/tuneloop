@@ -30,8 +30,11 @@ export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
 export IAM_SECRET="${IAM_SECRET:-test-secret-1489}"
 export TUNELOOP_DB_SIMPLE_PROTOCOL=1
 
-FIX_SHA="$(git log --format=%H --grep='^fix(issue-2454)' -1 2>/dev/null || true)"
-[ -n "$FIX_SHA" ] || FIX_SHA="$(git rev-parse HEAD)"
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="4494a64ba90f5f7df06256b8f63ab5d08b65864c"
+FIX_SHA="${FIX_SHA:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_SHA}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: FIX_SHA not resolvable: $FIX_SHA" >&2; exit 2; }
 HEAD_SHA="$(git rev-parse "$FIX_SHA")"
 HEAD_SHORT="$(git rev-parse --short "$FIX_SHA")"
 DIRTY=false

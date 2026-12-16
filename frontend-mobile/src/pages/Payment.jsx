@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
 import { computeDisplayedCashCents } from '../utils/paymentAmount.mjs'
+// #3400: 会员费 URL amount 是「分」契约，必须经单一换算模块解析（非法 → 0 → 终止态）。
+import { membershipAmountCentsFromParam } from '../utils/membershipFee.mjs'
 import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch , resolveErrorMessage } from '../services/api'
@@ -10,6 +12,7 @@ import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../u
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
+import MembershipBenefitsCard from '../components/MembershipBenefitsCard'
 import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
@@ -54,6 +57,26 @@ export default function Payment() {
     if (isStaff) return
     if (missingParams) return
     const fetchData = async () => {
+      // #3400-BEGIN membership
+      // 会员费没有订单可算价：后端 `/pay/calculate` 不支持 `membership`（type switch
+      // 落 default → 40002），因此金额只在客户端从跳转方传入的 `amount`（分）装载，
+      // 与 weapp 同构（`pages-weapp/payment/Payment.jsx`）。缺失/非法 → data 保持 null
+      // → 渲染既有终止态「支付数据不存在」；**不发明价格**。
+      if (pType === 'membership') {
+        const cents = membershipAmountCentsFromParam(searchParams.get('amount'))
+        if (cents > 0) {
+          setData({
+            type: 'membership',
+            title: t('会员入会费'),
+            amount: cents,
+            details: { items: [{ label: t('VIP 会员注册'), amount: cents }] },
+            wallet: null,
+          })
+        }
+        setLoading(false)
+        return
+      }
+      // #3400-END membership
       if (pType === 'appeal') {
         // Appeal resolution receipt: load settled refund (#1576).
         try {
@@ -239,6 +262,8 @@ export default function Payment() {
         )}
       </div>
 
+      {pType === 'membership' && <MembershipBenefitsCard />}
+
       {!isRefund && !appliedCoupon && pType !== 'appeal' && data.amount > 0 && maxGift > 0 && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
           <div className="text-sm font-black text-black mb-3">{t("使用乐币")}</div>
@@ -423,25 +448,26 @@ export default function Payment() {
 
   async function doPay(payAmount) {
     if (payAmount <= 0) {
-      if (appliedCoupon) {
-        // 服务端判定 waive：调 prepay 走后端记账
+      if (appliedCoupon || giftUsed > 0) {
+        // #3521: 服务端 waive 或纯乐币抵扣（0 元现金）都必须调 prepay 走后端记账
+        // （服务端同步 paid/扣减自助乐币），不得前端直接假成功。
         try {
           const resp = await apiFetch(`${baseUrl}/pay/prepay`, {
             method: 'POST',
+            headers: { 'x-client-platform': 'h5' },
             body: JSON.stringify({
               order_id: pId,
               order_type: pType,
-              // #1758: data.amount is cents; prepay expects yuan (FromYuan).
-              amount: amountCents / 100,
-              gift_used: 0,
-              coupon_code: appliedCoupon.code,
+              // #1758: data.amount / payAmount are cents; prepay expects yuan (FromYuan).
+              amount: (appliedCoupon ? amountCents : payAmount) / 100,
+              gift_used: appliedCoupon ? 0 : giftUsed,
+              ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
             }),
           })
           const result = await resp.json()
           if (result.code === 20000) { dialog.alert(t("支付成功")); afterPaySuccess(pId) }
           else {
-            setAppliedCoupon(null)
-            setCouponAmount(0)
+            if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
             dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) }))
           }
         } catch (err) { dialog.alert(t("支付失败: {msg}", { msg: err.message })) }
@@ -455,6 +481,7 @@ export default function Payment() {
     try {
       const resp = await apiFetch(`${baseUrl}/pay/prepay`, {
         method: 'POST',
+        headers: { 'x-client-platform': 'h5' },
         body: JSON.stringify({
           order_id: pId,
           order_type: pType,
@@ -469,7 +496,8 @@ export default function Payment() {
       const result = await resp.json()
       if (result.code === 20000) {
         // #2185: H5 Native 扫码——prepay 返回 code_url 则展示二维码 + 轮询查单；
-        // 缺 code_url 说明未创建支付（禁止假成功，与 weapp 守卫口径一致）。
+        // #3401: 服务端按客户端能力选 provider，浏览器不应拿到 JSAPI 参数；
+        // 若仍收到 prepay_id，显式失败（浏览器没有 requestPayment，禁止假成功）。
         const pd = result.data?.data
         if (pd?.code_url) {
           setQrPay({
@@ -477,6 +505,8 @@ export default function Payment() {
             out_trade_no: pd.out_trade_no,
             amount: (appliedCoupon ? data.amount : payAmount),
           })
+        } else if (pd?.prepay_id) {
+          dialog.alert(t('当前浏览器无法完成微信支付，请重新发起支付'))
         } else {
           dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) || '无法获取支付参数，请稍后重试' }))
         }
@@ -645,6 +675,20 @@ function renderDetailsBlock(details, type) {
         )}
         <div className="border-t border-zinc-100 pt-2 mt-1">
           <Row label={t("退款金额")} value={`¥${formatCents(Number(details.cash_refundable || 0))}`} bold color="#3b82f6" />
+        </div>
+      </div>
+    )
+  }
+  if (type === 'membership') {
+    // #3400: 会员费明细（对齐 weapp `pages-weapp/payment/Payment.jsx` 的 items + 合计结构）。
+    const items = details.items || []
+    return (
+      <div>
+        {items.map((item, i) => (
+          <Row key={i} label={item.label} value={`¥${formatCents(Number(item.amount || 0))}`} />
+        ))}
+        <div className="border-t border-zinc-100 pt-2 mt-1">
+          <Row label={t("合计")} value={`¥${formatCents(items.reduce((s, it) => s + Number(it.amount || 0), 0))}`} bold />
         </div>
       </div>
     )

@@ -35,3 +35,24 @@ func CalculateLeaseDays(startDate, endDate time.Time) int {
 	}
 	return days
 }
+
+// BusinessDateIn formats t's calendar date in loc as YYYY-MM-DD.
+func BusinessDateIn(t time.Time, loc *time.Location) string {
+	return t.In(loc).Format("2006-01-02")
+}
+
+// BusinessDate uses the business timezone (time.Local, set to Asia/Shanghai in main.go).
+func BusinessDate(t time.Time) string {
+	return BusinessDateIn(t, time.Local)
+}
+
+// BusinessDateStartIn returns local midnight of t's calendar day in loc.
+func BusinessDateStartIn(t time.Time, loc *time.Location) time.Time {
+	lt := t.In(loc)
+	return time.Date(lt.Year(), lt.Month(), lt.Day(), 0, 0, 0, 0, loc)
+}
+
+// BusinessDateStart uses the business timezone (time.Local).
+func BusinessDateStart(t time.Time) time.Time {
+	return BusinessDateStartIn(t, time.Local)
+}

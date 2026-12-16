@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { formatCents } from '../../utils/money'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView, Image, Button } from '@tarojs/components'
-import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../../services/api'
+import { apiFetch, getToken, resolveErrorMessage, resolveUploadError, downloadOrderAgreement } from '../../services/api'
 import {dialog, env, uploadFile } from '../../platform'
 import { formatDeliveryAddress, formatBeijingDate, formatBeijingDateTimeShort, formatPayMethod } from '../../utils/format'
 import LeaseInfo from '../../components/LeaseInfo'
@@ -79,6 +79,9 @@ export default function OrderDetail() {
   const [receivePhotos, setReceivePhotos] = useState([])
   // #3428: 担保协议状态（required=false = 无适用模板 → 不渲染卡片）
   const [agreement, setAgreement] = useState(null)
+  // #3427: 协议实例 PDF 下载（loading/错误来自后端 message）
+  const [agreementDownloading, setAgreementDownloading] = useState(false)
+  const [agreementDownloadError, setAgreementDownloadError] = useState('')
 
   // #3428：担保协议状态（顾客读本人订单 / 员工读本租户订单；后端按归属收口）。
   useEffect(() => {
@@ -92,6 +95,20 @@ export default function OrderDetail() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [id])
+
+  // #3427：下载订单担保协议实例 PDF（weapp：Taro.downloadFile + openDocument）。
+  const handleDownloadAgreement = async () => {
+    if (!id || agreementDownloading) return
+    setAgreementDownloading(true)
+    setAgreementDownloadError('')
+    try {
+      await downloadOrderAgreement(id)
+    } catch (e) {
+      setAgreementDownloadError(e?.message || resolveErrorMessage(e, '协议下载失败，请稍后重试'))
+    } finally {
+      setAgreementDownloading(false)
+    }
+  }
 
   const token = getToken()
   const isStaff = (() => {
@@ -1031,6 +1048,20 @@ export default function OrderDetail() {
             >
               上传签字件
             </View>
+          )}
+          {agreement.template && (
+            <View
+              data-testid="agreement-download-entry"
+              onClick={agreementDownloading ? undefined : handleDownloadAgreement}
+              style={{ marginTop: 10, padding: '12px 0', borderRadius: 16, backgroundColor: '#f4f4f5', textAlign: 'center', fontWeight: 900, fontSize: 14, color: '#18181b', opacity: agreementDownloading ? 0.5 : 1 }}
+            >
+              <Text>{agreementDownloading ? '处理中...' : '下载担保协议'}</Text>
+            </View>
+          )}
+          {agreementDownloadError && (
+            <Text data-testid="agreement-download-error" style={{ display: 'block', marginTop: 8, fontSize: 12, color: '#dc2626', lineHeight: '18px' }}>
+              {agreementDownloadError}
+            </Text>
           )}
         </View>
       )}

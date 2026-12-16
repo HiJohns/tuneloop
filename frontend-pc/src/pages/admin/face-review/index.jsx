@@ -12,6 +12,7 @@ import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
 import { REJECT_CODE_OPTIONS, SECOND_DOC_TYPE_LABELS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
+import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
@@ -160,7 +161,11 @@ export default function FaceReviewPage() {
               第二证件{record.id_photo_other_verified ? '已认证' : '未认证'}
             </Tag>
           )}
-          {record.kind === 'second_doc' && <Tag color="blue">第二证件复审</Tag>}
+          {record.kind && record.kind !== 'registration' && (
+            <Tag color={record.kind === 'second_doc' ? 'blue' : 'purple'}>
+              {faceReviewKindLabel(record.kind)}
+            </Tag>
+          )}
         </Space>
       ),
     },
@@ -258,7 +263,11 @@ export default function FaceReviewPage() {
       dataIndex: 'kind',
       key: 'kind',
       width: 120,
-      render: (k) => (k === 'second_doc' ? <Tag color="blue">第二证件复审</Tag> : <Tag>注册核身</Tag>),
+      render: (k) => (
+        <Tag color={k === 'second_doc' ? 'blue' : k === 'identity' ? 'purple' : undefined}>
+          {faceReviewKindLabel(k)}
+        </Tag>
+      ),
     },
     {
       title: '结果',

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { formatCents } from '../utils/money'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Video } from '@tarojs/components'
+import TerminalState from '../components/TerminalState'
 import { apiFetch, getCartKey, getToken, resolveLogin } from '../services/api'
 import { dialog, env, getWindowSize, previewImage, session, storage } from '../platform'
 import { isStaffRole } from '../utils/role'
@@ -193,7 +194,7 @@ export default function Detail() {
 
   // #3395：缺参直达不渲染详情/可交互区块（复用既有终止文案）。
   if (!id) {
-    return <View style={{ padding: 16 }}>乐器不存在</View>
+    return <TerminalState message="乐器不存在" />
   }
 
   if (loading) {
@@ -201,7 +202,7 @@ export default function Detail() {
   }
 
   if (!instrument) {
-    return <View style={{ padding: 16 }}>乐器不存在</View>
+    return <TerminalState message="乐器不存在" />
   }
 
   const levelName = instrument.level_name || ''

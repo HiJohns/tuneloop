@@ -4,6 +4,7 @@
 import Taro from '@tarojs/taro'
 import { apiFetch } from '../services/api'
 import { dialog, env } from '../platform'
+import { t } from '../i18n'
 import { waiverReasonText, isVerifyGateReason } from './waiverReasonCopy.mjs'
 
 export { waiverReasonText, isVerifyGateReason } from './waiverReasonCopy.mjs'
@@ -20,6 +21,16 @@ export async function fetchWaiverEligibility(baseUrl) {
   } catch {
     return { eligible: false, reasons: ['load_failed'] }
   }
+}
+
+// #3161: second certificate verified state (three-valued): true / false / null
+// (unknown, e.g. eligibility request failed). load_failed stays unknown rather
+// than "not qualified" so a transient failure never blocks a checkout.
+export function secondDocVerifiedOf(waiver) {
+  if (!waiver || typeof waiver !== 'object') return null
+  if (Array.isArray(waiver.reasons) && waiver.reasons.includes('load_failed')) return null
+  if (typeof waiver.id_photo_other_verified === 'boolean') return waiver.id_photo_other_verified
+  return null
 }
 
 export function goCompleteVerify(navigate) {
@@ -39,4 +50,30 @@ export async function showWaiverIneligible(reasons, navigate) {
     return
   }
   dialog.alert(text)
+}
+
+// #3520: guarantee contract template download (static public PDF, H5 + weapp).
+export const GUARANTEE_CONTRACT_TEMPLATE_PATH = '/deposit-waiver-guarantee-contract-template.pdf'
+
+export function guaranteeContractTemplateUrl(baseUrl = '') {
+  const origin = (baseUrl || '').replace(/\/api\/?$/, '')
+  return `${origin}${GUARANTEE_CONTRACT_TEMPLATE_PATH}`
+}
+
+export async function downloadGuaranteeContractTemplate(baseUrl) {
+  const url = guaranteeContractTemplateUrl(baseUrl)
+  if (!env.isMiniProgram) { window.open(url, '_blank'); return }
+  try {
+    const dl = await Taro.downloadFile({ url })
+    if (dl.statusCode === 200 && dl.tempFilePath) {
+      await Taro.openDocument({ filePath: dl.tempFilePath, fileType: 'pdf', showMenu: true })
+      return
+    }
+    throw new Error('download failed')
+  } catch {
+    Taro.setClipboardData({
+      data: url,
+      success: () => dialog.toast(t('已复制模板链接，请在浏览器打开下载')),
+    })
+  }
 }

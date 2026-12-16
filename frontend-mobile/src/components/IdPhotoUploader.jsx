@@ -60,7 +60,7 @@ const normalizeDeleteResponse = (res) => ({
   data: res?.data,
 })
 
-const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, onUploadStateChange }, ref) {
+const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
@@ -69,9 +69,19 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   // #1686: initialUrl arrives asynchronously (EditProfile fetchUser) — the
   // component state must follow the prop after mount, otherwise the saved
   // id photo never shows when re-opening the edit page.
+  // #3531: 离页期间上传完成→返回重挂/刷新后 initialUrl 变为新 URL 时也要同步
+  // （旧逻辑 `!url` 只在空预览时生效，会保留旧图/旧 URL）；上传中或 defer
+  // 已选本地文件时不覆盖预览。
+  const lastInitialUrlRef = useRef(initialUrl || '')
   useEffect(() => {
-    if (initialUrl && !url) setUrl(initialUrl)
-  }, [initialUrl])
+    if (!initialUrl) return
+    // 只在 initialUrl 真的切换到新值（或从上传态恢复后）同步；本地删除清空
+    // url 时 initialUrl prop 仍是旧值，不得用旧值把刚删除的照片回弹回来。
+    if (initialUrl === lastInitialUrlRef.current) return
+    if (uploading || pendingFile) return
+    lastInitialUrlRef.current = initialUrl
+    setUrl(initialUrl)
+  }, [initialUrl, uploading, pendingFile])
 
   const getToken = () => storage.getItem('token') || session.getItem('token')
 
@@ -104,13 +114,17 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       const base = env.apiBaseUrl || '/api'
       // Determine upload endpoint: session-scoped (no auth) or user-scoped (with token)
       const useSession = sessionUpload?.sessionId
-      const uploadUrl = useSession
-        ? `${base}/auth/registration-sessions/${sessionUpload.sessionId}/id-photo`
-        : `${base}/user/id-photo`
+      const customUpload = !!uploadPath
+      const customPath = uploadPath ? (uploadPath.startsWith('/') ? uploadPath : `/${uploadPath}`) : ''
+      const uploadUrl = customUpload
+        ? `${base}${customPath}`
+        : useSession
+          ? `${base}/auth/registration-sessions/${sessionUpload.sessionId}/id-photo`
+          : `${base}/user/id-photo`
       // #2184: 统一走 platform.uploadFile；会话上传为匿名 public 端点 → auth:false，用户上传自动注入 token
       const resp = await uploadFile(uploadUrl, fileOrPath, {
         name: 'file',
-        formData: { side, ...extraFields },
+        formData: customUpload ? { ...extraFields } : { side, ...extraFields },
         auth: !useSession,
       })
       // #3160: 先解析响应体，再判定状态——旧的「先 throw 'upload failed'」会让
@@ -178,14 +192,18 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       try {
         const base = env.apiBaseUrl || '/api'
         const useSession = overrideSessionId || sessionUpload?.sessionId
-        const uploadUrl = useSession
-          ? `${base}/auth/registration-sessions/${useSession}/id-photo`
-          : `${base}/user/id-photo`
+        const customUpload = !!uploadPath
+        const customPath = uploadPath ? (uploadPath.startsWith('/') ? uploadPath : `/${uploadPath}`) : ''
+        const uploadUrl = customUpload
+          ? `${base}${customPath}`
+          : useSession
+            ? `${base}/auth/registration-sessions/${useSession}/id-photo`
+            : `${base}/user/id-photo`
 
         // #2184: 统一走 platform.uploadFile；会话上传匿名 auth:false，用户上传自动注入 token
         const resp = await uploadFile(uploadUrl, pendingFile, {
           name: 'file',
-          formData: { side, ...extraFields, ...(overrideExtraFields || {}) },
+          formData: customUpload ? { ...extraFields, ...(overrideExtraFields || {}) } : { side, ...extraFields, ...(overrideExtraFields || {}) },
           auth: !useSession,
         })
         // #3160: 与立即上传同一顺序——先解析响应体，再判定（延迟上传同样要展示服务端原文）。
@@ -242,6 +260,17 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     const confirmed = await dialog.confirm(t('删除后需重新上传并重新审核，确定删除该证件照？'))
     if (!confirmed) return
 
+    // #3520: custom upload slots (e.g. guarantee contract) only clear local state;
+    // never DELETE /user/id-photo (that would wipe the user's own ID photo).
+    if (uploadPath) {
+      setUrl('')
+      setPendingFile(null)
+      if (onChange) onChange('')
+      if (onClear) onClear()
+      reportUploadState('done')
+      return
+    }
+
     const base = env.apiBaseUrl || '/api'
     const headers = { Authorization: 'Bearer ' + getToken() }
     let resp
@@ -278,7 +307,7 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   const labelMap = { front: '正面', back: '反面', other: '其他证件' }
-  const label = labelMap[side] || side
+  const label = customLabel || labelMap[side] || side
 
   return (
     <View className={`flex flex-col ${leftAligned ? 'items-start' : 'items-center'}`}>

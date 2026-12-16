@@ -16,6 +16,7 @@ import (
 	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type UserOnboardingHandler struct{}
@@ -184,8 +185,8 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	}
 	// Mark the previous id photo on this side as unreferenced before overwrite.
 	var oldUser models.User
-	if err := db.Select(col).Where("id = ?", userID).First(&oldUser).Error; err == nil {
-		var oldKey string
+	var oldKey string
+	if err := db.Select(col+", face_verified, tenant_id").Where("id = ?", userID).First(&oldUser).Error; err == nil {
 		switch col {
 		case "id_photo_front":
 			if oldUser.IdPhotoFront != nil {
@@ -206,10 +207,38 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 			}
 		}
 	}
-	if err := db.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
-		log.Printf("id photo persist failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
-		return
+	userTenantID := oldUser.TenantID
+	if userTenantID == "" {
+		userTenantID = middleware.GetTenantID(ctx)
+	}
+	// #3161: replacing an existing primary ID document invalidates the
+	// real-name verification in the same transaction as the photo write.
+	primaryReplaced := side != "other" && oldKey != ""
+	if side == "other" {
+		if err := db.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
+			log.Printf("id photo persist failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
+			return
+		}
+	} else {
+		// #3166: primary ID photo changed → requeue kind=identity review in the
+		// same transaction as the column write (only when collected + both
+		// sides present + no pending batch).
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
+				return err
+			}
+			if primaryReplaced {
+				if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "changed", oldUser.FaceVerified); err != nil {
+					return err
+				}
+			}
+			return requeueIdentityReview(tx, userID)
+		}); err != nil {
+			log.Printf("id photo persist/requeue failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
+			return
+		}
 	}
 
 	// #1924: 提交/更换第二证件 → 重置认证态并投递专属审核批次（待审核期间幂等）。
@@ -244,6 +273,11 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 				return
 			}
 		}
+		if oldKey != "" {
+			notifySecondDocInvalidated(db, userTenantID, userID)
+		}
+	} else if primaryReplaced {
+		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
 	msg := "照片已上传"
@@ -328,7 +362,7 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	}
 	// Read the old storage key, delete the physical file, then clear the field.
 	var user models.User
-	if err := db.Select(col).Where("id = ?", userID).First(&user).Error; err != nil {
+	if err := db.Select(col+", face_verified, tenant_id").Where("id = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
@@ -356,15 +390,39 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
 		}
 	}
+	userTenantID := user.TenantID
+	if userTenantID == "" {
+		userTenantID = middleware.GetTenantID(ctx)
+	}
 	updates := map[string]interface{}{col: ""}
 	if side == "other" {
 		updates["id_photo_other_type"] = nil
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}
-	if err := db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-		return
+	primaryDeleted := side != "other" && oldKey != ""
+	if side == "other" {
+		if err := db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+			return
+		}
+	} else {
+		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+				return err
+			}
+			if primaryDeleted {
+				if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
+					return err
+				}
+			}
+			return requeueIdentityReview(tx, userID)
+		}); err != nil {
+			log.Printf("[DeleteIdPhoto] clear/requeue failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+			return
+		}
 	}
 	if side == "other" {
 		if err := db.Model(&models.FaceCaptureBatch{}).
@@ -372,6 +430,11 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 			Updates(map[string]interface{}{"status": "rejected", "reject_reason": "second document deleted"}).Error; err != nil {
 			log.Printf("[DeleteIdPhoto] reject pending second_doc batches failed: %v", err)
 		}
+		if oldKey != "" {
+			notifySecondDocInvalidated(db, userTenantID, userID)
+		}
+	} else if primaryDeleted {
+		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -494,27 +557,51 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	}
 	// Mark the previous id photo on this side as unreferenced before overwrite.
 	var oldUser models.User
-	if err := db.Select(col).Where("id = ?", targetID).First(&oldUser).Error; err == nil {
-		var oldKey string
-		if col == "id_photo_front" {
-			if oldUser.IdPhotoFront != nil {
-				oldKey = *oldUser.IdPhotoFront
-			}
-		} else {
-			if oldUser.IdPhotoBack != nil {
-				oldKey = *oldUser.IdPhotoBack
-			}
-		}
-		if oldKey != "" && oldKey != filename {
-			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-				log.Printf("[MediaRegistry] mark old id photo %s unreferenced failed: %v", oldKey, err)
-			}
-		}
-	}
-	if err := db.Model(&models.User{}).Where("id = ?", targetID).Update(col, filename).Error; err != nil {
-		log.Printf("admin id photo persist failed: %v", err)
+	if err := db.Select("id_photo_front, id_photo_back, face_verified, tenant_id").
+		Where("id = ?", targetID).First(&oldUser).Error; err != nil {
+		log.Printf("admin id photo load old user failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 		return
+	}
+	var oldKey string
+	if col == "id_photo_front" {
+		if oldUser.IdPhotoFront != nil {
+			oldKey = *oldUser.IdPhotoFront
+		}
+	} else {
+		if oldUser.IdPhotoBack != nil {
+			oldKey = *oldUser.IdPhotoBack
+		}
+	}
+	if oldKey != "" && oldKey != filename {
+		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
+			log.Printf("[MediaRegistry] mark old id photo %s unreferenced failed: %v", oldKey, err)
+		}
+	}
+	targetTenantID := oldUser.TenantID
+	if targetTenantID == "" {
+		targetTenantID = middleware.GetTenantID(ctx)
+	}
+	primaryReplaced := oldKey != ""
+	// #3161/#3166/#3517: admin primary ID photo replacement uses the same
+	// invalidation + identity requeue as the customer endpoint.
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Update(col, filename).Error; err != nil {
+			return err
+		}
+		if primaryReplaced {
+			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "changed", oldUser.FaceVerified); err != nil {
+				return err
+			}
+		}
+		return requeueIdentityReview(tx, targetID)
+	}); err != nil {
+		log.Printf("admin id photo persist/requeue failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
+		return
+	}
+	if primaryReplaced {
+		notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -556,7 +643,8 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	}
 	// Read the old storage key, delete the physical file, then clear the field.
 	var oldUser models.User
-	if err := db.Select(col).Where("id = ?", targetID).First(&oldUser).Error; err != nil {
+	if err := db.Select("id_photo_front, id_photo_back, id_photo_other, face_verified, tenant_id").
+		Where("id = ?", targetID).First(&oldUser).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
 		return
 	}
@@ -584,15 +672,42 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
 		}
 	}
+	targetTenantID := oldUser.TenantID
+	if targetTenantID == "" {
+		targetTenantID = middleware.GetTenantID(ctx)
+	}
+	primaryDeleted := side != "other" && oldKey != ""
 	updates := map[string]interface{}{col: ""}
 	if side == "other" {
 		updates["id_photo_other_type"] = nil
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}
-	if err := db.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-		return
+	if side == "other" {
+		if err := db.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+			return
+		}
+	} else {
+		// #3166/#3517: admin deletion uses the same invalidation + requeue.
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
+				return err
+			}
+			if primaryDeleted {
+				if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
+					return err
+				}
+			}
+			return requeueIdentityReview(tx, targetID)
+		}); err != nil {
+			log.Printf("[AdminDeleteIdPhoto] clear/requeue failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+			return
+		}
+		if primaryDeleted {
+			notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
+		}
 	}
 	if side == "other" {
 		if err := db.Model(&models.FaceCaptureBatch{}).

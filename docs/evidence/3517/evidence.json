@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3517,
+  "build": "1.0.1d247de38892",
+  "commit": "1d247de38892262170e8b87d4887960dde208603",
+  "dirty": false,
+  "plan_sha256": "693b2819dcf61255e224910a90f64723334ead43c59ac7e221ea132d3b4ad702",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3517.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R1-user-reset.txt"
+      ],
+      "assert": "`U1_REPLACE_RESET=1` `U2_DELETE_NONE=1` `U3_OTHER_REPLACE_SAFE=1` `U4_OTHER_DELETE_SAFE=1` `U5_PREAUTH_FIRST_UPLOAD=1` `U6_PREAUTH_REPLACE_DELETE=1`",
+      "actual": "go test -run TestUserIdPhotoReset3517：用户侧 front/back 替换与删除均重置 face_verified/at/method 并写审计/通知、pending 非 second_doc 人脸批次 rejected（证件已变更，请重新采集）、second_doc pending 保留；other 替换/删除不改 face_verified；认证前首传无副作用、替换删除仍失效；U1_REPLACE_RESET=1 U2_DELETE_NONE=1 U3_OTHER_REPLACE_SAFE=1 U4_OTHER_DELETE_SAFE=1 U5_PREAUTH_FIRST_UPLOAD=1 U6_PREAUTH_REPLACE_DELETE=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0（front/back 替换删除未重置或 reason 不符、second_doc pending 被误清、第二证件操作误清 face_verified、首次上传误触发）即 FAIL",
+      "negative_result": "负例断言覆盖：未重置/原因不符/误清 second_doc/误改 face_verified/首次上传误触发均使对应 U token=0；本次 6 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3517.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R2-admin-reset.txt"
+      ],
+      "assert": "`A1_ADMIN_UPLOAD_RESET=1` `A2_ADMIN_DELETE_NONE=1` `A3_ADMIN_OTHER_SAFE=1`",
+      "actual": "go test -run TestAdminIdPhotoReset3517：管理员上传替换 front、删除 back 重置认证态并写审计/通知、保留 second_doc pending；删除 other 不改 face_verified 且清第二证件态/拒绝 pending second_doc；A1_ADMIN_UPLOAD_RESET=1 A2_ADMIN_DELETE_NONE=1 A3_ADMIN_OTHER_SAFE=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0（管理员入口绕过重置、审计/通知缺失、删除 other 误清 face_verified）即 FAIL",
+      "negative_result": "负例断言覆盖：管理员入口绕过、审计/通知缺失、删除 other 误清 face_verified 均使 A token=0；本次 3 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3517.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R3-put-reset.txt"
+      ],
+      "assert": "`P1_PUT_REPLACE_RESET=1` `P2_PUT_SAME_KEEP=1` `P3_PUT_CLEAR_NONE=1` `P4_PUT_OTHER_SAFE=1` `P5_ADMIN_PUT_RESET=1` `P6_ADMIN_PUT_SAME_KEEP=1`",
+      "actual": "go test -run TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517：PUT /api/users/me 替换/清空重置并作废人脸批次、保留 second_doc pending、同值与仅 other 不重置；管理员 PUT 替换 front 重置、同值返回 20000 no-op；P1_PUT_REPLACE_RESET=1 P2_PUT_SAME_KEEP=1 P3_PUT_CLEAR_NONE=1 P4_PUT_OTHER_SAFE=1 P5_ADMIN_PUT_RESET=1 P6_ADMIN_PUT_SAME_KEEP=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0（PUT/管理员 PUT 替换或清空未重置、同值误重置、仅 other 误清 face_verified、second_doc pending 被误拒）即 FAIL",
+      "negative_result": "负例断言覆盖：PUT/管理员 PUT 未重置或 reason 错、同值误重置、仅 other 误清 face_verified、second_doc 被误拒均使 P token=0；本次 6 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3517.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R4-derive-status.txt"
+      ],
+      "assert": "`D1_INVALIDATED_IGNORED=1` `D2_MISSING_PAIR_NONE=1` `D3_BULK_SAME=1` `D4_USERS_ME_REPLACE_PENDING=1` `D5_USERS_ME_DELETE_NONE=1` `D6_USERS_ME_REPLACE_UPLOADED=1`",
+      "actual": "go test -run TestDeriveIdVerifyStatusIdPhotoReset3517：front-only/back-only/other-only/verified 缺 back → none；两种作废 reason rejected 忽略为 uploaded/空原因、真实 rejected 保留；批量与单条逐人一致；GET /api/users/me 替换后 pending_review/uploaded、删除后 none；D1_INVALIDATED_IGNORED=1 D2_MISSING_PAIR_NONE=1 D3_BULK_SAME=1 D4_USERS_ME_REPLACE_PENDING=1 D5_USERS_ME_DELETE_NONE=1 D6_USERS_ME_REPLACE_UPLOADED=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0（invalidated rejected 仍显示 rejected、证件不齐非 none、批量分叉、`/api/users/me` 未反映新状态）即 FAIL",
+      "negative_result": "负例断言覆盖：invalidated rejected 仍展示 rejected、证件不齐非 none、批量分叉、/users/me 未即时反映均使 D token=0；本次 6 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3517.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R5-frontend-reset.txt"
+      ],
+      "assert": "`FE1_VERIFIED_CARD=1` `FE2_DELETE_FRONT_RESET=1` `FE3_REPLACE_PENDING_RESET=1` `FE4_REPLACE_UPLOADED_CTA=1` `FE5_FACE_VERIFY_ENTRY=1` `FE6_OTHER_DELETE_REFRESH=1`",
+      "actual": "vitest jsdom 真 render/fireEvent（weapp+H5 EditProfile + weapp FaceVerify）：已认证显示绿卡；删除正面刷新转置灰待上传无已认证；替换正面刷新转待审核或 uploaded 面板且无已认证；FaceVerify uploaded 显示拍照无已认证；删除第二证件触发刷新并保留已认证绿卡；FE1_VERIFIED_CARD=1 FE2_DELETE_FRONT_RESET=1 FE3_REPLACE_PENDING_RESET=1 FE4_REPLACE_UPLOADED_CTA=1 FE5_FACE_VERIFY_ENTRY=1 FE6_OTHER_DELETE_REFRESH=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0（删除/替换后仍显示已认证或未转待上传/待审核/待认证、核身入口不可用、第二证件删除未刷新）即 FAIL",
+      "negative_result": "负例断言覆盖：删除/替换后仍显示已认证、未转对应面板、核身入口不可用、第二证件删除未刷新均使 FE token=0；本次 6 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3517.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R6-docs.txt"
+      ],
+      "assert": "`DOC_CASES_3517=1` `DOC_API_3517=1` `DOC_UI_3517=1` `DOC_FEATURES_3517=1` `DOC_DB_3517=1`",
+      "actual": "5 份文档静态断言：docs/cases/id-photos.md、docs/spec/api/api.md、docs/spec/ui/ui.md、docs/spec/features.md、docs/spec/database/database.md 均含 #3517 重置/派生/UI/入口一致口径；DOC_CASES_3517=1 DOC_API_3517=1 DOC_UI_3517=1 DOC_FEATURES_3517=1 DOC_DB_3517=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 `DOC_*` 为 0（Core Update / 用例文档未同步）即 FAIL",
+      "negative_result": "负例断言覆盖：任一文档缺少 #3517 口径 marker 即对应 DOC token=0；本次 5 个 token 全 1（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3517.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R7-regression.txt"
+      ],
+      "assert": "`REGRESSION_EXIT=0`",
+      "actual": "go test ./handlers -run <受影响既有用例族> -count=1：#1789/#1807/#3161/#3166/#3314/#3328/#3486/#3491 与 F4/F5 及 F6/F7 发货用例全部 PASS；REGRESSION_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`REGRESSION_EXIT` 非 0（既有 same-value/identity-change/second_doc/五态/驳回原因/#3161/#3166 回归）即 FAIL",
+      "negative_result": "负例断言覆盖：任一既有用例失败使 REGRESSION_EXIT 非 0；本次为 0（负例未触发）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3517.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3517/R8-build-lint.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `ESLINT_UNDEF=0` `ESLINT_EXIT=0`",
+      "actual": "cd backend && go build ./... exit=0；frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx ESLint no-undef=0、exit=0；GO_BUILD_EXIT=0 ESLINT_UNDEF=0 ESLINT_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`GO_BUILD_EXIT` 非 0（后端编译失败）或 `ESLINT_UNDEF` 非 0 或 `ESLINT_EXIT` 非 0 即 FAIL",
+      "negative_result": "负例断言覆盖：go build 失败或 ESLint no-undef 非 0 或 ESLint exit 非 0；本次 GO_BUILD_EXIT=0 ESLINT_UNDEF=0 ESLINT_EXIT=0（负例未触发）",
+      "pass": true
+    }
+  ]
+}

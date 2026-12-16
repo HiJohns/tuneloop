@@ -14,6 +14,11 @@
 #   - R5 只读已归档 fixture（scripts/fixtures/iam-relation-roles-2687.psv），
 #     不访问预生产（无写操作、无网络依赖）
 set -uo pipefail
+# #3436: fix commit is an immutable pin (#3434 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="7f447cbc831d0b467701650deb831793ad8881cb"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2; exit 2; }
+FIX_FIRST_PIN="7f447cbc831d0b467701650deb831793ad8881cb"
+git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 || { echo "ERROR: FIX_FIRST_PIN not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
 
 MODE="${1:-}"
 # #3265：产物目录可覆盖（默认仍是已关闭 Issue 的归档目录）。复跑不得覆盖归档快照：
@@ -70,7 +75,7 @@ heavy() {
 }
 
 # --- provenance -------------------------------------------------------------
-FIX_COMMIT="$(git log --format=%H --grep='fix(issue-2687)' --reverse | head -1)"
+FIX_COMMIT="${FIX_COMMIT:-$FIX_FIRST_PIN}"
 PROV_REF="${PROV_REF:-${FIX_COMMIT:-HEAD}}"
 PROV_COMMIT="$(git rev-parse "${PROV_REF}")" || { echo "FATAL: bad PROV_REF=$PROV_REF" >&2; exit 3; }
 git merge-base --is-ancestor "$PROV_COMMIT" HEAD || { echo "FATAL: provenance commit $PROV_COMMIT not ancestor of HEAD" >&2; exit 3; }
