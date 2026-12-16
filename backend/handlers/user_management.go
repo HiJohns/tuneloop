@@ -152,6 +152,16 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		return
 	}
 
+	// #3561: clearing an existing front/back photo is the same destructive
+	// operation as DELETE, so block it while the user has an unreturned rental.
+	// Replacing with a new photo is allowed.
+	if nextClearsExistingPhoto(user.IdPhotoFront, req.IdPhotoFront) ||
+		nextClearsExistingPhoto(user.IdPhotoBack, req.IdPhotoBack) {
+		if !guardUnreturnedRentalForDelete(c, db, user.ID, "UserManagement.Update") {
+			return
+		}
+	}
+
 	updates := map[string]interface{}{}
 	if req.MembershipLevelID != nil {
 		updates["membership_level_id"] = *req.MembershipLevelID

@@ -1914,15 +1914,16 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		// Fallback: try querying by local id (for users whose iam_sub doesn't match JWT sub)
 		if err2 := db.Where("id = ? AND deleted_at IS NULL", userID).First(&user).Error; err2 != nil {
 			result := gin.H{
-				"id":                userID,
-				"needs_credentials": false,
-				"role":              middleware.GetRole(ctx),
-				"business_role":     middleware.GetBusinessRole(ctx),
-				"gid":               middleware.GetGid(ctx),
-				"sys_perm":          middleware.GetSysPerm(ctx),
-				"cus_perm":          middleware.GetCusPerm(ctx),
-				"cus_perm_ext":      middleware.GetCusPermExt(ctx),
-				"site_id":           nil,
+				"id":                    userID,
+				"needs_credentials":     false,
+				"role":                  middleware.GetRole(ctx),
+				"business_role":         middleware.GetBusinessRole(ctx),
+				"gid":                   middleware.GetGid(ctx),
+				"sys_perm":              middleware.GetSysPerm(ctx),
+				"cus_perm":              middleware.GetCusPerm(ctx),
+				"cus_perm_ext":          middleware.GetCusPermExt(ctx),
+				"site_id":               nil,
+				"has_unreturned_rental": false,
 			}
 			var shadowSiteTenant, shadowSiteOrg string
 			if orgID := middleware.GetOrgID(ctx); orgID != "" {
@@ -1997,6 +1998,16 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"id_photo_other_status":        secondDocStatus,
 		"id_photo_other_reject_reason": secondDocRejectReason,
 	}
+	// #3561: expose whether the user has an unreturned rental order so the
+	// mobile EditProfile can warn/block deletion before sending DELETE. Read
+	// failures degrade to false here (does not block profile reads); DELETE/PUT
+	// handlers fail closed with the shared guard.
+	hasUnreturnedRental, rentalErr := userHasUnreturnedRental(db, user.ID)
+	if rentalErr != nil {
+		log.Printf("[GetCurrentUser] check unreturned rental failed for %s: %v", user.ID, rentalErr)
+		hasUnreturnedRental = false
+	}
+	result["has_unreturned_rental"] = hasUnreturnedRental
 	// #3161: expose the latest primary-identity invalidation fact. Only query
 	// for users who are not verified (verified users take zero extra queries).
 	var identityInvalidatedAt interface{}
@@ -2239,6 +2250,26 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			return
 		}
 	}
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
+
+	// 当前用户现值（#1807：identityChanged 需与现值比较——顾客保存资料时
+	// 会原样提交已上传的 id_photo_front/back，仅"值变化"才算身份信息变更，
+	// 否则误作废 pending 核身批次）。
+	// #3561: load before IAM UpdateUser so clearing an existing front/back can
+	// be rejected with zero side effects (no IAM call, no local write).
+	var currentUser models.User
+	if err := db.Select("id, tenant_id, face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other_verified, id_photo_other_type").
+		Where("iam_sub = ?", userID).First(&currentUser).Error; err != nil {
+		log.Printf("[UpdateCurrentUser] load current user failed for %s: %v", userID, err)
+	}
+	if currentUser.ID != "" &&
+		(nextClearsExistingPhoto(currentUser.IdPhotoFront, req.IdPhotoFront) ||
+			nextClearsExistingPhoto(currentUser.IdPhotoBack, req.IdPhotoBack)) {
+		if !guardUnreturnedRentalForDelete(c, db, currentUser.ID, "UpdateCurrentUser") {
+			return
+		}
+	}
+
 	iamClient := services.NewIAMClient()
 	iamReq := &services.UpdateUserRequest{
 		Name:        req.Name,
@@ -2274,17 +2305,6 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": msg})
 		return
 	}
-	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
-
-	// 当前用户现值（#1807：identityChanged 需与现值比较——顾客保存资料时
-	// 会原样提交已上传的 id_photo_front/back，仅"值变化"才算身份信息变更，
-	// 否则误作废 pending 核身批次）。
-	var currentUser models.User
-	if err := db.Select("id, tenant_id, face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other_verified, id_photo_other_type").
-		Where("iam_sub = ?", userID).First(&currentUser).Error; err != nil {
-		log.Printf("[UpdateCurrentUser] load current user failed for %s: %v", userID, err)
-	}
-
 	localUpdates := map[string]interface{}{}
 	if usernamePtr != nil {
 		localUpdates["username"] = *usernamePtr

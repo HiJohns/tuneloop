@@ -65,7 +65,7 @@ steps:
       - {method: GET, path: /user/id-photos}
       - {method: POST, path: /user/id-photo, params: [file, side]}
       - {method: DELETE, path: /user/id-photo, params: [side]}
-    rule: "#1807/#3162: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；类型选择与介绍信已退役，保存不提交 id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）；#3518: 第二证件驳回时显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」CTA（data-testid=second-doc-resubmit），点击上传 side=other 后转「第二证件照审核中」，不重做人脸、不影响 face_verified/五态、无类型选择"
+    rule: "#1807/#3162: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；类型选择与介绍信已退役，保存不提交 id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）；#3518: 第二证件驳回时显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」CTA（data-testid=second-doc-resubmit），点击上传 side=other 后转「第二证件照审核中」，不重做人脸、不影响 face_verified/五态、无类型选择；#3561: 删除分档（在租禁止删除提示「您有乐器未归还，不允许删除」；已认证→「删除后您将无法租赁乐器，确认吧？」；身份证未认证/待审→「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件 pending→「删除后您提交的第二证件认证申请将自动作废，是否确认？」），取消/失败零副作用，成功后刷新 /users/me 同步 face_verified/id_verify_status/id_photo_other_status/none/unverified"
 
   # ── 查看/替换入口（PC 管理员） ──
   - seq: 5
@@ -299,7 +299,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 员工（site_admin/site_member/repair_technician）可查看所辖用户身份证（tenant 隔离）
 - PC 管理员（namespace_admin）可查看和替换任意用户身份证
 - 无身份证时显示「未上传」占位，不显示空白或错误
-- **删除规则（#3160）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25「删除后需重新上传并重新审核，确定删除该证件照？」）；取消时零副作用（不发 `DELETE`）。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
+- **删除规则（#3160/#3561）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25，按认证/审核状态分档）；取消时零副作用（不发 `DELETE`）。**#3561 在租拦截**：`GET /api/users/me` 的 `has_unreturned_rental=true`（订单状态 `in_lease` / `returning` / `expired`）时点击删除只提示「您有乐器未归还，不允许删除」，不弹确认、不发 `DELETE`、保留预览；后端所有删除/清空入口同样返回 `409` + `40900` + 同一文案并零副作用。**#3561 分档确认**：身份证已认证 / 第二证件已认证 →「删除后您将无法租赁乐器，确认吧？」；身份证未认证/上传/待审/驳回 →「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件非 approved（pending）→「删除后您提交的第二证件认证申请将自动作废，是否确认？」。**删除即撤回/重置**：删除身份证任一面（即使只删正面或反面）撤回 pending `registration`/`identity` 申请并重置 `face_verified`/method/at；第二证件 pending 删除同事务作废 pending `second_doc` 并重置 `id_photo_other_verified=false`（不影响 `face_verified`）；删除成功后刷新 `/api/users/me`，UI 同步 `none`/未认证状态。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因（含服务端 409 文案）；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
 - **用户详情补录（#3519）**：已核身缺字段可补录 3 项（有效期/签发机关/住址，姓名/证号锁定），保存后补齐；补齐后历史快照展示回退补齐（快照缺字段回退 users 当前值，仅展示不回写）；已核身且 5 项完整只读。
 
 ### 人脸识别核身规则（#1787，#1807 修订）
@@ -475,7 +475,7 @@ none（未上传证件照）
 3. 注册核身批次 approve：只写 `face_verified`/`face_verify_method=manual` 与实名 5 项；不要求 `second_doc_type`，不写 `id_photo_other_verified`。
 4. 独立 second_doc 批次 approve（#3162）：**无类型要求** —— `second_doc_type` 不再必填（带了也接受并忽略），只写 `id_photo_other_verified=true`；历史 `id_photo_other_type` 只读可查。
 4a. 驳回后重提（#3518）：`second_doc` 驳回后用户在编辑资料看到「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」（`重新提交第二证件照` 入口触发既有 `POST /api/user/id-photo` `side=other`）→ 新建 pending `second_doc` 批次、旧 rejected 保留、历史类型保留、`face_verified` 与五态不变、无类型选择。
-5. 删除第二证件（`side=other`）：清空 `id_photo_other`、`id_photo_other_type`、`id_photo_other_verified`、`intro_letter_url`；pending second_doc 批次置 `rejected`。
+5. 删除第二证件（`side=other`，#3561）：同一事务内清空 `id_photo_other`、`id_photo_other_type`、`id_photo_other_verified`、`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`（reason=`second document deleted`），失败显式 5xx 回滚；不残留空待审行、`id_photo_other_status` 转 `none`；有未归还乐器（`in_lease`/`returning`/`expired`）时先返回 `409/40900`「您有乐器未归还，不允许删除」零副作用；不改 `face_verified`。
 6. 断言：实名通过后第二证件仍可为未认证；第二证件通过/驳回不影响 `face_verified`。
 7. **人脸重提只作废人脸批次（#3328）**：`POST /api/user/face-capture` 创建模式只把 `kind != 'second_doc'` 的 pending 置 `rejected`（reason「已重新提交」）；`second_doc` pending **保留**并由 face-review 队列独立审结。唯一不变式是**每 (user_id, kind) 至多一个 pending**（索引 `uq_face_capture_batches_user_kind_pending`），因此「人脸待审 + 第二证件待审」可共存；人脸审结后 `ensureSecondDocBatch` 幂等，不重复造批。批量 requeue 也按 kind 判定：人脸 pending 不再阻塞第二证件批次入队。
 
