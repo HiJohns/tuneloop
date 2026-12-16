@@ -116,6 +116,11 @@ function SingleCheckout({ id, navigate, resumePending }) {
   const [gPhotoBack, setGPhotoBack] = useState('')
   const [gPhotoOther, setGPhotoOther] = useState('')
   const [savingGuarantor, setSavingGuarantor] = useState(false)
+  const selectedCheckoutProvince = regions.find(r => r.name === newAddress.province)
+  const selectedCheckoutCity = selectedCheckoutProvince ? selectedCheckoutProvince.children.find(c => c.name === newAddress.city) : null
+  const checkoutDistrictNames = selectedCheckoutCity ? selectedCheckoutCity.children.map(d => d.name) : []
+  const hasCheckoutDistrict = checkoutDistrictNames.length > 0
+  const effectiveNewAddress = hasCheckoutDistrict ? newAddress : { ...newAddress, district: '' }
 
   useEffect(() => {
     const token = getToken()
@@ -408,7 +413,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
     }
     // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
     if (useNewAddress) {
-      const invalidAddress = addressValidationMessage(newAddress)
+      const invalidAddress = addressValidationMessage(effectiveNewAddress)
       if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
 
@@ -421,7 +426,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
         if (saveAddress) {
           // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
           // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
-          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          const savedAddress = await saveCheckoutAddress({ address: effectiveNewAddress, createAddress: addressesApi.create })
           if (savedAddress.message) await dialog.alert(savedAddress.message)
           if (savedAddress.blocked) {
             // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
@@ -430,7 +435,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
             return
           }
         }
-        deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
+        deliveryAddress = `${effectiveNewAddress.recipient_name} ${effectiveNewAddress.phone} ${effectiveNewAddress.province}${effectiveNewAddress.city}${effectiveNewAddress.district} ${effectiveNewAddress.detail}${effectiveNewAddress.postal_code ? ' ' + effectiveNewAddress.postal_code : ''}`
       } else {
         const addr = addresses.find(a => a.id === selectedAddressId)
         if (addr) {
@@ -796,27 +801,21 @@ function SingleCheckout({ id, navigate, resumePending }) {
                   <input className={inputClass} value={newAddress.phone} onChange={e => setNewAddress(prev => ({ ...prev, phone: e.target.value }))} placeholder={t("手机号")} />
                 </View>
               </View>
-              <View className="grid grid-cols-3 gap-2 mt-3">
+              <View className={`grid ${hasCheckoutDistrict ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-3`}>
                 <select className={inputClass} value={newAddress.province} onChange={e => setNewAddress(prev => ({ ...prev, province: e.target.value, city: '', district: '' }))}>
                   <option value="">{t("省")}</option>
                   {regions.map((r, i) => <option key={i} value={r.name}>{r.name}</option>)}
                 </select>
                 <select className={inputClass} value={newAddress.city} onChange={e => setNewAddress(prev => ({ ...prev, city: e.target.value, district: '' }))}>
                   <option value="">{t("市")}</option>
-                  {(() => {
-                    const prov = regions.find(r => r.name === newAddress.province)
-                    return prov ? prov.children.map((c, i) => <option key={i} value={c.name}>{c.name}</option>) : null
-                  })()}
+                  {selectedCheckoutProvince ? selectedCheckoutProvince.children.map((c, i) => <option key={i} value={c.name}>{c.name}</option>) : null}
                 </select>
-                <select className={inputClass} value={newAddress.district} onChange={e => setNewAddress(prev => ({ ...prev, district: e.target.value }))}>
-                  <option value="">{t("区")}</option>
-                  {(() => {
-                    const prov = regions.find(r => r.name === newAddress.province)
-                    if (!prov) return null
-                    const city = prov.children.find(c => c.name === newAddress.city)
-                    return city ? city.children.map((d, i) => <option key={i} value={d.name}>{d.name}</option>) : null
-                  })()}
-                </select>
+                {hasCheckoutDistrict && (
+                  <select className={inputClass} value={newAddress.district} onChange={e => setNewAddress(prev => ({ ...prev, district: e.target.value }))}>
+                    <option value="">{t("区")}</option>
+                    {checkoutDistrictNames.map((d, i) => <option key={i} value={d}>{d}</option>)}
+                  </select>
+                )}
               </View>
               <View className="mt-3">
                 <input className={inputClass} value={newAddress.detail} onChange={e => setNewAddress(prev => ({ ...prev, detail: e.target.value }))} placeholder={t("详细地址")} />
@@ -925,6 +924,11 @@ function BatchCheckout({ navigate }) {
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
   const [newGuarantor, setNewGuarantor] = useState({ name: '', phone: '', company: '', title: '', address: '' })
   const [savingGuarantor, setSavingGuarantor] = useState(false)
+  const selectedCheckoutProvince = regions.find(r => r.name === newAddress.province)
+  const selectedCheckoutCity = selectedCheckoutProvince ? selectedCheckoutProvince.children.find(c => c.name === newAddress.city) : null
+  const checkoutDistrictNames = selectedCheckoutCity ? selectedCheckoutCity.children.map(d => d.name) : []
+  const hasCheckoutDistrict = checkoutDistrictNames.length > 0
+  const effectiveNewAddress = hasCheckoutDistrict ? newAddress : { ...newAddress, district: '' }
   // #3369：H5 批量结算底栏留白（实测 + 下限，算术见 utils/scrollLayout.js）。
   const { barRef, clearance: scrollPad } = useBatchBarClearance(CHECKOUT_BAR_MIN_CLEARANCE.batch, cartItems.length > 0)
 
@@ -1135,7 +1139,7 @@ function BatchCheckout({ navigate }) {
     }
     // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
     if (useNewAddress) {
-      const invalidAddress = addressValidationMessage(newAddress)
+      const invalidAddress = addressValidationMessage(effectiveNewAddress)
       if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     setSubmitting(true)
@@ -1147,7 +1151,7 @@ function BatchCheckout({ navigate }) {
         if (saveAddress) {
           // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
           // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
-          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          const savedAddress = await saveCheckoutAddress({ address: effectiveNewAddress, createAddress: addressesApi.create })
           if (savedAddress.message) await dialog.alert(savedAddress.message)
           if (savedAddress.blocked) {
             // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
@@ -1156,7 +1160,7 @@ function BatchCheckout({ navigate }) {
             return
           }
         }
-        deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
+        deliveryAddress = `${effectiveNewAddress.recipient_name} ${effectiveNewAddress.phone} ${effectiveNewAddress.province}${effectiveNewAddress.city}${effectiveNewAddress.district} ${effectiveNewAddress.detail}${effectiveNewAddress.postal_code ? ' ' + effectiveNewAddress.postal_code : ''}`
       } else {
         const addr = addresses.find(a => a.id === selectedAddressId)
         if (addr) {
@@ -1356,27 +1360,21 @@ function BatchCheckout({ navigate }) {
                      <input className={inputClass} value={newAddress.phone} onChange={e => setNewAddress(prev => ({ ...prev, phone: e.target.value }))} placeholder={t("手机号")} />
                    </View>
                  </View>
-                 <View className="grid grid-cols-3 gap-2 mt-3">
+                 <View className={`grid ${hasCheckoutDistrict ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-3`}>
                    <select className={inputClass} value={newAddress.province} onChange={e => setNewAddress(prev => ({ ...prev, province: e.target.value, city: '', district: '' }))}>
                      <option value="">{t("省")}</option>
                      {regions.map((r, i) => <option key={i} value={r.name}>{r.name}</option>)}
                    </select>
                    <select className={inputClass} value={newAddress.city} onChange={e => setNewAddress(prev => ({ ...prev, city: e.target.value, district: '' }))}>
                      <option value="">{t("市")}</option>
-                     {(() => {
-                       const prov = regions.find(r => r.name === newAddress.province)
-                       return prov ? prov.children.map((c, i) => <option key={i} value={c.name}>{c.name}</option>) : null
-                     })()}
+                     {selectedCheckoutProvince ? selectedCheckoutProvince.children.map((c, i) => <option key={i} value={c.name}>{c.name}</option>) : null}
                    </select>
-                   <select className={inputClass} value={newAddress.district} onChange={e => setNewAddress(prev => ({ ...prev, district: e.target.value }))}>
-                     <option value="">{t("区")}</option>
-                     {(() => {
-                       const prov = regions.find(r => r.name === newAddress.province)
-                       if (!prov) return null
-                       const city = prov.children.find(c => c.name === newAddress.city)
-                       return city ? city.children.map((d, i) => <option key={i} value={d.name}>{d.name}</option>) : null
-                     })()}
-                   </select>
+                   {hasCheckoutDistrict && (
+                     <select className={inputClass} value={newAddress.district} onChange={e => setNewAddress(prev => ({ ...prev, district: e.target.value }))}>
+                       <option value="">{t("区")}</option>
+                       {checkoutDistrictNames.map((d, i) => <option key={i} value={d}>{d}</option>)}
+                     </select>
+                   )}
                  </View>
                  <View className="mt-3">
                    <input className={inputClass} value={newAddress.detail} onChange={e => setNewAddress(prev => ({ ...prev, detail: e.target.value }))} placeholder={t("详细地址")} />

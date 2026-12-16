@@ -1,0 +1,6 @@
+# build=1.0.e3baa6dbb5e9 # commit=e3baa6dbb5e9b87738af699e010931a1aebcc1b2 # dirty=false
+# r6 vitest_exit=0
+R6_BATCH_MUNICIPAL_TWO_SELECTS=1
+R6_BATCH_MUNICIPAL_GRID_TWO=1
+R6_RENDER_FATAL=0
+RESULT: PASS

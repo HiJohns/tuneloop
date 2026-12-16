@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "issue": 3558,
+  "build": "1.0.e3baa6dbb5e9",
+  "commit": "e3baa6dbb5e9b87738af699e010931a1aebcc1b2",
+  "dirty": false,
+  "plan_sha256": "4c58dd9d31d37e4bc003a2133452e2afcad2043f458ef48a738dc9dd5f117e81",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3558.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R1-register-municipal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_MUNICIPAL_TWO_SELECTS=1`、`R1_MUNICIPAL_NO_DISTRICT_OPTION=1`、`R1_MUNICIPAL_TWO_COLUMN=1`、`R1_LEGACY_EMPTY_THIRD_DETECTED=1`、`R1_RENDER_FATAL=0`（`render(` 断言）",
+      "actual": "vitest register-region-3558.test.jsx -t ^R1：真实 render(/register) 选上海市→徐汇区后仅 2 个 select、无首项「区」、省市各 50%，synthetic 旧 3-select 空区夹具被检出；R1_MUNICIPAL_TWO_SELECTS=1 R1_MUNICIPAL_NO_DISTRICT_OPTION=1 R1_MUNICIPAL_TWO_COLUMN=1 R1_LEGACY_EMPTY_THIRD_DETECTED=1 R1_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 5 个 token",
+      "negative": "修前恒渲染第三框 → `R1_MUNICIPAL_TWO_SELECTS`/`R1_MUNICIPAL_NO_DISTRICT_OPTION` 跌落；宽度仍 25% → `R1_MUNICIPAL_TWO_COLUMN` 跌落；负例夹具未被检出 → `R1_LEGACY_EMPTY_THIRD_DETECTED` 跌落；渲染异常 → `R1_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：回退恒渲染三框 → R1_MUNICIPAL_TWO_SELECTS=0；第三框仍有空「区」→ R1_MUNICIPAL_NO_DISTRICT_OPTION=0；城市宽度仍 25% → R1_MUNICIPAL_TWO_COLUMN=0；检测器对 synthetic 旧夹具返回 false → R1_LEGACY_EMPTY_THIRD_DETECTED=0；渲染异常 → R1_RENDER_FATAL 非 0；本次负例均未触发（行为 token 全 1，RENDER_FATAL=0）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3558.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R2-register-province.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_PROVINCE_THREE_SELECTS=1`、`R2_PROVINCE_THREE_COLUMN=1`、`R2_DISTRICT_SELECTABLE=1`、`R2_MUNICIPAL_SWITCH_RESET=1`、`R2_RENDER_FATAL=0`",
+      "actual": "vitest register-region-3558.test.jsx -t ^R2：选河北省→石家庄市后 3 个 select（50%/25%/25%）且第三框可选中长安区；切北京市→东城区后回到 2 个 select 无残留区；R2_PROVINCE_THREE_SELECTS=1 R2_PROVINCE_THREE_COLUMN=1 R2_DISTRICT_SELECTABLE=1 R2_MUNICIPAL_SWITCH_RESET=1 R2_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 5 个 token",
+      "negative": "普通省份第三框被误隐藏或切直辖市未重置 → 对应行为 token 跌落；渲染异常 → `R2_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：普通省份第三框误隐藏 → R2_PROVINCE_THREE_SELECTS=0；宽度非 50/25/25 → R2_PROVINCE_THREE_COLUMN=0；第三框无长安区/不可选 → R2_DISTRICT_SELECTABLE=0；切直辖市仍残留 3 框或区 → R2_MUNICIPAL_SWITCH_RESET=0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3558.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R3-register-submit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_SUBMIT_PROVINCE_MUNICIPAL=1`、`R3_SUBMIT_CITY_DISTRICT_LEVEL=1`、`R3_SUBMIT_DISTRICT_EMPTY=1`、`R3_SUBMIT_SAVE_OK=1`、`R3_RENDER_FATAL=0`",
+      "actual": "vitest register-region-3558.test.jsx -t ^R3：先选河北省/石家庄市/长安区再切上海市/徐汇区并注册，POST /user/addresses body province=上海市 city=徐汇区 district=\"\"；R3_SUBMIT_PROVINCE_MUNICIPAL=1 R3_SUBMIT_CITY_DISTRICT_LEVEL=1 R3_SUBMIT_DISTRICT_EMPTY=1 R3_SUBMIT_SAVE_OK=1 R3_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 5 个 token",
+      "negative": "POST body 带残留区或 city 误写为直辖市名或未保存成功 → 对应 token 跌落；渲染异常 → `R3_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：POST body 带残留长安区 → R3_SUBMIT_DISTRICT_EMPTY=0；city 误写为上海市 → R3_SUBMIT_CITY_DISTRICT_LEVEL=0；未发地址保存请求 → R3_SUBMIT_SAVE_OK=0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3558.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R4-checkout-single-municipal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_SINGLE_MUNICIPAL_TWO_SELECTS=1`、`R4_SINGLE_MUNICIPAL_GRID_TWO=1`、`R4_SINGLE_SAVE_DISTRICT_EMPTY=1`、`R4_RENDER_FATAL=0`",
+      "actual": "vitest checkout-region-3558.test.jsx -t ^R4：/checkout?id=inst-1 新地址选上海市→徐汇区后 2 个 select、地址网格 grid-cols-2、保存 POST body district=\"\" city=徐汇区；R4_SINGLE_MUNICIPAL_TWO_SELECTS=1 R4_SINGLE_MUNICIPAL_GRID_TWO=1 R4_SINGLE_SAVE_DISTRICT_EMPTY=1 R4_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 4 个 token",
+      "negative": "Single 仍三框/固定 grid-cols-3 或保存 body district 非空 → 对应 token 跌落；渲染异常 → `R4_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：Single 仍固定 grid-cols-3/三 select → R4_SINGLE_MUNICIPAL_TWO_SELECTS/GRID_TWO=0；保存 body district 非空 → R4_SINGLE_SAVE_DISTRICT_EMPTY=0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3558.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R5-checkout-single-province.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_SINGLE_PROVINCE_THREE_SELECTS=1`、`R5_SINGLE_PROVINCE_GRID_THREE=1`、`R5_SINGLE_DISTRICT_SELECTABLE=1`、`R5_RENDER_FATAL=0`",
+      "actual": "vitest checkout-region-3558.test.jsx -t ^R5：/checkout?id=inst-1 新地址选河北省→石家庄市后 3 个 select、grid-cols-3、第三框可选中长安区；R5_SINGLE_PROVINCE_THREE_SELECTS=1 R5_SINGLE_PROVINCE_GRID_THREE=1 R5_SINGLE_DISTRICT_SELECTABLE=1 R5_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 4 个 token",
+      "negative": "普通省份三框/三列/区可选任一丢失 → 对应 token 跌落；渲染异常 → `R5_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：普通省份第三框误隐藏/网格变 2 列/无长安区 → 对应 token 跌落；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3558.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R6-checkout-batch-municipal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_BATCH_MUNICIPAL_TWO_SELECTS=1`、`R6_BATCH_MUNICIPAL_GRID_TWO=1`、`R6_RENDER_FATAL=0`",
+      "actual": "vitest checkout-region-3558.test.jsx -t ^R6：/checkout 批量新地址选上海市→徐汇区后 2 个 select、网格 grid-cols-2 且无空区框；R6_BATCH_MUNICIPAL_TWO_SELECTS=1 R6_BATCH_MUNICIPAL_GRID_TWO=1 R6_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 3 个 token",
+      "negative": "Batch 仍三框/固定 grid-cols-3 → 对应 token 跌落；渲染异常 → `R6_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：Batch 仍三框/固定 grid-cols-3 → R6_BATCH_MUNICIPAL_TWO_SELECTS/GRID_TWO=0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3558.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R7-checkout-batch-province.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R7_BATCH_PROVINCE_THREE_SELECTS=1`、`R7_BATCH_PROVINCE_GRID_THREE=1`、`R7_BATCH_DISTRICT_SELECTABLE=1`、`R7_RENDER_FATAL=0`",
+      "actual": "vitest checkout-region-3558.test.jsx -t ^R7：/checkout 批量新地址选河北省→石家庄市后 3 个 select、grid-cols-3、第三框可选中长安区；R7_BATCH_PROVINCE_THREE_SELECTS=1 R7_BATCH_PROVINCE_GRID_THREE=1 R7_BATCH_DISTRICT_SELECTABLE=1 R7_RENDER_FATAL=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 4 个 token",
+      "negative": "Batch 普通省份三框/三列/区可选任一丢失 → 对应 token 跌落；渲染异常 → `R7_RENDER_FATAL` 非 0",
+      "negative_result": "负例断言覆盖：Batch 普通省份第三框误隐藏/网格错列/无长安区 → 对应 token 跌落；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3558.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R8-smoke-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R8_SMOKE_EXIT=0`、`R8_ESLINT_EXIT=0`、`R8_ESLINT_NO_UNDEF=0`（含翻转后的既有 jsdom render 用例）",
+      "actual": "frontend-mobile npm run smoke 全量 page-smoke 套件 exit=0；eslint src/pages/Register.jsx src/pages/Checkout.jsx exit=0 且 no-undef=0；R8_SMOKE_EXIT=0 R8_ESLINT_EXIT=0 R8_ESLINT_NO_UNDEF=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 3 个 token",
+      "negative": "`npm run smoke` 任一用例失败 → `R8_SMOKE_EXIT` 非 0；ESLint 报错/`no-undef` → `R8_ESLINT_*` 非期望",
+      "negative_result": "负例断言覆盖：npm run smoke 任一用例失败 → R8_SMOKE_EXIT 非 0；ESLint 报错或 no-undef → R8_ESLINT_EXIT 非 0 / R8_ESLINT_NO_UNDEF 非 0；本次负例均未触发",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3558.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3558/R9-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R9_H5_BUILD_EXIT=0`、`R9_H5_BUILD_BUNDLE=1`",
+      "actual": "frontend-mobile npm run build (Vite H5) exit=0，dist/index.html 与 dist/assets/*.js 存在；R9_H5_BUILD_EXIT=0 R9_H5_BUILD_BUNDLE=1；首行 provenance；末行 RESULT: PASS",
+      "expected": "同左 2 个 token",
+      "negative": "构建失败或缺少 `dist/index.html` / `dist/assets/*.js` → 对应 token 跌落",
+      "negative_result": "负例断言覆盖：构建失败或缺少 dist/index.html 或 dist/assets/*.js → R9_H5_BUILD_EXIT 非 0 / R9_H5_BUILD_BUNDLE=0；本次负例均未触发",
+      "pass": true
+    }
+  ]
+}
