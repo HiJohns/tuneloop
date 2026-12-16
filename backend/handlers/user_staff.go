@@ -2103,7 +2103,9 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 	}
 
 	// #2446: P2 credential prompt (username auto = phone or missing).
-	result["needs_credentials"] = needsCredentialsSetup(&user)
+	// #3546: expose the prompt only in staff contexts; pure customers always get false.
+	result["needs_credentials"] = middleware.GetBusinessRole(ctx) != middleware.BusinessRoleCustomer &&
+		needsCredentialsSetup(&user)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
