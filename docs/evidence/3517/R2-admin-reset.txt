@@ -1,4 +1,4 @@
-# build=1.0.640f1c44f8ae # commit=640f1c44f8ae79fac0d744558b096e2f4c6f5d22 # dirty=false
+# build=1.0.1d247de38892 # commit=1d247de38892262170e8b87d4887960dde208603 # dirty=false
 A1_ADMIN_UPLOAD_RESET=1
 A2_ADMIN_DELETE_NONE=1
 A3_ADMIN_OTHER_SAFE=1

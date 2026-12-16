@@ -1,4 +1,4 @@
-# build=1.0.640f1c44f8ae # commit=640f1c44f8ae79fac0d744558b096e2f4c6f5d22 # dirty=false
+# build=1.0.1d247de38892 # commit=1d247de38892262170e8b87d4887960dde208603 # dirty=false
 P1_PUT_REPLACE_RESET=1
 P2_PUT_SAME_KEEP=1
 P3_PUT_CLEAR_NONE=1

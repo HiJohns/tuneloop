@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3517,
-  "build": "1.0.640f1c44f8ae",
-  "commit": "640f1c44f8ae79fac0d744558b096e2f4c6f5d22",
+  "build": "1.0.1d247de38892",
+  "commit": "1d247de38892262170e8b87d4887960dde208603",
   "dirty": false,
-  "plan_sha256": "03635dda1e8288f26c8046a09180828325a75587ce754f38a90e4470a588337c",
+  "plan_sha256": "693b2819dcf61255e224910a90f64723334ead43c59ac7e221ea132d3b4ad702",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -105,7 +105,7 @@
         "docs/evidence/3517/R7-regression.txt"
       ],
       "assert": "`REGRESSION_EXIT=0`",
-      "actual": "go test ./handlers -run <受影响既有用例族> -count=1：#1789/#1807/#3161/#3166/#3314/#3328/#3486/#3491 与 F4/F5 发货用例全部 PASS；REGRESSION_EXIT=0；末行 RESULT: PASS",
+      "actual": "go test ./handlers -run <受影响既有用例族> -count=1：#1789/#1807/#3161/#3166/#3314/#3328/#3486/#3491 与 F4/F5 及 F6/F7 发货用例全部 PASS；REGRESSION_EXIT=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "`REGRESSION_EXIT` 非 0（既有 same-value/identity-change/second_doc/五态/驳回原因/#3161/#3166 回归）即 FAIL",
       "negative_result": "负例断言覆盖：任一既有用例失败使 REGRESSION_EXIT 非 0；本次为 0（负例未触发）",
