@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -2084,6 +2085,128 @@ func initiateCashRefund(ctx context.Context, tx *gorm.DB, order models.Order, am
 	return &rec, settleStatus, nil
 }
 
+// shortfallSettlementDueCents resolves the cash amount the order should retain
+// when a payment_shortfall arrives. The authoritative source is the persisted
+// settlement.Breakdown snapshot: cash_paid - net_cash (both cents). Legacy
+// settlements without that snapshot fall back to Breakdown line items, and
+// settlements without any Breakdown keep the historical column formula so
+// #2268/#2278 excess-refund behavior stays intact.
+func shortfallSettlementDueCents(st models.Settlement, order models.Order) models.Cents {
+	raw := strings.TrimSpace(st.Breakdown)
+	if raw == "" || raw == "null" {
+		return legacyShortfallDueCents(st, order)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid settlement breakdown JSON: %v; falling back to legacy columns", st.OrderID, err)
+		return legacyShortfallDueCents(st, order)
+	}
+	if len(fields) == 0 {
+		return legacyShortfallDueCents(st, order)
+	}
+
+	cashPaid, cashOK, cashErr := breakdownCentsField(fields, "cash_paid")
+	netCash, netOK, netErr := breakdownCentsField(fields, "net_cash")
+	if cashErr != nil || netErr != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid breakdown snapshot cash_paid=%v net_cash=%v; falling back to legacy breakdown", st.OrderID, cashErr, netErr)
+	} else if cashOK && netOK {
+		due := cashPaid - netCash
+		if due < 0 {
+			due = 0
+		}
+		return due
+	} else if cashOK != netOK {
+		log.Printf("[applyShortfallSettlement] order %s: incomplete breakdown snapshot cash_paid=%t net_cash=%t; falling back to legacy breakdown", st.OrderID, cashOK, netOK)
+	}
+
+	due, ok := legacyBreakdownDueCents(st, order, fields)
+	if !ok {
+		return legacyShortfallDueCents(st, order)
+	}
+	if due < 0 {
+		due = 0
+	}
+	return due
+}
+
+func legacyBreakdownDueCents(st models.Settlement, order models.Order, fields map[string]json.RawMessage) (models.Cents, bool) {
+	segmentModel, err := breakdownBoolField(fields, "segment_model")
+	if err != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid breakdown %v; falling back to legacy columns", st.OrderID, err)
+		return 0, false
+	}
+	rent := st.ActualRentAmount
+	if segmentModel {
+		if v, ok, err := breakdownCentsField(fields, "discounted_rent"); err != nil {
+			log.Printf("[applyShortfallSettlement] order %s: invalid breakdown discounted_rent: %v; falling back to legacy columns", st.OrderID, err)
+			return 0, false
+		} else if ok {
+			rent = v
+		}
+	}
+	overdue := st.OverdueChargesTotal
+	if v, ok, err := breakdownCentsField(fields, "overdue_fee"); err != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid breakdown overdue_fee: %v; falling back to legacy columns", st.OrderID, err)
+		return 0, false
+	} else if ok {
+		overdue = v
+	}
+	damage := models.Cents(0)
+	if v, ok, err := breakdownCentsField(fields, "damage_deducted"); err != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid breakdown damage_deducted: %v; falling back to legacy columns", st.OrderID, err)
+		return 0, false
+	} else if ok {
+		damage = v
+	}
+	shipping := order.ShippingFee
+	if v, ok, err := breakdownCentsField(fields, "deposit_deducted_shipping"); err != nil {
+		log.Printf("[applyShortfallSettlement] order %s: invalid breakdown deposit_deducted_shipping: %v; falling back to legacy columns", st.OrderID, err)
+		return 0, false
+	} else if ok {
+		shipping = v
+	}
+	return rent + overdue + damage + shipping, true
+}
+
+func legacyShortfallDueCents(st models.Settlement, order models.Order) models.Cents {
+	due := st.ActualRentAmount + st.OverdueChargesTotal + order.ShippingFee
+	if due < 0 {
+		due = 0
+	}
+	return due
+}
+
+func breakdownCentsField(fields map[string]json.RawMessage, key string) (models.Cents, bool, error) {
+	raw, ok := fields[key]
+	if !ok || len(raw) == 0 || string(raw) == "null" {
+		return 0, false, nil
+	}
+	var num json.Number
+	if err := json.Unmarshal(raw, &num); err != nil {
+		return 0, true, fmt.Errorf("%s is not a number", key)
+	}
+	if i, err := strconv.ParseInt(num.String(), 10, 64); err == nil {
+		return models.Cents(i), true, nil
+	}
+	f, err := strconv.ParseFloat(num.String(), 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) {
+		return 0, true, fmt.Errorf("%s is not integer cents: %s", key, num.String())
+	}
+	return models.Cents(int64(f)), true, nil
+}
+
+func breakdownBoolField(fields map[string]json.RawMessage, key string) (bool, error) {
+	raw, ok := fields[key]
+	if !ok || len(raw) == 0 || string(raw) == "null" {
+		return false, nil
+	}
+	var b bool
+	if err := json.Unmarshal(raw, &b); err != nil {
+		return false, fmt.Errorf("%s is not a boolean", key)
+	}
+	return b, nil
+}
+
 func applyShortfallSettlement(tx *gorm.DB, orderID string) error {
 	var order models.Order
 	if err := tx.Where("id = ?", orderID).First(&order).Error; err != nil {
@@ -2093,7 +2216,7 @@ func applyShortfallSettlement(tx *gorm.DB, orderID string) error {
 	if err := tx.Where("order_id = ?", orderID).First(&st).Error; err != nil {
 		return nil
 	}
-	due := st.ActualRentAmount + st.OverdueChargesTotal + order.ShippingFee
+	due := shortfallSettlementDueCents(st, order)
 	excess := order.CashPaid - due
 	if excess < 0 {
 		excess = 0
