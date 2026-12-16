@@ -1,0 +1,48 @@
+PROVENANCE: fix=9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09 request=3548-20261216T083000Z ts=2026-12-16T10:04:36Z
+COMMAND: git worktree add --detach tmp/red-3548 9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09 && git -C tmp/red-3548 show 9d0501297b1024cfbf57ebbbe29ea7f28b4c4a09^:backend/handlers/face_review.go > tmp/red-3548/backend/handlers/face_review.go && (cd tmp/red-3548/backend && go test ./handlers -run '^TestFaceReviewQueueKindPhotos3548$' -count=1 -v)
+EXPECTED: FAIL (defect version: id_photos mixes front/back/other)
+--- output ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-336ab254 at_ms=1797415477102 wait_ms=243
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-336ab254 wait_ms=243
+[WARNING] No .env file found in common paths
+TEST_DB_NAME=tuneloop_test_3548
+TEST_DB_WORKER=0
+2026/12/16 10:05:58 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3548 sslmode=disable
+2026/12/16 10:05:58 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3548
+2026/12/16 10:05:58 [DB] Connected to database 'tuneloop_test_3548'
+=== RUN   TestFaceReviewQueueKindPhotos3548
+2026/12/16 10:05:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3548 sslmode=disable
+2026/12/16 10:05:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3548
+2026/12/16 10:05:59 [DB] Connected to database 'tuneloop_test_3548'
+
+2026/12/16 10:05:59 [32m/home/coder/opencode-worktrees/tuneloop/wt-3548/tmp/red-3548/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[668.223ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    face_review_kind_3548_test.go:120: R1_REG_PHOTOS=3
+    face_review_kind_3548_test.go:121: R1_SECOND_PHOTOS=3
+    face_review_kind_3548_test.go:122: R1_REG_NO_OTHER=0
+    face_review_kind_3548_test.go:123: R1_SECOND_ONLY_OTHER=0
+    face_review_kind_3548_test.go:124: R1_SAME_USER_TWO_ROWS=1
+    face_review_kind_3548_test.go:127: 
+        	Error Trace:	/home/coder/opencode-worktrees/tuneloop/wt-3548/tmp/red-3548/backend/handlers/face_review_kind_3548_test.go:127
+        	Error:      	Not equal: 
+        	            	expected: []string{"/uploads/media/id_photos/3548_front.jpg", "/uploads/media/id_photos/3548_back.jpg"}
+        	            	actual  : []string{"/uploads/media/id_photos/3548_front.jpg", "/uploads/media/id_photos/3548_back.jpg", "/uploads/media/id_photos/3548_other.jpg"}
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -1,4 +1,5 @@
+        	            	-([]string) (len=2) {
+        	            	+([]string) (len=3) {
+        	            	  (string) (len=39) "/uploads/media/id_photos/3548_front.jpg",
+        	            	- (string) (len=38) "/uploads/media/id_photos/3548_back.jpg"
+        	            	+ (string) (len=38) "/uploads/media/id_photos/3548_back.jpg",
+        	            	+ (string) (len=39) "/uploads/media/id_photos/3548_other.jpg"
+        	            	 }
+        	Test:       	TestFaceReviewQueueKindPhotos3548
+        	Messages:   	registration photos = front + back only
+--- FAIL: TestFaceReviewQueueKindPhotos3548 (0.81s)
+FAIL
+FAIL	tuneloop-backend/handlers	1.824s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1797415560126 hold_ms=83024
