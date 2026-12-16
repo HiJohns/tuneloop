@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3546,
+  "build": "1.0.290218f39de3",
+  "commit": "290218f39de3993df91ce775ccbf1637a5432bb2",
+  "dirty": false,
+  "plan_sha256": "3f27c24298a6804c4faea999ba03ce9b2e2e0d85f803a4ae320842f395cc4d07",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3546.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R1-needs-credentials.txt"
+      ],
+      "assert": "`STAFF_PHONE_NEEDS_CREDENTIALS=1` `STAFF_CUSTOM_NEEDS_CREDENTIALS=0` `CUSTOMER_PHONE_NEEDS_CREDENTIALS=0` `CUSTOMER_EMPTY_ROLE_NEEDS_CREDENTIALS=0` `CUSTOMER_CUSTOM_NEEDS_CREDENTIALS=0`",
+      "actual": "STAFF_PHONE_NEEDS_CREDENTIALS=1; STAFF_CUSTOM_NEEDS_CREDENTIALS=0; CUSTOMER_PHONE_NEEDS_CREDENTIALS=0; CUSTOMER_EMPTY_ROLE_NEEDS_CREDENTIALS=0; CUSTOMER_CUSTOM_NEEDS_CREDENTIALS=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "纯顾客任一 token 为 1，或员工 `STAFF_PHONE_NEEDS_CREDENTIALS` 为 0 即 FAIL",
+      "negative_result": "Go 用例对五组 claims×users 夹具逐一断言：纯顾客 phone/空 role/custom 三个 token 必须为 0，员工 phone 必须为 1、员工 custom 必须为 0；修复前纯顾客 phone 为 1，修复后为 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3546.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R2-profile-menu.txt"
+      ],
+      "assert": "`PROFILE_STANDALONE_CREDENTIALS_ROW=0` `PROFILE_MENU_PRESENT=1`",
+      "actual": "PROFILE_STANDALONE_CREDENTIALS_ROW=0; PROFILE_MENU_PRESENT=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "`PROFILE_STANDALONE_CREDENTIALS_ROW` 为 1（独立菜单行仍出现）或 `PROFILE_MENU_PRESENT` 为 0（页面未渲染）即 FAIL",
+      "negative_result": "jsdom 真实 render Profile：员工与纯顾客 token 下 /users/me 均返回 needs_credentials=true，页面均不出现「设置登录账号」且「个人资料」菜单仍渲染；修复前旧菜单行存在时 token 为 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3546.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R3-edit-profile-entry.txt"
+      ],
+      "assert": "`EDIT_CREDENTIAL_ENTRY_STAFF=1` `EDIT_CREDENTIAL_ENTRY_CLICK_NAV=1` `EDIT_CREDENTIAL_ENTRY_CUSTOMER=0` `EDIT_CREDENTIAL_ENTRY_NEEDS_FALSE=0` `EDIT_CREDENTIAL_ENTRY_H5=0`",
+      "actual": "EDIT_CREDENTIAL_ENTRY_STAFF=1; EDIT_CREDENTIAL_ENTRY_CLICK_NAV=1; EDIT_CREDENTIAL_ENTRY_CUSTOMER=0; EDIT_CREDENTIAL_ENTRY_NEEDS_FALSE=0; EDIT_CREDENTIAL_ENTRY_H5=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工入口/跳转任一为 0，或纯顾客/无需求/H5 任一负例为 1 即 FAIL",
+      "negative_result": "jsdom 真实 render EditProfile + fireEvent.click：员工 weapp 且 needs_credentials=true 时入口出现并 navigateTo /pages-weapp/credentials/index；纯顾客、needs_credentials=false、H5 三类负例均不渲染入口（token 为 0）；修复前员工入口不存在（token 为 0）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3546.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R4-docs.txt"
+      ],
+      "assert": "`DOC_UI_3546=1` `DOC_API_3546=1` `DOC_CASES_3546=1` `DOC_H5_DIFF_3546=1`",
+      "actual": "DOC_UI_3546=1; DOC_API_3546=1; DOC_CASES_3546=1; DOC_H5_DIFF_3546=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（Core Update / 用例文档未同步）即 FAIL",
+      "negative_result": "对 ui.md/api.md/cases.md/h5-weapp-differences.md 真身做 grep -F 校验 #3546 口径：ui.md 含并入个人资料/仅员工上下文/纯顾客不显示且无独立 🔐 菜单行；api.md 含员工上下文限定与 PUT/合并响应不变；两份 cases 含 #3546；任一缺失即 token=0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3546.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R5-build-lint.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `ESLINT_NO_UNDEF=0`",
+      "actual": "GO_BUILD_EXIT=0; ESLINT_NO_UNDEF=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "`GO_BUILD_EXIT` 非 0 或 `ESLINT_NO_UNDEF` 非 0 即 FAIL",
+      "negative_result": "cd backend && go build ./... 退出码 0；frontend-mobile 改动 JSX（Profile.jsx / EditProfile.jsx）ESLint JSON 统计 no-undef 计数 0；任一非零即 token 不等于期望并判 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3546.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3546/R6-weapp-build.txt"
+      ],
+      "assert": "`WEAPP_BUILD_EXIT=0` `WEAPP_NATIVE_HTML_TAGS=0`",
+      "actual": "WEAPP_BUILD_EXIT=0; WEAPP_NATIVE_HTML_TAGS=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "`WEAPP_BUILD_EXIT` 非 0 或 `WEAPP_NATIVE_HTML_TAGS` 非 0（原生 HTML 控件不可达）即 FAIL",
+      "negative_result": "Node 22 下 npm run build:weapp 退出码 0；dist-weapp/**/*.wxml（排除 base.wxml）原生 HTML 交互/媒体标签命中 0；任一非零即 token 不等于期望并判 FAIL。",
+      "pass": true
+    }
+  ]
+}

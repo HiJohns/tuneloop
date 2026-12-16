@@ -1,0 +1,12 @@
+# build=1.0.290218f39de3 # commit=290218f39de3993df91ce775ccbf1637a5432bb2 # dirty=false
+# #3546 R4：核心文档 ui.md/api.md 与用例 cases.md、h5-weapp-differences.md 同步
+DOC_UI_3546=1
+DOC_API_3546=1
+DOC_CASES_3546=1
+DOC_H5_DIFF_3546=1
+VERIFY_HIT=20
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
