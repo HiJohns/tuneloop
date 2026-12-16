@@ -1,0 +1,4 @@
+# build=1.0.85e174bc2a6b # commit=85e174bc2a6bf399ec7aaa3c94db805765dfa1d8 # dirty=false
+# R6 smoke_exit=0
+R6_MOBILE_SMOKE_EXIT=0
+RESULT: PASS

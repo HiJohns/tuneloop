@@ -1,0 +1,5 @@
+# build=1.0.85e174bc2a6b # commit=85e174bc2a6bf399ec7aaa3c94db805765dfa1d8 # dirty=false
+# R7 weapp_build_exit=0 native_html_tag_files=0
+R7_WEAPP_BUILD_EXIT=0
+R7_WEAPP_NATIVE_HTML_TAGS=0
+RESULT: PASS

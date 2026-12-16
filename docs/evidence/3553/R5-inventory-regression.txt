@@ -1,0 +1,11 @@
+# build=1.0.85e174bc2a6b # commit=85e174bc2a6bf399ec7aaa3c94db805765dfa1d8 # dirty=false
+# R5 build_exit=0 verify_exit=0 parity_diff=0 supplemental_lost=0 stale_hits=0 legacy_exit=0 eslint_mobile=0 eslint_pc=0 no_undef=0
+R5_I18N_BUILD_EXIT=0
+R5_I18N_VERIFY_EXIT=0
+R5_I18N_PARITY_DIFF=0
+R5_I18N_SUPPLEMENTAL_LOST=0
+R5_I18N_STALE_COPY_ABSENT=1
+R5_LEGACY_PAGE_TEST_EXIT=0
+R5_ESLINT_EXIT=0
+R5_ESLINT_NO_UNDEF=0
+RESULT: PASS
