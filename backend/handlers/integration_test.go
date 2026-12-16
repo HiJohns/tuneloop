@@ -148,7 +148,7 @@ func TestIntegration_Scenario2_WarehouseProcess(t *testing.T) {
 	db.Create(&order)
 	// #1791 T3: 发货强制买家核身 → fixture 用户需已验证。
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
-		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg"}).Error)
+		Updates(map[string]interface{}{"face_verified": true, "id_photo_front": "/uploads/id-front.jpg", "id_photo_back": "/uploads/id-back.jpg"}).Error)
 
 	// Step 1: List orders - GET /api/warehouse/orders
 	req := httptest.NewRequest("GET", "/api/warehouse/orders", nil)

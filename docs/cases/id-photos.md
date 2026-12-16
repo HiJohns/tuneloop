@@ -353,7 +353,7 @@ none（未上传证件照）
 
 | 状态 | 判定 | 顾客端展示 | 员工端 |
 |------|------|-----------|--------|
-| `none` | 三张照片均未上传 | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
+| `none` | 身份证 front/back 任一缺失（front/back 任一缺失；#3517） | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
 | `uploaded` | 有照片未提交自拍 | 正反面齐（或首帧空值）显示「身份证照片已上传 / 待完成人脸识别」（琥珀色，非红）+ CTA「发起人脸识别」→ 人脸识别页（weapp 全屏 Camera 引导采集 / H5 卡片式上传）；不得出现「审核未通过」/「重新发起」 | 角标「未核身」+ 发货按钮置灰 |
 | `pending_review` | 自拍已提交，审核中 | 琥珀色标题「⏳ 实名认证待审核」+ 审核中说明（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）；**无 CTA**，不显示「审核未通过」/「重新发起」 | 角标「审核中」（发货按钮置灰） |
 | `verified` | 审核/比对通过 | 无警告 | 正常发货 |
@@ -383,7 +383,7 @@ none（未上传证件照）
 
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。
 
-**核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户所有 pending 批次**（rejected, reason="身份信息已变更，请重新采集"）——防止审核基于旧身份信息提交的批次。
+**核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户非 `second_doc` 的 pending 人脸批次**（rejected, reason="身份信息已变更，请重新采集"，`second_doc` pending 保留；#3517）——防止审核基于旧身份信息提交的批次。
 
 **信息变更判定（#1807 修订）**：仅当提交值与现值**实际不同**才视为身份变更（`identityChanged` 做值比较）——顾客编辑资料（EditProfile）会原样重提交已上传的 `id_photo_front/back`，若按"字段存在"判定会误作废 pending 批次（真实事故：顾客提交自拍后再次保存资料 → 批次被作废 → 审核队列空）。同值重提交：保留 face_verified、保留 pending 批次。
 
@@ -509,8 +509,18 @@ none（未上传证件照）
 
 - `kind` 词表：`registration`（注册核身，缺省）/ `second_doc`（第二证件复审）/ `identity`（身份证复审）。
 - 回流条件：用户已采录核心实名信息（`real_name` + `id_card_no`）、身份证正反面均齐备、且该用户无任何 `status=pending` 批次时，服务端幂等投递一个 `kind=identity`、`status=pending` 批次。
-- 覆盖入口：`POST /api/user/id-photo`、`DELETE /api/user/id-photo`、`POST /api/admin/user-management/:id/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me`（照片键实际变化）。
+- 覆盖入口：`POST /api/user/id-photo`、`DELETE /api/user/id-photo`、`POST /api/admin/user-management/:id/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me`（照片键实际变化）、`PUT /api/admin/user-management/:id`（照片值实际变化；同值 200 no-op）。
 - 删除不成批：删除任一面后双面不齐，不新建批次（仅记录失效，由重传补齐时入队）。
 - 首传不入队：从未实名/未采录用户不产生 `kind=identity` 批次，沿用人脸/自拍 `registration` 原流程。
 - 审核通过：员工 approve `kind=identity` 批次后恢复 `face_verified=true`、`face_verify_method=manual`、`face_verified_at=now`；此前下单 `40310` 文案为「审核中」（`not_verified` + pending 批次）。
 - 与已有 pending 共存：存在 `second_doc` 等任意 pending 批次时不抢占、不新建（单 pending 不变式）。
+
+## 证件照变更与认证重置（#3517）
+
+1. **已认证后替换/删除 front 或 back**（全部入口一致：用户 `POST/DELETE /api/user/id-photo`、管理员 `POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换、`PUT /api/admin/user-management/:id`）：同事务重置 `face_verified=false`、`face_verified_at=nil`、`face_verify_method=nil`；作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason `证件已变更，请重新采集`；`second_doc` pending 保留）；写 `identity_invalidated` 审计（reason `id_photo_<side>_changed|deleted`）并通知「证件已变更，需重新核身」；随后按 #3166 回流 `kind=identity` pending（条件满足时）。
+2. **删除任一面后状态回退**：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）派生 `none`，不满足实名条件；编辑资料页立即显示置灰占位「上传身份证正反面后开启实名认证」，无已认证绿卡。
+3. **替换后状态**：双面齐时若有 core info（real_name+id_card_no）且无任何 pending → 回流 `kind=identity` pending，`id_verify_status=pending_review`；未回流（无 core info 或已有 pending 如 `second_doc`）→ `uploaded`；`GET /api/users/me` 即时反映。
+4. **第二证件（other）独立**：替换第二证件 → `id_photo_other_verified=false` + 待审核 `second_doc` 批次（幂等保留 pending），**不改变 `face_verified`**；删除第二证件 → 清空照片 + `id_photo_other_verified=false` + 拒绝 pending `second_doc` 批次，**不改变 `face_verified`**；编辑资料页删除/替换第二证件刷新 `/api/users/me` 并保留已认证绿卡。
+5. **同值不误重置**：`PUT /api/users/me` 与管理员 `PUT /api/admin/user-management/:id` 按归一化 key 比较，同值重提交不写列、不重置、不写审计/通知、不新建批次（#1807 语义保持）；管理员 PUT 仅有同值照片字段时返回 `code:20000` 成功 no-op。
+6. **作废 reason 忽略**：派生/批量派生时，`rejected` 批次若 `reject_reason` 为 `证件已变更，请重新采集` 或 `身份信息已变更，请重新采集`，视为无效批次（不显示审核未通过）；真实审核驳回原因保持 `rejected` + 原原因（#3486）。
+7. **未认证首次上传链路不变**：首次上传（该侧旧值为空）不触发失效/审计/通知；未采录用户不产生 `kind=identity` 批次；`second_doc` 不影响 `face_verified`（#3314 保持）。
