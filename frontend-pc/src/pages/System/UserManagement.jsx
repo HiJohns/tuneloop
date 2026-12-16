@@ -528,7 +528,7 @@ export default function UserManagement() {
           )}
 
           {current && !isStaffUser && detail?.intro_letter_url && (
-            <Form.Item label="介绍信（学生作为第二证件需上传）">
+            <Form.Item label="历史介绍信（只读）">
               <Image src={detail.intro_letter_url} width={220} style={{ borderRadius: 6 }} />
             </Form.Item>
           )}
