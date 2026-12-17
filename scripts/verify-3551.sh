@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
 # scripts/verify-3551.sh — evidence runner for #3551
-#   补缴成功后款项被自动退回（应结金额未计定损/追加物流/折后租金）
+#   补缴/定损到账被自动退回（应结口径 + term_version 分单位）
 #
-# 用法：bash scripts/verify-3551.sh <r1|r2|r3|r4>
+# 用法：bash scripts/verify-3551.sh <r1|r2|r3|r4|r5|r6>
 #   r1  docs/evidence/3551/R1-shortfall-no-refund.txt   （补缴到账闭环不误退款）
 #   r2  docs/evidence/3551/R2-due-resolver.txt          （应结纯函数 + 真超收回归）
-#   r3  docs/evidence/3551/R3-build-regression.txt      （go build + 既有补缴测试）
+#   r3  docs/evidence/3551/R3-build-regression.txt      （go build + 既有回归测试）
 #   r4  docs/evidence/3551/R4-docs.txt                  （记账规则文档同步）
+#   r5  docs/evidence/3551/R5-damage-no-refund.txt      （定损到账闭环不误退款）
+#   r6  docs/evidence/3551/R6-term-version-units.txt    （term_version 分单位与读侧兼容）
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
@@ -23,9 +25,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4) ;;
+  r1|r2|r3|r4|r5|r6) ;;
   *)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac
@@ -45,6 +47,8 @@ case "$MODE" in
   r2) OUT="$OUT_DIR/R2-due-resolver.txt" ;;
   r3) OUT="$OUT_DIR/R3-build-regression.txt" ;;
   r4) OUT="$OUT_DIR/R4-docs.txt" ;;
+  r5) OUT="$OUT_DIR/R5-damage-no-refund.txt" ;;
+  r6) OUT="$OUT_DIR/R6-term-version-units.txt" ;;
 esac
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
@@ -163,7 +167,7 @@ run_r3() {
   expect GO_BUILD_EXIT "$build_rc" 0 || failed=1
 
   ( cd "$REPO/backend" && heavy go test ./handlers \
-      -run '^(TestMatrix_ShortfallExcessRefund_2268|TestShortfallExcess_NoRentPayment_2278)$' \
+      -run '^(TestMatrix_ShortfallExcessRefund_2268|TestShortfallExcess_NoRentPayment_2278|TestComputeSettlement_SupplementWaive_CancelsShortfall)$' \
       -count=1 -v -timeout 10m ) > "$log" 2>&1
   test_rc=$?
   if ! gtg_verify_log "$log" "verify-3551 r3 existing tests" > "$WORK/guard-r3.txt" 2>&1; then
@@ -176,21 +180,98 @@ run_r3() {
   fi
   emit EXISTING_SHORTFALL_TESTS_EXIT "$test_rc"
   expect EXISTING_SHORTFALL_TESTS_EXIT "$test_rc" 0 || failed=1
+
+  local damage_log="$WORK/r3-damage.log" damage_rc
+  ( cd "$REPO/backend" && heavy go test ./handlers \
+      -run '^TestApplySideEffects_DamageWaive_NoRollback$' \
+      -count=1 -v -timeout 10m ) > "$damage_log" 2>&1
+  damage_rc=$?
+  if ! gtg_verify_log "$damage_log" "verify-3551 r3 damage 1855" > "$WORK/guard-r3-damage.txt" 2>&1; then
+    damage_rc=1
+  fi
+  printf '# existing damage 1855 test: exit=%s\n' "$damage_rc"
+  if [ "$damage_rc" != "0" ]; then
+    tail -n 20 "$damage_log" >&2 || true
+    failed=1
+  fi
+  emit EXISTING_DAMAGE_1855_EXIT "$damage_rc"
+  expect EXISTING_DAMAGE_1855_EXIT "$damage_rc" 0 || failed=1
+
+  local term_log="$WORK/r3-term-version.log" term_rc
+  ( cd "$REPO/backend" && heavy go test ./handlers \
+      -run '^(TestOrderTermVersion_InitialSnapshot_2282|TestOrderTermVersion_RenewalAppend_2282|TestOrderTermVersion_MultiRenewalImmutable_2282)$' \
+      -count=1 -v -timeout 10m ) > "$term_log" 2>&1
+  term_rc=$?
+  if ! gtg_verify_log "$term_log" "verify-3551 r3 term version" > "$WORK/guard-r3-term.txt" 2>&1; then
+    term_rc=1
+  fi
+  printf '# existing term_version tests: exit=%s\n' "$term_rc"
+  if [ "$term_rc" != "0" ]; then
+    tail -n 20 "$term_log" >&2 || true
+    failed=1
+  fi
+  emit EXISTING_TERM_VERSION_TESTS_EXIT "$term_rc"
+  expect EXISTING_TERM_VERSION_TESTS_EXIT "$term_rc" 0 || failed=1
   return "$failed"
 }
 
 run_r4() {
-  local doc="docs/cases/settlement-accounting-rules.md" failed=0 snapshot=0 noauto=0
+  local doc="docs/cases/settlement-accounting-rules.md" failed=0 snapshot=0 noauto=0 damagepath=0
   if grep -qF -- 'cash_paid - net_cash' "$doc" 2>/dev/null; then
     snapshot=1
   fi
   if grep -qF -- '补缴仅补齐应付时不得生成补缴超收退款' "$doc" 2>/dev/null; then
     noauto=1
   fi
+  if grep -qF -- '定损到账（damage）仅补齐应付时不得生成「租赁结算退款」' "$doc" 2>/dev/null; then
+    damagepath=1
+  fi
   emit DOC_DUE_SNAPSHOT_RULE "$snapshot"
   expect DOC_DUE_SNAPSHOT_RULE "$snapshot" 1 || failed=1
   emit DOC_NO_AUTO_REFUND_RULE "$noauto"
   expect DOC_NO_AUTO_REFUND_RULE "$noauto" 1 || failed=1
+  emit DOC_DAMAGE_PATH_RULE "$damagepath"
+  expect DOC_DAMAGE_PATH_RULE "$damagepath" 1 || failed=1
+  return "$failed"
+}
+
+run_r5() {
+  local log="$WORK/r5.log" failed=0 rc token actual
+  run_go_test '^TestDamagePayment3551_NoAutoRefund$' "$log" "verify-3551 r5"
+  rc=$?
+  if [ "$rc" != "0" ]; then
+    failed=1
+  fi
+  for pair in \
+    DAMAGE_FRESH_NET_CASH_CENTS:0 DAMAGE_FRESH_REFUND_RECORDS:0 \
+    DAMAGE_FRESH_REFUND_CALLS:0 DAMAGE_FRESH_REFUND_COMPLETED:1 \
+    DAMAGE_FRESH_ORDER_COMPLETED:1 DAMAGE_FRESH_CASH_REFUNDABLE_CENTS:0 \
+    DAMAGE_LEGACY_NET_CASH_CENTS:0 DAMAGE_LEGACY_REFUND_RECORDS:0 \
+    DAMAGE_LEGACY_REFUND_CALLS:0; do
+    token="${pair%%:*}"
+    local expected="${pair#*:}"
+    actual="$(token_of "$log" "$token" 0)"
+    emit "$token" "$actual"
+    expect "$token" "$actual" "$expected" || failed=1
+  done
+  return "$failed"
+}
+
+run_r6() {
+  local log="$WORK/r6.log" failed=0 rc token actual
+  run_go_test '^TestTermVersion3551_Units$' "$log" "verify-3551 r6"
+  rc=$?
+  if [ "$rc" != "0" ]; then
+    failed=1
+  fi
+  for pair in \
+    TV3551_INSERT_TOTAL_CENTS:100 TV3551_LEGACY_READ_TOTAL_CENTS:100; do
+    token="${pair%%:*}"
+    local expected="${pair#*:}"
+    actual="$(token_of "$log" "$token" 0)"
+    emit "$token" "$actual"
+    expect "$token" "$actual" "$expected" || failed=1
+  done
   return "$failed"
 }
 
@@ -206,6 +287,8 @@ run_body() {
     r2) run_r2 || return $? ;;
     r3) run_r3 || return $? ;;
     r4) run_r4 || return $? ;;
+    r5) run_r5 || return $? ;;
+    r6) run_r6 || return $? ;;
   esac
 }
 

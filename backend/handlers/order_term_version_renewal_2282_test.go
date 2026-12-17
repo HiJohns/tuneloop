@@ -56,7 +56,7 @@ func TestOrderTermVersion_MultiRenewalImmutable_2282(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	org, user, orderID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	start, end := "2026-06-01", "2026-07-01"
-	pb := `{"base_daily_rent":10000,"rent_days":30,"final_daily_rent":10000,"total_amount":3000,` +
+	pb := `{"base_daily_rent":10000,"rent_days":30,"final_daily_rent":10000,"total_amount":300000,` +
 		`"pricing_tiers":[{"days_max":30,"discount_percent":0},{"days_max":180,"discount_percent":5}],` +
 		`"tier_segments":[{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}]}`
 	require.NoError(t, db.Create(&models.User{ID: user, IAMSub: user, TenantID: org, OrgID: org, Status: "active"}).Error)
