@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import Taro from '@tarojs/taro'
-import { View, Text, Input, Button } from '@tarojs/components'
+import { View, Text, Input, Button, Picker } from '@tarojs/components'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch, getToken, resolveErrorMessage } from '../../../services/api'
 import { env, dialog, getInputValue, useDidShow, wxLogin as wxLoginCode, storage, session } from '../../../platform'
@@ -10,6 +10,7 @@ import { parseJWT } from '../../../platform/init'
 import IdPhotoUploader from '../../../components/IdPhotoUploader'
 import { getSnapshot, subscribe, reportUploadState, markPhotoSaved } from '../../../utils/idPhotoUploadStore'
 import { t } from '../../../i18n'
+import { SECOND_DOC_OPTIONS, SECOND_DOC_LABELS } from '../../../utils/secondDocType'
 
 
 
@@ -25,6 +26,7 @@ export default function EditProfile() {
   const [idPhotoFront, setIdPhotoFront] = useState('')
   const [idPhotoBack, setIdPhotoBack] = useState('')
   const [idPhotoOther, setIdPhotoOther] = useState('')
+  const [secondDocType, setSecondDocType] = useState('') // #3562: 第二证件类型（必选）
   const [idPhotoOtherVerified, setIdPhotoOtherVerified] = useState(false) // #1924: 第二证件审核态
   const [idPhotoOtherStatus, setIdPhotoOtherStatus] = useState('') // #3518: 第二证件审核状态
   const [idPhotoOtherRejectReason, setIdPhotoOtherRejectReason] = useState('') // #3518: 第二证件驳回原因
@@ -103,6 +105,7 @@ export default function EditProfile() {
           setIdPhotoFront(result.data.id_photo_front || '')
           setIdPhotoBack(result.data.id_photo_back || '')
           setIdPhotoOther(result.data.id_photo_other || '')
+          setSecondDocType(result.data.id_photo_other_type || '')
           setIdPhotoOtherVerified(result.data.id_photo_other_verified || false) // #1924
           setIdPhotoOtherStatus(result.data.id_photo_other_status || '') // #3518
           setIdPhotoOtherRejectReason(result.data.id_photo_other_reject_reason || '') // #3518
@@ -131,6 +134,7 @@ export default function EditProfile() {
         setIdPhotoFront(localOverride.frontCleared ? '' : (result.data.id_photo_front || ''))
         setIdPhotoBack(localOverride.backCleared ? '' : (result.data.id_photo_back || ''))
         setIdPhotoOther(result.data.id_photo_other || '')
+        setSecondDocType(result.data.id_photo_other_type || '')
         setIdPhotoOtherVerified(result.data.id_photo_other_verified || false)
         setIdPhotoOtherStatus(result.data.id_photo_other_status || '') // #3518
         setIdPhotoOtherRejectReason(result.data.id_photo_other_reject_reason || '') // #3518
@@ -220,6 +224,12 @@ export default function EditProfile() {
       dialog.toast(t('证件照正在上传，请稍候再保存'))
       return
     }
+    // #3562: 已有第二证件照（或已选新照）必须选择类型后才能保存。
+    const hasOtherPhoto = Boolean(idPhotoOther || idPhotoOtherRef.current?.hasFile())
+    if (hasOtherPhoto && !secondDocType) {
+      dialog.toast(t('请先选择第二证件类型'))
+      return
+    }
     setSaving(true)
     try {
       const resp = await apiFetch(`${baseUrl}/users/me`, {
@@ -231,6 +241,7 @@ export default function EditProfile() {
           ...(idPhotoFront ? { id_photo_front: idPhotoFront } : {}),
           ...(idPhotoBack ? { id_photo_back: idPhotoBack } : {}),
           ...(idPhotoOther ? { id_photo_other: idPhotoOther } : {}),
+          ...(idPhotoOther && secondDocType ? { id_photo_other_type: secondDocType } : {}),
           // #1807: real_name/id_card_no 不再由顾客提交——实名信息由员工在
           // 审核流程根据身份证照核对填写（face_review approve）。
         }),
@@ -311,9 +322,10 @@ export default function EditProfile() {
   }
 
   // #3160: 身份证正反面是硬前置（后端 40902 `no_id_photo` 权威），必须**先于**其它判断拦截；
-  // #3162 退役类型/介绍信分支后本判据仍是唯一前置。命中即不发请求。
+  // #3562: 第二证件必须选择类型（无类型不可上传/重提）。
   const gateSecondDoc = () => {
     if (!idPhotoFront || !idPhotoBack) return t('请先上传身份证正反面，再上传第二证件')
+    if (!secondDocType) return t('请先选择第二证件类型')
     return null
   }
 
@@ -402,16 +414,46 @@ export default function EditProfile() {
                 : t('证件照上传未成功（{names}），请重新上传后再保存', { names: failedPhotoNames })}
             </Text>
           )}
-          {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
+          {/* #3562: 第二证件必须选择类型（student/teacher/work/other），介绍信仍退役 */}
           <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
+          <Text style={{ fontSize: 12, color: '#6b7280', marginBottom: 4, display: 'block' }}>第二证件类型</Text>
+          <View style={{ marginBottom: 10 }}>
+            {env.isMiniProgram ? (
+              <Picker data-testid="edit-second-doc-type-picker" mode="selector"
+                range={SECOND_DOC_OPTIONS.map(o => o.label)}
+                value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
+                onChange={e => {
+                  const idx = Number(e?.detail?.value ?? e?.target?.value)
+                  setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
+                }}>
+                <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, height: 40, display: 'flex', alignItems: 'center', paddingLeft: 12, paddingRight: 12, boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af' }}>
+                  {SECOND_DOC_LABELS[secondDocType] || '请选择第二证件类型'}
+                </View>
+              </Picker>
+            ) : (
+              <select data-testid="edit-second-doc-type-picker"
+                style={{ width: '100%', border: '1px solid #d4d4d8', borderRadius: 8, height: 40, paddingLeft: 12, paddingRight: 12, boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af', backgroundColor: '#fff' }}
+                value={secondDocType}
+                onChange={e => setSecondDocType(e.target.value)}>
+                <option value="">请选择第二证件类型</option>
+                {SECOND_DOC_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+              </select>
+            )}
+          </View>
+          {idPhotoOther && !secondDocType && (
+            <Text data-testid="edit-second-doc-type-legacy-hint" style={{ fontSize: 12, color: '#a16207', marginBottom: 6, display: 'block' }}>
+              历史数据未指定类型，请选择
+            </Text>
+          )}
           <View>
             <IdPhotoUploader ref={idPhotoOtherRef} side="other" initialUrl={idPhotoOther}
+              extraFields={{ second_doc_type: secondDocType }}
               beforeUpload={gateSecondDoc}
               deleteContext={deleteContext}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
               onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
           </View>
-          {/* #3518: 第二证件审核状态/驳回重提入口（保持 #3162：无类型选择、无介绍信） */}
+          {/* #3518/#3562: 第二证件审核状态/驳回重提入口（重提前须先选类型） */}
           {idPhotoOtherStatus === 'pending' && (
             <Text data-testid="second-doc-pending" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>第二证件照审核中</Text>
           )}

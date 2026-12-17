@@ -183,8 +183,8 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	} else {
 		snapshotFaceRefsOK = false
 	}
-	_, hasSecondDocType := snapshot["second_doc_type"]
-	snapshotFaceRefsOK = snapshotFaceRefsOK && !hasSecondDocType
+	// #3562: 用户有类型（student）时快照必须记录 second_doc_type==student。
+	snapshotFaceRefsOK = snapshotFaceRefsOK && snapshot["second_doc_type"] == "student"
 
 	// Review reject second_doc also records snapshot refs.
 	otherKey3 := "/uploads/media/id_photos/3518_other3.jpg"
@@ -213,8 +213,9 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.NotNil(t, rejectAudit.Details)
 	var rejectSnapshot map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*rejectAudit.Details), &rejectSnapshot))
+	_, rejectHasType := rejectSnapshot["second_doc_type"]
 	rejectSnapshotOK := rejectSnapshot["second_doc_photo"] == normalizeMediaKey(otherKey3) &&
-		rejectSnapshot["result"] == "rejected"
+		rejectSnapshot["result"] == "rejected" && !rejectHasType
 	snapshotPhotoOK = snapshotPhotoOK && rejectSnapshotOK
 
 	fmt.Printf("R1_LATEST_FACE_BATCH=%d\n", boolToken3486(latestBatchOK))
@@ -233,7 +234,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.True(t, videoOK, "selfie_urls 必须包含视频素材")
 	require.True(t, noFaceOmitted, "无 registration 批次时必须缺省 latest_face_capture")
 	require.True(t, idPhotosGrouped, "second_doc id_photos 仅第二证件照")
-	require.True(t, snapshotPhotoOK, "审核快照必须记录 second_doc_photo（且不含 second_doc_type）")
+	require.True(t, snapshotPhotoOK, "审核快照必须记录 second_doc_photo 与用户 second_doc_type")
 	require.True(t, snapshotFaceRefsOK, "审核快照必须记录最近核身批次与素材 key")
 	require.True(t, faceVerifiedUnchanged, "second_doc approve 不改变 face_verified")
 }
@@ -341,8 +342,8 @@ func TestSecondDocResubmit3518(t *testing.T) {
 	noneMe := callMe(noneUser.ID)
 	noneOK := noneMe["id_photo_other_status"] == SecondDocStatusNone
 
-	// Resubmit rejected second_doc: POST /api/user/id-photo side=other.
-	body, ctype := uploadForm("other")
+	// Resubmit rejected second_doc: POST /api/user/id-photo side=other (#3562 carries type).
+	body, ctype := uploadFormExtra("other", map[string]string{"second_doc_type": "student"})
 	req := httptest.NewRequest(http.MethodPost, "/api/user/id-photo", body)
 	req.Header.Set("Content-Type", ctype)
 	req.Header.Set("X-Test-Actor", rejectedUser.ID)

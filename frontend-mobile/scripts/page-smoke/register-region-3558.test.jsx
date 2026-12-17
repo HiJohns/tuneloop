@@ -63,7 +63,9 @@ async function renderRegister() {
   return renderWithCapture(element)
 }
 
+// #3562: 注册页新增第二证件类型 Picker（taro-shim 映射为 select），地址用例只定位省/市/区下拉。
 const selects = () => Array.from(document.querySelectorAll('select'))
+  .filter((sel) => sel.getAttribute('data-testid') !== 'register-second-doc-type-picker')
 const firstOptionText = (select) => (select && select.options && select.options[0] ? select.options[0].textContent.trim() : '')
 
 // 旧形态（#3558 缺陷）：恒渲染三 select，且第三框只有空「区」option。

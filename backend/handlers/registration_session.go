@@ -140,18 +140,27 @@ func (h *RegistrationSessionHandler) CreateRegistrationSession(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先阅读并同意相关协议"})
 		return
 	}
-	// #3162: 第二证件类型退役 —— `id_photo_other_type` 仍可绑定以兼容旧客户端，
-	// 但其值被忽略（不校验、不落 form_data）。
+	// #3562: 第二证件类型必选（student/teacher/work/other）；带第二证件照但无类型不可提交。
+	otherType := strings.TrimSpace(req.IdPhotoOtherType)
+	if otherType != "" && !validSecondDocType(otherType) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": secondDocTypeRequiredMessage})
+		return
+	}
+	if req.IDPhotos != nil && strings.TrimSpace(req.IDPhotos["other"]) != "" && otherType == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": secondDocTypeRequiredMessage})
+		return
+	}
 	log.Printf("[Consent] registration session: terms agreed (related_agreements)")
 
 	form := registerForm{
-		Nickname: req.Nickname,
-		Name:     req.Name,
-		Phone:    req.Phone,
-		Email:    req.Email,
-		Ref:      req.Ref,
-		Address:  req.Address,
-		IDPhotos: req.IDPhotos,
+		Nickname:         req.Nickname,
+		Name:             req.Name,
+		Phone:            req.Phone,
+		Email:            req.Email,
+		Ref:              req.Ref,
+		Address:          req.Address,
+		IDPhotos:         req.IDPhotos,
+		IdPhotoOtherType: otherType,
 	}
 
 	session := models.RegistrationSession{
@@ -517,8 +526,16 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 		return
 	}
 
-	// #3162: 第二证件类型/介绍信已退役 —— `second_doc_type` 与
-	// `intro_letter_url` 仍接收以兼容旧客户端，但不再校验、不再落 form_data。
+	// #3562: 会话上传第二证件必须携带合法类型（零副作用，先于文件保存）；
+	// 介绍信 `intro_letter_url` 与 side=intro 继续接受但不落库。
+	secondDocType := ""
+	if side == "other" {
+		secondDocType = strings.TrimSpace(c.PostForm("second_doc_type"))
+		if !validSecondDocType(secondDocType) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": secondDocTypeRequiredMessage})
+			return
+		}
+	}
 
 	c.Request.ParseMultipartForm(10 << 20)
 	file, err := c.FormFile("file")
@@ -563,10 +580,13 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 	if form.IDPhotos == nil {
 		form.IDPhotos = map[string]string{}
 	}
-	// #3162: 介绍信已退役 —— side=intro 仍接受（旧客户端不报错），但不落
-	// form.IntroLetterURL（新数据不写介绍信）。
+	// #3562: side=intro 仍接受（旧客户端不报错）但不落 form.IntroLetterURL；
+	// side=other 同步写入用户所选类型。
 	if side != "intro" {
 		form.IDPhotos[side] = filename
+		if side == "other" {
+			form.IdPhotoOtherType = secondDocType
+		}
 	}
 
 	if err := h.db.Model(&session).Update("form_data", marshalForm(form)).Error; err != nil {
