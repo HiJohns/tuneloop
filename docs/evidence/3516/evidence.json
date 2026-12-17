@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3516,
-  "build": "1.0.d9585869c605",
-  "commit": "d9585869c6058ab06f715daa090e60fce0f03736",
+  "build": "1.0.a4b5d8924b96",
+  "commit": "a4b5d8924b96c7154113095795815f53cd76a730",
   "dirty": false,
   "plan_sha256": "9ad763a2a6db1eddd7825c8dbfb1dfed5ff34a0ff3020706e0c59eccd5cf0bd1",
   "checks_applied": [
@@ -35,7 +35,7 @@
         "docs/evidence/3516/R2-apply.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`EDIT_RENT_OK=1`、`EDIT_DEPOSIT_OK=1`、`EDIT_SHIPPING_OK=1`、`EDIT_PAYABLE_MATCH=1`、`EDIT_FEE_DETAIL_MATCH=1`、`EDIT_RESERVED_ONLY_409=1`、`EDIT_NEGATIVE_400=1`、`EDIT_EMPTY_REASON_400=1`、`EDIT_NO_CHANGE_400=1`、`EDIT_IDEMPOTENT=1`、`EDIT_LOG_ITEMS=3`、`EDIT_UNCHANGED_NONE=1`、`EDIT_AUDIT_ROW=1`、`EDIT_LOG_DETAIL_OBJECT=1`",
-      "actual": "Go 定向测试 TestOrderAmountEditR2Apply_3516 PASS；reserved 订单一次 PUT 改租金/押金/物流费后 pricing_breakdown/tier_segments 重写、fee_detail 与 payment-calculate 逐分一致、order_logs detail 为 JSON 对象且 items=3、audit_logs 同事务写入；非 reserved 409/40904、负金额/空原因/无变化 400、重复 request_id 幂等且不改订单；产物 token 全为期望值且末行 RESULT: PASS | tokens: EDIT_RENT_OK=1, EDIT_DEPOSIT_OK=1, EDIT_SHIPPING_OK=1, EDIT_PAYABLE_MATCH=1, EDIT_FEE_DETAIL_MATCH=1, EDIT_RESERVED_ONLY_409=1, EDIT_NEGATIVE_400=1, EDIT_EMPTY_REASON_400=1, EDIT_NO_CHANGE_400=1, EDIT_IDEMPOTENT=1, EDIT_LOG_ITEMS=3, EDIT_UNCHANGED_NONE=1, EDIT_AUDIT_ROW=1, EDIT_LOG_DETAIL_OBJECT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "actual": "Go 定向测试 TestOrderAmountEditR2Apply_3516 PASS；真实下单同路径先写 order_term_versions(version=1) 旧快照再改价：租金/押金/物流费改后 pricing_breakdown/tier_segments 与 order_term_versions version=1 同步重写、fee_detail 与 payment-calculate 逐分一致、pricing_breakdown.total_price 原价快照保持 50000 不被覆盖、order_logs detail 为 JSON 对象且 items=3、audit_logs 同事务写入；非 reserved 409/40904、负金额/空原因/无变化 400、重复 request_id 幂等且不改订单/版本；产物 token 全为期望值且末行 RESULT: PASS | tokens: EDIT_RENT_OK=1, EDIT_DEPOSIT_OK=1, EDIT_SHIPPING_OK=1, EDIT_PAYABLE_MATCH=1, EDIT_FEE_DETAIL_MATCH=1, EDIT_RESERVED_ONLY_409=1, EDIT_NEGATIVE_400=1, EDIT_EMPTY_REASON_400=1, EDIT_NO_CHANGE_400=1, EDIT_IDEMPOTENT=1, EDIT_LOG_ITEMS=3, EDIT_UNCHANGED_NONE=1, EDIT_AUDIT_ROW=1, EDIT_LOG_DETAIL_OBJECT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
       "expected": "14 个 token 取期望值",
       "negative": "不校验状态 → EDIT_RESERVED_ONLY_409 变 0；不重写 pricing_breakdown → EDIT_PAYABLE_MATCH / EDIT_FEE_DETAIL_MATCH 变 0；不去重 → EDIT_IDEMPOTENT 变 0；不写 detail → EDIT_LOG_ITEMS 变 0",
       "negative_result": "负例可证伪：不校验状态 → EDIT_RESERVED_ONLY_409 变 0；不重写 pricing_breakdown/tier_segments → EDIT_PAYABLE_MATCH / EDIT_FEE_DETAIL_MATCH 变 0；不去重 → EDIT_IDEMPOTENT 变 0；不写 detail → EDIT_LOG_ITEMS 变 0；detail 返回转义字符串 → EDIT_LOG_DETAIL_OBJECT 变 0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
@@ -63,7 +63,7 @@
         "docs/evidence/3516/R4-pc-wiring.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_RESERVED_ONLY=1`、`PC_PERM_CODE=1`、`PC_MODAL_FIELDS=3`、`PC_LOG_DETAIL_RENDER=1`、`PC_NEGATIVE_RED=1`、`PC_ESLINT_NOUNDEF=0`",
-      "actual": "node --test frontend-pc/tests/orderAmountEdit-3516.test.mjs PASS（reserved+权限位可见条件、ORDER_AMOUNT_EDIT_PERMISSION、Modal 3 金额字段、日志 detail 逐项渲染、3 个注入变异负例全部判红）；ESLint 对改动 PC 文件 0 个 no-undef 错误；产物 token 全为期望值且末行 RESULT: PASS | tokens: PC_RESERVED_ONLY=1, PC_PERM_CODE=1, PC_MODAL_FIELDS=3, PC_LOG_DETAIL_RENDER=1, PC_NEGATIVE_RED=1, PC_ESLINT_NOUNDEF=0, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "actual": "node --test frontend-pc/tests/orderAmountEdit-3516.test.mjs PASS（reserved+权限位可见条件、ORDER_AMOUNT_EDIT_PERMISSION、实际调用 checkPermission bit32 用例：bit0-only→false / bit0+bit32→true / bit32-only→true / bit31-only→false、Modal 3 金额字段、日志 detail 逐项渲染且只消费 event_label 无本地映射、4 个注入变异负例全部判红）；ESLint 对改动 PC 文件 0 个 no-undef 错误；产物 token 全为期望值且末行 RESULT: PASS | tokens: PC_RESERVED_ONLY=1, PC_PERM_CODE=1, PC_MODAL_FIELDS=3, PC_LOG_DETAIL_RENDER=1, PC_NEGATIVE_RED=1, PC_ESLINT_NOUNDEF=0, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
       "expected": "6 个 token 取期望值",
       "negative": "按钮不看状态 → PC_RESERVED_ONLY 变 0；不查权限 → PC_PERM_CODE 变 0；不渲染 detail → PC_LOG_DETAIL_RENDER 变 0",
       "negative_result": "注入负例已在测试内实测判红：去掉 reserved 条件 / 去掉权限判定 / 删 detail 渲染 → 检测器均为 0（PC_NEGATIVE_RED=1）；未注入时测试断言失败会令 node --test 非 0 且 runner 输出 RESULT: FAIL",
@@ -91,7 +91,7 @@
         "docs/evidence/3516/R6-payment.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PAY_PREPAY_NEW_AMOUNT=1`、`PAY_OLD_PENDING_CLOSED=1`、`PAY_STALE_CALLBACK_REJECTED=1`、`PAY_DEPOSIT_TIER_NO_OVERRIDE=1`、`PAY_CALC_NEW_AMOUNT=1`",
-      "actual": "Go 定向测试 TestOrderAmountEditR6Payment_3516 PASS；改价关闭旧 pending rent 支付记录并调用 CloseOrder，prepay 以服务端新应付建单且押金档位不覆盖人工押金，payment-calculate 返回新金额，旧 closed 记录回调被拒绝且订单保持 reserved；产物 token 全为期望值且末行 RESULT: PASS | tokens: PAY_PREPAY_NEW_AMOUNT=1, PAY_OLD_PENDING_CLOSED=1, PAY_STALE_CALLBACK_REJECTED=1, PAY_DEPOSIT_TIER_NO_OVERRIDE=1, PAY_CALC_NEW_AMOUNT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "actual": "Go 定向测试 TestOrderAmountEditR6Payment_3516 PASS；改价关闭旧 pending rent 支付记录并调用 CloseOrder，prepay 以服务端新应付建单且押金档位不覆盖人工押金，payment-calculate 返回新金额，旧 closed 记录回调被拒绝且订单保持 reserved，PayOrder（POST /api/orders/:id/pay）带 deposit_tier 同样不覆盖人工押金；产物 token 全为期望值且末行 RESULT: PASS | tokens: PAY_PREPAY_NEW_AMOUNT=1, PAY_OLD_PENDING_CLOSED=1, PAY_STALE_CALLBACK_REJECTED=1, PAY_DEPOSIT_TIER_NO_OVERRIDE=1, PAY_CALC_NEW_AMOUNT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
       "expected": "5 个 token 取期望值",
       "negative": "改价不关闭旧 pending 记录 → PAY_OLD_PENDING_CLOSED 变 0；prepay 仍用客户端金额 → PAY_PREPAY_NEW_AMOUNT 变 0；回调不检查 closed/金额 → PAY_STALE_CALLBACK_REJECTED 变 0",
       "negative_result": "负例可证伪：改价不关闭旧 pending 记录 → PAY_OLD_PENDING_CLOSED 变 0；prepay 仍用客户端金额 → PAY_PREPAY_NEW_AMOUNT 变 0；回调不检查 closed/金额 → PAY_STALE_CALLBACK_REJECTED 变 0；押金档位仍覆盖人工押金 → PAY_DEPOSIT_TIER_NO_OVERRIDE 变 0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
