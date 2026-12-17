@@ -1,7 +1,7 @@
-# build=1.0.fcf115b7518e # commit=fcf115b7518e0bbbc557cb4af53dd7454de33a39 # dirty=false
+# build=1.0.4e4cfd8078a3 # commit=4e4cfd8078a3f61cebb6ecd50b8cd25aec8af5e3 # dirty=false
 # #3561 R1：在租/未归还拦截删除与清空绕过；GET /api/users/me 暴露 has_unreturned_rental
 GO_TEST_EXIT=0
-ok  	tuneloop-backend/handlers	1.926s
+ok  	tuneloop-backend/handlers	1.673s
 R1_RENTAL_HTTP=409
 R1_RENTAL_CODE=40900
 R1_RENTAL_MSG=1

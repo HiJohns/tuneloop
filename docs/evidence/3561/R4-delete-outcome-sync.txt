@@ -1,4 +1,4 @@
-# build=1.0.fcf115b7518e # commit=fcf115b7518e0bbbc557cb4af53dd7454de33a39 # dirty=false
+# build=1.0.4e4cfd8078a3 # commit=4e4cfd8078a3f61cebb6ecd50b8cd25aec8af5e3 # dirty=false
 # #3561 R4：删除取消/失败零副作用、409 文案展示、成功刷新 /users/me 同步认证/审核状态（真实 render/fireEvent）
 R4_CANCEL_NO_DELETE=1
 R4_CANCEL_PHOTO_KEPT=1

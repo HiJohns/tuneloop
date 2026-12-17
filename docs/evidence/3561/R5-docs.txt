@@ -1,4 +1,4 @@
-# build=1.0.fcf115b7518e # commit=fcf115b7518e0bbbc557cb4af53dd7454de33a39 # dirty=false
+# build=1.0.4e4cfd8078a3 # commit=4e4cfd8078a3f61cebb6ecd50b8cd25aec8af5e3 # dirty=false
 # #3561 R5：核心/用例文档同步（ui/api/cases/features 新文案、字段、状态集与撤回口径）
 R5_DOC_UI=1
 R5_DOC_API=1

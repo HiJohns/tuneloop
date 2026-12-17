@@ -1,7 +1,7 @@
-# build=1.0.fcf115b7518e # commit=fcf115b7518e0bbbc557cb4af53dd7454de33a39 # dirty=false
+# build=1.0.4e4cfd8078a3 # commit=4e4cfd8078a3f61cebb6ecd50b8cd25aec8af5e3 # dirty=false
 # #3561 R2：删除即撤回 pending 申请/重置认证/第二证件同事务作废
 GO_TEST_EXIT=0
-ok  	tuneloop-backend/handlers	1.652s
+ok  	tuneloop-backend/handlers	1.227s
 R2_WITHDRAW_REGISTRATION=1
 R2_WITHDRAW_IDENTITY=1
 R2_PENDING_ZERO=1
