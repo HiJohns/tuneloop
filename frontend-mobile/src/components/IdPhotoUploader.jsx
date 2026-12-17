@@ -13,6 +13,7 @@ import { View, Text, Image } from '@tarojs/components'
 import { dialog, uploadFile, env, storage, session } from '../platform'
 import { resolveErrorMessage, resolveUploadError, resolveUploadFailureMessage } from '../services/api'
 import { t } from '../i18n'
+import { resolveIdPhotoDeleteAction } from '../utils/idPhotoDeleteRule'
 
 
 // #3007: 上传链路任何失败都必须显式可见（中文原因 + 可重试），且父组件必须能感知。
@@ -60,7 +61,7 @@ const normalizeDeleteResponse = (res) => ({
   data: res?.data,
 })
 
-const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange }, ref) {
+const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange, deleteContext = null }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
@@ -259,9 +260,21 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   const handleRemove = async () => {
+    // #3561: with deleteContext (EditProfile), block while an instrument is
+    // unreturned and pick the copy by verification status. Without it
+    // (register/Checkout callers) keep the legacy confirmation flow (#3160).
+    let confirmMessage = '删除后需重新上传并重新审核，确定删除该证件照？'
+    if (deleteContext) {
+      const action = resolveIdPhotoDeleteAction(side, deleteContext)
+      if (action.type === 'blocked') {
+        notifyFailure(t(action.message))
+        return
+      }
+      confirmMessage = action.message
+    }
     // #3160: 删除会丢弃已审核通过的证件照 → 必须二次确认（文案 owner = ui.md §2.25）。
     // 取消时零副作用：不发请求、不改本地状态。
-    const confirmed = await dialog.confirm(t('删除后需重新上传并重新审核，确定删除该证件照？'))
+    const confirmed = await dialog.confirm(t(confirmMessage))
     if (!confirmed) return
 
     // #3520: custom upload slots (e.g. guarantee contract) only clear local state;

@@ -35,6 +35,7 @@ export default function EditProfile() {
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
   const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('') // #3161: 证件变更失效标记
+  const [hasUnreturnedRental, setHasUnreturnedRental] = useState(false) // #3561: 有乐器未归还不能删证件照
   const [needsCredentials, setNeedsCredentials] = useState(false) // #3546: 员工 PC 登录凭据设置入口
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
@@ -112,6 +113,7 @@ export default function EditProfile() {
           setIdVerifyStatus(result.data.id_verify_status || '')
           setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
           setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
+          setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
           setNeedsCredentials(result.data.needs_credentials === true) // #3546
         }
       } catch (e) {
@@ -137,6 +139,7 @@ export default function EditProfile() {
         setIdVerifyStatus(result.data.id_verify_status || '')
         setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
         setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
+        setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
       }
     } catch (e) {
       // Keep current state on refresh failure; upload feedback remains visible
@@ -167,6 +170,14 @@ export default function EditProfile() {
   }, [photoUploading, photoUploadFailures])
 
   const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
+  // #3561: state passed to IdPhotoUploader for blocked/confirm copy.
+  const deleteContext = {
+    faceVerified,
+    idVerifyStatus,
+    otherApproved: idPhotoOtherVerified || idPhotoOtherStatus === 'approved',
+    idPhotoOtherStatus,
+    hasUnreturnedRental,
+  }
   // #2239：从「证件照管理」/人脸识别页带 ?section=id-photo 直达 → 自动滚动到证件照区块
   const sectionParam = (() => {
     try {
@@ -369,10 +380,12 @@ export default function EditProfile() {
           <View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
               <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={(u) => handlePhotoChange('front', u)}
+                deleteContext={deleteContext}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('front', state, msg)} />
             </View>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
               <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={(u) => handlePhotoChange('back', u)}
+                deleteContext={deleteContext}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
           </View>
@@ -394,6 +407,7 @@ export default function EditProfile() {
           <View>
             <IdPhotoUploader ref={idPhotoOtherRef} side="other" initialUrl={idPhotoOther}
               beforeUpload={gateSecondDoc}
+              deleteContext={deleteContext}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
               onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
           </View>

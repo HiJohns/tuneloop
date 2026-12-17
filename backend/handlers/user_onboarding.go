@@ -360,10 +360,13 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	} else if side == "other" {
 		col = "id_photo_other"
 	}
-	// Read the old storage key, delete the physical file, then clear the field.
 	var user models.User
 	if err := db.Select(col+", face_verified, tenant_id").Where("id = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+		return
+	}
+	// #3561: rental guard must run before any file/DB/audit/notification side effect.
+	if !guardUnreturnedRentalForDelete(c, db, userID, "DeleteIdPhoto") {
 		return
 	}
 	var oldKey string
@@ -381,15 +384,6 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 			oldKey = *user.IdPhotoOther
 		}
 	}
-	if oldKey != "" {
-		storage := services.NewMediaStorage()
-		if err := storage.Delete(ctx, oldKey); err != nil {
-			log.Printf("[DeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
-		}
-		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
-		}
-	}
 	userTenantID := user.TenantID
 	if userTenantID == "" {
 		userTenantID = middleware.GetTenantID(ctx)
@@ -401,45 +395,47 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		updates["intro_letter_url"] = nil
 	}
 	primaryDeleted := side != "other" && oldKey != ""
-	if side == "other" {
-		// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
-		if err := db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
+	// committed atomically before the physical file is removed (best-effort).
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+			return err
+		}
+		if side == "other" {
+			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+			return withdrawPendingPhotoReviewBatches(tx, userID, side)
+		}
+		if primaryDeleted {
+			if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
 				return err
 			}
-			return withdrawPendingPhotoReviewBatches(tx, userID, side)
-		}); err != nil {
-			log.Printf("[DeleteIdPhoto] clear/withdraw failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-			return
 		}
+		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
+		if err := requeueIdentityReview(tx, userID); err != nil {
+			return err
+		}
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
+		return withdrawPendingPhotoReviewBatches(tx, userID, side)
+	}); err != nil {
+		log.Printf("[DeleteIdPhoto] clear/withdraw failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+		return
+	}
+	if oldKey != "" {
+		storage := services.NewMediaStorage()
+		if err := storage.Delete(ctx, oldKey); err != nil {
+			log.Printf("[DeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
+		}
+		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
+			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
+		}
+	}
+	if side == "other" {
 		if oldKey != "" {
 			notifySecondDocInvalidated(db, userTenantID, userID)
 		}
-	} else {
-		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
-		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
-		if err := db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
-				return err
-			}
-			if primaryDeleted {
-				if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
-					return err
-				}
-			}
-			if err := requeueIdentityReview(tx, userID); err != nil {
-				return err
-			}
-			return withdrawPendingPhotoReviewBatches(tx, userID, side)
-		}); err != nil {
-			log.Printf("[DeleteIdPhoto] clear/requeue failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-			return
-		}
-		if primaryDeleted {
-			notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
-		}
+	} else if primaryDeleted {
+		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -620,7 +616,7 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 }
 
 // AdminDeleteIdPhoto clears one side of a user's ID photo (PC admin).
-// DELETE /api/admin/user-management/:id/id-photo?side=front|back
+// DELETE /api/admin/user-management/:id/id-photo?side=front|back|other
 func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	// Platform-level admin operation: exempt from tenant query scoping
 	// (see UserManagementHandler.platformDB).
@@ -646,11 +642,14 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	} else if side == "other" {
 		col = "id_photo_other"
 	}
-	// Read the old storage key, delete the physical file, then clear the field.
 	var oldUser models.User
 	if err := db.Select("id_photo_front, id_photo_back, id_photo_other, face_verified, tenant_id").
 		Where("id = ?", targetID).First(&oldUser).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		return
+	}
+	// #3561: same rental guard as the user endpoint (admins must not bypass).
+	if !guardUnreturnedRentalForDelete(c, db, targetID, "AdminDeleteIdPhoto") {
 		return
 	}
 	var oldKey string
@@ -668,15 +667,6 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 			oldKey = *oldUser.IdPhotoOther
 		}
 	}
-	if oldKey != "" {
-		storage := services.NewMediaStorage()
-		if err := storage.Delete(ctx, oldKey); err != nil {
-			log.Printf("[AdminDeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
-		}
-		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
-		}
-	}
 	targetTenantID := oldUser.TenantID
 	if targetTenantID == "" {
 		targetTenantID = middleware.GetTenantID(ctx)
@@ -688,42 +678,47 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}
-	if side == "other" {
-		// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
-		if err := db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
-				return err
-			}
-			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
-		}); err != nil {
-			log.Printf("[AdminDeleteIdPhoto] clear/withdraw failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-			return
+	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
+	// committed atomically before the physical file is removed (best-effort).
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
+			return err
 		}
-	} else {
+		if side == "other" {
+			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
+		}
 		// #3166/#3517: admin deletion uses the same invalidation + requeue.
-		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
-		if err := db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
-				return err
-			}
-			if primaryDeleted {
-				if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
-					return err
-				}
-			}
-			if err := requeueIdentityReview(tx, targetID); err != nil {
-				return err
-			}
-			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
-		}); err != nil {
-			log.Printf("[AdminDeleteIdPhoto] clear/requeue failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
-			return
-		}
 		if primaryDeleted {
-			notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
+			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
+				return err
+			}
 		}
+		if err := requeueIdentityReview(tx, targetID); err != nil {
+			return err
+		}
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
+		return withdrawPendingPhotoReviewBatches(tx, targetID, side)
+	}); err != nil {
+		log.Printf("[AdminDeleteIdPhoto] clear/withdraw failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
+		return
+	}
+	if oldKey != "" {
+		storage := services.NewMediaStorage()
+		if err := storage.Delete(ctx, oldKey); err != nil {
+			log.Printf("[AdminDeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
+		}
+		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
+			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
+		}
+	}
+	if side == "other" {
+		if oldKey != "" {
+			notifySecondDocInvalidated(db, targetTenantID, targetID)
+		}
+	} else if primaryDeleted {
+		notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
