@@ -402,9 +402,8 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 			return err
 		}
 		if side == "other" {
-			return tx.Model(&models.FaceCaptureBatch{}).
-				Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
-				Updates(map[string]interface{}{"status": "rejected", "reject_reason": "second document deleted"}).Error
+			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+			return withdrawPendingPhotoReviewBatches(tx, userID, side)
 		}
 		if primaryDeleted {
 			if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
@@ -412,7 +411,11 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 			}
 		}
 		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
-		return requeueIdentityReview(tx, userID)
+		if err := requeueIdentityReview(tx, userID); err != nil {
+			return err
+		}
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
+		return withdrawPendingPhotoReviewBatches(tx, userID, side)
 	}); err != nil {
 		log.Printf("[DeleteIdPhoto] clear/withdraw failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
@@ -675,14 +678,15 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}
+	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
+	// committed atomically before the physical file is removed (best-effort).
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
 			return err
 		}
 		if side == "other" {
-			return tx.Model(&models.FaceCaptureBatch{}).
-				Where("user_id = ? AND kind = ? AND status = ?", targetID, "second_doc", "pending").
-				Updates(map[string]interface{}{"status": "rejected", "reject_reason": "second document deleted"}).Error
+			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
+			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
 		}
 		// #3166/#3517: admin deletion uses the same invalidation + requeue.
 		if primaryDeleted {
@@ -690,7 +694,11 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 				return err
 			}
 		}
-		return requeueIdentityReview(tx, targetID)
+		if err := requeueIdentityReview(tx, targetID); err != nil {
+			return err
+		}
+		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
+		return withdrawPendingPhotoReviewBatches(tx, targetID, side)
 	}); err != nil {
 		log.Printf("[AdminDeleteIdPhoto] clear/withdraw failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})

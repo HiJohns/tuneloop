@@ -130,7 +130,7 @@ async function waitFor(fn, timeout) {
 }
 function visibleRows() {
   return Array.from(document.querySelectorAll('.ant-table-tbody tr.ant-table-row'))
-    .filter((row) => row.querySelector('[data-testid="queue-kind-label"]'));
+    .filter((row) => row.querySelector('[data-testid="queue-review-target"]'));
 }
 function rowButton(row, label) {
   return Array.from(row.querySelectorAll('button')).find((b) => norm(b.textContent) === label) || null;

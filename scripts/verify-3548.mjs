@@ -136,10 +136,10 @@ async function waitFor(fn, timeout) {
 }
 function visibleRows() {
   return Array.from(document.querySelectorAll('.ant-table-tbody tr.ant-table-row'))
-    .filter((row) => row.querySelector('[data-testid="queue-kind-label"]'));
+    .filter((row) => row.querySelector('[data-testid="queue-review-target"]'));
 }
 function rowKindLabel(row) {
-  const el = row.querySelector('[data-testid="queue-kind-label"]');
+  const el = row.querySelector('[data-testid="queue-review-target"]');
   return el ? norm(el.textContent) : '';
 }
 function photoCount(row) {
@@ -204,8 +204,9 @@ async function main() {
     return;
   }
 
-  const regRow = rows.find((r) => rowKindLabel(r).includes('实名核身审核'));
-  const secondRow = rows.find((r) => rowKindLabel(r).includes('第二证件复审'));
+  // #3560: 队列首列改为「认证对象」纯文本（身份证 / 第二证件）区分行；弹窗类型标签仍在下方断言。
+  const regRow = rows.find((r) => rowKindLabel(r) === norm('身份证'));
+  const secondRow = rows.find((r) => rowKindLabel(r) === norm('第二证件'));
   if (!regRow || !secondRow) {
     details.error = 'kind rows not found';
     details.labels = rows.map((r) => rowKindLabel(r));
@@ -218,8 +219,8 @@ async function main() {
   details.regLabel = regLabel;
   details.secondLabel = secondLabel;
   measurements.R2_ROW_KIND_DISTINCT = regLabel && secondLabel && regLabel !== secondLabel ? 1 : 0;
-  measurements.R2_REG_ROW_LABEL_OK = regLabel === norm('实名核身审核（身份证+人脸）') ? 1 : 0;
-  measurements.R2_SECOND_ROW_LABEL_OK = secondLabel === norm('第二证件复审（仅第二证件照）') ? 1 : 0;
+  measurements.R2_REG_ROW_LABEL_OK = regLabel === norm('身份证') ? 1 : 0;
+  measurements.R2_SECOND_ROW_LABEL_OK = secondLabel === norm('第二证件') ? 1 : 0;
   measurements.R2_REG_ROW_PHOTOS = photoCount(regRow);
   measurements.R2_SECOND_ROW_PHOTOS = photoCount(secondRow);
 
