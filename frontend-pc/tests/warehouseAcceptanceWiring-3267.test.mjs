@@ -5,7 +5,7 @@
 //   * 上传走 #2181 的唯一入口 uploadToApi；
 //   * 死亡拍照弹窗（getUserMedia + ImageCapture + blob URL）已清零；
 //   * 通用兜底串「确认失败」「操作失败」清零；
-//   * 同页恰好保留两处序列号 prompt（本单 Out of Scope：不新增、不删除）。
+//   * 同页恰好保留一处序列号 prompt（#3567：仅 startInspect 缺失 SN 时的兜底；startDelivery 不再 prompt）。
 // 运行时行为（渲染 / 文件注入 / 提交计数 / 请求载荷）由 scripts/verify-3267.mjs 的真实 DOM
 // 证据（R1/R2）承担，静态断言不得替代它们。
 //
@@ -22,7 +22,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE = 'frontend-pc/src/pages/WarehouseManagement.jsx';
 // #3267 修前基线：origin/main 会随发布前移（已包含修复提交），改为取 #3267 fix 提交的父提交。
 const FIX_MARKER = '^fix(issue-3267)';
-const KEPT_PROMPTS = 2; // startDelivery + startInspect 的序列号收集（Out of Scope）
+const KEPT_PROMPTS = 1; // #3567：仅 startInspect 缺失行内 SN 时的兜底 prompt
 
 const TOKEN_FILE = process.env.VERIFY_TOKEN_FILE || '';
 
@@ -141,7 +141,7 @@ test('两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uplo
   assert.equal(judgement.uploadEntry, true);
 });
 
-test('死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2', () => {
+test('死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（#3567）', () => {
   const judgement = wiringJudgement(source);
   emit('R3_DEAD_MODAL', judgement.deadModal);
   emit('R3_GENERIC_FALLBACK', judgement.genericFallback);

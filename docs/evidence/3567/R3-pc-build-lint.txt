@@ -1,0 +1,37 @@
+# build=1.0.0327bc637865 # commit=0327bc637865e86b5d34661a8a516d77f2e727c6 # dirty=false
+GENERATED_AT_HEAD=0327bc637865e86b5d34661a8a516d77f2e727c6
+# --- cd frontend-pc && vite build (exit=0) ---
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4134 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
+dist/assets/index-DYSvvCQl.js   2,701.11 kB │ gzip: 834.75 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 29.35s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797481491303 hold_ms=30112
+R3_PC_BUILD_EXIT=0
+# eslint files=src/pages/WarehouseManagement.jsx src/components/OrderAcceptanceModal.jsx src/utils/warehouseAcceptance.js 
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-148e823d at_ms=1797481511863 wait_ms=19347
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-148e823d wait_ms=19347
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797481513897 hold_ms=2034
+R3_PC_ESLINT_UNDEF=0
+R3_PC_ESLINT_FILES=3
+# plant lint exit=1 no_undef=1
+R3_PLANT_UNDEF=1
+EXPECT:R3_PC_BUILD_EXIT=0 OK
+EXPECT:R3_PC_ESLINT_UNDEF=0 OK
+EXPECT:R3_PC_ESLINT_FILES=3 OK
+EXPECT:R3_PLANT_UNDEF=1 OK
+VERIFY_HIT=35
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
