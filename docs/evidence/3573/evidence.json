@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "issue": 3573,
+  "build": "1.0.f8c6877c3839",
+  "commit": "f8c6877c3839735e78bae7f415d0fca0a74fdaff",
+  "dirty": false,
+  "plan_sha256": "a3d5aa32179cc77cbadac8a30889434a121726d62b02bb33236cece8dbac971f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3573.sh r1`",
+      "artifact": "docs/evidence/3573/R1-runtime-compat.txt",
+      "artifacts": [
+        "docs/evidence/3573/R1-runtime-compat.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WRT_RAW_OPTIONS_THROWS=1` `WRT_RAW_MISSING_ALIAS_THROWS=1` `WRT_PATCHED_OPTIONS_SAFE=1` `WRT_PATCHED_MISSING_ALIAS_SAFE=1` `WRT_ALIAS_FALLBACK_OK=1` `WRT_HANDLER_REMOVED=1` `WRT_VITEST_EXIT=0`",
+      "actual": "WRT_RAW_OPTIONS_THROWS=1; WRT_RAW_MISSING_ALIAS_THROWS=1; WRT_PATCHED_OPTIONS_SAFE=1; WRT_PATCHED_MISSING_ALIAS_SAFE=1; WRT_ALIAS_FALLBACK_OK=1; WRT_HANDLER_REMOVED=1; WRT_VITEST_EXIT=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "未安装 compat 的原始调用不抛 `_num` → `WRT_RAW_OPTIONS_THROWS=0` 或 `WRT_RAW_MISSING_ALIAS_THROWS=0`；安装后 options/两参仍抛 → `WRT_PATCHED_*_SAFE=0`；alias 缺失或编号不一致 → `WRT_ALIAS_FALLBACK_OK=0`；handler 未移除 → `WRT_HANDLER_REMOVED=0`",
+      "negative_result": "raw runtime 两种 removeEventListener 调用均抛 _num（红例已断言）；安装 compat 后 options 对象与两参调用均不抛错且 handler 真的移除（绿例）；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3573.sh r2`",
+      "artifact": "docs/evidence/3573/R2-faceverify-exit-controls.txt",
+      "artifacts": [
+        "docs/evidence/3573/R2-faceverify-exit-controls.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`FY3573_AUTO_EXIT_WRAPPED=1` `FY3573_MANUAL_EXIT_WRAPPED=1` `FY3573_TEXT_DIRECT_CLICK=0` `FY3573_AUTO_INPUT_NAME=1` `FY3573_AUTO_INPUT_ID=1` `FY3573_AUTO_SUBMIT_ENABLED=1` `FY3573_AUTO_PROFILE_NAV=1` `FY3573_VITEST_EXIT=0`",
+      "actual": "FY3573_AUTO_EXIT_WRAPPED=1; FY3573_MANUAL_EXIT_WRAPPED=1; FY3573_TEXT_DIRECT_CLICK=0; FY3573_AUTO_INPUT_NAME=1; FY3573_AUTO_INPUT_ID=1; FY3573_AUTO_SUBMIT_ENABLED=1; FY3573_AUTO_PROFILE_NAV=1; FY3573_VITEST_EXIT=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "出口宿主仍为 `span` → `FY3573_*_EXIT_WRAPPED=0` 或 `FY3573_TEXT_DIRECT_CLICK>0`；输入/按钮状态未变 → `FY3573_AUTO_INPUT_*` 或 `FY3573_AUTO_SUBMIT_ENABLED=0`；逃生入口无导航 → `FY3573_AUTO_PROFILE_NAV=0`",
+      "negative_result": "旧 span[data-testid=face-verify-exit-*] 直接点击宿主计数 0；自动/手动态出口均为 div 包裹 span 且文案/导航正确；输入后值与按钮 enabled 更新；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3573.sh r3`",
+      "artifact": "docs/evidence/3573/R3-mobile-build-regression.txt",
+      "artifacts": [
+        "docs/evidence/3573/R3-mobile-build-regression.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`APP_ENTRY_COMPAT_WIRED=1` `FACEVERIFY_TEXT_ONCLICK_COUNT=0` `MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `MOBILE_VITEST_EXIT=0`",
+      "actual": "APP_ENTRY_COMPAT_WIRED=1; FACEVERIFY_TEXT_ONCLICK_COUNT=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_VITEST_EXIT=0; H5_BUILD_EXIT=0; MOBILE_H5_BUILD_EXIT=0; WEAPP_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=23; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "入口未接线 → `APP_ENTRY_COMPAT_WIRED=0`；仍有 Text onClick → `FACEVERIFY_TEXT_ONCLICK_COUNT>0`；ESLint/构建/vitest 非 0 → 对应 token 非 0；weapp wxml 含原生 HTML 标签 → `WEAPP_RAW_HTML_COUNT>0`",
+      "negative_result": "入口接线静态断言通过；FaceVerify 中 <Text onClick=> 计数 0；ESLint 0 error 0 no-undef；定向 vitest 全绿；fresh H5/weapp 构建 exit 0；wxml 原生 HTML 探针 0；RESULT: PASS",
+      "pass": true
+    }
+  ]
+}
