@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""testplan-attach.py — 把 readyForConfirm 的 Issue 编入 testPlan（约定见 docs/ops/testplan-convention.md）
+"""testplan-attach.py — 把 status:readyForConfirm 的 Issue 编入 testPlan（约定见 docs/ops/testplan-convention.md）
 
 用法:
     python3 scripts/testplan_attach.py --repo DIR [--apply] [--json]
                                        [--since ISO8601] [--max-items 10] [--max-age-days 7]
 
 默认 dry-run。行为：
-  1. 取 open 且带 `status:readyForConfirm` 或 plain `readyForConfirm` 的 Issue（排除 testPlan）；
+  1. 取 open 且带 `status:readyForConfirm` 的 Issue（旧 bare `readyForConfirm` 已废弃）（排除 testPlan）；
   2. 已在任一 open 计划 `<!-- testplan-items -->` / Refs 中的跳过（幂等）；
   3. 按「平台 → 主题桶」分组：api/pc/weapp 同 key 才合并；ops/ext 按平台合并；
      组内 <3 项时并入 `<platform>-mixed`（api 兜底为 api-ungrouped）；
   4. 有同 key 的 open 计划且 items<max 且 ≤max_age_days → 追加；否则新建
      `[TestPlan] <key> <YYYY-MM-DD>`（label 仅 testPlan）；
-  5. 原单加 `grouped`（保留已有 readyForConfirm 状态），并留一条并入评论。
+  5. 原单加 `grouped`（保留已有 status:readyForConfirm 状态），并留一条并入评论。
 
 约定：docs/ops/testplan-convention.md（本脚本与 `/testplan` 命令共用）。
 """
@@ -175,7 +175,7 @@ def make_body(key: str, issues: list[dict]) -> str:
 - 平台：{platform_label}
 - 预计耗时：{minutes} 分钟
 - 前置：{prereq}
-- 来源：{len(issues)} 个 readyForConfirm 单
+- 来源：{len(issues)} 个 status:readyForConfirm 单
 
 <!-- testplan-items: {nums} -->
 
@@ -232,10 +232,10 @@ def append_body(body: str, issues: list[dict]) -> str:
         body = body.rstrip() + "\n" + refs + "\n"
     else:
         body = body.rstrip() + f"\n\n## Refs\n\n{refs}\n"
-    src = re.search(r"来源：\d+ 个 readyForConfirm 单", body)
+    src = re.search(r"来源：\d+ 个 (?:status:)?readyForConfirm 单", body)
     if src:
         total = len(set(plan_items(body)))
-        body = body.replace(src.group(0), f"来源：{total} 个 readyForConfirm 单", 1)
+        body = body.replace(src.group(0), f"来源：{total} 个 status:readyForConfirm 单", 1)
     return body
 
 
@@ -263,7 +263,7 @@ def main() -> int:
         labels = {l["name"] for l in it.get("labels", [])}
         if "testPlan" in labels:
             continue
-        if not ({"status:readyForConfirm", "readyForConfirm"} & labels):
+        if "status:readyForConfirm" not in labels:
             continue
         other_status = {l for l in labels if l.startswith("status:")} - {"status:readyForConfirm"}
         if other_status:
