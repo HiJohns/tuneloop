@@ -1,0 +1,12 @@
+# build=1.0.c0e8c5fa4b49 # commit=c0e8c5fa4b4989719c55c4f93d12f3d52072f91e # dirty=false
+# r4 eslint_exit=0 no_undef=0
+# r4 vitest_exit=0
+# r4 h5_build_exit=0
+# r4 weapp_build_exit=0 raw_html_files=0
+R4_ESLINT_NOUNDEF=0
+R4_VITEST_EXIT=0
+R4_H5_BUILD_EXIT=0
+R4_WEAPP_BUILD_EXIT=0
+R4_WEAPP_RAW_HTML_COUNT=0
+R4_OK=1
+RESULT: PASS

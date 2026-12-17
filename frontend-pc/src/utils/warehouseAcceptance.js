@@ -24,6 +24,19 @@ function toTrimmedString(value) {
 }
 
 /**
+ * 归还验收使用的乐器序列号：显式传入（扫码路径）优先，其次行内 `record.instrument_sn`。
+ * 两者都为空/纯空白时返回 `''`，由调用方决定是否 prompt 兜底（#3567）。
+ *
+ * @param {{ explicitSn?: unknown, recordSn?: unknown }} input
+ * @returns {string}
+ */
+export function resolveInspectInstrumentSn({ explicitSn, recordSn } = {}) {
+  const explicit = toTrimmedString(explicitSn);
+  if (explicit !== '') return explicit;
+  return toTrimmedString(recordSn);
+}
+
+/**
  * 统一清洗上传结果：去空白、去空值、保序去重。
  * @param {unknown} urls
  * @returns {string[]}

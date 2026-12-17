@@ -32,7 +32,7 @@ steps:
           - {type: api, method: GET, path: /admin/user-management/:id}
           - {type: api, method: PUT, path: /admin/user-management/:id}
     api: {method: PUT, path: /admin/user-management/:id, params: [membership_level_id, promo_points, status]}
-    rule: "积分编辑按点（保存时 ×100 转分）；证件照 URL 防双前缀（历史数据存完整 URL /uploads/media/... 直接返回）；其他证件 id_photo_other（readOnly 展示；#3162：类型 `id_photo_other_type` 仅在**历史值有值**时作为只读标签追加，缺省时不再显示「类型未定」）；**#2108**：`personnel_type=staff` 时隐藏顾客专属区块（身份证照片/其他证件照片/介绍信/实名核身）；介绍信 `intro_letter_url` 为历史只读字段（#3162 已退役），有历史值时仍以图片预览展示"
+    rule: "积分编辑按点（保存时 ×100 转分）；证件照 URL 防双前缀（历史数据存完整 URL /uploads/media/... 直接返回）；其他证件 id_photo_other（readOnly 展示；#3562：类型 `id_photo_other_type` 为现行字段，有值时只读展示中文标签（学生证/教职工证/工作证/其他），空值（历史数据）只读兼容显示「未指定（历史数据）」，不恢复类型编辑）；**#2108**：`personnel_type=staff` 时隐藏顾客专属区块（身份证照片/其他证件照片/介绍信/实名核身）；介绍信 `intro_letter_url` 为历史只读字段（#3162 已退役），有历史值时仍以图片预览展示"
   - seq: 3
     action: 导出用户 CSV
     frontend:
@@ -81,7 +81,7 @@ steps:
 - **用户列表（#2025 D4）**：平台级全量用户；提供**标记删除**（解除全部关联，用户记录保留、可重新加回）；既有「顾客列表（不可删）」保留
 - **tenant scoping 豁免**：List/Get/Update/Export/AdminUploadIDPhoto/AdminDeleteIdPhoto 使用清空 TenantIDKey 的 context（platformDB）——用户管理是平台级功能，必须显示全部注册用户（含空租户顾客 tenant_id=00000000，否则新注册会员不显示）
 - 证件照 URL：resolveStorageKey 防双前缀（key 已含 /uploads/media/ 或 http(s):// 直接返回；历史数据 front/back 误存完整 URL）
-- 详情 Modal 展示：身份证正反面（可替换/删除）+ 其他证件照（readOnly；#3162：类型标签仅历史值有值时展示，列表不再提供「有照片·类型未定」筛选）
+- 详情 Modal 展示：身份证正反面（可替换/删除）+ 其他证件照（readOnly；#3562：类型标签为现行字段，有值显示中文标签，空值（历史数据）只读兼容显示「未指定（历史数据）」；不恢复类型编辑，列表不恢复「有照片·类型未定」筛选）
 - **#2108 员工门控**：`personnel_type=staff` → 详情 Modal 隐藏顾客专属资料区块（身份证照/其他证件照/介绍信/实名核身概不展示）；禁用/乐币/标记删除保留
 - CSV 导出复用列表查询参数（支持搜索过滤），列含 nickname
 - 等级输入：membership_level_id（整数），前端默认配置的 level ID

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Space, Typography } from 'antd';
+import { Alert, Button, Descriptions, Input, Modal, Space, Typography } from 'antd';
 import { CameraOutlined, DeleteOutlined } from '@ant-design/icons';
 import {
   ACCEPTANCE_PHOTO_MAX,
@@ -17,8 +17,8 @@ import {
 // `getUserMedia` + `ImageCapture`（Safari/Firefox 缺失，桌面常无摄像头）。
 const MODE_COPY = {
   delivery: { title: '确认收货', okText: '确认收货' },
-  inspectPass: { title: '归还验收', okText: '确认验收通过' },
-  inspectReject: { title: '归还验收', okText: '提交定损' },
+  inspectPass: { title: '归还验收（无损坏）', okText: '确认验收通过' },
+  inspectReject: { title: '归还验收（有损坏）', okText: '提交定损' },
 };
 
 function copyFor(mode, decision) {
@@ -32,6 +32,7 @@ export default function OrderAcceptanceModal({
   mode = 'delivery',
   decision = 'pass',
   orderNo = '',
+  instrumentSn = '',
   submitting = false,
   errorMessage = '',
   onSubmit,
@@ -122,6 +123,18 @@ export default function OrderAcceptanceModal({
       afterClose={resetForm}
       width={560}
     >
+      {/* #3567：只读展示本次将使用的订单号与乐器序列号，供提交前核对（不提供编辑控件） */}
+      <div data-testid="acceptance-summary" style={{ marginBottom: 12 }}>
+        <Descriptions size="small" column={1} bordered>
+          <Descriptions.Item label="订单号">
+            <span data-testid="acceptance-order-no">{orderNo || '-'}</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="乐器序列号">
+            <span data-testid="acceptance-instrument-sn">{String(instrumentSn || '').trim() || '-'}</span>
+          </Descriptions.Item>
+        </Descriptions>
+      </div>
+
       {errorMessage ? (
         <div data-testid="acceptance-error" style={{ marginBottom: 12 }}>
           <Alert type="error" showIcon message={errorMessage} />

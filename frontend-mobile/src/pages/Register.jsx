@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { View, Text, Input, Button, ScrollView } from '@tarojs/components'
+import { View, Text, Input, Button, ScrollView, Picker } from '@tarojs/components'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { dialog, env, storage, session, navigation } from '../platform'
 import { getWXConfig } from '../platform/init'
@@ -9,6 +9,7 @@ import { membershipFeeCentsFromYuan } from '../utils/membershipFee.mjs'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import regions from '../data/regions.json'
 import AgreementCheckbox from '../components/AgreementCheckbox'
+import { SECOND_DOC_OPTIONS, SECOND_DOC_LABELS } from '../utils/secondDocType'
 
 // Register — H5 用户注册页（P-03 / #1597）
 // 方案 C：IAM 管登录，tuneloop 管注册。POST /auth/register 复用 weapp 注册链路。
@@ -41,6 +42,7 @@ export default function Register() {
   const [district, setDistrict] = useState(initialDraft.district || '')
   const [detail, setDetail] = useState(initialDraft.detail || '')
   const [postalCode, setPostalCode] = useState(initialDraft.postalCode || '')
+  const [secondDocType, setSecondDocType] = useState(initialDraft.secondDocType || '')
   const [saving, setSaving] = useState(false)
   const [agreed, setAgreed] = useState(false) // #1923: 协议同意
   const idPhotoFrontRef = useRef(null)
@@ -61,11 +63,11 @@ export default function Register() {
   useEffect(() => {
     registerDraftMemory = {
       name, nickname, phone, email, password, confirmPassword,
-      province, city, district, detail, postalCode,
+      province, city, district, detail, postalCode, secondDocType,
     }
     const { password: _pw, confirmPassword: _cpw, ...persisted } = registerDraftMemory
     storage.setItem(REGISTER_DRAFT_KEY, JSON.stringify(persisted))
-  }, [name, nickname, phone, email, password, confirmPassword, province, city, district, detail, postalCode])
+  }, [name, nickname, phone, email, password, confirmPassword, province, city, district, detail, postalCode, secondDocType])
 
   const provinceNames = regions.map(r => r.name)
   const selectedProv = regions.find(r => r.name === province)
@@ -91,6 +93,10 @@ export default function Register() {
     if (!password) { dialog.alert('请输入密码'); return }
     if (password !== confirmPassword) { dialog.alert('两次输入的密码不一致'); return }
     if (!agreed) { dialog.alert('请先阅读并同意《相关协议》'); return }
+    if (idPhotoOtherRef.current?.hasFile() && !secondDocType) {
+      dialog.alert('请先选择第二证件类型')
+      return
+    }
     setSaving(true)
     try {
       const body = {
@@ -122,7 +128,7 @@ export default function Register() {
           if (idPhotoFrontRef.current?.uploadPending) await idPhotoFrontRef.current.uploadPending()
           if (idPhotoBackRef.current?.uploadPending) await idPhotoBackRef.current.uploadPending()
           if (idPhotoOtherRef.current?.uploadPending) {
-            await idPhotoOtherRef.current.uploadPending()
+            await idPhotoOtherRef.current.uploadPending(undefined, { second_doc_type: secondDocType })
           }
         } catch (e) { console.error('[Register] id photo upload failed', e) }
 
@@ -253,10 +259,41 @@ export default function Register() {
           <View className="mt-3">
             <Text className="text-xs text-yellow-700">第二证件照（可选）</Text>
           </View>
+          <View className="mt-2">
+            <Text className="text-xs text-gray-600 mb-1 block">第二证件类型</Text>
+            {env.isMiniProgram ? (
+              <Picker data-testid="register-second-doc-type-picker" mode="selector"
+                range={SECOND_DOC_OPTIONS.map(o => o.label)}
+                value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
+                onChange={e => {
+                  const idx = Number(e?.detail?.value ?? e?.target?.value)
+                  setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
+                }}>
+                <View className="border border-gray-300 rounded-lg px-4 py-3 text-sm bg-white mb-2" style={{ color: secondDocType ? '#000' : '#9ca3af' }}>
+                  {SECOND_DOC_LABELS[secondDocType] || '请选择第二证件类型'}
+                </View>
+              </Picker>
+            ) : (
+              <select data-testid="register-second-doc-type-picker"
+                className="border border-gray-300 rounded-lg px-4 py-2 text-sm bg-white mb-2"
+                style={{ width: '100%', boxSizing: 'border-box', color: secondDocType ? '#000' : '#9ca3af' }}
+                value={secondDocType}
+                onChange={e => setSecondDocType(e.target.value)}>
+                <option value="">请选择第二证件类型</option>
+                {SECOND_DOC_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+              </select>
+            )}
+          </View>
           <View className="flex flex-row gap-3 mt-2">
             <View className="flex-1 flex justify-center">
               {idBaseReady ? (
-                <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer />
+                <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer
+                  extraFields={{ second_doc_type: secondDocType }}
+                  beforeUpload={() => {
+                    if (!(uploadedSides.front && uploadedSides.back)) return '请先上传身份证正反面，再上传第二证件'
+                    if (!secondDocType) return '请先选择第二证件类型'
+                    return null
+                  }} />
               ) : (
                 <Text className="text-xs text-gray-400">请先上传身份证正反面</Text>
               )}

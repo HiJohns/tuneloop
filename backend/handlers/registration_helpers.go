@@ -29,7 +29,7 @@ type registerForm struct {
 	Ref              string                 `json:"ref"`
 	Address          map[string]interface{} `json:"address"`
 	IDPhotos         map[string]string      `json:"id_photos"`
-	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3162: historical field, accepted but ignored
+	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3562: user-selected second-doc type
 	IntroLetterURL   string                 `json:"intro_letter_url"`    // #3162: retired, accepted but ignored
 }
 
@@ -166,6 +166,22 @@ func ensureSecondDocBatch(db *gorm.DB, userID string) {
 	}
 }
 
+// findActiveReferrerByRefCode returns the live referrer holding refCode, or nil.
+// #3590: models.User.DeletedAt is a plain *time.Time (not gorm.DeletedAt), so
+// GORM does not add deleted_at IS NULL automatically; both registration paths
+// must use this helper instead of inline ref_code queries.
+func findActiveReferrerByRefCode(db *gorm.DB, refCode string) *models.User {
+	if refCode == "" {
+		return nil
+	}
+	var referrer models.User
+	if err := db.Where("ref_code = ? AND deleted_at IS NULL AND status <> ?", refCode, "deleted").
+		First(&referrer).Error; err == nil {
+		return &referrer
+	}
+	return nil
+}
+
 func grantRegistrationRewards(db *gorm.DB, user *models.User, form *registerForm) {
 	refCode := user.ID[:8]
 	db.Model(user).Update("ref_code", refCode)
@@ -191,8 +207,7 @@ func grantRegistrationRewards(db *gorm.DB, user *models.User, form *registerForm
 
 	// Referral (#1496/#1534): only when the ref param was provided.
 	if form.Ref != "" && form.Ref != refCode {
-		var referrer models.User
-		if db.Where("ref_code = ?", form.Ref).First(&referrer).Error == nil {
+		if referrer := findActiveReferrerByRefCode(db, form.Ref); referrer != nil {
 			db.Create(&models.Referral{
 				ReferrerID: referrer.ID,
 				RefereeID:  user.ID,
@@ -488,6 +503,13 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 					photoUpdates["id_photo_back"] = key
 				case "other":
 					photoUpdates["id_photo_other"] = key
+				}
+			}
+			// #3562: 用户自报的第二证件类型随第二证件照一起持久化；
+			// 历史会话缺类型/非法类型保持 NULL（不阻塞已支付建户）。
+			if form.IDPhotos["other"] != "" {
+				if docType := strings.TrimSpace(form.IdPhotoOtherType); validSecondDocType(docType) {
+					photoUpdates["id_photo_other_type"] = docType
 				}
 			}
 			if len(photoUpdates) > 0 {

@@ -14,6 +14,9 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { dialog } from '../../src/platform'
 
 const emit = (line) => process.stdout.write(`${line}\n`)
+// #3562: 注册页新增第二证件类型 Picker（taro-shim 映射为 select），地址用例只定位省/市/区下拉。
+const addressSelects = () => Array.from(document.querySelectorAll('select'))
+  .filter((sel) => sel.getAttribute('data-testid') !== 'register-second-doc-type-picker')
 
 const jsonResponse = (payload, status = 200) => ({
   ok: status < 400,
@@ -50,13 +53,13 @@ async function fillForm() {
   fireEvent.change(screen.getByPlaceholderText('请输入密码'), { target: { value: 'Passw0rd!' } })
   fireEvent.change(screen.getByPlaceholderText('请再次输入密码'), { target: { value: 'Passw0rd!' } })
 
-  const selects = document.querySelectorAll('select')
+  const selects = addressSelects()
   expect(selects.length).toBe(2)
   fireEvent.change(selects[0], { target: { value: '上海市' } })
   await waitFor(() => expect(selects[1].options.length).toBeGreaterThan(1))
   fireEvent.change(selects[1], { target: { value: '徐汇区' } })
   // #3558：直辖市无第三级区，第三「区」下拉框不渲染
-  expect(document.querySelectorAll('select').length).toBe(2)
+  expect(addressSelects().length).toBe(2)
   expect(selects[1].value).toBe('徐汇区')
   fireEvent.change(screen.getByPlaceholderText('详细地址'), { target: { value: '五角场' } })
   fireEvent.change(screen.getByPlaceholderText('邮编（选填）'), { target: { value: '200001' } })

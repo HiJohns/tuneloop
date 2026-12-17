@@ -38,6 +38,8 @@ func TestRoleTemplates3568(t *testing.T) {
 	siteMemberNoPrice := !templateHas3568("site_member", "instrument:price")
 	siteAdminHasDelete := templateHas3568("site_admin", "instrument:delete")
 	merchantAdminHasDelete := templateHas3568("merchant_admin", "instrument:delete")
+	siteMemberKeepsAmountEdit := templateHas3568("site_member", "order:amount_edit")
+	siteAdminKeepsAmountEdit := templateHas3568("site_admin", "order:amount_edit")
 
 	fmt.Printf("SITE_MEMBER_HAS_DELETE=%d\n", boolToken3568(siteMemberHasDelete))
 	fmt.Printf("MERCHANT_STAFF_HAS_DELETE=%d\n", boolToken3568(merchantStaffHasDelete))
@@ -61,8 +63,11 @@ func TestRoleTemplates3568(t *testing.T) {
 	if !siteAdminHasDelete || !merchantAdminHasDelete {
 		t.Fatalf("site_admin/merchant_admin must keep instrument:delete")
 	}
-	if got := len(AllRoleTemplates["site_member"].CusPermCodes); got != 13 {
-		t.Fatalf("site_member code count = %d, want 13", got)
+	if !siteMemberKeepsAmountEdit || !siteAdminKeepsAmountEdit {
+		t.Fatalf("site_member/site_admin must keep order:amount_edit from develop")
+	}
+	if got := len(AllRoleTemplates["site_member"].CusPermCodes); got != 14 {
+		t.Fatalf("site_member code count = %d, want 14", got)
 	}
 	if got := len(AllRoleTemplates["merchant_staff"].CusPermCodes); got != 14 {
 		t.Fatalf("merchant_staff code count = %d, want 14", got)

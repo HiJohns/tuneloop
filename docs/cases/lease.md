@@ -270,7 +270,8 @@ steps:
         role: [staff]
         gate: "订单状态 = returning"
         reach: "PC 收货界面 → 扫码 → 验收"
-        controls: [扫码输入, 拍照, 条件选择(good/damaged), 提交按钮]
+        # #3566：PC 库管工作台 /warehouse returning 行与扫码验收弹窗动作按钮为「无损坏」/「有损坏」
+        controls: [扫码输入, 拍照, 无损坏/有损坏, 提交按钮]
         displays: [乐器信息, 租赁信息]
         ops:
           - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}
@@ -435,7 +436,8 @@ steps:
         role: [staff]
         gate: "订单状态 = returning"
         reach: "PC 收货界面 → 扫码 → 验收"
-        controls: [扫码输入, 拍照, 条件选择, 提交按钮]
+        # #3566：PC 库管工作台 /warehouse returning 行与扫码验收弹窗动作按钮为「无损坏」/「有损坏」
+        controls: [扫码输入, 拍照, 无损坏/有损坏, 提交按钮]
         displays: [乐器信息, 逾期天数]
         ops:
           - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}
@@ -478,7 +480,8 @@ steps:
          role: [staff]
          gate: "订单状态 = returning"
          reach: "员工工作台 → 收货验收（订单详情 → 接收按钮跳转）"
-         controls: [扫码输入, 拍照, 条件选择(good/damaged), 定损金额输入, 评论输入]
+         # #3566：PC 库管工作台 /warehouse returning 动作按钮为「无损坏」/「有损坏」
+         controls: [扫码输入, 拍照, 无损坏/有损坏, 定损金额输入, 评论输入]
          displays: [乐器信息, 租赁信息]
          ops:
            - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}
@@ -1043,7 +1046,7 @@ steps:
 
 1. **确认订单页**：展示租金与全额押金；**乐器全额押金 > 0 时**提供一个「**差额押金**」拉杆——
    打开后显示担保人规则与**已保存担保人列表（可直接勾选，≥2 位）**，并可在本页新增担保人。
-   新增担保人前可点击「下载担保合同模板」获取模板（H5 新窗口打开；weapp `downloadFile` + `openDocument`，失败复制链接并 toast）；填写担保人信息后必须上传身份证正反面及必需「担保合同」照片（模板为静态 PDF，合同照片走通用上传接口 `POST /api/upload`，不写入用户本人第二证件），保存后选中 ≥2 位担保人。
+   新增担保人前可点击「下载担保合同模板」获取模板（H5 新窗口打开；weapp `downloadFile` + `openDocument`，失败复制链接并 toast）；填写担保人信息后必须上传身份证正反面及必需「担保合同」照片（模板为静态 PDF，担保人三张照片（身份证正反面及担保合同）均走通用上传接口 `POST /api/upload`，不调用 `POST /api/user/id-photo` / `DELETE /api/user/id-photo`，不写入/不失效顾客本人证件与实名状态），保存后选中 ≥2 位担保人。
    全额押金 = 0 的乐器不显示该拉杆（零押金场景）。
    - ~~确认页只展示全额、档位在支付页选~~（#2352 Rev.2 原方案，**#2357 已改判**：支付页选择位于页面最底部，决定过于重要不宜隐藏）。
 2. 点「提交订单」→ **建单**（携带所选档位与担保人，`deposit_credit_path=payscore`）→ 跳转**独立信用评测页**
@@ -1189,6 +1192,18 @@ steps:
 - checklist-verify：L-08 各 seq 的 page/controls/api 在 weapp+h5 均通过（#1610/#1611/#1612 实现后）
 
 ---
+
+### 待支付订单金额修改（#3516）
+
+- **适用**：`reserved`（待支付）订单；后台网点管理员/网点员工（`site_admin` / `site_member`，具备 `order:amount_edit` 权限位）在 PC 订单详情页「金额明细」点击「修改金额」。
+- **流程**：弹窗逐项编辑租金/押金/物流费（留空=不改）→ 选择原因分类并填写原因 → 预览「修改前 → 修改后」与应付 → 提交 → 详情与日志刷新。
+- **用例**：
+  1. `reserved` 订单可改租金/押金/物流费；修改后 `GET /api/orders/:id` 的 `fee_detail` 与应付金额按新值逐分一致（押金改动清空 `deposit_tier`）；
+  2. 非 `reserved` 状态（含 `paid`、`in_transit`、`in_lease`、`completed`、`cancelled` 等）→ 409 / `40904`；
+  3. 无 `order:amount_edit` 权限（顾客/维修工程师/商户管理员/系统管理员默认无）→ 403 / `40305`；跨网点/跨租户订单 → 404 / `40400`；匿名 401；
+  4. 每次修改写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象，含 `items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、原因、操作人）与 `audit_logs`（`action=order.amount_edited` 同份 details）；未变更项不出现；`GET /api/orders/:id` 与 `GET /api/orders/:id/logs` 返回的 `detail` 为对象；
+  5. 重复 `request_id` 幂等返回原结果、不重复写日志/审计/不改订单；负金额、空原因、无变化 → 400 / `40002`；
+  6. 改价后旧 `pending` rent 支付记录关闭（`fail_reason=order_amount_edited`）并尽力 `CloseOrder`；用户支付按新应付成交（prepay 忽略客户端旧金额、旧金额/已关闭回调被拒绝且订单保持 `reserved`）；支付页传押金档位不覆盖人工押金。
 
 ## 域级参考
 

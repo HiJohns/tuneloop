@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3574,
+  "build": "1.0.9b8b2b0f09dc",
+  "commit": "9b8b2b0f09dcae236e074cb1fbc54c6bf523af93",
+  "dirty": false,
+  "plan_sha256": "f48b2a907a5efe7f23ad1d7541482a16f11ae1ace7d8b64c5a8ec508e90d51a6",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3574.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3574/R1-confirm-persist.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`D3574_CONFIRM_VISIBLE_1800=1` `D3574_CONFIRM_VISIBLE_3000=1` `D3574_CONFIRM_UNRESOLVED_3000=1` `D3574_CONFIRM_ON_TIMEOUT_NOT_CALLED=1` `D3574_CONFIRM_CANCEL_FALSE=1` `D3574_CONFIRM_OK_TRUE=1` `D3574_CONFIRM_PREMATURE_DISMISS=0`",
+      "actual": "vitest jsdom fake timers 真实 render/fireEvent：Render DialogHost + confirm，advance 1800ms/3000ms 后弹窗仍在、promise 未 settle、onTimeout 未调用；点击取消 resolve false，再次展示超过 3000ms 后点击确定 resolve true；D3574_CONFIRM_VISIBLE_1800=1 VISIBLE_3000=1 UNRESOLVED_3000=1 ON_TIMEOUT_NOT_CALLED=1 CANCEL_FALSE=1 OK_TRUE=1 PREMATURE_DISMISS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "advance 1800/3000ms 后弹窗消失或 promise 提前 resolve → `D3574_CONFIRM_VISIBLE_1800=0`/`VISIBLE_3000=0`/`UNRESOLVED_3000=0`/`PREMATURE_DISMISS=1`；`onTimeout` 被调用 → `ON_TIMEOUT_NOT_CALLED=0`；取消/确定结果错误 → `CANCEL_FALSE=0`/`OK_TRUE=0`",
+      "negative_result": "负例可判假：修复前 advance 1800/3000ms 后弹窗消失或提前 resolve → VISIBLE_1800/VISIBLE_3000/UNRESOLVED_3000=0、PREMATURE_DISMISS=1；onTimeout 被调用 → ON_TIMEOUT_NOT_CALLED=0；取消/确定结果错误 → CANCEL_FALSE=0/OK_TRUE=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3574.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3574/R2-alert-queue-toast.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`D3574_ALERT_VISIBLE_3000=1` `D3574_ALERT_OK_UNDEFINED=1` `D3574_QUEUE_FIRST_VISIBLE_3000=1` `D3574_QUEUE_SECOND_HIDDEN=1` `D3574_QUEUE_SECOND_UNRESOLVED=1` `D3574_QUEUE_SECOND_VISIBLE_3000=1` `D3574_QUEUE_SECOND_OK_TRUE=1` `D3574_TOAST_VISIBLE_HALF=1` `D3574_TOAST_AUTO_DISMISS=1`",
+      "actual": "vitest jsdom fake timers 真实 render/fireEvent：alert 展示 3000ms 后仍在并点击确定 resolve undefined；两个 confirm 连续入队 advance 3000ms 后第一项仍在、第二项未显示且未 settle，取消第一项后第二项展示并再 advance 3000ms 后仍在、确定 resolve true；toast duration=250 advance 100ms 仍可见、advance 260ms 自动消失并 resolve undefined；9 个 D3574_* token 全部为 1；首行 provenance，末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "alert 3s 后消失 → `ALERT_VISIBLE_3000=0`；队列第二项 3000ms 内被 fallback 移除/提前 resolve → `QUEUE_SECOND_HIDDEN=0`/`QUEUE_SECOND_UNRESOLVED=0`；轮到第二项 3s 消失 → `QUEUE_SECOND_VISIBLE_3000=0`；toast 半程消失或 duration 后仍在 → `TOAST_VISIBLE_HALF=0`/`TOAST_AUTO_DISMISS=0`",
+      "negative_result": "负例可判假：修复前 alert 3s 后消失 → ALERT_VISIBLE_3000=0；队列第二项 3000ms 内被 fallback 移除或提前 resolve → QUEUE_SECOND_HIDDEN=0/QUEUE_SECOND_UNRESOLVED=0；轮到第二项 3s 消失 → QUEUE_SECOND_VISIBLE_3000=0；toast 半程消失或 duration 后仍在 → TOAST_VISIBLE_HALF=0/TOAST_AUTO_DISMISS=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3574.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3574/R3-fallback-no-host-unmount.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`D3574_NO_HOST_NOT_BEFORE_1500=1` `D3574_NO_HOST_DEFAULT_FALLBACK=1` `D3574_NO_HOST_ON_TIMEOUT_RESULT=1` `D3574_EXPLICIT_TIMEOUT_FALLBACK=1` `D3574_UNMOUNT_VISIBLE_BEFORE=1` `D3574_UNMOUNT_RELEASE_FALLBACK=1`",
+      "actual": "vitest jsdom fake timers 真实 render/unmount：无宿主 showDialog 带 onTimeout 在 1499ms 未 resolve、1500ms resolve native；显式 timeoutMs=20 按 20ms fallback；宿主展示 confirm 后 unmount 再 advance 30ms 走 onTimeout resolve native；6 个 D3574_* token 全部为 1；首行 provenance，末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "无宿主 1499ms 前 resolve → `NO_HOST_NOT_BEFORE_1500=0`；1500ms 未 fallback → `NO_HOST_DEFAULT_FALLBACK=0`/`NO_HOST_ON_TIMEOUT_RESULT=0`；显式 timeout 失效 → `EXPLICIT_TIMEOUT_FALLBACK=0`；卸载后悬挂 → `UNMOUNT_RELEASE_FALLBACK=0`",
+      "negative_result": "负例可判假：无宿主在 1499ms 前 resolve → NO_HOST_NOT_BEFORE_1500=0；1500ms 未 fallback → NO_HOST_DEFAULT_FALLBACK=0/NO_HOST_ON_TIMEOUT_RESULT=0；显式 timeout 失效 → EXPLICIT_TIMEOUT_FALLBACK=0；宿主卸载后悬挂 → UNMOUNT_RELEASE_FALLBACK=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3574.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3574/R4-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`D3574_SRC_USES_FALLBACK_HELPER=1` `D3574_SRC_CLAIMS_HOST_OWNERSHIP=1` `D3574_ESLINT_EXIT=0` `D3574_ESLINT_UNDEF=0` `D3574_VITEST_EXIT=0` `D3574_H5_BUILD_EXIT=0` `D3574_WEAPP_BUILD_EXIT=0` `D3574_WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "源码静态接线断言通过（AppDialog.jsx 导入并使用 DIALOG_HOST_TIMEOUT_MS/shouldFallbackOnTimeout，claimDialogItem/releaseDialogItem 清 timer 并设置 consumed/owner）；ESLint exit 0 且 no-undef=0；定向 vitest 5 个文件 26 tests passed exit 0；fresh build:h5 exit 0；fresh build:weapp exit 0；weapp wxml 原生 HTML 探针命中 0；8 个 D3574_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "未用 helper/未在 claim 清 timer → `SRC_*` 0；ESLint 失败/`no-undef>0` → 对应 token 非 0；vitest 失败 → `D3574_VITEST_EXIT` 非 0；H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0；wxml 含原生 HTML 标签 → `WEAPP_RAW_HTML_COUNT>0`；跑全量 smoke/go suite → P20 `E_LOCAL_FULL_SUITE`",
+      "negative_result": "负例可判假：未用 helper/未在 claim 清 timer → SRC_* 变为 0；ESLint 失败或 no-undef>0 → ESLINT_EXIT/ESLINT_UNDEF 非 0；vitest 失败 → VITEST_EXIT 非 0；构建失败 → H5_BUILD_EXIT/WEAPP_BUILD_EXIT 非 0；wxml 含原生 HTML 标签 → WEAPP_RAW_HTML_COUNT>0",
+      "pass": true
+    }
+  ]
+}

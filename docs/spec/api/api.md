@@ -680,9 +680,9 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 **#3561 有未归还乐器禁止删除/清空**：未归还订单状态集唯一为 `in_lease` / `returning` / `expired`（`in_lease` 在租、`expired` 逾期未归还、`returning` 已发起归还但尚未验收；`reserved`/`paid`/`pending_shipment`/`in_transit`/`shipped` 尚未签收起租、`returned` 已归还、`completed`/`cancelled`/`deposit_refunding`/`damage_appealing`/`pending_damage_response`/`transferred` 均已归还/结算/终态，不拦）。命中该状态集时 `DELETE /api/user/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`（`side=front|back|other`）以及 `PUT /api/users/me`、`PUT /api/admin/user-management/:id` 清空已有 `id_photo_front`/`id_photo_back`（`next==""` 且当前非空；替换为新图不拦）统一返回 HTTP `409` + `code=40900` + `message=「您有乐器未归还，不允许删除」`，且守卫先于任何物理文件删除、DB 写入、审计、通知（零副作用）；`side=front|back` 删除旧值非空时在同一事务内重置 `face_verified=false`/`face_verify_method=NULL`/`face_verified_at=NULL` 并拒绝 pending 非 `second_doc` 批次（`registration`/`identity`，reason=`证件已变更，请重新采集`），仅删正面或反面同样撤回全部 pending 申请；`side=other` 删除在同一事务内清空 `id_photo_other`/`id_photo_other_type`/`intro_letter_url`、`id_photo_other_verified=false` 并拒绝 pending `second_doc` 批次（reason=`second document deleted`，失败显式 5xx 回滚，不残留审核队列行），不改 `face_verified`；物理文件删除在事务提交后 best-effort 执行。`GET /api/users/me` 返回 `has_unreturned_rental` bool（复用同一状态集/谓词；查询失败降级为 `false` 不阻断资料读取）。
 
-**审核端（#3162 取代 #2057 裁定3）**: 第二证件类型与介绍信已退役 —— `kind=second_doc` 的 approve **不再要求** `second_doc_type`、**不再返回** `40912 no_intro_letter`，只写 `id_photo_other_verified=true`；请求若仍带 `second_doc_type` 一律接受并忽略。审核队列条目仍返回历史只读的 `id_photo_other_type` / `intro_letter_url`（历史值可能为空，前端须容忍）。
+**审核端（#3562 恢复类型选择，取代 #3162 类型退役口径）**: 第二证件类型由**用户提交**（`student | teacher | work | other`）并持久化到 `users.id_photo_other_type`；`kind=second_doc` 的 approve/reject **不要求也不采用**请求体 `second_doc_type`（旧客户端字段接受并忽略，不改用户类型），只写 `id_photo_other_verified=true`/批次状态；审计快照在用户类型非空时记录 `second_doc_type`（历史空类型省略该键，不阻塞审核）。审核队列条目的 `id_photo_other_type` 返回用户本次提交所选类型（历史为空返回空串），PC 审核页只读展示。介绍信 `intro_letter_url` 仍维持退役只读（不回归 `40912 no_intro_letter`）。
 
-> **#2311 审核分离**：`kind=registration` 的 approve 只写实名/`face_verified`，不再要求或写入 `second_doc_type`/`id_photo_other_verified`；第二证件由独立的 `kind=second_doc` 批次复审（#3162 起 approve 只写 `id_photo_other_verified=true`，类型列不再写入且为历史只读）。注册完成时若有第二证件，服务端幂等创建 `second_doc` pending 批次。删除第二证件（`side=other`）会清空 `id_photo_other_type`/`id_photo_other_verified`/`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`。
+> **#2311 审核分离**：`kind=registration` 的 approve 只写实名/`face_verified`，不要求或写入 `second_doc_type`/`id_photo_other_verified`；第二证件由独立的 `kind=second_doc` 批次复审（#3562：approve 只写 `id_photo_other_verified=true`，类型来自用户提交且只读展示，审核请求不改类型）。注册完成时若有第二证件，服务端幂等创建 `second_doc` pending 批次并持久化用户所选类型。删除第二证件（`side=other`）会清空 `id_photo_other_type`/`id_photo_other_verified`/`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`。
 
 **创建订单**（`POST /api/user/orders`、`/user/orders/batch`）：新增前置校验 →
 - 缺证件照 / `face_verified=false` → `40310 need_identity`，`data.reasons: ["no_id_photo" | "not_verified"]`
@@ -712,6 +712,72 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - **网点移除成员**：IAM `BindUser action=unbind`（单 relation）
 - **商户删除**：级联解绑商户 + 下属网点成员 relation（用户记录保留）
 - **标记删除**：beaconiam `DELETE /api/v1/users/:id`（`DeactivateUser`）——status→inactive + 停用全部 relation + 吊销 token；用户记录保留，可重新加回
+
+#### 账密登录多上下文响应（#3565）
+
+`POST /api/auth/login` 转发 IAM password grant。当 IAM 判定用户存在多个可登录上下文（多个非 `member` active 组织关系，或组织关系 + `customer` 功能角色）时，响应不再直接发放 token，而是：
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "needs_context_selection": true,
+    "user_id": "uuid",
+    "exchange_token": "single-use-exchange-token",
+    "contexts": [
+      { "type": "org", "org_id": "uuid", "org_name": "卡丹萨西铁营", "role": "STAFF", "functional_roles": ["site_member"], "label": "卡丹萨西铁营", "rank": 0, "role_badges": ["员工"] },
+      { "type": "customer", "label": "顾客", "rank": 1, "role_badges": ["顾客"] }
+    ]
+  }
+}
+```
+
+- **不返回** `access_token`、**不写** auth cookie；`exchange_token` 为一次性凭证（IAM TTL 5 分钟，消费即失效）。
+- `contexts` 与 `GET /api/auth/wx-accounts` 同源：经 #3243 展示契约（label 消歧、组织在前/顾客最后、`rank`、`role_badges`）富化。
+- 单上下文/单组织仍返回既有 `{access_token, refresh_token, expires_in, token_type}` 响应并设置 cookie。
+- 登录标识：`identifier` 支持用户名 / 邮箱 / 11 位手机号（邮箱/用户名大小写不敏感；手机号接受 `+86`/`86` 前缀）。非 11 位纯数字（如 `456789`）不是手机号，按未知用户名处理（`40006` 用户名或密码错误）。
+- `PostRegister` 自动登录遇到 selection 响应时内部选择 `customer` 上下文，失败则返回 `500/50000`，禁止以空 token 继续写 cookie。
+
+### 2.2b 账密上下文选择与切换（#3565）
+
+#### `POST /api/auth/login-select`
+
+**tuneloop 端点**：登录点选择（`userOptionalAuth` 组；经 `backend/handlers/auth_login_contexts_3565.go::PostLoginSelect`）
+
+**Body**：
+```json
+{ "exchange_token": "single-use-exchange-token", "context": "uuid | customer" }
+```
+- `context` 必填（缺失 → `400 / 40002`）。
+- **exchange_token 模式**：携带 `exchange_token` 时转发 IAM password-login-select 端点，消费一次性凭证并按所选上下文签发 token；不要求登录态。
+- **已登录切换模式**：未携带 `exchange_token` 时要求当前请求已登录（`40104`），从 `Authorization: Bearer` / `token` cookie 取令牌，转发 IAM select-org 端点：组织上下文传 `{org_id}`；顾客上下文传 `{context:"customer", client_id:<IAM_NAMESPACE>_wechat}`（仅 `app_type=wechat` client 允许顾客上下文）。
+- 成功：`200 / 20000`，`data` 为 token 响应（`access_token`/`refresh_token`/`token_type`/`expires_in`），并设置 auth cookie。
+- 失败映射（不回显上游原文）：
+  - 过期/已用 `exchange_token` → `401 / 40110`「登录凭证已过期，请重新登录」
+  - 非成员/无权（`not a member of this organization` / `not a customer`）→ `403 / 40303`「无权选择该登录点」
+  - 匿名无令牌 → `401 / 40104`
+  - 上游异常/传输失败 → `502 / 50001`「登录服务暂不可用，请稍后重试」
+
+#### `GET /api/auth/login-contexts`
+
+**tuneloop 端点**：登录上下文查询（`userOptionalAuth` 组；经 `backend/handlers/auth_login_contexts_3565.go::LoginContexts`）
+
+- 要求已登录（匿名 → `401 / 40104`），转发 `Authorization: Bearer <token>` 到 IAM login-contexts 端点。
+- 成功：`200 / 20000`：
+```json
+{
+  "code": 20000,
+  "data": {
+    "user_id": "uuid",
+    "contexts": [
+      { "type": "org", "org_id": "uuid", "org_name": "卡丹萨西铁营", "role": "STAFF", "functional_roles": ["site_member"], "label": "卡丹萨西铁营", "merchant_name": "卡丹萨", "site_name": "卡丹萨西铁营", "rank": 0, "role_badges": ["员工"] },
+      { "type": "customer", "label": "顾客", "rank": 1, "role_badges": ["顾客"] }
+    ]
+  }
+}
+```
+- contexts 复用与微信上下文列表相同的 #3243 展示契约（`loginContextsPayload3565` → `finalizeWxIdentityResponse` → `wxIdentityContextsJSON`），不另写第二套 label/排序逻辑。
+- 上游错误按 `login-select` 同一映射（无权 `403/40303`、上游异常 `502/50001`）。
 
 ---
 
@@ -818,7 +884,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 |---|---|---|
 | `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
 | `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
-| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；无类型选择口径不变 |
+| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；#3562：第二证件类型恢复必选，`GET /api/users/me` 返回 `id_photo_other_type` 当前值（历史空值可为 null） |
 | `id_photo_other_reject_reason` | string | #3518：仅 `id_photo_other_status=rejected` 时为最新 `second_doc` 批次 `reject_reason` 去除首尾空白；其它状态恒为 `""`；兼容新增字段，旧客户端忽略；不得重新引入类型写入 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
@@ -833,7 +899,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | `username` | string | 4–32 位字母、数字、下划线；调用 IAM `PUT /users/:id` 并同步本地 `users.username`；命名空间内冲突 → `40900`「用户名已被占用，请换一个」 |
 | `password` | string | ≥8 位且含大写/小写/数字；IAM 更新后 bump `token_version`，响应 `data.relogin=true`，客户端必须重新登录 |
 | `name` / `nickname` / `phone` / `email` | string | 兼容既有资料更新；`email` 变更仍走 IAM 确认邮件 |
-| `id_photo_other_type` | string | **历史字段（#3162 退役）**：仍接受（旧客户端兼容）但一律忽略 —— 不校验枚举、不加锁、不写库、不回显；`GET /api/users/me` 仍只读返回历史值，非法值也不再 `40002` |
+| `id_photo_other_type` | string | **#3562 恢复必选校验**：提供时 trim；非空且非 `student/teacher/work/other` → `40002`（`id_photo_other_type 需为 student/teacher/work/other`）；用户已有 `id_photo_other` 且提交值为空（试图清空类型）→ `40002`（无类型不可保存）；`id_photo_other_verified=true` 且新值 != 当前值 → `40903`（`第二证件类型已认证，用户不可修改`）；未认证时实际变化写 `users.id_photo_other_type` 并在响应 `data.id_photo_other_type` 回显；无照片时允许空值/未提交 |
 | `expect_iam_sub` | string | **目标身份声明（#2992）**：写入主体应等于该 IAM user id。仅当请求**写凭据**（`username` 或 `password` 非空）时校验；与会话 JWT `sub` 不一致 → `403` + `40304`（中文「当前登录的账号不是目标账号，请重新登录后再设置」），**不调用 IAM、不写本地**，只落 `audit_logs`（`action=user.credentials_identity_mismatch`）。省略该字段时按既有单会话语义执行（兼容旧客户端）；纯资料更新（姓名/昵称/证件等）不受该字段影响 |
 
 **响应**：`{code:20000, data:{status:"success", relogin?:true, username?:string, needs_credentials?:boolean}}`。
@@ -3675,7 +3741,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 }
 ```
 
-> **#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求）；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
+> **#3562 第二证件类型展示**：`GET /api/admin/face-review/queue` 的 `id_photo_other_type` 即用户本次提交所选类型（`second_doc` 条目；历史空值返回空串 `""`），PC 队列列/弹窗/历史详情只读展示；历史空类型显示「未指定（历史数据）」，审核不因缺类型被阻塞。
+
+**#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求）；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
 
 **响应**:
 ```json
@@ -3784,6 +3852,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 **Additive 响应字段（#3515 D-9）**：`data` 追加只读字段 `deposit_credit_path`（`internal`/`payscore`，空=历史订单）、`credit_state`（支付分信用状态快照，空=未走支付分）、`invoice_applied`（bool）、`invoice_applied_at`（时间）。仅向后兼容扩展，不新增端点、不改变既有字段语义。
 
 **日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
+
+**日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
 
 **响应**:
 ```json
@@ -3917,7 +3987,23 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（`site_admin`/`site_member` 仅本 org；跨网点 404；顾客仅本人；匿名 401）。
 
-**响应**：`data = { logs: [{ event, event_label, time, operator, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。结构化日志明细（若条目携带 `detail`）由 PC 时间线原样展示，不得丢弃。
+**响应**：`data = { logs: [{ event, event_label, time, operator, detail, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。`detail` 为解析后的 JSON 对象（无明细为 `null`，不得为转义字符串）：`items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、`reason_code`/`reason_text`、`request_id`、`operator{id,name,role,org_id}`；PC 时间线展示逐项「label：¥before → ¥after」/原因/操作人，不得丢弃。
+
+### 6.5.2 待支付订单金额修改（#3516）
+
+| 项 | 值 |
+|----|----|
+| 方法 | `PUT` |
+| 路径 | `/api/orders/:id/amounts` |
+| 门禁 | `authRequired` + `ExplicitTenantScope` + `RequireCusPermStrict("order:amount_edit")`（fail-closed：无权限位/未知码/系统级角色默认 403 `40305`，匿名 401）；订单可见性复用 `applyOrderVisibilityScope`，跨网点/跨租户查询 miss → 404 `40400` |
+| 可编辑字段（仅 `reserved` 待支付订单） | `monthly_rent_cents`（租金，合同总租金）/ `deposit_cents`（押金）/ `shipping_fee_cents`（物流费）；`coupon_discount` 不在 v1 可编辑范围 |
+| 请求体 | `{ monthly_rent_cents?, deposit_cents?, shipping_fee_cents?, reason_code?, reason_text, request_id }`；金额为整分且 `0 ≤ v ≤ 100000000000`；`reason_text` trim 后必填且 ≤200 字符；`reason_code` ∈ `negotiation_discount/fee_waiver/shipping_adjust/compensation/other`（空按 `other`）；`request_id` 必填 1..64 字符 |
+| 行为 | 单事务：行锁 + scope → 按 `request_id` 幂等去重（命中返回原 `data`，不重复写入）→ 非 `reserved` / 金额基准缺失 409 `40904` → 无变化/负金额/空原因等 400 `40002` → 重写 `pricing_breakdown`（`total_amount`/`final_daily_rent`/`base_daily_rent`/`tier_segments`/`deposit`/`shipping_fee`；保留乐器原价快照 `total_price` 不被覆盖）并同步订单字段与 `order_term_versions` version=1 租金快照 → 关闭旧 pending `rent` 支付记录（`fail_reason=order_amount_edited`）并在提交后尽力 `CloseOrder` → 写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象）与 `audit_logs`（`action=order.amount_edited`，`details` 同这份 JSON） |
+| 成功响应 | `200 / 20000`，`data = { order_id, items:[{field,label,before_cents,after_cents,delta_cents}], total_before_cents, total_after_cents, reason_code, reason_text, request_id }`；`items` 仅包含实际发生变化的项 |
+| 日志/审计 `detail` 结构 | `{ items, total_before_cents, total_after_cents, reason_code, reason_text, request_id, operator:{id,name,role,org_id} }`（`order_logs.detail` 与 `audit_logs.details` 同份；`audit_logs.details` 同事务写入，失败回滚 500 `50000`） |
+| 支付一致性 | `rentOrderPayableCents = round(pricing_breakdown.total_amount) + deposit + shipping_fee`；rent prepay 有 PB 时忽略客户端 `req.Amount` 按该权威应付建单；改价清空 `deposit_tier`，prepay 仅在 `deposit_tier != ""` 时应用档位覆盖；回调拒绝 `closed` 记录或与当前应付不一致的旧金额记录 |
+| 错误码 | `40002`（参数/金额/原因/无变化）、`40100`（匿名）、`40305`（无 `order:amount_edit` 权限位或严格门禁拒绝）、`40400`（订单不存在/跨 scope）、`40904`（非 `reserved` 或金额基准缺失）、`50000`（事务/审计写入失败回滚） |
+| 关联模型/迁移 | `order_logs.detail JSONB`（迁移 `20261217001_order_logs_detail`，`defaultMigrationArtifacts` 登记）；`GET /api/orders/:id` 与 `GET /api/orders/:id/logs` 返回 `detail` 对象 |
 
 ---
 
@@ -5697,9 +5783,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
-**#3162（`side=other` 第二证件）**: 第二证件只需上传证件照 —— **无类型、无介绍信要求**。
-- 表单字段 `second_doc_type` / `intro_letter_url` 仍接受（旧客户端兼容），但**不校验、不落库、不报错**（不再有 `40902 no_intro_letter`，非法枚举也不返回 `40002`）
-- `id_photo_other_type` / `intro_letter_url` 为历史只读列：提交/更换第二证件只重置 `id_photo_other_verified=false`，历史值原样保留（不回填、不清空）
+**#3562（`side=other` 第二证件必须指定类型）**: 第二证件类型枚举 `student | teacher | work | other`（学生证/教职工证/工作证/其他），新入口无类型不可提交；介绍信仍维持 #3162 退役。
+- `side=other` 必填 `second_doc_type`（trim 后必须为四值之一）；缺失/非法 → HTTP `400` + `code=40002` + `message="second_doc_type 必填且需为 student/teacher/work/other"`，且先于任何文件保存/DB 写入（零副作用）——旧客户端不传类型同样拒绝
+- 合法上传：写入 `users.id_photo_other_type = second_doc_type`，同次重置 `id_photo_other_verified=false` 并幂等确保 `second_doc` pending 批次；替换第二证件同步更新类型并重新进入 `second_doc` 复审；成功文案「第二证件照已提交审核」
+- `intro_letter_url` 仍接受并忽略（不校验、不落库、不返回 `40902 no_intro_letter`）；历史 `intro_letter_url` 只读值不被改动
 - **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
 - **#3161/#3517（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason=`证件已变更，请重新采集`，`second_doc` pending 保留）、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息；`front/back 任一缺失` 时派生 `none`；`PUT /api/admin/user-management/:id` 同规则
 - **#3561（删除守卫与撤回）**：存在 `in_lease`/`returning`/`expired` 订单时 `DELETE /api/user/id-photo`（`front|back|other`）与 admin 版均返回 `409` + `code=40900` + `message=「您有乐器未归还，不允许删除」`，零副作用；`PUT /api/users/me`、`PUT /api/admin/user-management/:id` 清空已有 `id_photo_front`/`id_photo_back` 同样 409/40900（替换不拦）。`DELETE /api/user/id-photo?side=front|back` 删除旧值非空时在同一事务内重置 `face_verified=false`/method/at 并拒绝 pending `registration`/`identity`（仅删单面也撤回申请），`side=other` 清列/重置 `id_photo_other_verified=false` 与拒绝 pending `second_doc` 同事务、失败 5xx 回滚；`GET /api/users/me` 新增 `has_unreturned_rental` bool。
@@ -5834,6 +5921,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 }
 ```
 
+**第二证件类型（#3562）**: 请求体 `id_photo_other_type` 非空必须为 `student | teacher | work | other`，否则 `40002`；携带 `id_photos.other` 非空但类型为空同样 `40002`（无类型不可提交）；合法类型写入 `form_data.id_photo_other_type`。
+
 **收货地址落库（#3313）**: 请求体里的 `address`（`province` / `city` / `district` / `detail` / `postal_code`）随表单存进 `registration_sessions.form_data`，并在**支付回调建户**（或 `rebind` 恢复）的同一事务内写入 `user_addresses`（`completeRegistrationFromSession`）。口径：
 
 | 维度 | 规则 |
@@ -5854,7 +5943,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **请求参数**: `file` (image), `side` (front|back|other)
 
-**#3162（`side=other` / `side=intro`）**: 同 `POST /api/user/id-photo` —— `second_doc_type` / `intro_letter_url` 仍接受但忽略（不校验、不报错、不写 form_data）。`side=intro` 仍接受（旧客户端不报错），但介绍信存储键不再写入 `form_data.intro_letter_url`。注册完成（含 `activateReservedLocalUser` / legacy 创建用户两条路径）**不再写** `users.id_photo_other_type` / `users.intro_letter_url`（#2435 的「注册完成必须持久化类型」随 #3162 废止）；照片键（front/back/other）仍照常转移，`second_doc` 批次仍幂等创建。
+**#3562（第二证件类型必选，取代 #3162 类型退役口径）**:
+- `POST /api/auth/registration-sessions`：请求体 `id_photo_other_type` 非空时必须为 `student/teacher/work/other`，否则 `40002`（`second_doc_type 必填且需为 student/teacher/work/other`）；若携带 `id_photos.other` 非空而 `id_photo_other_type` 为空 → `40002`（无类型不可提交）；合法时写入 `registerForm.IdPhotoOtherType`（`form_data`）
+- `POST /api/auth/registration-sessions/:id/id-photo`：`side=other` 必填 `second_doc_type`（缺失/非法 → `40002`，先于文件保存，零副作用）；合法时写入 `form_data.id_photos.other` 与 `form_data.id_photo_other_type`。`side=intro` 仍接受（旧客户端不报错）但不写 `form_data.intro_letter_url`
+- 注册完成（预留用户与 legacy 两条路径）：`form.IDPhotos["other"]` 非空且 `form.IdPhotoOtherType` 合法时，在转移照片的同一 `photoUpdates` 中写 `users.id_photo_other_type`；`intro_letter_url` 仍不写。存量已支付历史会话若第二证件照存在但类型缺失/非法 → 照片照常转移、类型保持 NULL（只读兼容，不阻塞建户）；照片键（front/back/other）仍照常转移，`second_doc` 批次仍幂等创建。
 
 **响应**:
 ```json
@@ -6036,9 +6128,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **留存口径（#2242）**: `POST /api/admin/face-review/:batchId` 的 `audit_logs.details` 增补审批快照
-（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；#3162：`second_doc_type` 不再写入新快照，历史快照字段保留可读；#3547：reject 快照新增可选 `reject_note` = trimmed 原始审核备注，空则省略该键——标准 4 类备注不展示给顾客但须留审计快照）；
+（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；**#3562**：`kind=second_doc` 的 approve/reject 快照在用户当前 `id_photo_other_type` 非空时写入 `second_doc_type`（取用户提交值，审核请求字段忽略），历史空类型省略该键；`GET /api/admin/face-review/history` 返回快照 `second_doc_type`；#3547：reject 快照新增可选 `reject_note` = trimmed 原始审核备注，空则省略该键——标准 4 类备注不展示给顾客但须留审计快照）；
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
-**第二证件快照素材引用（#3518）**：`kind=second_doc` 的快照新增 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组，含照片与视频；仅 storage key，不存临时签名 URL）；仍不写 `second_doc_type`，不改变 `face_verified` 与 `id_verify_status` 五态。
+**第二证件快照素材引用（#3518/#3562）**：`kind=second_doc` 的快照写出 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组，含照片与视频；仅 storage key，不存临时签名 URL），并在用户类型非空时写入 `second_doc_type`（空类型省略键）；不改变 `face_verified` 与 `id_verify_status` 五态。
 
 ---
 
@@ -6066,7 +6158,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **姓名一致性确认（#3298，强制）**:
 
 - **已采录 / 未采录两条分支都必须确认**：`approve` 请求必须带 `name_matches_id_card: true`，缺失与显式 `false` 同为 `40002`。
-- **校验顺序（锁定，`#3547` 起）**：`reject_code`（reject）→ `other` 的 `reason`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。标准 4 类（`name_mismatch`/`id_photo_unclear`/`selfie_mismatch`/`id_expired`）`reason` 选填（空串/空白接受）；仅 `reject_code=other` 时 `reason` trim 后必须非空（缺失/空白 → `40002` `reason is required for reject`）。前序错误文案不变（前端/既有集成依赖）。
+- **校验顺序（锁定，`#3547` 起）**：`reject_code`（reject）→ `other` 的 `reason`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照与只读展示用户类型；#3562：不要求请求体 `second_doc_type`，介绍信门禁仍退役）→ 未采录 5 项实名 → `name_matches_id_card`。标准 4 类（`name_mismatch`/`id_photo_unclear`/`selfie_mismatch`/`id_expired`）`reason` 选填（空串/空白接受）；仅 `reject_code=other` 时 `reason` trim 后必须非空（缺失/空白 → `40002` `reason is required for reject`）。前序错误文案不变（前端/既有集成依赖）。
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 

@@ -286,7 +286,7 @@ r6)
 
   v=0
   grep -Fq '| instrument:delete | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |' "$PERM" && \
-  grep -Fq '网点员工 | site_member | 13' "$PERM" && \
+  grep -Fq '网点员工 | site_member | 14' "$PERM" && \
   grep -Fq '商户直属员工 | merchant_staff | 14' "$PERM" && \
   grep -Fq '**无 `instrument:delete`、无 `instrument:price`**' "$PERM" && v=1
   note "DOC_PERMISSIONS_STAFF_NO_DELETE=$v"

@@ -616,11 +616,11 @@ function SingleCheckout({ id, navigate, resumePending }) {
                 <View className="flex gap-2 mt-2">
                   <View className="flex-1 flex flex-col items-center text-center">
                     <Text className="text-gray-500 mb-1">{t("身份证正面*")}</Text>
-                    <IdPhotoUploader side="front" onChange={onFrontPhotoChange} />
+                    <IdPhotoUploader side="front" uploadPath="/upload" onChange={onFrontPhotoChange} />
                   </View>
                   <View className="flex-1 flex flex-col items-center text-center">
                     <Text className="text-gray-500 mb-1">{t("身份证反面*")}</Text>
-                    <IdPhotoUploader side="back" onChange={setGPhotoBack} />
+                    <IdPhotoUploader side="back" uploadPath="/upload" onChange={setGPhotoBack} />
                   </View>
                   <View className="flex-1 flex flex-col items-center text-center">
                     <Text className="text-gray-500 mb-1">{t("担保合同*")}</Text>

@@ -1582,22 +1582,22 @@ checkRule() - 权限位过滤
 
 **提交前校验（本地，不建号）**：
 - 必填：姓名、手机号、协议同意（#1923）
-- 实名证件（#1924/#3162 现行口径）：**身份证正面/反面均必填并上传**（不做年龄判定）；**第二证件照（`side=other`）选填**，只需上传证件照，**无类型选择、无介绍信**；旧客户端传入的 `second_doc_type` / `intro_letter_url` 接受并忽略、不落库
+- 实名证件（#1924/#3562 现行口径）：**身份证正面/反面均必填并上传**（不做年龄判定）；**第二证件照（`side=other`）选填**，但已选/已传第二证件时必须选择**第二证件类型**（四选项：学生证/教职工证/工作证/其他），无类型提示「请先选择第二证件类型」并中止提交（零请求）；类型随第二证件持久化；无介绍信控件（#3162 退役）；旧客户端不传类型按新校验拒绝
 - 校验失败 toast「请先上传身份证正反面照片」阻断，不发任何请求
 
 | 证件照片槽位 | 是否必填 | 说明 |
 |------|:---:|------|
 | 身份证正面（`side=front`） | 必填 | #1924 取消旧豁免，与反面一起纳入必填校验 |
 | 身份证反面（`side=back`） | 必填 | 同上 |
-| 第二证件照（`side=other`） | 选填 | 仅上传证件照；不区分类型、无介绍信（#3162） |
+| 第二证件照（`side=other`） | 选填 | 上传前必须先选第二证件类型（`student/teacher/work/other`），无类型不可提交；无介绍信控件（#3162 退役） |
 
 **提交流程**：
-1. 通过校验 → `POST /auth/registration-sessions` 创建 pending session（exchange_token + 新 wx_code；表单只含姓名/昵称/手机/邮箱/地址等，**不含已退役的类型/介绍信字段**）→ 拿 `session_id`；旧客户端传入 `second_doc_type` / `intro_letter_url` 由服务端接受并忽略、不落库
+1. 通过校验 → `POST /auth/registration-sessions` 创建 pending session（exchange_token + 新 wx_code；表单含姓名/昵称/手机/邮箱/地址等；携带第二证件时带 `id_photo_other_type`，无类型或非法类型 `40002`）→ 拿 `session_id`；会话上传 `side=other` 必填合法的 `second_doc_type`（缺失/非法 `40002` 零副作用）；`intro_letter_url` 仍接受并忽略、不落库
 2. **仅对「本地已选图」的槽位**调用 `uploadPending(session_id)` 串行上传（会话级匿名端点）；空槽返回 skip **不计失败**（修复：只传身份证不再误报「证件照上传失败」）；resume 会话已传侧自动跳过
 3. 真实上传失败 → modal 精确到失败侧面（如「身份证正面上传失败，可在注册后于『编辑资料』补传」）[继续支付 / 重试]
 4. `redirectTo /payment?type=membership&session_id=xxx&amount=xx`
 
-**resume 中断恢复**（带 `?session_id=` 重进）：GET session → 回填姓名/昵称/手机/邮箱/地址/**已上传证件侧**（`id_photos` map，前端只认 `front`/`back`/`other`）→ **不回填已退役的类型字段**；必填校验按「已传侧 ∪ 本轮新选图」计算，不重复上传旧照片
+**resume 中断恢复**（带 `?session_id=` 重进）：GET session → 回填姓名/昵称/手机/邮箱/地址/**已上传证件侧**（`id_photos` map，前端只认 `front`/`back`/`other`）与 `id_photo_other_type`（历史空类型保持空并要求本次选择）；必填校验按「已传侧 ∪ 本轮新选图」计算，不重复上传旧照片
 
 **支付与入会（payment 页 membership）**：
 1. 微信支付成功 → toast「支付成功，注册处理中」→ 1.5s 后轮询 `GET /auth/registration-sessions/:id/status`（≤20 次 × 1s，约 20s 窗口）等待回调建号（`completeRegistrationFromSession`）
@@ -1607,10 +1607,10 @@ checkRule() - 权限位过滤
 3. 轮询超时（>20s）/ 异常 / 请求永不返回 → **35s 保险丝兜底必达出口**：modal「注册处理中，请稍后返回首页刷新」→ 2s 后回首页；redirectTo 失败也 fallback switchTab——任何路径不得滞留「处理中」按钮（#1845 修复：支付成功卡死只能杀进程）
 4. 人脸核身：FaceVerify 基于已上传证件照状态进入采集（**身份证正/反面是实名前置**；第二证件照不参与人脸核身、不影响 `face_verified`）；提交 `face-capture` → 员工 `face_review` approve → `face_verified=true`
    - **#2105 视频失败口径**：提交响应 `video_saved=false`（视频格式不支持/保存失败）→ 前端 toast「视频保存失败，仅照片已提交，请稍后重试」；批次照常 pending 但仅含照片（不再静默）
-5. 第二证件独立复审（#2311/#3162）：注册完成时若存在第二证件照，服务端**幂等创建 `kind=second_doc`、`status=pending` 批次**；approve 只写 `id_photo_other_verified=true`，**不影响 `face_verified`**
+5. 第二证件独立复审（#2311/#3562）：注册完成时若存在第二证件照，服务端将用户所选类型写入 `users.id_photo_other_type` 并**幂等创建 `kind=second_doc`、`status=pending` 批次**；approve 只写 `id_photo_other_verified=true` 且不采用请求类型（**不影响 `face_verified`**），审核快照记录用户当前 `second_doc_type`（历史空类型省略键）
 
 **关键规则**：
-- 证件照片三槽：身份证正面/反面（约 48% 宽，必填）+ 第二证件照（选填；标题「第二证件照（可选）」；无类型选择、无介绍信）
+- 证件照片三槽：身份证正面/反面（约 48% 宽，必填）+ 第二证件照（选填；标题「第二证件照（可选）」；**第二证件类型必选**四选项 Picker，无类型不可提交/上传；无介绍信控件）
 - 「继续支付」保留：个别证件上传失败不阻断入会，注册后可在编辑资料补传
 - 会员费 99 元 → 回调 `applySideEffects` membership：按金额匹配最高会员等级 + 赠点（规则同下节「会员注册 — 支付 — 激活」）
 
@@ -1722,6 +1722,8 @@ checkRule() - 权限位过滤
       - 此时不退款
 
 网点员工"接收"（returning）
+  → PC 库管工作台（/warehouse）returning 行与扫码验收弹窗提供「无损坏」/「有损坏」按钮
+      （无损坏→验收通过/自动结算；有损坏→定损录入/提交定损），不再使用「通过/拒绝」
   → InspectReturn — 追缴费用区块（逾期未缴租金/追加物流费/损坏维修赔偿/备注 4 输入框）
   │  有无损坏由「损坏维修赔偿」金额判断：=0 → 无损，>0 → 有损
   ├── 路径 A：damage_amount=0（无损坏）→ 订单 → completed

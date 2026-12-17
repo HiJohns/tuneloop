@@ -410,6 +410,44 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 	}
 }
 
+// orderLogDetailRaw parses order_logs.detail JSONB into a JSON object for API
+// responses (#3516): never a quoted/escaped string; absent/invalid → null.
+func orderLogDetailRaw(detail *string) json.RawMessage {
+	if detail == nil || strings.TrimSpace(*detail) == "" {
+		return json.RawMessage("null")
+	}
+	if !json.Valid([]byte(*detail)) {
+		return json.RawMessage("null")
+	}
+	return json.RawMessage(*detail)
+}
+
+type orderLogResponseEntry struct {
+	ID           string          `json:"id"`
+	OrderID      string          `json:"order_id"`
+	Event        string          `json:"event"`
+	OperatorID   *string         `json:"operator_id"`
+	OperatorName *string         `json:"operator_name"`
+	Detail       json.RawMessage `json:"detail"`
+	CreatedAt    time.Time       `json:"created_at"`
+}
+
+func buildOrderLogResponseEntries(logs []models.OrderLog) []orderLogResponseEntry {
+	entries := make([]orderLogResponseEntry, 0, len(logs))
+	for _, ol := range logs {
+		entries = append(entries, orderLogResponseEntry{
+			ID:           ol.ID,
+			OrderID:      ol.OrderID,
+			Event:        ol.Event,
+			OperatorID:   ol.OperatorID,
+			OperatorName: ol.OperatorName,
+			Detail:       orderLogDetailRaw(ol.Detail),
+			CreatedAt:    ol.CreatedAt,
+		})
+	}
+	return entries
+}
+
 // GetOrder retrieves a single order by ID
 func GetOrder(c *gin.Context) {
 	orderID := c.Param("id")
@@ -551,6 +589,7 @@ func GetOrder(c *gin.Context) {
 		q = q.Limit(logsLimit)
 	}
 	q.Find(&orderLogs)
+	orderLogResponses := buildOrderLogResponseEntries(orderLogs)
 
 	// Parse pricing_breakdown
 	var pricingBreakdownData interface{}
@@ -717,7 +756,7 @@ func GetOrder(c *gin.Context) {
 		"paid_at":               paidAt,
 		"pricing_breakdown":     pricingBreakdownData,
 		"settlement":            settlementData,
-		"order_logs":            orderLogs,
+		"order_logs":            orderLogResponses,
 		"payment_records":       paymentEntries,
 		"refund_records":        refundEntries,
 		"damage":                damageData,
@@ -847,7 +886,10 @@ func PayOrder(c *gin.Context) {
 	//   full     → 全额押金（默认；0 担保人）
 	//   reduced  → 差额押金（乐器全额>0 + 2 位担保人）
 	//   zero     → 仅乐器全额押金==0 时允许
-	if req.DepositTier != "" {
+	if req.DepositTier != "" && order.DepositTier != "" {
+		// #3516 D-10: after a manual deposit amount edit the order clears
+		// deposit_tier; a deposit_tier sent by the payment page must not
+		// overwrite the staff-adjusted deposit (same policy as PrepayOrder).
 		tier, dep, verr := resolvePaymentDepositTier(req.DepositTier, order.DepositFull, order.DepositReduced, req.GuarantorIDs)
 		if verr != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": verr.Error()})
@@ -1589,11 +1631,12 @@ func GetOrderLogs(c *gin.Context) {
 	}
 
 	type logEntry struct {
-		Event      string    `json:"event"`
-		EventLabel string    `json:"event_label"`
-		Time       time.Time `json:"time"`
-		Operator   string    `json:"operator"`
-		CreatedAt  time.Time `json:"created_at"`
+		Event      string          `json:"event"`
+		EventLabel string          `json:"event_label"`
+		Time       time.Time       `json:"time"`
+		Operator   string          `json:"operator"`
+		Detail     json.RawMessage `json:"detail"`
+		CreatedAt  time.Time       `json:"created_at"`
 	}
 	logs := []logEntry{}
 
@@ -1742,6 +1785,7 @@ func GetOrderLogs(c *gin.Context) {
 			EventLabel: orderEventLabel(ol.Event),
 			Time:       ol.CreatedAt,
 			Operator:   op,
+			Detail:     orderLogDetailRaw(ol.Detail),
 			CreatedAt:  ol.CreatedAt,
 		})
 	}

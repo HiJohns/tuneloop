@@ -79,6 +79,19 @@ type TokenResponse struct {
 	ExpiresIn    int    `json:"expires_in"`
 	TokenType    string `json:"token_type"`
 	WxOpenid     string `json:"wx_openid"`
+
+	// #3565: password grant multi-context selection response (compatible
+	// fields; empty on single-context token responses).
+	NeedsContextSelection bool        `json:"needs_context_selection,omitempty"`
+	UserID                string      `json:"user_id,omitempty"`
+	Contexts              []WxContext `json:"contexts,omitempty"`
+	ExchangeToken         string      `json:"exchange_token,omitempty"`
+}
+
+// WxLoginContextsOutcome is the response from IAM GET /api/v1/auth/login-contexts.
+type WxLoginContextsOutcome struct {
+	UserID   string      `json:"user_id"`
+	Contexts []WxContext `json:"contexts"`
 }
 
 // WxAccount is one account bound to a WeChat openid (beaconiam multi-binding).
@@ -379,6 +392,105 @@ func (s *IAMService) IAMLogin(identifier, password string) (*TokenResponse, erro
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
 		return nil, fmt.Errorf("failed to parse IAM login response: %w", err)
+	}
+	return &tokenResp, nil
+}
+
+// PasswordLoginSelect exchanges a single-use password-grant exchange token for
+// a token bound to the chosen context (#3565).
+func (s *IAMService) PasswordLoginSelect(exchangeToken, context string) (*TokenResponse, error) {
+	payload := map[string]string{
+		"exchange_token": exchangeToken,
+		"context":        context,
+		"client_id":      s.clientID,
+	}
+	jsonPayload, _ := json.Marshal(payload)
+	resp, err := s.httpClient.Post(
+		fmt.Sprintf("%s/api/v1/auth/password-login-select", s.baseURL),
+		"application/json",
+		bytes.NewBuffer(jsonPayload),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call IAM password-login-select endpoint: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("[IAM DEBUG] PasswordLoginSelect non-200 status=%d body=%s", resp.StatusCode, string(body))
+		return nil, newIAMAPIError(resp.StatusCode, body)
+	}
+	var tokenResp TokenResponse
+	if err := json.Unmarshal(body, &tokenResp); err != nil {
+		return nil, fmt.Errorf("failed to parse password-login-select response: %w", err)
+	}
+	return &tokenResp, nil
+}
+
+// LoginContexts lists the loginable contexts of the currently authenticated
+// IAM user (#3565).
+func (s *IAMService) LoginContexts(bearerToken string) (*WxLoginContextsOutcome, error) {
+	req, err := http.NewRequest(http.MethodGet,
+		fmt.Sprintf("%s/api/v1/auth/login-contexts", s.baseURL), nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build login-contexts request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call IAM login-contexts endpoint: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("[IAM DEBUG] LoginContexts non-200 status=%d body=%s", resp.StatusCode, string(body))
+		return nil, newIAMAPIError(resp.StatusCode, body)
+	}
+	var out WxLoginContextsOutcome
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("failed to parse login-contexts response: %w", err)
+	}
+	return &out, nil
+}
+
+// SelectOrgContext switches the current session context via IAM select-org
+// (#3565). Org contexts send {org_id}; customer contexts send
+// {context:"customer", client_id:<namespace>_wechat} (IAM only allows customer
+// selection for wechat-type clients).
+func (s *IAMService) SelectOrgContext(bearerToken, context string) (*TokenResponse, error) {
+	payload := map[string]string{}
+	if context == "customer" {
+		clientID := os.Getenv("IAM_NAMESPACE")
+		if clientID != "" {
+			clientID += "_wechat"
+		} else {
+			clientID = os.Getenv("IAM_WECHAT_CLIENT_ID")
+		}
+		payload["context"] = "customer"
+		payload["client_id"] = clientID
+	} else {
+		payload["org_id"] = context
+	}
+	jsonPayload, _ := json.Marshal(payload)
+	req, err := http.NewRequest(http.MethodPost,
+		fmt.Sprintf("%s/api/v1/auth/select-org", s.baseURL), bytes.NewBuffer(jsonPayload))
+	if err != nil {
+		return nil, fmt.Errorf("failed to build select-org request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call IAM select-org endpoint: %w", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("[IAM DEBUG] SelectOrgContext non-200 status=%d body=%s", resp.StatusCode, string(body))
+		return nil, newIAMAPIError(resp.StatusCode, body)
+	}
+	var tokenResp TokenResponse
+	if err := json.Unmarshal(body, &tokenResp); err != nil {
+		return nil, fmt.Errorf("failed to parse select-org response: %w", err)
 	}
 	return &tokenResp, nil
 }

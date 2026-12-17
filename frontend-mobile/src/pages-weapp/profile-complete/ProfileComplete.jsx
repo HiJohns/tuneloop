@@ -8,6 +8,7 @@ import IdPhotoUploader from '../../components/IdPhotoUploader'
 import regions from '../../data/regions.json'
 import AgreementCheckbox from '../../components/AgreementCheckbox'
 import { t } from '../../i18n'
+import { SECOND_DOC_OPTIONS, SECOND_DOC_LABELS } from '../../utils/secondDocType'
 
 
 
@@ -37,6 +38,7 @@ export default function ProfileComplete() {
   // #1845: resume 会话时回填服务端已上传的证件侧（defer 本地无预览，
   // 以 id_photos map 键为凭）→ 满足身份证必填校验。
   const [uploadedSides, setUploadedSides] = useState({})
+  const [secondDocType, setSecondDocType] = useState('')
   const idBaseReady = !!(uploadedSides.front && uploadedSides.back)
 
   const provinceNames = regions.map(r => r.name)
@@ -75,7 +77,8 @@ export default function ProfileComplete() {
             if (f.email) setEmail(f.email)
             // #1845: 已上传证件侧回填（id_photos: {front|back|other: key}）。
             // 服务端照片随会话保留，本次不再重复上传，仅用于必填校验。
-            // #3162: 第二证件类型/介绍信已退役，resume 不再回填这两项。
+            // #3562: 回填用户已选类型；历史空类型保持空值要求本次选择。
+            if (f.id_photo_other_type) setSecondDocType(f.id_photo_other_type)
             if (f.id_photos && typeof f.id_photos === 'object') {
               const sides = {}
               Object.keys(f.id_photos).forEach(side => {
@@ -154,6 +157,11 @@ export default function ProfileComplete() {
       dialog.toast(t("请先上传身份证正反面照片"))
       return
     }
+    const hasOtherDoc = Boolean(uploadedSides.other || idPhotoOtherRef.current?.hasFile())
+    if (hasOtherDoc && !secondDocType) {
+      dialog.toast(t("请先选择第二证件类型"))
+      return
+    }
     setSaving(true)
     try {
       // Two-phase registration (#1663): submitting creates a pending session
@@ -163,6 +171,7 @@ export default function ProfileComplete() {
       let amount = sessionAmount
       if (!sid) {
         const body = { name: name.trim(), nickname: nickname.trim() || name.trim(), phone: phone.trim(), email: email.trim(), agreed_terms: true }
+        if (hasOtherDoc && secondDocType) body.id_photo_other_type = secondDocType
         if (province || city || detail) {
           body.address = { province, city, district, detail, postal_code: postalCode }
         }
@@ -246,7 +255,10 @@ export default function ProfileComplete() {
         if (!hasLocal) continue // 未选图 = skip，不尝试上传
         // #1807: 显式传 sid（新建 session 后 prop 更新有批处理延迟，直接传参
         // 保证走 session 端点而非 user/id-photo 匿名 401）。
-        const outcome = await slot.ref.current?.uploadPending(sid)
+        const outcome = await slot.ref.current?.uploadPending(
+          sid,
+          slot.other ? { second_doc_type: secondDocType } : undefined,
+        )
         if (outcome === null) failedSides.push(slot.label)
       }
       if (failedSides.length > 0) {
@@ -356,8 +368,32 @@ export default function ProfileComplete() {
           <IdPhotoUploader ref={idPhotoBackRef} side="back" defer sessionUpload={{ sessionId: resumeSid || undefined }} onSelect={() => setUploadedSides(s => ({ ...s, back: true }))} onClear={() => setUploadedSides(s => ({ ...s, back: false }))} />
         </View>
       </View>
-      {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
+      {/* #3562: 第二证件必须选择类型（student/teacher/work/other），介绍信仍退役 */}
       <Text style={{ fontSize: 14, fontWeight: '600', color: '#000', width: '100%', marginBottom: 8 }}>{t("第二证件照（可选）")}</Text>
+      <Text style={{ fontSize: 12, color: '#52525b', width: '100%', marginBottom: 6 }}>{t("第二证件类型")}</Text>
+      <View style={{ width: '100%', marginBottom: 12 }}>
+        {env.isMiniProgram ? (
+          <Picker data-testid="profile-complete-second-doc-type-picker" mode="selector"
+            range={SECOND_DOC_OPTIONS.map(o => o.label)}
+            value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
+            onChange={e => {
+              const idx = Number(e?.detail?.value ?? e?.target?.value)
+              setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
+            }}>
+            <View style={{ border: '1px solid #d4d4d8', borderRadius: 12, height: '44px', display: 'flex', alignItems: 'center', padding: '0 16px', boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af' }}>
+              {SECOND_DOC_LABELS[secondDocType] || t('请选择第二证件类型')}
+            </View>
+          </Picker>
+        ) : (
+          <select data-testid="profile-complete-second-doc-type-picker"
+            style={{ width: '100%', border: '1px solid #d4d4d8', borderRadius: 12, height: '44px', padding: '0 16px', boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af', backgroundColor: '#fff' }}
+            value={secondDocType}
+            onChange={e => setSecondDocType(e.target.value)}>
+            <option value="">{t('请选择第二证件类型')}</option>
+            {SECOND_DOC_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+          </select>
+        )}
+      </View>
       {/* #2044: 审核提示（上传后用户不知会送审） */}
       <Text style={{ fontSize: 12, color: '#71717a', width: '100%', marginBottom: 24, lineHeight: '18px' }}>
         {t("实名信息将由平台审核；完成微信核身的可即时生效，人工审核约需 1-2 个工作日，结果将通过系统消息通知您。")}
@@ -365,7 +401,14 @@ export default function ProfileComplete() {
 
       <View style={{ display: 'flex', width: '100%', marginBottom: 24 }}>
         {idBaseReady ? (
-          <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer sessionUpload={{ sessionId: resumeSid || undefined }} leftAligned />
+          <IdPhotoUploader ref={idPhotoOtherRef} side="other" defer
+            extraFields={{ second_doc_type: secondDocType }}
+            beforeUpload={() => {
+              if (!idBaseReady) return t('请先上传身份证正反面，再上传第二证件')
+              if (!secondDocType) return t('请先选择第二证件类型')
+              return null
+            }}
+            sessionUpload={{ sessionId: resumeSid || undefined }} leftAligned />
         ) : (
           <Text style={{ fontSize: 12, color: '#a1a1aa' }}>{t("请先上传身份证正反面，再上传第二证件")}</Text>
         )}

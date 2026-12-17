@@ -37,6 +37,16 @@ const SysPermBits = {
   'permission:delete': 29,
 }
 
+// #3516: permission bitmaps use bits up to 63. JS bitwise operators are 32-bit
+// and shift counts are taken mod 32, so `1 << 32 === 1` would alias bit 32 to
+// bit 0. Use arithmetic (or BigInt) for bit >= 31.
+function hasPermissionBit(permValue, bit) {
+  if (!Number.isFinite(permValue) || !Number.isFinite(bit) || bit < 0 || bit > 52) return false
+  const value = Math.trunc(permValue)
+  if (bit < 31) return (value & (1 << bit)) !== 0
+  return Math.floor(value / Math.pow(2, bit)) % 2 === 1
+}
+
 function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   if (!perm) return true
   const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles } = perm
@@ -49,14 +59,14 @@ function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   let cusMatch = false
 
   if (hasSysBits) {
-    sysMatch = sysPermBits.some(bit => (sysPerm & (1 << bit)) !== 0)
+    sysMatch = sysPermBits.some(bit => hasPermissionBit(sysPerm, bit))
   }
 
   if (hasCusCodes) {
     cusMatch = cusPermCodes.some(code => {
       const bit = cusPermMapping[code]
       if (bit === undefined || bit < 0) return false
-      return (cusPerm & (1 << bit)) !== 0
+      return hasPermissionBit(cusPerm, bit)
     })
   }
 
@@ -96,6 +106,10 @@ const AGREEMENT_TEMPLATE_PERMISSION = { cusPermCodes: ['banner:manage'] }
 // 菜单项与路由守卫共用该常量，角色白名单只在 businessRole.js 定义一次。
 const INVENTORY_STOCK_PERMISSION = { businessRoles: [...INVENTORY_MANAGER_ROLES] }
 
+// #3516 待支付订单金额修改：权限位 `order:amount_edit`（与后端
+// RequireCusPermStrict("order:amount_edit") 一致）。组件不得散写字面量。
+const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -116,6 +130,7 @@ export {
   AGREEMENT_REVIEW_PERMISSION,
   AGREEMENT_TEMPLATE_PERMISSION,
   INVENTORY_STOCK_PERMISSION,
+  ORDER_AMOUNT_EDIT_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,

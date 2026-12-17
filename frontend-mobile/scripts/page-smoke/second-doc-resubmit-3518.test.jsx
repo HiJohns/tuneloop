@@ -35,6 +35,7 @@ const meData = (status) => ({
   id_photo_back: '/uploads/media/back-3518.jpg',
   id_photo_other: '/uploads/media/other-3518-old.jpg',
   id_photo_other_verified: status === 'approved',
+  id_photo_other_type: 'student',
   id_photo_other_status: status,
   id_photo_other_reject_reason: status === 'rejected' ? rejectReason : '',
   face_verified: true,
@@ -61,9 +62,15 @@ const renderProfile = () => render(
   </MemoryRouter>,
 )
 
-const TYPE_LABELS = ['学生证', '教职工证', '教师证', '工作证', '其他']
-const typeOptionCount = () => Array.from(document.querySelectorAll('select option'))
-  .filter((o) => TYPE_LABELS.includes((o.textContent || '').trim())).length
+const TYPE_LABELS = ['学生证', '教职工证', '工作证', '其他']
+// H5 renders a native <select> with real <option> children; count DOM options.
+const typeOptionCount = () => {
+  const el = document.querySelector('select[data-testid$="second-doc-type-picker"]')
+  if (!el) return 0
+  return Array.from(el.options || [])
+    .map((o) => String(o.textContent || '').trim())
+    .filter((l) => TYPE_LABELS.includes(l)).length
+}
 const bodyText = () => document.body.textContent || ''
 
 let toastSpy
@@ -88,6 +95,7 @@ describe('R4 第二证件驳回后重提（H5）', () => {
     platformMock.__envState.miniProgram = false
     let uploaded = false
     const uploadSides = []
+    const uploadTypes = []
     const fetchMock = vi.fn((input, init) => {
       const url = String(input)
       const method = (init && init.method) || 'GET'
@@ -97,6 +105,7 @@ describe('R4 第二证件驳回后重提（H5）', () => {
       if (url.includes('/user/id-photo') && method === 'POST') {
         const side = init && init.body && typeof init.body.get === 'function' ? init.body.get('side') : ''
         uploadSides.push(side)
+        if (init && init.body && typeof init.body.get === 'function') uploadTypes.push(init.body.get('second_doc_type'))
         uploaded = true
         return Promise.resolve(jsonBody(200, { code: 20000, data: { url: '/uploads/media/other-3518-new.jpg', side: 'other' } }))
       }
@@ -123,6 +132,7 @@ describe('R4 第二证件驳回后重提（H5）', () => {
     fireEvent.change(clickedInput, { target: { files: [file] } })
     await waitFor(() => expect(uploadSides.length).toBeGreaterThan(0))
     const uploadsOther = uploadSides.includes('other') ? 1 : 0
+    const uploadHasType = uploadTypes.includes('student') ? 1 : 0
 
     await waitFor(() => {
       expect(view.container.querySelector('[data-testid="second-doc-pending"]')).toBeTruthy()
@@ -130,7 +140,7 @@ describe('R4 第二证件驳回后重提（H5）', () => {
     const pendingAfterSubmit = bodyText().includes('第二证件照审核中') ? 1 : 0
     const faceVerifiedKept = bodyText().includes('已认证') && bodyText().includes('张三') ? 1 : 0
     const noFaceNav = view.container.querySelector('[data-testid="face-verify-probe"]') ? 0 : 1
-    const noTypeSelect = typeOptionCount() === 0 && !bodyText().includes('请选择第二证件类型') ? 1 : 0
+    const typeSelectOk = typeOptionCount() === 4 && bodyText().includes('第二证件类型') && uploadHasType ? 1 : 0
 
     emit(`R4_H5_REJECTED_PANEL=${panelOK}`)
     emit(`R4_H5_REJECT_REASON=${reasonOK}`)
@@ -148,7 +158,7 @@ describe('R4 第二证件驳回后重提（H5）', () => {
     expect(pendingAfterSubmit).toBe(1)
     expect(faceVerifiedKept).toBe(1)
     expect(noFaceNav).toBe(1)
-    expect(noTypeSelect).toBe(1)
+    expect(typeSelectOk).toBe(1)
   })
 })
 
@@ -158,9 +168,11 @@ describe('R4 第二证件驳回后重提（weapp）', () => {
     const navigateToSpy = vi.spyOn(Taro, 'navigateTo').mockImplementation(() => {})
     let uploaded = false
     const uploadSides = []
+    const uploadTypes = []
     vi.spyOn(Taro, 'chooseImage').mockResolvedValue({ tempFilePaths: ['/tmp/other-3518.jpg'] })
     vi.spyOn(Taro, 'uploadFile').mockImplementation((opts) => {
       uploadSides.push(opts?.formData?.side || '')
+      uploadTypes.push(opts?.formData?.second_doc_type || '')
       uploaded = true
       return Promise.resolve({
         statusCode: 200,
@@ -186,6 +198,7 @@ describe('R4 第二证件驳回后重提（weapp）', () => {
     const chooseImageCalled = Taro.chooseImage.mock.calls.length > 0 ? 1 : 0
     await waitFor(() => expect(uploadSides.length).toBeGreaterThan(0))
     const uploadsOther = uploadSides.includes('other') ? 1 : 0
+    const uploadHasType = uploadTypes.includes('student') ? 1 : 0
 
     await waitFor(() => {
       expect(view.container.querySelector('[data-testid="second-doc-pending"]')).toBeTruthy()
@@ -193,7 +206,8 @@ describe('R4 第二证件驳回后重提（weapp）', () => {
     const pendingAfterSubmit = bodyText().includes('第二证件照审核中') ? 1 : 0
     const faceVerifiedKept = bodyText().includes('已认证') && bodyText().includes('张三') ? 1 : 0
     const noFaceNav = navigateToSpy.mock.calls.every(([arg]) => !String(arg?.url || '').includes('/face-verify')) ? 1 : 0
-    const noTypeSelect = typeOptionCount() === 0 && !bodyText().includes('请选择第二证件类型') ? 1 : 0
+    const typePickerShown = document.querySelector('[data-testid="edit-second-doc-type-picker"]') ? 1 : 0
+    const typeSelectOk = typePickerShown && bodyText().includes('第二证件类型') && uploadHasType ? 1 : 0
 
     emit(`R4_WEAPP_RESUBMIT_CTA=${ctaOK}`)
     emit(`R4_WEAPP_CHOOSE_IMAGE=${chooseImageCalled}`)
@@ -207,6 +221,6 @@ describe('R4 第二证件驳回后重提（weapp）', () => {
     expect(pendingAfterSubmit).toBe(1)
     expect(faceVerifiedKept).toBe(1)
     expect(noFaceNav).toBe(1)
-    expect(noTypeSelect).toBe(1)
+    expect(typeSelectOk).toBe(1)
   })
 })

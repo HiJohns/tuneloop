@@ -85,49 +85,75 @@ func TestSecondDocRetire3162Upload(t *testing.T) {
 		Updates(map[string]interface{}{"id_photo_front": "front.jpg", "id_photo_back": "back.jpg"}).Error)
 	router := idPhotoRouter(testutil.MakeCustomer(tenantID, userID))
 
-	// (a) 无类型字段上传 → 20000，两列仍为 NULL。
+	// #3562: 缺类型/非法类型 → 400/40002，且零副作用（照片/类型/批次均不写）。
 	w := postSecondDoc(t, router, nil)
-	emit3162(t, "UPLOAD_NO_TYPE_CODE", bodyCode3162(t, w))
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, 40002, bodyCode3162(t, w))
 	u := reloadUser3162(t, db, userID)
-	emit3162(t, "UPLOAD_NO_TYPE_DB_NULL", boolInt3162(u.IdPhotoOtherType == nil && u.IntroLetterURL == nil))
-	emit3162(t, "UPLOAD_FRONT_BACK_OK", boolInt3162(w.Code == http.StatusOK))
+	var pendingCount int64
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").Count(&pendingCount).Error)
+	emit3162(t, "UPLOAD_NO_TYPE_CODE", bodyCode3162(t, w))
+	emit3162(t, "UPLOAD_NO_TYPE_DB_NULL", boolInt3162(u.IdPhotoOtherType == nil && u.IdPhotoOther == nil && pendingCount == 0))
 
-	// (b) 旧客户端：student 无介绍信 → 20000，响应不再出现 no_intro_letter。
-	w = postSecondDoc(t, router, map[string]string{"second_doc_type": "student"})
-	emit3162(t, "UPLOAD_STUDENT_NO_LETTER_CODE", bodyCode3162(t, w))
-	noIntro := countIntroReason3162(w.Body.String())
-
-	// (c) 非法枚举 → 20000（不再校验）。
 	w = postSecondDoc(t, router, map[string]string{"second_doc_type": "bogus"})
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, 40002, bodyCode3162(t, w))
+	u = reloadUser3162(t, db, userID)
 	emit3162(t, "UPLOAD_BAD_TYPE_CODE", bodyCode3162(t, w))
-	noIntro += countIntroReason3162(w.Body.String())
+	emit3162(t, "UPLOAD_BAD_TYPE_DB_NULL", boolInt3162(u.IdPhotoOtherType == nil && u.IdPhotoOther == nil))
 
-	// (d) 旧客户端带介绍信 → 忽略，不落库。
+	// 合法 student（带介绍信字段也忽略）→ 200，类型落库、认证态重置、pending second_doc=1、介绍信不落库。
 	w = postSecondDoc(t, router, map[string]string{
 		"second_doc_type":  "student",
 		"intro_letter_url": "id_photos/legacy_intro.jpg",
 	})
-	noIntro += countIntroReason3162(w.Body.String())
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	noIntro := countIntroReason3162(w.Body.String())
+	require.Equal(t, 20000, bodyCode3162(t, w))
 	u = reloadUser3162(t, db, userID)
-	emit3162(t, "UPLOAD_NO_INTRO_REASON", noIntro)
-	emit3162(t, "UPLOAD_LETTER_NOT_STORED", boolInt3162(u.IntroLetterURL == nil && u.IdPhotoOtherType == nil))
+	require.NotNil(t, u.IdPhotoOtherType)
+	require.Equal(t, "student", *u.IdPhotoOtherType)
+	require.Nil(t, u.IntroLetterURL, "介绍信仍退役不落库")
 	require.False(t, u.IdPhotoOtherVerified, "提交第二证件必须重置认证态")
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").Count(&pendingCount).Error)
+	require.Equal(t, int64(1), pendingCount)
+	emit3162(t, "UPLOAD_STUDENT_CODE", bodyCode3162(t, w))
+	emit3162(t, "UPLOAD_TYPE_PERSISTED", boolInt3162(u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "student"))
+	emit3162(t, "UPLOAD_NO_INTRO_REASON", noIntro)
 
-	// (e) 无身份证正反面 → 仍 40902（前置不得被顺手放宽）。
+	// 替换为 teacher → 类型同步更新且 pending 保持 1。
+	w = postSecondDoc(t, router, map[string]string{"second_doc_type": "teacher"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	u = reloadUser3162(t, db, userID)
+	require.NotNil(t, u.IdPhotoOtherType)
+	require.Equal(t, "teacher", *u.IdPhotoOtherType)
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").Count(&pendingCount).Error)
+	require.Equal(t, int64(1), pendingCount)
+	emit3162(t, "UPLOAD_REPLACE_TYPE", boolInt3162(*u.IdPhotoOtherType == "teacher" && pendingCount == 1))
+
+	// 无身份证正反面 → 仍 40902（前置不得被顺手放宽）。
 	_, tenantNoBase, userNoBase := setupIdPhotoTestDB(t)
 	routerNoBase := idPhotoRouter(testutil.MakeCustomer(tenantNoBase, userNoBase))
-	w = postSecondDoc(t, routerNoBase, nil)
+	w = postSecondDoc(t, routerNoBase, map[string]string{"second_doc_type": "student"})
 	emit3162(t, "UPLOAD_FRONT_BACK_MISSING", bodyCode3162(t, w))
+	require.Equal(t, 40902, bodyCode3162(t, w))
 
-	// (f) 历史值保留：已有类型/介绍信的用户再次上传不覆盖、不清空。
+	// 历史用户替换类型：类型随本次提交更新；历史只读介绍信原样保留不覆盖。
 	historyUserID := seedHistoryUser3162(t, db, tenantID)
 	routerHistory := idPhotoRouter(testutil.MakeCustomer(tenantID, historyUserID))
-	w = postSecondDoc(t, routerHistory, map[string]string{"second_doc_type": "teacher"})
+	w = postSecondDoc(t, routerHistory, map[string]string{
+		"second_doc_type":  "teacher",
+		"intro_letter_url": "id_photos/new_intro_should_ignore.jpg",
+	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	h := reloadUser3162(t, db, historyUserID)
-	preserved := h.IdPhotoOtherType != nil && *h.IdPhotoOtherType == "student" &&
-		h.IntroLetterURL != nil && *h.IntroLetterURL == "id_photos/history_intro.jpg"
-	emit3162(t, "UPLOAD_HISTORY_TYPE_PRESERVED", boolInt3162(preserved))
+	require.NotNil(t, h.IdPhotoOtherType)
+	require.Equal(t, "teacher", *h.IdPhotoOtherType)
+	historyIntro := h.IntroLetterURL != nil && *h.IntroLetterURL == "id_photos/history_intro.jpg"
+	emit3162(t, "UPLOAD_HISTORY_INTRO_KEPT", boolInt3162(historyIntro))
 }
 
 func seedHistoryUser3162(t *testing.T, db *gorm.DB, tenantID string) string {
@@ -152,7 +178,7 @@ func TestSecondDocRetire3162RegistrationSession(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 	newUserID := "6d1e2c3a-0000-4000-8000-000000003162"
-	srv := newRegisterMockServer(t, newUserID, "SecondDocRetired")
+	srv := newRegisterMockServer(t, newUserID, "SecondDocRestored")
 	defer srv.Close()
 	services.SetIAMInternalURLForTesting(srv.URL)
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
@@ -162,23 +188,50 @@ func TestSecondDocRetire3162RegistrationSession(t *testing.T) {
 	router.POST("/api/auth/registration-sessions", h.CreateRegistrationSession)
 	router.POST("/api/auth/registration-sessions/:id/id-photo", h.UploadSessionIDPhoto)
 
-	// (a) 建会话带 id_photo_other_type → 20000 且 form_data 不落类型。
-	body, _ := json.Marshal(map[string]interface{}{
-		"agreed_terms":        true,
-		"nickname":            "微信昵称",
-		"name":                "张会员",
-		"phone":               "13800133162",
-		"email":               "member3162@test.com",
-		"exchange_token":      "exch-3162",
-		"id_photo_other_type": "student",
-	})
-	req := httptest.NewRequest("POST", "/api/auth/registration-sessions", strings.NewReader(string(body)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	emit3162(t, "SESSION_CREATE_IGNORES_TYPE", bodyCode3162(t, w))
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	postSession := func(payload map[string]interface{}) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(payload)
+		req := httptest.NewRequest("POST", "/api/auth/registration-sessions", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+	basePayload := func() map[string]interface{} {
+		return map[string]interface{}{
+			"agreed_terms":   true,
+			"nickname":       "微信昵称",
+			"name":           "张会员",
+			"phone":          "13800133162",
+			"email":          "member3162@test.com",
+			"exchange_token": "exch-3162",
+		}
+	}
 
+	// (a) 建会话：非法类型 / 带 id_photos.other 无类型 → 40002 零副作用。
+	p := basePayload()
+	p["id_photo_other_type"] = "bogus"
+	w := postSession(p)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, 40002, bodyCode3162(t, w))
+	emit3162(t, "SESSION_CREATE_BAD_TYPE_CODE", bodyCode3162(t, w))
+
+	p = basePayload()
+	p["id_photos"] = map[string]string{"other": "id_photos/pending_other.jpg"}
+	w = postSession(p)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, 40002, bodyCode3162(t, w))
+	emit3162(t, "SESSION_CREATE_NO_TYPE_CODE", bodyCode3162(t, w))
+
+	var sessionCount int64
+	require.NoError(t, db.Model(&models.RegistrationSession{}).Count(&sessionCount).Error)
+	require.Equal(t, int64(0), sessionCount, "invalid session creation must have zero side effects")
+
+	// (b) 合法类型 → 20000 且 form_data 落类型。
+	p = basePayload()
+	p["id_photo_other_type"] = "student"
+	w = postSession(p)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	emit3162(t, "SESSION_CREATE_TYPE_CODE", bodyCode3162(t, w))
 	var created struct {
 		Data struct {
 			SessionID string `json:"session_id"`
@@ -187,27 +240,30 @@ func TestSecondDocRetire3162RegistrationSession(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
 	sessionID := created.Data.SessionID
 	require.NotEmpty(t, sessionID)
-	require.Equal(t, "", sessionForm3162(t, db, sessionID).IdPhotoOtherType)
+	require.Equal(t, "student", sessionForm3162(t, db, sessionID).IdPhotoOtherType)
 
-	// (b) 会话上传 side=other（无类型）→ 20000。
+	// (c) 会话上传 side=other 无类型 → 40002（零副作用）。
 	w = postSessionPhoto3162(t, router, sessionID, "other", nil)
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	require.Equal(t, 40002, bodyCode3162(t, w))
 	emit3162(t, "SESSION_OTHER_NO_TYPE_CODE", bodyCode3162(t, w))
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, "student", sessionForm3162(t, db, sessionID).IdPhotoOtherType, "no type upload must not modify form")
 
-	// (c) 旧客户端 student 无介绍信 → 20000。
-	w = postSessionPhoto3162(t, router, sessionID, "other", map[string]string{"second_doc_type": "student"})
-	emit3162(t, "SESSION_STUDENT_NO_LETTER_CODE", bodyCode3162(t, w))
+	// (d) 会话上传 side=other 带合法 teacher → 20000 且 form_data 更新类型。
+	w = postSessionPhoto3162(t, router, sessionID, "other", map[string]string{"second_doc_type": "teacher"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	emit3162(t, "SESSION_OTHER_TYPE_CODE", bodyCode3162(t, w))
 
-	// (d) side=intro → 20000 但不落 intro_letter_url。
+	// (e) side=intro → 20000 但不落 intro_letter_url。
 	w = postSessionPhoto3162(t, router, sessionID, "intro", nil)
-	emit3162(t, "SESSION_INTRO_SIDE_CODE", bodyCode3162(t, w))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	emit3162(t, "SESSION_INTRO_SIDE_CODE", bodyCode3162(t, w))
 
 	form := sessionForm3162(t, db, sessionID)
-	emit3162(t, "SESSION_FORM_TYPE_EMPTY", boolInt3162(form.IdPhotoOtherType == ""))
+	emit3162(t, "SESSION_FORM_TYPE_TEACHER", boolInt3162(form.IdPhotoOtherType == "teacher"))
 	emit3162(t, "SESSION_FORM_LETTER_EMPTY", boolInt3162(form.IntroLetterURL == ""))
 	emit3162(t, "SESSION_INTRO_NOT_PERSISTED", boolInt3162(form.IntroLetterURL == ""))
+	require.Equal(t, "teacher", form.IdPhotoOtherType)
 	require.Contains(t, form.IDPhotos, "other", "其他证件照片仍必须登记")
 }
 
@@ -222,7 +278,7 @@ func TestSecondDocRetire3162RegistrationDone(t *testing.T) {
 	services.SetIAMInternalURLForTesting(srv.URL)
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
 
-	// 旧客户端在 form_data 里残留类型/介绍信：注册完成也不得写入用户列。
+	// #3562: 用户所选类型随注册完成持久化；介绍信仍退役不写。
 	form := registerForm{
 		Nickname:         "微信用户",
 		Name:             "测试会员",
@@ -262,9 +318,16 @@ func TestSecondDocRetire3162RegistrationDone(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.Where("iam_sub = ?", newUserID).First(&user).Error)
-	emit3162(t, "REGISTER_DONE_TYPE_NULL", boolInt3162(user.IdPhotoOtherType == nil))
-	emit3162(t, "REGISTER_DONE_LETTER_NULL", boolInt3162(user.IntroLetterURL == nil))
+	require.NotNil(t, user.IdPhotoOtherType, "#3562: 注册完成必须持久化第二证件类型")
+	require.Equal(t, "student", *user.IdPhotoOtherType)
+	require.Nil(t, user.IntroLetterURL, "介绍信仍退役不写")
 	require.NotNil(t, user.IdPhotoOther, "照片键仍必须写入（第二证件仍需人工审核）")
+	var pendingCount int64
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND kind = ? AND status = ?", user.ID, "second_doc", "pending").Count(&pendingCount).Error)
+	require.Equal(t, int64(1), pendingCount)
+	emit3162(t, "REGISTER_DONE_TYPE_PERSISTED", boolInt3162(user.IdPhotoOtherType != nil && *user.IdPhotoOtherType == "student"))
+	emit3162(t, "REGISTER_DONE_LETTER_NULL", boolInt3162(user.IntroLetterURL == nil))
 }
 
 func sessionForm3162(t *testing.T, db *gorm.DB, sessionID string) registerForm {

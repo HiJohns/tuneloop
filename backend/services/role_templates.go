@@ -51,7 +51,7 @@ var AllRoleTemplates = map[string]RoleTemplate{
 			"repair:read", // #2229：网点管理员查看/转派本商户维修服务单（PC /repair/requests）
 			"repair:start", "repair:complete", "repair:accept",
 			"instrument:media_upload", "instrument:media_display", "instrument:media_delete",
-			"order:create", "order:read", "order:update", "order:cancel",
+			"order:create", "order:read", "order:update", "order:cancel", "order:amount_edit",
 			"appeal:read", "appeal:handle",
 			"audit_log:read",
 			"promo:override", "points:manage",
@@ -61,7 +61,7 @@ var AllRoleTemplates = map[string]RoleTemplate{
 	"site_member": {
 		Name:         "网点员工",
 		SysPermBits:  []int{},
-		CusPermCodes: []string{"instrument:create", "instrument:read", "instrument:update", "instrument:maintain", "repair:start", "repair:complete", "repair:accept", "instrument:media_upload", "instrument:media_delete", "order:create", "order:read", "order:update", "audit_log:read"},
+		CusPermCodes: []string{"instrument:create", "instrument:read", "instrument:update", "instrument:maintain", "repair:start", "repair:complete", "repair:accept", "instrument:media_upload", "instrument:media_delete", "order:create", "order:read", "order:update", "order:amount_edit", "audit_log:read"},
 		Description:  "网点员工基础权限",
 	},
 	"merchant_staff": {

@@ -440,6 +440,7 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261105001, "order_payment_records", "side_effect_error", "支付 side effect 错误（#2308）"},
 	{20261105001, "order_payment_records", "side_effect_attempts", "支付 side effect 尝试次数（#2308）"},
 	{20261215001, "order_payment_records", "gift_points_used", "支付记录乐币抵扣列（#3521）"},
+	{20261217001, "order_logs", "detail", "订单日志结构化明细列（#3516）"},
 	{20260924002, "users", "intro_letter_url", "介绍信列（#2057 裁定3）"},
 	{20260925001, "users", "bio", "全员富文本简介列（#2073）"},
 	{20260927001, "repair_requests", "quote_material_cents", "维修报价料钱列（#2085）"},

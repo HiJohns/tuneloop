@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3585,
+  "build": "1.0.c0e8c5fa4b49",
+  "commit": "c0e8c5fa4b4989719c55c4f93d12f3d52072f91e",
+  "dirty": false,
+  "plan_sha256": "e1a98950d2905b44fe5e6eb4eca622e6dd5c9e8bbfa3253d1bea4524ece6b390",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3585.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3585/R1-h5-guarantor-upload.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 断言全绿",
+      "actual": "vitest jsdom 真实 render/fireEvent：H5 担保人正/反/合同三槽均 POST /api/upload（4 次上传含正面删除重传），/api/user/id-photo 请求计数 0，删除仅清本地、OCR storage_key 对应最后正面上传 URL、保存 body 三字段 URL 一一对应；R1_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R1_RENDER=1` `R1_FRONT_UPLOAD_TO_API_UPLOAD=1` `R1_BACK_UPLOAD_TO_API_UPLOAD=1` `R1_CONTRACT_UPLOAD_TO_API_UPLOAD=1` `R1_USER_ID_PHOTO_HITS=0` `R1_NO_DELETE_USER_ID_PHOTO=1` `R1_OCR_FRONT_KEY=1` `R1_SAVE_BODY_PHOTOS=1` `R1_OK=1`",
+      "negative": "正/反面上传仍命中 `/api/user/id-photo` → 对应槽 token 取 0 且 `R1_USER_ID_PHOTO_HITS` 非 0；删除槽发出 `DELETE /api/user/id-photo` → `R1_NO_DELETE_USER_ID_PHOTO=0`；OCR 未用上传 URL key → `R1_OCR_FRONT_KEY=0`；保存 body 字段错位 → `R1_SAVE_BODY_PHOTOS=0`",
+      "negative_result": "负例可判假：基线（无 uploadPath）实测 R1_FRONT_UPLOAD_TO_API_UPLOAD=0、R1_BACK_UPLOAD_TO_API_UPLOAD=0、R1_USER_ID_PHOTO_HITS=4、R1_NO_DELETE_USER_ID_PHOTO=0、R1_OCR_FRONT_KEY=0、R1_SAVE_BODY_PHOTOS=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3585.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3585/R2-weapp-guarantor-upload.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 断言全绿（weapp 分支）",
+      "actual": "vitest jsdom 真实 render/fireEvent（weapp 分支 + Taro.uploadFile/chooseImage）：担保人三槽均 POST /api/upload，/api/user/id-photo 任何请求计数 0（含 Taro.request），删除仅清本地、OCR storage_key 对应最后正面上传 URL、保存 body 三字段 URL 一一对应；R2_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R2_RENDER=1` `R2_FRONT_UPLOAD_TO_API_UPLOAD=1` `R2_BACK_UPLOAD_TO_API_UPLOAD=1` `R2_CONTRACT_UPLOAD_TO_API_UPLOAD=1` `R2_USER_ID_PHOTO_HITS=0` `R2_NO_DELETE_USER_ID_PHOTO=1` `R2_OCR_FRONT_KEY=1` `R2_SAVE_BODY_PHOTOS=1` `R2_OK=1`",
+      "negative": "任一担保人槽仍命中 `/api/user/id-photo` → 对应槽 token 取 0 且 `R2_USER_ID_PHOTO_HITS` 非 0；weapp 删除调用 `DELETE /api/user/id-photo` → `R2_NO_DELETE_USER_ID_PHOTO=0`；保存 body 字段错位 → `R2_SAVE_BODY_PHOTOS=0`",
+      "negative_result": "负例可判假：基线（无 uploadPath）实测 R2_FRONT_UPLOAD_TO_API_UPLOAD=0、R2_BACK_UPLOAD_TO_API_UPLOAD=0、R2_USER_ID_PHOTO_HITS=4、R2_NO_DELETE_USER_ID_PHOTO=0、R2_OCR_FRONT_KEY=0、R2_SAVE_BODY_PHOTOS=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3585.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3585/R3-docs-source-guard.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + 文档/源码静态断言 + 负例判定",
+      "actual": "三份文档口径与双端源码静态守护通过（ui/features/lease 三槽均走 POST /api/upload 且不写不删顾客本人证件；两个 Checkout 三槽含 uploadPath=\"/upload\"）；负例副本去除关键句/一处 uploadPath 后检测器均判红；R3_NEG_DETECTOR=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R3_UI_DOC_ALL_SLOTS_UPLOAD=1` `R3_UI_DOC_NO_USER_ID_PHOTO=1` `R3_FEATURES_DOC_ALL_SLOTS_UPLOAD=1` `R3_CASES_DOC_ALL_SLOTS_UPLOAD=1` `R3_SRC_CHECKOUT_H5_GUARANTOR_SLOTS=1` `R3_SRC_CHECKOUT_WEAPP_GUARANTOR_SLOTS=1` `R3_NEG_DETECTOR=1` `R3_OK=1`",
+      "negative": "文档缺少三槽均走 `/api/upload` 或不写顾客证件的口径 → 对应 DOC token 取 0；任一 Checkout 担保人槽未含 `uploadPath=\"/upload\"` → 对应 SRC token 取 0；负例副本未被检测器判红 → `R3_NEG_DETECTOR=0`",
+      "negative_result": "负例可判假：临时副本删除关键句/去掉一处 uploadPath 后检测器 R3_NEG_DETECTOR=1（负例均被识别为不通过）；若未识别则 R3_NEG_DETECTOR=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3585.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3585/R4-regression-build.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + Node 22 ESLint + 定向 vitest + fresh 双端构建 + wxml 探针",
+      "actual": "Node 22 ESLint no-undef=0；5 个定向 vitest 文件 15 tests passed exit 0；fresh build:h5 exit 0；fresh build:weapp exit 0；weapp wxml 原生 HTML 探针命中 0；R4_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R4_ESLINT_NOUNDEF=0` `R4_VITEST_EXIT=0` `R4_H5_BUILD_EXIT=0` `R4_WEAPP_BUILD_EXIT=0` `R4_WEAPP_RAW_HTML_COUNT=0` `R4_OK=1`",
+      "negative": "ESLint `no-undef` > 0 → `R4_ESLINT_NOUNDEF` 非 0；任一 vitest 失败 → `R4_VITEST_EXIT` 非 0；H5/weapp 构建失败 → 对应 BUILD_EXIT 非 0；weapp wxml 含原生 HTML 标签 → `R4_WEAPP_RAW_HTML_COUNT>0`；执行全量 `npm run smoke` 或全量 go suite → P20 `E_LOCAL_FULL_SUITE`",
+      "negative_result": "负例可判假：token 由实际命令退出码与结果生成，ESLint no-undef 计数/构建 exit 码/wxml 命中数非 0 时对应期望值不匹配",
+      "pass": true
+    }
+  ]
+}

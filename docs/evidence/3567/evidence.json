@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3567,
+  "build": "1.0.0327bc637865",
+  "commit": "0327bc637865e86b5d34661a8a516d77f2e727c6",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3567.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3567/R1-inline-actions-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R1_RENDER_ERRORS=0 R1_DELIVERY_NO_PROMPT=1 R1_DELIVERY_SUMMARY_ORDER=1 R1_DELIVERY_SUMMARY_SN=1 R1_DELIVERY_READONLY=1 R1_DELIVERY_PAYLOAD_OK=1 R1_INSPECT_PASS_NO_PROMPT=1 R1_INSPECT_PASS_SN_USED=1 R1_INSPECT_REJECT_SN_USED=1 R1_MISSING_SN_PROMPT_FALLBACK=1 R1_MISSING_SN_PROMPT_CANCEL=1 R1_NEG_DELIVERY_PROMPT_DETECTED=1",
+      "actual": "R1_RENDER_ERRORS=0 R1_DELIVERY_NO_PROMPT=1 R1_DELIVERY_SUMMARY_ORDER=1 R1_DELIVERY_SUMMARY_SN=1 R1_DELIVERY_READONLY=1 R1_DELIVERY_PAYLOAD_OK=1 R1_INSPECT_PASS_NO_PROMPT=1 R1_INSPECT_PASS_SN_USED=1 R1_INSPECT_REJECT_SN_USED=1 R1_MISSING_SN_PROMPT_FALLBACK=1 R1_MISSING_SN_PROMPT_CANCEL=1 R1_NEG_DELIVERY_PROMPT_DETECTED=1",
+      "expected": "12 个 token 取上述值",
+      "negative": "delivery 仍 prompt 或载荷含 instrument_sn → R1_DELIVERY_NO_PROMPT=0/R1_DELIVERY_PAYLOAD_OK=0；摘要缺订单号/SN 或可编辑 → R1_DELIVERY_SUMMARY_ORDER=0/R1_DELIVERY_SUMMARY_SN=0/R1_DELIVERY_READONLY=0；inspect 未用行内 SN → R1_INSPECT_PASS_SN_USED=0/R1_INSPECT_REJECT_SN_USED=0；缺 SN 兜底/取消语义错误 → R1_MISSING_SN_PROMPT_FALLBACK=0/R1_MISSING_SN_PROMPT_CANCEL=0；plant 未检出 → R1_NEG_DELIVERY_PROMPT_DETECTED=0",
+      "negative_result": "R1_NEG_DELIVERY_PROMPT_DETECTED=1：plant 副本仅把 prompt 加回 startDelivery 后，同 harness 点击 delivery 触发 prompt 计数≥1，判据可假",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3567.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3567/R2-wiring-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R2_RESOLVE_EXPLICIT=1 R2_RESOLVE_RECORD=1 R2_RESOLVE_EMPTY=1 R2_DELIVERY_NO_PROMPT=1 R2_PROMPT_ONLY_INSPECT=1 R2_INLINE_CALLSITE_SN=1 R2_INSPECT_FALLBACK_SN=1 R2_SCAN_PATH_UNCHANGED=1 R2_MODAL_READONLY=1 R2_NEG_DELIVERY_PROMPT=1 R2_NEG_CALLSITE_DROP=1 R2_NEG_MODAL_SUMMARY_DROP=1 R2_EXISTING_3267_PROMPT_TOTAL=1 R2_EXISTING_3267_RUNNER_EXPECT=1 R2_NODE_TEST_EXIT=0",
+      "actual": "R2_RESOLVE_EXPLICIT=1 R2_RESOLVE_RECORD=1 R2_RESOLVE_EMPTY=1 R2_DELIVERY_NO_PROMPT=1 R2_PROMPT_ONLY_INSPECT=1 R2_INLINE_CALLSITE_SN=1 R2_INSPECT_FALLBACK_SN=1 R2_SCAN_PATH_UNCHANGED=1 R2_MODAL_READONLY=1 R2_NEG_DELIVERY_PROMPT=1 R2_NEG_CALLSITE_DROP=1 R2_NEG_MODAL_SUMMARY_DROP=1 R2_EXISTING_3267_PROMPT_TOTAL=1 R2_EXISTING_3267_RUNNER_EXPECT=1 R2_NODE_TEST_EXIT=0",
+      "expected": "15 个 token 取上述值",
+      "negative": "行内未传行内 SN → R2_INLINE_CALLSITE_SN=0；prompt 超 1 或 delivery 有 prompt → R2_PROMPT_ONLY_INSPECT=0/R2_DELIVERY_NO_PROMPT=0；扫码路径变更 → R2_SCAN_PATH_UNCHANGED=0；弹窗只读缺失 → R2_MODAL_READONLY=0；负例未判红 → 对应 R2_NEG_*=0；#3267 断言未翻转一致 → 对应 token 0；测试失败 → R2_NODE_TEST_EXIT≠0",
+      "negative_result": "R2_NEG_DELIVERY_PROMPT=1、R2_NEG_CALLSITE_DROP=1、R2_NEG_MODAL_SUMMARY_DROP=1：三个源码变异（delivery 恢复 prompt / 行内调用丢掉 SN / 弹窗删只读 SN）均判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3567.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3567/R3-pc-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R3_PC_BUILD_EXIT=0 R3_PC_ESLINT_UNDEF=0 R3_PC_ESLINT_FILES=3 R3_PLANT_UNDEF=1",
+      "actual": "R3_PC_BUILD_EXIT=0 R3_PC_ESLINT_UNDEF=0 R3_PC_ESLINT_FILES=3 R3_PLANT_UNDEF=1",
+      "expected": "4 个 token 取上述值",
+      "negative": "构建失败 → R3_PC_BUILD_EXIT≠0；no-undef 非 0 → R3_PC_ESLINT_UNDEF>0；扫描文件数≠3 → R3_PC_ESLINT_FILES≠3；plant 未检出 → R3_PLANT_UNDEF=0",
+      "negative_result": "R3_PLANT_UNDEF=1：临时文件植入未定义标识符被 ESLint 报 no-undef（exit≠0），lint 判据可假",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3567.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3567/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R4_DOC_UI_INLINE_SN=1 R4_DOC_UI_DELIVERY_NO_SN=1 R4_DOC_UI_READONLY_SUMMARY=1 R4_DOC_UI_API_REF=1",
+      "actual": "R4_DOC_UI_INLINE_SN=1 R4_DOC_UI_DELIVERY_NO_SN=1 R4_DOC_UI_READONLY_SUMMARY=1 R4_DOC_UI_API_REF=1",
+      "expected": "4 个 token 取上述值",
+      "negative": "删除 #3567 条目 → 对应 token 0；把 delivery 写成需要 SN 或把行内写成必须手输 → R4_DOC_UI_DELIVERY_NO_SN=0/R4_DOC_UI_INLINE_SN=0；缺只读展示或 §6.15 引用 → R4_DOC_UI_READONLY_SUMMARY=0/R4_DOC_UI_API_REF=0",
+      "negative_result": "R4_DOC_NEG_REMOVED=1：删除 #3567 条目整块后 INLINE/DELIVERY/READONLY/API 全部取 0，判据可假",
+      "pass": true
+    }
+  ]
+}

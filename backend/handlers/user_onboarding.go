@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"tuneloop-backend/bindmsg"
@@ -127,9 +128,16 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 		}
 	}
 
-	// #3162: 第二证件类型与介绍信已退役 —— `second_doc_type` /
-	// `intro_letter_url` are still accepted from old clients but ignored
-	// (no validation, no persistence, no error).
+	// #3562: 提交/替换第二证件必须指定类型（student/teacher/work/other）。
+	// 校验先于任何文件保存/DB 写入（零副作用）。介绍信 `intro_letter_url` 继续忽略。
+	secondDocType := ""
+	if side == "other" {
+		secondDocType = strings.TrimSpace(c.PostForm("second_doc_type"))
+		if !validSecondDocType(secondDocType) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": secondDocTypeRequiredMessage})
+			return
+		}
+	}
 
 	c.Request.ParseMultipartForm(10 << 20)
 	file, err := c.FormFile("file")
@@ -246,9 +254,11 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	// 审核队列将无记录、免押金卡死无信号，且 Count 失败可致重复批次。任一
 	// 失败必须显式 5xx（对齐同函数照片持久化的 50004 模式）。
 	if side == "other" {
-		// #3162: 第二证件类型/介绍信退役 —— 只重置认证态；`id_photo_other_type`
-		// 与 `intro_letter_url` 是历史只读列，原样保留（不回填、不清空）。
-		docUpdates := map[string]interface{}{"id_photo_other_verified": false}
+		// #3562: 类型随本次提交同步持久化并重置认证态；介绍信仍为退役只读列不改动。
+		docUpdates := map[string]interface{}{
+			"id_photo_other_verified": false,
+			"id_photo_other_type":     secondDocType,
+		}
 		if err := db.Model(&models.User{}).Where("id = ?", userID).
 			Updates(docUpdates).Error; err != nil {
 			log.Printf("[IDPhoto] reset second-doc verification failed: %v", err)
@@ -282,7 +292,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 
 	msg := "照片已上传"
 	if side == "other" {
-		msg = "第二证件照已提交审核，类型将由平台审核时指定"
+		msg = "第二证件照已提交审核"
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
