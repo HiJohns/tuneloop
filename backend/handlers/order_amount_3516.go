@@ -274,12 +274,15 @@ func UpdateOrderAmounts(c *gin.Context) {
 	totalAfter := int64(newRent) + int64(newDeposit) + int64(newShipping)
 
 	// Rewrite pricing_breakdown deterministically (D2 step 7).
+	// total_price is the instrument list price snapshot (#3516 audit Bug 4); it
+	// must be preserved, never overwritten with the order payable sum.
 	pb["total_amount"] = float64(newRent)
+	var rewrittenSegmentsJSON string
 	if newRent != rentBefore {
 		daily := math.Round(float64(newRent) / float64(rentDays))
 		pb["final_daily_rent"] = daily
 		pb["base_daily_rent"] = daily
-		pb["tier_segments"] = []map[string]interface{}{
+		rewrittenSegments := []map[string]interface{}{
 			{
 				"tier":     1,
 				"days":     rentDays,
@@ -288,10 +291,17 @@ func UpdateOrderAmounts(c *gin.Context) {
 				"subtotal": float64(newRent),
 			},
 		}
+		pb["tier_segments"] = rewrittenSegments
+		segBytes, segErr := json.Marshal(rewrittenSegments)
+		if segErr != nil {
+			log.Printf("[UpdateOrderAmounts] tier_segments marshal failed: order=%s err=%v", order.ID, segErr)
+			writeAmountEditError(c, tx, http.StatusInternalServerError, 50000, "更新订单金额失败，请稍后重试")
+			return
+		}
+		rewrittenSegmentsJSON = string(segBytes)
 	}
 	pb["deposit"] = float64(newDeposit)
 	pb["shipping_fee"] = float64(newShipping)
-	pb["total_price"] = float64(totalAfter)
 	pbBytes, err := json.Marshal(pb)
 	if err != nil {
 		log.Printf("[UpdateOrderAmounts] pricing_breakdown marshal failed: order=%s err=%v", order.ID, err)
@@ -315,6 +325,22 @@ func UpdateOrderAmounts(c *gin.Context) {
 		log.Printf("[UpdateOrderAmounts] order update failed: order=%s err=%v", order.ID, err)
 		writeAmountEditError(c, tx, http.StatusInternalServerError, 50000, "更新订单金额失败，请稍后重试")
 		return
+	}
+
+	// Keep the initial term version snapshot (written at order creation by real
+	// CreateOrder/BatchCreateOrder paths) in sync with the edited rent, otherwise
+	// computeSettlement prefers the stale version and fee_detail stays on old rent.
+	if newRent != rentBefore {
+		if err := tx.Model(&models.OrderTermVersion{}).
+			Where("order_id = ? AND version = ?", order.ID, 1).
+			Updates(map[string]interface{}{
+				"total_amount":  int64(newRent),
+				"tier_segments": rewrittenSegmentsJSON,
+			}).Error; err != nil {
+			log.Printf("[UpdateOrderAmounts] term version update failed: order=%s err=%v", order.ID, err)
+			writeAmountEditError(c, tx, http.StatusInternalServerError, 50000, "更新订单金额失败，请稍后重试")
+			return
+		}
 	}
 
 	// Close pending rent payment records (old QR/session must not pay old amount).

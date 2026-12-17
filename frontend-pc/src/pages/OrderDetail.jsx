@@ -627,7 +627,7 @@ export default function OrderDetail() {
         {logs.length === 0 && <div style={{ color: '#999' }}>暂无日志</div>}
         {logs.map((log, idx) => (
           <div key={idx} style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 600 }}>{log.event === 'amount_edited' ? '修改订单金额' : (log.event_label || log.event)}</div>
+            <div style={{ fontWeight: 600 }}>{log.event_label || log.event}</div>
             <div style={{ color: '#999', fontSize: 12 }}>
               {formatBeijingDateTimeShort(log.time || log.created_at)}
               {log.operator ? ` · ${log.operator === 'system' ? '系统' : log.operator}` : ''}

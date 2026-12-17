@@ -173,6 +173,7 @@ func newAmountFixture3516(t *testing.T) *amountFixture3516 {
 	r.GET("/api/orders/:id", GetOrder)
 	r.POST("/api/pay/calculate", CalculatePayment)
 	r.POST("/api/pay/prepay", PrepayOrder)
+	r.POST("/api/orders/:id/pay", PayOrder)
 	f.router = r
 	return f
 }
@@ -223,12 +224,15 @@ func (f *amountFixture3516) seedOrder(t *testing.T, status, pb string, deposit, 
 		EndDate:          &end,
 	}
 	require.NoError(t, f.db.Create(&o).Error)
+	insertInitialTermVersion(f.db, &o)
+	var version models.OrderTermVersion
+	require.NoError(t, f.db.Where("order_id = ? AND version = ?", o.ID, 1).First(&version).Error)
 	return o
 }
 
 func centsPtr3516(c models.Cents) *models.Cents { return &c }
 
-const pbAmount3516 = `{"base_daily_rent":1000,"final_daily_rent":1000,"rent_days":10,"total_amount":10000,"deposit":2000,"shipping_fee":500,"tier_segments":[{"tier":1,"days":10,"rate":1000,"discount":1,"subtotal":10000}],"pricing_tiers":[{"days_max":30,"daily_rate":1000,"discount_percent":0}]}`
+const pbAmount3516 = `{"base_daily_rent":1000,"final_daily_rent":1000,"rent_days":10,"total_amount":10000,"deposit":2000,"shipping_fee":500,"total_price":50000,"tier_segments":[{"tier":1,"days":10,"rate":1000,"discount":1,"subtotal":10000}],"pricing_tiers":[{"days_max":30,"daily_rate":1000,"discount_percent":0}]}`
 
 func (f *amountFixture3516) doAs(t *testing.T, actor testutil.TestActor, method, target string, body interface{}) (int, []byte) {
 	t.Helper()
@@ -408,6 +412,9 @@ func TestOrderAmountEditR2Apply_3516(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(*saved.PricingBreakdown), &pb))
 	_, keptTiers := pb["pricing_tiers"]
 	require.True(t, keptTiers, "pricing_tiers must be preserved")
+	// instrument list price snapshot must not be overwritten with the payable sum (audit Bug 4)
+	require.Equal(t, float64(50000), pb["total_price"], "pricing_breakdown.total_price must be preserved")
+	rentOK = rentOK && pb["total_price"] == float64(50000)
 
 	payableMatch := resp.Data.TotalBeforeCents == 12500 && resp.Data.TotalAfterCents == 12000
 	// payment-calculate must agree with the new payable.
@@ -453,6 +460,16 @@ func TestOrderAmountEditR2Apply_3516(t *testing.T) {
 	feeDetailMatch := num(orderResp.Data.FeeDetail.PayableBlock.ActualRent["amount"]) == 8000 &&
 		num(orderResp.Data.FeeDetail.PayableBlock.ShippingFee["amount"]) == 1000 &&
 		num(orderResp.Data.FeeDetail.PaidBlock.Deposit["amount"]) == 3000
+	// real order creation writes order_term_versions(version=1); the edit must sync
+	// it so computeSettlement's version-preferring path agrees with the new rent.
+	var termVersion models.OrderTermVersion
+	require.NoError(t, f.db.Where("order_id = ? AND version = ?", order.ID, 1).First(&termVersion).Error)
+	var termSegments []services.TierSegment
+	require.NoError(t, json.Unmarshal([]byte(termVersion.TierSegments), &termSegments))
+	versionMatch := termVersion.TotalAmount == models.Cents(8000) && len(termSegments) == 1 &&
+		termSegments[0].Days == 10 && int64(termSegments[0].Subtotal) == 8000 &&
+		int64(termSegments[0].Rate) == 800
+	feeDetailMatch = feeDetailMatch && versionMatch
 
 	// GET logs: detail must be a JSON object (not an escaped string) with 3 items.
 	logsCode, logsRaw := f.doAs(t, admin, http.MethodGet, "/api/orders/"+order.ID+"/logs?page=1&pageSize=50", nil)
@@ -548,8 +565,12 @@ func TestOrderAmountEditR2Apply_3516(t *testing.T) {
 	require.NoError(t, f.db.Model(&models.OrderLog{}).Where("order_id = ? AND event = ?", order.ID, "amount_edited").Count(&logCountAfter).Error)
 	var auditCountAfter int64
 	require.NoError(t, f.db.Model(&models.AuditLog{}).Where("resource_id = ? AND action = ?", order.ID, "order.amount_edited").Count(&auditCountAfter).Error)
+	var termVersionAfter models.OrderTermVersion
+	require.NoError(t, f.db.Where("order_id = ? AND version = ?", order.ID, 1).First(&termVersionAfter).Error)
+	require.Equal(t, models.Cents(7500), termVersionAfter.TotalAmount, "rent-only edit must sync term version")
 	idempotent := replayResp.Data.TotalAfterCents == 12000 && len(replayResp.Data.Items) == 3 &&
-		logCountAfter == logCountBefore && auditCountAfter == auditCountBefore
+		logCountAfter == logCountBefore && auditCountAfter == auditCountBefore &&
+		termVersionAfter.TotalAmount == models.Cents(7500)
 
 	// non-reserved order → 409
 	cPaid, _, raw := f.putAmount(t, admin, paidOrder.ID, map[string]interface{}{
@@ -692,6 +713,23 @@ func TestOrderAmountEditR6Payment_3516(t *testing.T) {
 	var afterCallback models.Order
 	require.NoError(t, f.db.Where("id = ?", order.ID).First(&afterCallback).Error)
 	staleRejected := !ok && afterCallback.Status == models.OrderStatusReserved
+
+	// Same guard on the legacy PayOrder entry: after a manual deposit edit the
+	// payment page deposit_tier must not overwrite the staff-adjusted deposit.
+	payOrder := f.seedOrder(t, models.OrderStatusReserved, pbAmount3516, 2000, 500, "full")
+	payEditCode, _, payEditRaw := f.putAmount(t, admin, payOrder.ID, map[string]interface{}{
+		"deposit_cents": 3000, "reason_text": "人工调整押金", "request_id": "r6-pay-edit",
+	})
+	require.Equal(t, http.StatusOK, payEditCode, string(payEditRaw))
+	payCode, payRaw := f.doAs(t, customerActor, http.MethodPost, "/api/orders/"+payOrder.ID+"/pay", map[string]interface{}{
+		"deposit_tier": "full",
+	})
+	require.Equal(t, http.StatusOK, payCode, string(payRaw))
+	var afterPayOrder models.Order
+	require.NoError(t, f.db.Where("id = ?", payOrder.ID).First(&afterPayOrder).Error)
+	payDepositNoOverride := afterPayOrder.Deposit == models.Cents(3000) &&
+		afterPayOrder.DepositTier == "" && afterPayOrder.Status == models.OrderStatusPaid
+	depositNoOverride = depositNoOverride && payDepositNoOverride
 
 	t.Logf("PAY_PREPAY_NEW_AMOUNT=%d", amountBit3516(prepayNewAmount))
 	t.Logf("PAY_OLD_PENDING_CLOSED=%d", amountBit3516(oldClosed && closedInWechat))

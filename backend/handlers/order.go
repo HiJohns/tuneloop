@@ -886,7 +886,10 @@ func PayOrder(c *gin.Context) {
 	//   full     → 全额押金（默认；0 担保人）
 	//   reduced  → 差额押金（乐器全额>0 + 2 位担保人）
 	//   zero     → 仅乐器全额押金==0 时允许
-	if req.DepositTier != "" {
+	if req.DepositTier != "" && order.DepositTier != "" {
+		// #3516 D-10: after a manual deposit amount edit the order clears
+		// deposit_tier; a deposit_tier sent by the payment page must not
+		// overwrite the staff-adjusted deposit (same policy as PrepayOrder).
 		tier, dep, verr := resolvePaymentDepositTier(req.DepositTier, order.DepositFull, order.DepositReduced, req.GuarantorIDs)
 		if verr != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": verr.Error()})

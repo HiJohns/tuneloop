@@ -36,6 +36,16 @@ const SysPermBits = {
   'permission:delete': 29,
 }
 
+// #3516: permission bitmaps use bits up to 63. JS bitwise operators are 32-bit
+// and shift counts are taken mod 32, so `1 << 32 === 1` would alias bit 32 to
+// bit 0. Use arithmetic (or BigInt) for bit >= 31.
+function hasPermissionBit(permValue, bit) {
+  if (!Number.isFinite(permValue) || !Number.isFinite(bit) || bit < 0 || bit > 52) return false
+  const value = Math.trunc(permValue)
+  if (bit < 31) return (value & (1 << bit)) !== 0
+  return Math.floor(value / Math.pow(2, bit)) % 2 === 1
+}
+
 function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   if (!perm) return true
   const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles } = perm
@@ -48,14 +58,14 @@ function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   let cusMatch = false
 
   if (hasSysBits) {
-    sysMatch = sysPermBits.some(bit => (sysPerm & (1 << bit)) !== 0)
+    sysMatch = sysPermBits.some(bit => hasPermissionBit(sysPerm, bit))
   }
 
   if (hasCusCodes) {
     cusMatch = cusPermCodes.some(code => {
       const bit = cusPermMapping[code]
       if (bit === undefined || bit < 0) return false
-      return (cusPerm & (1 << bit)) !== 0
+      return hasPermissionBit(cusPerm, bit)
     })
   }
 
