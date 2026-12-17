@@ -26,11 +26,15 @@ import (
 const inviteTTL2114 = 72 * time.Hour // 3 天
 
 func findUserByIdentifier(db *gorm.DB, identifier string) *models.User {
-	if strings.TrimSpace(identifier) == "" {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
 		return nil
 	}
 	var u models.User
-	if err := db.Where("phone = ? OR email = ?", identifier, identifier).First(&u).Error; err == nil {
+	if err := db.Where("deleted_at IS NULL AND status <> ?", "deleted").
+		Where("(phone = ? OR email = ?)", identifier, identifier).
+		Order("created_at DESC, id DESC").
+		First(&u).Error; err == nil {
 		return &u
 	}
 	return nil
