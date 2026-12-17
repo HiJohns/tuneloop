@@ -1,4 +1,4 @@
-# build=1.0.c9a9fd8d0d80 # commit=c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c # dirty=false
+# build=1.0.0f64c4a31844 # commit=0f64c4a318446c81045c7a368164e3ff0f4af613 # dirty=false
 # #3562 R5：核心/用例文档口径同步（api/ui/features/id-photos/cases/user-management）
 R5_API_TYPE_REQUIRED=1
 R5_API_SNAPSHOT_TYPE=1

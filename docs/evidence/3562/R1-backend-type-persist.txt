@@ -1,7 +1,7 @@
-# build=1.0.c9a9fd8d0d80 # commit=c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c # dirty=false
+# build=1.0.0f64c4a31844 # commit=0f64c4a318446c81045c7a368164e3ff0f4af613 # dirty=false
 # #3562 R1：第二证件类型强制校验与持久化（上传/注册会话/注册完成 + 无类型负例）
 GO_TEST_EXIT=0
-ok  	tuneloop-backend/handlers	1.912s
+ok  	tuneloop-backend/handlers	2.052s
 R1_MISSING_TYPE_REJECTED=1
 R1_INVALID_TYPE_REJECTED=1
 R1_UPLOAD_TYPE_PERSISTED=1

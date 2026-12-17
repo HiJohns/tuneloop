@@ -1,7 +1,7 @@
-# build=1.0.c9a9fd8d0d80 # commit=c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c # dirty=false
+# build=1.0.0f64c4a31844 # commit=0f64c4a318446c81045c7a368164e3ff0f4af613 # dirty=false
 # #3562 R2：/users/me 类型读写/已认证锁 + 审核队列展示/快照/历史类型/历史空类型兼容
 GO_TEST_EXIT=0
-ok  	tuneloop-backend/handlers	1.343s
+ok  	tuneloop-backend/handlers	1.333s
 R2_USERS_ME_TYPE=1
 R2_PUT_TYPE_VALID=1
 R2_PUT_TYPE_INVALID_400=1

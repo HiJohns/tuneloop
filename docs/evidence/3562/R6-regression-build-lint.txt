@@ -1,4 +1,4 @@
-# build=1.0.c9a9fd8d0d80 # commit=c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c # dirty=false
+# build=1.0.0f64c4a31844 # commit=0f64c4a318446c81045c7a368164e3ff0f4af613 # dirty=false
 # #3562 R6：Go build、PC build+ESLint、移动 ESLint+H5/weapp build+探针、翻转后的 Go 测试与既有移动回归
 GO_BUILD_EXIT=0
 PC_BUILD_EXIT=0

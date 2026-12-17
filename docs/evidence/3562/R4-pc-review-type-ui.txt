@@ -1,4 +1,4 @@
-# build=1.0.c9a9fd8d0d80 # commit=c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c # dirty=false
+# build=1.0.0f64c4a31844 # commit=0f64c4a318446c81045c7a368164e3ff0f4af613 # dirty=false
 # #3562 R4：PC 审核队列/通过弹窗/驳回弹窗/历史详情展示第二证件类型（真实 DOM）
 HARNESS_EXIT=0
 HARNESS_OK=11

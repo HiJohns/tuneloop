@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3562,
-  "build": "1.0.c9a9fd8d0d80",
-  "commit": "c9a9fd8d0d8001ee1b91fde958aeccbdfbfd4f4c",
+  "build": "1.0.0f64c4a31844",
+  "commit": "0f64c4a318446c81045c7a368164e3ff0f4af613",
   "dirty": false,
   "plan_sha256": "a261177ed90a6a49c8914f501195f6a18592c18f9c79fa2f72770bd65106038a",
   "checks_applied": [
@@ -49,10 +49,10 @@
         "docs/evidence/3562/R3-mobile-type-ui.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_EDIT_TYPE_OPTIONS=4` `R3_EDIT_TYPE_PREFILLED=1` `R3_EDIT_PUT_TYPE_FIELD=1` `R3_EDIT_NO_TYPE_SAVE_BLOCKED=1` `R3_EDIT_NO_TYPE_UPLOAD_BLOCKED=1` `R3_REGISTER_TYPE_OPTIONS=4` `R3_REGISTER_NO_TYPE_BLOCKED=1` `R3_REGISTER_UPLOAD_HAS_TYPE=1` `R3_PROFILE_TYPE_OPTIONS=4` `R3_PROFILE_NO_TYPE_BLOCKED=1` `R3_RESUBMIT_HAS_TYPE=1` `R3_INTRO_CONTROL_ABSENT=1` `R3_VITEST_EXIT=0`",
-      "actual": "vitest 真实 render/fireEvent 渲染 EditProfile / Register / ProfileComplete：三入口均渲染四选项类型 Picker（学生证/教职工证/工作证/其他）；EditProfile 预填 GET users/me 的 id_photo_other_type 并 PUT 携带该字段；无类型保存/上传被 toast/alert 阻断且零 PUT/上传请求；Register 选图未选类型点击注册 alert 阻断且零 /auth/register；选类型后 uploadPending formData 含 second_doc_type=student；ProfileComplete 无类型点击支付会员费 toast 阻断且零 session 请求；驳回后重提前选类型上传 formData 含 second_doc_type；三页无介绍信控件；首行 provenance，末行 RESULT: PASS",
+      "actual": "vitest 真实 render/fireEvent 渲染 EditProfile / Register / ProfileComplete：三入口 H5 均渲染原生 select 且 DOM 中存在四选项（学生证/教职工证/工作证/其他）及占位项，测试通过真实 change 事件驱动并断言选项文本；EditProfile 预填 GET users/me 的 id_photo_other_type（select.value）并 PUT 携带该字段；无类型保存/上传被 toast/alert 阻断且零 PUT/上传请求；Register 选图未选类型点击注册 alert 阻断且零 /auth/register；选类型后 uploadPending formData 含 second_doc_type=student；ProfileComplete 无类型点击支付会员费 toast 阻断且零 session 请求；驳回后重提前选类型上传 formData 含 second_doc_type；三页无介绍信控件；首行 provenance，末行 RESULT: PASS",
       "expected": "13 个 token 取上述值",
       "negative": "任一页缺类型选项 → OPTIONS≠4；无类型仍可保存/上传/注册或发请求 → `*_BLOCKED=0`；上传 formData 无 `second_doc_type` → `R3_REGISTER_UPLOAD_HAS_TYPE=0`/`R3_RESUBMIT_HAS_TYPE=0`；PUT 不含类型 → `R3_EDIT_PUT_TYPE_FIELD=0`；出现介绍信控件 → `R3_INTRO_CONTROL_ABSENT=0`",
-      "negative_result": "render/fireEvent 断言锁定负例：类型 Picker 选项数=4；无类型保存/上传/注册均被阻断且零请求；选类型上传 formData 含 second_doc_type；三页无介绍信控件；本次 13 个 token 均期望值",
+      "negative_result": "真实 DOM 断言锁定负例：select 内四选项齐全（DOM <option> 计数=4）；无类型保存/上传/注册均被阻断且零请求；选类型后上传 formData 含 second_doc_type；三页无介绍信控件；本次 13 个 token 均期望值",
       "pass": true
     },
     {
@@ -91,7 +91,7 @@
         "docs/evidence/3562/R6-regression-build-lint.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_GO_BUILD_EXIT=0` `R6_PC_BUILD_EXIT=0` `R6_PC_ESLINT_UNDEF=0` `R6_PC_ESLINT_EXIT=0` `R6_MOBILE_ESLINT_UNDEF=0` `R6_MOBILE_ESLINT_EXIT=0` `R6_MOBILE_H5_BUILD_EXIT=0` `R6_MOBILE_WEAPP_BUILD_EXIT=0` `R6_WEAPP_RAW_HTML_COUNT=0` `R6_FLIPPED_GO_TESTS_EXIT=0` `R6_EXISTING_MOBILE_TESTS_EXIT=0`",
-      "actual": "go build ./... exit 0；PC vite build exit 0；PC 改动文件 ESLint no-undef=0/exit=0；移动改动文件 ESLint no-undef=0/exit=0；移动 build:h5/build:weapp exit 0，weapp 原生 HTML 探针命中 0；翻转后 Go 测试集合（3562 新测试 + #3162/#2057/#2435/#3518/user_id_photos/face_capture 适配）exit 0；既有移动端定向回归（3160/3517/3531/3530/3313/3558）exit 0；首行 provenance，末行 RESULT: PASS",
+      "actual": "go build ./... exit 0；PC vite build exit 0；PC 改动文件 ESLint no-undef=0/exit=0；移动改动文件 ESLint no-undef=0/exit=0；移动 build:h5/build:weapp exit 0（H5 原生 select 分支与 weapp Taro Picker 分支均编译通过），weapp 原生 HTML 探针命中 0；翻转后 Go 测试集合（3562 新测试 + #3162/#2057/#2435/#3518/user_id_photos/face_capture 适配）exit 0；既有移动端定向回归（3160/3517/3531/3530/3313/3558）exit 0；首行 provenance，末行 RESULT: PASS",
       "expected": "11 个 token 取上述值",
       "negative": "编译/构建失败 → 对应 `*_EXIT` 非 0；未定义变量 → `*_ESLINT_UNDEF>0`；weapp 产物含原生 HTML 交互标签 → `R6_WEAPP_RAW_HTML_COUNT>0`；翻转后旧断言未更新或新行为失败 → `R6_FLIPPED_GO_TESTS_EXIT` 非 0；既有移动定向测试失败 → `R6_EXISTING_MOBILE_TESTS_EXIT` 非 0",
       "negative_result": "构建/回归断言锁定负例：编译构建/ESLint/weapp 探针/Go 翻转测试集合/既有移动定向测试全部 exit 0；本次 11 个 token 均期望值",
