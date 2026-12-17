@@ -1,5 +1,5 @@
-# build=1.0.cf9feb1f47e3 # commit=cf9feb1f47e322d6e66fe049f5c6cae15cda64a0 # dirty=false
-GENERATED_AT_HEAD=cf9feb1f47e322d6e66fe049f5c6cae15cda64a0
+# build=1.0.d7bb0c274305 # commit=d7bb0c2743059dd1d4f7b283f50ceb1f704d2d54 # dirty=false
+GENERATED_AT_HEAD=d7bb0c2743059dd1d4f7b283f50ceb1f704d2d54
 # --- node scripts/verify-3566.mjs interact (exit=0) ---
 HARNESS_OK mode=interact
 R3_RENDER_ERRORS=0

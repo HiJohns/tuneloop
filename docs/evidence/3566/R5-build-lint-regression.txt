@@ -1,22 +1,22 @@
-# build=1.0.cf9feb1f47e3 # commit=cf9feb1f47e322d6e66fe049f5c6cae15cda64a0 # dirty=false
-GENERATED_AT_HEAD=cf9feb1f47e322d6e66fe049f5c6cae15cda64a0
+# build=1.0.d7bb0c274305 # commit=d7bb0c2743059dd1d4f7b283f50ceb1f704d2d54 # dirty=false
+GENERATED_AT_HEAD=d7bb0c2743059dd1d4f7b283f50ceb1f704d2d54
 # --- cd frontend-pc && vite build (exit=0) ---
 dist/index.html                     0.53 kB │ gzip:   0.34 kB
 dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
-dist/assets/index-ywbSIjkE.js   2,700.52 kB │ gzip: 834.58 kB
+dist/assets/index-yRk-luMb.js   2,701.13 kB │ gzip: 834.78 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 33.93s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797482650640 hold_ms=34854
+✓ built in 43.60s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483307141 hold_ms=45019
 R5_PC_BUILD_EXIT=0
 EXPECT:R5_PC_BUILD_EXIT=0 OK
 # eslint exit=0 files=src/pages/WarehouseManagement.jsx src/components/OrderAcceptanceModal.jsx 
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-437b1d71 at_ms=1797482651186 wait_ms=371
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-437b1d71 wait_ms=371
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797482652353 hold_ms=1167
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb at_ms=1797483309186 wait_ms=559
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb wait_ms=559
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483313166 hold_ms=3980
 R5_ESLINT_UNDEF=0
 EXPECT:R5_ESLINT_UNDEF=0 OK
 R5_ESLINT_EXIT=0
@@ -27,7 +27,7 @@ EXPECT:R5_PLANT_UNDEF=1 OK
 # --- cd frontend-pc && node --test (3 files, exit=0) ---
 ok 11 - 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
 ok 12 - 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
-ok 13 - 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2
+ok 13 - 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（\#3567）
 ok 14 - 前缀锚点：修前基线的两处 PUT 请求体都没有 photos（红样本可复现）
 ok 15 - 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
 ok 16 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
@@ -44,9 +44,9 @@ ok 23 - 负例 3：恢复旧成功文案 `验收通过` → 判据必须判红
 R5_NODE_TEST_EXIT=0
 EXPECT:R5_NODE_TEST_EXIT=0 OK
 # --- cd backend && go build ./... (exit=0) ---
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-437b1d71 at_ms=1797482654767 wait_ms=159
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-437b1d71 wait_ms=159
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797482666559 hold_ms=11792
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb at_ms=1797483360669 wait_ms=187
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb wait_ms=187
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483379272 hold_ms=18603
 R5_GO_BUILD_EXIT=0
 EXPECT:R5_GO_BUILD_EXIT=0 OK
 VERIFY_HIT=42
