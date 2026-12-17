@@ -17,8 +17,9 @@
 #   r3  docs/evidence/3267/R3-wiring.txt
 #       页面接线与同类扫描（`node --test` 源码结构断言 + origin/main 前缀锚点 +
 #       两条注入负例）：R3_PHOTOS_WIRED / R3_UPLOAD_ENTRY / R3_DEAD_MODAL /
-#       R3_GENERIC_FALLBACK / R3_PROMPT_TOTAL / R3_PREFIX_PHOTOS / R3_NEG_PHOTOS /
-#       R3_NEG_FALLBACK（static 证据：Decision Lock D7 豁免，运行时由 R1/R2 承担）
+#       R3_GENERIC_FALLBACK / R3_PROMPT_TOTAL（#3567 起期望 1，仅 startInspect 兜底） /
+#       R3_PREFIX_PHOTOS / R3_NEG_PHOTOS / R3_NEG_FALLBACK
+#       （static 证据：Decision Lock D7 豁免，运行时由 R1/R2 承担）
 #   r4  docs/evidence/3267/R4-build-lint.txt
 #       PC 构建 + 定向 ESLint + lint 判据负例：
 #       R4_BUILD_EXIT / R4_ESLINT_UNDEF / R4_ESLINT_FILES / R4_PLANT_UNDEF
@@ -214,7 +215,7 @@ run_r3() {
   expect R3_UPLOAD_ENTRY "$(tok "$token_file" R3_UPLOAD_ENTRY)" 1 || failed=1
   expect R3_DEAD_MODAL "$(tok "$token_file" R3_DEAD_MODAL)" 0 || failed=1
   expect R3_GENERIC_FALLBACK "$(tok "$token_file" R3_GENERIC_FALLBACK)" 0 || failed=1
-  expect R3_PROMPT_TOTAL "$(tok "$token_file" R3_PROMPT_TOTAL)" 2 || failed=1
+  expect R3_PROMPT_TOTAL "$(tok "$token_file" R3_PROMPT_TOTAL)" 1 || failed=1
   expect R3_PREFIX_PHOTOS "$(tok "$token_file" R3_PREFIX_PHOTOS)" 0 || failed=1
   expect R3_NEG_PHOTOS "$(tok "$token_file" R3_NEG_PHOTOS)" 1 || failed=1
   expect R3_NEG_FALLBACK "$(tok "$token_file" R3_NEG_FALLBACK)" 1 || failed=1
