@@ -2,6 +2,7 @@ import { Component } from 'react'
 // First import: inject atob/btoa polyfill before any JWT parsing runs
 // (weapp JSCore has no global atob — #1653).
 import './platform/polyfill'
+import { installTaroRuntimeCompat } from './platform/taroRuntimeCompat'
 import { initializeApp, setInitDeps } from './platform/init'
 import { initPermissionMapping, publicRoutes } from './services/api'
 import { env } from './platform'
@@ -12,6 +13,7 @@ import { initEid } from './mp_ecard_sdk/main'
 import './app.css'
 // #endif
 
+installTaroRuntimeCompat()
 setInitDeps(initPermissionMapping, publicRoutes)
 
 class App extends Component {
