@@ -436,7 +436,8 @@ steps:
         role: [staff]
         gate: "订单状态 = returning"
         reach: "PC 收货界面 → 扫码 → 验收"
-        controls: [扫码输入, 拍照, 条件选择, 提交按钮]
+        # #3566：PC 库管工作台 /warehouse returning 行与扫码验收弹窗动作按钮为「无损坏」/「有损坏」
+        controls: [扫码输入, 拍照, 无损坏/有损坏, 提交按钮]
         displays: [乐器信息, 逾期天数]
         ops:
           - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}
