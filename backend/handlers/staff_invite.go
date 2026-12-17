@@ -642,8 +642,8 @@ func SendStaffInvite(c *gin.Context) {
 		return
 	}
 
-	var invitee models.User
-	if err := db.Where("phone = ? OR email = ?", identifier, identifier).First(&invitee).Error; err != nil {
+	invitee := findUserByIdentifier(db, identifier)
+	if invitee == nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40404, "message": "未找到该手机号/邮箱对应的账户"})
 		return
 	}
