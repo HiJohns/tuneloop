@@ -28,6 +28,6 @@ func TestOrderTermVersion_InitialSnapshot_2282(t *testing.T) {
 	var v models.OrderTermVersion
 	require.NoError(t, db.Where("order_id = ? AND version = 1", order.ID).First(&v).Error)
 	assert.Equal(t, 30, v.Days)
-	assert.Equal(t, models.FromYuan(3000), v.TotalAmount, "总额必须是分")
+	assert.Equal(t, models.Cents(3000), v.TotalAmount, "总额必须是分（pricing_breakdown.total_amount 已是分，不得再 ×100）")
 	assert.Contains(t, v.TierSegments, "\"days\"")
 }

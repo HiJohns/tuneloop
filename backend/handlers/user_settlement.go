@@ -726,7 +726,7 @@ type settlementResult struct {
 // #2424 Phase A：只做「元→分」换算与 spec §3.1 口径推导，不含任何资金动作。
 type refundSpecInputParams struct {
 	AfterCouponYuan     float64 // 段模型 discountedRent，或 #1743 兜底 rentPayable×couponRatio
-	CashPaidCents       int64   // order.CashPaid（含押金）
+	CashPaidCents       int64   // 租金+押金现金净实收（已剔除非租金 supplement 现金）
 	DepositCents        int64   // order.Deposit
 	ContractListCents   int64   // 合同标价合计（版本/定价快照/段 subtotal 兜底）
 	GiftPointsUsedCents int64   // order.GiftPointsUsed（存储分语义）
@@ -994,9 +994,28 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	}
 	rentPayable = math.Round(rentPayable*100) / 100
 
+	// #1855/#3551：定损/补缴类支付记录（含优惠码减扣）冲减应付；其现金部分已计入
+	// orders.cash_paid，必须从租金实收中剔除（否则定损/补款到账被当作租金实收
+	// 误退，#3551 Rev 2）。supplementPaid 计入 paidTotal 冲减应付；
+	// supplementCashPaid 仅现金部分（不含 coupon），供租金实收与 spec 现金入参剔除。
+	var supplementPaid float64
+	var supplementCashPaid models.Cents
+	var supplementRecs []models.OrderPaymentRecord
+	db.Where("order_id = ? AND status IN (?) AND order_type IN (?, ?)",
+		order.ID, []string{"paid", "waived"},
+		"damage", "payment_shortfall").
+		Select("amount, coupon_discount").Find(&supplementRecs)
+	for _, sr := range supplementRecs {
+		supplementPaid += sr.Amount.ToYuan() + sr.CouponDiscount.ToYuan()
+		supplementCashPaid += sr.Amount
+	}
 	// #1621/#1721：快递费只从押金扣除（totalDepositDeducted 含 shippingFee），
 	// 已付租金侧不再扣减——此前双扣导致有快递费订单少退快递费金额。
-	totalRentPaid := (order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed - order.Deposit).ToYuan()
+	rentConsideration := order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed - order.Deposit - supplementCashPaid
+	if rentConsideration < 0 {
+		rentConsideration = 0
+	}
+	totalRentPaid := rentConsideration.ToYuan()
 	// #1743: the snapshot fallback must only apply to orders with NO payment
 	// data at all (legacy/never-paid). A coupon-waived order (T2 wrote
 	// cash_paid=0 or cash_paid==deposit-only) is a real paid state — it must
@@ -1140,15 +1159,6 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	// #1855: 定损/补缴类支付记录（含优惠码减扣）冲减应付——此前 waived 记录
 	// Amount=0 + CouponDiscount 不计入 paidTotal，结算重算时该笔优惠被视为「未收」，
 	// 导致 damage 应付被重复追缴（16fdfb81 死循环根因）。
-	var supplementPaid float64
-	var supplementRecs []models.OrderPaymentRecord
-	db.Where("order_id = ? AND status IN (?) AND order_type IN (?, ?)",
-		order.ID, []string{"paid", "waived"},
-		"damage", "payment_shortfall").
-		Select("amount, coupon_discount").Find(&supplementRecs)
-	for _, sr := range supplementRecs {
-		supplementPaid += sr.Amount.ToYuan() + sr.CouponDiscount.ToYuan()
-	}
 	paidTotal += supplementPaid
 	useDiscounted := false
 	discountedRent := 0.0
@@ -1350,10 +1360,14 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	if afterCouponYuan < 0 {
 		afterCouponYuan = 0
 	}
+	netCashPaid := order.CashPaid - supplementCashPaid
+	if netCashPaid < 0 {
+		netCashPaid = 0
+	}
 	var spec services.RefundSpec
 	specInput, specErr := deriveRefundSpecInput(refundSpecInputParams{
 		AfterCouponYuan:     afterCouponYuan,
-		CashPaidCents:       int64(order.CashPaid),
+		CashPaidCents:       int64(netCashPaid),
 		DepositCents:        int64(order.Deposit),
 		ContractListCents:   contractListCents,
 		GiftPointsUsedCents: int64(order.GiftPointsUsed),
