@@ -1,0 +1,14 @@
+# build=1.0.9b8b2b0f09dc # commit=9b8b2b0f09dcae236e074cb1fbc54c6bf523af93 # dirty=false
+# r4 eslint_exit=0 no_undef=0
+# r4 vitest_exit=0
+# r4 h5_build_exit=0
+# r4 weapp_build_exit=0 raw_html_files=0
+D3574_SRC_USES_FALLBACK_HELPER=1
+D3574_SRC_CLAIMS_HOST_OWNERSHIP=1
+D3574_ESLINT_EXIT=0
+D3574_ESLINT_UNDEF=0
+D3574_VITEST_EXIT=0
+D3574_H5_BUILD_EXIT=0
+D3574_WEAPP_BUILD_EXIT=0
+D3574_WEAPP_RAW_HTML_COUNT=0
+RESULT: PASS

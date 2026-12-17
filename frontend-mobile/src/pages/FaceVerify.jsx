@@ -288,13 +288,15 @@ export default function FaceVerify() {
       >
         <Text style={{ fontSize: 14, color: '#fff' }}>返回</Text>
       </View>
-      <Text
+      <View
         data-testid="face-verify-exit-profile"
         onClick={goToProfile}
-        style={{ marginTop: 10, fontSize: 12, color: '#71717a' }}
+        style={{ marginTop: 10 }}
       >
-        暂不实名认证？前往退出登录
-      </Text>
+        <Text style={{ fontSize: 12, color: '#71717a' }}>
+          暂不实名认证？前往退出登录
+        </Text>
+      </View>
     </View>
   )
 
@@ -1136,16 +1138,19 @@ export default function FaceVerify() {
             {/* #2202: 逃生入口 */}
             {/* #3065：手动采集态同样需要两条可见出口（R2 断言；#3006 只覆盖 7 个静态状态） */}
             <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, zIndex: 10, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-              <Text
+              <View
                 data-testid="face-verify-exit-back"
                 onClick={goBack}
-                style={{ marginRight: 16, fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}
-              >{t('返回')}</Text>
-              <Text
+                style={{ marginRight: 16 }}
+              >
+                <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>{t('返回')}</Text>
+              </View>
+              <View
                 data-testid="face-verify-exit-profile"
                 onClick={goToProfile}
-                style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}
-              >{t('暂不实名认证？前往退出登录')}</Text>
+              >
+                <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>{t('暂不实名认证？前往退出登录')}</Text>
+              </View>
             </View>
 
             {/* Compact camera stage (~1/4 screen area) */}
