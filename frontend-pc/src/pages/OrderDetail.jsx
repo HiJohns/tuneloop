@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Card, Descriptions, Skeleton, Space, Tag } from 'antd'
+import { Alert, Button, Card, Descriptions, Input, Modal, Select, Skeleton, Space, Tag, message } from 'antd'
 import api from '../services/api'
 import { formatCents } from '../utils/money'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/date'
 import { PC_ORDER_STATUS_MAP, PC_ORDER_NEXT_STEP_MAP } from '../utils/orderStatus'
+import { checkPermission, ORDER_AMOUNT_EDIT_PERMISSION } from '../config/menuPermissions'
 
 const AGREEMENT_STATUS_TEXT = {
   not_uploaded: '待上传',
@@ -63,6 +64,43 @@ function formatPayMethod(method) {
   return PAY_METHOD_TEXT[method] || method
 }
 
+const AMOUNT_EDIT_REASON_OPTIONS = [
+  { value: 'negotiation_discount', label: '协商优惠' },
+  { value: 'fee_waiver', label: '费用减免' },
+  { value: 'shipping_adjust', label: '物流费调整' },
+  { value: 'compensation', label: '补偿' },
+  { value: 'other', label: '其他' },
+]
+
+function parseYuanToCents(value) {
+  const trimmed = String(value === undefined || value === null ? '' : value).trim()
+  if (!trimmed) return null
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return NaN
+  const parts = trimmed.split('.')
+  const frac = ((parts[1] || '') + '00').slice(0, 2)
+  const cents = Number(parts[0]) * 100 + Number(frac)
+  return Number.isSafeInteger(cents) ? cents : NaN
+}
+
+function genAmountEditRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `amt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function canEditOrderAmount() {
+  try {
+    const sysPerm = parseInt(localStorage.getItem('user_sys_perm') || '0')
+    const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0')
+    const cusPermMapping = JSON.parse(localStorage.getItem('permission_mapping') || '{}')
+    const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
+    return checkPermission(ORDER_AMOUNT_EDIT_PERMISSION, sysPerm, cusPerm, cusPermMapping, userInfo)
+  } catch (err) {
+    return false
+  }
+}
+
 async function fetchAllOrderLogs(orderId) {
   const pageSize = 100
   let page = 1
@@ -83,20 +121,29 @@ async function fetchAllOrderLogs(orderId) {
 function renderLogDetail(detail) {
   if (detail === null || detail === undefined || detail === '') return null
   if (typeof detail === 'string') {
-    return <div style={{ marginTop: 4, fontSize: 12, color: '#666' }}>{detail}</div>
+    try {
+      return renderLogDetail(JSON.parse(detail))
+    } catch (err) {
+      return <div style={{ marginTop: 4, fontSize: 12, color: '#666' }}>{detail}</div>
+    }
   }
   if (typeof detail !== 'object') {
     return <div style={{ marginTop: 4, fontSize: 12, color: '#666' }}>{String(detail)}</div>
   }
-  const handled = new Set(['items', 'reason_text', 'total_before_cents', 'total_after_cents'])
+  const handled = new Set([
+    'items', 'reason_text', 'reason_code', 'total_before_cents', 'total_after_cents',
+    'operator', 'request_id',
+  ])
   const rest = {}
   Object.keys(detail).forEach((key) => {
     if (!handled.has(key)) rest[key] = detail[key]
   })
   const hasTotal = detail.total_before_cents !== undefined || detail.total_after_cents !== undefined
+  const operatorName = detail.operator && (detail.operator.name || detail.operator.id)
   return (
     <div style={{ marginTop: 4, fontSize: 12, color: '#666', lineHeight: '18px' }}>
       {detail.reason_text && <div>原因：{detail.reason_text}</div>}
+      {operatorName && <div>操作人：{operatorName}</div>}
       {Array.isArray(detail.items) && detail.items.map((item, idx) => (
         <div key={idx}>
           {item.label}：¥{formatCents(item.before_cents)} → ¥{formatCents(item.after_cents)}
@@ -120,6 +167,12 @@ export default function OrderDetail() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [editForm, setEditForm] = useState({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+  const [editRequestId, setEditRequestId] = useState('')
+  const [editSubmitting, setEditSubmitting] = useState(false)
+  const [editError, setEditError] = useState('')
 
   useEffect(() => {
     if (!id) {
@@ -160,7 +213,7 @@ export default function OrderDetail() {
     }
     load()
     return () => { cancelled = true }
-  }, [id])
+  }, [id, refreshKey])
 
   useEffect(() => {
     if (!order || !order.instrument_id) return undefined
@@ -183,6 +236,91 @@ export default function OrderDetail() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [id])
+
+  const beforeRentCents = Number((order && order.pricing_breakdown && order.pricing_breakdown.total_amount) ?? (order && order.monthly_rent) ?? 0)
+  const beforeDepositCents = Number((order && order.deposit) ?? 0)
+  const beforeShippingCents = Number((order && order.shipping_fee) ?? 0)
+  const parsedRentCents = parseYuanToCents(editForm.rent)
+  const parsedDepositCents = parseYuanToCents(editForm.deposit)
+  const parsedShippingCents = parseYuanToCents(editForm.shipping)
+  const afterRentPreview = parsedRentCents === null ? beforeRentCents : parsedRentCents
+  const afterDepositPreview = parsedDepositCents === null ? beforeDepositCents : parsedDepositCents
+  const afterShippingPreview = parsedShippingCents === null ? beforeShippingCents : parsedShippingCents
+  const totalAfterPreview = (Number.isFinite(afterRentPreview) ? afterRentPreview : 0)
+    + (Number.isFinite(afterDepositPreview) ? afterDepositPreview : 0)
+    + (Number.isFinite(afterShippingPreview) ? afterShippingPreview : 0)
+
+  const openEditModal = () => {
+    setEditForm({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+    setEditRequestId(genAmountEditRequestId())
+    setEditError('')
+    setEditModalOpen(true)
+  }
+
+  const closeEditModal = () => {
+    setEditModalOpen(false)
+    setEditError('')
+    setEditRequestId('')
+  }
+
+  const submitAmountEdit = async () => {
+    if (!order) return
+    const body = {
+      reason_code: editForm.reasonCode || 'other',
+      reason_text: (editForm.reasonText || '').trim(),
+      request_id: editRequestId || genAmountEditRequestId(),
+    }
+    if (parsedRentCents !== null) body.monthly_rent_cents = parsedRentCents
+    if (parsedDepositCents !== null) body.deposit_cents = parsedDepositCents
+    if (parsedShippingCents !== null) body.shipping_fee_cents = parsedShippingCents
+    if ([parsedRentCents, parsedDepositCents, parsedShippingCents].some((v) => Number.isNaN(v))) {
+      const msg = '金额格式不正确，请输入非负金额（最多两位小数）'
+      setEditError(msg)
+      message.error(msg)
+      return
+    }
+    if (body.monthly_rent_cents === undefined && body.deposit_cents === undefined && body.shipping_fee_cents === undefined) {
+      const msg = '请至少填写一项要修改的金额'
+      setEditError(msg)
+      message.error(msg)
+      return
+    }
+    if (!body.reason_text) {
+      const msg = '请填写修改原因'
+      setEditError(msg)
+      message.error(msg)
+      return
+    }
+    if (body.reason_text.length > 200) {
+      const msg = '修改原因不能超过 200 个字符'
+      setEditError(msg)
+      message.error(msg)
+      return
+    }
+    setEditRequestId(body.request_id)
+    setEditSubmitting(true)
+    setEditError('')
+    try {
+      const res = await api.put('/orders/' + order.id + '/amounts', body)
+      if (res && res.code === 20000) {
+        message.success('修改金额成功')
+        setEditModalOpen(false)
+        setEditForm({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+        setEditRequestId('')
+        setRefreshKey((v) => v + 1)
+      } else {
+        const msg = (res && res.message) || '修改金额失败，请稍后重试'
+        setEditError(msg)
+        message.error(msg)
+      }
+    } catch (err) {
+      const msg = (err && (err.message || err.msg)) || '修改金额失败，请稍后重试'
+      setEditError(msg)
+      message.error(msg)
+    } finally {
+      setEditSubmitting(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -211,6 +349,7 @@ export default function OrderDetail() {
   }
 
   const status = order.status || ''
+  const canEditAmount = order.status === 'reserved' && canEditOrderAmount()
   const statusMeta = PC_ORDER_STATUS_MAP[status] || { color: 'default', text: status || '-' }
   const nextStep = PC_ORDER_NEXT_STEP_MAP[status] || ''
   const bjToday = bjTodayStr()
@@ -315,7 +454,13 @@ export default function OrderDetail() {
         </Descriptions>
       </Card>
 
-      <Card title="金额明细" style={{ marginBottom: 16 }}>
+      <Card
+        title="金额明细"
+        style={{ marginBottom: 16 }}
+        extra={canEditAmount && (
+          <Button type="primary" onClick={openEditModal}>修改金额</Button>
+        )}
+      >
         {order.fee_detail && (
           <>
             <h4>实付部分</h4>
@@ -482,7 +627,7 @@ export default function OrderDetail() {
         {logs.length === 0 && <div style={{ color: '#999' }}>暂无日志</div>}
         {logs.map((log, idx) => (
           <div key={idx} style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 600 }}>{log.event_label || log.event}</div>
+            <div style={{ fontWeight: 600 }}>{log.event === 'amount_edited' ? '修改订单金额' : (log.event_label || log.event)}</div>
             <div style={{ color: '#999', fontSize: 12 }}>
               {formatBeijingDateTimeShort(log.time || log.created_at)}
               {log.operator ? ` · ${log.operator === 'system' ? '系统' : log.operator}` : ''}
@@ -491,6 +636,70 @@ export default function OrderDetail() {
           </div>
         ))}
       </Card>
+
+      <Modal
+        title="修改金额"
+        open={editModalOpen}
+        onOk={submitAmountEdit}
+        onCancel={closeEditModal}
+        okText="提交修改"
+        cancelText="取消"
+        confirmLoading={editSubmitting}
+        destroyOnClose
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <div>租金（元，留空表示不修改）</div>
+            <Input
+              value={editForm.rent}
+              placeholder={`修改前 ¥${formatCents(beforeRentCents)}`}
+              onChange={(e) => setEditForm((f) => ({ ...f, rent: e.target.value }))}
+            />
+            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeRentCents)} → 修改后 ¥{formatCents(afterRentPreview)}</div>
+          </div>
+          <div>
+            <div>押金（元，留空表示不修改）</div>
+            <Input
+              value={editForm.deposit}
+              placeholder={`修改前 ¥${formatCents(beforeDepositCents)}`}
+              onChange={(e) => setEditForm((f) => ({ ...f, deposit: e.target.value }))}
+            />
+            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeDepositCents)} → 修改后 ¥{formatCents(afterDepositPreview)}</div>
+          </div>
+          <div>
+            <div>物流费（元，留空表示不修改）</div>
+            <Input
+              value={editForm.shipping}
+              placeholder={`修改前 ¥${formatCents(beforeShippingCents)}`}
+              onChange={(e) => setEditForm((f) => ({ ...f, shipping: e.target.value }))}
+            />
+            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeShippingCents)} → 修改后 ¥{formatCents(afterShippingPreview)}</div>
+          </div>
+          <div>
+            <div>应付预览</div>
+            <div>¥{formatCents(totalAfterPreview)}</div>
+          </div>
+          <div>
+            <div>原因分类</div>
+            <Select
+              style={{ width: '100%' }}
+              value={editForm.reasonCode}
+              options={AMOUNT_EDIT_REASON_OPTIONS}
+              onChange={(val) => setEditForm((f) => ({ ...f, reasonCode: val }))}
+            />
+          </div>
+          <div>
+            <div>修改原因（必填，最多 200 字）</div>
+            <Input.TextArea
+              rows={3}
+              maxLength={200}
+              value={editForm.reasonText}
+              onChange={(e) => setEditForm((f) => ({ ...f, reasonText: e.target.value }))}
+            />
+          </div>
+          {editError && <Alert type="error" showIcon message={editError} />}
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -3838,6 +3838,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
 
+**日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
+
 **响应**:
 ```json
 {
@@ -3970,7 +3972,23 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（`site_admin`/`site_member` 仅本 org；跨网点 404；顾客仅本人；匿名 401）。
 
-**响应**：`data = { logs: [{ event, event_label, time, operator, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。结构化日志明细（若条目携带 `detail`）由 PC 时间线原样展示，不得丢弃。
+**响应**：`data = { logs: [{ event, event_label, time, operator, detail, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。`detail` 为解析后的 JSON 对象（无明细为 `null`，不得为转义字符串）：`items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、`reason_code`/`reason_text`、`request_id`、`operator{id,name,role,org_id}`；PC 时间线展示逐项「label：¥before → ¥after」/原因/操作人，不得丢弃。
+
+### 6.5.2 待支付订单金额修改（#3516）
+
+| 项 | 值 |
+|----|----|
+| 方法 | `PUT` |
+| 路径 | `/api/orders/:id/amounts` |
+| 门禁 | `authRequired` + `ExplicitTenantScope` + `RequireCusPermStrict("order:amount_edit")`（fail-closed：无权限位/未知码/系统级角色默认 403 `40305`，匿名 401）；订单可见性复用 `applyOrderVisibilityScope`，跨网点/跨租户查询 miss → 404 `40400` |
+| 可编辑字段（仅 `reserved` 待支付订单） | `monthly_rent_cents`（租金，合同总租金）/ `deposit_cents`（押金）/ `shipping_fee_cents`（物流费）；`coupon_discount` 不在 v1 可编辑范围 |
+| 请求体 | `{ monthly_rent_cents?, deposit_cents?, shipping_fee_cents?, reason_code?, reason_text, request_id }`；金额为整分且 `0 ≤ v ≤ 100000000000`；`reason_text` trim 后必填且 ≤200 字符；`reason_code` ∈ `negotiation_discount/fee_waiver/shipping_adjust/compensation/other`（空按 `other`）；`request_id` 必填 1..64 字符 |
+| 行为 | 单事务：行锁 + scope → 按 `request_id` 幂等去重（命中返回原 `data`，不重复写入）→ 非 `reserved` / 金额基准缺失 409 `40904` → 无变化/负金额/空原因等 400 `40002` → 重写 `pricing_breakdown`（`total_amount`/`final_daily_rent`/`base_daily_rent`/`tier_segments`/`deposit`/`shipping_fee`/`total_price`）并同步订单字段 → 关闭旧 pending `rent` 支付记录（`fail_reason=order_amount_edited`）并在提交后尽力 `CloseOrder` → 写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象）与 `audit_logs`（`action=order.amount_edited`，`details` 同这份 JSON） |
+| 成功响应 | `200 / 20000`，`data = { order_id, items:[{field,label,before_cents,after_cents,delta_cents}], total_before_cents, total_after_cents, reason_code, reason_text, request_id }`；`items` 仅包含实际发生变化的项 |
+| 日志/审计 `detail` 结构 | `{ items, total_before_cents, total_after_cents, reason_code, reason_text, request_id, operator:{id,name,role,org_id} }`（`order_logs.detail` 与 `audit_logs.details` 同份；`audit_logs.details` 同事务写入，失败回滚 500 `50000`） |
+| 支付一致性 | `rentOrderPayableCents = round(pricing_breakdown.total_amount) + deposit + shipping_fee`；rent prepay 有 PB 时忽略客户端 `req.Amount` 按该权威应付建单；改价清空 `deposit_tier`，prepay 仅在 `deposit_tier != ""` 时应用档位覆盖；回调拒绝 `closed` 记录或与当前应付不一致的旧金额记录 |
+| 错误码 | `40002`（参数/金额/原因/无变化）、`40100`（匿名）、`40305`（无 `order:amount_edit` 权限位或严格门禁拒绝）、`40400`（订单不存在/跨 scope）、`40904`（非 `reserved` 或金额基准缺失）、`50000`（事务/审计写入失败回滚） |
+| 关联模型/迁移 | `order_logs.detail JSONB`（迁移 `20261217001_order_logs_detail`，`defaultMigrationArtifacts` 登记）；`GET /api/orders/:id` 与 `GET /api/orders/:id/logs` 返回 `detail` 对象 |
 
 ---
 

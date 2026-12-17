@@ -91,6 +91,10 @@ const AGREEMENT_REVIEW_PERMISSION = { cusPermCodes: ['order:update'] }
 // RequireCusPerm("banner:manage") 一致）。菜单项与路由守卫共用该常量。
 const AGREEMENT_TEMPLATE_PERMISSION = { cusPermCodes: ['banner:manage'] }
 
+// #3516 待支付订单金额修改：权限位 `order:amount_edit`（与后端
+// RequireCusPermStrict("order:amount_edit") 一致）。组件不得散写字面量。
+const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -110,6 +114,7 @@ export {
   TECHNICIAN_PROFILES_PERMISSION,
   AGREEMENT_REVIEW_PERMISSION,
   AGREEMENT_TEMPLATE_PERMISSION,
+  ORDER_AMOUNT_EDIT_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,

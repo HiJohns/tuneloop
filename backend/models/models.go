@@ -392,6 +392,7 @@ type OrderLog struct {
 	Event        string    `gorm:"type:varchar(50);not null" json:"event"`
 	OperatorID   *string   `gorm:"type:varchar(255)" json:"operator_id"`
 	OperatorName *string   `gorm:"type:varchar(255)" json:"operator_name"`
+	Detail       *string   `gorm:"type:jsonb" json:"detail"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 
