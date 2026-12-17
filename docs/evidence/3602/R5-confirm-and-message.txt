@@ -1,4 +1,4 @@
-# build=1.0.6967301dd13c # commit=6967301dd13c47a08e231d4c53128e8fc8526cf0 # dirty=false
+# build=1.0.475613115fc9 # commit=475613115fc9812b9b122507a54974088bf9e69f # dirty=false
 # r5 vitest_exit=0
 C3602_RENDER=1
 # CHECK:C3602_RENDER=OK

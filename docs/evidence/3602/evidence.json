@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3602,
-  "build": "1.0.6967301dd13c",
-  "commit": "6967301dd13c47a08e231d4c53128e8fc8526cf0",
+  "build": "1.0.475613115fc9",
+  "commit": "475613115fc9812b9b122507a54974088bf9e69f",
   "dirty": false,
   "plan_sha256": "c9ee84c7d8f0d2f1a5bf223f7127dcc6a1c6a67ef1636b28a0cf188c15f48bd6",
   "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3602 (branch issue-3602, base origin/develop ef3a6df80)；定向 Go2 tests on PG 127.0.0.1:15433 (tuneloop_test_3602)；vitest jsdom + Node 22；重命令经 heavy-run.sh --scope host",
@@ -22,10 +22,10 @@
         "docs/evidence/3602/R1-backend-single-source.txt"
       ],
       "assert": "`D3602_PANEL_SHORTFALL=11000` `D3602_PAYCALC_AMOUNT=11000` `D3602_AGREE_PENDING=11000` `D3602_SINGLE_SOURCE=1` `D3602_RECEIPT_KEYS=1` `D3602_RECEIPT_SUM_OK=1` `D3602_OLD_AMOUNT_ABSENT=1`",
-      "actual": "PASS：D3602_PANEL_SHORTFALL=11000 D3602_PAYCALC_AMOUNT=11000 D3602_AGREE_PENDING=11000 D3602_SINGLE_SOURCE=1 D3602_RECEIPT_KEYS=1 D3602_RECEIPT_SUM_OK=1 D3602_OLD_AMOUNT_ABSENT=1（含 legacy_inflated_version 子用例与 deposit breakdown 断言）；末行 RESULT: PASS",
+      "actual": "PASS：D3602_PANEL_SHORTFALL=11000 D3602_PAYCALC_AMOUNT=11000 D3602_AGREE_PENDING=11000 D3602_SINGLE_SOURCE=1 D3602_RECEIPT_KEYS=1 D3602_RECEIPT_SUM_OK=1 D3602_OLD_AMOUNT_ABSENT=1（含 legacy_inflated_version 子用例与 deposit breakdown 断言；另断言 AgreeDamage payment 通知 action_data.pay_amount=11000 且 GetNotificationDetail 返回 ref.pay_amount=11000）；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "任一入口非 11000，或 `receipt` 键/类型（全分）缺失，或等式不成立，或出现 18000/8100 旧值即 FAIL",
-      "negative_result": "已执行负例检测：三入口金额断言不接受 18000/8100 旧值（D3602_OLD_AMOUNT_ABSENT=1）；修复前 #3602 夹具（无 #3551 为 18000；有 #3551 但 Discount>0 守卫+paid 含券为 8100）会触发该 token 为 0；receipt 等式与 8 键全分类型断言同时成立。",
+      "negative_result": "已执行负例检测：三入口金额断言不接受 18000/8100 旧值（D3602_OLD_AMOUNT_ABSENT=1）；修复前 #3602 夹具（无 #3551 为 18000；有 #3551 但 Discount>0 守卫+paid 含券为 8100）会触发该 token 为 0；修复前 AgreeDamage payment 分支早退不产出通知/action_data 无 pay_amount，新增断言会 FAIL；receipt 等式与 8 键全分类型断言同时成立。",
       "pass": true
     },
     {
@@ -78,10 +78,10 @@
         "docs/evidence/3602/R5-confirm-and-message.txt"
       ],
       "assert": "`C3602_RENDER=1` `C3602_ORDER_H5_CONFIRM_110=1` `C3602_ORDER_W_CONFIRM_110=1` `C3602_MSG_DIRECTION_110=1` `C3602_MSG_CONFIRM_110=1` `C3602_MSG_PAY_110=1` `C3602_MSG_NAV_PAYMENT=1`",
-      "actual": "PASS：C3602_RENDER=1 C3602_ORDER_H5_CONFIRM_110=1 C3602_ORDER_W_CONFIRM_110=1 C3602_MSG_DIRECTION_110=1 C3602_MSG_CONFIRM_110=1 C3602_MSG_PAY_110=1 C3602_MSG_NAV_PAYMENT=1；末行 RESULT: PASS",
+      "actual": "PASS：C3602_RENDER=1 C3602_ORDER_H5_CONFIRM_110=1 C3602_ORDER_W_CONFIRM_110=1 C3602_MSG_DIRECTION_110=1 C3602_MSG_CONFIRM_110=1 C3602_MSG_PAY_110=1 C3602_MSG_NAV_PAYMENT=1（payment 通知 fixture 使用真实 producer 形状：action_data 含 pay_amount=11000/refund_amount=0，GetNotificationDetail 将 action_data 合并进 ref.type=order）；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "任一 token 为 0，或确认框出现 `需补缴 ¥100.00`，或退款文本二次减扣，或 H5 跳 `/payment-complete` 即 FAIL",
-      "negative_result": "已执行负例检测：确认框断言含 需补缴 ¥110.00 且不含 需补缴 ¥100.00；payment 通知按钮 ¥110.00 点击后路由落 /payment?type=damage&id=order-3602 而非 /payment-complete；修复前确认框按 damage_amount−refund 会显示 ¥100.00 且 H5 跳转旧完成页。",
+      "negative_result": "已执行负例检测：确认框断言含 需补缴 ¥110.00 且不含 需补缴 ¥100.00；payment 通知按钮 ¥110.00 点击后路由落 /payment?type=damage&id=order-3602 而非 /payment-complete；修复前 AgreeDamage action_data 无 pay_amount/ref 无 damage，按钮回退 damage−deposit=¥100.00，且确认框按 damage_amount−refund 会显示 ¥100.00 且 H5 跳转旧完成页。",
       "pass": true
     },
     {
