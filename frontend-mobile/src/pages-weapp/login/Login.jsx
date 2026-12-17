@@ -4,6 +4,7 @@ import { View, Text, Button, Input } from '@tarojs/components'
 import {dialog, wxLogin, storage, session, env, request, eventBus, navigation } from '../../platform'
 import { resolveErrorMessage } from '../../services/api'
 import { computeExpiryMs } from '../../services/sessionToken.mjs'
+import { parseJWT } from '../../platform/init'
 import AgreementCheckbox from '../../components/AgreementCheckbox'
 import { t } from '../../i18n'
 
@@ -70,9 +71,31 @@ async function handleIAMLogin(identifier, password) {
       body: JSON.stringify({ identifier, password }),
     })
     const result = await res.json()
+    // #3565: multi-context password login must not store a token — stash the
+    // single-use exchange token + contexts and move to the account-select step.
+    if (result.code === 20000 && result.data?.needs_context_selection) {
+      session.setItem('pwd_login_pending', JSON.stringify({
+        exchange_token: result.data.exchange_token || '',
+        user_id: result.data.user_id || '',
+        contexts: result.data.contexts || [],
+      }))
+      Taro.hideLoading()
+      Taro.redirectTo({ url: '/pages-weapp/account-select/index?mode=pwd-select' })
+      return
+    }
     if (result.code === 20000 && result.data?.access_token) {
       storage.setItem('token', result.data.access_token)
       storage.setItem('token_expiry', (Date.now() + (result.data.expires_in || 3600) * 1000).toString())
+      // #2111/#3565: refresh_token set-or-clear + login_context derived from JWT claims.
+      if (result.data.refresh_token) storage.setItem('refresh_token', result.data.refresh_token)
+      else storage.removeItem('refresh_token')
+      try {
+        const claims = parseJWT(result.data.access_token)
+        storage.setItem('login_context', JSON.stringify({ type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }))
+      } catch {
+        storage.removeItem('login_context')
+      }
+      session.removeItem('pwd_login_pending')
       eventBus.emit('loginSuccess')
       Taro.hideLoading()
       const postAuth = session.getItem('post_auth_redirect')
@@ -155,7 +178,7 @@ export default function Login() {
 
       {/* Channel 2: IAM account login */}
       <View style={{ width: '100%', marginBottom: 12 }}>
-        <Input placeholder={t("邮箱/手机号")} value={identifier} onInput={e => setIdentifier(e.detail.value)}
+        <Input placeholder={t("用户名 / 邮箱 / 手机号")} value={identifier} onInput={e => setIdentifier(e.detail.value)}
           style={{ margin: 0, width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 12, padding: '0 16px', boxSizing: 'border-box', fontSize: 14, lineHeight: '44px', marginBottom: 12 }} />
         <Input placeholder={t("密码")} password value={password} onInput={e => setPassword(e.detail.value)}
           style={{ margin: 0, width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 12, padding: '0 16px', boxSizing: 'border-box', fontSize: 14, lineHeight: '44px', marginBottom: 16 }} />

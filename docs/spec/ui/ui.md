@@ -1925,6 +1925,9 @@ API 来源：
 - **入口**：个人中心「切换登录点」（#3487：所有已登录非游客 `!isGuest` 始终显示，含纯顾客；按钮原名「切换账户」/「切换身份」已废弃）
 - **「用户名密码登录」入口**（#3487）：对所有账户构成（含纯顾客、空账户、员工/混合）始终显示，用于切换到其他已绑定账号或输入其他账号；账密登录成功后写 `login_context`、清除旧 `login_contexts` 与 `wx_accounts_prefetched` / `wx_login_token`
 - **操作**：点击项 → `POST /auth/wx-login-select { code, context }`；顾客上下文 tid 空（D1）
+- **账密多上下文选择（#3565）**：用户名密码登录若返回 `needs_context_selection`（多组织员工 / 组织+顾客），登录页不写 token，将 `{exchange_token, user_id, contexts}` 暂存 `session.pwd_login_pending` 并导航 `/pages-weapp/account-select/index?mode=pwd-select`；登录点选择页进入 **pending 步骤**（独立页面）渲染全部登录点（组织在前、顾客最后），点击项 → `POST /api/auth/login-select {exchange_token, context}`；成功写 token/refresh（set-or-clear）、`login_context`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；40110 显示过期提示并清 pending。pending 模式不调用 `wx.login` / `wx-accounts`。
+- **已登录切换模式（#3565）**：有 token 且无 pending 时，页面加载 `GET /api/auth/login-contexts`（当前账号登录点）与 `GET /api/auth/wx-accounts`（当前微信绑定账号）；渲染「**当前账号登录点**」列表（带「当前登录点」徽标），仅当微信绑定账号属于**不同 user_id** 时额外渲染「**当前微信绑定账号**」分区并区分标题，同 user_id 不重复展示。当前账号项点击 → `POST /api/auth/login-select {context}`（带当前 bearer token）切换并更新 token/refresh、`login_context`、`login_contexts`；微信绑定项点击仍走 `POST /api/auth/wx-login-select`。
+- **账密输入占位（#3565 / #D7）**：登录页与账密面板占位统一「用户名 / 邮箱 / 手机号」（用户名/邮箱/11 位手机号等价；非 11 位纯数字如 `456789` 不是合法手机号）。
 - **「注册为顾客」入口**（无顾客上下文时显示）：当前实现点击跳标准注册页 `/pages-weapp/profile-complete/index`（两阶段注册，**需支付会员费**），属于员工自助开顾客账户的既有流程（见 §2.6.1b）；后端本人自助追加 `customer` 角色的 `POST /api/user/register-as-customer` 暂无前端调用（#3499 记录偏差）
 - **兼容期**：存量多户（同 openid 多 user）双形态展示，待 #2029 合并
 

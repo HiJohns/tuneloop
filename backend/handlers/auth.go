@@ -449,6 +449,22 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 		return
 	}
 
+	// #3565: multi-context password login returns a selection response — never
+	// set cookies or expose an access token before the user picks a context.
+	if tokenResp.NeedsContextSelection {
+		authPasswordThrottle.recordSuccess(accountKey)
+		c.JSON(http.StatusOK, gin.H{
+			"code": 20000,
+			"data": gin.H{
+				"needs_context_selection": true,
+				"user_id":                 tokenResp.UserID,
+				"contexts":                loginContextsPayload3565(h.db, tokenResp.UserID, tokenResp.Contexts),
+				"exchange_token":          tokenResp.ExchangeToken,
+			},
+		})
+		return
+	}
+
 	// #2181: 账密登录同样设置会话 cookie（与 OAuth 回调一致）
 	setAuthCookies(c, tokenResp)
 
@@ -574,6 +590,28 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 	tokenResp, loginErr := h.iamService.IAMLogin(userName, req.Password)
 	if loginErr != nil {
 		log.Printf("[PostRegister] IAM login after register failed: %v", loginErr.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": "注册成功但自动登录失败，请手动登录",
+		})
+		return
+	}
+	// #3565: defensively resolve a multi-context response (normally a new user
+	// has a single customer context). Never continue with an empty token.
+	if tokenResp.NeedsContextSelection {
+		selected, selErr := h.iamService.PasswordLoginSelect(tokenResp.ExchangeToken, "customer")
+		if selErr != nil || selected == nil || selected.AccessToken == "" {
+			log.Printf("[PostRegister] select customer context failed: %v", selErr)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "注册成功但自动登录失败，请手动登录",
+			})
+			return
+		}
+		tokenResp = selected
+	}
+	if tokenResp == nil || tokenResp.AccessToken == "" {
+		log.Printf("[PostRegister] IAM login returned empty access token")
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "注册成功但自动登录失败，请手动登录",
