@@ -181,20 +181,37 @@ const damageNotification = () => ({
   },
 })
 
+// Mirrors the real producer payload (#3602 Bug1):
+// AgreeDamage(RefType=order) action_data includes the single-source
+// pay_amount/refund_amount, and GetNotificationDetail merges action_data into
+// ref (ref.type=order) — no ref.order/ref.damage is attached for order refs.
 const paymentNotification = () => ({
   notification: {
     id: 'n-3602-payment',
     type: 'payment',
     title: '定损付款通知',
-    content: '定损金额 ¥100.00，需补缴 ¥110.00',
+    content: '定损金额 ¥100.00，实际租期租金 ¥0.00，需补缴 ¥110.00',
     created_at: '2026-12-18T10:00:00Z',
     action_type: 'payment',
     ref_type: 'order',
     ref_id: ORDER_ID,
     status: 'read',
-    action_data: JSON.stringify({ order_id: ORDER_ID, pay_amount: 11000, damage_amount: 10000, deposit: 0 }),
+    action_data: JSON.stringify({
+      damage_amount: 10000,
+      deposit: 0,
+      order_id: ORDER_ID,
+      pay_amount: 11000,
+      refund_amount: 0,
+    }),
   },
-  ref: { order: { id: ORDER_ID, deposit: 0 } },
+  ref: {
+    type: 'order',
+    damage_amount: 10000,
+    deposit: 0,
+    order_id: ORDER_ID,
+    pay_amount: 11000,
+    refund_amount: 0,
+  },
 })
 
 const stubNotificationApis = () => {

@@ -699,6 +699,40 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 		log.Printf("[AgreeDamage] Failed to update order status: %v", err)
 	}
 
+	// Create customer notification before branching so the payment-required
+	// path also emits its notification (#3602 Bug1). action_data carries the
+	// single-source net amounts (cents) so MessageDetail never falls back to
+	// the stale damage−deposit formula.
+	// #1724：customer 无 org → OrgID 用 order.OrgID，空串 uuid 报 22P02
+	// #1742: notification.user_id must be the LOCAL users.id so the customer
+	// query side resolves it; skip when no local user exists.
+	ad := fmt.Sprintf(`{"damage_amount":%d,"deposit":%d,"order_id":"%s","pay_amount":%d,"refund_amount":%d}`,
+		int64(damageAmount), int64(order.Deposit), order.ID, bd.PayCents, bd.RefundCents)
+	notifOrgID := middleware.GetOrgID(ctx)
+	if notifOrgID == "" {
+		notifOrgID = order.OrgID
+	}
+	if localUserID != "" {
+		notification := models.Notification{
+			TenantID:   tenantID,
+			OrgID:      notifOrgID,
+			UserID:     localUserID,
+			Type:       notifType,
+			Title:      notifTitle,
+			Content:    notifContent,
+			RefID:      order.ID,
+			RefType:    "order",
+			ActionType: notifActionType,
+			ActionData: &ad,
+			Status:     "unread",
+		}
+		if err := db.Create(&notification).Error; err != nil {
+			log.Printf("[AgreeDamage] Failed to create notification: %v", err)
+		}
+	} else {
+		log.Printf("[AgreeDamage] no local user for iam_sub %s — skip customer notification", userID)
+	}
+
 	// For payment-needed damage, create payment record（#3602：补缴 = 单一净额）
 	if bd.PayCents > 0 {
 		payDiff := models.Cents(bd.PayCents)
@@ -773,35 +807,6 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	}
 	if err := db.Create(&history).Error; err != nil {
 		log.Printf("[AgreeDamage] Failed to record status history: %v", err)
-	}
-
-	// Create notification（#1724：customer 无 org → OrgID 用 order.OrgID，空串 uuid 报 22P02）
-	// #1742: notification.user_id must be the LOCAL users.id so the customer
-	// query side resolves it; skip when no local user exists.
-	ad := fmt.Sprintf(`{"damage_amount":%d,"deposit":%d,"order_id":"%s"}`, int64(damageAmount), int64(order.Deposit), order.ID)
-	notifOrgID := middleware.GetOrgID(ctx)
-	if notifOrgID == "" {
-		notifOrgID = order.OrgID
-	}
-	if localUserID != "" {
-		notification := models.Notification{
-			TenantID:   tenantID,
-			OrgID:      notifOrgID,
-			UserID:     localUserID,
-			Type:       notifType,
-			Title:      notifTitle,
-			Content:    notifContent,
-			RefID:      order.ID,
-			RefType:    "order",
-			ActionType: notifActionType,
-			ActionData: &ad,
-			Status:     "unread",
-		}
-		if err := db.Create(&notification).Error; err != nil {
-			log.Printf("[AgreeDamage] Failed to create notification: %v", err)
-		}
-	} else {
-		log.Printf("[AgreeDamage] no local user for iam_sub %s — skip customer notification", userID)
 	}
 
 	// L-04 path 2: customer accepted damage (deposit_refunding) → notify

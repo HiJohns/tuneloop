@@ -185,6 +185,7 @@ func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) dama
 
 	router := newCustomerRouter(fx.UserID, func(r *gin.Engine) {
 		r.POST("/api/user/appeals/:id/agree", (&AppealHandler{}).AgreeDamage)
+		r.GET("/api/user/notifications/:id", GetNotificationDetail)
 	})
 	req := httptest.NewRequest("POST", "/api/user/appeals/"+fx.Report.ID+"/agree", nil)
 	w := httptest.NewRecorder()
@@ -207,6 +208,36 @@ func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) dama
 		fx.Order.ID, "damage", "pending").First(&rec).Error)
 	agreePending := int64(rec.Amount)
 	require.Equal(t, int64(11000), agreePending, "pending damage payment = 11000")
+
+	// #3602 Bug1: AgreeDamage payment path must emit a payment notification
+	// whose action_data carries the single-source pay_amount, and
+	// GetNotificationDetail merges it into ref so MessageDetail's button shows
+	// ¥110.00 rather than the stale damage−deposit fallback (¥100.00).
+	var payNotif models.Notification
+	require.NoError(t, db.Where("user_id = ? AND type = ? AND ref_id = ?",
+		fx.UserID, "payment", fx.Order.ID).Order("created_at DESC").First(&payNotif).Error,
+		"AgreeDamage payment path must create a payment notification")
+	require.NotNil(t, payNotif.ActionData, "notification action_data present")
+	require.Equal(t, "payment", payNotif.ActionType, "notification action_type = payment")
+	var ad map[string]interface{}
+	require.NoError(t, json.Unmarshal([]byte(*payNotif.ActionData), &ad))
+	require.Equal(t, float64(11000), ad["pay_amount"], "notification action_data.pay_amount = 11000")
+
+	reqNotif := httptest.NewRequest("GET", "/api/user/notifications/"+payNotif.ID, nil)
+	wNotif := httptest.NewRecorder()
+	router.ServeHTTP(wNotif, reqNotif)
+	require.Equal(t, http.StatusOK, wNotif.Code, wNotif.Body.String())
+	var notifResp struct {
+		Code int `json:"code"`
+		Data struct {
+			Ref map[string]interface{} `json:"ref"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(wNotif.Body.Bytes(), &notifResp))
+	require.Equal(t, 20000, notifResp.Code, wNotif.Body.String())
+	require.Equal(t, float64(11000), notifResp.Data.Ref["pay_amount"],
+		"GetNotificationDetail ref.pay_amount = 11000 (MessageDetail button source)")
+	require.Equal(t, fx.Order.ID, notifResp.Data.Ref["order_id"], "ref.order_id matches order")
 
 	oldAbsent := panelShortfall != 18000 && paycalcAmount != 18000 && agreePending != 18000 &&
 		panelShortfall != 8100 && paycalcAmount != 8100 && agreePending != 8100 &&
