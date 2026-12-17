@@ -23,25 +23,15 @@ func getMemoryUsage() uint64 {
 	return m.Alloc / 1024 / 1024
 }
 
-// canSeeExportPriceFields 判断调用方是否可导出价格列（daily_rate / deposit / overdue_daily_fee）。
+// canSeeExportPriceFields reports whether the caller may export price columns
+// (daily_rate / deposit / overdue_daily_fee).
 //
-// #2579 D9：导出字段 ⊆ 列表可见字段。放行语义与 middleware.RequireCusPerm 保持一致（这是字段级裁剪，
-// 不是访问门）：系统级角色（系统管理员 / 平台员工）放行、注册表未登记该位（mock / 旧版本）放行、
-// cus_perm = 0（legacy JWT）放行；其余必须持有 instrument:delete 位。
+// #2579 D9: export fields ⊆ list-visible fields. #3568: the decision now follows
+// the business-role predicate (middleware.CanViewInstrumentPrice) instead of the
+// mutable instrument:delete cus_perm bit, so a stale token/relation bit cannot
+// expose price columns.
 func canSeeExportPriceFields(ctx context.Context) bool {
-	switch middleware.GetBusinessRole(ctx) {
-	case middleware.BusinessRoleSystemAdmin, middleware.BusinessRolePlatformStaff:
-		return true
-	}
-	bit := middleware.PermissionRegistry.GetCusPermBit("instrument:delete")
-	if bit < 0 {
-		return true
-	}
-	cusPerm := middleware.GetCusPerm(ctx)
-	if cusPerm == 0 {
-		return true
-	}
-	return cusPerm&(1<<bit) != 0
+	return middleware.CanViewInstrumentPrice(ctx)
 }
 
 // ImportInstruments handles Excel file upload and import with performance monitoring

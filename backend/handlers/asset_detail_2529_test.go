@@ -78,7 +78,7 @@ func TestAssetDetail2529_R1(t *testing.T) {
 	tenantID, instrumentID := seedAssetDetail2529(t, db)
 
 	gin.SetMode(gin.TestMode)
-	router := setupTestRouter(t, tenantID, uuid.New().String())
+	router := setupInventoryAdminRouter3568(t, tenantID, uuid.New().String())
 	router.GET("/instruments/:id", GetInstrumentByID)
 
 	w := httptest.NewRecorder()

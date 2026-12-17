@@ -9,8 +9,7 @@ import FormConflictAlert from '../components/FormConflictAlert'
 import BatchPricingFields from '../components/BatchPricingFields'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import PermissionGate from '../components/PermissionGate'
-import { usePermission } from '../hooks/usePermission'
-import { canBatchPriceRole, readCachedBusinessRole } from '../utils/businessRole'
+import { canBatchPriceRole, isInventoryManagerRole, readCachedBusinessRole } from '../utils/businessRole'
 import {
   batchPricingFeedback,
   buildBatchPricingPayload,
@@ -57,13 +56,10 @@ export default function InstrumentStock() {
   const [snInput, setSnInput] = useState(filters.sn)
   const [filterOptions, setFilterOptions] = useState({ categories: [], statuses: [] })
 
-  // #2043: 管理员级可见性代理（删除权限=管理级）
-  const { hasCusPerm } = usePermission()
-  const isManagerLike = hasCusPerm('instrument:delete')
-  // #2710：批量设价是「业务角色」能力（后端 `RequireRole("ADMIN","OWNER","site_admin")`），
-  // 与 cusPerm（`instrument:update`）不是同一维度——员工通常持有 update 权限，
-  // 用 cusPerm 门控会让按钮可见却必然 403。判据统一走 utils/businessRole。
+  // #3568: 库存监控可见性按业务角色白名单（merchant_admin / site_admin），
+  // 不再用 instrument:delete 位做代理（旧 token/关系快照可能仍带该位）。
   const businessRole = readCachedBusinessRole()
+  const isManagerLike = isInventoryManagerRole(businessRole)
 
   const loadData = async () => {
     setLoading(true)

@@ -25,7 +25,7 @@ import (
 func pricingV2Overdue2537(t *testing.T, f instrument2528Fixture, instrumentID string) (int64, bool) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	router := setupTestRouter(t, f.tenantID, f.userID)
+	router := setupInventoryAdminRouter3568(t, f.tenantID, f.userID)
 	router.GET("/instruments/:id/pricing-v2", GetInstrumentPricingV2)
 
 	w := httptest.NewRecorder()

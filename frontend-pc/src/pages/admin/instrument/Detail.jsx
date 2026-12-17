@@ -12,6 +12,7 @@ import {
 } from '../../../utils/instrumentDisplay'
 import { buildAssetSummary } from '../../../utils/assetSummary'
 import { userFacingErrorMessage } from '../../../services/apiError';
+import { isInventoryManagerRole, readCachedBusinessRole } from '../../../utils/businessRole'
 
 function parsePricing(pricing) {
   if (!pricing) return null
@@ -26,6 +27,7 @@ function parsePricing(pricing) {
 export default function InstrumentDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const isInventoryManager = isInventoryManagerRole(readCachedBusinessRole())
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(true)
   const [leaseData, setLeaseData] = useState(null)
@@ -69,7 +71,8 @@ export default function InstrumentDetail() {
   const [pricingV2Loading, setPricingV2Loading] = useState(false)
 
   useEffect(() => {
-    if (id) {
+    // #3568: non-managers never request pricing-v2 (backend route also 403s).
+    if (id && isInventoryManager) {
       setPricingV2Loading(true)
       pricingApi.getInstrumentPricingV2(id).then(res => {
         if (res.code === 20000) setPricingV2(res.data)
@@ -79,7 +82,7 @@ export default function InstrumentDetail() {
         setPricingV2Loading(false)
       })
     }
-  }, [id])
+  }, [id, isInventoryManager])
 
   const [mediaDetail, setMediaDetail] = useState(null)
   const [mediaLoading, setMediaLoading] = useState(false)
@@ -286,7 +289,9 @@ export default function InstrumentDetail() {
     poster: instrument.poster,
     images: instrument.images,
   })
-  const assetSummary = buildAssetSummary(instrument, pricingV2)
+  const assetSummary = buildAssetSummary(instrument, pricingV2).filter((item) => (
+    isInventoryManager || !['daily_rate', 'overdue_daily_fee', 'deposit', 'deposit_reduced', 'total_price'].includes(item.key)
+  ))
 
   return (
     <div className="p-6">
@@ -324,11 +329,13 @@ export default function InstrumentDetail() {
             </Row>
           </div>
         </div>
-        <Popconfirm title="确定要删除这个乐器吗？" onConfirm={handleDelete}>
-          <Button danger icon={<DeleteOutlined />}>
-            删除
-          </Button>
-        </Popconfirm>
+        {isInventoryManager && (
+          <Popconfirm title="确定要删除这个乐器吗？" onConfirm={handleDelete}>
+            <Button danger icon={<DeleteOutlined />}>
+              删除
+            </Button>
+          </Popconfirm>
+        )}
       </div>
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
@@ -456,7 +463,7 @@ export default function InstrumentDetail() {
             </Row>
           )
         },
-         {
+        ...(isInventoryManager ? [{
           label: '价格策略',
           key: 'pricing',
           children: (
@@ -580,7 +587,7 @@ export default function InstrumentDetail() {
               </Col>
             </Row>
           )
-        },
+        }] : []),
         {
           label: '多媒体',
           key: 'media',

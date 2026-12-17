@@ -93,6 +93,13 @@ type UpdateInstrumentRequest struct {
 	Level                 *string                  `json:"level"`
 }
 
+// instrumentPriceFieldsPresent reports whether the request carries any price
+// field. #3568: non-managers may edit instrument profiles but must not set or
+// modify pricing fields.
+func instrumentPriceFieldsPresent(pricing map[string]interface{}, baseDailyRate, totalPrice, deposit, depositReduced *float64, depositReducedEnabled *bool) bool {
+	return pricing != nil || baseDailyRate != nil || totalPrice != nil || deposit != nil || depositReduced != nil || depositReducedEnabled != nil
+}
+
 // processProperties handles the properties association logic for instruments
 func processProperties(db *gorm.DB, instrumentID string, tenantID string, userID string, properties map[string]interface{}) error {
 	return processPropertiesWithScope(db, instrumentID, tenantID, userID, properties, "", nil)
@@ -287,6 +294,13 @@ func CreateInstrument(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
 			"message": bindmsg.MessageScoped("instrument", err),
+		})
+		return
+	}
+	if !middleware.IsInventoryManager(ctx) && instrumentPriceFieldsPresent(req.Pricing, req.BaseDailyRate, req.TotalPrice, req.Deposit, req.DepositReduced, req.DepositReducedEnabled) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权设置乐器价格字段",
 		})
 		return
 	}
@@ -604,6 +618,13 @@ func UpdateInstrument(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
 			"message": bindmsg.MessageScoped("instrument", err),
+		})
+		return
+	}
+	if !middleware.IsInventoryManager(ctx) && instrumentPriceFieldsPresent(req.Pricing, req.BaseDailyRate, req.TotalPrice, req.Deposit, req.DepositReduced, req.DepositReducedEnabled) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权设置乐器价格字段",
 		})
 		return
 	}

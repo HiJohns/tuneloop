@@ -19,7 +19,7 @@ import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, d
 import { startActivityTracking } from './utils/pcSession'
 import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { buildTopbarIdentity } from './utils/identity'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -415,7 +415,7 @@ function MainLayout() {
       { key: '/instruments/categories', label: '分类设置', permission: { cusPermCodes: ['category:manage'] } },
       { key: '/instruments/properties', label: '属性管理', permission: { cusPermCodes: ['attribute:manage'] } },
       { key: '/instruments/list', label: '乐器列表', permission: { cusPermCodes: ['instrument:create', 'instrument:read', 'instrument:update', 'instrument:delete'] } },
-      { key: '/site/stock', label: '库存监控', permission: { cusPermCodes: ['instrument:read'] } },
+      { key: '/site/stock', label: '库存监控', permission: INVENTORY_STOCK_PERMISSION },
     ]
   },
   {
@@ -748,8 +748,8 @@ function onMenuClick(e) {
             <Route path="/lease/ledger" element={<ProtectedRoute><LeaseLedger /></ProtectedRoute>} />
             <Route path="/finance" element={<ProtectedRoute><FinanceConfig /></ProtectedRoute>} />
             <Route path="/finance/quotes" element={<ProtectedRoute><div className="bg-white p-6 rounded shadow">报价单管理</div></ProtectedRoute>} />
-            <Route path="/site/stock" element={<ProtectedRoute><InstrumentStock /></ProtectedRoute>} />
-            <Route path="/site/stock/:id" element={<ProtectedRoute><LegacyStockDetailRedirect /></ProtectedRoute>} />
+            <Route path="/site/stock" element={<ProtectedRoute requiredPermission={INVENTORY_STOCK_PERMISSION}><InstrumentStock /></ProtectedRoute>} />
+            <Route path="/site/stock/:id" element={<ProtectedRoute requiredPermission={INVENTORY_STOCK_PERMISSION}><LegacyStockDetailRedirect /></ProtectedRoute>} />
             <Route path="/organization/sites" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10], cusPermCodes: ['instrument:create', 'instrument:read'], requireAllGroups: true }}><SiteManagement /></ProtectedRoute>} />
             <Route path="/organization/sites/new" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><SiteManagement /></ProtectedRoute>} />
             <Route path="/organization/sites/:id/edit" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><SiteManagement /></ProtectedRoute>} />

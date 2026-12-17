@@ -14,6 +14,7 @@ import {
   instrumentImageSrc,
 } from '../../../utils/instrumentDisplay'
 import { userFacingErrorMessage } from '../../../services/apiError';
+import { isInventoryManagerRole } from '../../../utils/businessRole'
 
 const { Option } = Select
 
@@ -156,6 +157,7 @@ export default function InstrumentList() {
 
   const businessRole = localStorage.getItem('user_business_role') || ''
   const isSiteLevelRole = businessRole === 'site_admin' || businessRole === 'site_member'
+  const isInventoryManager = isInventoryManagerRole(businessRole)
 
   const baseColumns = [
     {
@@ -278,18 +280,20 @@ export default function InstrumentList() {
               }}
             />
           </PermissionGate>
-          <PermissionGate code="instrument:delete">
-            <Popconfirm
-              title="确定要删除这个乐器吗？"
-              onConfirm={() => deleteInstrument(record.id)}
-              okText="确定"
-              cancelText="取消"
-            >
-              <Button type="link" danger icon={<DeleteOutlined />}>
-                删除
-              </Button>
-            </Popconfirm>
-          </PermissionGate>
+          {isInventoryManager && (
+            <PermissionGate code="instrument:delete">
+              <Popconfirm
+                title="确定要删除这个乐器吗？"
+                onConfirm={() => deleteInstrument(record.id)}
+                okText="确定"
+                cancelText="取消"
+              >
+                <Button type="link" danger icon={<DeleteOutlined />}>
+                  删除
+                </Button>
+              </Popconfirm>
+            </PermissionGate>
+          )}
         </Space>
       )
     }
@@ -514,15 +518,17 @@ export default function InstrumentList() {
                   </Button>
                 </Space>
               </PermissionGate>
-              <PermissionGate code="instrument:delete">
-                <Button
-                  size="small"
-                  danger
-                  onClick={batchDelete}
-                >
-                  批量删除
-                </Button>
-              </PermissionGate>
+              {isInventoryManager && (
+                <PermissionGate code="instrument:delete">
+                  <Button
+                    size="small"
+                    danger
+                    onClick={batchDelete}
+                  >
+                    批量删除
+                  </Button>
+                </PermissionGate>
+              )}
             </Space>
           </div>
           <Button size="small" onClick={() => setSelectedRowKeys([])}>取消选择</Button>
@@ -578,14 +584,16 @@ export default function InstrumentList() {
         <Space>
           {/* #2586：后端 POST /instruments/batch-import 需要 instrument:create；
               入口按钮同口径门控，避免「按钮可见 → 点进去全 403」的死路（D6）。 */}
-          <PermissionGate code="instrument:create">
-            <Button
-              icon={<ImportOutlined />}
-              onClick={() => navigate('/instruments/batch-import')}
-            >
-              导入
-            </Button>
-          </PermissionGate>
+          {isInventoryManager && (
+            <PermissionGate code="instrument:create">
+              <Button
+                icon={<ImportOutlined />}
+                onClick={() => navigate('/instruments/batch-import')}
+              >
+                导入
+              </Button>
+            </PermissionGate>
+          )}
           <PermissionGate code="instrument:create">
             <Button
               type="primary"

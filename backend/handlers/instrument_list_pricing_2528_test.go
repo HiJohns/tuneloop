@@ -6,6 +6,7 @@ package handlers
 // 证据行：R1（字段与空值边界）、R2（列表 ↔ pricing-v2 同源）。
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 
@@ -68,11 +70,25 @@ func seedInstrument2528(t *testing.T, db *gorm.DB, keys []string, mutate map[str
 	return f
 }
 
+// setupInventoryAdminRouter3568 injects an admin business-role context for the
+// inventory monitoring list/detail/pricing-v2 fixtures (#3568): price fields are
+// now manager-only, while these legacy tests assert the manager view.
+func setupInventoryAdminRouter3568(t *testing.T, tenantID, userID string) *gin.Engine {
+	t.Helper()
+	router := setupTestRouter(t, tenantID, userID)
+	router.Use(func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), middleware.ContextKeyRole, "ADMIN")
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	return router
+}
+
 // listInstruments2528 calls GET /instruments and returns rows keyed by SN.
 func listInstruments2528(t *testing.T, f instrument2528Fixture) map[string]map[string]interface{} {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	router := setupTestRouter(t, f.tenantID, f.userID)
+	router := setupInventoryAdminRouter3568(t, f.tenantID, f.userID)
 	router.GET("/instruments", GetInstruments)
 
 	w := httptest.NewRecorder()
@@ -201,7 +217,7 @@ func TestInstrumentListPricing2528_R2(t *testing.T) {
 	})
 
 	gin.SetMode(gin.TestMode)
-	router := setupTestRouter(t, f.tenantID, f.userID)
+	router := setupInventoryAdminRouter3568(t, f.tenantID, f.userID)
 	router.GET("/instruments", GetInstruments)
 	router.GET("/instruments/:id/pricing-v2", GetInstrumentPricingV2)
 
