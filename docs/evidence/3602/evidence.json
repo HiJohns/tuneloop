@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3602,
+  "build": "1.0.6967301dd13c",
+  "commit": "6967301dd13c47a08e231d4c53128e8fc8526cf0",
+  "dirty": false,
+  "plan_sha256": "c9ee84c7d8f0d2f1a5bf223f7127dcc6a1c6a67ef1636b28a0cf188c15f48bd6",
+  "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3602 (branch issue-3602, base origin/develop ef3a6df80)；定向 Go2 tests on PG 127.0.0.1:15433 (tuneloop_test_3602)；vitest jsdom + Node 22；重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3602.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R1-backend-single-source.txt"
+      ],
+      "assert": "`D3602_PANEL_SHORTFALL=11000` `D3602_PAYCALC_AMOUNT=11000` `D3602_AGREE_PENDING=11000` `D3602_SINGLE_SOURCE=1` `D3602_RECEIPT_KEYS=1` `D3602_RECEIPT_SUM_OK=1` `D3602_OLD_AMOUNT_ABSENT=1`",
+      "actual": "PASS：D3602_PANEL_SHORTFALL=11000 D3602_PAYCALC_AMOUNT=11000 D3602_AGREE_PENDING=11000 D3602_SINGLE_SOURCE=1 D3602_RECEIPT_KEYS=1 D3602_RECEIPT_SUM_OK=1 D3602_OLD_AMOUNT_ABSENT=1（含 legacy_inflated_version 子用例与 deposit breakdown 断言）；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一入口非 11000，或 `receipt` 键/类型（全分）缺失，或等式不成立，或出现 18000/8100 旧值即 FAIL",
+      "negative_result": "已执行负例检测：三入口金额断言不接受 18000/8100 旧值（D3602_OLD_AMOUNT_ABSENT=1）；修复前 #3602 夹具（无 #3551 为 18000；有 #3551 但 Discount>0 守卫+paid 含券为 8100）会触发该 token 为 0；receipt 等式与 8 键全分类型断言同时成立。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3602.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R2-prepay-and-regression.txt"
+      ],
+      "assert": "`D3602_PREPAY_AMOUNT=11000` `D3602_PREPAY_STALE_IGNORED=1` `D3602_GO_BUILD_EXIT=0` `D3602_REGRESSION_EXIT=0`",
+      "actual": "PASS：D3602_PREPAY_AMOUNT=11000 D3602_PREPAY_STALE_IGNORED=1 D3602_GO_BUILD_EXIT=0 D3602_REGRESSION_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "prepay 金额非 11000 或采用客户端 180 分，或 build/既有回归 exit 非 0 即 FAIL",
+      "negative_result": "已执行负例检测：客户端提交 amount=1.80（180 分）被忽略，Native TotalAmount=11000 且落库 pending=11000（D3602_PREPAY_STALE_IGNORED=1）；修复前会采用客户端金额/错误口径；11 项既有回归与 go build 均 exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3602.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R3-h5-payment-receipt.txt"
+      ],
+      "assert": "`H3602_H5_RENDER=1` `H3602_H5_ROWS_OK=1` `H3602_H5_PAY_110=1` `H3602_H5_NO_030=1` `H3602_H5_NO_180=1`",
+      "actual": "PASS：H3602_H5_RENDER=1 H3602_H5_ROWS_OK=1 H3602_H5_PAY_110=1 H3602_H5_NO_030=1 H3602_H5_NO_180=1；页面渲染 7 行票面文案（¥0.00/¥0.00/¥10.00/¥0.00/¥100.00/-¥0.00/¥110.00）且无 0.30/180.00；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0，或页面文本出现 `0.30`/`180.00`，或任一票面行缺失即 FAIL",
+      "negative_result": "已执行负例检测：页面文本不含 0.30 与 180.00（H3602_H5_NO_030=1/H3602_H5_NO_180=1）；修复前旧 paid_breakdown 形态会显示 ¥0.30/¥180.00 并使 ROWS_OK/NO_030/NO_180 判 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3602.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R4-weapp-payment-receipt.txt"
+      ],
+      "assert": "`W3602_W_RENDER=1` `W3602_W_ROWS_OK=1` `W3602_W_PAY_110=1` `W3602_W_NO_030=1` `W3602_W_NO_180=1`",
+      "actual": "PASS：W3602_W_RENDER=1 W3602_W_ROWS_OK=1 W3602_W_PAY_110=1 W3602_W_NO_030=1 W3602_W_NO_180=1；weapp 页面渲染同口径 7 行票面文案且无 0.30/180.00；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0，或 weapp 页面文本出现 `0.30`/`180.00`，或任一票面行缺失即 FAIL",
+      "negative_result": "已执行负例检测：weapp 页面文本不含 0.30 与 180.00（W3602_W_NO_030=1/W3602_W_NO_180=1）；修复前旧形态会使行值缺失并判 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3602.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R5-confirm-and-message.txt"
+      ],
+      "assert": "`C3602_RENDER=1` `C3602_ORDER_H5_CONFIRM_110=1` `C3602_ORDER_W_CONFIRM_110=1` `C3602_MSG_DIRECTION_110=1` `C3602_MSG_CONFIRM_110=1` `C3602_MSG_PAY_110=1` `C3602_MSG_NAV_PAYMENT=1`",
+      "actual": "PASS：C3602_RENDER=1 C3602_ORDER_H5_CONFIRM_110=1 C3602_ORDER_W_CONFIRM_110=1 C3602_MSG_DIRECTION_110=1 C3602_MSG_CONFIRM_110=1 C3602_MSG_PAY_110=1 C3602_MSG_NAV_PAYMENT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 为 0，或确认框出现 `需补缴 ¥100.00`，或退款文本二次减扣，或 H5 跳 `/payment-complete` 即 FAIL",
+      "negative_result": "已执行负例检测：确认框断言含 需补缴 ¥110.00 且不含 需补缴 ¥100.00；payment 通知按钮 ¥110.00 点击后路由落 /payment?type=damage&id=order-3602 而非 /payment-complete；修复前确认框按 damage_amount−refund 会显示 ¥100.00 且 H5 跳转旧完成页。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3602.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R6-eslint.txt"
+      ],
+      "assert": "`F3602_ESLINT_EXIT=0` `F3602_NO_UNDEF=0`",
+      "actual": "PASS：F3602_ESLINT_EXIT=0 F3602_NO_UNDEF=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "eslint exit 非 0 或 `no-undef` 计数非 0 即 FAIL",
+      "negative_result": "已执行负例检测：eslint 退出码非 0 或 no-undef 计数非 0 即判 FAIL；本次 6 文件 no-undef=0 且 exit 0，配置对测试文件用 --no-ignore 实测通过。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3602.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3602/R7-docs.txt"
+      ],
+      "assert": "`DOC3602_SINGLE_SOURCE_RULE=1` `DOC3602_RECEIPT_RULE=1` `DOC3602_PREPAY_RULE=1`",
+      "actual": "PASS：DOC3602_SINGLE_SOURCE_RULE=1 DOC3602_RECEIPT_RULE=1 DOC3602_PREPAY_RULE=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档规则 token 为 0 即 FAIL",
+      "negative_result": "已执行负例检测：任一文档规则缺失会令对应 token=0 并触发 VALUE_MISMATCH；旧公式「需补付 = max(0, 损失评估金额 - 押金)」已从 cases.md 移除。",
+      "pass": true
+    }
+  ]
+}
