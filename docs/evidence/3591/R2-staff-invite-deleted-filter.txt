@@ -1,0 +1,15 @@
+# build=1.0.f3e0a7a386ca # commit=f3e0a7a386ca9bef4c94ec13e61e11d100708cb2 # dirty=false
+# R2 SendStaffInvite live predicate reuse + production entry POST /api/sites/:id/invites/send (go_test_rc=0 guard_rc=0)
+R2_ACTIVE_INVITE_LINKED=1
+R2_EMAIL_ACTIVE_LINKED=1
+R2_DELETED_ONLY_404=1
+R2_DELETED_ONLY_NO_INVITE=1
+R2_NOTIFY_ACTIVE=1
+R2_GO_TEST_EXIT=0
+R2_OK=1
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

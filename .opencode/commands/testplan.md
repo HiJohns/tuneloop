@@ -1,18 +1,18 @@
 ---
-description: 将 readyForConfirm 编组为测试计划；测试完成后按结果关闭/重开 Issue（默认 dry-run，项目本地流程）
+description: 将 status:readyForConfirm 编组为测试计划；测试完成后按结果关闭/重开 Issue（默认 dry-run，项目本地流程）
 agent: build
 ---
 
-# /testplan — readyForConfirm 编组与结果回评
+# /testplan — status:readyForConfirm 编组与结果回评
 
-把当前板上 `readyForConfirm` 的 Issue 按「平台 + 前置账号/数据」编成若干组，每组一个测试计划 Issue（标签仅 `testPlan`），并给原单加 `grouped`（**保留 `readyForConfirm`**，不关闭原单）。
+把当前板上 `status:readyForConfirm` 的 Issue 按「平台 + 前置账号/数据」编成若干组，每组一个测试计划 Issue（标签仅 `testPlan`），并给原单加 `grouped`（**保留 `status:readyForConfirm`**，不关闭原单）。
 
-> 标签语义（项目本地）：`waitForConfirm` = 部署侧待办（等部署）；`readyForConfirm` = 已部署、可人工复测；`grouped` = 已并入测试计划。编组后原单仍是「可复测」，因此保留 `readyForConfirm`，不写回 `waitForConfirm`。
+> 标签语义（正式验收流程）：`status:waitForConfirm` = 部署侧待办（等部署）；`status:readyForConfirm` = 已部署、可人工复测；`grouped` = 已并入测试计划。编组后原单仍是「可复测」，因此保留 `status:readyForConfirm`，不写回 `status:waitForConfirm`。旧口径 bare `readyForConfirm` 已废弃，不再作为候选。
 
 测试完成后，在计划单上发一条 `## Test Results` 评论，再用 `result` 子命令按结论关闭验收单、重开根因单，并在所有测试点都有结论时关闭计划单。
 
 幂等性：
-- 编组只选 `readyForConfirm`、不含 `grouped`、且不是 `testPlan` 计划单；改标记后重复执行不会重复编组。
+- 编组只选 `status:readyForConfirm`、不含 `grouped`、且不是 `testPlan` 计划单；改标记后重复执行不会重复编组。
 - 结果回评只处理 `MISSING=0` 的完整结果；重复执行不重复关闭/评论/重开。
 
 ## 参数
@@ -30,11 +30,11 @@ agent: build
 
 ### 编组
 
-1. 只处理：`state=open`、有 `readyForConfirm`、**没有** `grouped`、**没有** `testPlan`。
-2. 原单只做：add `grouped`（**保留 `readyForConfirm`**）；**不写** `waitForConfirm`。
+1. 只处理：`state=open`、有 `status:readyForConfirm`、**没有** `grouped`、**没有** `testPlan`。
+2. 原单只做：add `grouped`（**保留 `status:readyForConfirm`**）；**不写** `status:waitForConfirm`。
 3. **不关闭原单**；不修改标题/正文；只留一条评论：`已并入测试计划 #<plan>；结果由 /testplan result 处理。`
 4. 先创建**全部**计划单，成功后再改原单；任一创建失败 → 关闭已创建的计划单（`not planned`）并退出，不改任何原单。
-5. 标签不存在时先创建：`testPlan`、`grouped`、`readyForConfirm`。
+5. 标签不存在时先创建：`testPlan`、`grouped`、`status:readyForConfirm`。
 
 ### 结果回评
 
@@ -52,7 +52,7 @@ agent: build
 ### 1. 拉取候选
 
 ```bash
-gh issue list --state open --label readyForConfirm --limit 200 \
+gh issue list --state open --label status:readyForConfirm --limit 200 \
   --json number,title,body,labels,url
 ```
 
@@ -105,7 +105,7 @@ gh issue create \
 - 平台：<weapp / PC / curl / DB / 外部>
 - 预计耗时：<n> 分钟
 - 前置：<账号、密码、组织、数据状态、环境>
-- 来源：<n> 个 readyForConfirm 单
+- 来源：<n> 个 status:readyForConfirm 单
 
 <!-- testplan-items: 2803,2810,... -->
 
@@ -148,7 +148,7 @@ gh issue create \
 全部创建成功后，逐条改原单：
 
 ```bash
-gh issue edit <N> --add-label grouped --add-label readyForConfirm
+gh issue edit <N> --add-label grouped --add-label status:readyForConfirm
 gh issue comment <N> --body "已并入测试计划 #<plan>；结果由 /testplan result 处理。"
 ```
 
@@ -260,19 +260,20 @@ gh issue comment <N> --body "已并入测试计划 #<plan>；结果由 /testplan
 
 ## 一次性迁移（旧标签态 → 新语义）
 
+旧口径 bare `readyForConfirm` 已废弃；剩余 open Issue 若仅带旧标签，迁移到正式 `status:readyForConfirm`（保留其余标签）：
+
 ```bash
-# 1) 旧编组单：grouped + waitForConfirm → grouped + readyForConfirm
-gh issue list --state open --label grouped --limit 500 --json number,labels \
-  -q '.[] | select([.labels[].name] | index("waitForConfirm")) | .number' | \
+# 1) 旧 bare readyForConfirm（缺 status:readyForConfirm）→ 补正式状态标签
+gh issue list --state open --label readyForConfirm --limit 500 --json number,labels \
+  -q '.[] | select([.labels[].name] | index("status:readyForConfirm") | not) | .number' | \
 while read -r n; do
-  gh issue edit "$n" --remove-label waitForConfirm --add-label readyForConfirm
+  gh issue edit "$n" --add-label status:readyForConfirm
 done
 
-# 2) 计划单：testPlan + waitForConfirm → testPlan（去掉 waitForConfirm）
-gh issue list --state open --label testPlan --limit 200 --json number,labels \
-  -q '.[] | select([.labels[].name] | index("waitForConfirm")) | .number' | \
-while read -r n; do
-  gh issue edit "$n" --remove-label waitForConfirm
+# 2) 清理旧 bare 标签（可选，幂等）
+gh issue list --state open --label readyForConfirm --limit 500 --json number \
+  -q '.[].number' | while read -r n; do
+  gh issue edit "$n" --remove-label readyForConfirm
 done
 ```
 

@@ -204,9 +204,36 @@ func processPaymentCallback(c *gin.Context, result *wechatpay.CallbackResult) bo
 		return true
 	}
 
+	// #3516 D-4: closed records (amount edit invalidated an old pending pay
+	// record) must never mark the order paid or apply side effects.
+	if record.Status == "closed" {
+		log.Printf("[processPaymentCallback] record closed (stale payment ignored): %s", result.OutTradeNo)
+		return false
+	}
+
 	if int64(record.Amount) != result.Amount {
 		log.Printf("[processPaymentCallback] amount mismatch: record=%d callback=%d", int64(record.Amount), result.Amount)
 		return false
+	}
+
+	// #3516 D-4: rent callbacks must match the order's current authoritative
+	// payable amount. A payment for an amount invalidated by a staff edit (even
+	// if the old QR was still paid in a close race) is rejected.
+	if record.OrderType == "rent" && record.OrderID != nil && *record.OrderID != "" {
+		var order models.Order
+		if err := db.Where("id = ?", *record.OrderID).First(&order).Error; err == nil {
+			if payable, ok := rentOrderPayableCents(order); ok {
+				// A rent record may cover only the cash share after gift points
+				// (#3521) and/or a coupon discount (#1853/#1744); the total value
+				// attributed to the record must equal the current payable.
+				covered := int64(record.Amount) + int64(record.GiftPointsUsed) + int64(record.CouponDiscount)
+				if covered != int64(payable) {
+					log.Printf("[processPaymentCallback] stale rent amount rejected: covered=%d (cash=%d gift=%d coupon=%d) current_payable=%d out_trade_no=%s",
+						covered, int64(record.Amount), int64(record.GiftPointsUsed), int64(record.CouponDiscount), int64(payable), result.OutTradeNo)
+					return false
+				}
+			}
+		}
 	}
 
 	now := time.Now()

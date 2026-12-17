@@ -146,24 +146,35 @@ func levelIDOrZero(id *int) int {
 	return *id
 }
 
+// rentOrderPayableCents is the single authority for the outstanding rent
+// payable amount (#3516 D-4): round(pricing_breakdown.total_amount) + deposit +
+// shipping_fee, all in cents. Returns false when the order has no usable
+// pricing_breakdown.total_amount (historic/test fixtures without PB).
+func rentOrderPayableCents(order models.Order) (models.Cents, bool) {
+	if order.PricingBreakdown == nil || *order.PricingBreakdown == "" {
+		return 0, false
+	}
+	var pb map[string]interface{}
+	if err := json.Unmarshal([]byte(*order.PricingBreakdown), &pb); err != nil {
+		return 0, false
+	}
+	v, ok := pb["total_amount"].(float64)
+	if !ok {
+		return 0, false
+	}
+	return models.Cents(math.Round(v)) + order.Deposit + order.ShippingFee, true
+}
+
 func loadRentPayment(db *gorm.DB, userID, id string, resp *PaymentCalculateResponse) {
 	var order models.Order
 	if err := db.Where("id = ?", id).First(&order).Error; err != nil {
 		return
 	}
 	resp.Title = "租赁支付"
-	resp.Amount = 0
-	if order.PricingBreakdown != nil && *order.PricingBreakdown != "" {
-		var pb map[string]interface{}
-		if json.Unmarshal([]byte(*order.PricingBreakdown), &pb) == nil {
-			if v, ok := pb["total_amount"].(float64); ok {
-				resp.Amount = v // cents (P3 契约)
-			}
-		}
+	resp.Amount = float64(order.Deposit + order.ShippingFee)
+	if payable, ok := rentOrderPayableCents(order); ok {
+		resp.Amount = float64(payable)
 	}
-	// #1758: Deposit/ShippingFee are Cents — add directly (cents), never
-	// ToYuan() (yuan) which mixed units (3 分 + 0.01 元 = 3.01 元 → 多扣).
-	resp.Amount += float64(order.Deposit + order.ShippingFee)
 	if order.PricingBreakdown != nil && *order.PricingBreakdown != "" {
 		details := map[string]interface{}{
 			"pricing_breakdown": *order.PricingBreakdown,

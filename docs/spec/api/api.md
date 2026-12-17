@@ -2265,6 +2265,7 @@ POST /api/confirmation-sessions/:id/reject
 - **`GET /api/instruments`**：`?status=` 取值 `available|rented|maintenance|lost|delisted|sold`（可多值/逗号分隔）；分页 `page`/`page_size`
 - **实际参数（#2140 校正）**：`page`/`pageSize`（服务端分页，pageSize ≤100）、`sn`（模糊）、`category_id`（含后代）、`level_id`、`stock_status`（等值）、**`exclude_status`（csv，`stock_status NOT IN`）**、`sort`（`sort_order`(默认) / `created_at` / `-created_at`）
 - **返回字段（关键）**：`sn`（**识别码**，前端「识别码」列）、`site_name`（所属网点）、`category_name`、`level_name`、`stock_status`(=`status`)、`images`/`thumbnail`、`base_daily_rate`（原始配置，分）
+- **价格字段条件输出（#3568）**：`canViewPrice = middleware.CanViewInstrumentPrice(ctx)`（`merchant_admin`/`site_admin` 或系统级读旁路 `system_admin`/`platform_staff`）。**非管理角色响应省略六个价格键**：`base_daily_rate`、`pricing`、`resolved_daily_rate`、`deposit`、`deposit_reduced`、`overdue_daily_fee`；并跳过把 `instrument.Pricing` 合并进 `specifications[0]`（防止经 specs 泄漏价格）。非价格字段（`id`/`sn`/`category_name`/`level`/`site_name`/`status`/`images`/`thumbnail`/`properties`/`stock`/`specifications` 等）与分页/筛选/数据范围行为不变；管理角色与系统级角色响应与旧版逐字段相同。
 - **价格字段（#2528）**：
   | 字段 | 类型 | 语义 |
   |------|------|------|
@@ -2279,6 +2280,8 @@ POST /api/confirmation-sessions/:id/reject
 ### 5.4 乐器列表
 
 **接口**: `GET /api/instruments`
+
+**权限**: `instrument:read`（路由保持）。#3568：非库存管理角色（`site_member`/`merchant_staff`/`repair_technician`/`customer`）仍可读非价格字段，但响应省略上述六个价格键（旧 `instrument:delete` 位不影响判定）。
 
 **请求参数**（#2140 校正为实际实现）:
 | 参数 | 类型 | 说明 |
@@ -2363,6 +2366,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/instruments/:id`
 
+**权限**: `instrument:read`。#3568：`!middleware.CanViewInstrumentPrice(ctx)` 时不返回 `base_daily_rate`、`total_price`、`pricing`（也不计算 fallback pricing，不返回 `pricing` 键）；其余字段/媒体/关联订单摘要保持。管理角色与系统级角色保持既有全量字段。
+
 **响应**:
 ```json
 {
@@ -2420,7 +2425,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `POST /api/instruments`
 
-**权限**: `instrument:create`（main.go:389）
+**权限**: `instrument:create`（main.go:389）；#3568：非管理角色（`!middleware.IsInventoryManager(ctx)`）请求任一价格字段（`pricing`/`base_daily_rate`/`total_price`/`deposit`/`deposit_reduced_enabled`/`deposit_reduced` 非 nil）→ `403 / 40300` 且零写入；不带价格字段的普通乐器档案创建仍允许。
 
 **请求体**（`CreateInstrumentRequest`）：`category_id`（`binding:"required"`，instrument.go:23）+ `level_id`（业务校验必填，instrument.go:258-265）**双必填**；实测预生产 214/214 条乐器双字段均非空。其余字段可选。`status` 字段**创建端不读**（固定 `available`，instrument.go:336），无需传。
 ```json
@@ -2465,6 +2470,7 @@ POST /api/confirmation-sessions/:id/reject
 **错误响应**:
 ```json
 { "code": 40002, "message": "参数不合法：分类不能为空" }
+{ "code": 40300, "message": "无权设置乐器价格字段" }  // #3568 非管理角色携带价格字段
 { "code": 40001, "message": "level_id is required" }  // 业务校验（ShouldBindJSON 成功后的必填判断），保持 40001
 { "code": 40005, "message": "invalid pricing format: ..." }
 { "code": 40901, "message": "识别码已存在" }
@@ -2477,7 +2483,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `PUT /api/instruments/:id`
 
-**权限**: `instrument:update`（main.go:371）
+**权限**: `instrument:update`（main.go:371）；#3568：非管理角色请求任一价格字段 → `403 / 40300` 且零 DB 写入；不带价格字段的普通编辑仍允许，且不触碰既有价格列（保留原定价）。
 
 **数据范围**: 编辑按**乐器可见范围**判定（#3241），与列表同一谓词：网点域员工（`business_role` = `site_admin` / `site_member`）只能改**本网点**（含其全部 `site_members` 网点）的乐器；商户管理员（`merchant_admin`）限**本商户子树**；`system_admin` / `platform_staff` 不限。目标乐器存在但不在可见范围内 → `403 / 40300` 且零写入；跨租户目标仍返回 `404 / 40401`（不泄露其他租户存在性）。
 
@@ -2513,6 +2519,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/instruments/:id/pricing`
 
+**权限**: `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫；非管理角色 → `403/40300`）。
+
 **响应**:
 ```json
 {
@@ -2541,7 +2549,7 @@ POST /api/confirmation-sessions/:id/reject
 
 ### 5.6.1 阶梯定价方案 V2（含分阶段计价）
 
-**接口**: `GET /api/public/instruments/:id/pricing-v2`
+**接口**: `GET /api/public/instruments/:id/pricing-v2`（公开只读投影）；管理端 `GET /api/instruments/:id/pricing-v2` 另需 `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫）。
 
 > **#1755/#2321 单位**：响应金额字段（`base_daily_rate` / `tiers[].daily_rate` / `deposit` / `deposit_reduced` / `shipping_fee` / `overdue_daily_fee`）为**分**（前端 /100 显示）；`deposit` 为权威全额（`instruments.deposit` 优先，含 0），`deposit_reduced` 为 null（无差额档）或分。
 
@@ -2580,7 +2588,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `PUT /api/instruments/batch-pricing`
 
-**权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole(ADMIN, OWNER, site_admin)`；租户范围由 JWT 作用域限定）
+**权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole("ADMIN","OWNER","site_admin")`；租户范围由 JWT 作用域限定；#3568 保持既有管理角色守卫，非管理角色 403）
 
 **请求 Body**（#2519 Rev.5 + #2711：四个显式字段，金额单位**元**）:
 ```json
@@ -2695,7 +2703,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `PUT /api/inventory/rent-setting/batch`
 
-**权限**: `authRequired`（登录态 + JWT 作用域；租户/组织范围由 `middleware.ApplyOrgScope` 限定，越界 id 按 `not_found_or_forbidden` 逐条上报，不泄漏存在性）
+**权限**: `authRequired` + `inventoryRequired` 组级 `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568；仅管理角色，JWT 作用域由 `middleware.ApplyOrgScope` 限定，越界 id 按 `not_found_or_forbidden` 逐条上报，不泄漏存在性）
 
 **请求 Body**（金额单位**元**）:
 ```json
@@ -2805,6 +2813,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `DELETE /api/instruments/:id`
 
+**权限**: `instrument:delete` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫；非管理角色即使旧 token 带 `instrument:delete` 位也 403/40300）。
+
 **说明**: 删除单个乐器。乐器有关联订单或正在使用时拒绝删除。删除按**乐器可见范围**判定（#3241）：网点域员工限本网点（含其全部 `site_members` 网点）、商户管理员限本商户子树；目标存在但不在范围内 → `403 / 40300` 且零写库；跨租户目标仍是 `404 / 40400`。
 
 **响应（成功）**:
@@ -2827,6 +2837,8 @@ POST /api/confirmation-sessions/:id/reject
 #### 5.7.5 批量删除乐器
 
 **接口**: `DELETE /api/instruments/batch`
+
+**权限**: `instrument:delete` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫）。
 
 **说明**: 批量删除乐器，部分成功语义——逐个 ID 独立校验。每个 ID 的可见范围判定与单条删除一致（#3241）：不可见 → `failed[].reason = access denied` 且该行保留。
 
@@ -2862,7 +2874,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `POST /api/instruments/import`
 
-**权限**: `instrument:create`（cus_perm；无该位 → `403/40305`，见 #2586）
+**权限**: `instrument:create`（cus_perm；无该位 → `403/40305`，见 #2586）+ `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 导入族仅管理角色；`import/template`、`batch-import`、`batch-import/template`、`batch-import/preview`、`batch-import/media` 同口径）
 
 **Content-Type**: `multipart/form-data`
 
@@ -2935,7 +2947,7 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 
 **接口**: `GET /api/instruments/export`
 
-**权限**: `instrument:read`（cus_perm；无该位 → `403/40305`，与列表同口径，见 #2586）
+**权限**: `instrument:read`（cus_perm；无该位 → `403/40305`，与列表同口径，见 #2586）。#3568：价格三列裁剪改由业务角色 `middleware.CanViewInstrumentPrice(ctx)` 判定（`merchant_admin`/`site_admin` + 系统级读旁路），不再依赖可能陈旧的 `instrument:delete` 位。
 
 **查询参数**:
 - `category`: 分类筛选 (可选，按分类**名称**等值；旧参数，保留兼容)
@@ -2963,10 +2975,11 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 > （如已移除的 `brand`）时直接拒绝 —— `message` 形如 `invalid fields: brand`，并返回
 > `data.invalid_fields`（数组），**不会**返回 200 + 空列文件。
 >
-> **按角色裁剪（#2579 D9）**：导出字段 ⊆ 列表可见字段。无 `instrument:delete` 的账号（网点员工等）
-> 请求价格列（`daily_rate` / `deposit` / `overdue_daily_fee`）时，后端自动剔除这三列（不报错、不降级为 500）；
-> PC 字段选择器同样按该权限裁剪，避免「勾了却没有列」。`cus_perm = 0`（legacy JWT）与系统级角色沿用既有
-> `RequireCusPerm` 放行语义，不做收紧。
+> **按角色裁剪（#2579 D9 / #3568）**：导出字段 ⊆ 列表可见字段。非管理角色（`site_member` / `merchant_staff` /
+> `repair_technician` / `customer`，即使旧 token/relation 带 `instrument:delete` 位）请求价格列
+> （`daily_rate` / `deposit` / `overdue_daily_fee`）时，后端按 `CanViewInstrumentPrice` 自动剔除这三列
+> （不报错、不降级为 500）；PC 字段选择器同样按业务角色 `isInventoryManagerRole` 裁剪，避免「勾了却没有列」。
+> 管理角色与系统级读旁路保留价格三列；前端选择器与后端裁剪同口径。
 
 > **注（#2578 可见性与过滤口径）**：导出与列表 `GET /api/instruments` 使用**同一套**过滤与可见性语义——
 > 可见性由 `applyInstrumentListScope` 注入（网点员工/维修师傅只看所属网点，其余按 `ApplyOrgScope`），
@@ -2977,7 +2990,7 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 ```bash
 curl -X GET "http://localhost:5554/api/instruments/export?category=钢琴&status=available&fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \  -H "Authorization: Bearer <JWT_TOKEN>" \  --output instruments.xlsx
 ```bash
-# 无 instrument:delete 的账号（网点员工）：请求 7 列，后端按 D9 剔除三个价格列，实际导出 4 列
+# 非管理角色（网点员工等，即使旧 token 带 instrument:delete 位）：请求 7 列，后端按 CanViewInstrumentPrice 剔除三个价格列，实际导出 4 列
 curl -X GET "http://localhost:5554/api/instruments/export?fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \
   -H "Authorization: Bearer <STAFF_JWT>" --output instruments.xlsx   # 实际列 = sn,category_name,level,status
 ```
@@ -3013,7 +3026,7 @@ Content-Disposition: attachment; filename="instruments_1234567890.xlsx"
 
 **接口**: `GET /api/instruments/import/template`
 
-**权限**: `instrument:create`（导入流程子步骤；`/api/instruments/batch-import/template` 同口径，见 #2586）
+**权限**: `instrument:create`（导入流程子步骤；`/api/instruments/batch-import/template` 同口径，见 #2586）+ `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568）
 
 **请求示例**:
 ```bash
@@ -3471,7 +3484,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ### 5.12 乐器丢失台账（#2615）
 
 > 业务口径见 `docs/cases/instrument-loss.md`（LS-01/03/05/05a）；UI 形态见 `docs/spec/ui/ui.md` §3.26。
-> 权限统一为 `instrument:read`（登记/恢复为 `instrument:update`），全部走 `ExplicitTenantScope` + JWT `tid` 过滤。
+> 权限统一为 `instrument:read`（登记/恢复为 `instrument:update`）+ `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 库存监控管理角色守卫：`POST /api/instruments/:id/lost`、`POST /api/instruments/:id/restore`、`GET /api/instrument-loss`、`GET /api/instrument-loss/:id`；非管理角色 403/40300），全部走 `ExplicitTenantScope` + JWT `tid` 过滤。
 
 #### 5.12.1 丢失记录列表
 
@@ -3539,15 +3552,17 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 ---
 
+> **存量 IAM cus_perm 迁移（#3568）**：`site_member` / `merchant_staff` 模板已移除 `instrument:delete`；历史 `user_org_relations` 级快照清理使用离线脚本 `scripts/migrate-3568-site-member-cusperm.sh`（默认 dry-run，`--fixture` 离线，`--yes --confirm-rows N` 才写 IAM；仅清除位 3，保留其余位 `new = old & ~8`；live 路径在 IAM API 缺 relation 级 `cus_perm`/`cus_perm_ext` 或写能力时 fail-closed：`API_CONTRACT_MISSING` / `API_CONTRACT_UNSUPPORTED` + `RESULT: FAIL`、零写入，不会静默 `RESULT: PASS`；详见 `docs/spec/permissions.md` §4.4）。
+
 ### 5.12 乐器丢失 / 找回 / 台账（#2515）
 
 **接口**:
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| POST | `/api/instruments/:id/lost` | `instrument:update` | 登记丢失（写 `instrument_loss_records`，乐器 `stock_status='lost'`） |
-| POST | `/api/instruments/:id/restore` | `instrument:update` | 找回 = 恢复上架（乐器 `stock_status='available'`；订单保持 `cancelled`） |
-| GET | `/api/instrument-loss` | `instrument:read` | 丢失/赔偿台账列表 |
+| POST | `/api/instruments/:id/lost` | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` | 登记丢失（写 `instrument_loss_records`，乐器 `stock_status='lost'`；#3568 管理角色守卫） |
+| POST | `/api/instruments/:id/restore` | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` | 找回 = 恢复上架（乐器 `stock_status='available'`；订单保持 `cancelled`；#3568 管理角色守卫） |
+| GET | `/api/instrument-loss` | `instrument:read` + `RequireRole("ADMIN","OWNER","site_admin")` | 丢失/赔偿台账列表（#3568 管理角色守卫；`GET /api/instrument-loss/:id` 同） |
 
 **台账查询参数（`GET /api/instrument-loss`）**:
 
@@ -3838,6 +3853,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
 
+**日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
+
 **响应**:
 ```json
 {
@@ -3970,7 +3987,23 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（`site_admin`/`site_member` 仅本 org；跨网点 404；顾客仅本人；匿名 401）。
 
-**响应**：`data = { logs: [{ event, event_label, time, operator, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。结构化日志明细（若条目携带 `detail`）由 PC 时间线原样展示，不得丢弃。
+**响应**：`data = { logs: [{ event, event_label, time, operator, detail, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。`detail` 为解析后的 JSON 对象（无明细为 `null`，不得为转义字符串）：`items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、`reason_code`/`reason_text`、`request_id`、`operator{id,name,role,org_id}`；PC 时间线展示逐项「label：¥before → ¥after」/原因/操作人，不得丢弃。
+
+### 6.5.2 待支付订单金额修改（#3516）
+
+| 项 | 值 |
+|----|----|
+| 方法 | `PUT` |
+| 路径 | `/api/orders/:id/amounts` |
+| 门禁 | `authRequired` + `ExplicitTenantScope` + `RequireCusPermStrict("order:amount_edit")`（fail-closed：无权限位/未知码/系统级角色默认 403 `40305`，匿名 401）；订单可见性复用 `applyOrderVisibilityScope`，跨网点/跨租户查询 miss → 404 `40400` |
+| 可编辑字段（仅 `reserved` 待支付订单） | `monthly_rent_cents`（租金，合同总租金）/ `deposit_cents`（押金）/ `shipping_fee_cents`（物流费）；`coupon_discount` 不在 v1 可编辑范围 |
+| 请求体 | `{ monthly_rent_cents?, deposit_cents?, shipping_fee_cents?, reason_code?, reason_text, request_id }`；金额为整分且 `0 ≤ v ≤ 100000000000`；`reason_text` trim 后必填且 ≤200 字符；`reason_code` ∈ `negotiation_discount/fee_waiver/shipping_adjust/compensation/other`（空按 `other`）；`request_id` 必填 1..64 字符 |
+| 行为 | 单事务：行锁 + scope → 按 `request_id` 幂等去重（命中返回原 `data`，不重复写入）→ 非 `reserved` / 金额基准缺失 409 `40904` → 无变化/负金额/空原因等 400 `40002` → 重写 `pricing_breakdown`（`total_amount`/`final_daily_rent`/`base_daily_rent`/`tier_segments`/`deposit`/`shipping_fee`；保留乐器原价快照 `total_price` 不被覆盖）并同步订单字段与 `order_term_versions` version=1 租金快照 → 关闭旧 pending `rent` 支付记录（`fail_reason=order_amount_edited`）并在提交后尽力 `CloseOrder` → 写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象）与 `audit_logs`（`action=order.amount_edited`，`details` 同这份 JSON） |
+| 成功响应 | `200 / 20000`，`data = { order_id, items:[{field,label,before_cents,after_cents,delta_cents}], total_before_cents, total_after_cents, reason_code, reason_text, request_id }`；`items` 仅包含实际发生变化的项 |
+| 日志/审计 `detail` 结构 | `{ items, total_before_cents, total_after_cents, reason_code, reason_text, request_id, operator:{id,name,role,org_id} }`（`order_logs.detail` 与 `audit_logs.details` 同份；`audit_logs.details` 同事务写入，失败回滚 500 `50000`） |
+| 支付一致性 | `rentOrderPayableCents = round(pricing_breakdown.total_amount) + deposit + shipping_fee`；rent prepay 有 PB 时忽略客户端 `req.Amount` 按该权威应付建单；改价清空 `deposit_tier`，prepay 仅在 `deposit_tier != ""` 时应用档位覆盖；回调拒绝 `closed` 记录或与当前应付不一致的旧金额记录 |
+| 错误码 | `40002`（参数/金额/原因/无变化）、`40100`（匿名）、`40305`（无 `order:amount_edit` 权限位或严格门禁拒绝）、`40400`（订单不存在/跨 scope）、`40904`（非 `reserved` 或金额基准缺失）、`50000`（事务/审计写入失败回滚） |
+| 关联模型/迁移 | `order_logs.detail JSONB`（迁移 `20261217001_order_logs_detail`，`defaultMigrationArtifacts` 登记）；`GET /api/orders/:id` 与 `GET /api/orders/:id/logs` 返回 `detail` 对象 |
 
 ---
 
@@ -6781,6 +6814,8 @@ POST /api/appeals/:id/agree
 ---
 
 ### 9.3 库存监控
+
+> **权限（#3568）**：`inventoryRequired` 组级 `middleware.RequireRole("ADMIN","OWNER","site_admin")`——覆盖 `GET /api/merchant/inventory`、`POST /api/merchant/inventory/transfer`、`GET /api/merchant/inventory/transfers`、`GET /api/inventory/rent-setting`、`PUT /api/inventory/rent-setting/batch`；非管理角色（site_member 等）403/40300。`/api/warehouse/*` 保持不变（库管工作台保留给 `site_member`）。
 
 **接口**: `GET /api/merchant/inventory`
 

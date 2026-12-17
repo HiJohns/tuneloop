@@ -58,6 +58,9 @@ func TestCreateInstrumentSavesAllFields(t *testing.T) {
 		ctx := context.WithValue(c.Request.Context(), middleware.ContextKeyTenantID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, "test-user")
+		// #3568: this fixture creates an instrument with total_price, which is a
+		// manager-only price field; keep a manager business role in test context.
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "ADMIN")
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})

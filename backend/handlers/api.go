@@ -91,42 +91,49 @@ func GetInstrumentByID(c *gin.Context) {
 		siteAddress = transitInfo.Address
 	}
 
-	// Compute pricing fallback: if instrument has no explicit pricing, use CalculatePricing with merchant defaults
-	pricingField := json.RawMessage(instrument.Pricing)
-	if instrument.Pricing == "" || instrument.Pricing == "{}" || instrument.Pricing == "[]" {
-		var mConfig models.MerchantPricingConfig
-		configJSON := "{}"
-		if err := db.Where("tenant_id = ?", instrument.TenantID).First(&mConfig).Error; err != nil {
-			if err == gorm.ErrRecordNotFound {
-				var defaultTemplate models.PricingTemplate
-				if err2 := db.Where("is_system_default = ? AND is_active = ?", true, true).First(&defaultTemplate).Error; err2 == nil {
-					configJSON = defaultTemplate.ConfigSchema
+	// #3568: price fields are only returned to inventory managers / system-level
+	// readers. Non-managers omit base_daily_rate / total_price / pricing entirely
+	// (and skip the pricing fallback calculation).
+	canViewPrice := middleware.CanViewInstrumentPrice(ctx)
+	var pricingField json.RawMessage
+	if canViewPrice {
+		// Compute pricing fallback: if instrument has no explicit pricing, use CalculatePricing with merchant defaults
+		pricingField = json.RawMessage(instrument.Pricing)
+		if instrument.Pricing == "" || instrument.Pricing == "{}" || instrument.Pricing == "[]" {
+			var mConfig models.MerchantPricingConfig
+			configJSON := "{}"
+			if err := db.Where("tenant_id = ?", instrument.TenantID).First(&mConfig).Error; err != nil {
+				if err == gorm.ErrRecordNotFound {
+					var defaultTemplate models.PricingTemplate
+					if err2 := db.Where("is_system_default = ? AND is_active = ?", true, true).First(&defaultTemplate).Error; err2 == nil {
+						configJSON = defaultTemplate.ConfigSchema
+					}
 				}
+			} else {
+				configJSON = mConfig.Config
 			}
-		} else {
-			configJSON = mConfig.Config
+			baseRate := 0.0
+			if instrument.BaseDailyRate != nil {
+				baseRate = (*instrument.BaseDailyRate).ToYuan()
+			}
+			totalPrice := 0.0
+			if instrument.TotalPrice != nil {
+				totalPrice = (*instrument.TotalPrice).ToYuan()
+			}
+			computed := services.CalculatePricing(baseRate, totalPrice, configJSON, instrument.PricingOverrides, instrument.Pricing)
+			// Object-format pricing (single source of truth, #1487): base_daily_rate
+			// matches the first tier so detail-page displays stay consistent.
+			computedObj := map[string]interface{}{
+				"daily_rent":      computed.BaseDailyRate,
+				"base_daily_rate": computed.BaseDailyRate,
+				"tiers":           computed.Tiers,
+				"deposit":         computed.Deposit,
+				"deposit_mode":    computed.DepositMode,
+				"shipping_fee":    computed.ShippingFee,
+			}
+			raw, _ := json.Marshal(computedObj)
+			pricingField = json.RawMessage(raw)
 		}
-		baseRate := 0.0
-		if instrument.BaseDailyRate != nil {
-			baseRate = (*instrument.BaseDailyRate).ToYuan()
-		}
-		totalPrice := 0.0
-		if instrument.TotalPrice != nil {
-			totalPrice = (*instrument.TotalPrice).ToYuan()
-		}
-		computed := services.CalculatePricing(baseRate, totalPrice, configJSON, instrument.PricingOverrides, instrument.Pricing)
-		// Object-format pricing (single source of truth, #1487): base_daily_rate
-		// matches the first tier so detail-page displays stay consistent.
-		computedObj := map[string]interface{}{
-			"daily_rent":      computed.BaseDailyRate,
-			"base_daily_rate": computed.BaseDailyRate,
-			"tiers":           computed.Tiers,
-			"deposit":         computed.Deposit,
-			"deposit_mode":    computed.DepositMode,
-			"shipping_fee":    computed.ShippingFee,
-		}
-		raw, _ := json.Marshal(computedObj)
-		pricingField = json.RawMessage(raw)
 	}
 
 	// Resolve video URL from instrument_media storage_key (fallback to instrument.Video)
@@ -138,26 +145,24 @@ func GetInstrumentByID(c *gin.Context) {
 	}
 
 	instrumentMap := map[string]interface{}{
-		"id":              instrument.ID,
-		"tenant_id":       instrument.TenantID,
-		"org_id":          instrument.OrgID,
-		"category_id":     instrument.CategoryID,
-		"category_name":   instrument.CategoryName,
-		"sn":              instrument.SN,
-		"level_id":        instrument.LevelID,
-		"level_name":      instrument.LevelName,
-		"site_id":         instrument.SiteID,
-		"site_name":       siteName,
-		"site_address":    siteAddress,
-		"description":     instrument.Description,
-		"images":          json.RawMessage(instrument.Images),
-		"video":           videoURL,
-		"poster":          instrument.Poster,
-		"cover_image":     instrument.CoverImage,
-		"base_daily_rate": instrument.BaseDailyRate,
-		"total_price":     instrument.TotalPrice,
-		"stock_status":    instrument.StockStatus,
-		"status":          instrument.StockStatus,
+		"id":            instrument.ID,
+		"tenant_id":     instrument.TenantID,
+		"org_id":        instrument.OrgID,
+		"category_id":   instrument.CategoryID,
+		"category_name": instrument.CategoryName,
+		"sn":            instrument.SN,
+		"level_id":      instrument.LevelID,
+		"level_name":    instrument.LevelName,
+		"site_id":       instrument.SiteID,
+		"site_name":     siteName,
+		"site_address":  siteAddress,
+		"description":   instrument.Description,
+		"images":        json.RawMessage(instrument.Images),
+		"video":         videoURL,
+		"poster":        instrument.Poster,
+		"cover_image":   instrument.CoverImage,
+		"stock_status":  instrument.StockStatus,
+		"status":        instrument.StockStatus,
 		// Repair workflow fields (#1868): RepairWorkflow.jsx drives all action
 		// panels (start / records / takeover / accept) from these values.
 		"repair_status":      instrument.RepairStatus,
@@ -167,7 +172,11 @@ func GetInstrumentByID(c *gin.Context) {
 		"created_at":         instrument.CreatedAt,
 		"updated_at":         instrument.UpdatedAt,
 		"specifications":     specsArray,
-		"pricing":            pricingField,
+	}
+	if canViewPrice {
+		instrumentMap["base_daily_rate"] = instrument.BaseDailyRate
+		instrumentMap["total_price"] = instrument.TotalPrice
+		instrumentMap["pricing"] = pricingField
 	}
 
 	// Fetch dynamic properties from instrument_properties table
@@ -559,6 +568,8 @@ func GetInstruments(c *gin.Context) {
 	var responseInstruments []map[string]interface{}
 	// #2528 D6: merchant pricing config is loaded at most once per request.
 	pricingConfigCache := map[string]string{}
+	// #3568: price fields are conditional on the caller's business role.
+	canViewPrice := middleware.CanViewInstrumentPrice(ctx)
 	for _, instrument := range instruments {
 		// Get site_name from Site table if SiteID exists
 		var siteName = "-"
@@ -578,49 +589,51 @@ func GetInstruments(c *gin.Context) {
 		}
 
 		instrumentMap := map[string]interface{}{
-			"id":              instrument.ID,
-			"tenant_id":       instrument.TenantID,
-			"org_id":          instrument.OrgID,
-			"sn":              instrument.SN,
-			"site_id":         instrument.SiteID,
-			"site_name":       siteName,
-			"category_id":     instrument.CategoryID,
-			"category_name":   catName,
-			"level_id":        instrument.LevelID,
-			"level_name":      instrument.LevelName,
-			"description":     instrument.Description,
-			"images":          json.RawMessage(instrument.Images),
-			"thumbnail":       thumbMap[instrument.ID],
-			"video":           instrument.Video,
-			"poster":          instrument.Poster,
-			"base_daily_rate": instrument.BaseDailyRate,
-			"stock_status":    instrument.StockStatus,
-			"status":          instrument.StockStatus,
-			"created_at":      instrument.CreatedAt,
-			"updated_at":      instrument.UpdatedAt,
-			"specifications":  json.RawMessage(instrument.Specifications),
-			"pricing":         json.RawMessage(instrument.Pricing),
+			"id":             instrument.ID,
+			"tenant_id":      instrument.TenantID,
+			"org_id":         instrument.OrgID,
+			"sn":             instrument.SN,
+			"site_id":        instrument.SiteID,
+			"site_name":      siteName,
+			"category_id":    instrument.CategoryID,
+			"category_name":  catName,
+			"level_id":       instrument.LevelID,
+			"level_name":     instrument.LevelName,
+			"description":    instrument.Description,
+			"images":         json.RawMessage(instrument.Images),
+			"thumbnail":      thumbMap[instrument.ID],
+			"video":          instrument.Video,
+			"poster":         instrument.Poster,
+			"stock_status":   instrument.StockStatus,
+			"status":         instrument.StockStatus,
+			"created_at":     instrument.CreatedAt,
+			"updated_at":     instrument.UpdatedAt,
+			"specifications": json.RawMessage(instrument.Specifications),
 		}
 
-		// #2528: additive pricing fields — same single-source helpers as pricing-v2
-		// (resolved_daily_rate / deposit / deposit_reduced, all in cents).
-		listPricing := instrumentListPriceFields(ctx, &instrument, pricingConfigCache)
-		instrumentMap["resolved_daily_rate"] = listPricing.ResolvedDailyRate
-		if listPricing.Deposit != nil {
-			instrumentMap["deposit"] = *listPricing.Deposit
-		} else {
-			instrumentMap["deposit"] = nil
-		}
-		if listPricing.DepositReduced != nil {
-			instrumentMap["deposit_reduced"] = *listPricing.DepositReduced
-		} else {
-			instrumentMap["deposit_reduced"] = nil
-		}
-		// #2537: overdue rent column (cents); same chain as pricing-v2.
-		if listPricing.OverdueDailyFee != nil {
-			instrumentMap["overdue_daily_fee"] = *listPricing.OverdueDailyFee
-		} else {
-			instrumentMap["overdue_daily_fee"] = nil
+		if canViewPrice {
+			instrumentMap["base_daily_rate"] = instrument.BaseDailyRate
+			instrumentMap["pricing"] = json.RawMessage(instrument.Pricing)
+			// #2528: additive pricing fields — same single-source helpers as pricing-v2
+			// (resolved_daily_rate / deposit / deposit_reduced, all in cents).
+			listPricing := instrumentListPriceFields(ctx, &instrument, pricingConfigCache)
+			instrumentMap["resolved_daily_rate"] = listPricing.ResolvedDailyRate
+			if listPricing.Deposit != nil {
+				instrumentMap["deposit"] = *listPricing.Deposit
+			} else {
+				instrumentMap["deposit"] = nil
+			}
+			if listPricing.DepositReduced != nil {
+				instrumentMap["deposit_reduced"] = *listPricing.DepositReduced
+			} else {
+				instrumentMap["deposit_reduced"] = nil
+			}
+			// #2537: overdue rent column (cents); same chain as pricing-v2.
+			if listPricing.OverdueDailyFee != nil {
+				instrumentMap["overdue_daily_fee"] = *listPricing.OverdueDailyFee
+			} else {
+				instrumentMap["overdue_daily_fee"] = nil
+			}
 		}
 
 		// Fetch dynamic properties from instrument_properties table
@@ -651,8 +664,8 @@ func GetInstruments(c *gin.Context) {
 			}
 		}
 
-		// Parse pricing JSON and merge into specs
-		if instrument.Pricing != "" && instrument.Pricing != "{}" {
+		// Parse pricing JSON and merge into specs (managers only; never leak via specs)
+		if canViewPrice && instrument.Pricing != "" && instrument.Pricing != "{}" {
 			var pricing map[string]interface{}
 			if err := json.Unmarshal([]byte(instrument.Pricing), &pricing); err == nil {
 				// If specs is empty, create one from pricing

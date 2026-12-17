@@ -401,11 +401,11 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// #1948 乐器丢失与找回（员工/管理员，双入口之一；归属校验在 handler 内）
 		lossHandler := handlers.NewInstrumentLossHandler()
 		technicianProfileHandler := handlers.NewTechnicianProfileHandler()
-		authRequired.POST("/instruments/:id/lost", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), lossHandler.Register)
-		authRequired.POST("/instruments/:id/restore", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), lossHandler.Restore)
-		authRequired.GET("/instrument-loss", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.List)
+		authRequired.POST("/instruments/:id/lost", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:update"), lossHandler.Register)
+		authRequired.POST("/instruments/:id/restore", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:update"), lossHandler.Restore)
+		authRequired.GET("/instrument-loss", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:read"), lossHandler.List)
 		// #2615 记录详情（列表行点进来；越权/不存在统一 404/40400）
-		authRequired.GET("/instrument-loss/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.Get)
+		authRequired.GET("/instrument-loss/:id", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:read"), lossHandler.Get)
 		// #1974 T1 师傅档案维护（PC 管理端）
 		// #3123：维修师档案属**商户级人员管理**（technician_profiles.tenant_id = 商户 org），
 		// 门控由乐器域 `instrument:read/update` 统一改为人员域 `member:invite`（bit 30）。
@@ -421,13 +421,14 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// 与档案管理（`member:invite`）解耦；响应只含 {id, name}，不含档案字段。口径见
 		// docs/spec/api/api.md §1.5.5。
 		authRequired.GET("/technician-options", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), technicianProfileHandler.Options)
-		authRequired.DELETE("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.DeleteInstrument)
+		authRequired.DELETE("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:delete"), handlers.DeleteInstrument)
 		// #1798: batch delete (static path registered before :id param — httprouter static-first)
-		authRequired.DELETE("/instruments/batch", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.BatchDeleteInstruments)
+		authRequired.DELETE("/instruments/batch", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:delete"), handlers.BatchDeleteInstruments)
 		// #2519 D1/D5: 单条状态生产可用（去掉 RequireDebugMode）；批量状态新增端点。
 		authRequired.PUT("/instruments/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.UpdateInstrumentStatus)
 		authRequired.PUT("/instruments/batch/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.BatchUpdateInstrumentStatus)
 		authRequired.PUT("/orders/:id/admin-update", middleware.ExplicitTenantScope(), middleware.RequireDebugMode(), handlers.AdminUpdateOrder)
+		authRequired.PUT("/orders/:id/amounts", middleware.ExplicitTenantScope(), middleware.RequireCusPermStrict("order:amount_edit"), handlers.UpdateOrderAmounts)
 		authRequired.POST("/instruments/:id/photos/upload", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadInstrumentPhotos)
 		authRequired.GET("/instruments/:id/photos/latest", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetLatestInstrumentPhotos)
 		authRequired.POST("/instruments/:id/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.CreateInstrumentMedia)
@@ -438,14 +439,14 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.POST("/instruments/:id/display-image", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadDisplayImage)
 		authRequired.POST("/instruments/:id/cover-image", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadCoverImage)
 		authRequired.GET("/instruments/:id/activity-log", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentActivityLog)
-		authRequired.GET("/instruments/:id/pricing", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricing)
-		authRequired.POST("/instruments/import", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.ImportInstruments)
+		authRequired.GET("/instruments/:id/pricing", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricing)
+		authRequired.POST("/instruments/import", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.ImportInstruments)
 		authRequired.GET("/instruments/export", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.ExportInstruments)
-		authRequired.GET("/instruments/import/template", middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
-		authRequired.GET("/instruments/batch-import/template", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
-		authRequired.POST("/instruments/batch-import", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.ExecuteBatchImport)
-		authRequired.POST("/instruments/batch-import/preview", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.PreviewBatchImport)
-		authRequired.POST("/instruments/batch-import/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.UploadBatchMedia)
+		authRequired.GET("/instruments/import/template", middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
+		authRequired.GET("/instruments/batch-import/template", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
+		authRequired.POST("/instruments/batch-import", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.ExecuteBatchImport)
+		authRequired.POST("/instruments/batch-import/preview", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.PreviewBatchImport)
+		authRequired.POST("/instruments/batch-import/media", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:create"), handlers.UploadBatchMedia)
 		authRequired.GET("/overdue-leases", handlers.GetOverdueLeases)
 		authRequired.GET("/orders/by-trade-no/:out_trade_no", middleware.ExplicitTenantScope(), handlers.GetOrdersByOutTradeNo)
 		authRequired.POST("/orders/:id/pickup", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.PickupOrder)
@@ -561,6 +562,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		}
 
 		inventoryRequired := authRequired.Group("")
+		inventoryRequired.Use(middleware.RequireRole("ADMIN", "OWNER", "site_admin"))
 		{
 			inventoryRequired.GET("/merchant/inventory", inventoryHandler.ListInventory)
 			inventoryRequired.POST("/merchant/inventory/transfer", inventoryHandler.TransferInventory)
@@ -573,7 +575,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.GET("/pricing/templates", handlers.ListPricingTemplates)
 		authRequired.GET("/pricing/merchant-config", handlers.GetMerchantPricingConfig)
 		authRequired.PUT("/pricing/merchant-config", middleware.RequireRole("OWNER"), middleware.RequireCusPerm("instrument:price_config"), handlers.UpdateMerchantPricingConfig)
-		authRequired.GET("/instruments/:id/pricing-v2", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricingV2)
+		authRequired.GET("/instruments/:id/pricing-v2", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricingV2)
 		authRequired.PUT("/instruments/batch-pricing", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), handlers.BatchSetInstrumentPricing)
 
 		userRequired := authRequired.Group("")

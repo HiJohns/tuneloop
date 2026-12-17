@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3591,
+  "build": "1.0.f3e0a7a386ca",
+  "commit": "f3e0a7a386ca9bef4c94ec13e61e11d100708cb2",
+  "dirty": false,
+  "plan_sha256": "251f04cab1c3946aa0b8d3f9d25ed4942f2c61e194c80ae33d24b3c15844c22f",
+  "environment": "heavy node worktree /tmp/opencode/tuneloop/wt-3591 (branch issue-3591, base origin/develop 8a42081cf)；定向 Go handler tests on PG 127.0.0.1:15433 (tuneloop_test_3591)；重命令经 heavy-run.sh --scope host；不跑全量 go test ./...",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3591.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3591/R1-invite-deleted-filter.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；Go 定向测试输出 `R1_DELETED_PHONE_MISS=1` `R1_DELETED_EMAIL_MISS=1` `R1_ACTIVE_WINS_PHONE=1` `R1_ACTIVE_WINS_EMAIL=1` `R1_NEWEST_ACTIVE_WINS=1` `R1_APPLY_LINK_ACTIVE=1` `R1_MERCHANT_INVITE_LINK_ACTIVE=1` `R1_GO_TEST_EXIT=0` `R1_OK=1`",
+      "actual": "PASS：R1_DELETED_PHONE_MISS=1 R1_DELETED_EMAIL_MISS=1 R1_ACTIVE_WINS_PHONE=1 R1_ACTIVE_WINS_EMAIL=1 R1_NEWEST_ACTIVE_WINS=1 R1_APPLY_LINK_ACTIVE=1 R1_MERCHANT_INVITE_LINK_ACTIVE=1 R1_GO_TEST_EXIT=0 R1_OK=1；末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "仅 deleted 行返回非 nil → `R1_DELETED_PHONE_MISS=0` 或 `R1_DELETED_EMAIL_MISS=0`；邀请 `invitee_user_id` 指向 deleted → `R1_APPLY_LINK_ACTIVE=0` 或 `R1_MERCHANT_INVITE_LINK_ACTIVE=0`；多 active 非最新 → `R1_NEWEST_ACTIVE_WINS=0`；测试非 0 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例检测：仅 deleted 行被排除返回 nil（R1_DELETED_PHONE_MISS=1 / R1_DELETED_EMAIL_MISS=1）；共享标识邀请落 active.ID（R1_APPLY_LINK_ACTIVE=1 / R1_MERCHANT_INVITE_LINK_ACTIVE=1）；多 active 取最新（R1_NEWEST_ACTIVE_WINS=1）；缺陷形态对应用户 token 会为 0 且 go test 失败",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3591.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3591/R2-staff-invite-deleted-filter.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；Go 定向测试输出 `R2_ACTIVE_INVITE_LINKED=1` `R2_EMAIL_ACTIVE_LINKED=1` `R2_DELETED_ONLY_404=1` `R2_DELETED_ONLY_NO_INVITE=1` `R2_NOTIFY_ACTIVE=1` `R2_GO_TEST_EXIT=0` `R2_OK=1`",
+      "actual": "PASS：R2_ACTIVE_INVITE_LINKED=1 R2_EMAIL_ACTIVE_LINKED=1 R2_DELETED_ONLY_404=1 R2_DELETED_ONLY_NO_INVITE=1 R2_NOTIFY_ACTIVE=1 R2_GO_TEST_EXIT=0 R2_OK=1；末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "邀请落到 deleted → `R2_ACTIVE_INVITE_LINKED=0` 或 `R2_EMAIL_ACTIVE_LINKED=0`；仅 deleted 行仍返回 201/创建邀请 → `R2_DELETED_ONLY_404=0` 或 `R2_DELETED_ONLY_NO_INVITE=0`；通知指向 deleted → `R2_NOTIFY_ACTIVE=0`；测试非 0 → `R2_GO_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例检测：deleted+active 落 active.ID（R2_ACTIVE_INVITE_LINKED=1 / R2_EMAIL_ACTIVE_LINKED=1）；仅 deleted 行返回 404/40404 且不建邀请（R2_DELETED_ONLY_404=1 / R2_DELETED_ONLY_NO_INVITE=1）；通知指向 active（R2_NOTIFY_ACTIVE=1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3591.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3591/R3-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`R3_BUILD_EXIT=0` `R3_REGRESSION_EXIT=0` `R3_SHARED_FILTER_PRESENT=1` `R3_UNFILTERED_INLINE_QUERY=0` `R3_OK=1`",
+      "actual": "PASS：R3_BUILD_EXIT=0 R3_REGRESSION_EXIT=0 R3_SHARED_FILTER_PRESENT=1 R3_UNFILTERED_INLINE_QUERY=0 R3_OK=1；负例检测 NEG_DETECTOR_FILTER_REJECTED=1 NEG_DETECTOR_INLINE_REJECTED=1；末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "`go build` 失败 → `R3_BUILD_EXIT` 非 0；既有邀请回归失败 → `R3_REGRESSION_EXIT` 非 0；helper 缺过滤或排序 → `R3_SHARED_FILTER_PRESENT=0`；staff_invite 残留内联查询 → `R3_UNFILTERED_INLINE_QUERY=1`；行级执行全量套件 → 不允许（P20 `E_LOCAL_FULL_SUITE`）",
+      "negative_result": "已执行负例检测：变更加回过滤/内联查询的副本后 detector 均判红（NEG_DETECTOR_FILTER_REJECTED=1 / NEG_DETECTOR_INLINE_REJECTED=1）；构建与 5 个既有邀请回归全通过",
+      "pass": true
+    }
+  ]
+}

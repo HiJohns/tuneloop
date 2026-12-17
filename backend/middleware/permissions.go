@@ -217,6 +217,39 @@ func RequireCusPerm(name string) gin.HandlerFunc {
 	}
 }
 
+// RequireCusPermStrict enforces a cus_perm bit with fail-closed semantics (#3516).
+// Unlike RequireCusPerm it never bypasses system-level roles, never treats
+// cus_perm == 0 as "legacy token pass-through", and rejects unknown/out-of-range
+// permission codes. Only an explicit bit in the caller's cus_perm bitmap passes.
+func RequireCusPermStrict(name string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if PermissionRegistry == nil {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40305,
+				"message": "当前账号无权执行此操作",
+			})
+			return
+		}
+		bit := PermissionRegistry.GetCusPermBit(name)
+		if bit < 0 || bit >= 64 {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40305,
+				"message": "当前账号无权执行此操作",
+			})
+			return
+		}
+		cusPerm := GetCusPerm(c.Request.Context())
+		if cusPerm&(1<<uint(bit)) == 0 {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    40305,
+				"message": "当前账号无权执行此操作",
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
 // RequireAnyCusPerm is like RequireCusPerm but passes when ANY of the named
 // permissions is granted (#1882 transition): newly introduced permissions
 // (e.g. repair:start) are not yet present in IAM role-template bitmaps for

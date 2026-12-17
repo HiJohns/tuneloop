@@ -1974,12 +1974,15 @@ API 来源：
 
 > **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/排序；**不含任何价格操作**，批量定价只在库存监控，见 #2710 D1）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，除批量设价按业务角色外均按 cusPerm 门控）。
 
-> **#2710 批量定价入口收敛与角色门控**：① 同一能力不设两个入口——`/instruments/list` **不出现**批量改价（按钮/弹窗/`pricingApi` 一并移除），批量定价只在 `/site/stock`；② 库存监控「批量设价」由 cusPerm（`instrument:update`）改为**业务角色白名单**：`merchant_admin` / `site_admin` 可见，其余（员工 `site_member`、维修师傅、顾客、平台员工、`system_admin`）**隐藏**——与后端 `RequireRole("ADMIN","OWNER","site_admin")` 对偶，前端判据唯一出口 `canBatchPriceRole()`（`frontend-pc/src/utils/businessRole.js`），页面禁止自写角色比较。③ `namespace_admin`（`system_admin`）**不参与**租户内定价：该角色不在后端 `RequireRole` 名单内（必 403），且其 JWT 无租户作用域（`table.tenant_id` 过滤命中 0 条），放行按钮只会制造死路，故一并隐藏；如需平台代操作须另立 Issue 设计语义。④ 乐器列表工具条剩余的批量上架/下架对齐 `instrument:update`、批量删除对齐 `instrument:delete`（与后端 cusPerm 逐条同源），不再渲染「可见但必 403」的按钮。
+> **#2710 批量定价入口收敛与角色门控**：① 同一能力不设两个入口——`/instruments/list` **不出现**批量改价（按钮/弹窗/`pricingApi` 一并移除），批量定价只在 `/site/stock`；② 库存监控「批量设价」由 cusPerm（`instrument:update`）改为**业务角色白名单**：`merchant_admin` / `site_admin` 可见，其余（员工 `site_member`、维修师傅、顾客、平台员工、`system_admin`）**隐藏**——与后端 `RequireRole("ADMIN","OWNER","site_admin")` 对偶，前端判据唯一出口 `isInventoryManagerRole()`（`frontend-pc/src/utils/businessRole.js`），页面禁止自写角色比较。③ `namespace_admin`（`system_admin`）**不参与**租户内定价：该角色不在后端 `RequireRole` 名单内（必 403），且其 JWT 无租户作用域（`table.tenant_id` 过滤命中 0 条），放行按钮只会制造死路，故一并隐藏；如需平台代操作须另立 Issue 设计语义。④ 乐器列表工具条剩余的批量上架/下架对齐 `instrument:update`、批量删除对齐 `instrument:delete`（与后端 cusPerm 逐条同源），不再渲染「可见但必 403」的按钮。
+
+> **#3568 库存监控角色边界（Owner 2026-12-17）**：`/site/stock` 菜单与 `/site/stock`、`/site/stock/:id` 路由仅对 `merchant_admin` / `site_admin` 可见可进（唯一常量 `INVENTORY_STOCK_PERMISSION` = `businessRoles: [merchant_admin, site_admin]`，与 `INVENTORY_MANAGER_ROLES` 同源）；`site_member` / `merchant_staff` / `repair_technician` / `customer` 菜单隐藏且直输 URL 显示权限不足；`system_admin` / `platform_staff` 走既有 #2008 系统级路由旁路且不在治理菜单。**库管工作台 `/warehouse` 保留给 `site_member`**（菜单/路由仍为 `instrument:read`/`instrument:update`，后端 `/api/warehouse/*` 不加管理角色守卫）。
 
 - **列表列（#2537 两页列口径区分）**：
   - **乐器列表** `/instruments/list`（`List.jsx`）：图片 / 识别码 / 分类 / 乐器分级 / 加入时间 / 网点 / 状态 / 操作（**无**标准日租金、**无**押金列；价格口径归库存监控页）
   - **库存监控** `/site/stock`（`InstrumentStock.jsx`）：图片 / 识别码 / 分类 / 所属网点 / 标准日租金 / **逾期租金** / **全额押金** / **差额押金** / 操作（**无**级别、**无**状态列）
   - **识别码即详情入口**（D6）：两页「识别码」为可点击链接（乐器列表 → `/instruments/detail/:id`，库存监控 → `/site/stock/:id`），不再提供独立的「查看」/「详情」按钮
+- **价格可见性（#3568）**：价格列（标准日租金 / 逾期租金 / 全额押金 / 差额押金）与导出价格三列仅管理角色可见——`isManagerLike = isInventoryManagerRole(readCachedBusinessRole())`（删除旧 `hasCusPerm('instrument:delete')` 代理）；非管理角色列表接口不返回价格六键（`base_daily_rate`/`pricing`/`resolved_daily_rate`/`deposit`/`deposit_reduced`/`overdue_daily_fee`），前端保留 `??`/fallback 防御性渲染。非管理角色进入页面已被路由门控拒绝；页面内操作按钮保留既有 cusPerm 门控，且后台路由对非管理角色 403 兜底。
 - **价格列（#2528，2026-11-26 起按 #2537 拆分）**：
   - 「标准日租金」= API `resolved_daily_rate`（pricing-v2 生效值，**分**）> 0 优先，回落 `base_daily_rate`；两者皆无/≤0 显示 `-`。展示必须经 `formatCents`（分→元），**禁止**裸 `toLocaleString()`（旧实现「估值」把分当元 → 放大 100 倍）
   - 「逾期租金」= API `overdue_daily_fee`（**分**，与 pricing-v2 同链）；`null`/≤0 → `-`
@@ -2009,10 +2012,10 @@ API 来源：
 
 - **导出字段集合（#2579）**：
   - 库存监控页（固定集合，与表格列一致）：`sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status`
-  - 乐器列表页（弹窗可选）：识别码 / 分类 / 级别 / 日租金 / 押金 / 逾期租金 / 状态 / 描述（默认 `sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status`，价格列按 `instrument:delete` 裁剪）；**不再提供** 品牌 / 型号 / 库存 / 月租金
+  - 乐器列表页（弹窗可选）：识别码 / 分类 / 级别 / 日租金 / 押金 / 逾期租金 / 状态 / 描述（默认 `sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status`，价格列按业务角色 `isInventoryManagerRole` 裁剪，#3568）；**不再提供** 品牌 / 型号 / 库存 / 月租金
   - 金额列展示「元、2 位小数」；无值显示 `-`（显式 0 显示 `0.00`）
-  - **按角色裁剪（#2579 D9）**：无 `instrument:delete` 的角色（网点员工等）导出时**不包含**日租金 / 押金 / 逾期租金三列；
-    字段选择器同步隐藏这三项，且后端二次裁剪（不依赖前端传入）——「导出信息不得超出列表」
+  - **按角色裁剪（#2579 D9 / #3568）**：非管理角色（`site_member` / `merchant_staff` / `repair_technician` / `customer`，即使旧 token 带 `instrument:delete` 位）导出时**不包含**日租金 / 押金 / 逾期租金三列；
+    字段选择器同步隐藏这三项，且后端按 `CanViewInstrumentPrice` 二次裁剪（不依赖前端传入）——「导出信息不得超出列表」
 
 - **导出（#2578）**：工具栏「导出 Excel」**跟随当前筛选**（识别码 / 分类（含后代）/ 状态 / 可见性范围），
   请求 `GET /api/instruments/export`（参数 `sn` / `category_id` / `status` / `exclude_status` / `fields=sn,category_name,status`），
@@ -2020,7 +2023,7 @@ API 来源：
   非管理级仍按服务端 `exclude_status=lost,archived,sold` 排除隐藏状态；显式选择这些状态时不叠加排除。
 
 - **服务端分页（#2140）**：Table 改服务端 `page`/`pageSize`，`total` 取后端 `data.total`；状态筛选服务端化（`?status=` → 查询 `stock_status`）；移除 `pageSize:200` 硬编码与客户端 `filteredAssets` 过滤
-- **字段可见性**：标准日租金 / 押金 → 管理员/商户管理员可见（代理 `hasCusPerm('instrument:delete')`），员工隐藏
+- **字段可见性**：标准日租金 / 逾期租金 / 押金 / 差额押金 → 仅 `merchant_admin` / `site_admin`（及系统级读旁路）可见，员工隐藏（判据 `isInventoryManagerRole`，#3568，不再用 `hasCusPerm('instrument:delete')` 代理）
 - **详情/编辑**：统一「资产卡片」组件（两旧详情路径收敛，兼容重定向）
 - **乐器详情页（唯一）：`/instruments/detail/:id`（`frontend-pc/src/pages/admin/instrument/Detail.jsx`，#2538）**：
   - **入口统一**：`/site/stock/:id` 为**兼容重定向**（`App.jsx` 的 `LegacyStockDetailRedirect` → `<Navigate replace>` 到 `/instruments/detail/:id`）；旧存根 `AssetDetail.jsx` / `utils/assetDetail.js` 已删除（#2529 的临时实现被本页取代）。库存监控与乐器列表的「识别码」即详情入口（见上「识别码即详情入口」）
@@ -2029,6 +2032,7 @@ API 来源：
     - 摘要口径抽成纯函数 `frontend-pc/src/utils/assetSummary.js` 的 `buildAssetSummary(instrument, pricingV2)`（返回 6 项 `{key,label,value}`），页面只渲染；缺失一律 `-`（差额押金 `未配置`）
     - 主图取源与列表同源（`instrumentImageSrc`：`media.display[0].url` → `poster` → `images[0]` → 内置 data-URI 占位），`onError` 回落同一占位
   - **页头以下为 tab**：基本信息 / 价格策略（标签：标准日租金、全额押金、差额押金、押金模式、逾期租金，含阶梯折扣）/ 多媒体 / 动态属性 / 当前租赁 / 日志 / 促销覆盖。**基本信息不再重复「创建时间」**（值即页头「加入日期」；「更新时间」保留）
+  - **非管理角色隐藏规则（#3568）**：`site_member` 等非管理角色不请求 `GET /api/instruments/:id/pricing-v2`，页头摘要过滤 `daily_rate`/`overdue_daily_fee`/`deposit`/`deposit_reduced`/`total_price`（保留「加入日期」），不渲染「价格策略」tab/编辑控件，删除按钮仅管理角色渲染；其他 tab 保留。表单页 `Form.jsx` 的定价区仅管理角色显示，提交时非管理角色省略全部价格字段（`base_daily_rate`/`total_price`/`deposit`/`deposit_reduced_enabled`/`deposit_reduced`/`pricing`），编辑档案不再触发 403 且保留既有定价。乐器列表 `List.jsx` 的删除/批量删除/导入按钮同样要求管理角色（`isInventoryManagerRole`）。
   - **日志 = 唯一事件视图**：`ActivityLogTab`（`GET /instruments/:id/activity-log` 订单会话事件 + `/admin/audit-logs` 操作记录）；**不再有「流转轨迹」**，**不再有「关联单据」**占位（该功能未实现，整体移除）
   - **取数**：`GET /api/instruments/:id` 单条（`GetInstrumentByID`）；**禁止**拉列表首页再内存查找
   - **其它 PC 占位图**：`InstrumentListUser.jsx`、`IdPhotoDisplay.jsx` 的 `fallback` 统一为 `IMAGE_PLACEHOLDER`（`frontend-pc/src/utils/instrumentDisplay.js` 导出的同一 data-URI 常量），不得引用 `/placeholder-instrument.png` / `/placeholder.png`（均未入库 → 404）
@@ -4436,7 +4440,7 @@ components/
 
 **入口/路由**：`/orders` 订单列表点击订单行或订单号 → `/orders/:id`（`frontend-pc/src/pages/OrderDetail.jsx`）；`App.jsx` 注册受 `order:read` 权限保护的只读路由；列表筛选态（`status`/`sn`/`start_date`/`end_date`/`page`）写入 URL query，返回时保留。
 
-**只读边界**：本页无任何写操作按钮、无 POST/PUT/DELETE 调用；当前状态由「状态标签 + 下一步提示」表达，动作迁移另立单。调试订单 Modal 仍留在 `/orders` 列表。
+**只读边界**：#3515 基础页为只读；#3516 新增唯一写入口「修改金额」（仅 `reserved` 且具备 `order:amount_edit` 权限位时渲染，见 §3.33.1）。其余动作与调试订单 Modal 仍留在既有页面/另立单。
 
 **展示区块**
 
@@ -4447,7 +4451,7 @@ components/
 5. 租期：`lease_term`、起始/结束日期、到货/归还时间、`actual_rent_days`（服务端派生值）；
 6. 金额明细：直接渲染 `fee_detail` 三段（`paid_block` / `payable_block` / `net_block`）与 `settlement`（退款方式/状态/需补缴）；`completed`/`returned` 且存在记录时逐条展示 `payment_records`/`refund_records`；金额仅用 `formatCents` 格式化，**前端不做任何金额算术**；
 7. 履约：定损（只读）、担保人/推荐信（`deposit_waived`）、担保协议只读卡片（`GET /api/orders/:id/agreement`，`required=false` 不渲染；状态 5 态文案 + 后端 `message` + `rejected` 驳回原因，无上传/审核入口）、信用免押（`deposit_credit_path`/`credit_state`）、发票（`invoice_applied`/`invoice_applied_at`）；
-8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail` 原样渲染（字符串直出；对象渲染 `items[]` 的 `label` + `before_cents` → `after_cents`、`reason_text`、`total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃）。
+8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表；`amount_edited` 显示「修改金额」）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail`（对象；若为 JSON 字符串则 `JSON.parse` 兼容）渲染 `items[]` 为逐项中文行「租金：¥100.00 → ¥80.00」（仅展示未变化外的实际变更项）、原因 `reason_text` 与操作人 `operator.name`、总计 `total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃。
 
 **15 状态矩阵（标签 / 下一步提示 / 条件区块）**
 
@@ -4471,12 +4475,19 @@ components/
 
 **错误态**：404 显示「订单不存在或无权查看」；401 由既有 `api` 拦截器跳登录；加载中 Skeleton；`/agreement` 失败降级为无协议卡片，不阻塞主内容。
 
+### 3.33.1 PC 订单详情「修改金额」（#3516）
+
+- **可见条件**：仅当 `order.status === 'reserved'` **且** `checkPermission(ORDER_AMOUNT_EDIT_PERMISSION, sysPerm, cusPerm, cusPermMapping, userInfo)` 为真（权限常量 `ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }`，来自 `frontend-pc/src/config/menuPermissions.js`，不得散写字面量）时，在「金额明细」卡片右上角渲染「修改金额」按钮；非 `reserved` 或无权限时不渲染（后端 `PUT /api/orders/:id/amounts` 以 `RequireCusPermStrict` 强制门禁）。
+- **编辑弹窗**：租金（元，2 位小数字符串 → 分，整数分校验）/ 押金（元）/ 物流费（元）3 个输入框（留空=不改）；实时展示各字段「修改前 → 修改后」（修改前取接口返回值，修改后取输入值）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`）；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
+- **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
+- **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
+
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
 ### 8.1 结算页三档
 
 - 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
-- 担保人新增表单口径（#3520）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；担保合同照片经 `POST /api/upload` 通用上传接口保存（不写入/不重置用户本人第二证件与审核状态，删除仅清本地状态不调用 `DELETE /api/user/id-photo`）；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
+- 担保人新增表单口径（#3520 / #3585）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；**担保人三槽（身份证正面/反面/担保合同）均经 `POST /api/upload` 通用上传接口保存**，不得调用 `POST /api/user/id-photo` 或 `DELETE /api/user/id-photo`，不写入/不重置顾客本人身份证/第二证件与实名审核状态，删除仅清本地状态；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
 - 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
 - 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。

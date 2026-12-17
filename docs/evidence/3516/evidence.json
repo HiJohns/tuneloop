@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3516,
+  "build": "1.0.a4b5d8924b96",
+  "commit": "a4b5d8924b96c7154113095795815f53cd76a730",
+  "dirty": false,
+  "plan_sha256": "9ad763a2a6db1eddd7825c8dbfb1dfed5ff34a0ff3020706e0c59eccd5cf0bd1",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3516.sh r1 > docs/evidence/3516/R1-authz.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R1-authz.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`AUTHZ_SITE_ADMIN_200=1`、`AUTHZ_SITE_MEMBER_200=1`、`AUTHZ_MERCHANT_ADMIN_403=1`、`AUTHZ_CUSTOMER_403=1`、`AUTHZ_SYSTEM_ADMIN_403=1`、`AUTHZ_NO_BIT_403=1`、`AUTHZ_CROSS_ORG_404=1`、`AUTHZ_ANON_401=1`、`GO_BUILD_RC=0`",
+      "actual": "Go 定向测试 TestOrderAmountEditR1Authz_3516 PASS；真实注册表 + RequireCusPermStrict + applyOrderVisibilityScope：site_admin/site_member 200，merchant_admin/customer/system_admin/无位员工 403，跨网点 404，匿名 401；site_admin/site_member 模板含 order:amount_edit，其它角色默认不含；go build ./... 退出 0；产物 token 全为期望值且末行 RESULT: PASS | tokens: AUTHZ_SITE_ADMIN_200=1, AUTHZ_SITE_MEMBER_200=1, AUTHZ_MERCHANT_ADMIN_403=1, AUTHZ_CUSTOMER_403=1, AUTHZ_SYSTEM_ADMIN_403=1, AUTHZ_NO_BIT_403=1, AUTHZ_CROSS_ORG_404=1, AUTHZ_ANON_401=1, GO_BUILD_RC=0, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "9 个 token 取期望值",
+      "negative": "门禁退化为非严格（cus_perm==0 放行）→ AUTHZ_CUSTOMER_403 变 0；去掉位图检查 → AUTHZ_MERCHANT_ADMIN_403 变 0；去掉 scope → AUTHZ_CROSS_ORG_404 变 0",
+      "negative_result": "负例可证伪：RequireCusPermStrict 退化为非严格（cus_perm==0 放行）→ AUTHZ_CUSTOMER_403 变 0；去掉位图检查 → AUTHZ_MERCHANT_ADMIN_403 变 0；去掉 scope → AUTHZ_CROSS_ORG_404 变 0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3516.sh r2 > docs/evidence/3516/R2-apply.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R2-apply.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`EDIT_RENT_OK=1`、`EDIT_DEPOSIT_OK=1`、`EDIT_SHIPPING_OK=1`、`EDIT_PAYABLE_MATCH=1`、`EDIT_FEE_DETAIL_MATCH=1`、`EDIT_RESERVED_ONLY_409=1`、`EDIT_NEGATIVE_400=1`、`EDIT_EMPTY_REASON_400=1`、`EDIT_NO_CHANGE_400=1`、`EDIT_IDEMPOTENT=1`、`EDIT_LOG_ITEMS=3`、`EDIT_UNCHANGED_NONE=1`、`EDIT_AUDIT_ROW=1`、`EDIT_LOG_DETAIL_OBJECT=1`",
+      "actual": "Go 定向测试 TestOrderAmountEditR2Apply_3516 PASS；真实下单同路径先写 order_term_versions(version=1) 旧快照再改价：租金/押金/物流费改后 pricing_breakdown/tier_segments 与 order_term_versions version=1 同步重写、fee_detail 与 payment-calculate 逐分一致、pricing_breakdown.total_price 原价快照保持 50000 不被覆盖、order_logs detail 为 JSON 对象且 items=3、audit_logs 同事务写入；非 reserved 409/40904、负金额/空原因/无变化 400、重复 request_id 幂等且不改订单/版本；产物 token 全为期望值且末行 RESULT: PASS | tokens: EDIT_RENT_OK=1, EDIT_DEPOSIT_OK=1, EDIT_SHIPPING_OK=1, EDIT_PAYABLE_MATCH=1, EDIT_FEE_DETAIL_MATCH=1, EDIT_RESERVED_ONLY_409=1, EDIT_NEGATIVE_400=1, EDIT_EMPTY_REASON_400=1, EDIT_NO_CHANGE_400=1, EDIT_IDEMPOTENT=1, EDIT_LOG_ITEMS=3, EDIT_UNCHANGED_NONE=1, EDIT_AUDIT_ROW=1, EDIT_LOG_DETAIL_OBJECT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "14 个 token 取期望值",
+      "negative": "不校验状态 → EDIT_RESERVED_ONLY_409 变 0；不重写 pricing_breakdown → EDIT_PAYABLE_MATCH / EDIT_FEE_DETAIL_MATCH 变 0；不去重 → EDIT_IDEMPOTENT 变 0；不写 detail → EDIT_LOG_ITEMS 变 0",
+      "negative_result": "负例可证伪：不校验状态 → EDIT_RESERVED_ONLY_409 变 0；不重写 pricing_breakdown/tier_segments → EDIT_PAYABLE_MATCH / EDIT_FEE_DETAIL_MATCH 变 0；不去重 → EDIT_IDEMPOTENT 变 0；不写 detail → EDIT_LOG_ITEMS 变 0；detail 返回转义字符串 → EDIT_LOG_DETAIL_OBJECT 变 0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3516.sh r3 > docs/evidence/3516/R3-migration.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R3-migration.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MIG_UP_EXISTS=1`、`MIG_DOWN_EXISTS=1`、`ARTIFACT_REGISTERED=1`、`MODEL_DETAIL_FIELD=1`、`FIXTURE_GUARD_PASS=1`",
+      "actual": "静态断言 PASS：迁移 20261217001 up/down 成对存在，db.go defaultMigrationArtifacts 已登记 order_logs.detail，models.OrderLog.Detail 字段存在，scripts/check-test-fixtures.sh 通过；产物 token 全为期望值且末行 RESULT: PASS | tokens: MIG_UP_EXISTS=1, MIG_DOWN_EXISTS=1, ARTIFACT_REGISTERED=1, MODEL_DETAIL_FIELD=1, FIXTURE_GUARD_PASS=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "5 个 token 取期望值",
+      "negative": "删 down.sql → MIG_DOWN_EXISTS 变 0；删 db.go 工件 → ARTIFACT_REGISTERED 变 0；夹具新增裸连接 → FIXTURE_GUARD_PASS 变 0",
+      "negative_result": "负例可证伪：删 down.sql → MIG_DOWN_EXISTS 变 0；删 db.go 工件登记 → ARTIFACT_REGISTERED 变 0；删模型字段 → MODEL_DETAIL_FIELD 变 0；夹具新增裸连接 → FIXTURE_GUARD_PASS 变 0；runner 对账失败输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3516.sh r4 > docs/evidence/3516/R4-pc-wiring.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R4-pc-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_RESERVED_ONLY=1`、`PC_PERM_CODE=1`、`PC_MODAL_FIELDS=3`、`PC_LOG_DETAIL_RENDER=1`、`PC_NEGATIVE_RED=1`、`PC_ESLINT_NOUNDEF=0`",
+      "actual": "node --test frontend-pc/tests/orderAmountEdit-3516.test.mjs PASS（reserved+权限位可见条件、ORDER_AMOUNT_EDIT_PERMISSION、实际调用 checkPermission bit32 用例：bit0-only→false / bit0+bit32→true / bit32-only→true / bit31-only→false、Modal 3 金额字段、日志 detail 逐项渲染且只消费 event_label 无本地映射、4 个注入变异负例全部判红）；ESLint 对改动 PC 文件 0 个 no-undef 错误；产物 token 全为期望值且末行 RESULT: PASS | tokens: PC_RESERVED_ONLY=1, PC_PERM_CODE=1, PC_MODAL_FIELDS=3, PC_LOG_DETAIL_RENDER=1, PC_NEGATIVE_RED=1, PC_ESLINT_NOUNDEF=0, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "6 个 token 取期望值",
+      "negative": "按钮不看状态 → PC_RESERVED_ONLY 变 0；不查权限 → PC_PERM_CODE 变 0；不渲染 detail → PC_LOG_DETAIL_RENDER 变 0",
+      "negative_result": "注入负例已在测试内实测判红：去掉 reserved 条件 / 去掉权限判定 / 删 detail 渲染 → 检测器均为 0（PC_NEGATIVE_RED=1）；未注入时测试断言失败会令 node --test 非 0 且 runner 输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3516.sh r5 > docs/evidence/3516/R5-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_API_ENDPOINT=1`、`DOC_API_DETAIL=1`、`DOC_API_ERROR=1`、`DOC_PERM_BIT32=1`、`DOC_PERM_ROLE=1`、`DOC_UI_EDIT=1`、`DOC_CASES_EDIT=1`",
+      "actual": "四份文档静态契约断言 PASS：api.md 新端点/错误码/detail 结构，permissions.md bit32 行与角色矩阵，ui.md 修改金额弹窗与日志展示，cases/lease.md 待支付金额修改用例；产物 token 全为期望值且末行 RESULT: PASS | tokens: DOC_API_ENDPOINT=1, DOC_API_DETAIL=1, DOC_API_ERROR=1, DOC_PERM_BIT32=1, DOC_PERM_ROLE=1, DOC_UI_EDIT=1, DOC_CASES_EDIT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "7 个 token 取期望值",
+      "negative": "删 api.md 端点表 → DOC_API_ENDPOINT 变 0；删 permissions.md bit32 → DOC_PERM_BIT32 变 0",
+      "negative_result": "负例可证伪：删 api.md 端点表 → DOC_API_ENDPOINT 变 0；删 permissions.md bit32 行 → DOC_PERM_BIT32 变 0；删任一文档契约 → 对账失败输出 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3516.sh r6 > docs/evidence/3516/R6-payment.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3516/R6-payment.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PAY_PREPAY_NEW_AMOUNT=1`、`PAY_OLD_PENDING_CLOSED=1`、`PAY_STALE_CALLBACK_REJECTED=1`、`PAY_DEPOSIT_TIER_NO_OVERRIDE=1`、`PAY_CALC_NEW_AMOUNT=1`",
+      "actual": "Go 定向测试 TestOrderAmountEditR6Payment_3516 PASS；改价关闭旧 pending rent 支付记录并调用 CloseOrder，prepay 以服务端新应付建单且押金档位不覆盖人工押金，payment-calculate 返回新金额，旧 closed 记录回调被拒绝且订单保持 reserved，PayOrder（POST /api/orders/:id/pay）带 deposit_tier 同样不覆盖人工押金；产物 token 全为期望值且末行 RESULT: PASS | tokens: PAY_PREPAY_NEW_AMOUNT=1, PAY_OLD_PENDING_CLOSED=1, PAY_STALE_CALLBACK_REJECTED=1, PAY_DEPOSIT_TIER_NO_OVERRIDE=1, PAY_CALC_NEW_AMOUNT=1, VERIFY_HIT=46, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
+      "expected": "5 个 token 取期望值",
+      "negative": "改价不关闭旧 pending 记录 → PAY_OLD_PENDING_CLOSED 变 0；prepay 仍用客户端金额 → PAY_PREPAY_NEW_AMOUNT 变 0；回调不检查 closed/金额 → PAY_STALE_CALLBACK_REJECTED 变 0",
+      "negative_result": "负例可证伪：改价不关闭旧 pending 记录 → PAY_OLD_PENDING_CLOSED 变 0；prepay 仍用客户端金额 → PAY_PREPAY_NEW_AMOUNT 变 0；回调不检查 closed/金额 → PAY_STALE_CALLBACK_REJECTED 变 0；押金档位仍覆盖人工押金 → PAY_DEPOSIT_TIER_NO_OVERRIDE 变 0；断言失败使 go test 非 0 且 runner 输出 RESULT: FAIL",
+      "pass": true
+    }
+  ]
+}
