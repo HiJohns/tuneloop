@@ -3,7 +3,7 @@
 > 版本: v2.1  
 > 最后更新: 2026-07-26  
 > 来源: 本文档汇总了 `backend/middleware/permissions.go`、`backend/services/permission_registry.go`、`backend/services/role_templates.go`、`frontend-pc/src/config/menuPermissions.js` 和 `docs/topics/iam/iam.md` 中的权限定义  
-> 重大变更: cus_perm 当前 30 码（bits 0-29），含业务操作 18 码 + 平台配置 8 码 + 维修 4 码（#660 后持续扩展）
+> 重大变更: cus_perm 当前 33 码（bits 0-32），含业务操作 19 码 + 平台配置 8 码 + 维修 4 码 + 成员 2 码（#660 后持续扩展；#3516 新增 `order:amount_edit` bit 32）
 
 ---
 
@@ -14,7 +14,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 层级 | 来源 | 存储 | 用途 |
 |------|------|------|------|
 | sys_perm | IAM 内置位码 (0-29, 6组×5位 CRUDL) | IAM JWT | 控制结构操作：商户管理、网点管理、人员管理、角色配置、客户端管理、权限管理 |
-| cus_perm | TuneLoop 注册 (30 码) | IAM JWT (4 层 OR 运算) | 控制业务操作 + 平台配置 + 维修 |
+| cus_perm | TuneLoop 注册 (33 码，bits 0-32) | IAM JWT (4 层 OR 运算) | 控制业务操作 + 平台配置 + 维修 + 成员 |
 
 > **cus_perm OR 逻辑**（IAM 侧计算，4 层叠加）：  
 > `effective = org.DefaultCusPerm | relation.CusPerm | override.CusPerm | role.CusPerm`  
@@ -63,8 +63,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 |------|-------------|---------|
 | 命名空间管理员 | `namespace_admin` | sys_perm (bit 5-9, 15-19) + cus_perm 7 码（平台配置：category/attribute/banner/rebate/promo/points/membership） |
 | 商户管理员 | `merchant_admin` | sys_perm (bit 10-29) + cus_perm 20 码（全部业务操作 + promo:manage + points:manage） |
-| 网点管理员 | `site_admin` | sys_perm (bit 15-17) + cus_perm 18 码（乐器 CRUD + 订单 + 媒体 + appeal + audit_log + promo:override + points） |
-| 网点员工 | `site_member` | 无 sys_perm + cus_perm 11 码（乐器基本操作 + 订单创建/查看 + 媒体 + audit_log） |
+| 网点管理员 | `site_admin` | sys_perm (bit 15-17) + cus_perm 23 码（乐器 CRUD + 订单 + 媒体 + appeal + audit_log + promo:override + points + `order:amount_edit`） |
+| 网点员工 | `site_member` | 无 sys_perm + cus_perm 15 码（乐器基本操作 + 订单创建/查看/金额修改 + 媒体 + audit_log） |
 | 维修工程师 | `repair_technician` | 无 sys_perm + cus_perm 2 码（instrument:read, instrument:maintain） |
 
 **命名空间管理员规则**：
@@ -97,7 +97,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 ### 3.1 权限码定义
 
-> 来源: `backend/services/permission_registry.go`，31 个业务权限（bits 0-30）
+> 来源: `backend/services/permission_registry.go`，33 个业务权限（bits 0-32）
 
 | Bit | 代码 | Name | 域 | 说明 |
 |-----|------|------|-----|------|
@@ -133,6 +133,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 29 | `repair:accept` | 验收维修 | 维修 | 验收维修结果 |
 | 30 | `member:invite` | 邀请成员 | 成员 | 邀请非本商户成员加入商户 + 审批网点提交的邀请申请（#2114；商户管理员默认，可授予商户直属 staff） |
 | 31 | `member:add` | 免审批添加成员 | 成员 | 网点管理员直接新建成员/邀请商户外成员，跳过商户审批（#3122；默认关闭，由商户管理员按商户授予 `site_admin`，可撤销、审计留痕） |
+| 32 | `order:amount_edit` | 修改订单金额 | 订单 | 待支付（`reserved`）订单修改租金/押金/物流费（#3516；默认仅授予 `site_admin`/`site_member`；端点 `PUT /api/orders/:id/amounts` 使用严格门禁 `RequireCusPermStrict` fail-closed） |
 
 ### 3.2 旧码→新码迁移映射
 
@@ -214,7 +215,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 |--------|-------------|---------|
 | 乐器 | 6 | instrument:create, instrument:read, instrument:update, instrument:delete, instrument:price, instrument:maintain |
 | 媒体 | 3 | instrument:media_upload, instrument:media_display, instrument:media_delete |
-| 订单 | 4 | order:create, order:read, order:update, order:cancel |
+| 订单 | 5 | order:create, order:read, order:update, order:cancel, order:amount_edit |
 | 申诉 | 3 | appeal:create, appeal:read, appeal:handle |
 | 日志 | 1 | audit_log:read |
 | 定价 | 1 | instrument:price_config |
@@ -229,12 +230,12 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 | 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限 |
 |------|------------|-------------|----------|
-| 命名空间管理员 | namespace_admin | 7 | category:manage, attribute:manage, banner:manage, rebate:manage, promo:manage, points:manage, membership:manage |
-| 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
-| 网点管理员 | site_admin | 18（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
-| 网点员工 | site_member | 11 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3 (无 cancel), audit_log |
-| 维修工程师 | repair_technician | 2 | instrument:read, instrument:maintain |
-| 顾客 | customer | 4 | order:create, order:read, order:cancel, appeal:create |
+| 命名空间管理员 | namespace_admin | 8 | category:manage, attribute:manage, banner:manage, mall_image:manage, rebate:manage, promo:manage, points:manage, membership:manage |
+| 商户管理员 | merchant_admin | 25 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, repair:read/start/complete/accept, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
+| 网点管理员 | site_admin | 23（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 4（含 `order:amount_edit`；无 create）, appeal:read/handle, audit_log, promo:override, points:manage, repair:read/start/complete/accept；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
+| 网点员工 | site_member | 15 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3（含 `order:amount_edit`；无 cancel）, audit_log, repair:start/complete/accept |
+| 维修工程师 | repair_technician | 4 | instrument:read, instrument:maintain, repair:start, repair:complete |
+| 顾客 | customer | 0 | 顾客走所有权模型，无 cus_perm 位图（订单域接口按 `user_id` 归属判定） |
 
 ### 4.1.1 平台员工（PlatformStaff，#1795 T6 / #1787）
 
@@ -265,6 +266,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | order:read | ❌ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | order:update | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | order:cancel | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| order:amount_edit | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | appeal:create | ❌ | ✅ | ❌ | ❌ | ❌ | ✅ |
 | appeal:read | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | appeal:handle | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |

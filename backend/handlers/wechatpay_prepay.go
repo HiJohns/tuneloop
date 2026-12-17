@@ -155,17 +155,22 @@ func PrepayOrder(c *gin.Context) {
 		// #2352 Rev.2 D3: 记录用户在支付页选择的押金档位（full|reduced|zero）。
 		if req.DepositTier != "" {
 			var order models.Order
-			if err := db.Select("id", "deposit_full", "deposit_reduced").
+			if err := db.Select("id", "deposit_tier", "deposit_full", "deposit_reduced").
 				Where("id = ?", effectiveOrderID).First(&order).Error; err == nil {
-				tier, dep, verr := resolvePaymentDepositTier(req.DepositTier, order.DepositFull, order.DepositReduced, req.GuarantorIDs)
-				if verr != nil {
-					c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": verr.Error()})
-					return
-				}
-				if err := db.Model(&models.Order{}).Where("id = ?", order.ID).
-					Updates(map[string]interface{}{"deposit_tier": tier, "deposit": dep}).Error; err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新押金档位失败，请稍后重试"})
-					return
+				// #3516 D-10: after a manual deposit amount edit the order clears
+				// deposit_tier; a deposit_tier sent by the payment page must not
+				// overwrite the staff-adjusted deposit.
+				if order.DepositTier != "" {
+					tier, dep, verr := resolvePaymentDepositTier(req.DepositTier, order.DepositFull, order.DepositReduced, req.GuarantorIDs)
+					if verr != nil {
+						c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": verr.Error()})
+						return
+					}
+					if err := db.Model(&models.Order{}).Where("id = ?", order.ID).
+						Updates(map[string]interface{}{"deposit_tier": tier, "deposit": dep}).Error; err != nil {
+						c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新押金档位失败，请稍后重试"})
+						return
+					}
 				}
 			}
 		}
@@ -302,6 +307,22 @@ func PrepayOrder(c *gin.Context) {
 			}
 		}
 	}
+	// #3516 D-4/D-9: rent prepay is priced from the order's authoritative
+	// payable (pricing_breakdown.total_amount + deposit + shipping_fee), never
+	// the client-supplied amount. Runs after deposit-tier handling and before
+	// coupon/gift calculations so edited orders can never be paid at the old
+	// amount. Historic/test orders without PB keep the existing req.Amount path.
+	if req.OrderType == "rent" && effectiveOrderID != "" {
+		var order models.Order
+		if err := db.Where("id = ?", effectiveOrderID).First(&order).Error; err == nil {
+			if payable, ok := rentOrderPayableCents(order); ok {
+				baseAmount = payable
+			}
+		}
+	}
+	// #3516: coupon snapshot "original amount" must use the server-priced
+	// pre-coupon base, never models.FromYuan(req.Amount).
+	preCouponBaseAmount := baseAmount
 	couponApplied := ""
 	if req.CouponCode != "" {
 		var coupon models.Coupon
@@ -379,8 +400,8 @@ func PrepayOrder(c *gin.Context) {
 	// 失败仅 log 不阻断支付主流程（事后对账可发现）。
 	// 折扣 = 整单原价 − 整单折后实付（含押金）。
 	if couponApplied != "" && effectiveOrderID != "" {
-		originalAmount := models.FromYuan(req.Amount) // 优惠前（服务端语义，元→分）
-		discount := originalAmount - baseAmount       // OREZ 全免 → 原价；ENO → 原价−折后
+		originalAmount := preCouponBaseAmount   // 优惠前（服务端定价口径，分）
+		discount := originalAmount - baseAmount // OREZ 全免 → 原价；ENO → 原价−折后
 		if discount < 0 {
 			discount = 0
 		}

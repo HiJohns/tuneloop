@@ -428,6 +428,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.PUT("/instruments/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.UpdateInstrumentStatus)
 		authRequired.PUT("/instruments/batch/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.BatchUpdateInstrumentStatus)
 		authRequired.PUT("/orders/:id/admin-update", middleware.ExplicitTenantScope(), middleware.RequireDebugMode(), handlers.AdminUpdateOrder)
+		authRequired.PUT("/orders/:id/amounts", middleware.ExplicitTenantScope(), middleware.RequireCusPermStrict("order:amount_edit"), handlers.UpdateOrderAmounts)
 		authRequired.POST("/instruments/:id/photos/upload", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadInstrumentPhotos)
 		authRequired.GET("/instruments/:id/photos/latest", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetLatestInstrumentPhotos)
 		authRequired.POST("/instruments/:id/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.CreateInstrumentMedia)

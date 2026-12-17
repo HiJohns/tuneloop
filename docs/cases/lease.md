@@ -1193,6 +1193,18 @@ steps:
 
 ---
 
+### 待支付订单金额修改（#3516）
+
+- **适用**：`reserved`（待支付）订单；后台网点管理员/网点员工（`site_admin` / `site_member`，具备 `order:amount_edit` 权限位）在 PC 订单详情页「金额明细」点击「修改金额」。
+- **流程**：弹窗逐项编辑租金/押金/物流费（留空=不改）→ 选择原因分类并填写原因 → 预览「修改前 → 修改后」与应付 → 提交 → 详情与日志刷新。
+- **用例**：
+  1. `reserved` 订单可改租金/押金/物流费；修改后 `GET /api/orders/:id` 的 `fee_detail` 与应付金额按新值逐分一致（押金改动清空 `deposit_tier`）；
+  2. 非 `reserved` 状态（含 `paid`、`in_transit`、`in_lease`、`completed`、`cancelled` 等）→ 409 / `40904`；
+  3. 无 `order:amount_edit` 权限（顾客/维修工程师/商户管理员/系统管理员默认无）→ 403 / `40305`；跨网点/跨租户订单 → 404 / `40400`；匿名 401；
+  4. 每次修改写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象，含 `items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、原因、操作人）与 `audit_logs`（`action=order.amount_edited` 同份 details）；未变更项不出现；`GET /api/orders/:id` 与 `GET /api/orders/:id/logs` 返回的 `detail` 为对象；
+  5. 重复 `request_id` 幂等返回原结果、不重复写日志/审计/不改订单；负金额、空原因、无变化 → 400 / `40002`；
+  6. 改价后旧 `pending` rent 支付记录关闭（`fail_reason=order_amount_edited`）并尽力 `CloseOrder`；用户支付按新应付成交（prepay 忽略客户端旧金额、旧金额/已关闭回调被拒绝且订单保持 `reserved`）；支付页传押金档位不覆盖人工押金。
+
 ## 域级参考
 
 - 状态机: `docs/archive/reports/state-machine.md`

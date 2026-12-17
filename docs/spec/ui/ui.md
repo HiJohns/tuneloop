@@ -4436,7 +4436,7 @@ components/
 
 **入口/路由**：`/orders` 订单列表点击订单行或订单号 → `/orders/:id`（`frontend-pc/src/pages/OrderDetail.jsx`）；`App.jsx` 注册受 `order:read` 权限保护的只读路由；列表筛选态（`status`/`sn`/`start_date`/`end_date`/`page`）写入 URL query，返回时保留。
 
-**只读边界**：本页无任何写操作按钮、无 POST/PUT/DELETE 调用；当前状态由「状态标签 + 下一步提示」表达，动作迁移另立单。调试订单 Modal 仍留在 `/orders` 列表。
+**只读边界**：#3515 基础页为只读；#3516 新增唯一写入口「修改金额」（仅 `reserved` 且具备 `order:amount_edit` 权限位时渲染，见 §3.33.1）。其余动作与调试订单 Modal 仍留在既有页面/另立单。
 
 **展示区块**
 
@@ -4447,7 +4447,7 @@ components/
 5. 租期：`lease_term`、起始/结束日期、到货/归还时间、`actual_rent_days`（服务端派生值）；
 6. 金额明细：直接渲染 `fee_detail` 三段（`paid_block` / `payable_block` / `net_block`）与 `settlement`（退款方式/状态/需补缴）；`completed`/`returned` 且存在记录时逐条展示 `payment_records`/`refund_records`；金额仅用 `formatCents` 格式化，**前端不做任何金额算术**；
 7. 履约：定损（只读）、担保人/推荐信（`deposit_waived`）、担保协议只读卡片（`GET /api/orders/:id/agreement`，`required=false` 不渲染；状态 5 态文案 + 后端 `message` + `rejected` 驳回原因，无上传/审核入口）、信用免押（`deposit_credit_path`/`credit_state`）、发票（`invoice_applied`/`invoice_applied_at`）；
-8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail` 原样渲染（字符串直出；对象渲染 `items[]` 的 `label` + `before_cents` → `after_cents`、`reason_text`、`total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃）。
+8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表；`amount_edited` 显示「修改金额」）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail`（对象；若为 JSON 字符串则 `JSON.parse` 兼容）渲染 `items[]` 为逐项中文行「租金：¥100.00 → ¥80.00」（仅展示未变化外的实际变更项）、原因 `reason_text` 与操作人 `operator.name`、总计 `total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃。
 
 **15 状态矩阵（标签 / 下一步提示 / 条件区块）**
 
@@ -4470,6 +4470,13 @@ components/
 | `transferred` | 已过户 | 已过户 | 全部通用区块 |
 
 **错误态**：404 显示「订单不存在或无权查看」；401 由既有 `api` 拦截器跳登录；加载中 Skeleton；`/agreement` 失败降级为无协议卡片，不阻塞主内容。
+
+### 3.33.1 PC 订单详情「修改金额」（#3516）
+
+- **可见条件**：仅当 `order.status === 'reserved'` **且** `checkPermission(ORDER_AMOUNT_EDIT_PERMISSION, sysPerm, cusPerm, cusPermMapping, userInfo)` 为真（权限常量 `ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }`，来自 `frontend-pc/src/config/menuPermissions.js`，不得散写字面量）时，在「金额明细」卡片右上角渲染「修改金额」按钮；非 `reserved` 或无权限时不渲染（后端 `PUT /api/orders/:id/amounts` 以 `RequireCusPermStrict` 强制门禁）。
+- **编辑弹窗**：租金（元，2 位小数字符串 → 分，整数分校验）/ 押金（元）/ 物流费（元）3 个输入框（留空=不改）；实时展示各字段「修改前 → 修改后」（修改前取接口返回值，修改后取输入值）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`）；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
+- **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
+- **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
