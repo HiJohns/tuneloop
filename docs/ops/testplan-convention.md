@@ -1,12 +1,11 @@
-# TestPlan 约定（readyForConfirm → 测试计划）
+# TestPlan 约定（status:readyForConfirm → 测试计划）
 
-> 适用于 tuneloop 的「验收状态机（`status:readyForConfirm`）」与项目本地
-> `readyForConfirm` 标签。实现：`scripts/testplan_attach.py`（自动编组）+
+> 适用于 tuneloop 的正式验收状态机（`status:waitForConfirm` → `status:readyForConfirm`）。实现：`scripts/testplan_attach.py`（自动编组）+
 > `~/.config/opencode/scripts/ready-for-confirm.sh`（状态迁移）。本文件是两者的共同口径。
 
 ## C1 归属不变式（强制）
 
-> 每个处于 `status:readyForConfirm`（或 plain `readyForConfirm`）的 open Issue，
+> 每个处于 `status:readyForConfirm` 的 open Issue，
 > **必须且只能**被一个 open `[TestPlan]` 的 `<!-- testplan-items: ... -->` 引用。
 
 - 未编组 = `WARN:UNGROUPED`；重复编组 = `WARN:DUPLICATE`；
@@ -60,7 +59,7 @@
 ## C6 与验收状态机的关系
 
 - 计划是验收容器，**不写 `status:*`**；
-- 同一计划内不要混用两种 ready 口径（`status:readyForConfirm` 与 plain `readyForConfirm`）；
+- 组候选唯一口径为正式 `status:readyForConfirm`；旧 bare `readyForConfirm` 标签已废弃（见一次性迁移）；
 - `confirm pass|fail` 仍由 `/testplan result`（旧）或验收状态机（新）执行，二选一。
 
 ## C7 自动化
