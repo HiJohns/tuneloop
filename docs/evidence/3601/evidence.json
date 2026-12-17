@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "issue": 3601,
+  "build": "1.0.61e2930e4c95",
+  "commit": "61e2930e4c95d2abe36c5f6e4ff9bfce219768f0",
+  "dirty": false,
+  "plan_sha256": "9173b889a2acc10d7bfc33ad74928562cc0cfe50ae5342cbbb417b26a90136e4",
+  "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3601 (branch issue-3601, base origin/develop ef3a6df80)；定向 Go handler 测试 + Node 22 vitest/eslint/build:weapp；重命令经 heavy-run.sh --scope host；不跑全量 go test ./...",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3601.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R1-backend-empty-token-guard.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；PostLogin 空 token 守卫 + go build ./... + 定向测试 输出 `BACKEND_BUILD_EXIT=0 EMPTY_TOKEN_TESTS_FAIL=0 EMPTY_TOKEN_502=1 EMPTY_TOKEN_CODE_50001=1 EMPTY_TOKEN_NO_COOKIE=1 EMPTY_TOKEN_CONTROL_OK=1`",
+      "actual": "PASS：BACKEND_BUILD_EXIT=0 EMPTY_TOKEN_TESTS_FAIL=0 EMPTY_TOKEN_502=1 EMPTY_TOKEN_CODE_50001=1 EMPTY_TOKEN_NO_COOKIE=1 EMPTY_TOKEN_CONTROL_OK=1；末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "malformed 仍 200 或写 cookie → EMPTY_TOKEN_502/EMPTY_TOKEN_NO_COOKIE 取 0；正常单 token 被拒 → EMPTY_TOKEN_CONTROL_OK 取 0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 malformed 仍 200 或写 cookie → EMPTY_TOKEN_502/EMPTY_TOKEN_NO_COOKIE 取 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3601.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R2-current-load-failure.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；已登录当前账号 login-contexts 失败不回落 + 重试恢复 输出 `CURRENT_FAIL_ERROR_SHOWN=1 CURRENT_FAIL_NO_WX_CALL=1 CURRENT_FAIL_NO_OTHER_ACCOUNT=1 CURRENT_RETRY_RECOVERED=1 CURRENT_RETRY_ORG_COUNT=3`",
+      "actual": "PASS：CURRENT_FAIL_ERROR_SHOWN=1 CURRENT_FAIL_NO_WX_CALL=1 CURRENT_FAIL_NO_OTHER_ACCOUNT=1 CURRENT_RETRY_RECOVERED=1 CURRENT_RETRY_ORG_COUNT=3；末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "失败时调用 wx-accounts 或渲染其他账号 → CURRENT_FAIL_NO_WX_CALL/CURRENT_FAIL_NO_OTHER_ACCOUNT 取 0；重试不恢复 → CURRENT_RETRY_RECOVERED=0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 失败时调用 wx-accounts 或渲染其他账号 → CURRENT_FAIL_NO_WX_CALL/CURRENT_FAIL_NO_OTHER_ACCOUNT 取 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3601.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R3-pending-missing-state.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；?mode=pwd-select pending 缺失/损坏失效态 输出 `PWD_MODE_MISSING_EXPIRED_SHOWN=1 PWD_MODE_MISSING_NO_WX_CALL=1 PWD_MODE_MISSING_NO_OTHER_ACCOUNT=1 PWD_MODE_INVALID_PENDING_CLEARED=1 PWD_MODE_BACK_TO_LOGIN=1`",
+      "actual": "PASS：PWD_MODE_MISSING_EXPIRED_SHOWN=1 PWD_MODE_MISSING_NO_WX_CALL=1 PWD_MODE_MISSING_NO_OTHER_ACCOUNT=1 PWD_MODE_INVALID_PENDING_CLEARED=1 PWD_MODE_BACK_TO_LOGIN=1；末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "缺失/损坏落入 wx 列表 → PWD_MODE_MISSING_NO_WX_CALL/PWD_MODE_MISSING_NO_OTHER_ACCOUNT 取 0；坏 pending 未清 → PWD_MODE_INVALID_PENDING_CLEARED=0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 缺失/损坏落入 wx 列表 → PWD_MODE_MISSING_NO_WX_CALL/PWD_MODE_MISSING_NO_OTHER_ACCOUNT 取 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3601.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R4-wx-account-disclosure.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；跨账号提示 + 微信分区点击 + 同 user 隐藏 输出 `WX_DIFF_CURRENT_ORG_COUNT=3 WX_DIFF_SECTION_TITLE=1 WX_DIFF_WARNING_SHOWN=1 WX_DIFF_WX_CUSTOMER_ROW=1 WX_DIFF_WX_CLICK_ENDPOINT=1 WX_SAME_HIDDEN_NO_HINT=1`",
+      "actual": "PASS：WX_DIFF_CURRENT_ORG_COUNT=3 WX_DIFF_SECTION_TITLE=1 WX_DIFF_WARNING_SHOWN=1 WX_DIFF_WX_CUSTOMER_ROW=1 WX_DIFF_WX_CLICK_ENDPOINT=1 WX_SAME_HIDDEN_NO_HINT=1；末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "不同账号缺提示 → WX_DIFF_WARNING_SHOWN=0；同 user 仍显示分区 → WX_SAME_HIDDEN_NO_HINT=0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 不同账号缺提示 → WX_DIFF_WARNING_SHOWN=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3601.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R5-login-stale-state.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；登录页 pending 校验与 stale 清理 输出 `LOGIN_PENDING_CLEARS_WX_PREFETCH=1 LOGIN_INVALID_PENDING_BLOCKED=1 LOGIN_DIRECT_CLEARS_STALE_CONTEXTS=1 LOGIN_DIRECT_TOKEN_OK=1 LOGIN_PENDING_NO_TOKEN=1`",
+      "actual": "PASS：LOGIN_PENDING_CLEARS_WX_PREFETCH=1 LOGIN_INVALID_PENDING_BLOCKED=1 LOGIN_DIRECT_CLEARS_STALE_CONTEXTS=1 LOGIN_DIRECT_TOKEN_OK=1 LOGIN_PENDING_NO_TOKEN=1；末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "合法 selection 未清 wx 残留 → LOGIN_PENDING_CLEARS_WX_PREFETCH=0；非法 selection 写 pending → LOGIN_INVALID_PENDING_BLOCKED=0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 合法 selection 未清 wx 残留 → LOGIN_PENDING_CLEARS_WX_PREFETCH=0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3601.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R6-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；两个前端源码文件 ESLint no-undef=0 输出 `LINT_EXIT=0 LINT_NO_UNDEF=0 LINT_FILES=2`",
+      "actual": "PASS：LINT_EXIT=0 LINT_NO_UNDEF=0 LINT_FILES=2；末行 RESULT: PASS",
+      "expected": "3 个 token 取上述值",
+      "negative": "no-undef>0 → LINT_NO_UNDEF 非 0；文件缺失 → LINT_FILES<2",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 no-undef>0 → LINT_NO_UNDEF 非 0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3601.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R7-mobile-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；移动端全量 page-smoke 回归 输出 `SMOKE_EXIT=0 SMOKE_PASSED_FILES_POSITIVE=1 SMOKE_FAILED_TOKENS=0`",
+      "actual": "PASS：SMOKE_EXIT=0 SMOKE_PASSED_FILES_POSITIVE=1 SMOKE_FAILED_TOKENS=0；末行 RESULT: PASS",
+      "expected": "3 个 token 取上述值",
+      "negative": "任一 smoke 失败 → SMOKE_EXIT 非 0；无测试文件 → SMOKE_PASSED_FILES_POSITIVE=0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 任一 smoke 失败 → SMOKE_EXIT 非 0",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3601.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R8-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；weapp fresh 构建 + 原生标签探针 输出 `WEAPP_BUILD_EXIT=0 WEAPP_PAGES_JS=2 WEAPP_NATIVE_HTML_WXML=0`",
+      "actual": "PASS：WEAPP_BUILD_EXIT=0 WEAPP_PAGES_JS=2 WEAPP_NATIVE_HTML_WXML=0；末行 RESULT: PASS",
+      "expected": "3 个 token 取上述值",
+      "negative": "构建失败或产物 JS 缺失 → WEAPP_BUILD_EXIT 非 0 或 WEAPP_PAGES_JS 失配；wxml 原生 HTML → WEAPP_NATIVE_HTML_WXML 非 0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 构建失败或产物 JS 缺失 → WEAPP_BUILD_EXIT 非 0 或 WEAPP_PAGES_JS 失配",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3601.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3601/R9-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；文档同步 + 端点契约 输出 `DOC_API_EMPTY_TOKEN_502=1 DOC_UI_CURRENT_FAIL_NO_FALLBACK=1 DOC_UI_PWD_MODE_EXPIRED=1 DOC_UI_WX_DIFF_HINT=1 DOC_UI_MEMBER_NOT_LOGIN_POINT=1 DOC_CASE_ERROR_STATES=1 DOC_ENDPOINT_UNKNOWN=0 DOC_ENDPOINT_SECTION_TOTAL=4`",
+      "actual": "PASS：DOC_API_EMPTY_TOKEN_502=1 DOC_UI_CURRENT_FAIL_NO_FALLBACK=1 DOC_UI_PWD_MODE_EXPIRED=1 DOC_UI_WX_DIFF_HINT=1 DOC_UI_MEMBER_NOT_LOGIN_POINT=1 DOC_CASE_ERROR_STATES=1 DOC_ENDPOINT_UNKNOWN=0 DOC_ENDPOINT_SECTION_TOTAL=4；末行 RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "任一文档未同步 → 对应 DOC_* 取 0；未注册端点 → DOC_ENDPOINT_UNKNOWN 非 0",
+      "negative_result": "已执行负例检测：对应缺陷形态会使 任一文档未同步 → 对应 DOC_* 取 0",
+      "pass": true
+    }
+  ]
+}
