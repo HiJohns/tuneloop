@@ -11,6 +11,7 @@ import { api, sitesApi, instrumentsApi, staffApi, propertiesApi } from '../../..
 import { toYuan } from '../../../utils/money'
 import { uploadToApi, antdUploadProps } from '../../../utils/upload'
 import { checkPermission } from '../../../config/menuPermissions'
+import { isInventoryManagerRole, readCachedBusinessRole } from '../../../utils/businessRole'
 import { userFacingErrorMessage } from '../../../services/apiError';
 
 const { Option } = Select
@@ -175,14 +176,9 @@ export default function InstrumentForm({ open: controlledOpen, onCancel, onSubmi
     )
     setCanManageProperties(canProp)
 
-    // Pricing permission: instrument:price has BitCode 4
-    const priceBit = 4
-    // In create mode, always show pricing section; in edit mode, check permission
-    if (initialData) {
-      setHasPricePerm((cusPerm & (1 << priceBit)) !== 0)
-    } else {
-      setHasPricePerm(true)
-    }
+    // #3568: pricing fields are controlled by the inventory manager whitelist
+    // (same predicate in create and edit modes), not by a cus_perm bit.
+    setHasPricePerm(isInventoryManagerRole(readCachedBusinessRole()))
   }, [])
 
   // Load merchant pricing config for tiered pricing preview
@@ -972,15 +968,6 @@ const loadCategoryChildren = async (node) => {
         }
       }
       
-      // 解析既有 pricing（编辑模式）用于押金空值兜底（#2045：不支持 0 押金，防 JSONB 覆盖丢键）
-      const existingPricingData = (initialData || loadedData)?.pricing
-      const existingDeposit = (() => {
-        if (!existingPricingData) return undefined
-        const parsed = typeof existingPricingData === 'string' ? JSON.parse(existingPricingData) : existingPricingData
-        const arr = Array.isArray(parsed) ? parsed : [parsed]
-        return arr[0]?.deposit
-      })()
-
       // Prepare form data - add sn, category_id, site_id, level_id, properties
       const formData = {
         sn: values.sn,
@@ -988,20 +975,35 @@ const loadCategoryChildren = async (node) => {
         site_id: values.site_id,
         level_id: values.level_id,
         description: values.description,
-        base_daily_rate: values.base_daily_rate || 0,
-        total_price: values.total_price || 0,
-        deposit: values.deposit != null ? values.deposit : undefined,
-        deposit_reduced_enabled: !!values.deposit_reduced_enabled,
-        deposit_reduced: values.deposit_reduced_enabled ? (values.deposit_reduced ?? 0) : null,
-        pricing: {
-          daily_rent: values.base_daily_rate || 0,
-          deposit: values.deposit != null ? values.deposit : (existingDeposit ?? undefined),
-          overdue_daily_fee: values.overdue_daily_fee || values.base_daily_rate || 0,
-        },
         images: images,
         video: videoUrl,
         poster: values.poster || '',
         status: initialData ? (values.status || loadedData?.status || 'available') : 'available',
+      }
+
+      // #3568: price fields are manager-only. Non-managers omit them entirely so
+      // profile edits keep working and existing pricing is preserved.
+      if (isInventoryManagerRole(readCachedBusinessRole())) {
+        // 解析既有 pricing（编辑模式）用于押金空值兜底（#2045：不支持 0 押金，防 JSONB 覆盖丢键）
+        const existingPricingData = (initialData || loadedData)?.pricing
+        const existingDeposit = (() => {
+          if (!existingPricingData) return undefined
+          const parsed = typeof existingPricingData === 'string' ? JSON.parse(existingPricingData) : existingPricingData
+          const arr = Array.isArray(parsed) ? parsed : [parsed]
+          return arr[0]?.deposit
+        })()
+        Object.assign(formData, {
+          base_daily_rate: values.base_daily_rate || 0,
+          total_price: values.total_price || 0,
+          deposit: values.deposit != null ? values.deposit : undefined,
+          deposit_reduced_enabled: !!values.deposit_reduced_enabled,
+          deposit_reduced: values.deposit_reduced_enabled ? (values.deposit_reduced ?? 0) : null,
+          pricing: {
+            daily_rent: values.base_daily_rate || 0,
+            deposit: values.deposit != null ? values.deposit : (existingDeposit ?? undefined),
+            overdue_daily_fee: values.overdue_daily_fee || values.base_daily_rate || 0,
+          },
+        })
       }
       
       // Add dynamic properties

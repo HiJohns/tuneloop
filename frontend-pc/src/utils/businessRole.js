@@ -59,7 +59,20 @@ export function isMerchantAdminRole(role) {
  * - `system_admin`（NAMESPACE_ADMIN）不在后端白名单内，且其 JWT 无租户作用域，
  *   放行按钮只会得到必 403 / 必 0 条更新的死路 → 一并隐藏（#2710 D3）。
  */
-export const BATCH_PRICING_ROLES = Object.freeze(['merchant_admin', 'site_admin'])
+export const INVENTORY_MANAGER_ROLES = Object.freeze(['merchant_admin', 'site_admin'])
+
+/**
+ * businessRole 是否属于库存监控管理角色（前端展示面唯一判据，#3568）。
+ *
+ * 未知/空值一律回落 `site_member` → `false`（fail-closed，不得默认可见）。
+ * @param {unknown} role
+ * @returns {boolean}
+ */
+export function isInventoryManagerRole(role) {
+  return INVENTORY_MANAGER_ROLES.includes(normalizeBusinessRole(role))
+}
+
+export const BATCH_PRICING_ROLES = INVENTORY_MANAGER_ROLES
 
 /**
  * businessRole 是否可进入批量定价（前端展示面唯一判据）。
@@ -69,7 +82,7 @@ export const BATCH_PRICING_ROLES = Object.freeze(['merchant_admin', 'site_admin'
  * @returns {boolean}
  */
 export function canBatchPriceRole(role) {
-  return BATCH_PRICING_ROLES.includes(normalizeBusinessRole(role))
+  return isInventoryManagerRole(role)
 }
 
 /**

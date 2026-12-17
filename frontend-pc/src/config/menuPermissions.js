@@ -1,6 +1,7 @@
 // MenuPermission: standardized menu visibility rules
 // sys_perm bits (0-24) defined by BeaconIAM, see backend/middleware/permissions.go
 // cus_perm codes registered by TuneLoop with IAM
+import { INVENTORY_MANAGER_ROLES } from '../utils/businessRole.js'
 
 const SysPermBits = {
   Admin: 0,	// namespace_admin super-admin bit
@@ -101,6 +102,10 @@ const AGREEMENT_REVIEW_PERMISSION = { cusPermCodes: ['order:update'] }
 // RequireCusPerm("banner:manage") 一致）。菜单项与路由守卫共用该常量。
 const AGREEMENT_TEMPLATE_PERMISSION = { cusPermCodes: ['banner:manage'] }
 
+// #3568 库存监控：仅库存管理角色（merchant_admin / site_admin）可见/可进入。
+// 菜单项与路由守卫共用该常量，角色白名单只在 businessRole.js 定义一次。
+const INVENTORY_STOCK_PERMISSION = { businessRoles: [...INVENTORY_MANAGER_ROLES] }
+
 // #3516 待支付订单金额修改：权限位 `order:amount_edit`（与后端
 // RequireCusPermStrict("order:amount_edit") 一致）。组件不得散写字面量。
 const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
@@ -124,6 +129,7 @@ export {
   TECHNICIAN_PROFILES_PERMISSION,
   AGREEMENT_REVIEW_PERMISSION,
   AGREEMENT_TEMPLATE_PERMISSION,
+  INVENTORY_STOCK_PERMISSION,
   ORDER_AMOUNT_EDIT_PERMISSION,
   checkPermission,
   isNamespaceAdmin,

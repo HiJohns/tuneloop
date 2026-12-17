@@ -61,11 +61,12 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 | 角色 | 功能角色代码 | 角色说明 |
 |------|-------------|---------|
-| 命名空间管理员 | `namespace_admin` | sys_perm (bit 5-9, 15-19) + cus_perm 7 码（平台配置：category/attribute/banner/rebate/promo/points/membership） |
-| 商户管理员 | `merchant_admin` | sys_perm (bit 10-29) + cus_perm 20 码（全部业务操作 + promo:manage + points:manage） |
-| 网点管理员 | `site_admin` | sys_perm (bit 15-17) + cus_perm 23 码（乐器 CRUD + 订单 + 媒体 + appeal + audit_log + promo:override + points + `order:amount_edit`） |
-| 网点员工 | `site_member` | 无 sys_perm + cus_perm 15 码（乐器基本操作 + 订单创建/查看/金额修改 + 媒体 + audit_log） |
-| 维修工程师 | `repair_technician` | 无 sys_perm + cus_perm 2 码（instrument:read, instrument:maintain） |
+| 命名空间管理员 | `namespace_admin` | sys_perm (bit 5-9, 15-19) + cus_perm 8 码（category/attribute/banner/mall_image/rebate/promo/points/membership） |
+| 商户管理员 | `merchant_admin` | sys_perm (bit 10-29) + cus_perm 25 码（全部业务操作 + repair 4 码 + media 3 码 + promo:manage + points:manage + member:invite） |
+| 网点管理员 | `site_admin` | sys_perm (bit 15-17) + cus_perm 23 码（乐器 6 + repair 4 + 媒体 3 + 订单 5（含 `order:amount_edit`）+ appeal 2 + audit_log + promo:override + points:manage） |
+| 网点员工 | `site_member` | 无 sys_perm + cus_perm 14 码（乐器 create/read/update/maintain + repair start/complete/accept + media upload/delete + order create/read/update/amount_edit + audit_log；**无 `instrument:delete`、无 `instrument:price`**） |
+| 商户直属员工 | `merchant_staff` | 无 sys_perm + cus_perm 14 码（乐器 create/read/update/maintain + repair read/start/complete/accept + media upload/delete + order create/read/update + audit_log；**无 `instrument:delete`、无 `instrument:price`、无 `order:amount_edit`**） |
+| 维修工程师 | `repair_technician` | 无 sys_perm + cus_perm 4 码（instrument:read, instrument:maintain, repair:start, repair:complete） |
 
 **命名空间管理员规则**：
 > `functional_roles` 包含 `"namespace_admin"` → 仪表盘 + 商户管理 + 操作日志 + 分类设置 + 属性管理 + 轮播图管理 + **经营策略整组菜单**（折扣政策/返点配置/会员级别管理等）。
@@ -153,35 +154,45 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | `order:manage` | `order:update` + `order:cancel` | 拆为两个 |
 | `order:pay` / `order:pickup` / `order:return` | `order:update` | 归入订单编辑 |
 
-### 3.2.1 乐器管理页 操作-权限矩阵（#2043）
+### 3.2.1 乐器管理页 操作-权限矩阵（#2043 / #3568）
 
 | 操作 | 所需权限 | 备注 |
 |------|---------|------|
-| 查看列表/详情 | `instrument:read` | + 数据范围（见 §3.2.2） |
-| 编辑（含动态属性） | `instrument:update` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300` 且零写库（#3241） |
-| 丢失 / 恢复 | `instrument:update` | 原库存监控页动作并入 |
-| 删除 / 批量删除 | `instrument:delete` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300`（批量进 `failed[].reason = access denied`）且零写库（#3241） |
-| 批量设价 | `RequireRole(ADMIN/OWNER/site_admin)` | 管理员专属 |
-| 导出 / 批量导入 | `instrument:read` / `instrument:create` | **导出字段 ⊆ 列表可见字段**（#2579 D9）：价格列（日租金 / 押金 / 逾期租金）需 `instrument:delete`，无该权限时后端裁剪、前端选择器隐藏；未知 `fields` → `400 40002`（#2579 D10） |
-| 字段「估值」可见 | 管理员 / 商户管理员 | 员工隐藏 |
-| 状态范围可见增量（下架/已出售/丢失） | 管理员 | 员工默认 可用/在租/维护 |
+| 查看列表/详情 | `instrument:read` | + 数据范围（见 §3.2.2）；价格字段仅管理角色/系统级角色可见（#3568） |
+| 编辑（含动态属性） | `instrument:update` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300` 且零写库（#3241）；非管理角色带价格字段 → `403 / 40300` 且零写库（#3568） |
+| 丢失 / 恢复 | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` | 库存监控能力仅管理角色（`merchant_admin` / `site_admin`，#3568） |
+| 删除 / 批量删除 | `instrument:delete` + `RequireRole("ADMIN","OWNER","site_admin")` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300`（批量进 `failed[].reason = access denied`）且零写库（#3241）；仅管理角色（#3568） |
+| 批量设价 | `RequireRole("ADMIN","OWNER","site_admin")` | 管理员专属（保持 #2710） |
+| 导出 | `instrument:read` | 价格列（日租金 / 押金 / 逾期租金）按业务角色裁剪：仅 `merchant_admin`/`site_admin`（及系统级读旁路 `system_admin`/`platform_staff`）可见（`middleware.CanViewInstrumentPrice`，#3568；不再看 `instrument:delete` 位）；未知 `fields` → `400 40002`（#2579 D10） |
+| 批量导入（导入族 6 端点） | `instrument:create` + `RequireRole("ADMIN","OWNER","site_admin")` | 导入族仅管理角色（#3568） |
+| 定价读取（`/:id/pricing`、`/:id/pricing-v2`） | `instrument:read` + `RequireRole("ADMIN","OWNER","site_admin")` | 仅管理角色（#3568） |
+| 库存管理端点（`/api/merchant/inventory`、`/api/merchant/inventory/transfer*`、`/api/inventory/rent-setting*`） | `RequireRole("ADMIN","OWNER","site_admin")` | `inventoryRequired` 组级守卫（#3568） |
+| 库管工作台端点（`/api/warehouse/*`） | 登录用户（不改） | 保留给 `site_member`（#3568） |
+| 字段「估值」可见 | 管理角色 / 系统级角色 | 非管理角色省略价格字段 |
+| 状态范围可见增量（下架/已出售/丢失） | 管理角色 | 非管理角色默认 可用/在租/维护 |
 
-**乐器数据进/出 端点-权限对照（#2586，权威口径：一行一端点）**
+**乐器数据进/出 端点-权限对照（#2586 / #3568，权威口径：一行一端点）**
 
-| 端点 | 方法 | 所需 cus_perm |
+| 端点 | 方法 | 所需权限 / 角色守卫 |
 |------|------|---------------|
-| `/api/instruments`（列表） | GET | `instrument:read` |
-| `/api/instruments/export` | GET | `instrument:read` |
-| `/api/instruments/import` | POST | `instrument:create` |
-| `/api/instruments/import/template` | GET | `instrument:create` |
-| `/api/instruments/batch-import` | POST | `instrument:create` |
-| `/api/instruments/batch-import/template` | GET | `instrument:create` |
-| `/api/instruments/batch-import/preview` | POST | `instrument:create` |
-| `/api/instruments/batch-import/media` | POST | `instrument:create` |
+| `/api/instruments`（列表） | GET | `instrument:read`；非管理角色省略价格六键（`base_daily_rate`/`pricing`/`resolved_daily_rate`/`deposit`/`deposit_reduced`/`overdue_daily_fee`）并跳过 pricing→specs 合并 |
+| `/api/instruments/export` | GET | `instrument:read`；按 `CanViewInstrumentPrice` 裁价格三列 |
+| `/api/instruments/import` | POST | `instrument:create` + `RequireRole("ADMIN","OWNER","site_admin")` |
+| `/api/instruments/import/template` | GET | `instrument:create` + 同一管理角色守卫 |
+| `/api/instruments/batch-import` | POST | `instrument:create` + 同一管理角色守卫 |
+| `/api/instruments/batch-import/template` | GET | `instrument:create` + 同一管理角色守卫 |
+| `/api/instruments/batch-import/preview` | POST | `instrument:create` + 同一管理角色守卫 |
+| `/api/instruments/batch-import/media` | POST | `instrument:create` + 同一管理角色守卫 |
+| `/api/instruments/:id/lost`、`/:id/restore` | POST | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` |
+| `/api/instrument-loss`、`/api/instrument-loss/:id` | GET | `instrument:read` + 同一管理角色守卫 |
+| `/api/instruments/:id/pricing`、`/:id/pricing-v2` | GET | `instrument:read` + 同一管理角色守卫 |
+| `/api/merchant/inventory`、`/api/merchant/inventory/transfer`、`/api/merchant/inventory/transfers`、`/api/inventory/rent-setting`、`PUT /api/inventory/rent-setting/batch` | 各方法 | `inventoryRequired` 组级 `RequireRole("ADMIN","OWNER","site_admin")` |
+| `/api/warehouse/orders`、`/api/warehouse/orders/:id/shipping`、`/api/warehouse/orders/:id/return-inspect` | GET/PUT | **不改**（保留 `site_member` 可达） |
 
 > 守卫统一挂在路由层（`backend/main.go`），handler 内不复制判定（单一 owner）。`cus_perm = 0`（legacy JWT）
-> 沿用既有 pass-through；`system_admin` / `platform_staff` 由 #1964 放行。乐器**只读子端点**
-> （`filter-options` / `check` / `:id/photos/latest` / `:id/media` / `:id/activity-log` / `:id/pricing` 等）的守卫另立 #2587。
+> 沿用既有 pass-through；`system_admin` / `platform_staff` 由 #1964 放行，但库存监控**写/管理**能力仍按
+> `RequireRole("ADMIN","OWNER","site_admin")` 拒绝（#3568，D-1）。乐器**只读子端点**
+> （`filter-options` / `check` / `:id/photos/latest` / `:id/media` / `:id/activity-log` 等）的守卫另立 #2587。
 
 ### 3.2.2 数据可见范围口径（#3234）
 
@@ -228,14 +239,15 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 ### 4.1 角色 cus_perm 分配
 
-| 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限 |
+| 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限（与 `backend/services/role_templates.go` 实际模板一致） |
 |------|------------|-------------|----------|
 | 命名空间管理员 | namespace_admin | 8 | category:manage, attribute:manage, banner:manage, mall_image:manage, rebate:manage, promo:manage, points:manage, membership:manage |
-| 商户管理员 | merchant_admin | 25 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, repair:read/start/complete/accept, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
-| 网点管理员 | site_admin | 23（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 4（含 `order:amount_edit`；无 create）, appeal:read/handle, audit_log, promo:override, points:manage, repair:read/start/complete/accept；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
-| 网点员工 | site_member | 15 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3（含 `order:amount_edit`；无 cancel）, audit_log, repair:start/complete/accept |
+| 商户管理员 | merchant_admin | 25 | 乐器 create/read/update/delete/price/price_config/maintain（7）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel（4）, 申诉 create/read/handle（3）, audit_log:read, promo:manage, points:manage, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
+| 网点管理员 | site_admin | 23（+可选 `member:add`） | 乐器 create/read/update/delete/price/maintain（6）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel/amount_edit（5）, appeal:read/handle（2）, audit_log:read, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
+| 网点员工 | site_member | 14 | 乐器 **create/read/update/maintain（无 delete、无 price）**, repair start/complete/accept（3）, 媒体 upload/delete（2）, 订单 create/read/update/amount_edit（4）, audit_log:read；**无 `instrument:delete`** |
+| 商户直属员工 | merchant_staff | 14 | 乐器 create/read/update/maintain + repair read/start/complete/accept + 媒体 upload/delete + 订单 create/read/update + audit_log；**无 `instrument:delete`、无 `instrument:price`、无 `order:amount_edit`** |
 | 维修工程师 | repair_technician | 4 | instrument:read, instrument:maintain, repair:start, repair:complete |
-| 顾客 | customer | 0 | 顾客走所有权模型，无 cus_perm 位图（订单域接口按 `user_id` 归属判定） |
+| 顾客 | customer | 0 | 模板为空（所有权模型，不依赖 cus_perm；订单/申诉通过业务路由放行） |
 
 ### 4.1.1 平台员工（PlatformStaff，#1795 T6 / #1787）
 
@@ -254,41 +266,45 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 ### 4.2 完整对照矩阵
 
-| 权限代码 | 命名空间管理员 | 商户管理员 | 网点管理员 | 网点员工 | 维修工程师 | 顾客 |
-|----------|:---------:|:--------:|:--------:|:------:|:---------:|:---:|
-| instrument:create | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| instrument:read | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| instrument:update | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| instrument:delete | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| instrument:price | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| instrument:maintain | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| order:create | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
-| order:read | ❌ | ✅ | ✅ | ✅ | ❌ | ✅ |
-| order:update | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| order:cancel | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| order:amount_edit | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
-| appeal:create | ❌ | ✅ | ❌ | ❌ | ❌ | ✅ |
-| appeal:read | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| appeal:handle | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| audit_log:read | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| instrument:price_config | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| instrument:media_upload | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| instrument:media_display | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| instrument:media_delete | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| category:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| attribute:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| banner:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| rebate:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| promo:manage | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| promo:override | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| points:manage | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| membership:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| repair:read | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| repair:start | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| repair:complete | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| repair:accept | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+> 矩阵与 `backend/services/role_templates.go` 的 `AllRoleTemplates` 实际模板逐码一致（#3568 修正历史漂移：site_member / merchant_staff 不含 `instrument:delete`；site_admin 含 `instrument:delete`；补齐 `mall_image:manage`、`repair:start/complete/accept`、`repair:read`、`media_delete` 等行；#3516 增加 `order:amount_edit` 行，默认授予 `site_admin` / `site_member`）。
 
-> **#2129 角色模板新增**：`merchant_staff`（**商户直属员工**，不挂靠网点）——cus_perm = 网点员工集合 **+ `repair:read`**；用于区分商户直属与网点员工（前端据此对 `site_staff` 隐藏维修服务入口）。
+| 权限代码 | 命名空间管理员 | 商户管理员 | 网点管理员 | 网点员工 | 商户直属员工 | 维修工程师 | 顾客 |
+|----------|:---------:|:--------:|:--------:|:------:|:----------:|:---------:|:---:|
+| instrument:create | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| instrument:read | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| instrument:update | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| instrument:delete | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| instrument:price | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| instrument:price_config | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| instrument:maintain | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| repair:read | ❌ | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ |
+| repair:start | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| repair:complete | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| repair:accept | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| instrument:media_upload | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| instrument:media_display | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| instrument:media_delete | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| order:create | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| order:read | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| order:update | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| order:cancel | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| order:amount_edit | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| appeal:create | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| appeal:read | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| appeal:handle | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| audit_log:read | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| category:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| attribute:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| banner:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| mall_image:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| rebate:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| promo:manage | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| promo:override | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| points:manage | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| membership:manage | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| member:invite | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+> **#2129 角色模板新增**：`merchant_staff`（**商户直属员工**，不挂靠网点）——cus_perm = 乐器 create/read/update/maintain + repair read/start/complete/accept + 媒体 upload/delete + 订单 create/read/update + audit_log（共 14 码；不含 `instrument:delete` / `instrument:price` / `order:amount_edit`）；用于区分商户直属与网点员工（前端据此对 `site_staff` 隐藏维修服务入口）。
 > **授权范围原则**：维修服务单**关联商户组织**——可见性由组织范围决定（网点员工 oid=网点组织，天然不可见）；`repair:read` 仅作操作谓词。
 
 > **#2462 / #2626 `users.role` 与 `users.roles` 的写入语义（强制）**：两列都是 IAM 的派生镜像（`DeriveRoles` 产出），创建时按用户类型写入并与域表保持一致——
@@ -346,6 +362,27 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 ---
 
+### 4.4 `/site/stock` 管理角色白名单与存量 IAM cus_perm 迁移（#3568）
+
+- **管理角色唯一白名单**：`merchant_admin` / `site_admin`（后端 `middleware.InventoryManagerRoles` / `IsInventoryManager`；前端 `INVENTORY_MANAGER_ROLES` / `isInventoryManagerRole`）。`/site/stock` 菜单与 `/site/stock`、`/site/stock/:id` 路由共用 `INVENTORY_STOCK_PERMISSION`（仅 `businessRoles: [merchant_admin, site_admin]`），`site_member` / `merchant_staff` / `repair_technician` / `customer` 不可见且直输 URL 被拒。
+- **库管工作台 `/warehouse` 保留给 `site_member`**：菜单/路由继续按 `instrument:read` + `instrument:update`，`/api/warehouse/*` 端点不加管理角色守卫，`site_member` 可继续发货/确认收货/归还验收。
+- **双重兜底**：即使存量 token / relation 快照仍带 `instrument:delete` 位，价格字段读取（`CanViewInstrumentPrice`）、导出裁剪、写价格 403、删除/丢失/定价/导入/库存管理路由守卫全部按业务角色/`RequireRole("ADMIN","OWNER","site_admin")` 判定，旧位不产生越权。
+- **启动模板同步**：启动时 `SyncRoleTemplateCusPerm` 会把更新后的角色模板（`site_member`/`merchant_staff` 已移除 `instrument:delete`）写回 IAM role-template。
+- **存量 relation cus_perm 迁移**（离线脚本，**默认 dry-run，不在部署/启动自动执行；生产/预生产写 IAM 需 Owner 显式确认**）：
+
+```bash
+# 查看离线 fixture 计划（不写；每行 uid|email|cus_perm，无表头行；--fixture - 从 stdin 读取）
+printf 'u1|a@b|8\n' | bash scripts/migrate-3568-site-member-cusperm.sh --fixture -
+# 离线 fixture 验证（零 IAM 写）
+bash scripts/tests/test_migrate_3568.sh
+# 实写契约（当前 IAM API 不支持，fail-closed；需 Owner 确认且待 IAM relation 级写 API 就绪）
+# IAM_ORG_ID=<org-id> bash scripts/migrate-3568-site-member-cusperm.sh --yes --confirm-rows N
+```
+
+脚本仅清除位 3（`instrument:delete`，mask `1<<3`），保留其余所有位（`new = old & ~8`）；已是清除态输出 `ACTION=SKIP`（幂等）；坏行 fail-fast `BAD_ROW=1` exit 3 零写入。
+
+- **live 路径 fail-closed（#3568 审计修复）**：当前 IAM API 不满足迁移所需契约——`GET /api/v1/users/:id` 的 `organizations[]` 不返回 relation 级 `cus_perm`/`cus_perm_ext`，`PUT /api/v1/organizations/:id/users/:uid/customer-permissions` 写的是 `user_permission_overrides`（生效值 `cus_perm` 为 org default ∪ relation ∪ override ∪ role template 的 OR，无法清除 relation/template 位且会丢失 `cus_perm_ext`）。因此 live 发现缺字段时输出 `API_CONTRACT_MISSING=...` + `DB_WRITES=0` + `RESULT: FAIL`（exit 1，绝不静默 `PLAN_UPDATES=0` + `RESULT: PASS`）；live `--yes` 输出 `API_CONTRACT_UNSUPPORTED=relation_cus_perm_write` 拒绝写入（exit 1、零写入）。生产/预生产实际清理须 Owner 显式授权，并先由 IAM 侧提供 relation 级 `cus_perm`/`cus_perm_ext` 读写能力（或按 Owner 授权处理 IAM 库）；未迁移期间旧位不产生越权（见上「双重兜底」）。
+
 ## 五、菜单-权限映射
 
 ### 5.1 菜单结构
@@ -364,8 +401,9 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 经营策略 | 返点配置 | /system/rebate-config | cusPerm: rebate:manage |
 | 经营策略 | 会员级别管理 | /system/membership-levels | cusPerm: membership:manage |
 | 运营管理 | 订单管理 | /orders | cusPerm: order:read |
-| 运营管理 | 乐器列表 | /instruments/list | cusPerm: instrument:create/read/update/delete |
-| 运营管理 | 库管工作台 | /warehouse | cusPerm: instrument:read, instrument:update |
+| 运营管理 | 乐器列表 | /instruments/list | cusPerm: instrument:create/read/update/delete（员工可见，价格字段按管理角色隐藏） |
+| 商品管理 | 库存监控 | /site/stock | **businessRoles: merchant_admin / site_admin**（#3568；菜单与 `/site/stock`、`/site/stock/:id` 路由共用 `INVENTORY_STOCK_PERMISSION`；site_member/技工/直属员工/顾客隐藏；`system_admin`/`platform_staff` 走既有系统级旁路且不在治理菜单） |
+| 运营管理 | 库管工作台 | /warehouse | cusPerm: instrument:read, instrument:update（#3568 保留给 site_member） |
 | 运营管理 | 会话管理 | /maintenance/sessions | cusPerm: instrument:read, instrument:maintain |
 | 运营管理 | 中转路由 | /transit-routes | sysPerm: [5] |
 | 运营管理 | 逾期告警 | /overdue-alerts | cusPerm: instrument:read |

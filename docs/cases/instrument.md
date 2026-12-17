@@ -70,7 +70,8 @@ steps:
 > **#2212 撤销 #2043/#2101 的错误合并**：恢复两个独立菜单项与页面——「**乐器列表**」`/instruments/list` 与「**库存监控**」`/site/stock`（原「乐器列表」页 `List.jsx` 已在 #2101 被误删，#2212 恢复）。
 
 ## 入口与链接保全
-- 主入口：`/instruments/list`（渲染 `List.jsx`，乐器档案管理）与 `/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**）
+- 主入口：`/instruments/list`（渲染 `List.jsx`，乐器档案管理，员工可用）与 `/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`）**——**库存监控仅 `merchant_admin` / `site_admin` 可见/可进**（`site_member` / `merchant_staff` / `repair_technician` / `customer` 菜单隐藏且直输 URL 被拒；菜单与 `/site/stock`、`/site/stock/:id` 路由共用 `INVENTORY_STOCK_PERMISSION`）
+- **库管工作台 `/warehouse` 保留给 `site_member`**（发货/确认收货/归还验收；`/api/warehouse/*` 不改）
 - 「乐器列表」工具栏：新增乐器（instrument:create → `/instruments/list/add`）/ 编辑 / 删除 / 导入 / 导出 / 排序（**无批量设价/批量改价**——价格操作只在库存监控，见 #2710）
 - 「乐器列表」选中行工具条：批量上架 / 批量下架（`instrument:update`）/ 批量删除（`instrument:delete`）
 - Dashboard 关联（不得破坏）：`/site/stock?status=rented` / `?status=available` / `?status=<raw>`
@@ -79,22 +80,25 @@ steps:
 ## 列表列
 图片 / **识别码(sn)** / 分类 / 分级 / 网点 / 状态 / **估值（按权限显示）** / 加入时间 / 操作
 
-## 操作（按 cusPerm 门控，无权限**不渲染**）
+## 操作（按 cusPerm + 管理角色门控，无权限**不渲染**）
 | 操作 | 所需权限 |
 |------|---------|
-| 详情 / 编辑 | `instrument:read` / `instrument:update` |
-| 丢失 / 恢复 | `instrument:update` |
-| 删除 / 批量删除 | `instrument:delete` |
+| 详情 / 编辑 | `instrument:read` / `instrument:update`（非管理角色带价格字段 → 403/40300 零写入；不带价格字段的普通编辑允许且保留原价） |
+| 丢失 / 恢复 | `instrument:update` + `RequireRole(ADMIN/OWNER/site_admin)`（仅管理角色；`/api/instrument-loss*` 同守卫，#3568） |
+| 删除 / 批量删除 | `instrument:delete` + `RequireRole(ADMIN/OWNER/site_admin)`（仅管理角色；前端删除/批量删除按钮加 `isInventoryManagerRole` 条件） |
 | 批量设价（仅库存监控 `/site/stock`） | `RequireRole(ADMIN/OWNER/site_admin)`；前端按业务角色 `merchant_admin` / `site_admin` 显示，`namespace_admin`（`system_admin`）及员工隐藏（#2710） |
 | 批量上架 / 批量下架（仅乐器列表） | `instrument:update` |
-| 导出 / 批量导入 | `instrument:read` / `instrument:create` |
+| 导出 / 批量导入 | 导出 `instrument:read`（价格三列仅 `merchant_admin`/`site_admin` + 系统级读旁路可见，按 `CanViewInstrumentPrice` 裁剪）；导入族 `instrument:create` + `RequireRole(ADMIN/OWNER/site_admin)`（仅管理角色） |
+| 定价读取（`/:id/pricing`、`/:id/pricing-v2`）、库存管理端点 | `RequireRole(ADMIN/OWNER/site_admin)`（`inventoryRequired` 组级守卫，#3568） |
 
 ## 状态范围按角色
 - 员工默认可见：**可用 / 在租 / 维护**
 - 管理员增量可见：**下架 / 已出售 / 丢失**
 
 ## 字段可见性
+- **价格字段**：库存监控/列表/详情/导出的价格字段（`base_daily_rate`/`pricing`/`resolved_daily_rate`/`deposit`/`deposit_reduced`/`overdue_daily_fee`、详情 `total_price`）仅 `merchant_admin`/`site_admin`（及系统级读旁路）可见；非管理角色接口省略这些键且导出价格三列被裁剪（`CanViewInstrumentPrice`，旧 `instrument:delete` 位不生效，#3568）
 - **估值**：管理员 / 商户管理员可见；员工隐藏
+- **存量迁移**：`site_member`/`merchant_staff` 模板已移除 `instrument:delete`；存量 relation cus_perm 清理见 `docs/spec/permissions.md` §4.4（`scripts/migrate-3568-site-member-cusperm.sh`，默认 dry-run）
 
 ---
 

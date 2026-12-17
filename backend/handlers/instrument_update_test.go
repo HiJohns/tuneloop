@@ -183,7 +183,7 @@ func TestUpdateInstrumentPricingField(t *testing.T) {
 		"available", time.Now(), time.Now(),
 	)
 	mock.ExpectQuery(`SELECT \* FROM "instruments"`).
-		WithArgs("inst-100", "tenant-001", 1).
+		WithArgs("inst-100", "tenant-001", "org-001", 1).
 		WillReturnRows(rows)
 
 	catRows := sqlmock.NewRows([]string{"name"}).AddRow("Flute")
@@ -228,6 +228,9 @@ func TestUpdateInstrumentPricingField(t *testing.T) {
 	ctx.Request.Header.Set("Content-Type", "application/json")
 
 	tenantCtx := context.WithValue(context.Background(), middleware.ContextKeyTenantID, "tenant-001")
+	tenantCtx = context.WithValue(tenantCtx, middleware.ContextKeyOrgID, "org-001")
+	// #3568: pricing write requires a manager business role.
+	tenantCtx = context.WithValue(tenantCtx, middleware.ContextKeyRole, "ADMIN")
 	ctx.Request = ctx.Request.WithContext(tenantCtx)
 
 	UpdateInstrument(ctx)
