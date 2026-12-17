@@ -144,6 +144,13 @@ describe('R1 上传中阻断人脸识别 CTA（H5 + weapp）', () => {
     const view = renderProfile()
     await waitFor(() => expect(view.getByTestId('edit-face-verify-cta')).toBeTruthy())
 
+    // #3562: 第二证件上传前必须先选择类型（D5 必选门禁）；选 student 后走同一上传槽。
+    const typePicker = view.container.querySelector('[data-testid="edit-second-doc-type-picker"]')
+    expect(typePicker, 'second-doc type picker must render').toBeTruthy()
+    const propsKey = Object.keys(typePicker).find((k) => k.startsWith('__reactProps$'))
+    await act(async () => {
+      typePicker[propsKey].onChange({ detail: { value: 0 }, target: { value: '0' } }) // student
+    })
     // 正面/反面已有照片；空白的「第二证件」槽位提供 weapp 上传入口。
     fireEvent.click(view.getByText('点击上传'))
     await waitFor(() => expect(view.container.querySelector('[data-testid="edit-id-photo-uploading"]')).toBeTruthy())

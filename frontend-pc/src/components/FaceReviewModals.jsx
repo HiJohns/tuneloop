@@ -4,7 +4,7 @@
 //   * 证件照对照：正面/反面以 antd `Image` 展示（点击可放大预览）；
 //   * 待确认姓名：未采录 = 5 项输入；已采录 = 只读摘要；
 //   * 勾选框默认不勾选，未勾选时「确认通过」禁用（后端 400 双保险）。
-// #3162：第二证件复审批次只复核第二证件照（无类型选择、无介绍信、不要求姓名确认）。
+// #3562：第二证件复审批次只复核第二证件照与用户所选类型（只读展示、无类型选择、无介绍信、不要求姓名确认）。
 // 驳回弹窗要求结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547），提交载荷 `{reject_code, reason}`。
 //
 // 运行时行为（渲染/点击/载荷）由 scripts/verify-3298.mjs 的真实 DOM 证据承担（R4/R5）。
@@ -14,7 +14,7 @@ import {
   NAME_CONFIRM_HINT,
   NAME_CONFIRM_LABEL,
   REJECT_CODE_OPTIONS,
-  SECOND_DOC_TYPE_LABELS,
+  secondDocTypeLabel,
   buildApprovePayload,
   buildRejectPayload,
   canSubmitApprove,
@@ -284,19 +284,23 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
         )}
         {isSecondDoc && (
           <div>
-            {/* #3162：第二证件类型/介绍信已退役 —— 只复核证件照，不再选类型。
+            {/* #3562：第二证件复审只复核第二证件照与用户所选类型（只读展示，不提供类型选择）。
                 D1：该批次无姓名录入对象，不要求姓名一致性确认。 */}
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              第二证件复审：请核对第二证件照内容（类型与介绍信已停止区分，不涉及姓名录入核对）。确认无误后通过即完成认证。
+              第二证件复审：请核对第二证件照内容与用户所选类型（只读展示，不涉及姓名录入核对）。确认无误后通过即完成认证。
             </Text>
             <Text style={{ display: 'block', marginBottom: 8 }}>
               <Text type="secondary">用户姓名：</Text>
               <Text strong data-testid="second-doc-user-name">{record.user_name || '-'}</Text>
             </Text>
             <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
-            {record && record.id_photo_other_type && (
+            {record && record.id_photo_other_type ? (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
-                历史第二证件类型：{SECOND_DOC_TYPE_LABELS[record.id_photo_other_type] || record.id_photo_other_type}（只读）
+                第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}（用户提交，只读）
+              </Text>
+            ) : (
+              <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-type-unset">
+                第二证件类型：未指定（历史数据）
               </Text>
             )}
             {record && record.intro_letter_url && (
@@ -366,6 +370,17 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
         <Tag data-testid="reject-kind-label" style={{ marginBottom: 8 }}>
           {faceReviewQueueLabel(record && record.kind)}
         </Tag>
+        {record && record.kind === 'second_doc' && (
+          record.id_photo_other_type ? (
+            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }} data-testid="second-doc-history-type">
+              第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}（用户提交，只读）
+            </Text>
+          ) : (
+            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }} data-testid="second-doc-type-unset">
+              第二证件类型：未指定（历史数据）
+            </Text>
+          )
+        )}
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
           驳回类型会展示给顾客；仅「其他（见审核备注）」需要填写驳回原因/审核备注。
         </Text>

@@ -623,8 +623,8 @@ func TestPaymentCallback_SessionFlow_RealCallback(t *testing.T) {
 	assert.Equal(t, int64(1), userCount, "repeat callback must not create a second account")
 }
 
-// TestRegistrationSecondDocType_Persisted (#2435, flipped by #3162): 顾客自填的
-// id_photo_other_type 在注册完成后**不再**持久化（类型已退役，历史列只读）。
+// TestRegistrationSecondDocType_Persisted (#2435, restored by #3562): 顾客自填的
+// id_photo_other_type 随第二证件照在注册完成后持久化到 users.id_photo_other_type。
 // 说明：走 legacy 完成路径（无预留用户）的自足用例 —— 既有 payment-callback
 // 用例存在存量性问题（iam_sub/Amount 口径过期，被全量套件在
 // TestImportInstruments panic 截断后长期未被运行，与 #1924 无关）。
@@ -645,6 +645,9 @@ func TestRegistrationSecondDocType_Persisted(t *testing.T) {
 		Name:             "测试会员",
 		Phone:            "13800176000",
 		IdPhotoOtherType: "student", // 顾客自行申报的类型
+		IDPhotos: map[string]string{
+			"other": "id_photos/pending_other_2435.jpg",
+		},
 	}
 	s := models.RegistrationSession{
 		ID:            uuid.New().String(),
@@ -674,8 +677,9 @@ func TestRegistrationSecondDocType_Persisted(t *testing.T) {
 
 	var user models.User
 	require.NoError(t, db.Where("iam_sub = ?", newUserID).First(&user).Error, "user created via legacy completion path")
-	// #3162 翻转（原 #2435：自报类型必须持久化）：类型/介绍信退役后注册完成不写这两列。
-	assert.Nil(t, user.IdPhotoOtherType, "customer-declared second-doc type must NOT persist after #3162")
+	// #3562: 第二证件类型随注册完成持久化。
+	require.NotNil(t, user.IdPhotoOtherType, "customer-declared second-doc type must persist")
+	assert.Equal(t, "student", *user.IdPhotoOtherType)
 
 	var session models.RegistrationSession
 	require.NoError(t, db.Where("id = ?", s.ID).First(&session).Error)

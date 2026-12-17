@@ -70,6 +70,10 @@ func uploadForm(side string) (*bytes.Buffer, string) {
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
 	_ = w.WriteField("side", side)
+	// #3562: 第二证件上传必须携带合法类型（共享夹具默认 student）。
+	if side == "other" {
+		_ = w.WriteField("second_doc_type", "student")
+	}
 	// Build the file part with an explicit image/jpeg Content-Type header
 	// (multipart.Writer would otherwise use application/octet-stream and the
 	// handler's MIME allowlist would reject it).

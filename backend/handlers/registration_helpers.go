@@ -29,7 +29,7 @@ type registerForm struct {
 	Ref              string                 `json:"ref"`
 	Address          map[string]interface{} `json:"address"`
 	IDPhotos         map[string]string      `json:"id_photos"`
-	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3162: historical field, accepted but ignored
+	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3562: user-selected second-doc type
 	IntroLetterURL   string                 `json:"intro_letter_url"`    // #3162: retired, accepted but ignored
 }
 
@@ -488,6 +488,13 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 					photoUpdates["id_photo_back"] = key
 				case "other":
 					photoUpdates["id_photo_other"] = key
+				}
+			}
+			// #3562: 用户自报的第二证件类型随第二证件照一起持久化；
+			// 历史会话缺类型/非法类型保持 NULL（不阻塞已支付建户）。
+			if form.IDPhotos["other"] != "" {
+				if docType := strings.TrimSpace(form.IdPhotoOtherType); validSecondDocType(docType) {
+					photoUpdates["id_photo_other_type"] = docType
 				}
 			}
 			if len(photoUpdates) > 0 {

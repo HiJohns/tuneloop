@@ -52,6 +52,18 @@ func faceReviewValidMaterialWhere(q *gorm.DB) *gorm.DB {
 	)
 }
 
+// #3562: second-document type enum shared by upload/registration/profile/review paths.
+// student | teacher | work | other (历史中文值由展示端只读 fallback)。
+const secondDocTypeRequiredMessage = "second_doc_type 必填且需为 student/teacher/work/other"
+
+func validSecondDocType(t string) bool {
+	switch t {
+	case "student", "teacher", "work", "other":
+		return true
+	}
+	return false
+}
+
 // WithdrawEmptyPendingReviewBatches idempotently rejects legacy pending
 // batches that no longer have valid ID photo material (#3560). It is called
 // once at startup after BootstrapDatabase so pre-existing empty rows are
@@ -416,7 +428,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		IdCardExpire    string `json:"id_card_expire"`    // #1807: 有效期（YYYY-MM-DD 或「长期」）
 		IdCardAuthority string `json:"id_card_authority"` // #1807: 签发机关
 		IdCardAddress   string `json:"id_card_address"`   // #1807: 证件住址
-		SecondDocType   string `json:"second_doc_type"`   // #3162: 第二证件类型已退役，接受但忽略
+		SecondDocType   string `json:"second_doc_type"`   // #3562: 兼容旧客户端字段，接受但忽略（用户所选类型为唯一权威）
 		// #3298: 员工已核对「证件照上的姓名 == 待确认姓名」。注册核身批次
 		// （kind != second_doc）approve 必须为 true；缺失/显式 false 一律 400。
 		NameMatchesIDCard bool `json:"name_matches_id_card"`
@@ -459,7 +471,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	collected := false
 	if req.Action == "approve" {
 		if batch.Kind == "second_doc" {
-			// #3162: 第二证件复审只复核证件照并置认证态 —— 类型已退役，不再必填。
+			// #3562: 第二证件复审只复核证件照并置认证态 —— 类型由用户提交，审核员不改类型。
 			if !secondDocPresent {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "user has no second document to review"})
 				return
@@ -508,7 +520,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		// - 未采录：员工填写 5 项实名信息一并落库
 		userUpdates := map[string]interface{}{}
 		if batch.Kind == "second_doc" {
-			// #3162: 第二证件复审只落认证态；类型为历史只读列（不回填）。
+			// #3562: 第二证件复审只落认证态；类型来自用户提交（审核请求忽略）。
 			userUpdates["id_photo_other_verified"] = true
 			userUpdates["updated_at"] = now
 		} else {
@@ -603,8 +615,12 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		snapshot["id_card_address"] = addr
 	}
 	// #3518: second_doc 快照记录当时第二证件照存储键与最近核身批次素材引用
-	// （仅 storage key，不存临时签名 URL；不写 second_doc_type，保持 #3162/#3298）。
+	// （仅 storage key，不存临时签名 URL）。#3562: 用户提交类型非空时记录 second_doc_type；
+	// 历史空类型省略该键（只读兼容，不阻塞审核）。
 	if batch.Kind == faceCaptureKindSecondDoc {
+		if docType := trimmedDeref(targetUser.IdPhotoOtherType); docType != "" {
+			snapshot["second_doc_type"] = docType
+		}
 		if targetUser.IdPhotoOther != nil {
 			if photoKey := normalizeMediaKey(strings.TrimSpace(*targetUser.IdPhotoOther)); photoKey != "" {
 				snapshot["second_doc_photo"] = photoKey
