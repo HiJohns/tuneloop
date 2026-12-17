@@ -657,6 +657,8 @@ steps:
 3. 支付页（type=damage）→ 可填写优惠码（OREZ 全免 / ENO 1%，服务端重算）→ 微信支付
 
 **关键规则**：
+- 四入口同源（#3602）：面板预览（`buildDamagePanelData`）、接受定损（`POST /api/appeals/:id/agree`）、支付页计算（`POST /api/pay/calculate`）与预支付（`POST /api/pay/prepay`）全部经 `computeDamageBreakdown`（折后租金 + 物流 + 未争议定损 − 已付合计含押金）
+- `POST /api/pay/prepay` 的 `order_type=damage` 采用服务端定价（忽略客户端 `amount`；无待付金额返回 40900），优惠码在服务端基额上重算
 - prepay order_type=damage 金额 = 补差金额（优惠码重算后），openid 由后端按 iam_sub 回填
 - OREZ → amount=0 走 waive 记账（applySideEffects damage case → 订单 completed + 结算退款）
 - 支付完成回调 → 订单 completed → instrument 恢复 available
@@ -682,7 +684,8 @@ steps:
 5. 未支付 → 订单保持当前状态（等待补缴）
 
 **关键规则**：
-- 补缴金额 = 应付 − 已付，服务端计算（禁止前端自算）
+- 补缴金额 = 应付 − 已付，服务端计算（禁止前端自算）；定损补缴同源 `computeDamageBreakdown`（折后租金 + 物流 + 未争议定损 − 已付合计含押金，优惠券已折入租金不重复计入）
+- 定损预支付（`POST /api/pay/prepay`）服务端定价：忽略客户端金额，按 `computeDamageBreakdown` 净缺口生成 pending 记录
 - 补缴记录唯一（同一订单未完成补缴时不重复生成；重复支付防重由 out_trade_no 幂等）
 - OREZ 全免 / ENO 优惠码对补缴同样生效（服务端重算，waive 走记账路径）
 - 补缴完成前订单不关单（completed）

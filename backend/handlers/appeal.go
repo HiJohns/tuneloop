@@ -655,32 +655,35 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	var nextOrderStatus string
 	var notifType, notifTitle, notifContent, notifActionType string
 
-	// #1724：补缴/退还按 refund 公式（damage − refund / refund − damage），
-	// 非押金对比——提前归还/剩余租金已折算进 actualRent 与 paidTotal。
+	// #3602：方向与金额统一由 computeDamageBreakdown 判定（D1/D5）——
+	// due = 折后租金 + 物流 + 定损，paid = 已付合计（含押金），
+	// pay/refund 为互斥净额；不再前后两次减扣或另写公式。
 	damageYuan := damageAmount.ToYuan()
-	refund, actualRent, paidTotal := computeDamageRefund(db, order, damageYuan)
-	shippingFee := order.ShippingFee.ToYuan()
-	// #1854：补缴净缺口 = damage + 折后租金 + 物流 − 已付（与 damageData.shortfall 同源）
-	shortfall := damageYuan + actualRent + shippingFee - paidTotal
-	if shortfall < 0 {
-		shortfall = 0
-	}
-	if damageYuan <= refund {
-		// 押金/余额退还：退 refund − damage
-		nextOrderStatus = models.OrderStatusDepositRefunding
-		damageReport.DepositDeducted = damageAmount
-		notifType = "refund"
-		notifActionType = "info"
-		notifTitle = "押金退还通知"
-		notifContent = fmt.Sprintf("定损金额 ¥%.2f，应退 ¥%.2f，将退还差额 ¥%.2f", damageYuan, refund, refund-damageYuan)
-	} else {
-		// 需补缴：净缺口（damage + 折后租金 + 物流 − 已付，#1854）
+	damageCents := int64(damageAmount)
+	bd := computeDamageBreakdown(db, order, &damageCents)
+	rentYuan := float64(bd.RentCents) / 100
+	payYuan := float64(bd.PayCents) / 100
+	refund := float64(bd.RefundCents) / 100
+	if bd.PayCents > 0 {
+		// 需补缴：净缺口
 		nextOrderStatus = order.Status // keep current status, wait for payment
 		damageReport.DepositDeducted = damageAmount
 		notifType = "payment"
 		notifActionType = "payment"
 		notifTitle = "定损付款通知"
-		notifContent = fmt.Sprintf("定损金额 ¥%.2f，实际租期租金 ¥%.2f，需补缴 ¥%.2f", damageYuan, actualRent, shortfall)
+		notifContent = fmt.Sprintf("定损金额 ¥%.2f，实际租期租金 ¥%.2f，需补缴 ¥%.2f", damageYuan, rentYuan, payYuan)
+	} else {
+		// 押金/余额退还（含恒等 0）：refund 已是最终净额，不再二次减 damage。
+		nextOrderStatus = models.OrderStatusDepositRefunding
+		damageReport.DepositDeducted = damageAmount
+		notifType = "refund"
+		notifActionType = "info"
+		notifTitle = "押金退还通知"
+		if bd.RefundCents > 0 {
+			notifContent = fmt.Sprintf("定损金额 ¥%.2f，应退 ¥%.2f", damageYuan, refund)
+		} else {
+			notifContent = fmt.Sprintf("定损金额 ¥%.2f，无额外补缴或退还", damageYuan)
+		}
 	}
 
 	// Update damage report
@@ -696,9 +699,9 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 		log.Printf("[AgreeDamage] Failed to update order status: %v", err)
 	}
 
-	// For payment-needed damage, create payment record（#1854：补缴 = 净缺口）
-	if damageYuan > refund && damageAmount > 0 && shortfall > 0 {
-		payDiff := models.FromYuan(shortfall)
+	// For payment-needed damage, create payment record（#3602：补缴 = 单一净额）
+	if bd.PayCents > 0 {
+		payDiff := models.Cents(bd.PayCents)
 		outTradeNo := fmt.Sprintf("dm_%s_%d", order.ID[:8], time.Now().Unix())
 
 		record := models.OrderPaymentRecord{
@@ -722,7 +725,7 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 			"message": "请完成支付",
 			"data": gin.H{
 				"payment_required": true,
-				"amount":           shortfall,
+				"amount":           payYuan,
 				"out_trade_no":     outTradeNo,
 				"damage_report_id": damageID,
 			},

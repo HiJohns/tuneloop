@@ -320,6 +320,18 @@ func PrepayOrder(c *gin.Context) {
 			}
 		}
 	}
+	// #3602 D4: damage prepay is priced from the single damage authority
+	// (loadDamagePayment -> computeDamageBreakdown), never the client-supplied
+	// amount. Zero payable damage is rejected before any record is created.
+	if req.OrderType == "damage" && effectiveOrderID != "" {
+		var calcResp PaymentCalculateResponse
+		loadDamagePayment(db, effectiveOrderID, &calcResp)
+		if calcResp.Amount <= 0 {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待支付的定损金额"})
+			return
+		}
+		baseAmount = models.Cents(math.Round(calcResp.Amount))
+	}
 	// #3516: coupon snapshot "original amount" must use the server-priced
 	// pre-coupon base, never models.FromYuan(req.Amount).
 	preCouponBaseAmount := baseAmount

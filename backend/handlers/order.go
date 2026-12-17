@@ -280,27 +280,13 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		}
 	}
 
-	// Actual rent days/amount: settlement if present, else derive from the
-	// pricing breakdown (actual tier fields) or delivered_at→returned_at.
-	// Helper returns cents; the refund formula works in cents
-	// (#1728 P3: API amounts are cents, frontend renders ÷100).
-	actualRentDays, actualRentCents := deriveActualRent(db, order, settlementData, pricingBreakdownData)
+	// Actual rent days: settlement if present, else derive from the pricing
+	// breakdown (actual tier fields) or delivered_at→returned_at. All amounts
+	// (rent/shipping/damage/paid/refund/shortfall) come from the single
+	// computeDamageBreakdown authority in cents (#3602, D1/D8).
+	actualRentDays, _ := deriveActualRent(db, order, settlementData, pricingBreakdownData)
+	bd := computeDamageBreakdown(db, *order, nil)
 
-	// #1852 B2（产品拍板：定损扣款按折后口径）：优惠码订单实租租金应收以段模型
-	// 折后值（DiscountedRent，元）为权威——原价口径使定损预览与结算分裂
-	// （16fdfb81: 原价 ¥36 vs 折后 ¥0.36）。段模型不可用保持 deriveActualRent 原价。
-	if sr := computeSettlement(*order, db); sr.SegmentModel && sr.DiscountedRent > 0 {
-		actualRentCents = int64(math.Round(sr.DiscountedRent * 100))
-	}
-
-	// Refund = paid total - damage - actual rent - shipping fee (#1707).
-	paidTotal := int64(0)
-	var paidRecords []models.OrderPaymentRecord
-	db.Where("order_id = ? AND status = ? AND type = ?", order.ID, "paid", "payment").
-		Find(&paidRecords)
-	for _, pr := range paidRecords {
-		paidTotal += int64(pr.Amount)
-	}
 	damageAmount := int64(0)
 	description := ""
 	status := ""
@@ -332,13 +318,6 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		disputedAmount = 0
 	}
 	settledDamageCents := damageAmount - disputedAmount
-	net := paidTotal - settledDamageCents - actualRentCents - int64(order.ShippingFee)
-	refund := net
-	shortfall := int64(0)
-	if net < 0 {
-		refund = 0
-		shortfall = -net
-	}
 
 	return map[string]interface{}{
 		"report_id":                reportID,
@@ -347,12 +326,12 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		"status":                   status,
 		"photos":                   photos,
 		"actual_rent_days":         actualRentDays,
-		"actual_rent_amount":       actualRentCents,
-		"shipping_fee":             int64(order.ShippingFee),
-		"deposit":                  int64(order.Deposit),
-		"paid_total":               paidTotal,
-		"refund":                   refund,
-		"shortfall":                shortfall, // #1852: 应补缴方向（damage+租金+物流 > 已付时）
+		"actual_rent_amount":       bd.RentCents,
+		"shipping_fee":             bd.ShippingCents,
+		"deposit":                  bd.DepositCents,
+		"paid_total":               bd.PaidTotalCents,
+		"refund":                   bd.RefundCents,
+		"shortfall":                bd.PayCents, // #1852/#3602: 应补缴方向（单一计算函数）
 		"disputed_amount":          disputedAmount,
 		"undisputed_damage_amount": settledDamageCents,
 		"dispute_status":           disputeStatusOfOrDefault(dispute),

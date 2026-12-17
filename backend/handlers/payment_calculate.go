@@ -309,37 +309,25 @@ func loadDamagePayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
 			return
 		}
 	}
-	damageAmount := models.Cents(0)
-	if report.DamageAmount != nil {
-		damageAmount = *report.DamageAmount
-	}
 	var order models.Order
 	if err := db.Where("id = ?", report.LeaseID).First(&order).Error; err != nil {
 		return
 	}
 
-	// #1854：净缺口口径（damage + 折后租金 + 物流 − 已付），与 damageData.shortfall 同源
-	damageYuan := damageAmount.ToYuan()
-	refund, actualRent, paidTotal := computeDamageRefund(db, order, damageYuan)
-	shippingFee := order.ShippingFee.ToYuan()
-	payAmountYuan := damageYuan + actualRent + shippingFee - paidTotal
-	if payAmountYuan < 0 {
-		payAmountYuan = 0
-	}
-	payAmount := models.FromYuan(payAmountYuan)
+	// #3602：净缺口统一由 computeDamageBreakdown 计算（全部分）。
+	bd := computeDamageBreakdown(db, order, nil)
 
 	resp.Title = "定损赔偿"
-	resp.Amount = float64(payAmount)
+	resp.Amount = float64(bd.PayCents)
 	resp.Details = map[string]interface{}{
-		"paid_breakdown": map[string]float64{
-			"actual_rent": actualRent,
-			"shipping":    shippingFee,
-			"paid_total":  paidTotal,
-			"refund":      refund,
-		},
-		"damage_amount":     float64(damageAmount),
-		"deposit_deduction": math.Min(float64(order.Deposit), float64(damageAmount)),
-		"pay_amount":        payAmount,
+		"rent_subtotal":     models.Cents(bd.RentCents),
+		"deposit":           models.Cents(bd.DepositCents),
+		"shipping_fee":      models.Cents(bd.ShippingCents),
+		"paid_total":        models.Cents(bd.PaidTotalCents),
+		"damage_amount":     models.Cents(bd.DamageCents),
+		"deposit_deduction": models.Cents(bd.DepositDeductionCents),
+		"pay_amount":        models.Cents(bd.PayCents),
+		"refund_amount":     models.Cents(bd.RefundCents),
 	}
 }
 
