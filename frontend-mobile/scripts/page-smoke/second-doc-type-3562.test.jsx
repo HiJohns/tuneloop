@@ -41,15 +41,20 @@ const reactProps = (el) => {
   const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))
   return key ? el[key] : null
 }
-const pickerRange = (testid) => {
-  const el = document.querySelector(`[data-testid="${testid}"]`)
-  const range = reactProps(el)?.range
-  return Array.isArray(range) ? range : []
+// #3562 Round 1 fix: H5 renders a real native <select> with four <option> values;
+// tests assert DOM options and drive the control through a real change event.
+const TYPE_OPTION_LABELS = ['学生证', '教职工证', '工作证', '其他']
+const pickerEl = (testid) => document.querySelector(`[data-testid="${testid}"]`)
+const pickerOptionLabels = (testid) => {
+  const el = pickerEl(testid)
+  if (!el || !el.options) return []
+  return Array.from(el.options).map((o) => String(o.textContent || '').trim())
 }
-const chooseType = async (testid, index) => {
-  const el = document.querySelector(`[data-testid="${testid}"]`)
-  const props = reactProps(el)
-  await act(async () => { props.onChange({ detail: { value: index } }) })
+const typeOptionCount = (testid) => pickerOptionLabels(testid)
+  .filter((label) => TYPE_OPTION_LABELS.includes(label)).length
+const chooseType = async (testid, code) => {
+  const el = pickerEl(testid)
+  await act(async () => { fireEvent.change(el, { target: { value: code } }) })
 }
 const fileInputs = () => Array.from(document.querySelectorAll('input[type="file"]'))
 const fillRegisterFields = () => {
@@ -140,9 +145,11 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     vi.stubGlobal('fetch', fetchMock)
     let view = renderEditProfile()
     await waitFor(() => expect(bodyText()).toContain('学生证'))
-    const editRange = pickerRange('edit-second-doc-type-picker')
-    const editOptions = editRange.length === 4 ? 4 : editRange.length
-    const editPrefilled = bodyText().includes('学生证') && bodyText().includes('第二证件类型') ? 1 : 0
+    const editSelect = pickerEl('edit-second-doc-type-picker')
+    const editOptions = typeOptionCount('edit-second-doc-type-picker')
+    const editOptionLabels = Array.from(editSelect.options).map((o) => String(o.textContent || '').trim())
+    expect(editOptionLabels).toEqual(expect.arrayContaining(TYPE_OPTION_LABELS))
+    const editPrefilled = editSelect.value === 'student' && bodyText().includes('第二证件类型') ? 1 : 0
     const introAbsentEdit = bodyText().includes('介绍信') ? 0 : 1
     fireEvent.click(Array.from(document.querySelectorAll('button')).find((b) => String(b.textContent || '').trim() === '保存'))
     await waitFor(() => expect(putBody).toBeTruthy())
@@ -225,7 +232,7 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     vi.stubGlobal('fetch', fetchMock4)
     view = renderEditProfile()
     await waitFor(() => expect(view.getByTestId('second-doc-rejected')).toBeTruthy())
-    await chooseType('edit-second-doc-type-picker', 0) // student
+    await chooseType('edit-second-doc-type-picker', 'student')
     let clickedInput = null
     vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function clickStub() { clickedInput = this })
     fireEvent.click(view.getByTestId('second-doc-resubmit'))
@@ -257,8 +264,9 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     vi.stubGlobal('fetch', fetchMockRegister)
     renderRegister()
     await waitFor(() => expect(document.querySelector('[data-testid="register-second-doc-type-picker"]')).toBeTruthy())
-    const registerRange = pickerRange('register-second-doc-type-picker')
-    const registerOptions = registerRange.length === 4 ? 4 : registerRange.length
+    const registerOptions = typeOptionCount('register-second-doc-type-picker')
+    expect(pickerOptionLabels('register-second-doc-type-picker'))
+      .toEqual(expect.arrayContaining(TYPE_OPTION_LABELS))
     const introAbsentRegister = bodyText().includes('介绍信') ? 0 : 1
     emit(`R3_REGISTER_TYPE_OPTIONS=${registerOptions}`)
     expect(registerOptions).toBe(4)
@@ -283,9 +291,9 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     fireEvent.change(fileInputs()[0], { target: { files: [makeFile('front.jpg')] } })
     fireEvent.change(fileInputs()[1], { target: { files: [makeFile('back.jpg')] } })
     await waitFor(() => expect(fileInputs().length).toBe(3))
-    await chooseType('register-second-doc-type-picker', 0)
+    await chooseType('register-second-doc-type-picker', 'student')
     fireEvent.change(fileInputs()[2], { target: { files: [makeFile()] } })
-    await chooseType('register-second-doc-type-picker', -1) // clear type while file still pending
+    await chooseType('register-second-doc-type-picker', '') // clear type while file still pending
     await waitFor(() => expect(registerButton().disabled).toBe(false))
     alertSpy.mockClear()
     fireEvent.click(registerButton())
@@ -320,7 +328,7 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     fireEvent.change(fileInputs()[0], { target: { files: [makeFile('front.jpg')] } })
     fireEvent.change(fileInputs()[1], { target: { files: [makeFile('back.jpg')] } })
     await waitFor(() => expect(fileInputs().length).toBe(3))
-    await chooseType('register-second-doc-type-picker', 0)
+    await chooseType('register-second-doc-type-picker', 'student')
     fireEvent.change(fileInputs()[2], { target: { files: [makeFile()] } })
     await waitFor(() => expect(registerButton().disabled).toBe(false))
     fireEvent.click(registerButton())
@@ -345,7 +353,9 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     vi.stubGlobal('fetch', fetchMockProfile)
     window.localStorage.setItem('agreement_consent_result', 'agree')
     view = renderProfileComplete()
-    const profileOptions = pickerRange('profile-complete-second-doc-type-picker').length
+    const profileOptions = typeOptionCount('profile-complete-second-doc-type-picker')
+    expect(pickerOptionLabels('profile-complete-second-doc-type-picker'))
+      .toEqual(expect.arrayContaining(TYPE_OPTION_LABELS))
     const introAbsentProfile = bodyText().includes('介绍信') ? 0 : 1
     await waitFor(() => expect(fileInputs().length).toBe(2))
     await act(async () => {
@@ -357,9 +367,9 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     fireEvent.change(fileInputs()[0], { target: { files: [makeFile('front.jpg')] } })
     fireEvent.change(fileInputs()[1], { target: { files: [makeFile('back.jpg')] } })
     await waitFor(() => expect(fileInputs().length).toBe(3))
-    await chooseType('profile-complete-second-doc-type-picker', 0)
+    await chooseType('profile-complete-second-doc-type-picker', 'student')
     fireEvent.change(fileInputs()[2], { target: { files: [makeFile()] } })
-    await chooseType('profile-complete-second-doc-type-picker', -1)
+    await chooseType('profile-complete-second-doc-type-picker', '')
     toastSpy.mockClear()
     fireEvent.click(screen.getByText('支付会员费'))
     await waitFor(() => expect(toastSpy.mock.calls.some(([m]) => String(m).includes('请先选择第二证件类型'))).toBe(true))

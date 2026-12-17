@@ -65,14 +65,14 @@ vi.mock('../../src/components/IdPhotoUploader', () => ({
 }))
 vi.mock('../../src/i18n', () => ({ t: (s) => s }))
 
-// 类型选择控件 = Picker 在 H5 shim 为 select，range 属性/React props 携带四选项。
+// 类型选择控件（H5）= 原生 select，四个可选 option 直接来自 DOM。
 const TYPE_OPTION_LABELS = ['学生证', '教职工证', '工作证', '其他']
 const typeOptionCount = () => {
   const el = document.querySelector('select[data-testid$="second-doc-type-picker"]')
   if (!el) return 0
-  const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))
-  const range = key ? el[key].range : null
-  return Array.isArray(range) ? range.filter((l) => TYPE_OPTION_LABELS.includes(l)).length : 0
+  return Array.from(el.options)
+    .map((o) => String(o.textContent || '').trim())
+    .filter((l) => TYPE_OPTION_LABELS.includes(l)).length
 }
 
 const bodyText = () => document.body.textContent || ''

@@ -372,17 +372,27 @@ export default function ProfileComplete() {
       <Text style={{ fontSize: 14, fontWeight: '600', color: '#000', width: '100%', marginBottom: 8 }}>{t("第二证件照（可选）")}</Text>
       <Text style={{ fontSize: 12, color: '#52525b', width: '100%', marginBottom: 6 }}>{t("第二证件类型")}</Text>
       <View style={{ width: '100%', marginBottom: 12 }}>
-        <Picker data-testid="profile-complete-second-doc-type-picker" mode="selector"
-          range={SECOND_DOC_OPTIONS.map(o => o.label)}
-          value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
-          onChange={e => {
-            const idx = Number(e?.detail?.value ?? e?.target?.value)
-            setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
-          }}>
-          <View style={{ border: '1px solid #d4d4d8', borderRadius: 12, height: '44px', display: 'flex', alignItems: 'center', padding: '0 16px', boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af' }}>
-            {SECOND_DOC_LABELS[secondDocType] || t('请选择第二证件类型')}
-          </View>
-        </Picker>
+        {env.isMiniProgram ? (
+          <Picker data-testid="profile-complete-second-doc-type-picker" mode="selector"
+            range={SECOND_DOC_OPTIONS.map(o => o.label)}
+            value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
+            onChange={e => {
+              const idx = Number(e?.detail?.value ?? e?.target?.value)
+              setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
+            }}>
+            <View style={{ border: '1px solid #d4d4d8', borderRadius: 12, height: '44px', display: 'flex', alignItems: 'center', padding: '0 16px', boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af' }}>
+              {SECOND_DOC_LABELS[secondDocType] || t('请选择第二证件类型')}
+            </View>
+          </Picker>
+        ) : (
+          <select data-testid="profile-complete-second-doc-type-picker"
+            style={{ width: '100%', border: '1px solid #d4d4d8', borderRadius: 12, height: '44px', padding: '0 16px', boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af', backgroundColor: '#fff' }}
+            value={secondDocType}
+            onChange={e => setSecondDocType(e.target.value)}>
+            <option value="">{t('请选择第二证件类型')}</option>
+            {SECOND_DOC_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+          </select>
+        )}
       </View>
       {/* #2044: 审核提示（上传后用户不知会送审） */}
       <Text style={{ fontSize: 12, color: '#71717a', width: '100%', marginBottom: 24, lineHeight: '18px' }}>

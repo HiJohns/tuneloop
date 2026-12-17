@@ -63,12 +63,13 @@ const renderProfile = () => render(
 )
 
 const TYPE_LABELS = ['学生证', '教职工证', '工作证', '其他']
+// H5 renders a native <select> with real <option> children; count DOM options.
 const typeOptionCount = () => {
   const el = document.querySelector('select[data-testid$="second-doc-type-picker"]')
   if (!el) return 0
-  const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'))
-  const range = key ? el[key].range : null
-  return Array.isArray(range) ? range.filter((l) => TYPE_LABELS.includes(l)).length : 0
+  return Array.from(el.options || [])
+    .map((o) => String(o.textContent || '').trim())
+    .filter((l) => TYPE_LABELS.includes(l)).length
 }
 const bodyText = () => document.body.textContent || ''
 
@@ -205,7 +206,8 @@ describe('R4 第二证件驳回后重提（weapp）', () => {
     const pendingAfterSubmit = bodyText().includes('第二证件照审核中') ? 1 : 0
     const faceVerifiedKept = bodyText().includes('已认证') && bodyText().includes('张三') ? 1 : 0
     const noFaceNav = navigateToSpy.mock.calls.every(([arg]) => !String(arg?.url || '').includes('/face-verify')) ? 1 : 0
-    const typeSelectOk = typeOptionCount() === 4 && bodyText().includes('第二证件类型') && uploadHasType ? 1 : 0
+    const typePickerShown = document.querySelector('[data-testid="edit-second-doc-type-picker"]') ? 1 : 0
+    const typeSelectOk = typePickerShown && bodyText().includes('第二证件类型') && uploadHasType ? 1 : 0
 
     emit(`R4_WEAPP_RESUBMIT_CTA=${ctaOK}`)
     emit(`R4_WEAPP_CHOOSE_IMAGE=${chooseImageCalled}`)

@@ -261,17 +261,28 @@ export default function Register() {
           </View>
           <View className="mt-2">
             <Text className="text-xs text-gray-600 mb-1 block">第二证件类型</Text>
-            <Picker data-testid="register-second-doc-type-picker" mode="selector"
-              range={SECOND_DOC_OPTIONS.map(o => o.label)}
-              value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
-              onChange={e => {
-                const idx = Number(e?.detail?.value ?? e?.target?.value)
-                setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
-              }}>
-              <View className="border border-gray-300 rounded-lg px-4 py-3 text-sm bg-white mb-2" style={{ color: secondDocType ? '#000' : '#9ca3af' }}>
-                {SECOND_DOC_LABELS[secondDocType] || '请选择第二证件类型'}
-              </View>
-            </Picker>
+            {env.isMiniProgram ? (
+              <Picker data-testid="register-second-doc-type-picker" mode="selector"
+                range={SECOND_DOC_OPTIONS.map(o => o.label)}
+                value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
+                onChange={e => {
+                  const idx = Number(e?.detail?.value ?? e?.target?.value)
+                  setSecondDocType(SECOND_DOC_OPTIONS[idx]?.code || '')
+                }}>
+                <View className="border border-gray-300 rounded-lg px-4 py-3 text-sm bg-white mb-2" style={{ color: secondDocType ? '#000' : '#9ca3af' }}>
+                  {SECOND_DOC_LABELS[secondDocType] || '请选择第二证件类型'}
+                </View>
+              </Picker>
+            ) : (
+              <select data-testid="register-second-doc-type-picker"
+                className="border border-gray-300 rounded-lg px-4 py-2 text-sm bg-white mb-2"
+                style={{ width: '100%', boxSizing: 'border-box', color: secondDocType ? '#000' : '#9ca3af' }}
+                value={secondDocType}
+                onChange={e => setSecondDocType(e.target.value)}>
+                <option value="">请选择第二证件类型</option>
+                {SECOND_DOC_OPTIONS.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+              </select>
+            )}
           </View>
           <View className="flex flex-row gap-3 mt-2">
             <View className="flex-1 flex justify-center">
