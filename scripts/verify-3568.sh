@@ -217,8 +217,20 @@ r4)
     sed -n "$((import_line-6)),$((import_line+4))p" "$LIST" | grep -Fq '{isInventoryManager && (' && v=1
   fi
   note "LIST_IMPORT_MANAGER_ONLY=$v"
+  v=0
+  field_line="$(grep -n 'const fieldOptions = \[' "$LIST" | head -1 | cut -d: -f1)"
+  if [ -n "$field_line" ]; then
+    field_block="$(sed -n "${field_line},$((field_line+16))p" "$LIST")"
+    if printf '%s\n' "$field_block" | grep -Fq '...(isInventoryManager ? [' && \
+       printf '%s\n' "$field_block" | grep -Fq "{ label: '日租金', value: 'daily_rate' }" && \
+       printf '%s\n' "$field_block" | grep -Fq "{ label: '押金', value: 'deposit' }" && \
+       printf '%s\n' "$field_block" | grep -Fq "{ label: '逾期租金', value: 'overdue_daily_fee' }"; then
+      v=1
+    fi
+  fi
+  note "LIST_EXPORT_FIELD_OPTIONS_MANAGER_ONLY=$v"
 
-  for k in STOCK_USES_INVENTORY_PREDICATE STOCK_NO_DELETE_CUSPERM_PROXY STOCK_HIDES_NON_MANAGER_ACTIONS DETAIL_SKIPS_PRICING_FOR_STAFF DETAIL_HIDES_PRICE_SUMMARY_FOR_STAFF DETAIL_HIDES_PRICE_TAB_FOR_STAFF DETAIL_HIDES_DELETE_FOR_STAFF FORM_PRICING_MANAGER_ONLY FORM_OMITS_PRICE_FIELDS_FOR_STAFF LIST_DELETE_MANAGER_ONLY LIST_IMPORT_MANAGER_ONLY; do
+  for k in STOCK_USES_INVENTORY_PREDICATE STOCK_NO_DELETE_CUSPERM_PROXY STOCK_HIDES_NON_MANAGER_ACTIONS DETAIL_SKIPS_PRICING_FOR_STAFF DETAIL_HIDES_PRICE_SUMMARY_FOR_STAFF DETAIL_HIDES_PRICE_TAB_FOR_STAFF DETAIL_HIDES_DELETE_FOR_STAFF FORM_PRICING_MANAGER_ONLY FORM_OMITS_PRICE_FIELDS_FOR_STAFF LIST_DELETE_MANAGER_ONLY LIST_IMPORT_MANAGER_ONLY LIST_EXPORT_FIELD_OPTIONS_MANAGER_ONLY; do
     expect_token "$k" 1
   done
 
@@ -247,7 +259,7 @@ r5)
   ( cd "$REPO" && heavy bash scripts/tests/test_migrate_3568.sh ) > "$M_LOG" 2>&1
   T=$?
   [ "$T" = "0" ] || fail "migrate test exit=$T"
-  for key in MIGRATE_PLAN_UPDATES MIGRATE_SKIPPED MIGRATE_BAD_ROW MIGRATE_MALFORMED_EXIT MIGRATE_DRY_RUN_WRITES MIGRATE_DELETE_BIT_CLEARED MIGRATE_OTHER_BITS_PRESERVED MIGRATE_IDEMPOTENT MIGRATE_CONFIRM_REQUIRED MIGRATE_FIXTURE_APPLY_REJECTED MIGRATE_RESULT_PASS; do
+  for key in MIGRATE_PLAN_UPDATES MIGRATE_SKIPPED MIGRATE_BAD_ROW MIGRATE_MALFORMED_EXIT MIGRATE_DRY_RUN_WRITES MIGRATE_DELETE_BIT_CLEARED MIGRATE_OTHER_BITS_PRESERVED MIGRATE_IDEMPOTENT MIGRATE_CONFIRM_REQUIRED MIGRATE_FIXTURE_APPLY_REJECTED MIGRATE_RESULT_PASS MIGRATE_LIVE_CONTRACT_MISSING MIGRATE_LIVE_NO_SILENT_PASS MIGRATE_LIVE_WRITE_UNSUPPORTED; do
     emit_file_token "$M_LOG" "$key"
   done
   expect_token MIGRATE_PLAN_UPDATES 1
@@ -261,6 +273,9 @@ r5)
   expect_token MIGRATE_CONFIRM_REQUIRED 1
   expect_token MIGRATE_FIXTURE_APPLY_REJECTED 1
   expect_token MIGRATE_RESULT_PASS 1
+  expect_token MIGRATE_LIVE_CONTRACT_MISSING 1
+  expect_token MIGRATE_LIVE_NO_SILENT_PASS 1
+  expect_token MIGRATE_LIVE_WRITE_UNSUPPORTED 1
   finish "$NAME"
   ;;
 r6)
@@ -301,6 +316,13 @@ r6)
   note "DOC_PERMISSIONS_MIGRATION=$v"
 
   v=0
+  grep -Fq 'API_CONTRACT_MISSING' "$PERM" && \
+  grep -Fq 'API_CONTRACT_UNSUPPORTED=relation_cus_perm_write' "$PERM" && \
+  grep -Fq 'RESULT: FAIL' "$PERM" && \
+  grep -Fq "printf 'u1|a@b|8\\n'" "$PERM" && v=1
+  note "DOC_PERMISSIONS_MIGRATION_FAILCLOSED=$v"
+
+  v=0
   grep -Fq '库存监控角色边界' "$UI" && grep -Fq 'INVENTORY_STOCK_PERMISSION' "$UI" && grep -Fq '仅对 `merchant_admin` / `site_admin` 可见可进' "$UI" && v=1
   note "DOC_UI_STOCK_ROLE=$v"
 
@@ -337,6 +359,7 @@ r6)
   grep -Fq '价格列按 `instrument:delete` 裁剪' "$UI" && STALE_DOC=1
   grep -Fq '无 `instrument:delete` 的账号' "$API" && STALE_DOC=1
   grep -Fq '网点员工 | site_member | 11' "$PERM" && STALE_DOC=1
+  grep -Fq "uid|email|cus_perm\\n" "$PERM" && STALE_DOC=1
   if [ "$STALE_DOC" != "0" ]; then fail "stale contradictory doc wording remains"; fi
 
   expect_token DOC_PERMISSIONS_STAFF_NO_DELETE 1
@@ -344,6 +367,7 @@ r6)
   expect_token DOC_PERMISSIONS_STOCK_ROLE 1
   expect_token DOC_PERMISSIONS_WAREHOUSE_STAFF 1
   expect_token DOC_PERMISSIONS_MIGRATION 1
+  expect_token DOC_PERMISSIONS_MIGRATION_FAILCLOSED 1
   expect_token DOC_UI_STOCK_ROLE 1
   expect_token DOC_UI_WAREHOUSE_ROLE 1
   expect_token DOC_UI_PRICE_VISIBILITY 1
@@ -361,7 +385,7 @@ r6)
 
   REG_LOG="$WORK/r6-regression.log"
   REG_RC=0
-  ( cd "$REPO/backend" && heavy go test ./handlers -run '^(TestInstrumentListPricing2528_R[12]|TestInstrumentListOverdue2537_R1|TestAssetDetail2529_R1|TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestInstrumentWriteScope3241|TestInstrumentReadEndpointsPerm2587|TestAuthorizedPassthrough2587|TestInventoryAccess3568)$' -count=1 -v -timeout 20m ) >> "$REG_LOG" 2>&1 || REG_RC=1
+  ( cd "$REPO/backend" && heavy go test ./handlers -run '^(TestInstrumentListPricing2528_R[12]|TestInstrumentListOverdue2537_R1|TestAssetDetail2529_R1|TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestInstrumentWriteScope3241|TestInstrumentReadEndpointsPerm2587|TestAuthorizedPassthrough2587|TestInventoryAccess3568|TestCreateInstrumentSavesAllFields|TestUpdateInstrumentPricingField|TestCreateInstrumentExplicitZeroDeposit_2444|TestUpdateInstrumentExplicitZeroDeposit_2444|TestUpdateInstrumentPricingClearsOverride3198|TestUpdateInstrumentUnmentionedOverrideKept3198|TestUpdateInstrumentBaseRateAndDepositClearsOverride3198|TestUpdateInstrumentPricingReadPathParity3198)$' -count=1 -v -timeout 20m ) >> "$REG_LOG" 2>&1 || REG_RC=1
   ( cd "$REPO/backend" && heavy go test . -run '^(TestInstrumentPermRoutes2586|TestInstrumentReadRoutes2587|TestInventoryRoutes3568)$' -count=1 -v -timeout 10m ) >> "$REG_LOG" 2>&1 || REG_RC=1
   ( cd "$REPO/backend" && heavy go test ./middleware -run '^(TestInventoryManagerRole3568|TestRequireInventoryManagerRole3568)$' -count=1 -v -timeout 10m ) >> "$REG_LOG" 2>&1 || REG_RC=1
   ( cd "$REPO/backend" && heavy go test ./services -run '^TestRoleTemplates3568$' -count=1 -v -timeout 10m ) >> "$REG_LOG" 2>&1 || REG_RC=1

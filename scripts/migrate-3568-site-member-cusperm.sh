@@ -21,14 +21,24 @@
 # Live mode requires (env or scripts/.env):
 #   BEACONIAM_INTERNAL_URL, IAM_CLIENT_ID, IAM_CLIENT_SECRET (or IAM_SECRET),
 #   IAM_NAMESPACE, IAM_ORG_ID (target organization / merchant root org id).
+# Live discovery reads GET /api/v1/organizations/:id/users and GET
+# /api/v1/users/:id (organizations[].functional_roles/cus_perm/cus_perm_ext).
+# It is fail-closed: when the IAM API cannot supply the relation-level
+# cus_perm/cus_perm_ext fields (current beaconiam GetUser has no cus_perm, and
+# PUT .../customer-permissions writes user_permission_overrides — not the
+# relation snapshot), the script prints API_CONTRACT_MISSING / RESULT: FAIL
+# with exit 1 and zero writes instead of reporting a silent no-op PASS.
+# Live --yes is likewise refused (API_CONTRACT_UNSUPPORTED=
+# relation_cus_perm_write) until IAM exposes a relation-level write API.
 # This script is NEVER run automatically by deploy/startup; production IAM
 # writes require explicit Owner approval.
 #
 # Machine-readable keys: ACTION=UPDATE|SKIP, PLAN_UPDATES, SKIPPED, BAD_ROW,
 #   ROW_FIELDS, BAD_PERM, MIGRATE_INVALID, APPLY_READY, APPLY_CONFIRM_MISMATCH,
-#   DB_WRITES, RESULT: PASS|FAIL.
-# Exit codes: 0 success, 1 runtime/I/O failure, 2 bad args/confirm mismatch,
-#   3 malformed input rows.
+#   API_CONTRACT_MISSING, API_CONTRACT_UNSUPPORTED, DB_WRITES,
+#   RESULT: PASS|FAIL.
+# Exit codes: 0 success, 1 runtime/I/O/API-contract failure, 2 bad args/confirm
+#   mismatch, 3 malformed input rows.
 # =============================================================================
 set -uo pipefail
 
@@ -57,6 +67,8 @@ ENV_FILE="$SCRIPT_DIR/.env"
 
 cleanup_scratch() {
   [[ -n "${PLAN_FILE:-}" ]] && rm -f "$PLAN_FILE"
+  [[ -n "${LIVE_ROWS_FILE:-}" ]] && rm -f "$LIVE_ROWS_FILE"
+  [[ -n "${LIVE_EXT_FILE:-}" ]] && rm -f "$LIVE_EXT_FILE"
 }
 
 # --- argument gates ---------------------------------------------------------
@@ -115,6 +127,25 @@ echo "Bit to clear: 3 (instrument:delete, mask $DELETE_MASK)"
 echo "Preserve:    new_perm = old_perm & ~$DELETE_MASK"
 echo "============================================"
 
+live_fail() {
+  echo "ERROR: $*"
+  echo "DB_WRITES=0"
+  echo "RESULT: FAIL"
+  exit 1
+}
+
+# Live apply is fail-closed: beaconiam has no relation-level cus_perm write API
+# (PUT /organizations/:id/users/:uid/customer-permissions writes a
+# user_permission_overrides row, which cannot clear an existing relation bit).
+if [[ -z "$FIXTURE" && "$APPLY_REQUESTED" = true ]]; then
+  echo "API_CONTRACT_UNSUPPORTED=relation_cus_perm_write"
+  live_fail "current IAM API cannot write relation-level cus_perm/cus_perm_ext; refusing to write an override row that cannot clear the relation snapshot"
+fi
+
+mkdir -p "$PROJECT_ROOT/tmp"
+PLAN_FILE="$(mktemp "$PROJECT_ROOT/tmp/migrate-3568-plan.XXXXXX")"
+trap cleanup_scratch EXIT
+
 ROWS=""
 if [[ -n "$FIXTURE" ]]; then
   if [[ "$FIXTURE" = "-" ]]; then
@@ -130,67 +161,143 @@ if [[ -n "$FIXTURE" ]]; then
   fi
 else
   if [[ -z "$CLIENT_SECRET" ]]; then
-    echo "ERROR: IAM_CLIENT_SECRET (or IAM_SECRET) is required in live mode"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
+    live_fail "IAM_CLIENT_SECRET (or IAM_SECRET) is required in live mode"
   fi
   if [[ -z "$ORG_ID" ]]; then
-    echo "ERROR: IAM_ORG_ID is required in live mode (target merchant/site organization id)"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
+    live_fail "IAM_ORG_ID is required in live mode (target merchant/site organization id)"
   fi
   TOKEN_RESP=$(curl -sf -X POST "$IAM_URL/api/v1/auth/token" \
     -H 'Content-Type: application/json' \
-    -d "{\"grant_type\":\"client_credentials\",\"client_id\":\"$CLIENT_ID\",\"client_secret\":\"$CLIENT_SECRET\"}" 2>&1) || {
-    echo "ERROR: Failed to get IAM client token: $TOKEN_RESP"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
-  }
-  TOKEN=$(printf '%s' "$TOKEN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))" 2>/dev/null)
+    -d "{\"grant_type\":\"client_credentials\",\"client_id\":\"$CLIENT_ID\",\"client_secret\":\"$CLIENT_SECRET\"}" 2>&1) || \
+    live_fail "Failed to get IAM client token: $TOKEN_RESP"
+  TOKEN=$(printf '%s' "$TOKEN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))" 2>/dev/null) || \
+    live_fail "no access_token in IAM response"
   if [[ -z "$TOKEN" ]]; then
-    echo "ERROR: no access_token in IAM response"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
+    live_fail "no access_token in IAM response"
   fi
   USERS_RESP=$(curl -sf "$IAM_URL/api/v1/organizations/$ORG_ID/users" \
-    -H "Authorization: Bearer $TOKEN" 2>&1) || {
-    echo "ERROR: Failed to list organization users: $USERS_RESP"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
-  }
-  ROWS=$(printf '%s' "$USERS_RESP" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-users = data.get('users', data.get('data', []))
-if isinstance(users, dict):
-    users = users.get('users', users.get('data', []))
+    -H "Authorization: Bearer $TOKEN" 2>&1) || \
+    live_fail "Failed to list organization users: $USERS_RESP"
+  USER_IDS=$(printf '%s' "$USERS_RESP" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception as exc:
+    print("ERROR:invalid JSON in organization users response: %s" % exc)
+    sys.exit(1)
+users = data.get("users") if isinstance(data, dict) else None
+if not isinstance(users, list):
+    print("ERROR:organization users response missing users list")
+    sys.exit(1)
 for u in users:
-    role = str(u.get('role_template', u.get('role', ''))).lower()
-    roles = u.get('roles') or u.get('functional_roles') or []
-    blob = role + ' ' + ' '.join(str(r).lower() for r in roles)
-    if 'site_member' not in blob and 'merchant_staff' not in blob:
-        continue
-    uid = u.get('id', u.get('user_id', ''))
-    email = u.get('email', '')
-    cus_perm = u.get('cus_perm', 0)
-    print(f'{uid}|{email}|{cus_perm}')
-" 2>/dev/null) || {
-    echo "ERROR: failed to parse IAM user list"
-    echo "DB_WRITES=0"
-    echo "RESULT: FAIL"
-    exit 1
-  }
+    if not isinstance(u, dict):
+        print("ERROR:malformed user row")
+        sys.exit(1)
+    uid = u.get("user_id") or u.get("id")
+    if not uid:
+        print("ERROR:user row missing user_id")
+        sys.exit(1)
+    print(uid)
+') || live_fail "failed to parse IAM user list: $USER_IDS"
+
+  LIVE_ROWS_FILE="$(mktemp "$PROJECT_ROOT/tmp/migrate-3568-live-rows.XXXXXX")"
+  LIVE_EXT_FILE="$(mktemp "$PROJECT_ROOT/tmp/migrate-3568-live-ext.XXXXXX")"
+  API_MISSING=""
+  while IFS= read -r uid; do
+    [[ -z "$uid" ]] && continue
+    USER_RESP=$(curl -sf "$IAM_URL/api/v1/users/$uid" \
+      -H "Authorization: Bearer $TOKEN" 2>&1) || \
+      live_fail "Failed to fetch IAM user detail for $uid: $USER_RESP"
+    USER_PARSE=$(printf '%s' "$USER_RESP" | python3 -c '
+import json, sys
+org_id, uid = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(sys.stdin)
+except Exception as exc:
+    print("PARSE_ERROR=invalid JSON: %s" % exc)
+    sys.exit(0)
+user = data.get("user") or {}
+email = user.get("email", "")
+orgs = data.get("organizations")
+if not isinstance(orgs, list):
+    print("CONTRACT_MISSING=organizations")
+    sys.exit(0)
+membership = None
+for o in orgs:
+    if isinstance(o, dict) and str(o.get("id", o.get("org_id", ""))) == str(org_id):
+        membership = o
+        break
+if membership is None:
+    print("CONTRACT_MISSING=membership(org_id=%s)" % org_id)
+    sys.exit(0)
+missing = []
+if "functional_roles" not in membership:
+    missing.append("organizations[].functional_roles")
+    roles = []
+else:
+    raw = membership.get("functional_roles")
+    roles = []
+    if isinstance(raw, str):
+        text = raw.strip()
+        if text not in ("", "null"):
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, list):
+                    roles = parsed
+                else:
+                    missing.append("organizations[].functional_roles(invalid)")
+            except Exception:
+                missing.append("organizations[].functional_roles(invalid_json)")
+    elif isinstance(raw, list):
+        roles = raw
+    elif raw is not None:
+        missing.append("organizations[].functional_roles(invalid_type)")
+target = any(str(r).lower() in ("site_member", "merchant_staff") for r in roles)
+if target:
+    if "cus_perm" not in membership:
+        missing.append("organizations[].cus_perm")
+    else:
+        cp = membership.get("cus_perm")
+        if isinstance(cp, bool) or not isinstance(cp, int) or cp < 0:
+            missing.append("organizations[].cus_perm(invalid)")
+    if "cus_perm_ext" not in membership:
+        missing.append("organizations[].cus_perm_ext")
+if missing:
+    print("CONTRACT_MISSING=" + ",".join(missing))
+    sys.exit(0)
+if target:
+    cp = membership.get("cus_perm")
+    ext = membership.get("cus_perm_ext")
+    if ext is None:
+        ext = ""
+    if not isinstance(ext, str):
+        print("CONTRACT_MISSING=organizations[].cus_perm_ext(invalid)")
+        sys.exit(0)
+    print("ROW|%s|%s|%d|%s" % (uid, email, cp, ext))
+' "$ORG_ID" "$uid") || live_fail "failed to parse IAM user detail for $uid"
+    if printf '%s\n' "$USER_PARSE" | grep -q '^PARSE_ERROR='; then
+      live_fail "failed to parse IAM user detail for $uid"
+    fi
+    MISSING="$(printf '%s\n' "$USER_PARSE" | sed -n 's/^CONTRACT_MISSING=//p')"
+    if [[ -n "$MISSING" ]]; then
+      API_MISSING="${API_MISSING}${API_MISSING:+,}uid=${uid}:${MISSING}"
+    fi
+    ROW_LINE="$(printf '%s\n' "$USER_PARSE" | grep '^ROW|' || true)"
+    if [[ -n "$ROW_LINE" ]]; then
+      IFS='|' read -r _tag ruid remail rperm rext <<< "$ROW_LINE"
+      printf '%s|%s|%s\n' "$ruid" "$remail" "$rperm" >> "$LIVE_ROWS_FILE"
+      printf '%s|%s\n' "$ruid" "$rext" >> "$LIVE_EXT_FILE"
+    fi
+  done <<< "$USER_IDS"
+
+  if [[ -n "$API_MISSING" ]]; then
+    echo "API_CONTRACT_MISSING=$API_MISSING"
+    live_fail "IAM API cannot supply relation-level cus_perm/cus_perm_ext for target memberships; refusing to report a silent no-op PASS"
+  fi
+  ROWS="$(cat "$LIVE_ROWS_FILE")"
 fi
 
 # --- parse + validate (fail-fast, exit 3 on malformed input) ----------------
-mkdir -p "$PROJECT_ROOT/tmp"
-PLAN_FILE="$(mktemp "$PROJECT_ROOT/tmp/migrate-3568-plan.XXXXXX")"
-trap cleanup_scratch EXIT
 
 BAD_ROW=0
 while IFS= read -r line; do
@@ -263,34 +370,12 @@ fi
 if [[ "$DRY_RUN" = true ]]; then
   echo "DB_WRITES=0"
   echo "DRY RUN — no changes were made (updates=$UPDATED skipped=$SKIPPED)"
-  [[ -z "$FIXTURE" ]] && echo "Re-run with: $0 --yes --confirm-rows $UPDATED"
+  if [[ -z "$FIXTURE" ]]; then
+    echo "NOTE: live apply is fail-closed until IAM exposes a relation-level cus_perm/cus_perm_ext write API"
+  fi
   echo "RESULT: PASS"
   exit 0
 fi
 
-DB_WRITES=0
-DB_FAILURES=0
-while IFS='|' read -r uid email cus_perm; do
-  [[ -z "$uid" ]] && continue
-  CURRENT_PERM=$((cus_perm))
-  NEW_PERM=$(( CURRENT_PERM & ~DELETE_MASK ))
-  [[ "$CURRENT_PERM" = "$NEW_PERM" ]] && continue
-  RESP=$(curl -sf -X PUT "$IAM_URL/api/v1/organizations/$ORG_ID/users/$uid/customer-permissions" \
-    -H "Authorization: Bearer $TOKEN" \
-    -H 'Content-Type: application/json' \
-    -d "{\"raw_bits\":true,\"cus_perm\":$NEW_PERM}" 2>&1) || {
-    echo "ERROR: failed to update $email ($uid): $RESP"
-    DB_FAILURES=$((DB_FAILURES + 1))
-    continue
-  }
-  echo "OK uid=$uid email=$email new_perm=$NEW_PERM"
-  DB_WRITES=$((DB_WRITES + 1))
-done < "$PLAN_FILE"
-
-echo "DB_WRITES=$DB_WRITES"
-if [[ "$DB_FAILURES" -gt 0 ]]; then
-  echo "DB_FAILURES=$DB_FAILURES"
-  echo "RESULT: FAIL"
-  exit 1
-fi
-echo "RESULT: PASS"
+echo "API_CONTRACT_UNSUPPORTED=relation_cus_perm_write"
+live_fail "live apply is not supported against the current IAM API (refusing zero/override writes)"

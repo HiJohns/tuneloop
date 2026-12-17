@@ -47,6 +47,8 @@ func setupInstrument2444(t *testing.T) (*gorm.DB, string, string, string, *gin.E
 		ctx := context.WithValue(c.Request.Context(), middleware.ContextKeyTenantID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.NewString())
+		// #3568: these fixtures exercise manager-only price write paths.
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "ADMIN")
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})

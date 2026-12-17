@@ -3486,7 +3486,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 ---
 
-> **存量 IAM cus_perm 迁移（#3568）**：`site_member` / `merchant_staff` 模板已移除 `instrument:delete`；历史 `user_org_relations` 级快照清理使用离线脚本 `scripts/migrate-3568-site-member-cusperm.sh`（默认 dry-run，`--fixture` 离线，`--yes --confirm-rows N` 才写 IAM；仅清除位 3，保留其余位 `new = old & ~8`；详见 `docs/spec/permissions.md` §4.4）。
+> **存量 IAM cus_perm 迁移（#3568）**：`site_member` / `merchant_staff` 模板已移除 `instrument:delete`；历史 `user_org_relations` 级快照清理使用离线脚本 `scripts/migrate-3568-site-member-cusperm.sh`（默认 dry-run，`--fixture` 离线，`--yes --confirm-rows N` 才写 IAM；仅清除位 3，保留其余位 `new = old & ~8`；live 路径在 IAM API 缺 relation 级 `cus_perm`/`cus_perm_ext` 或写能力时 fail-closed：`API_CONTRACT_MISSING` / `API_CONTRACT_UNSUPPORTED` + `RESULT: FAIL`、零写入，不会静默 `RESULT: PASS`；详见 `docs/spec/permissions.md` §4.4）。
 
 ### 5.12 乐器丢失 / 找回 / 台账（#2515）
 

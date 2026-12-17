@@ -369,15 +369,17 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 - **存量 relation cus_perm 迁移**（离线脚本，**默认 dry-run，不在部署/启动自动执行；生产/预生产写 IAM 需 Owner 显式确认**）：
 
 ```bash
-# 查看计划（不写）
-bash scripts/migrate-3568-site-member-cusperm.sh --fixture <(printf 'uid|email|cus_perm\n...')
+# 查看离线 fixture 计划（不写；每行 uid|email|cus_perm，无表头行）
+bash scripts/migrate-3568-site-member-cusperm.sh --fixture <(printf 'u1|a@b|8\n')
 # 离线 fixture 验证（零 IAM 写）
 bash scripts/tests/test_migrate_3568.sh
-# 实写（需 Owner 确认，--confirm-rows 必须等于 PLAN_UPDATES）
+# 实写契约（当前 IAM API 不支持，fail-closed；需 Owner 确认且待 IAM relation 级写 API 就绪）
 # IAM_ORG_ID=<org-id> bash scripts/migrate-3568-site-member-cusperm.sh --yes --confirm-rows N
 ```
 
 脚本仅清除位 3（`instrument:delete`，mask `1<<3`），保留其余所有位（`new = old & ~8`）；已是清除态输出 `ACTION=SKIP`（幂等）；坏行 fail-fast `BAD_ROW=1` exit 3 零写入。
+
+- **live 路径 fail-closed（#3568 审计修复）**：当前 IAM API 不满足迁移所需契约——`GET /api/v1/users/:id` 的 `organizations[]` 不返回 relation 级 `cus_perm`/`cus_perm_ext`，`PUT /api/v1/organizations/:id/users/:uid/customer-permissions` 写的是 `user_permission_overrides`（生效值 `cus_perm` 为 org default ∪ relation ∪ override ∪ role template 的 OR，无法清除 relation/template 位且会丢失 `cus_perm_ext`）。因此 live 发现缺字段时输出 `API_CONTRACT_MISSING=...` + `DB_WRITES=0` + `RESULT: FAIL`（exit 1，绝不静默 `PLAN_UPDATES=0` + `RESULT: PASS`）；live `--yes` 输出 `API_CONTRACT_UNSUPPORTED=relation_cus_perm_write` 拒绝写入（exit 1、零写入）。生产/预生产实际清理须 Owner 显式授权，并先由 IAM 侧提供 relation 级 `cus_perm`/`cus_perm_ext` 读写能力（或按 Owner 授权处理 IAM 库）；未迁移期间旧位不产生越权（见上「双重兜底」）。
 
 ## 五、菜单-权限映射
 
