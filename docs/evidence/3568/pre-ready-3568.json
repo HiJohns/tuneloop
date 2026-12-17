@@ -1,0 +1,145 @@
+{
+  "issue": 3568,
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3568/tmp/pre-ready-3568.D5wgvu/plan.md",
+  "plan_sha256": "14e1f24f81b11d2f86ecae5b7e298032753e6a819795397b820e9f21666503b0",
+  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
+  "provenance": {
+    "build": "1.0.13320c39d8f7",
+    "commit": "13320c39d8f72ca228a3bf29dbe9b01da764e55e",
+    "dirty": false
+  },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
+  "summary": "tmp/work-summary-3568.md",
+  "timestamp": "20261217-043056",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 6 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 2 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 5711ec1 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=5711ec142e7f448d21b185acc2bad3d6d5f7b50b trunk=origin/develop"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope); source=none scope_head=none scope_baseline=none level=none"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "contract three-way section present"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3568; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3568"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3568"
+    }
+  ]
+}
