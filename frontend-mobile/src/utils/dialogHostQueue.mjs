@@ -8,6 +8,8 @@ export function pickHostRoute(hostRoutes = [], topRoute = '') {
   return hostRoutes[0]
 }
 
-export function shouldFallbackOnTimeout({ consumed = false } = {}) {
-  return !consumed
+// #3574：宿主已接管（consumed）或宿主当前可用（hostAvailable，含排队等待）时
+// 都不得走 fallback；只有真正无宿主可接管且未被消费时才回退。
+export function shouldFallbackOnTimeout({ consumed = false, hostAvailable = false } = {}) {
+  return !consumed && !hostAvailable
 }

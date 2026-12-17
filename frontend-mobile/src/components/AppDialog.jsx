@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Button, Input, ScrollView } from '@tarojs/components'
 import { t } from '../i18n'
-import { pickHostRoute } from '../utils/dialogHostQueue.mjs'
+import { pickHostRoute, DIALOG_HOST_TIMEOUT_MS, shouldFallbackOnTimeout } from '../utils/dialogHostQueue.mjs'
 
 // #2415 S1：跨端自绘对话框（白底卡片 + 主色按钮 + 队列）。
 // 订阅式 API：showDialog(...) → Promise；DialogHost 在 app 入口挂载一次。
@@ -42,21 +42,60 @@ export function isDialogHostMounted() {
   return listeners.has(top)
 }
 
+// #3574：fallback timer 的唯一判定点。宿主已接管（consumed）或宿主可用
+// （含排队等待期）时不消费该项，只在真正无宿主可接管时回退。
+function armFallbackTimer(item) {
+  if (!item) return
+  if (item.timer) clearTimeout(item.timer)
+  item.timer = setTimeout(() => {
+    item.timer = null
+    const idx = queue.indexOf(item)
+    if (idx < 0) return // 已被消费/移除
+    if (item.consumed === true) return // 宿主已接管
+    if (!shouldFallbackOnTimeout({ consumed: item.consumed, hostAvailable: isDialogHostMounted() })) {
+      armFallbackTimer(item)
+      return
+    }
+    queue.splice(idx, 1)
+    const fallback = typeof item.onTimeout === 'function' ? item.onTimeout(item) : undefined
+    Promise.resolve(fallback).then(item.resolve)
+    notify()
+  }, Number.isFinite(item.timeoutMs) ? item.timeoutMs : DIALOG_HOST_TIMEOUT_MS)
+}
+
+function claimDialogItem(item, owner) {
+  if (!item) return
+  if (item.timer) {
+    clearTimeout(item.timer)
+    item.timer = null
+  }
+  item.consumed = true
+  item.owner = owner
+}
+
+function releaseDialogItem(item, owner) {
+  if (!item) return
+  if (item.owner !== owner) return
+  item.owner = null
+  item.consumed = false
+  if (queue.indexOf(item) >= 0) armFallbackTimer(item)
+}
+
 export function showDialog(options = {}) {
   return new Promise((resolve) => {
-    const item = { id: ++seq, ...options, resolve }
     const timeoutMs = Number.isFinite(options.timeoutMs)
       ? options.timeoutMs
-      : 1500
-    item.timer = setTimeout(() => {
-      const idx = queue.indexOf(item)
-      if (idx < 0) return // 已被宿主消费
-      queue.splice(idx, 1)
-      const fallback = typeof item.onTimeout === 'function' ? item.onTimeout(item) : undefined
-      Promise.resolve(fallback).then(item.resolve)
-      notify()
-    }, timeoutMs)
+      : DIALOG_HOST_TIMEOUT_MS
+    const item = {
+      id: ++seq,
+      ...options,
+      timeoutMs,
+      consumed: false,
+      owner: null,
+      resolve,
+    }
     queue.push(item)
+    armFallbackTimer(item)
     notify()
   })
 }
@@ -64,18 +103,33 @@ export function showDialog(options = {}) {
 export function DialogHost() {
   const [current, setCurrent] = useState(null)
   const [value, setValue] = useState('')
+  const ownerRef = useRef(null)
+  if (ownerRef.current === null) ownerRef.current = {}
+  const ownedRef = useRef(null)
   useEffect(() => {
     const route = Taro.getCurrentInstance?.().router?.route || ''
+    const owner = ownerRef.current
     const sync = () => {
       const top = topRoute()
       const mine = pickHostRoute([...listeners.keys()], top)
       const next = (!top || top === route || mine === route) ? (queue[0] || null) : null
+      const owned = ownedRef.current
+      if (owned && owned !== next) {
+        releaseDialogItem(owned, owner)
+        ownedRef.current = null
+      }
+      if (next) {
+        if (next.owner !== owner) claimDialogItem(next, owner)
+        ownedRef.current = next
+      }
       setCurrent(next)
       setValue(next?.defaultValue || '')
     }
     listeners.set(route, sync)
     sync()
     return () => {
+      releaseDialogItem(ownedRef.current, owner)
+      ownedRef.current = null
       if (listeners.get(route) === sync) listeners.delete(route)
     }
   }, [])
@@ -99,6 +153,8 @@ export function DialogHost() {
     const item = queue.shift()
     if (item) {
       if (item.timer) clearTimeout(item.timer)
+      item.timer = null
+      item.owner = null
       item.resolve(result)
     }
     notify()
