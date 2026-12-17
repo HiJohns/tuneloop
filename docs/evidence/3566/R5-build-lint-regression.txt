@@ -1,0 +1,57 @@
+# build=1.0.e2f9ec47e860 # commit=e2f9ec47e86025613762af4a858b809ac964ce18 # dirty=false
+GENERATED_AT_HEAD=e2f9ec47e86025613762af4a858b809ac964ce18
+# --- cd frontend-pc && vite build (exit=0) ---
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
+dist/assets/index-yRk-luMb.js   2,701.13 kB │ gzip: 834.78 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m 5s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483571137 hold_ms=68345
+R5_PC_BUILD_EXIT=0
+EXPECT:R5_PC_BUILD_EXIT=0 OK
+# eslint exit=0 files=src/pages/WarehouseManagement.jsx src/components/OrderAcceptanceModal.jsx 
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb at_ms=1797483573712 wait_ms=820
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb wait_ms=820
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483579496 hold_ms=5784
+R5_ESLINT_UNDEF=0
+EXPECT:R5_ESLINT_UNDEF=0 OK
+R5_ESLINT_EXIT=0
+EXPECT:R5_ESLINT_EXIT=0 OK
+# plant lint exit=1 no_undef=1
+R5_PLANT_UNDEF=1
+EXPECT:R5_PLANT_UNDEF=1 OK
+# --- cd frontend-pc && node --test (3 files, exit=0) ---
+ok 11 - 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
+ok 12 - 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
+ok 13 - 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（\#3567）
+ok 14 - 前缀锚点：修前基线的两处 PUT 请求体都没有 photos（红样本可复现）
+ok 15 - 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
+ok 16 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
+ok 17 - 负例 2：恢复通用兜底串 → 判据必须判红
+ok 18 - 列表行与扫码验收弹窗使用「无损坏」/「有损坏」且无动作文案通过/拒绝
+ok 19 - 弹窗标题按分支区分，主按钮为确认验收通过 / 提交定损，且无拒绝文案
+ok 20 - 成功提示按无短款 / 有短款 / 有损坏统一口径，不再保留旧简写
+ok 21 - 负例 1：把 无损坏/有损坏 注入还原为 通过/拒绝 → 判据必须判红
+ok 22 - 负例 2：恢复通用弹窗标题（无分支后缀）→ 判据必须判红
+ok 23 - 负例 3：恢复旧成功文案 `验收通过` → 判据必须判红
+# tests 23
+# pass 23
+# fail 0
+R5_NODE_TEST_EXIT=0
+EXPECT:R5_NODE_TEST_EXIT=0 OK
+# --- cd backend && go build ./... (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb at_ms=1797483654759 wait_ms=988
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-40660fbb wait_ms=988
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797483675321 hold_ms=20562
+R5_GO_BUILD_EXIT=0
+EXPECT:R5_GO_BUILD_EXIT=0 OK
+VERIFY_HIT=42
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

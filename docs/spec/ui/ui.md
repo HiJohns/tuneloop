@@ -3258,7 +3258,7 @@ const handleSyncUsersFromIAM = async () => {
 - 有无损坏由「损坏维修赔偿」金额自动判断，员工无需选择
 - 提交按钮 disabled 条件：照片未上传（无 toggle 前置条件）
 
-#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267）
+#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267 / #3566）
 
 **组件**: `frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/components/OrderAcceptanceModal.jsx`
 **校验/载荷**: `frontend-pc/src/utils/warehouseAcceptance.js`（纯函数，唯一判定）
@@ -3266,11 +3266,14 @@ const handleSyncUsersFromIAM = async () => {
 - **照片必填 ≥1 张**：未选照片时提交按钮禁用，并显示「请先至少上传 1 张照片」；上限 10 张（与移动端一致）。
 - **提交链路**：先逐张 `POST /api/upload` 取 `data.url`，再把 URL 列表随 `PUT /api/warehouse/orders/:id/delivery`（确认收货）或 `PUT /api/warehouse/orders/:id/return-inspect`（归还验收）提交；任一张上传失败则不发送业务请求。
 - **照片采集**：PC 用原生文件选择器（`<input type="file" accept="image/*" multiple>`）拍照/选文件，不再使用 `getUserMedia` + `ImageCapture`（非标准 API，桌面常无摄像头）。
-- **归还验收-拒绝**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **归还验收动作（#3566）**：`returning` 列表行与扫码验收弹窗的动作按钮为 `无损坏`（主按钮，`damage_amount=0`）与 `有损坏`（危险按钮，`damage_amount>0`）；不再使用动作文案 `通过` / `拒绝`。
+- **归还验收-有损坏**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **弹窗标题与提交按钮（#3566）**：无损坏分支标题 `归还验收（无损坏）`、主按钮 `确认验收通过`；有损坏分支标题 `归还验收（有损坏）`、主按钮 `提交定损`；取消均为 `取消`。
+- **成功提示（#3566）**：无损坏（无短款）→ `验收通过，结算退款已自动发起`；无损坏（有短款）→ `已发起结算，待顾客补缴 ¥…，补缴完成后订单自动完成`；有损坏 → `已提交定损，等待顾客确认`；确认收货 → `收货确认成功`。
 - **失败文案**：后端中文 `message` 原样显示在对话框内的错误 Alert（如「参数不合法：照片不能为空」），不再折叠成「确认失败」「操作失败」。
-- **按钮文案**：`确认收货` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
+- **按钮文案**：`确认收货` / `无损坏` / `有损坏` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
 - **行内操作序列号（#3567）**：
-  - 列表行「通过/拒绝」（归还验收）优先使用行内 `instrument_sn`（去首尾空格）自动填充，不再强制手输；仅当行内缺少序列号（空/纯空白）时才 `prompt('请输入乐器序列号:')` 提示输入补充（`return-inspect` 契约要求 `instrument_sn`）；取消或空白输入不打开弹窗、不发请求。
+  - 列表行「无损坏/有损坏」（归还验收）优先使用行内 `instrument_sn`（去首尾空格）自动填充，不再强制手输；仅当行内缺少序列号（空/纯空白）时才 `prompt('请输入乐器序列号:')` 提示输入补充（`return-inspect` 契约要求 `instrument_sn`）；取消或空白输入不打开弹窗、不发请求。
   - 「确认收货」（delivery）不要求也不发送乐器序列号（接口仅 `delivered_at` + `photos`，见 `docs/spec/api/api.md` §6.15），点击后直接打开拍照/确认弹窗。
   - 验收/收货弹窗顶部只读展示「订单号」与「乐器序列号」（trim，缺省 `-`）供提交前核对，不提供可编辑 SN 控件；delivery 仅展示行上 SN，不参与请求。
   - 扫码验收路径显式传入 `instrument_sn`（缺失时按钮禁用）行为保持不变。
