@@ -369,8 +369,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 - **存量 relation cus_perm 迁移**（离线脚本，**默认 dry-run，不在部署/启动自动执行；生产/预生产写 IAM 需 Owner 显式确认**）：
 
 ```bash
-# 查看离线 fixture 计划（不写；每行 uid|email|cus_perm，无表头行）
-bash scripts/migrate-3568-site-member-cusperm.sh --fixture <(printf 'u1|a@b|8\n')
+# 查看离线 fixture 计划（不写；每行 uid|email|cus_perm，无表头行；--fixture - 从 stdin 读取）
+printf 'u1|a@b|8\n' | bash scripts/migrate-3568-site-member-cusperm.sh --fixture -
 # 离线 fixture 验证（零 IAM 写）
 bash scripts/tests/test_migrate_3568.sh
 # 实写契约（当前 IAM API 不支持，fail-closed；需 Owner 确认且待 IAM relation 级写 API 就绪）

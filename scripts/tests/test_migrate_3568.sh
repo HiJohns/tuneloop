@@ -37,6 +37,18 @@ NORMAL_BAD_ROW="$(echo "$OUT" | sed -n 's/^BAD_ROW=//p' | head -1)"
 DELETE_BIT_CLEARED=0
 echo "$OUT" | grep -q 'new_perm=0' && DELETE_BIT_CLEARED=1
 
+# --- 1b. stdin fixture form (documented runbook: --fixture -) ----------------
+STDIN_OUT="$(printf 'u1|a@b|8\n' | bash "$MIGRATE" --fixture - 2>&1)"; RC_STDIN=$?
+check "stdin fixture exit" "$RC_STDIN" "0"
+echo "$STDIN_OUT" | grep -q '^ACTION=UPDATE uid=u1 email=a@b old_perm=8 new_perm=0$' && ok "stdin fixture action" || bad "stdin fixture action: $(echo "$STDIN_OUT" | grep '^ACTION=' | head -1)"
+echo "$STDIN_OUT" | grep -q '^RESULT: PASS$' && ok "stdin fixture RESULT PASS" || bad "stdin fixture RESULT PASS"
+FIXTURE_STDIN=0
+if [ "$RC_STDIN" = "0" ] && \
+   echo "$STDIN_OUT" | grep -q '^ACTION=UPDATE uid=u1 email=a@b old_perm=8 new_perm=0$' && \
+   echo "$STDIN_OUT" | grep -q '^RESULT: PASS$'; then
+  FIXTURE_STDIN=1
+fi
+
 # --- 2. skip already-clean row (u2: 1024), idempotent -----------------------
 OUT2="$(run_fixture 'u2|b@b|1024')"; RC=$?
 check "u2 exit" "$RC" "0"
@@ -146,6 +158,7 @@ echo "MIGRATE_BAD_ROW=${NORMAL_BAD_ROW:-1}"
 echo "MIGRATE_MALFORMED_EXIT=$MALFORMED_EXIT"
 echo "MIGRATE_DRY_RUN_WRITES=${DRY_RUN_WRITES:-1}"
 echo "MIGRATE_DELETE_BIT_CLEARED=$DELETE_BIT_CLEARED"
+echo "MIGRATE_FIXTURE_STDIN=$FIXTURE_STDIN"
 echo "MIGRATE_OTHER_BITS_PRESERVED=$OTHER_PRESERVED"
 echo "MIGRATE_IDEMPOTENT=$IDEMPOTENT"
 echo "MIGRATE_CONFIRM_REQUIRED=$CONFIRM_REQUIRED"

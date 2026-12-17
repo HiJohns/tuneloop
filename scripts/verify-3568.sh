@@ -259,7 +259,7 @@ r5)
   ( cd "$REPO" && heavy bash scripts/tests/test_migrate_3568.sh ) > "$M_LOG" 2>&1
   T=$?
   [ "$T" = "0" ] || fail "migrate test exit=$T"
-  for key in MIGRATE_PLAN_UPDATES MIGRATE_SKIPPED MIGRATE_BAD_ROW MIGRATE_MALFORMED_EXIT MIGRATE_DRY_RUN_WRITES MIGRATE_DELETE_BIT_CLEARED MIGRATE_OTHER_BITS_PRESERVED MIGRATE_IDEMPOTENT MIGRATE_CONFIRM_REQUIRED MIGRATE_FIXTURE_APPLY_REJECTED MIGRATE_RESULT_PASS MIGRATE_LIVE_CONTRACT_MISSING MIGRATE_LIVE_NO_SILENT_PASS MIGRATE_LIVE_WRITE_UNSUPPORTED; do
+  for key in MIGRATE_PLAN_UPDATES MIGRATE_SKIPPED MIGRATE_BAD_ROW MIGRATE_MALFORMED_EXIT MIGRATE_DRY_RUN_WRITES MIGRATE_DELETE_BIT_CLEARED MIGRATE_OTHER_BITS_PRESERVED MIGRATE_IDEMPOTENT MIGRATE_CONFIRM_REQUIRED MIGRATE_FIXTURE_APPLY_REJECTED MIGRATE_RESULT_PASS MIGRATE_LIVE_CONTRACT_MISSING MIGRATE_LIVE_NO_SILENT_PASS MIGRATE_LIVE_WRITE_UNSUPPORTED MIGRATE_FIXTURE_STDIN; do
     emit_file_token "$M_LOG" "$key"
   done
   expect_token MIGRATE_PLAN_UPDATES 1
@@ -276,6 +276,7 @@ r5)
   expect_token MIGRATE_LIVE_CONTRACT_MISSING 1
   expect_token MIGRATE_LIVE_NO_SILENT_PASS 1
   expect_token MIGRATE_LIVE_WRITE_UNSUPPORTED 1
+  expect_token MIGRATE_FIXTURE_STDIN 1
   finish "$NAME"
   ;;
 r6)
@@ -321,6 +322,29 @@ r6)
   grep -Fq 'RESULT: FAIL' "$PERM" && \
   grep -Fq "printf 'u1|a@b|8\\n'" "$PERM" && v=1
   note "DOC_PERMISSIONS_MIGRATION_FAILCLOSED=$v"
+
+  # Execute the documented runbook example verbatim (not just grep the string):
+  # it must exit 0 and emit ACTION=UPDATE + RESULT: PASS. The old broken
+  # process-substitution form is explicitly rejected.
+  v=0
+  DOC_CMD_LINE="$(grep -F 'migrate-3568-site-member-cusperm.sh --fixture' "$PERM" | head -1 | sed 's/^[[:space:]]*//')"
+  DOC_RUN_LOG="$WORK/r6-doc-runbook.log"
+  DOC_RUN_RC=1
+  if [ -n "$DOC_CMD_LINE" ] && ! printf '%s\n' "$DOC_CMD_LINE" | grep -Fq -- '--fixture <('; then
+    ( cd "$REPO" && bash -c "$DOC_CMD_LINE" ) > "$DOC_RUN_LOG" 2>&1
+    DOC_RUN_RC=$?
+  fi
+  if [ "$DOC_RUN_RC" = "0" ] && \
+     grep -q '^ACTION=UPDATE uid=u1 email=a@b old_perm=8 new_perm=0$' "$DOC_RUN_LOG" && \
+     grep -q '^PLAN_UPDATES=1$' "$DOC_RUN_LOG" && \
+     grep -q '^RESULT: PASS$' "$DOC_RUN_LOG"; then
+    v=1
+  elif [ -f "$DOC_RUN_LOG" ]; then
+    note "DOC_RUNBOOK_OUTPUT=$(tr '\n' ' ' < "$DOC_RUN_LOG" | cut -c1-300)"
+  fi
+  note "DOC_RUNBOOK_EXIT=$DOC_RUN_RC"
+  note "DOC_PERMISSIONS_MIGRATION_RUNBOOK_EXEC=$v"
+  [ "$v" = "1" ] || fail "documented migration runbook command failed (exit=$DOC_RUN_RC cmd=$DOC_CMD_LINE)"
 
   v=0
   grep -Fq '库存监控角色边界' "$UI" && grep -Fq 'INVENTORY_STOCK_PERMISSION' "$UI" && grep -Fq '仅对 `merchant_admin` / `site_admin` 可见可进' "$UI" && v=1
@@ -368,6 +392,7 @@ r6)
   expect_token DOC_PERMISSIONS_WAREHOUSE_STAFF 1
   expect_token DOC_PERMISSIONS_MIGRATION 1
   expect_token DOC_PERMISSIONS_MIGRATION_FAILCLOSED 1
+  expect_token DOC_PERMISSIONS_MIGRATION_RUNBOOK_EXEC 1
   expect_token DOC_UI_STOCK_ROLE 1
   expect_token DOC_UI_WAREHOUSE_ROLE 1
   expect_token DOC_UI_PRICE_VISIBILITY 1
