@@ -1,0 +1,43 @@
+# build=1.0.8aaf33537c23 # commit=8aaf33537c23dd45006fae0c0511e0cb33d8ffa2 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-fc64c583 at_ms=1797518289998 wait_ms=18107
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-fc64c583 wait_ms=18107
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797518338129 hold_ms=48131
+R3_BUILD_EXIT=0
+=== RUN   TestPostRegister_RefConsumption
+=== RUN   TestPostRegister_RefConsumption/wx_code_with_ref_creates_referral
+=== RUN   TestPostRegister_RefConsumption/no_ref_skips_referral
+=== RUN   TestPostRegister_RefConsumption/no_wx_code_skips_ref_consumption
+--- PASS: TestPostRegister_RefConsumption (0.71s)
+=== RUN   TestGiftRegistration
+=== RUN   TestGiftRegistration/register_with_ref_credits_both
+=== RUN   TestGiftRegistration/register_without_ref_credits_only_gift
+--- PASS: TestGiftRegistration (0.59s)
+PASS
+ok  	tuneloop-backend/handlers	1.999s
+R3_REGRESSION_EXIT=0
+SCANNED=467
+GRANDFATHER=7
+CONN=0
+DDL=0
+TRUNCATE=0
+VIOLATIONS=0
+RESULT: PASS
+R3_FIXTURE_GUARD_EXIT=0
+R3_HELPER_FILTER_PRESENT=1
+R3_BOTH_CALLERS_USE_HELPER=1
+R3_UNFILTERED_REF_QUERY=0
+R3_NEG_DETECTOR=1
+R3_BUILD_EXIT=0
+R3_REGRESSION_EXIT=0
+R3_FIXTURE_GUARD_EXIT=0
+R3_HELPER_FILTER_PRESENT=1
+R3_BOTH_CALLERS_USE_HELPER=1
+R3_UNFILTERED_REF_QUERY=0
+R3_NEG_DETECTOR=1
+R3_OK=1
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
