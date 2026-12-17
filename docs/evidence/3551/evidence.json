@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3551,
-  "build": "1.0.3938f340aa8f",
-  "commit": "3938f340aa8fbb6a7b343bcd96fa3a7acdd9c3db",
+  "build": "1.0.765149538292",
+  "commit": "76514953829212400c3ac7accc0de03f6f4b26ba",
   "dirty": false,
-  "plan_sha256": "0c1c17307ff442c997325975ab27b21cf1f061d976bb285b79f5596fbb63aa74",
+  "plan_sha256": "d24e5d032d7a8834e75b1fd62bfc4f28a279a5cd6064c1b6c88a4f3b74ede74e",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -48,11 +48,11 @@
       "artifacts": [
         "docs/evidence/3551/R3-build-regression.txt"
       ],
-      "assert": "`GO_BUILD_EXIT=0` `EXISTING_SHORTFALL_TESTS_EXIT=0`",
-      "actual": "cd backend && go build ./... exit=0；既有 TestMatrix_ShortfallExcessRefund_2268 与 TestShortfallExcess_NoRentPayment_2278 定向测试 exit=0（空 Breakdown 旧路径 70000 分超收退款与幂等语义保持不变）；产物 token GO_BUILD_EXIT=0、EXISTING_SHORTFALL_TESTS_EXIT=0，首行 provenance，末行 RESULT: PASS",
+      "assert": "`GO_BUILD_EXIT=0` `EXISTING_SHORTFALL_TESTS_EXIT=0` `EXISTING_DAMAGE_1855_EXIT=0` `EXISTING_TERM_VERSION_TESTS_EXIT=0`",
+      "actual": "cd backend && go build ./... exit=0；既有 TestMatrix_ShortfallExcessRefund_2268 / TestShortfallExcess_NoRentPayment_2278 / TestComputeSettlement_SupplementWaive_CancelsShortfall exit=0；TestApplySideEffects_DamageWaive_NoRollback exit=0；三条 term_version 测试（InitialSnapshot/RenewalAppend/MultiRenewalImmutable_2282）exit=0；产物 token 均 0，首行 provenance，末行 RESULT: PASS",
       "expected": "同左",
-      "negative": "`GO_BUILD_EXIT` 非 0 或 `EXISTING_SHORTFALL_TESTS_EXIT` 非 0 即 FAIL",
-      "negative_result": "负例判据已锁定在命令退出码：编译失败或既有两条补缴回归测试任一失败即对应 token 非 0 且 runner 判失败；本次两条命令均 exit=0",
+      "negative": "任一 exit 非 0 即 FAIL",
+      "negative_result": "负例判据已锁定在命令退出码：编译失败或任一既有回归测试失败即对应 token 非 0 且 runner 判失败；本次四条命令均 exit=0",
       "pass": true
     },
     {
@@ -62,11 +62,39 @@
       "artifacts": [
         "docs/evidence/3551/R4-docs.txt"
       ],
-      "assert": "`DOC_DUE_SNAPSHOT_RULE=1` `DOC_NO_AUTO_REFUND_RULE=1`",
-      "actual": "静态文档断言通过：docs/cases/settlement-accounting-rules.md §4 含超收应结取落库结算快照 cash_paid - net_cash（分，net_cash 可为负）规则与「补缴仅补齐应付时不得生成补缴超收退款」规则；两个 token 均=1，首行 provenance，末行 RESULT: PASS",
+      "assert": "`DOC_DUE_SNAPSHOT_RULE=1` `DOC_NO_AUTO_REFUND_RULE=1` `DOC_DAMAGE_PATH_RULE=1`",
+      "actual": "静态文档断言通过：docs/cases/settlement-accounting-rules.md §4 含超收应结快照 cash_paid - net_cash 规则、「补缴仅补齐应付时不得生成补缴超收退款」规则与「定损到账（damage）仅补齐应付时不得生成「租赁结算退款」」规则；三个 token 均=1，首行 provenance，末行 RESULT: PASS",
       "expected": "同左",
-      "negative": "`DOC_DUE_SNAPSHOT_RULE` 为 0 或 `DOC_NO_AUTO_REFUND_RULE` 为 0 即 FAIL",
-      "negative_result": "负例判据已锁定在 grep 静态断言：删除快照公式文本 → DOC_DUE_SNAPSHOT_RULE=0；删除「补缴仅补齐应付时不得生成补缴超收退款」→ DOC_NO_AUTO_REFUND_RULE=0；本次两 token 均为 1",
+      "negative": "`DOC_DUE_SNAPSHOT_RULE` 或 `DOC_NO_AUTO_REFUND_RULE` 或 `DOC_DAMAGE_PATH_RULE` 为 0 即 FAIL",
+      "negative_result": "负例判据已锁定在 grep 静态断言：删除快照公式/补缴不退款/定损不退款任一规则文本即对应 token=0 且 runner 判失败；本次三 token 均为 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3551.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R5-damage-no-refund.txt"
+      ],
+      "assert": "`DAMAGE_FRESH_NET_CASH_CENTS=0` `DAMAGE_FRESH_REFUND_RECORDS=0` `DAMAGE_FRESH_REFUND_CALLS=0` `DAMAGE_FRESH_REFUND_COMPLETED=1` `DAMAGE_FRESH_ORDER_COMPLETED=1` `DAMAGE_FRESH_CASH_REFUNDABLE_CENTS=0` `DAMAGE_LEGACY_NET_CASH_CENTS=0` `DAMAGE_LEGACY_REFUND_RECORDS=0` `DAMAGE_LEGACY_REFUND_CALLS=0`",
+      "actual": "go test ./handlers -run '^TestDamagePayment3551_NoAutoRefund$' -count=1 -v 通过（fresh_version 与 legacy_inflated_version 两子用例，经真实 applySideEffects(damage) → executeRefund → computeSettlement）：订单 completed、cash_paid=120、settlement refund_status=completed、breakdown net_cash=0/cash_refundable=0/cash_refundable_gross=0/payable_shortfall=0、退款记录=0、退款 stub 调用=0、无 pending 补缴；产物 9 token 取期望值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 `REFUND_RECORDS` 或 `REFUND_CALLS` 或 `NET_CASH_CENTS` 非 0，或 `REFUND_COMPLETED` 或 `ORDER_COMPLETED` 非 1 即 FAIL（修复前必现 net_cash=20/退款）",
+      "negative_result": "红样本已实证：修复前同两子用例输出 DAMAGE_FRESH_NET_CASH_CENTS=20、DAMAGE_FRESH_REFUND_RECORDS=1、DAMAGE_FRESH_REFUND_CALLS=1、DAMAGE_FRESH_REFUND_COMPLETED=0、DAMAGE_FRESH_CASH_REFUNDABLE_CENTS=20、DAMAGE_LEGACY_NET_CASH_CENTS=20、DAMAGE_LEGACY_REFUND_RECORDS=1、DAMAGE_LEGACY_REFUND_CALLS=1 且断言失败；修复后 9 token 均为期望值",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3551.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3551/R6-term-version-units.txt"
+      ],
+      "assert": "`TV3551_INSERT_TOTAL_CENTS=100` `TV3551_LEGACY_READ_TOTAL_CENTS=100`",
+      "actual": "go test ./handlers -run '^TestTermVersion3551_Units$' -count=1 -v 通过：新订单 version=1 TotalAmount=100 分（非 10000）；历史 ×100 错误行经 termVersionTotals/LoadTermVersions 读侧归一为 100 分且 pricing_breakdown.total_amount 保持 100、DB 行保持 10000 不被回写；产物 2 token 均=100，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`TV3551_INSERT_TOTAL_CENTS` 或 `TV3551_LEGACY_READ_TOTAL_CENTS` 非 100 即 FAIL（修复前为 10000）",
+      "negative_result": "红样本已实证：修复前同测试输出 TV3551_INSERT_TOTAL_CENTS=10000、TV3551_LEGACY_READ_TOTAL_CENTS=10000 且断言失败；修复后 2 token 均=100",
       "pass": true
     }
   ]
