@@ -746,6 +746,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				// 匿名防护不变：HandleUpload 内显式校验 GetUserID（Optional 拦截器对无 token
 				// 请求不注入 claims）。
 				userOptionalAuth.POST("/upload", handlers.HandleUpload)
+				// #3565: 账密多上下文选择 + 已登录账号上下文查询/切换
+				userOptionalAuth.POST("/auth/login-select", authHandler.PostLoginSelect)
+				userOptionalAuth.GET("/auth/login-contexts", authHandler.LoginContexts)
 				// #2320: H5 生产端 JS 错误上报（匿名可调；只写 audit_logs，不产生业务副作用）
 				userOptionalAuth.POST("/client-error", handlers.ClientError)
 				userOptionalAuth.POST("/user/orders", userRentalHandler.CreateOrder)

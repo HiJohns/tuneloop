@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Input } from '@tarojs/components'
 import {dialog, request, wxLogin as wxLoginCode, storage, session, env, eventBus, getInputValue, navigation } from '../../platform'
-import { resolveErrorMessage } from '../../services/api'
+import { resolveErrorMessage, getToken } from '../../services/api'
 import { parseJWT } from '../../platform/init'
 import { identityRoleText } from '../../utils/identity'
 import {
@@ -12,6 +12,8 @@ import {
   sortLoginPoints,
   currentLoginPointKey,
   isCurrentLoginPoint,
+  parsePwdLoginPending,
+  buildPendingLoginPoints,
 } from '../../utils/accountSelect.mjs'
 
 
@@ -26,7 +28,28 @@ function navigatePostAuth(url) {
   }
 }
 
-// AccountSelect — 微信登录点选择页（#1639 / #3243）
+function persistLogin3565(data, contextItem, contextsList) {
+  storage.setItem('token', data.access_token)
+  if (data.expires_in) {
+    storage.setItem('token_expiry', (new Date().getTime() + data.expires_in * 1000).toString())
+  }
+  if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token)
+  else storage.removeItem('refresh_token') // #2111: set-or-clear
+  if (contextItem) {
+    try {
+      storage.setItem('login_context', JSON.stringify({ type: contextItem.type, context: contextItem.context || '' }))
+    } catch { /* ignore storage errors */ }
+  }
+  if (Array.isArray(contextsList) && contextsList.length > 0) {
+    try {
+      storage.setItem('login_contexts', JSON.stringify(
+        contextsList.map(it => ({ type: it.type, label: it.label }))
+      ))
+    } catch { /* ignore storage errors */ }
+  }
+}
+
+// AccountSelect — 微信登录点选择页（#1639 / #3243 / #3565）
 // 登录时选择的是**登录点**（一个组织关系 = 一个登录点，或「顾客」），不是身份：
 // 同组织多角色合并为一条登录点的角色徽标（服务端 `role_badges`）。
 // 顺序由服务端 `rank` + `label` 决定（前端只按共享比较器排序，不拼文本）。
@@ -41,6 +64,12 @@ export default function AccountSelect() {
   // #3243 D5：当前登录点（登录成功时落盘的 login_context）。读取失败 → 空 key，
   // 页面不显示徽标，行为与今天一致。
   const [currentKey, setCurrentKey] = useState('')
+  // #3565：账密多上下文 pending / 当前账号上下文切换
+  const [pending, setPending] = useState(null)
+  const [pendingPoints, setPendingPoints] = useState([])
+  const [pendingExpired, setPendingExpired] = useState('')
+  const [currentPoints, setCurrentPoints] = useState([])
+  const [currentUserId, setCurrentUserId] = useState('')
 
   const hasCustomer = accounts.some(a => a.is_customer)
 
@@ -50,6 +79,17 @@ export default function AccountSelect() {
   // 前缀），前端不再自拼 sites.name 或 `商户名 · 网点名`，否则会出现第二套口径。
   // #3243 D3：跨账户的全局序由共享比较器产出（rank → label → user_id）。
   const contextItems = sortLoginPoints(buildLoginPoints(accounts))
+  // #3565: only show the WeChat-bound accounts section when those accounts
+  // belong to a different user_id than the currently logged-in account (same
+  // user is not duplicated).
+  const wxVisibleAccounts = currentPoints.length > 0
+    ? accounts.filter(a => a && a.user_id && a.user_id !== currentUserId)
+    : accounts
+  const wxContextItems = currentPoints.length > 0 && wxVisibleAccounts.length === 0
+    ? []
+    : sortLoginPoints(buildLoginPoints(wxVisibleAccounts))
+  const showCurrentSection = currentPoints.length > 0
+  const showWxSection = pending ? false : (showCurrentSection ? wxContextItems.length > 0 : contextItems.length > 0)
   // #3487 D2：用户名密码登录入口对所有账户构成（含纯顾客、空账户、员工/混合）常显
   // （此前仅「存在非顾客上下文」时显示，#1639/#2077），保证纯顾客也能从本页切换其他账号。
   const greetingName = accounts[0]?.name || accounts[0]?.nickname || ''
@@ -65,7 +105,21 @@ export default function AccountSelect() {
 
   useEffect(() => {
     const load = async () => {
+      // #3565: pending password-selection mode — do not call wx.login/wx-accounts.
+      const rawPending = session.getItem('pwd_login_pending')
+      if (rawPending) {
+        const parsed = parsePwdLoginPending(rawPending)
+        if (parsed) {
+          setPending(parsed)
+          setPendingPoints(buildPendingLoginPoints(parsed))
+          setLoading(false)
+          return
+        }
+        session.removeItem('pwd_login_pending')
+      }
       try {
+        let wxAccounts = []
+        let wxLoaded = false
         // #2118：优先消费 resolveLogin 的预取结果——避免退出后紧接的第二次 wx.login 被节流
         //（该二次 login 是"约 1 分钟才进入选择页"的根因；预取命中即无 wx.login）
         try {
@@ -73,29 +127,61 @@ export default function AccountSelect() {
           if (raw) {
             const pf = JSON.parse(raw)
             if (pf && Array.isArray(pf.accounts) && isAccountPrefetchFresh(pf.ts)) {
-              setAccounts(pf.accounts || [])
+              wxAccounts = pf.accounts || []
               session.setItem('wx_login_token', pf.exchange_token || '')
               session.removeItem('wx_accounts_prefetched')
-              setLoading(false)
-              return
+              wxLoaded = true
+            } else {
+              session.removeItem('wx_accounts_prefetched')
             }
-            session.removeItem('wx_accounts_prefetched')
           }
         } catch { /* 预取解析失败 → 回退自取 */ }
-        const code = await wxLoginCode()
-        if (!code) { dialog.toast('登录状态失效，请重试'); setLoading(false); return }
-        const res = await request(`${env.apiBaseUrl}/auth/wx-accounts?code=${encodeURIComponent(code)}`)
-        const result = await res.json()
-        if (result.code === 20000 && result.data) {
-          setAccounts(result.data.accounts || [])
-          // Keep the exchange_token for wx-login-select on account click
-          // (WeChat code is single-use, consumed by wx-accounts above)
-          session.setItem('wx_login_token', result.data.exchange_token || '')
-        } else {
-          dialog.toast(resolveErrorMessage(result, '获取账户失败'))
+
+        const token = getToken()
+        let curUserId = ''
+        let curPts = []
+        if (token) {
+          try {
+            const res = await request(`${env.apiBaseUrl}/auth/login-contexts`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+            const result = await res.json()
+            if (result.code === 20000 && result.data && Array.isArray(result.data.contexts)) {
+              curUserId = result.data.user_id || ''
+              curPts = sortLoginPoints(buildLoginPoints([{
+                user_id: curUserId,
+                contexts: result.data.contexts,
+              }]))
+            }
+          } catch { /* current-context listing is best-effort */ }
         }
+        setCurrentUserId(curUserId)
+        setCurrentPoints(curPts)
+
+        if (!wxLoaded) {
+          try {
+            const code = await wxLoginCode()
+            if (!code) {
+              if (!token) dialog.toast('登录状态失效，请重试')
+            } else {
+              const res = await request(`${env.apiBaseUrl}/auth/wx-accounts?code=${encodeURIComponent(code)}`)
+              const result = await res.json()
+              if (result.code === 20000 && result.data) {
+                wxAccounts = result.data.accounts || []
+                // Keep the exchange_token for wx-login-select on account click
+                // (WeChat code is single-use, consumed by wx-accounts above)
+                session.setItem('wx_login_token', result.data.exchange_token || '')
+              } else if (!token) {
+                dialog.toast(resolveErrorMessage(result, '获取账户失败'))
+              }
+            }
+          } catch {
+            if (!token) dialog.toast('网络错误，请重试')
+          }
+        }
+        setAccounts(wxAccounts)
       } catch {
-        dialog.toast('网络错误，请重试')
+        if (!getToken()) dialog.toast('网络错误，请重试')
       }
       setLoading(false)
     }
@@ -135,6 +221,7 @@ export default function AccountSelect() {
         } catch {}
         session.removeItem('wx_login_token')
         eventBus.emit('loginSuccess')
+        setLoggingIn('')
         const postAuth = session.getItem('post_auth_redirect')
         if (postAuth) {
           session.removeItem('post_auth_redirect')
@@ -169,6 +256,88 @@ export default function AccountSelect() {
     if (!retried) setLoggingIn('')
   }
 
+  // #3565: pending password selection (exchange_token + context).
+  const handlePendingSelect = async (item) => {
+    if (!pending || loggingIn) return
+    setLoggingIn(item.key)
+    setPendingExpired('')
+    try {
+      const res = await request(`${env.apiBaseUrl}/auth/login-select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exchange_token: pending.exchange_token, context: item.context }),
+      })
+      const result = await res.json()
+      if (result.code === 20000 && result.data?.access_token) {
+        persistLogin3565(result.data, item, pendingPoints)
+        session.removeItem('pwd_login_pending')
+        session.removeItem('wx_accounts_prefetched')
+        session.removeItem('wx_login_token')
+        eventBus.emit('loginSuccess')
+        setPending(null)
+        setPendingPoints([])
+        setLoggingIn('')
+        const postAuth = session.getItem('post_auth_redirect')
+        if (postAuth) {
+          session.removeItem('post_auth_redirect')
+          navigatePostAuth(postAuth)
+        } else {
+          Taro.switchTab({ url: '/pages-weapp/profile/index' })
+        }
+        return
+      }
+      if (result.code === 40110) {
+        session.removeItem('pwd_login_pending')
+        setPending(null)
+        setPendingPoints([])
+        setPendingExpired('登录凭证已过期，请重新登录')
+        dialog.toast('登录凭证已过期，请重新登录')
+      } else {
+        dialog.toast(resolveErrorMessage(result, '登录失败，请重试'))
+      }
+    } catch {
+      dialog.toast('网络错误，请重试')
+    }
+    setLoggingIn('')
+  }
+
+  // #3565: logged-in context switch (bearer mode) for the current account.
+  const handleCurrentContextLogin = async (item) => {
+    if (loggingIn) return
+    const token = getToken()
+    if (!token) {
+      dialog.toast('请先登录')
+      return
+    }
+    setLoggingIn(item.key)
+    try {
+      const res = await request(`${env.apiBaseUrl}/auth/login-select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ context: item.context }),
+      })
+      const result = await res.json()
+      if (result.code === 20000 && result.data?.access_token) {
+        persistLogin3565(result.data, item, currentPoints)
+        session.removeItem('pwd_login_pending')
+        eventBus.emit('loginSuccess')
+        setLoggingIn('')
+        const postAuth = session.getItem('post_auth_redirect')
+        if (postAuth) {
+          session.removeItem('post_auth_redirect')
+          navigatePostAuth(postAuth)
+        } else {
+          Taro.switchTab({ url: '/pages-weapp/profile/index' })
+        }
+        return
+      }
+      dialog.toast(result.code === 40110 ? '登录凭证已过期，请重新登录' : resolveErrorMessage(result, '登录失败，请重试'))
+    } catch {
+      dialog.toast('网络错误，请重试')
+    }
+    setLoggingIn('')
+  }
+
   const handlePwdLogin = async () => {
     if (!identifier.trim() || !password) {
       dialog.toast('请输入账号和密码')
@@ -182,6 +351,27 @@ export default function AccountSelect() {
         body: JSON.stringify({ identifier: identifier.trim(), password }),
       })
       const result = await res.json()
+      // #3565: multi-context password login → switch to pending selection view.
+      if (result.code === 20000 && result.data?.needs_context_selection) {
+        const payload = {
+          exchange_token: result.data.exchange_token || '',
+          user_id: result.data.user_id || '',
+          contexts: result.data.contexts || [],
+        }
+        const parsed = parsePwdLoginPending(payload)
+        if (parsed) {
+          session.setItem('pwd_login_pending', JSON.stringify(payload))
+          setPending(parsed)
+          setPendingPoints(buildPendingLoginPoints(parsed))
+          setPendingExpired('')
+          setShowPwd(false)
+          setPwdLoggingIn(false)
+          return
+        }
+        dialog.toast('登录失败，请重试')
+        setPwdLoggingIn(false)
+        return
+      }
       if (result.code === 20000 && result.data?.access_token) {
         storage.setItem('token', result.data.access_token)
         if (result.data.expires_in) {
@@ -198,6 +388,7 @@ export default function AccountSelect() {
         try { storage.removeItem('login_contexts') } catch {}
         session.removeItem('wx_accounts_prefetched')
         session.removeItem('wx_login_token')
+        session.removeItem('pwd_login_pending')
         eventBus.emit('loginSuccess')
         const postAuth = session.getItem('post_auth_redirect')
         if (postAuth) {
@@ -219,48 +410,80 @@ export default function AccountSelect() {
     Taro.redirectTo({ url: '/pages-weapp/profile-complete/index' })
   }
 
+  const renderRow = (item, onSelect) => {
+    const isCurrent = isCurrentLoginPoint(item, currentKey)
+    // #3243 D4：徽标由服务端 `role_badges` 单点组合；旧服务端缺字段时回退
+    // identityRoleText（#2849 口径），顾客行保持既有文案。
+    const badgeText = (item.role_badges && item.role_badges.length > 0)
+      ? item.role_badges.join(' · ')
+      : (item.type === 'customer' ? '顾客身份' : identityRoleText({ role: item.role, functionalRoles: item.functional_roles }))
+    return (
+      <View key={item.key} onClick={() => { if (!loggingIn && !isCurrent) onSelect(item) }}
+        style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+        <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
+            <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
+          </View>
+          <View style={{ minWidth: 0 }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
+            <View style={{ display: 'flex', alignItems: 'center', marginTop: 2 }}>
+              <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block' }}>{badgeText}</Text>
+              {/* #3243 D5：当前登录点徽标（login_context 命中行），无记录时不显示 */}
+              {isCurrent && (
+                <Text style={{ fontSize: 10, color: '#915F38', backgroundColor: '#F5E9DE', borderRadius: 6, padding: '1px 6px', marginLeft: 6 }}>当前登录点</Text>
+              )}
+            </View>
+          </View>
+        </View>
+        <View style={{ backgroundColor: isCurrent ? '#E4E4E7' : '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
+          <Text style={{ color: isCurrent ? '#71717a' : '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : (isCurrent ? '当前' : '登录')}</Text>
+        </View>
+      </View>
+    )
+  }
+
   if (loading) {
     return <View style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}><Text style={{ color: '#a1a1aa' }}>加载中...</Text></View>
+  }
+
+  if (pending) {
+    return (
+      <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
+        <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>选择登录点</Text>
+        <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>请选择本次登录使用的组织或顾客身份</Text>
+        {pendingExpired && (
+          <Text style={{ fontSize: 13, color: '#b91c1c', display: 'block', marginBottom: 12 }}>{pendingExpired}</Text>
+        )}
+        {pendingPoints.map(item => renderRow(item, handlePendingSelect))}
+        <View style={{ marginTop: 24, display: 'flex', justifyContent: 'center' }} onClick={() => navigation.safeBack()}>
+          <Text style={{ color: '#a1a1aa', fontSize: 13 }}>返回</Text>
+        </View>
+      </View>
+    )
   }
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
       <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{greetingName ? `欢迎 ${greetingName}` : '选择登录点'}</Text>
       <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>该微信关联了 {contextItems.length} 个登录点</Text>
+      {pendingExpired && (
+        <Text style={{ fontSize: 13, color: '#b91c1c', display: 'block', marginBottom: 12 }}>{pendingExpired}</Text>
+      )}
 
-      {contextItems.map(item => {
-        const isCurrent = isCurrentLoginPoint(item, currentKey)
-        // #3243 D4：徽标由服务端 `role_badges` 单点组合；旧服务端缺字段时回退
-        // identityRoleText（#2849 口径），顾客行保持既有文案。
-        const badgeText = (item.role_badges && item.role_badges.length > 0)
-          ? item.role_badges.join(' · ')
-          : (item.type === 'customer' ? '顾客身份' : identityRoleText({ role: item.role, functionalRoles: item.functional_roles }))
-        return (
-          <View key={item.key} onClick={() => { if (!loggingIn && !isCurrent) handleContextLogin(item) }}
-            style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-            <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-              <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
-                <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
-              </View>
-              <View style={{ minWidth: 0 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
-                <View style={{ display: 'flex', alignItems: 'center', marginTop: 2 }}>
-                  <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block' }}>{badgeText}</Text>
-                  {/* #3243 D5：当前登录点徽标（login_context 命中行），无记录时不显示 */}
-                  {isCurrent && (
-                    <Text style={{ fontSize: 10, color: '#915F38', backgroundColor: '#F5E9DE', borderRadius: 6, padding: '1px 6px', marginLeft: 6 }}>当前登录点</Text>
-                  )}
-                </View>
-              </View>
-            </View>
-            <View style={{ backgroundColor: isCurrent ? '#E4E4E7' : '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
-              <Text style={{ color: isCurrent ? '#71717a' : '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : (isCurrent ? '当前' : '登录')}</Text>
-            </View>
-          </View>
-        )
-      })}
+      {showCurrentSection && (
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8 }}>当前账号登录点</Text>
+          {currentPoints.map(item => renderRow(item, handleCurrentContextLogin))}
+        </>
+      )}
 
-      {!hasCustomer && (
+      {showCurrentSection && showWxSection && (
+        <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8, marginTop: 16 }}>当前微信绑定账号</Text>
+      )}
+
+      {(showCurrentSection ? wxContextItems : contextItems).map(item => renderRow(item, handleContextLogin))}
+
+      {!hasCustomer && !showCurrentSection && (
         <View onClick={goRegister}
           style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
           <View>
@@ -278,7 +501,7 @@ export default function AccountSelect() {
 
       {showPwd && (
         <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16, marginTop: 4, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <Input value={identifier} onInput={e => setIdentifier(getInputValue(e))} placeholder="用户名 / 手机号 / 邮箱"
+          <Input value={identifier} onInput={e => setIdentifier(getInputValue(e))} placeholder="用户名 / 邮箱 / 手机号"
             style={{ width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 8, paddingLeft: 12, paddingRight: 12, fontSize: 14, marginBottom: 12, boxSizing: 'border-box' }} />
           <Input value={password} onInput={e => setPassword(getInputValue(e))} password placeholder="密码"
             style={{ width: '100%', height: 44, border: '1px solid #d4d4d8', borderRadius: 8, paddingLeft: 12, paddingRight: 12, fontSize: 14, marginBottom: 12, boxSizing: 'border-box' }} />

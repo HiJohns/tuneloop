@@ -713,6 +713,72 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - **商户删除**：级联解绑商户 + 下属网点成员 relation（用户记录保留）
 - **标记删除**：beaconiam `DELETE /api/v1/users/:id`（`DeactivateUser`）——status→inactive + 停用全部 relation + 吊销 token；用户记录保留，可重新加回
 
+#### 账密登录多上下文响应（#3565）
+
+`POST /api/auth/login` 转发 IAM password grant。当 IAM 判定用户存在多个可登录上下文（多个非 `member` active 组织关系，或组织关系 + `customer` 功能角色）时，响应不再直接发放 token，而是：
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "needs_context_selection": true,
+    "user_id": "uuid",
+    "exchange_token": "single-use-exchange-token",
+    "contexts": [
+      { "type": "org", "org_id": "uuid", "org_name": "卡丹萨西铁营", "role": "STAFF", "functional_roles": ["site_member"], "label": "卡丹萨西铁营", "rank": 0, "role_badges": ["员工"] },
+      { "type": "customer", "label": "顾客", "rank": 1, "role_badges": ["顾客"] }
+    ]
+  }
+}
+```
+
+- **不返回** `access_token`、**不写** auth cookie；`exchange_token` 为一次性凭证（IAM TTL 5 分钟，消费即失效）。
+- `contexts` 与 `GET /api/auth/wx-accounts` 同源：经 #3243 展示契约（label 消歧、组织在前/顾客最后、`rank`、`role_badges`）富化。
+- 单上下文/单组织仍返回既有 `{access_token, refresh_token, expires_in, token_type}` 响应并设置 cookie。
+- 登录标识：`identifier` 支持用户名 / 邮箱 / 11 位手机号（邮箱/用户名大小写不敏感；手机号接受 `+86`/`86` 前缀）。非 11 位纯数字（如 `456789`）不是手机号，按未知用户名处理（`40006` 用户名或密码错误）。
+- `PostRegister` 自动登录遇到 selection 响应时内部选择 `customer` 上下文，失败则返回 `500/50000`，禁止以空 token 继续写 cookie。
+
+### 2.2b 账密上下文选择与切换（#3565）
+
+#### `POST /api/auth/login-select`
+
+**tuneloop 端点**：登录点选择（`userOptionalAuth` 组；经 `backend/handlers/auth_login_contexts_3565.go::PostLoginSelect`）
+
+**Body**：
+```json
+{ "exchange_token": "single-use-exchange-token", "context": "uuid | customer" }
+```
+- `context` 必填（缺失 → `400 / 40002`）。
+- **exchange_token 模式**：携带 `exchange_token` 时转发 IAM password-login-select 端点，消费一次性凭证并按所选上下文签发 token；不要求登录态。
+- **已登录切换模式**：未携带 `exchange_token` 时要求当前请求已登录（`40104`），从 `Authorization: Bearer` / `token` cookie 取令牌，转发 IAM select-org 端点：组织上下文传 `{org_id}`；顾客上下文传 `{context:"customer", client_id:<IAM_NAMESPACE>_wechat}`（仅 `app_type=wechat` client 允许顾客上下文）。
+- 成功：`200 / 20000`，`data` 为 token 响应（`access_token`/`refresh_token`/`token_type`/`expires_in`），并设置 auth cookie。
+- 失败映射（不回显上游原文）：
+  - 过期/已用 `exchange_token` → `401 / 40110`「登录凭证已过期，请重新登录」
+  - 非成员/无权（`not a member of this organization` / `not a customer`）→ `403 / 40303`「无权选择该登录点」
+  - 匿名无令牌 → `401 / 40104`
+  - 上游异常/传输失败 → `502 / 50001`「登录服务暂不可用，请稍后重试」
+
+#### `GET /api/auth/login-contexts`
+
+**tuneloop 端点**：登录上下文查询（`userOptionalAuth` 组；经 `backend/handlers/auth_login_contexts_3565.go::LoginContexts`）
+
+- 要求已登录（匿名 → `401 / 40104`），转发 `Authorization: Bearer <token>` 到 IAM login-contexts 端点。
+- 成功：`200 / 20000`：
+```json
+{
+  "code": 20000,
+  "data": {
+    "user_id": "uuid",
+    "contexts": [
+      { "type": "org", "org_id": "uuid", "org_name": "卡丹萨西铁营", "role": "STAFF", "functional_roles": ["site_member"], "label": "卡丹萨西铁营", "merchant_name": "卡丹萨", "site_name": "卡丹萨西铁营", "rank": 0, "role_badges": ["员工"] },
+      { "type": "customer", "label": "顾客", "rank": 1, "role_badges": ["顾客"] }
+    ]
+  }
+}
+```
+- contexts 复用与微信上下文列表相同的 #3243 展示契约（`loginContextsPayload3565` → `finalizeWxIdentityResponse` → `wxIdentityContextsJSON`），不另写第二套 label/排序逻辑。
+- 上游错误按 `login-select` 同一映射（无权 `403/40303`、上游异常 `502/50001`）。
+
 ---
 
 ### 2.3 Token 刷新
