@@ -665,11 +665,11 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                   <View style={{ display: 'flex', width: '100%', marginBottom: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
                     <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("身份证正面*")}</Text>
-                      <IdPhotoUploader side="front" onChange={onFrontPhotoChange} />
+                      <IdPhotoUploader side="front" uploadPath="/upload" onChange={onFrontPhotoChange} />
                     </View>
                     <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("身份证反面*")}</Text>
-                      <IdPhotoUploader side="back" onChange={setGPhotoBack} />
+                      <IdPhotoUploader side="back" uploadPath="/upload" onChange={setGPhotoBack} />
                     </View>
                     <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("担保合同*")}</Text>
