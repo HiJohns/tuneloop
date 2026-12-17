@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3590,
+  "build": "1.0.8aaf33537c23",
+  "commit": "8aaf33537c23dd45006fae0c0511e0cb33d8ffa2",
+  "dirty": false,
+  "plan_sha256": "3704cb0216524f864e049f38c102142bac80c97f1b1d870c8ba916f4135bc57a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3590.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3590/R1-postregister-deleted-ref.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；Go 定向测试输出 `R1_DELETED_BOTH_REJECTED=1` `R1_STATUS_ONLY_REJECTED=1` `R1_DELETED_AT_ONLY_REJECTED=1` `R1_ACTIVE_REF_ACCEPTED=1` `R1_GO_TEST_EXIT=0` `R1_OK=1`",
+      "actual": "Go 定向测试 exit 0：R1_DELETED_BOTH_REJECTED=1 R1_STATUS_ONLY_REJECTED=1 R1_DELETED_AT_ONLY_REJECTED=1 R1_ACTIVE_REF_ACCEPTED=1 R1_GO_TEST_EXIT=0 R1_OK=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "deleted-both/status-only/deleted_at-only 任一命中 → 对应 `*_REJECTED=0`；active 未建立推荐 → `R1_ACTIVE_REF_ACCEPTED=0`；测试非 0 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "基线（未加过滤）红侧实测：deleted-both/status-only/deleted_at-only 推荐人均建立 Referral 并收到 referral_reg 流水，对应 *_REJECTED 为 0；修复后全为 1，active 子用例保持通过",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3590.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3590/R2-grant-rewards-deleted-ref.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；Go 定向测试输出 `R2_DELETED_REF_REJECTED=1` `R2_ACTIVE_REF_ACCEPTED=1` `R2_GO_TEST_EXIT=0` `R2_OK=1`",
+      "actual": "Go 定向测试 exit 0：R2_DELETED_REF_REJECTED=1 R2_ACTIVE_REF_ACCEPTED=1 R2_GO_TEST_EXIT=0 R2_OK=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "4 个 token 取上述值",
+      "negative": "deleted 推荐人建立推荐或收到奖励 → `R2_DELETED_REF_REJECTED=0`；active 未建立推荐 → `R2_ACTIVE_REF_ACCEPTED=0`；测试非 0 → `R2_GO_TEST_EXIT` 非 0",
+      "negative_result": "基线（未加过滤）红侧实测：deleted 推荐人建立 Referral 并收到 referral_reg 流水/余额 5000 分，R2_DELETED_REF_REJECTED=0；修复后为 1，active 子用例保持通过",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3590.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3590/R3-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`R3_BUILD_EXIT=0` `R3_REGRESSION_EXIT=0` `R3_FIXTURE_GUARD_EXIT=0` `R3_HELPER_FILTER_PRESENT=1` `R3_BOTH_CALLERS_USE_HELPER=1` `R3_UNFILTERED_REF_QUERY=0` `R3_NEG_DETECTOR=1` `R3_OK=1`",
+      "actual": "R3_BUILD_EXIT=0 R3_REGRESSION_EXIT=0 R3_FIXTURE_GUARD_EXIT=0 R3_HELPER_FILTER_PRESENT=1 R3_BOTH_CALLERS_USE_HELPER=1 R3_UNFILTERED_REF_QUERY=0 R3_NEG_DETECTOR=1 R3_OK=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "`go build` 失败 → `R3_BUILD_EXIT` 非 0；既有回归失败 → `R3_REGRESSION_EXIT` 非 0；夹具守卫失败 → `R3_FIXTURE_GUARD_EXIT` 非 0；helper 缺过滤 → `R3_HELPER_FILTER_PRESENT=0`；调用方未复用 → `R3_BOTH_CALLERS_USE_HELPER=0`；裸查询残留 → `R3_UNFILTERED_REF_QUERY=1`；负例检测器未判红 → `R3_NEG_DETECTOR=0`；行级执行全量套件 → 不允许（P20 `E_LOCAL_FULL_SUITE`）",
+      "negative_result": "负例副本去掉 helper 过滤后同一静态检测器判红；build/回归/夹具守卫失败时对应 exit token 非 0，裸查询残留时 R3_UNFILTERED_REF_QUERY=1",
+      "pass": true
+    }
+  ]
+}

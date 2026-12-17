@@ -1,0 +1,26 @@
+# build=1.0.8aaf33537c23 # commit=8aaf33537c23dd45006fae0c0511e0cb33d8ffa2 # dirty=false
+=== RUN   TestReferralDeletedFilter3590PostRegister
+=== RUN   TestReferralDeletedFilter3590PostRegister/deleted_both_rejected
+=== RUN   TestReferralDeletedFilter3590PostRegister/status_only_rejected
+=== RUN   TestReferralDeletedFilter3590PostRegister/deleted_at_only_rejected
+=== RUN   TestReferralDeletedFilter3590PostRegister/active_accepted
+    referral_deleted_filter_3590_test.go:208: R1_DELETED_BOTH_REJECTED=1
+    referral_deleted_filter_3590_test.go:208: R1_STATUS_ONLY_REJECTED=1
+    referral_deleted_filter_3590_test.go:208: R1_DELETED_AT_ONLY_REJECTED=1
+    referral_deleted_filter_3590_test.go:208: R1_ACTIVE_REF_ACCEPTED=1
+--- PASS: TestReferralDeletedFilter3590PostRegister (2.62s)
+PASS
+ok  	tuneloop-backend/handlers	3.432s
+R1_GO_TEST_EXIT=0
+R1_DELETED_BOTH_REJECTED=1
+R1_STATUS_ONLY_REJECTED=1
+R1_DELETED_AT_ONLY_REJECTED=1
+R1_ACTIVE_REF_ACCEPTED=1
+R1_GO_TEST_EXIT=0
+R1_OK=1
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

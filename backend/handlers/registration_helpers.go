@@ -166,6 +166,22 @@ func ensureSecondDocBatch(db *gorm.DB, userID string) {
 	}
 }
 
+// findActiveReferrerByRefCode returns the live referrer holding refCode, or nil.
+// #3590: models.User.DeletedAt is a plain *time.Time (not gorm.DeletedAt), so
+// GORM does not add deleted_at IS NULL automatically; both registration paths
+// must use this helper instead of inline ref_code queries.
+func findActiveReferrerByRefCode(db *gorm.DB, refCode string) *models.User {
+	if refCode == "" {
+		return nil
+	}
+	var referrer models.User
+	if err := db.Where("ref_code = ? AND deleted_at IS NULL AND status <> ?", refCode, "deleted").
+		First(&referrer).Error; err == nil {
+		return &referrer
+	}
+	return nil
+}
+
 func grantRegistrationRewards(db *gorm.DB, user *models.User, form *registerForm) {
 	refCode := user.ID[:8]
 	db.Model(user).Update("ref_code", refCode)
@@ -191,8 +207,7 @@ func grantRegistrationRewards(db *gorm.DB, user *models.User, form *registerForm
 
 	// Referral (#1496/#1534): only when the ref param was provided.
 	if form.Ref != "" && form.Ref != refCode {
-		var referrer models.User
-		if db.Where("ref_code = ?", form.Ref).First(&referrer).Error == nil {
+		if referrer := findActiveReferrerByRefCode(db, form.Ref); referrer != nil {
 			db.Create(&models.Referral{
 				ReferrerID: referrer.ID,
 				RefereeID:  user.ID,

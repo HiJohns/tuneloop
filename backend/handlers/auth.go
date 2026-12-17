@@ -669,8 +669,7 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 					})
 				}
 				if req.Ref != "" && req.Ref != refCode {
-					var referrer models.User
-					if h.db.Where("ref_code = ?", req.Ref).First(&referrer).Error == nil {
+					if referrer := findActiveReferrerByRefCode(h.db, req.Ref); referrer != nil {
 						h.db.Create(&models.Referral{
 							ReferrerID: referrer.ID,
 							RefereeID:  newUser.ID,
