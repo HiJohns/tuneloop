@@ -1,0 +1,52 @@
+# #3560 R1 red evidence (red->green; defect: baseline backend + new test)
+# baseline=origin/develop@19fe25097 fix_head=d06189c71
+# command: cd backend && go test ./handlers -run '^TestFaceReviewEmptyPending3560$' -v -count=1 -timeout 10m
+## Phase A: literal baseline handlers (missing new API symbols -> FAIL)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 at_ms=1797464466688 wait_ms=10176
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 wait_ms=10176
+# tuneloop-backend/handlers [tuneloop-backend/handlers.test]
+handlers/face_review_empty_3560_test.go:186:13: undefined: WithdrawEmptyPendingReviewBatches
+handlers/face_review_empty_3560_test.go:191:76: undefined: faceReviewEmptyMaterialRejectReason
+handlers/face_review_empty_3560_test.go:192:76: undefined: faceReviewEmptyMaterialRejectReason
+handlers/face_review_empty_3560_test.go:196:13: undefined: WithdrawEmptyPendingReviewBatches
+FAIL	tuneloop-backend/handlers [build failed]
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1797464472492 hold_ms=5804
+## PHASE_A_EXIT=1
+## Phase B: baseline handler behavior + temporary API stub (behavioral token failure)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 at_ms=1797464477381 wait_ms=3668
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 wait_ms=3668
+[WARNING] No .env file found in common paths
+TEST_DB_NAME=tuneloop_test_3560_red
+TEST_DB_WORKER=0
+2026/12/16 23:42:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3560_red sslmode=disable
+2026/12/16 23:42:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3560_red
+2026/12/16 23:42:07 [DB] Connected to database 'tuneloop_test_3560_red'
+=== RUN   TestFaceReviewEmptyPending3560
+2026/12/16 23:42:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3560_red sslmode=disable
+2026/12/16 23:42:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3560_red
+2026/12/16 23:42:07 [DB] Connected to database 'tuneloop_test_3560_red'
+
+2026/12/16 23:42:08 [32m/home/coder/worktrees/tuneloop/wt-3560/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[597.566ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/16 23:42:08 [31;1m/home/coder/worktrees/tuneloop/wt-3560/backend/handlers/face_review.go:74 [35;1mrecord not found
+[0m[33m[0.350ms] [34;1m[rows:0][0m SELECT * FROM "face_capture_batches" WHERE user_id = 'b414a18c-e9a0-4b9b-9c01-bfc6bd50e2d3' AND kind IS DISTINCT FROM 'second_doc' AND kind IS DISTINCT FROM 'identity' ORDER BY submitted_at DESC,"face_capture_batches"."id" LIMIT 1
+2026/12/16 23:42:08 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/16 23:42:08 [Notify] WeChat stub: would send template message to user 42edb397-ea8d-460a-9c57-b1621c59400e (type=id_verify, ref=42edb397-ea8d-460a-9c57-b1621c59400e)
+2026/12/16 23:42:08 [Notify] WeChat stub: would send template message to user 42edb397-ea8d-460a-9c57-b1621c59400e (type=id_verify, ref=42edb397-ea8d-460a-9c57-b1621c59400e)
+2026/12/16 23:42:08 [Notify] WeChat stub: would send template message to user 929eb39a-fa9d-4541-82e6-dd572c829bbf (type=id_verify, ref=929eb39a-fa9d-4541-82e6-dd572c829bbf)
+2026/12/16 23:42:08 [Notify] WeChat stub: would send template message to user 80c765b0-1d0f-4f1b-845e-eb746e9ed664 (type=id_verify, ref=80c765b0-1d0f-4f1b-845e-eb746e9ed664)
+    face_review_empty_3560_test.go:268: #3560 R1_EMPTY_FILTERED=0
+    face_review_empty_3560_test.go:268: 
+        	Error Trace:	/home/coder/worktrees/tuneloop/wt-3560/backend/handlers/face_review_empty_3560_test.go:268
+        	Error:      	Not equal: 
+        	            	expected: 1
+        	            	actual  : 0
+        	Test:       	TestFaceReviewEmptyPending3560
+--- FAIL: TestFaceReviewEmptyPending3560 (0.80s)
+FAIL
+FAIL	tuneloop-backend/handlers	1.558s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1797464528812 hold_ms=51431
+## PHASE_B_EXIT=1

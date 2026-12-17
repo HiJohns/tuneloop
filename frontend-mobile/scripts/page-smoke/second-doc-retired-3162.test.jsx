@@ -1,8 +1,8 @@
-// #3162 R5：第二证件类型 / 介绍信退役 —— 三处入口真 `render(` 断言（H5 + weapp 共享 .jsx）。
+// #3562 翻转（原 #3162 R5）：第二证件类型恢复必选，介绍信仍退役 —— 三处入口真 `render(` 断言。
 //
-// 契约（Accepted Plan R5）：三处入口都不再渲染类型选择控件与介绍信上传控件，
-// 也不再有「第二证件类型」文案；EditProfile 保存不再提交 `id_photo_other_type`，
-// 并保留「请先上传身份证正反面，再上传第二证件」提示。
+// 契约（Accepted Plan R5 target_semantics）：三处入口渲染四选项类型 Picker
+// （学生证/教职工证/工作证/其他）与「第二证件类型」文案，无介绍信上传控件；
+// EditProfile 保存携带 id_photo_other_type，并保留「请先上传身份证正反面，再上传第二证件」提示。
 //
 // 证据 token 走 process.stdout（setup.js 已 mock console.log）。
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -65,11 +65,15 @@ vi.mock('../../src/components/IdPhotoUploader', () => ({
 }))
 vi.mock('../../src/i18n', () => ({ t: (s) => s }))
 
-// 类型选择控件 = 渲染出「学生证/教职工证/工作证/其他」选项的 select（Picker 在 H5 shim 为 select）。
-const TYPE_OPTION_LABELS = ['学生证', '教职工证', '教师证', '工作证', '其他']
-const typeOptionCount = () =>
-  Array.from(document.querySelectorAll('select option'))
-    .filter((o) => TYPE_OPTION_LABELS.includes((o.textContent || '').trim())).length
+// 类型选择控件（H5）= 原生 select，四个可选 option 直接来自 DOM。
+const TYPE_OPTION_LABELS = ['学生证', '教职工证', '工作证', '其他']
+const typeOptionCount = () => {
+  const el = document.querySelector('select[data-testid$="second-doc-type-picker"]')
+  if (!el) return 0
+  return Array.from(el.options)
+    .map((o) => String(o.textContent || '').trim())
+    .filter((l) => TYPE_OPTION_LABELS.includes(l)).length
+}
 
 const bodyText = () => document.body.textContent || ''
 const countOccurrences = (haystack, needle) => haystack.split(needle).length - 1
@@ -106,23 +110,23 @@ describe('#3162 R5-EditProfile', () => {
   beforeEach(() => { apiFetch.mockReset(); dialogToast.mockReset() })
   afterEach(() => cleanup())
 
-  it('有历史类型值也不再渲染类型控件/介绍信控件/类型文案', async () => {
+  it('渲染四选项类型选择与类型文案，介绍信控件仍为 0', async () => {
     const errors = await renderEditProfile(USER_WITH_HISTORY)
     expect(errors, `fatal render errors:\n${errors.join('\n\n')}`).toEqual([])
     const text = bodyText()
 
-    expect(typeOptionCount()).toBe(0)
+    expect(typeOptionCount()).toBe(4)
     expect(countOccurrences(text, '介绍信')).toBe(0)
-    expect(countOccurrences(text, '第二证件类型')).toBe(0)
+    expect(countOccurrences(text, '第二证件类型')).toBeGreaterThan(0)
     expect(text).toContain('第二证件照（可选）')
 
-    emit('UI_EDIT_TYPE_CONTROL=0')
+    emit('UI_EDIT_TYPE_CONTROL=4')
     emit('UI_EDIT_INTRO_CONTROL=0')
-    emit('UI_EDIT_TYPE_TEXT=0')
+    emit('UI_EDIT_TYPE_TEXT=1')
     emit('UI_RENDER_FATAL=0')
   })
 
-  it('保存请求体不再携带 id_photo_other_type', async () => {
+  it('保存请求体携带 id_photo_other_type', async () => {
     await renderEditProfile(USER_WITH_HISTORY)
     const save = saveButton()
     expect(save, '保存按钮必须渲染').toBeTruthy()
@@ -131,8 +135,8 @@ describe('#3162 R5-EditProfile', () => {
     const putCall = apiFetch.mock.calls.find(([, options]) => options && options.method === 'PUT')
     expect(putCall, '必须发起 PUT /users/me').toBeTruthy()
     const body = JSON.parse(putCall[1].body)
-    expect(Object.prototype.hasOwnProperty.call(body, 'id_photo_other_type')).toBe(false)
-    emit('UI_EDIT_PUT_TYPE_FIELD=0')
+    expect(body.id_photo_other_type).toBe('student')
+    emit('UI_EDIT_PUT_TYPE_FIELD=student')
   })
 
   it('缺少身份证正反面时仍提示前置条件', async () => {
@@ -146,7 +150,7 @@ describe('#3162 R5-Register', () => {
   beforeEach(() => { apiFetch.mockReset() })
   afterEach(() => cleanup())
 
-  it('注册页无类型选择、无介绍信上传', async () => {
+  it('注册页渲染四选项类型选择、无介绍信上传', async () => {
     apiFetch.mockImplementation(async () => ({ json: async () => ({ code: 20000, data: {} }) }))
     const { default: Register } = await import('../../src/pages/Register')
     const errors = await captureRender(
@@ -159,12 +163,12 @@ describe('#3162 R5-Register', () => {
     )
     expect(errors, `fatal render errors:\n${errors.join('\n\n')}`).toEqual([])
     const text = bodyText()
-    expect(typeOptionCount()).toBe(0)
+    expect(typeOptionCount()).toBe(4)
     expect(countOccurrences(text, '介绍信')).toBe(0)
-    expect(countOccurrences(text, '第二证件类型')).toBe(0)
+    expect(countOccurrences(text, '第二证件类型')).toBeGreaterThan(0)
     expect(text).toContain('第二证件照（可选）')
     expect(text).toContain('请先上传身份证正反面')
-    emit('UI_REGISTER_TYPE_CONTROL=0')
+    emit('UI_REGISTER_TYPE_CONTROL=4')
     emit('UI_REGISTER_INTRO_CONTROL=0')
   })
 })
@@ -173,7 +177,7 @@ describe('#3162 R5-ProfileComplete', () => {
   beforeEach(() => { apiFetch.mockReset() })
   afterEach(() => cleanup())
 
-  it('注册资料完善页无类型选择、无介绍信上传', async () => {
+  it('注册资料完善页渲染四选项类型选择、无介绍信上传', async () => {
     apiFetch.mockImplementation(async () => ({ json: async () => ({ code: 20000, data: {} }) }))
     const { default: ProfileComplete } = await import('../../src/pages-weapp/profile-complete/ProfileComplete')
     const errors = await captureRender(
@@ -186,11 +190,11 @@ describe('#3162 R5-ProfileComplete', () => {
     )
     expect(errors, `fatal render errors:\n${errors.join('\n\n')}`).toEqual([])
     const text = bodyText()
-    expect(typeOptionCount()).toBe(0)
+    expect(typeOptionCount()).toBe(4)
     expect(countOccurrences(text, '介绍信')).toBe(0)
-    expect(countOccurrences(text, '第二证件类型')).toBe(0)
+    expect(countOccurrences(text, '第二证件类型')).toBeGreaterThan(0)
     expect(text).toContain('请先上传身份证正反面，再上传第二证件')
-    emit('UI_PROFILE_TYPE_CONTROL=0')
+    emit('UI_PROFILE_TYPE_CONTROL=4')
     emit('UI_PROFILE_INTRO_CONTROL=0')
   })
 })

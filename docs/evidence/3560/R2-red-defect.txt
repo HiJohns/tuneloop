@@ -1,0 +1,41 @@
+# #3560 R2 red evidence (red->green; defect: baseline PC page + new DOM harness)
+# baseline=origin/develop@19fe25097 fix_head=d06189c71
+# command: VERIFY_OUT=tmp/r2-red-3560.json node scripts/verify-3560.mjs page
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 at_ms=1797464533965 wait_ms=496
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-529e7a02 wait_ms=496
+Fontconfig error: Cannot load default config file: File not found
+[1216/234217.105321:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/234217.105437:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1216/234217.105478:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/234217.105539:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /home/coder/opt/chrome-deps/var/run/dbus/system_bus_socket: No such file or directory
+[1216/234217.134164:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1216/234217.134248:WARNING:device/bluetooth/dbus/bluez_dbus_manager.cc:209] Floss manager service not available, cannot set Floss enable/disable.
+[1216/234217.136654:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1216/234217.149274:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1216/234217.197713:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+HARNESS_OK=11
+R2_RENDER_ERRORS=1
+HARNESS_ASSERT_OK=0
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1797464538382 hold_ms=4417
+## R2_RED_EXIT=1
+## measurements:
+{
+  "measurements": {
+    "R2_COLUMNS_OK": 0,
+    "R2_REG_TARGET_OK": 0,
+    "R2_SECOND_TARGET_OK": 0,
+    "R2_OLD_TAGS_ABSENT": 0,
+    "R2_REG_NO_SECOND": 0,
+    "R2_REG_ROW_PHOTOS": -1,
+    "R2_SECOND_ROW_PHOTOS": -1,
+    "R2_SECOND_SELFIE_NA": 0,
+    "R2_MODAL_TITLES_OK": 0,
+    "R2_MODAL_PHOTOS_OK": 0,
+    "R2_RENDER_ERRORS": 1
+  },
+  "details": {
+    "error": "queue rows with queue-review-target not rendered",
+    "bodyText": "实名核身审核\n刷 新\n待审核（2）\n审核历史\n用户\t审核类型\t证件照片\t自拍照\t自拍视频\t提交时间\t操作\n\n同一用户\n实名已采录\nu-same-3560\n\t实名核身审核（身份证+人脸）\t\nPreview\nPreview\n第二证件未认证\n\t\nPreview\n\t\n无\n\t8月28日 18:00\t\n通过\n驳回\n\n\n同一用户\n实名已采录\nu-same-3560\n\t第二证件复审（仅第二证件照）\t\nPreview\n第二证件未认证\n\t不适用\t不适用\t8月28日 18:05\t\n通过\n驳回\n共 2 条\n1\n20 / page"
+  },
+  "errors": []
+}

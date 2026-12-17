@@ -100,17 +100,21 @@ test('通过门控：未采录分支 5 项必填 + 18 位证号 + 确认门', ()
   assert.equal(upperX.ok, true)
 })
 
-test('通过门控：second_doc 批次不要求姓名确认，且类型/介绍信已退役（#3162 + D1）', () => {
-  // #3162 基线：无类型选择、无介绍信门禁 → 直接可提交。
+test('通过门控：second_doc 批次不要求姓名确认，类型由用户提交只读展示（#3562 + D1）', () => {
+  // #3562：审核端无类型选择控件/无介绍信门禁 → 直接可提交（用户类型为权威）。
   const gate = util.canSubmitApprove({ record: SECOND_DOC })
   assert.equal(gate.ok, true)
   assert.equal(gate.needsConfirm, false)
 
   // 旧客户端仍传类型（含「学生证」）：接受并忽略，不再因缺介绍信判红。
   const legacyStudent = util.canSubmitApprove({ record: SECOND_DOC, secondDocType: 'student' })
-  assert.equal(legacyStudent.ok, true, '学生证不再要求介绍信（#3162 退役）')
+  assert.equal(legacyStudent.ok, true, '审核端不选择类型/无介绍信门禁（#3562）')
 
-  // 负例：若有人把「必须选类型」重新加回门控，同一断言会判红。
+  // #3562: 只读类型标签函数（空历史值 → 未指定（历史数据））。
+  assert.equal(util.secondDocTypeLabel(''), '未指定（历史数据）')
+  assert.equal(util.secondDocTypeLabel(null), '未指定（历史数据）')
+  assert.equal(util.secondDocTypeLabel('student'), '学生证')
+  assert.equal(util.secondDocTypeLabel('legacy-value'), 'legacy-value')
   assert.deepEqual(Object.keys(util.SECOND_DOC_TYPE_LABELS).sort(), ['other', 'student', 'teacher', 'work'])
 })
 
@@ -125,7 +129,7 @@ test('通过载荷键集合：注册核身必带确认字段，second_doc 不带
   assert.equal(uncollected.name_matches_id_card, true)
   assert.equal(uncollected.real_name, '赵六')
 
-  // #3162：second_doc 既不带类型（已退役），也不带姓名确认（D1）。
+  // #3562：second_doc 既不带类型（用户提交值唯一权威），也不带姓名确认（D1）。
   const secondDoc = util.buildApprovePayload({ record: SECOND_DOC, secondDocType: 'work', nameConfirmed: true })
   assert.deepEqual(secondDoc, { action: 'approve' })
   assert.equal(Object.prototype.hasOwnProperty.call(secondDoc, 'second_doc_type'), false)

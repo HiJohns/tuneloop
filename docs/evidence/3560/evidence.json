@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3560,
+  "build": "1.0.d06189c7121e",
+  "commit": "d06189c7121e3a820238c58e08fff16bcfd2f802",
+  "dirty": false,
+  "plan_sha256": "c64f6c03cf462e6dd46915226920c76f0cd5698a80173663b85e91c1246d105f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3560.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3560/R1-backend-filter-withdraw.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_EMPTY_FILTERED=1` `R1_VALID_KEPT=1` `R1_CLEANUP_REJECTED=1` `R1_DELETE_FRONT_WITHDRAWN=1` `R1_DELETE_OTHER_WITHDRAWN=1` `R1_ADMIN_CLEAR_WITHDRAWN=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "定向 Go 测试 TestFaceReviewEmptyPending3560 通过：R1_EMPTY_FILTERED=1 R1_VALID_KEPT=1 R1_CLEANUP_REJECTED=1 R1_DELETE_FRONT_WITHDRAWN=1 R1_DELETE_OTHER_WITHDRAWN=1 R1_ADMIN_CLEAR_WITHDRAWN=1 R1_GO_TEST_EXIT=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "去掉空素材过滤 → `R1_EMPTY_FILTERED=0`；去掉删除/清空撤回 → `R1_DELETE_FRONT_WITHDRAWN=0`/`R1_DELETE_OTHER_WITHDRAWN=0`/`R1_ADMIN_CLEAR_WITHDRAWN=0`；清理 no-op → `R1_CLEANUP_REJECTED=0`；Go 断言失败 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "红例 docs/evidence/3560/R1-red-defect.txt：baseline 后端 + 新测试 FAIL（Phase A 缺新符号 build failed；Phase B baseline 行为 token R1_EMPTY_FILTERED=0）；本次产物全部 token 取期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3560.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3560/R2-pc-queue-target.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_COLUMNS_OK=1` `R2_REG_TARGET_OK=1` `R2_SECOND_TARGET_OK=1` `R2_OLD_TAGS_ABSENT=1` `R2_REG_NO_SECOND=1` `R2_REG_ROW_PHOTOS=2` `R2_SECOND_ROW_PHOTOS=1` `R2_SECOND_SELFIE_NA=1` `R2_MODAL_TITLES_OK=1` `R2_MODAL_PHOTOS_OK=1` `R2_RENDER_ERRORS=0`（esbuild + Chromium 真实 DOM）",
+      "actual": "esbuild 打包真实 FaceReviewPage + MemoryRouter + fetch stub，headless Chromium 渲染并点击：表头首列认证对象、次列用户/证件照片/自拍照/自拍视频/提交时间/操作且无审核类型；registration 首列纯文本身份证无 Tag、行内无第二证件、照片 2 张；second_doc 首列纯文本第二证件无 Tag、照片 1 张、自拍列不适用；全表无旧标签；弹窗标题/类型标签/照片分组保持 #3548；旧通用标题零命中；R2_RENDER_ERRORS=0；首行 provenance；末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "保留旧标签 → `R2_OLD_TAGS_ABSENT=0`；新列用 Tag/不在最左 → `R2_COLUMNS_OK=0`/`R2_REG_TARGET_OK=0`；身份证行出现第二证件 → `R2_REG_NO_SECOND=0`；弹窗回退 → `R2_MODAL_TITLES_OK=0`/`R2_MODAL_PHOTOS_OK=0`；渲染抛错 → `R2_RENDER_ERRORS>0`",
+      "negative_result": "红例 docs/evidence/3560/R2-red-defect.txt：baseline 页面 + 新 harness FAIL（HARNESS_ASSERT_OK=0、queue-review-target 未渲染、R2_COLUMNS_OK=0/R2_OLD_TAGS_ABSENT=0/R2_RENDER_ERRORS=1）；本次产物全部 token 取期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3560.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3560/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_API_EMPTY_FILTER=1` `R3_UI_TARGET_COL=1` `R3_CASES_TARGET_NOTE=1` `R3_OLD_TAGS_ABSENT=1` `R3_LEGACY_3548_DOC=1`",
+      "actual": "静态文档断言通过：api.md 含 #3560 空素材待审过滤/撤回条款，ui.md 含认证对象纯文本列/旧标签与空行移除条款，id-photos.md 含 #3560 用例小节；ui/cases 不再出现旧标签文案；#3548 既有文档关键词仍保留；5 个 token 均=1，首行 provenance，末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "删 api.md #3560 条款 → `R3_API_EMPTY_FILTER=0`；删 ui.md 认证对象条款 → `R3_UI_TARGET_COL=0`；删 cases #3560 小节 → `R3_CASES_TARGET_NOTE=0`；ui.md 保留「实名已采录」展示规范 → `R3_OLD_TAGS_ABSENT=0`；删 #3548 历史词表 → `R3_LEGACY_3548_DOC=0`",
+      "negative_result": "负例判据已锁定在静态断言中：删 api.md #3560 条款 → R3_API_EMPTY_FILTER=0；删 ui.md 认证对象条款 → R3_UI_TARGET_COL=0；删 cases #3560 小节 → R3_CASES_TARGET_NOTE=0；ui.md 写回实名已采录展示规范 → R3_OLD_TAGS_ABSENT=0；删 #3548 历史词表 → R3_LEGACY_3548_DOC=0；本次产物全部 token=1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3560.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3560/R4-regression-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_KIND_NODE_TEST_EXIT=0` `R4_CHECK_NODE_TEST_EXIT=0` `R4_ESLINT_UNDEF=0` `R4_ESLINT_EXIT=0` `R4_GO_BUILD_EXIT=0` `R4_PC_BUILD_EXIT=0` `R4_KIND_PAGE_WIRED=2`",
+      "actual": "node --test faceReviewKind.test.mjs exit 0 与 faceReviewCheck-3298.test.mjs exit 0；ESLint index.jsx no-undef=0/exit=0；cd backend && go build ./... exit 0；cd frontend-pc && vite build exit 0；页面 faceReviewKindLabel( 接线计数=2；首行 provenance；末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "注入未定义变量 → `R4_ESLINT_UNDEF` 非 0；语法错误 → 构建 exit 非 0；删页面 kind 接线 → `R4_KIND_PAGE_WIRED`≠2；破坏既有 node 断言 → 测试 exit 非 0",
+      "negative_result": "负例判据已锁定：注入未定义变量 → R4_ESLINT_UNDEF 非 0；破坏 JSX/Go 语法 → R4_PC_BUILD_EXIT/R4_GO_BUILD_EXIT 非 0；删页面 kind 接线 → R4_KIND_PAGE_WIRED≠2；破坏既有 node 断言 → 测试 exit 非 0；本次产物全部期望值",
+      "pass": true
+    }
+  ]
+}

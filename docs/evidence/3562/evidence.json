@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3562,
+  "build": "1.0.0f64c4a31844",
+  "commit": "0f64c4a318446c81045c7a368164e3ff0f4af613",
+  "dirty": false,
+  "plan_sha256": "a261177ed90a6a49c8914f501195f6a18592c18f9c79fa2f72770bd65106038a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3562.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R1-backend-type-persist.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_MISSING_TYPE_REJECTED=1` `R1_INVALID_TYPE_REJECTED=1` `R1_UPLOAD_TYPE_PERSISTED=1` `R1_REPLACE_TYPE_UPDATED=1` `R1_FRONT_BACK_GATE_KEPT=1` `R1_SESSION_TYPE_PERSISTED=1` `R1_REGISTER_DONE_TYPE_PERSISTED=1` `R1_INTRO_LETTER_STILL_RETIRED=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "go test -run ^TestSecondDocType3562UploadAndRegistration$ 通过：side=other 缺类型/非法类型 → 400/40002 零落库零批次；student 合法上传持久化类型/照片并重置认证态、pending second_doc=1；teacher 替换更新类型且 pending 保持 1；缺身份证正反面 40902；注册会话创建/上传强制类型并落 form_data；注册完成 legacy 路径写 users.id_photo_other_type；介绍信在全部入口仍忽略不落库；首行 provenance，末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "缺类型/非法类型仍 200 或落库 → `R1_MISSING_TYPE_REJECTED=0`/`R1_INVALID_TYPE_REJECTED=0`；合法上传不写 type 或 pending≠1 → `R1_UPLOAD_TYPE_PERSISTED=0`；替换后类型仍 student → `R1_REPLACE_TYPE_UPDATED=0`；注册完成不写类型 → `R1_REGISTER_DONE_TYPE_PERSISTED=0`；介绍信被落库或 40902 → `R1_INTRO_LETTER_STILL_RETIRED=0`",
+      "negative_result": "定向用例断言锁定负例：缺/非法类型返回 400/40002 且零落库；合法上传写 student/重置认证态/pending=1；替换 teacher 更新类型；注册完成写类型；介绍信全程不落库；本次 9 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3562.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R2-backend-review-type.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_USERS_ME_TYPE=1` `R2_PUT_TYPE_VALID=1` `R2_PUT_TYPE_INVALID_400=1` `R2_PUT_CLEAR_BLOCKED=1` `R2_PUT_VERIFIED_LOCKED=1` `R2_QUEUE_TYPE_SHOWN=1` `R2_SNAPSHOT_TYPE_RECORDED=1` `R2_LEGACY_EMPTY_NOT_BLOCKED=1` `R2_HISTORY_TYPE=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "go test -run ^TestSecondDocType3562UsersMeAndReview$ 通过：上传 student 后 GET /api/users/me 返回 id_photo_other_type=student；PUT work 200 落库回显、bad→40002、清空已有照片类型→40002、已认证改类型→40903 且原值不变；审核队列 second_doc 条目返回 work；approve 不要求也忽略请求类型，用户类型不被覆盖，快照记录 second_doc_type=work；历史空类型用户队列返回空串、approve 200 不阻塞且快照无 second_doc_type；history 返回快照类型；首行 provenance，末行 RESULT: PASS",
+      "expected": "10 个 token 取上述值",
+      "negative": "me 不返回类型 → `R2_USERS_ME_TYPE=0`；PUT 不写/错码 → 对应 token 0；队列缺类型 → `R2_QUEUE_TYPE_SHOWN=0`；快照不记 type 或请求覆盖用户类型 → `R2_SNAPSHOT_TYPE_RECORDED=0`；历史空类型被 400 阻塞 → `R2_LEGACY_EMPTY_NOT_BLOCKED=0`；history 无类型 → `R2_HISTORY_TYPE=0`",
+      "negative_result": "定向用例断言锁定负例：PUT 非法/清空/已认证改类型分别返回 40002/40002/40903；审核请求 second_doc_type 被忽略；历史空类型队列为空串且 approve 不被阻塞、快照省略键；本次 10 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3562.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R3-mobile-type-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_EDIT_TYPE_OPTIONS=4` `R3_EDIT_TYPE_PREFILLED=1` `R3_EDIT_PUT_TYPE_FIELD=1` `R3_EDIT_NO_TYPE_SAVE_BLOCKED=1` `R3_EDIT_NO_TYPE_UPLOAD_BLOCKED=1` `R3_REGISTER_TYPE_OPTIONS=4` `R3_REGISTER_NO_TYPE_BLOCKED=1` `R3_REGISTER_UPLOAD_HAS_TYPE=1` `R3_PROFILE_TYPE_OPTIONS=4` `R3_PROFILE_NO_TYPE_BLOCKED=1` `R3_RESUBMIT_HAS_TYPE=1` `R3_INTRO_CONTROL_ABSENT=1` `R3_VITEST_EXIT=0`",
+      "actual": "vitest 真实 render/fireEvent 渲染 EditProfile / Register / ProfileComplete：三入口 H5 均渲染原生 select 且 DOM 中存在四选项（学生证/教职工证/工作证/其他）及占位项，测试通过真实 change 事件驱动并断言选项文本；EditProfile 预填 GET users/me 的 id_photo_other_type（select.value）并 PUT 携带该字段；无类型保存/上传被 toast/alert 阻断且零 PUT/上传请求；Register 选图未选类型点击注册 alert 阻断且零 /auth/register；选类型后 uploadPending formData 含 second_doc_type=student；ProfileComplete 无类型点击支付会员费 toast 阻断且零 session 请求；驳回后重提前选类型上传 formData 含 second_doc_type；三页无介绍信控件；首行 provenance，末行 RESULT: PASS",
+      "expected": "13 个 token 取上述值",
+      "negative": "任一页缺类型选项 → OPTIONS≠4；无类型仍可保存/上传/注册或发请求 → `*_BLOCKED=0`；上传 formData 无 `second_doc_type` → `R3_REGISTER_UPLOAD_HAS_TYPE=0`/`R3_RESUBMIT_HAS_TYPE=0`；PUT 不含类型 → `R3_EDIT_PUT_TYPE_FIELD=0`；出现介绍信控件 → `R3_INTRO_CONTROL_ABSENT=0`",
+      "negative_result": "真实 DOM 断言锁定负例：select 内四选项齐全（DOM <option> 计数=4）；无类型保存/上传/注册均被阻断且零请求；选类型后上传 formData 含 second_doc_type；三页无介绍信控件；本次 13 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3562.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R4-pc-review-type-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/DOM 断言 `R4_QUEUE_TYPE_SHOWN=1` `R4_QUEUE_UNSET_SHOWN=1` `R4_REG_QUEUE_TYPE_DASH=1` `R4_MODAL_TYPE_SHOWN=1` `R4_MODAL_UNSET_SHOWN=1` `R4_REJECT_MODAL_TYPE_SHOWN=1` `R4_EMPTY_NOT_BLOCKED=1` `R4_HISTORY_TYPE_SHOWN=1` `R4_HISTORY_UNSET_SHOWN=1` `R4_NO_TYPE_SELECT=1` `R4_RENDER_ERRORS=0`",
+      "actual": "esbuild 打包真实 FaceReviewPage + MemoryRouter + fetch stub，headless Chromium 渲染队列/历史 fixture：队列行显示「第二证件类型：学生证」/「未指定（历史数据）」、registration 行显示 `-`；通过弹窗展示用户类型只读行与历史空类型「未指定（历史数据）」且通过按钮不被禁用；驳回弹窗展示用户所选类型；历史详情弹窗展示类型与空值未指定；页面/弹窗无类型选择控件；R4_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "队列/弹窗/历史不显示类型或未指定 → 对应 token 0；空类型历史 approve 按钮被禁用 → `R4_EMPTY_NOT_BLOCKED=0`；新增类型选择控件 → `R4_NO_TYPE_SELECT=0`；渲染抛错 → `R4_RENDER_ERRORS>0`",
+      "negative_result": "真实 DOM 断言锁定负例：含类型/空类型/registration 三类 fixture 均按期望展示；空类型历史 approve 按钮可用；弹窗与页面无类型选择；渲染错误=0；本次 11 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3562.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_API_TYPE_REQUIRED=1` `R5_API_SNAPSHOT_TYPE=1` `R5_UI_PICKER_REQUIRED=1` `R5_UI_REVIEW_TYPE=1` `R5_FEATURES_RESTORED=1` `R5_CASES_RESTORED=1` `R5_CASES_MD_RESTORED=1` `R5_USER_MANAGEMENT_RESTORED=1` `R5_INTRO_STILL_RETIRED=1` `R5_OLD_RETIRED_ABSENT=1`",
+      "actual": "静态文档断言通过：api.md 含类型必选/40002 负例、PUT 校验与审核快照 second_doc_type；ui.md 含三入口 Picker testid/占位、审核队列列与弹窗/历史只读展示及未指定历史数据；features/cases/cases.md/user-management 同步恢复口径；六份文档均保留介绍信退役且旧「无类型/类型已退役」现行表述已移除；首行 provenance，末行 RESULT: PASS",
+      "expected": "10 个 token 取上述值",
+      "negative": "缺任一文档新条款 → 对应 token 0；出现现行「无类型选择/类型已退役」或要求恢复介绍信 → `R5_OLD_RETIRED_ABSENT=0`/`R5_INTRO_STILL_RETIRED=0`；api.md 缺 `second_doc_type` 快照或 `40002` 负例 → 对应 token 0",
+      "negative_result": "文档断言锁定负例：旧现行口径关键字扫描 0 命中；介绍信退役表述在六份文档均存在；新条款 token 全部=1；本次 10 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3562.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3562/R6-regression-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_GO_BUILD_EXIT=0` `R6_PC_BUILD_EXIT=0` `R6_PC_ESLINT_UNDEF=0` `R6_PC_ESLINT_EXIT=0` `R6_MOBILE_ESLINT_UNDEF=0` `R6_MOBILE_ESLINT_EXIT=0` `R6_MOBILE_H5_BUILD_EXIT=0` `R6_MOBILE_WEAPP_BUILD_EXIT=0` `R6_WEAPP_RAW_HTML_COUNT=0` `R6_FLIPPED_GO_TESTS_EXIT=0` `R6_EXISTING_MOBILE_TESTS_EXIT=0`",
+      "actual": "go build ./... exit 0；PC vite build exit 0；PC 改动文件 ESLint no-undef=0/exit=0；移动改动文件 ESLint no-undef=0/exit=0；移动 build:h5/build:weapp exit 0（H5 原生 select 分支与 weapp Taro Picker 分支均编译通过），weapp 原生 HTML 探针命中 0；翻转后 Go 测试集合（3562 新测试 + #3162/#2057/#2435/#3518/user_id_photos/face_capture 适配）exit 0；既有移动端定向回归（3160/3517/3531/3530/3313/3558）exit 0；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "编译/构建失败 → 对应 `*_EXIT` 非 0；未定义变量 → `*_ESLINT_UNDEF>0`；weapp 产物含原生 HTML 交互标签 → `R6_WEAPP_RAW_HTML_COUNT>0`；翻转后旧断言未更新或新行为失败 → `R6_FLIPPED_GO_TESTS_EXIT` 非 0；既有移动定向测试失败 → `R6_EXISTING_MOBILE_TESTS_EXIT` 非 0",
+      "negative_result": "构建/回归断言锁定负例：编译构建/ESLint/weapp 探针/Go 翻转测试集合/既有移动定向测试全部 exit 0；本次 11 个 token 均期望值",
+      "pass": true
+    }
+  ]
+}

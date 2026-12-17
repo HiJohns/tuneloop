@@ -5,7 +5,7 @@
 //   * 上传走 #2181 的唯一入口 uploadToApi；
 //   * 死亡拍照弹窗（getUserMedia + ImageCapture + blob URL）已清零；
 //   * 通用兜底串「确认失败」「操作失败」清零；
-//   * 同页恰好保留两处序列号 prompt（本单 Out of Scope：不新增、不删除）。
+//   * 同页恰好保留一处序列号 prompt（#3567：仅 startInspect 缺失 SN 时的兜底；startDelivery 不再 prompt）。
 // 运行时行为（渲染 / 文件注入 / 提交计数 / 请求载荷）由 scripts/verify-3267.mjs 的真实 DOM
 // 证据（R1/R2）承担，静态断言不得替代它们。
 //
@@ -20,8 +20,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE = 'frontend-pc/src/pages/WarehouseManagement.jsx';
-const PREFIX_REF = 'origin/main';
-const KEPT_PROMPTS = 2; // startDelivery + startInspect 的序列号收集（Out of Scope）
+// #3267 修前基线：origin/main 会随发布前移（已包含修复提交），改为取 #3267 fix 提交的父提交。
+const FIX_MARKER = '^fix(issue-3267)';
+const KEPT_PROMPTS = 1; // #3567：仅 startInspect 缺失行内 SN 时的兜底 prompt
 
 const TOKEN_FILE = process.env.VERIFY_TOKEN_FILE || '';
 
@@ -33,8 +34,17 @@ function emit(name, value) {
 
 const source = readFileSync(resolve(ROOT, PAGE), 'utf8');
 
+function prefixRef() {
+  const revs = execFileSync(
+    'git',
+    ['-C', ROOT, 'rev-list', '--reverse', `--grep=${FIX_MARKER}`, 'HEAD'],
+    { encoding: 'utf8' },
+  ).trim().split('\n').filter(Boolean);
+  return revs.length > 0 ? `${revs[0]}^` : 'origin/main';
+}
+
 function prefixSource() {
-  return execFileSync('git', ['-C', ROOT, 'show', `${PREFIX_REF}:${PAGE}`], { encoding: 'utf8' });
+  return execFileSync('git', ['-C', ROOT, 'show', `${prefixRef()}:${PAGE}`], { encoding: 'utf8' });
 }
 
 function countPrompts(text) {
@@ -67,12 +77,12 @@ function genericFallbackCount(text) {
     + countOccurrences(text, "message.error('操作失败')");
 }
 
-// 修前（origin/main）两处 PUT 请求体所在区段：handleConfirmDelivery → handleViewDetails。
+// 修前（#3267 fix 父提交）两处 PUT 请求体所在区段：handleConfirmDelivery → handleViewDetails。
 function prefixRequestRegion(text) {
   const start = text.indexOf('const handleConfirmDelivery');
   const end = text.indexOf('const handleViewDetails');
-  assert.ok(start >= 0, '前缀锚点缺失：origin/main 的 handleConfirmDelivery');
-  assert.ok(end > start, '前缀锚点缺失：origin/main 的 handleViewDetails');
+  assert.ok(start >= 0, '前缀锚点缺失：修前基线的 handleConfirmDelivery');
+  assert.ok(end > start, '前缀锚点缺失：修前基线的 handleViewDetails');
   return text.slice(start, end);
 }
 
@@ -131,7 +141,7 @@ test('两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uplo
   assert.equal(judgement.uploadEntry, true);
 });
 
-test('死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2', () => {
+test('死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（#3567）', () => {
   const judgement = wiringJudgement(source);
   emit('R3_DEAD_MODAL', judgement.deadModal);
   emit('R3_GENERIC_FALLBACK', judgement.genericFallback);
@@ -141,11 +151,11 @@ test('死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2'
   assert.equal(judgement.promptTotal, KEPT_PROMPTS);
 });
 
-test('前缀锚点：origin/main 的两处 PUT 请求体都没有 photos（红样本可复现）', () => {
+test('前缀锚点：修前基线的两处 PUT 请求体都没有 photos（红样本可复现）', () => {
   const region = prefixRequestRegion(prefixSource());
   const prefixPhotos = countOccurrences(region, 'photos');
   emit('R3_PREFIX_PHOTOS', prefixPhotos);
-  assert.equal(prefixPhotos, 0, `origin/main 收货/验收请求体不应含 photos：${region}`);
+  assert.equal(prefixPhotos, 0, `修前基线收货/验收请求体不应含 photos：${region}`);
 });
 
 test('接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线', () => {

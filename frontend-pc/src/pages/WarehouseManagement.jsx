@@ -8,7 +8,7 @@ import { userFacingErrorMessage } from '../services/apiError';
 import { resolveErrorMessage } from '../services/errorMessages';
 import { resolveScanCandidates, SCAN_CANDIDATE_LIMIT } from '../utils/scanResolve';
 import { uploadToApi } from '../utils/upload';
-import { buildDeliveryBody, buildReturnInspectBody, collectPhotoUrls } from '../utils/warehouseAcceptance';
+import { buildDeliveryBody, buildReturnInspectBody, collectPhotoUrls, resolveInspectInstrumentSn } from '../utils/warehouseAcceptance';
 import ShippingModal from '../components/ShippingModal';
 import OrderAcceptanceModal from '../components/OrderAcceptanceModal';
 
@@ -284,22 +284,25 @@ export default function WarehouseManagement() {
     setAcceptanceError('');
   };
 
-  // 序列号收集保持原有形态（本单 Out of Scope：不新增、不删除 prompt 改用对话框）。
+  // #3567：确认收货契约仅需 delivered_at + photos（docs/spec/api/api.md §6.15），不再 prompt 序列号。
   const startDelivery = (record) => {
-    const instrumentSn = prompt('请输入乐器序列号:');
-    if (!instrumentSn) return;
     openAcceptance({
       order: record,
       mode: 'delivery',
       decision: 'pass',
-      instrumentSn,
       closeScanOnSuccess: false,
     });
   };
 
   const startInspect = (record, decision, instrumentSn, closeScanOnSuccess) => {
-    // #2634：扫码验收弹窗已定位 SN 时直接传入，不再二次 prompt（列表行调用点不传第三参）。
-    const sn = (instrumentSn || '').trim() || prompt('请输入乐器序列号:');
+    // #2634 / #3567：扫码路径显式传入 SN；行内操作优先用 record.instrument_sn，仅缺失时 prompt 兜底。
+    let sn = resolveInspectInstrumentSn({
+      explicitSn: instrumentSn,
+      recordSn: record && record.instrument_sn,
+    });
+    if (!sn) {
+      sn = (prompt('请输入乐器序列号:') || '').trim();
+    }
     if (!sn) return false;
     openAcceptance({
       order: record,
@@ -359,10 +362,11 @@ export default function WarehouseManagement() {
       if (isDelivery) {
         successText = '收货确认成功';
       } else if (current.decision === 'pass') {
-        successText = '验收通过';
         const shortfall = resp.data && resp.data.shortfall_amount;
         if (typeof shortfall === 'number' && shortfall > 0) {
-          successText += `，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;
+          successText = `已发起结算，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;
+        } else {
+          successText = '验收通过，结算退款已自动发起';
         }
       } else {
         successText = '已提交定损，等待顾客确认';
@@ -512,16 +516,16 @@ export default function WarehouseManagement() {
               <Button 
                 size="small" 
                 type="primary"
-                onClick={() => startInspect(record, 'pass')}
+                onClick={() => startInspect(record, 'pass', record.instrument_sn)}
               >
-                通过
+                无损坏
               </Button>
               <Button 
                 size="small" 
                 danger
-                onClick={() => startInspect(record, 'reject')}
+                onClick={() => startInspect(record, 'reject', record.instrument_sn)}
               >
-                拒绝
+                有损坏
               </Button>
             </>
           )}
@@ -751,7 +755,7 @@ export default function WarehouseManagement() {
                           disabled={!hasSn}
                           onClick={() => startInspect(scanOrder, 'pass', scanSn, true)}
                         >
-                          通过
+                          无损坏
                         </Button>
                       </Tooltip>
                       <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
@@ -760,7 +764,7 @@ export default function WarehouseManagement() {
                           disabled={!hasSn}
                           onClick={() => startInspect(scanOrder, 'reject', scanSn, true)}
                         >
-                          拒绝
+                          有损坏
                         </Button>
                       </Tooltip>
                     </>
@@ -801,6 +805,10 @@ export default function WarehouseManagement() {
         mode={acceptance ? acceptance.mode : 'delivery'}
         decision={acceptance ? acceptance.decision : 'pass'}
         orderNo={acceptance && acceptance.order ? (acceptance.order.order_no || acceptance.order.id || '') : ''}
+        instrumentSn={acceptance ? resolveInspectInstrumentSn({
+          explicitSn: acceptance.instrumentSn,
+          recordSn: acceptance.order && acceptance.order.instrument_sn,
+        }) : ''}
         submitting={acceptanceSubmitting}
         errorMessage={acceptanceError}
         onSubmit={submitAcceptance}

@@ -11,8 +11,8 @@ import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
-import { REJECT_CODE_OPTIONS, SECOND_DOC_TYPE_LABELS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
-import { faceReviewKindLabel, faceReviewQueueLabel } from '../../../utils/faceReviewKind'
+import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTypeLabel } from '../../../utils/faceReviewCheck'
+import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
@@ -134,32 +134,39 @@ export default function FaceReviewPage() {
 
   const columns = [
     {
+      // #3560: 最左「认证对象」纯文本列（不用 Tag/不加多余标签），同用户两条待审一眼可辨。
+      title: '认证对象',
+      key: 'review_target',
+      render: (_, record) => (
+        <Text data-testid="queue-review-target">
+          {faceReviewKindLabel(record.kind) === '第二证件复审' ? '第二证件' : '身份证'}
+        </Text>
+      ),
+    },
+    {
+      // #3562: 第二证件复审队列展示用户本次提交所选类型（只读；历史空值显示未指定）。
+      title: '第二证件类型',
+      key: 'second_doc_type',
+      render: (_, record) => (
+        record.kind === 'second_doc'
+          ? (
+            <Text data-testid="queue-second-doc-type">
+              第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}
+            </Text>
+          )
+          : <Text type="secondary">-</Text>
+      ),
+    },
+    {
       title: '用户',
       dataIndex: 'user_name',
       key: 'user_name',
       render: (name, record) => (
         <Space direction="vertical" size={0}>
-          <Space size={6}>
-            <Text strong>{name || '-'}</Text>
-            {record.id_info_collected && <Tag color="green" style={{ fontSize: 12 }}>实名已采录</Tag>}
-          </Space>
+          <Text strong>{name || '-'}</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>{record.user_id}</Text>
         </Space>
       ),
-    },
-    {
-      // #3548: 独立「审核类型」列，同用户两条待审一眼可辨（不再只靠照片列小 Tag）。
-      title: '审核类型',
-      key: 'review_kind',
-      render: (_, record) => {
-        const shortLabel = faceReviewKindLabel(record.kind)
-        const color = shortLabel === '第二证件复审' ? 'blue' : shortLabel === '身份证复审' ? 'purple' : 'green'
-        return (
-          <Tag color={color} data-testid="queue-kind-label">
-            {faceReviewQueueLabel(record.kind)}
-          </Tag>
-        )
-      },
     },
     {
       title: '证件照片',
@@ -170,11 +177,6 @@ export default function FaceReviewPage() {
             <Image key={i} src={url} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 4 }} />
           ))}
           {(record.id_photos || []).length === 0 && <Text type="secondary">无</Text>}
-          {record.has_second_doc && (
-            <Tag color={record.id_photo_other_verified ? 'green' : 'orange'}>
-              第二证件{record.id_photo_other_verified ? '已认证' : '未认证'}
-            </Tag>
-          )}
         </Space>
       ),
     },
@@ -476,9 +478,13 @@ export default function FaceReviewPage() {
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>姓名一致性</Text><Text>{nameConsistencyLabel(historyDetail)}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>确认时间</Text><Text>{historyDetail.name_checked_at ? formatBeijingDateTimeShort(historyDetail.name_checked_at) : '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回类型</Text><Text>{historyDetail.reject_code ? rejectCodeLabel(historyDetail.reject_code) : '-'}</Text></Space>
-            {historyDetail.second_doc_type && (
-              /* #3162: 第二证件类型已退役 —— 历史快照值只读展示 */
-              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件（历史）</Text><Text>{SECOND_DOC_TYPE_LABELS[historyDetail.second_doc_type] || historyDetail.second_doc_type}</Text></Space>
+            {(historyDetail.kind === 'second_doc' || historyDetail.second_doc_type) && (
+              /* #3562: 第二证件类型为现行字段；历史快照空值只读兼容显示未指定 */
+              historyDetail.second_doc_type ? (
+                <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件类型</Text><Text data-testid="history-second-doc-type">{secondDocTypeLabel(historyDetail.second_doc_type)}</Text></Space>
+              ) : (
+                <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件类型</Text><Text data-testid="history-second-doc-type-unset">{secondDocTypeLabel('')}</Text></Space>
+              )
             )}
             {historyDetail.reject_reason && (
               <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回原因</Text><Text>{historyDetail.reject_reason}</Text></Space>

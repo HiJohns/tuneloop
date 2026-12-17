@@ -1914,15 +1914,16 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		// Fallback: try querying by local id (for users whose iam_sub doesn't match JWT sub)
 		if err2 := db.Where("id = ? AND deleted_at IS NULL", userID).First(&user).Error; err2 != nil {
 			result := gin.H{
-				"id":                userID,
-				"needs_credentials": false,
-				"role":              middleware.GetRole(ctx),
-				"business_role":     middleware.GetBusinessRole(ctx),
-				"gid":               middleware.GetGid(ctx),
-				"sys_perm":          middleware.GetSysPerm(ctx),
-				"cus_perm":          middleware.GetCusPerm(ctx),
-				"cus_perm_ext":      middleware.GetCusPermExt(ctx),
-				"site_id":           nil,
+				"id":                    userID,
+				"needs_credentials":     false,
+				"role":                  middleware.GetRole(ctx),
+				"business_role":         middleware.GetBusinessRole(ctx),
+				"gid":                   middleware.GetGid(ctx),
+				"sys_perm":              middleware.GetSysPerm(ctx),
+				"cus_perm":              middleware.GetCusPerm(ctx),
+				"cus_perm_ext":          middleware.GetCusPermExt(ctx),
+				"site_id":               nil,
+				"has_unreturned_rental": false,
 			}
 			var shadowSiteTenant, shadowSiteOrg string
 			if orgID := middleware.GetOrgID(ctx); orgID != "" {
@@ -1997,6 +1998,16 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"id_photo_other_status":        secondDocStatus,
 		"id_photo_other_reject_reason": secondDocRejectReason,
 	}
+	// #3561: expose whether the user has an unreturned rental order so the
+	// mobile EditProfile can warn/block deletion before sending DELETE. Read
+	// failures degrade to false here (does not block profile reads); DELETE/PUT
+	// handlers fail closed with the shared guard.
+	hasUnreturnedRental, rentalErr := userHasUnreturnedRental(db, user.ID)
+	if rentalErr != nil {
+		log.Printf("[GetCurrentUser] check unreturned rental failed for %s: %v", user.ID, rentalErr)
+		hasUnreturnedRental = false
+	}
+	result["has_unreturned_rental"] = hasUnreturnedRental
 	// #3161: expose the latest primary-identity invalidation fact. Only query
 	// for users who are not verified (verified users take zero extra queries).
 	var identityInvalidatedAt interface{}
@@ -2169,7 +2180,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		Password         string  `json:"password"`
 		IdPhotoFront     *string `json:"id_photo_front"`
 		IdPhotoBack      *string `json:"id_photo_back"`
-		IdPhotoOtherType *string `json:"id_photo_other_type"` // #3162: retired, accepted but ignored
+		IdPhotoOtherType *string `json:"id_photo_other_type"` // #3562: user-selected second-doc type
 		RealName         *string `json:"real_name"`
 		IdCardNo         *string `json:"id_card_no"`
 		// #2992：可选的目标身份声明。写凭据（username/password）时与会话
@@ -2239,6 +2250,50 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			return
 		}
 	}
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
+
+	// 当前用户现值（#1807：identityChanged 需与现值比较——顾客保存资料时
+	// 会原样提交已上传的 id_photo_front/back，仅"值变化"才算身份信息变更，
+	// 否则误作废 pending 核身批次）。
+	// #3561: load before IAM UpdateUser so clearing an existing front/back can
+	// be rejected with zero side effects (no IAM call, no local write).
+	var currentUser models.User
+	if err := db.Select("id, tenant_id, face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other, id_photo_other_verified, id_photo_other_type").
+		Where("iam_sub = ?", userID).First(&currentUser).Error; err != nil {
+		log.Printf("[UpdateCurrentUser] load current user failed for %s: %v", userID, err)
+	}
+	if currentUser.ID != "" &&
+		(nextClearsExistingPhoto(currentUser.IdPhotoFront, req.IdPhotoFront) ||
+			nextClearsExistingPhoto(currentUser.IdPhotoBack, req.IdPhotoBack)) {
+		if !guardUnreturnedRentalForDelete(c, db, currentUser.ID, "UpdateCurrentUser") {
+			return
+		}
+	}
+	// #3562/#2435: 第二证件类型校验（零副作用，先于 IAM 更新）。
+	// - 非法枚举 → 40002；
+	// - 已有第二证件照时不允许清空类型 → 40002；
+	// - 已认证（id_photo_other_verified=true）且类型变化 → 40903（须替换照片重审）。
+	if req.IdPhotoOtherType != nil {
+		nextType := strings.TrimSpace(*req.IdPhotoOtherType)
+		if nextType != "" && !validSecondDocType(nextType) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id_photo_other_type 需为 student/teacher/work/other"})
+			return
+		}
+		currentType := ""
+		if currentUser.IdPhotoOtherType != nil {
+			currentType = strings.TrimSpace(*currentUser.IdPhotoOtherType)
+		}
+		hasOtherPhoto := currentUser.IdPhotoOther != nil && strings.TrimSpace(*currentUser.IdPhotoOther) != ""
+		if nextType == "" && hasOtherPhoto {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id_photo_other_type 必填且需为 student/teacher/work/other"})
+			return
+		}
+		if currentUser.IdPhotoOtherVerified && nextType != currentType {
+			c.JSON(http.StatusConflict, gin.H{"code": 40903, "message": "第二证件类型已认证，用户不可修改"})
+			return
+		}
+	}
+
 	iamClient := services.NewIAMClient()
 	iamReq := &services.UpdateUserRequest{
 		Name:        req.Name,
@@ -2274,17 +2329,6 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": msg})
 		return
 	}
-	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
-
-	// 当前用户现值（#1807：identityChanged 需与现值比较——顾客保存资料时
-	// 会原样提交已上传的 id_photo_front/back，仅"值变化"才算身份信息变更，
-	// 否则误作废 pending 核身批次）。
-	var currentUser models.User
-	if err := db.Select("id, tenant_id, face_verified, face_verify_method, real_name, id_card_no, id_photo_front, id_photo_back, id_photo_other_verified, id_photo_other_type").
-		Where("iam_sub = ?", userID).First(&currentUser).Error; err != nil {
-		log.Printf("[UpdateCurrentUser] load current user failed for %s: %v", userID, err)
-	}
-
 	localUpdates := map[string]interface{}{}
 	if usernamePtr != nil {
 		localUpdates["username"] = *usernamePtr
@@ -2301,8 +2345,17 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	if req.Nickname != "" {
 		localUpdates["nickname"] = req.Nickname
 	}
-	// #3162: 第二证件类型退役 —— `id_photo_other_type` 仍由请求体绑定（旧客户端
-	// 会传），但被忽略：不校验、不加锁、不写库、不回显。
+	// #3562: 未认证时类型变化写入（归一化 trim）；已认证改类型已在 IAM 调用前拦截。
+	if req.IdPhotoOtherType != nil {
+		nextType := strings.TrimSpace(*req.IdPhotoOtherType)
+		currentType := ""
+		if currentUser.IdPhotoOtherType != nil {
+			currentType = strings.TrimSpace(*currentUser.IdPhotoOtherType)
+		}
+		if nextType != currentType {
+			localUpdates["id_photo_other_type"] = nextType
+		}
+	}
 	// #1807: 证件照按归一化 key 比较（库值可能是 URL/双前缀脏数据，
 	// users/me 返回的 URL 回传后同值重提交必须不算变更，否则误作废批次）。
 	// 写入时归一化为纯 key。
@@ -2468,6 +2521,9 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	if req.Password != "" {
 		// IAM bumps token_version on password change; client must re-login.
 		responseData["relogin"] = true
+	}
+	if req.IdPhotoOtherType != nil {
+		responseData["id_photo_other_type"] = strings.TrimSpace(*req.IdPhotoOtherType)
 	}
 	if usernamePtr != nil {
 		responseData["username"] = *usernamePtr

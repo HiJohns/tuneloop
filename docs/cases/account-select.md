@@ -219,6 +219,9 @@ steps:
 - 「注册为顾客」入口（无顾客上下文时显示）→ 当前 `goRegister` 跳标准注册页 `/pages-weapp/profile-complete/index`（两阶段注册，**需支付会员费**；员工身份不变）。后端另有 `POST /api/user/register-as-customer`（本人给既有账号追加 `customer` 角色）但前端暂无调用（#3499 记录偏差）。
 - **会员费边界（#3499）**：员工**邀请扫码入职**的邀请专用简化注册页**不收会员费**、不显示证件/实名（见 MI-01 §5.1）；**员工自助开顾客账户**（本页「注册为顾客」及来源 B 的「您尚未注册会员，要注册吗？」→ 标准 `profile-complete` 两阶段注册）**保留支付会员费**与标准注册要求。两者不得混用。
 - 点击上下文 → `POST /auth/wx-login-select { code, context }`（组织上下文按其 relation、**顾客上下文按 `customer` 角色专用签发**；顾客上下文 tid 保持空，D1）→ 登录 → 回目标页
+- **账密多上下文选择（#3565，P-05）**：用户名密码登录（登录页或本页账密面板）返回 `needs_context_selection` 时不写 token，将 `{exchange_token,user_id,contexts}` 存 `session.pwd_login_pending` 并进入本页 pending 步骤（独立页面；不调用 `wx.login`/`wx-accounts`）→ 渲染全部登录点（组织在前、顾客最后）→ 点击项 `POST /auth/login-select {exchange_token, context}` → 成功写 token/refresh（set-or-clear）、`login_context={type,context}`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；`40110` 提示「登录凭证已过期，请重新登录」并清 pending。
+- **已登录切换页分区（#3565）**：有当前 token 且无 pending 时，本页调用 `GET /auth/login-contexts` 渲染「当前账号登录点」，并调用 `GET /auth/wx-accounts` 仅在微信绑定账号属于**不同 user_id** 时额外显示「当前微信绑定账号」分区（同 user_id 不重复）；点击当前账号项 → `POST /auth/login-select {context}`（bearer）；点击微信绑定项 → 既有 `POST /auth/wx-login-select`。
+- **账密标识（#3565）**：用户名 / 邮箱 / 11 位手机号等价登录（邮箱/用户名大小写不敏感；手机号支持 `+86`/`86`）；6 位 `456789` 不是合法手机号，按未知用户名返回 `40006`。
 - 同一微信号的历史多条绑定（存量多户，兼容期）→ 双形态兼容展示，待 #2029 合并
 
 ## 注册页改造（两阶段会话制，weapp）

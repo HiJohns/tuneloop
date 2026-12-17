@@ -127,3 +127,35 @@ export function isCurrentLoginPoint(item, key) {
   if (!item.context) return false
   return key === `org:${item.context}`
 }
+
+// #3565：账密登录返回 needs_context_selection 后暂存于 session 的
+// `pwd_login_pending`（一次性 exchange_token + 全量 contexts）。合法结构要求
+// exchange_token 非空且 contexts 为非空数组；损坏/缺失返回 null（调用方丢弃）。
+export function parsePwdLoginPending(raw) {
+  let value = raw
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw)
+    } catch {
+      return null
+    }
+  }
+  if (!value || typeof value !== 'object') return null
+  const exchangeToken = String(value.exchange_token || '').trim()
+  const contexts = value.contexts
+  if (!exchangeToken || !Array.isArray(contexts) || contexts.length === 0) return null
+  return {
+    exchange_token: exchangeToken,
+    user_id: value.user_id || '',
+    contexts,
+  }
+}
+
+// 把 pending 上下文转为可排序登录点（复用 buildLoginPoints / sortLoginPoints）。
+export function buildPendingLoginPoints(pending) {
+  if (!pending || !Array.isArray(pending.contexts) || pending.contexts.length === 0) return []
+  return sortLoginPoints(buildLoginPoints([{
+    user_id: pending.user_id || '',
+    contexts: pending.contexts,
+  }]))
+}

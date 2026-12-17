@@ -66,8 +66,9 @@ func TestIntroLetter_2057_StudentNoLongerRequiresLetter(t *testing.T) {
 
 	var u models.User
 	require.NoError(t, db.First(&u, "id = ?", userID).Error)
-	assert.Nil(t, u.IntroLetterURL, "介绍信不再写入")
-	assert.Nil(t, u.IdPhotoOtherType, "第二证件类型不再写入")
+	assert.Nil(t, u.IntroLetterURL, "介绍信仍退役，不写入")
+	require.NotNil(t, u.IdPhotoOtherType, "#3562: 第二证件类型随上传持久化")
+	assert.Equal(t, "student", *u.IdPhotoOtherType)
 	assert.False(t, u.IdPhotoOtherVerified, "提交后必须重置认证态")
 }
 
@@ -86,8 +87,9 @@ func TestIntroLetter_2057_StudentWithLetterNotPersisted(t *testing.T) {
 
 	var u models.User
 	require.NoError(t, db.First(&u, "id = ?", userID).Error)
-	assert.Nil(t, u.IntroLetterURL, "旧客户端传介绍信也必须被忽略")
-	assert.Nil(t, u.IdPhotoOtherType, "旧客户端传类型也必须被忽略")
+	assert.Nil(t, u.IntroLetterURL, "旧客户端传介绍信仍被忽略")
+	require.NotNil(t, u.IdPhotoOtherType, "#3562: 合法类型随第二证件持久化")
+	assert.Equal(t, "student", *u.IdPhotoOtherType)
 }
 
 // #3162 翻转（原：teacher 传入介绍信被忽略/清空 → 任意值都被忽略，两列 NULL）。
@@ -105,8 +107,9 @@ func TestIntroLetter_2057_AnyLetterValueIgnored(t *testing.T) {
 
 	var u models.User
 	require.NoError(t, db.First(&u, "id = ?", userID).Error)
-	assert.Nil(t, u.IntroLetterURL)
-	assert.Nil(t, u.IdPhotoOtherType)
+	assert.Nil(t, u.IntroLetterURL, "介绍信仍被忽略")
+	require.NotNil(t, u.IdPhotoOtherType, "#3562: 第二证件类型随上传持久化")
+	assert.Equal(t, "teacher", *u.IdPhotoOtherType)
 }
 
 // #3162 翻转（原：审核 student 缺介绍信 → 40912；带介绍信 → 写类型）。

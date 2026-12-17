@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "issue": 3561,
+  "build": "1.0.4e4cfd8078a3",
+  "commit": "4e4cfd8078a3f61cebb6ecd50b8cd25aec8af5e3",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3561.sh r1`",
+      "artifact": "docs/evidence/3561/R1-rental-guard.txt",
+      "artifacts": [
+        "docs/evidence/3561/R1-rental-guard.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_RENTAL_HTTP=409` `R1_RENTAL_CODE=40900` `R1_RENTAL_MSG=1` `R1_RENTAL_ZERO_CHANGE=1` `R1_RENTAL_SIDES=3` `R1_ADMIN_RENTAL_BLOCKED=1` `R1_NON_RENTAL_ALLOWED=1` `R1_PUT_CLEAR_BLOCKED=1` `R1_PUT_REPLACE_ALLOWED=1` `R1_ME_FLAG_TRUE=1` `R1_ME_FLAG_FALSE=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "GO_TEST_EXIT=0; R1_RENTAL_HTTP=409; R1_RENTAL_CODE=40900; R1_RENTAL_MSG=1; R1_RENTAL_ZERO_CHANGE=1; R1_RENTAL_SIDES=3; R1_ADMIN_RENTAL_BLOCKED=1; R1_NON_RENTAL_ALLOWED=1; R1_PUT_CLEAR_BLOCKED=1; R1_PUT_REPLACE_ALLOWED=1; R1_ME_FLAG_TRUE=1; R1_ME_FLAG_FALSE=1; R1_GO_TEST_EXIT=0; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "12 个 token 取上述值",
+      "negative": "去掉守卫 → `R1_RENTAL_HTTP` 非 409；发生副作用 → `R1_RENTAL_ZERO_CHANGE=0`；漏 admin/PUT 清空 → 对应 token 0；误拦非在租状态 → `R1_NON_RENTAL_ALLOWED=0`；me 字段错 → `R1_ME_FLAG_*` 失败",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3561.sh r2`",
+      "artifact": "docs/evidence/3561/R2-withdraw-reset.txt",
+      "artifacts": [
+        "docs/evidence/3561/R2-withdraw-reset.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_WITHDRAW_REGISTRATION=1` `R2_WITHDRAW_IDENTITY=1` `R2_PENDING_ZERO=1` `R2_DERIVED_NONE=1` `R2_VERIFIED_RESET=1` `R2_ORDER_GATE_40310=1` `R2_SECOND_DOC_CLEARED=1` `R2_SECOND_DOC_PENDING_REJECTED=1` `R2_SECOND_DOC_FACE_KEPT=1` `R2_SECOND_DOC_STATUS_NONE=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "GO_TEST_EXIT=0; R2_WITHDRAW_REGISTRATION=1; R2_WITHDRAW_IDENTITY=1; R2_PENDING_ZERO=1; R2_DERIVED_NONE=1; R2_VERIFIED_RESET=1; R2_ORDER_GATE_40310=1; R2_SECOND_DOC_CLEARED=1; R2_SECOND_DOC_PENDING_REJECTED=1; R2_SECOND_DOC_FACE_KEPT=1; R2_SECOND_DOC_STATUS_NONE=1; R2_GO_TEST_EXIT=0; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "11 个 token 取上述值",
+      "negative": "pending 未拒 → `R2_WITHDRAW_*`/`R2_PENDING_ZERO=0`；认证态未重置/下单门禁放行 → `R2_VERIFIED_RESET=0`/`R2_ORDER_GATE_40310=0`；second_doc 未清/未拒/误改 face → 对应 `*_SECOND_DOC_*` 失败",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3561.sh r3`",
+      "artifact": "docs/evidence/3561/R3-delete-copy-block.txt",
+      "artifacts": [
+        "docs/evidence/3561/R3-delete-copy-block.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/fireEvent DOM 断言 `R3_RENTAL_BLOCK_H5=1` `R3_RENTAL_BLOCK_WEAPP=1` `R3_RENTAL_NO_CONFIRM=1` `R3_RENTAL_NO_DELETE=1` `R3_RENTAL_MSG_EXACT=1` `R3_VERIFIED_COPY=1` `R3_UNVERIFIED_COPY=1` `R3_OTHER_APPROVED_COPY=1` `R3_OTHER_PENDING_COPY=1` `R3_WEAPP_COPY_PARITY=1` `R3_VITEST_EXIT=0`",
+      "actual": "R3_RENTAL_BLOCK_H5=1; R3_RENTAL_NO_CONFIRM=1; R3_RENTAL_NO_DELETE=1; R3_RENTAL_MSG_EXACT=1; R3_RENTAL_BLOCK_WEAPP=1; R3_VERIFIED_COPY=1; R3_UNVERIFIED_COPY=1; R3_OTHER_APPROVED_COPY=1; R3_OTHER_PENDING_COPY=1; R3_WEAPP_COPY_PARITY=1; R3_RENTAL_BLOCK_H5=1; R3_RENTAL_BLOCK_WEAPP=1; R3_RENTAL_NO_CONFIRM=1; R3_RENTAL_NO_DELETE=1; R3_RENTAL_MSG_EXACT=1; R3_VERIFIED_COPY=1; R3_UNVERIFIED_COPY=1; R3_OTHER_APPROVED_COPY=1; R3_OTHER_PENDING_COPY=1; R3_WEAPP_COPY_PARITY=1; R3_VITEST_EXIT=0; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "11 个 token 取上述值",
+      "negative": "在租仍 confirm/DELETE → 对应 token 0；文案错/旧文案 → `*_COPY=0`；weapp 行为/文案不一致 → `R3_RENTAL_BLOCK_WEAPP=0`/`R3_WEAPP_COPY_PARITY=0`；vitest 失败 → `R3_VITEST_EXIT` 非 0",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3561.sh r4`",
+      "artifact": "docs/evidence/3561/R4-delete-outcome-sync.txt",
+      "artifacts": [
+        "docs/evidence/3561/R4-delete-outcome-sync.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/fireEvent DOM 断言 `R4_CANCEL_NO_DELETE=1` `R4_CANCEL_PHOTO_KEPT=1` `R4_FAIL_KEEP_PREVIEW=1` `R4_FAIL_STATE_UNCHANGED=1` `R4_BACKEND_409_MSG=1` `R4_SUCCESS_REFRESH_ME=1` `R4_VERIFIED_UI_RESET=1` `R4_SECOND_DOC_UI_RESET=1` `R4_WEAPP_FAIL_KEEP_PREVIEW=1` `R4_VITEST_EXIT=0`",
+      "actual": "R4_CANCEL_NO_DELETE=1; R4_CANCEL_PHOTO_KEPT=1; R4_FAIL_KEEP_PREVIEW=1; R4_FAIL_STATE_UNCHANGED=1; R4_BACKEND_409_MSG=1; R4_WEAPP_FAIL_KEEP_PREVIEW=1; R4_SUCCESS_REFRESH_ME=1; R4_VERIFIED_UI_RESET=1; R4_SECOND_DOC_UI_RESET=1; R4_CANCEL_NO_DELETE=1; R4_CANCEL_PHOTO_KEPT=1; R4_FAIL_KEEP_PREVIEW=1; R4_FAIL_STATE_UNCHANGED=1; R4_BACKEND_409_MSG=1; R4_SUCCESS_REFRESH_ME=1; R4_VERIFIED_UI_RESET=1; R4_SECOND_DOC_UI_RESET=1; R4_WEAPP_FAIL_KEEP_PREVIEW=1; R4_VITEST_EXIT=0; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "10 个 token 取上述值",
+      "negative": "取消发请求 → `R4_CANCEL_NO_DELETE=0`；失败清预览/改状态 → `R4_FAIL_KEEP_PREVIEW=0`/`R4_FAIL_STATE_UNCHANGED=0`；409 文案不展示 → `R4_BACKEND_409_MSG=0`；成功不刷新/UI 不回退 → `R4_SUCCESS_REFRESH_ME=0`/`R4_VERIFIED_UI_RESET=0`；weapp 失败清预览 → `R4_WEAPP_FAIL_KEEP_PREVIEW=0`",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3561.sh r5`",
+      "artifact": "docs/evidence/3561/R5-docs.txt",
+      "artifacts": [
+        "docs/evidence/3561/R5-docs.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_DOC_UI=1` `R5_DOC_API=1` `R5_DOC_CASES=1` `R5_DOC_FEATURES=1` `R5_UI_LEGACY_3160_TRACE=1`",
+      "actual": "R5_DOC_UI=1; R5_DOC_API=1; R5_DOC_CASES=1; R5_DOC_FEATURES=1; R5_UI_LEGACY_3160_TRACE=1; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "5 个 token 取上述值",
+      "negative": "缺任一文档条款 → 对应 token 0；缺 409/40900 或 `has_unreturned_rental` → `R5_DOC_API=0`；缺追溯行/新文案 → `R5_UI_LEGACY_3160_TRACE=0`/`R5_DOC_UI=0`",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3561.sh r6`",
+      "artifact": "docs/evidence/3561/R6-regression-build-lint.txt",
+      "artifacts": [
+        "docs/evidence/3561/R6-regression-build-lint.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_GO_BUILD_EXIT=0` `R6_GO_TESTS_EXIT=0` `R6_ESLINT_UNDEF=0` `R6_ESLINT_EXIT=0` `R6_H5_BUILD_EXIT=0` `R6_WEAPP_BUILD_EXIT=0` `R6_WEAPP_RAW_HTML_COUNT=0` `R6_EXISTING_MOBILE_TESTS_EXIT=0`",
+      "actual": "GO_BUILD_EXIT=0; GO_TESTS_EXIT=0; H5_BUILD_EXIT=0; WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; FAIL_DELETE_PHOTO_KEPT=1; FAIL_DELETE_MSG_ZH=1; FAIL_DELETE_STATE_UNCHANGED=1; FAILED_HINT_VISIBLE=1; FAILED_HINT_HAS_REASON=1; FAILURE_REASON_ZH=1; EXISTING_MOBILE_TESTS_EXIT=0; R6_GO_BUILD_EXIT=0; R6_GO_TESTS_EXIT=0; R6_ESLINT_UNDEF=0; R6_ESLINT_EXIT=0; R6_H5_BUILD_EXIT=0; R6_WEAPP_BUILD_EXIT=0; R6_WEAPP_RAW_HTML_COUNT=0; R6_EXISTING_MOBILE_TESTS_EXIT=0; VERIFY_HIT=57; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "8 个 token 取上述值",
+      "negative": "构建/定向测试失败 → `*_EXIT` 非 0；ESLint no-undef → `R6_ESLINT_UNDEF` 非 0；weapp 原生 HTML → `R6_WEAPP_RAW_HTML_COUNT` 非 0；既有回归失败 → `R6_EXISTING_MOBILE_TESTS_EXIT` 非 0",
+      "negative_result": "negative paths exercised inside tests/docs assertions; RESULT: PASS",
+      "pass": true
+    }
+  ]
+}

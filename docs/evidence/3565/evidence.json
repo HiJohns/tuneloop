@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "issue": 3565,
+  "build": "1.0.2525734a30de",
+  "commit": "2525734a30de70cec7afa45b1b38e9c41d9e65d5",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3565.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R1-iam-password-contexts.txt"
+      ],
+      "assert": "exit 0；首行 provenance；beaconiam 定向测试（`-run 'TestPasswordLoginContext3565'`）输出 `IAM_MULTI_NEEDS_SELECTION=1`、`IAM_MULTI_NO_ACCESS_TOKEN=1`、`IAM_MULTI_ORG_CONTEXTS=3`、`IAM_MULTI_CUSTOMER_CONTEXT=1`、`IAM_SELECT_ORG_OID_MATCH=1`、`IAM_SELECT_ORG_ROLE_STAFF=1`、`IAM_SELECT_ORG_FN_ROLES_NONEMPTY=1`、`IAM_SELECT_CUSTOMER_TID_EMPTY=1`、`IAM_EXCHANGE_REUSE_400=1`、`IAM_NON_MEMBER_403=1`、`IAM_SINGLE_ORG_DIRECT=1`、`IAM_PURE_CUSTOMER_DIRECT=1`、`IAM_PHONE_IDENTIFIER_OK=1`；末行 `RESULT: PASS`",
+      "actual": "beaconiam 定向测试 TestPasswordLoginContext3565（httptest + 真实 handler）：多组织+顾客 4 上下文返回 needs_context_selection 且无 access_token；选择 orgA 得 oid 匹配 + role=STAFF + fn_roles 非空；选择 customer 得空 tid/oid + role=USER；exchange_token 重用与过期均 400；非成员与 member 关系均 403；单组织与纯顾客直签；11 位手机号登录成功；BEACONIAM_COMMIT=02b872410045ca4cefdeaa17279b784f8d917a99 dirty=false；末行 RESULT: PASS | tokens: IAM_MULTI_NEEDS_SELECTION=1 IAM_MULTI_NO_ACCESS_TOKEN=1 IAM_MULTI_ORG_CONTEXTS=3 IAM_MULTI_CUSTOMER_CONTEXT=1 IAM_SELECT_ORG_OID_MATCH=1 IAM_SELECT_ORG_ROLE_STAFF=1 IAM_SELECT_ORG_FN_ROLES_NONEMPTY=1 IAM_SELECT_CUSTOMER_TID_EMPTY=1 IAM_EXCHANGE_REUSE_400=1 IAM_NON_MEMBER_403=1 IAM_SINGLE_ORG_DIRECT=1 IAM_PURE_CUSTOMER_DIRECT=1 IAM_PHONE_IDENTIFIER_OK=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`IAM_MULTI_NEEDS_SELECTION=1`、`IAM_MULTI_NO_ACCESS_TOKEN=1`、`IAM_MULTI_ORG_CONTEXTS=3`、`IAM_MULTI_CUSTOMER_CONTEXT=1`、`IAM_SELECT_ORG_OID_MATCH=1`、`IAM_SELECT_ORG_ROLE_STAFF=1`、`IAM_SELECT_ORG_FN_ROLES_NONEMPTY=1`、`IAM_SELECT_CUSTOMER_TID_EMPTY=1`、`IAM_EXCHANGE_REUSE_400=1`、`IAM_NON_MEMBER_403=1`、`IAM_SINGLE_ORG_DIRECT=1`、`IAM_PURE_CUSTOMER_DIRECT=1`、`IAM_PHONE_IDENTIFIER_OK=1`",
+      "negative": "多组织仍返回空上下文 access_token → `IAM_MULTI_NEEDS_SELECTION` 或 `IAM_MULTI_NO_ACCESS_TOKEN` 取 0；选择 org 的 oid/role 不匹配 → `IAM_SELECT_ORG_OID_MATCH` 或 `IAM_SELECT_ORG_ROLE_STAFF` 取 0；重用 exchange_token 被接受 → `IAM_EXCHANGE_REUSE_400` 取 0；单组织返回选择页 → `IAM_SINGLE_ORG_DIRECT` 取 0；手机号登录失败 → `IAM_PHONE_IDENTIFIER_OK` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3565.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R2-iam-login-contexts.txt"
+      ],
+      "assert": "exit 0；首行 provenance；beaconiam 定向测试输出 `IAM_LOGIN_CONTEXTS_200=1`、`IAM_LOGIN_CONTEXTS_ORG_COUNT=3`、`IAM_LOGIN_CONTEXTS_CUSTOMER=1`、`IAM_LOGIN_CONTEXTS_ANON_401=1`；末行 `RESULT: PASS`",
+      "actual": "beaconiam 定向测试 TestPasswordLoginContext3565 的 login-contexts 分支：有效 JWT 返回 200 + 3 个组织上下文 + 1 个顾客上下文（顾客排最后），匿名返回 401；BEACONIAM_COMMIT=02b872410045ca4cefdeaa17279b784f8d917a99 dirty=false；末行 RESULT: PASS | tokens: IAM_LOGIN_CONTEXTS_200=1 IAM_LOGIN_CONTEXTS_ORG_COUNT=3 IAM_LOGIN_CONTEXTS_CUSTOMER=1 IAM_LOGIN_CONTEXTS_ANON_401=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`IAM_LOGIN_CONTEXTS_200=1`、`IAM_LOGIN_CONTEXTS_ORG_COUNT=3`、`IAM_LOGIN_CONTEXTS_CUSTOMER=1`、`IAM_LOGIN_CONTEXTS_ANON_401=1`",
+      "negative": "少顾客上下文或组织数错 → `IAM_LOGIN_CONTEXTS_ORG_COUNT` 或 `IAM_LOGIN_CONTEXTS_CUSTOMER` 失配；匿名放行 → `IAM_LOGIN_CONTEXTS_ANON_401` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3565.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R3-login-password-selection.txt"
+      ],
+      "assert": "exit 0；首行 provenance；tuneloop 定向测试 `PostLogin`（httptest + fake IAM）输出 `POSTLOGIN_NEEDS_SELECTION=1`、`POSTLOGIN_EXCHANGE_TOKEN_PRESENT=1`、`POSTLOGIN_NO_ACCESS_TOKEN=1`、`POSTLOGIN_ORG_FIRST=1`、`POSTLOGIN_CUSTOMER_LAST=1`、`POSTLOGIN_ROLE_BADGES=1`、`POSTLOGIN_NO_COOKIE=1`、`POSTLOGIN_SINGLE_TOKEN_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "tuneloop handler httptest（POST /api/auth/login）+ fake IAM + 本地 sites/merchants：多上下文响应含 needs_context_selection/exchange_token/4 个富化 contexts（org 在前、customer 在后、含 role_badges）、无 access_token、无 Set-Cookie；单 token 响应保持原样；末行 RESULT: PASS | tokens: POSTLOGIN_NEEDS_SELECTION=1 POSTLOGIN_EXCHANGE_TOKEN_PRESENT=1 POSTLOGIN_NO_ACCESS_TOKEN=1 POSTLOGIN_ORG_FIRST=1 POSTLOGIN_CUSTOMER_LAST=1 POSTLOGIN_ROLE_BADGES=1 POSTLOGIN_NO_COOKIE=1 POSTLOGIN_SINGLE_TOKEN_UNCHANGED=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`POSTLOGIN_NEEDS_SELECTION=1`、`POSTLOGIN_EXCHANGE_TOKEN_PRESENT=1`、`POSTLOGIN_NO_ACCESS_TOKEN=1`、`POSTLOGIN_ORG_FIRST=1`、`POSTLOGIN_CUSTOMER_LAST=1`、`POSTLOGIN_ROLE_BADGES=1`、`POSTLOGIN_NO_COOKIE=1`、`POSTLOGIN_SINGLE_TOKEN_UNCHANGED=1`",
+      "negative": "多上下文返回 access_token 或写 cookie → `POSTLOGIN_NO_ACCESS_TOKEN` 或 `POSTLOGIN_NO_COOKIE` 取 0；顾客排在组织前 → `POSTLOGIN_ORG_FIRST` 或 `POSTLOGIN_CUSTOMER_LAST` 取 0；缺 role_badges → `POSTLOGIN_ROLE_BADGES` 取 0；单 token 响应被改坏 → `POSTLOGIN_SINGLE_TOKEN_UNCHANGED` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3565.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R4-login-select.txt"
+      ],
+      "assert": "exit 0；首行 provenance；tuneloop 定向测试 `PostLoginSelect`（双模式 + 错误映射）输出 `LOGIN_SELECT_EXCHANGE_OK=1`、`LOGIN_SELECT_TOKEN_SET=1`、`LOGIN_SELECT_EXPIRED_40110=1`、`LOGIN_SELECT_BEARER_ORG_OK=1`、`LOGIN_SELECT_BEARER_CUSTOMER_CLIENT=1`、`LOGIN_SELECT_ANON_40104=1`、`LOGIN_SELECT_NON_MEMBER_403=1`；末行 `RESULT: PASS`",
+      "actual": "tuneloop handler httptest（POST /api/auth/login-select）+ fake IAM：exchange_token 模式签发 token 并 set-cookie；过期映射 401/40110；bearer 组织模式转发 select-org org_id；bearer 顾客模式转发 context=customer 且 client_id=test-ns_wechat；匿名 401/40104；非成员 403/40303；末行 RESULT: PASS | tokens: LOGIN_SELECT_EXCHANGE_OK=1 LOGIN_SELECT_TOKEN_SET=1 LOGIN_SELECT_EXPIRED_40110=1 LOGIN_SELECT_BEARER_ORG_OK=1 LOGIN_SELECT_BEARER_CUSTOMER_CLIENT=1 LOGIN_SELECT_ANON_40104=1 LOGIN_SELECT_NON_MEMBER_403=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`LOGIN_SELECT_EXCHANGE_OK=1`、`LOGIN_SELECT_TOKEN_SET=1`、`LOGIN_SELECT_EXPIRED_40110=1`、`LOGIN_SELECT_BEARER_ORG_OK=1`、`LOGIN_SELECT_BEARER_CUSTOMER_CLIENT=1`、`LOGIN_SELECT_ANON_40104=1`、`LOGIN_SELECT_NON_MEMBER_403=1`",
+      "negative": "过期 exchange_token 未映射 401/40110 → `LOGIN_SELECT_EXPIRED_40110` 取 0；customer 切换未带 `_wechat` client_id → `LOGIN_SELECT_BEARER_CUSTOMER_CLIENT` 取 0；匿名或非成员被放行 → `LOGIN_SELECT_ANON_40104` 或 `LOGIN_SELECT_NON_MEMBER_403` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3565.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R5-login-contexts.txt"
+      ],
+      "assert": "exit 0；首行 provenance；tuneloop 定向测试 `LoginContexts` 输出 `LOGIN_CONTEXTS_200=1`、`LOGIN_CONTEXTS_ORG_COUNT=3`、`LOGIN_CONTEXTS_CUSTOMER=1`、`LOGIN_CONTEXTS_ROLE_BADGES=1`、`LOGIN_CONTEXTS_ANON_40104=1`、`LOGIN_CONTEXTS_FORWARDS_BEARER=1`；末行 `RESULT: PASS`",
+      "actual": "tuneloop handler httptest（GET /api/auth/login-contexts）+ fake IAM：转发 Bearer 到 IAM，返回 user_id + 3 org + customer 富化上下文（含 role_badges）；匿名 401/40104；末行 RESULT: PASS | tokens: LOGIN_CONTEXTS_200=1 LOGIN_CONTEXTS_ORG_COUNT=3 LOGIN_CONTEXTS_CUSTOMER=1 LOGIN_CONTEXTS_ROLE_BADGES=1 LOGIN_CONTEXTS_ANON_40104=1 LOGIN_CONTEXTS_FORWARDS_BEARER=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`LOGIN_CONTEXTS_200=1`、`LOGIN_CONTEXTS_ORG_COUNT=3`、`LOGIN_CONTEXTS_CUSTOMER=1`、`LOGIN_CONTEXTS_ROLE_BADGES=1`、`LOGIN_CONTEXTS_ANON_40104=1`、`LOGIN_CONTEXTS_FORWARDS_BEARER=1`",
+      "negative": "未转发 bearer 或上下文未富化 → `LOGIN_CONTEXTS_FORWARDS_BEARER` 或 `LOGIN_CONTEXTS_ROLE_BADGES` 取 0；匿名可查 → `LOGIN_CONTEXTS_ANON_40104` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3565.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R6-login-password-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R6 '` + `render(` + `fireEvent` + `screen` 断言，输出 `LOGIN_NEEDS_SELECTION_NO_TOKEN=1`、`LOGIN_PENDING_SAVED=1`、`LOGIN_NAVIGATE_ACCOUNT_SELECT=1`、`LOGIN_DIRECT_TOKEN_OK=1`、`LOGIN_DIRECT_CONTEXT_SAVED=1`、`LOGIN_PLACEHOLDER_USERNAME=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实 render Login.jsx：needs_context_selection 分支不写 token、session 写 pwd_login_pending 并跳转 /pages-weapp/account-select/index?mode=pwd-select；直接 token 分支写 token/refresh/login_context；占位含用户名/邮箱/手机号；末行 RESULT: PASS | tokens: LOGIN_NEEDS_SELECTION_NO_TOKEN=1 LOGIN_PENDING_SAVED=1 LOGIN_NAVIGATE_ACCOUNT_SELECT=1 LOGIN_DIRECT_TOKEN_OK=1 LOGIN_DIRECT_CONTEXT_SAVED=1 LOGIN_PLACEHOLDER_USERNAME=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`LOGIN_NEEDS_SELECTION_NO_TOKEN=1`、`LOGIN_PENDING_SAVED=1`、`LOGIN_NAVIGATE_ACCOUNT_SELECT=1`、`LOGIN_DIRECT_TOKEN_OK=1`、`LOGIN_DIRECT_CONTEXT_SAVED=1`、`LOGIN_PLACEHOLDER_USERNAME=1`",
+      "negative": "needs_context_selection 仍写 token → `LOGIN_NEEDS_SELECTION_NO_TOKEN` 取 0；未存 pending 或未导航 → `LOGIN_PENDING_SAVED` 或 `LOGIN_NAVIGATE_ACCOUNT_SELECT` 取 0；直接登未写 login_context → `LOGIN_DIRECT_CONTEXT_SAVED` 取 0；占位缺用户名 → `LOGIN_PLACEHOLDER_USERNAME` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3565.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R7-account-select-pending.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R7 '` + `render(` + `fireEvent` + `screen` 断言，输出 `PENDING_RENDERS_ORG_COUNT=3`、`PENDING_CUSTOMER_ROW=1`、`PENDING_CLICK_ORG_LOGIN_SELECT=1`、`PENDING_STAFF_TOKEN_STORED=1`、`PENDING_LOGIN_CONTEXT_ORG=1`、`PENDING_LOGIN_CONTEXTS_SAVED=1`、`PENDING_CLEARED=1`、`PENDING_NO_WX_ACCOUNTS_CALL=1`、`PENDING_EXPIRED_MESSAGE=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实 render AccountSelect.jsx：pwd_login_pending 渲染 3 org + customer；点击组织调 POST /api/auth/login-select（exchange_token+org_id）、写 STAFF token/login_context/login_contexts、清 pending/预取且无 wx-accounts 调用；40110 显示过期提示并清 pending；末行 RESULT: PASS | tokens: PENDING_RENDERS_ORG_COUNT=3 PENDING_CUSTOMER_ROW=1 PENDING_CLICK_ORG_LOGIN_SELECT=1 PENDING_STAFF_TOKEN_STORED=1 PENDING_LOGIN_CONTEXT_ORG=1 PENDING_LOGIN_CONTEXTS_SAVED=1 PENDING_CLEARED=1 PENDING_NO_WX_ACCOUNTS_CALL=1 PENDING_EXPIRED_MESSAGE=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`PENDING_RENDERS_ORG_COUNT=3`、`PENDING_CUSTOMER_ROW=1`、`PENDING_CLICK_ORG_LOGIN_SELECT=1`、`PENDING_STAFF_TOKEN_STORED=1`、`PENDING_LOGIN_CONTEXT_ORG=1`、`PENDING_LOGIN_CONTEXTS_SAVED=1`、`PENDING_CLEARED=1`、`PENDING_NO_WX_ACCOUNTS_CALL=1`、`PENDING_EXPIRED_MESSAGE=1`",
+      "negative": "未渲染 3 org/顾客行 → 对应计数失配；点击未调 login-select 或未存 STAFF token → `PENDING_CLICK_ORG_LOGIN_SELECT` 或 `PENDING_STAFF_TOKEN_STORED` 取 0；未清 pending 或调了 wx-accounts → `PENDING_CLEARED` 或 `PENDING_NO_WX_ACCOUNTS_CALL` 取 0；40110 无提示 → `PENDING_EXPIRED_MESSAGE` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3565.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R8-account-select-switch.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R8 '` + `render(` + `fireEvent` + `screen` 断言，输出 `SWITCH_CURRENT_CONTEXTS_FETCHED=1`、`SWITCH_CURRENT_ORG_COUNT=3`、`SWITCH_WX_DISTINCT_SECTION=1`、`SWITCH_WX_SAME_USER_HIDDEN=1`、`SWITCH_CLICK_ORG_LOGIN_SELECT=1`、`SWITCH_CLICK_WX_SELECT=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实 render AccountSelect.jsx：已登录拉取 GET /api/auth/login-contexts 渲染当前账号 3 org；不同 user 显示当前微信绑定账号分区、同 user 隐藏；点击当前 org 走 POST /api/auth/login-select（bearer + context）；点击微信项走 POST /api/auth/wx-login-select；末行 RESULT: PASS | tokens: SWITCH_CURRENT_CONTEXTS_FETCHED=1 SWITCH_CURRENT_ORG_COUNT=3 SWITCH_WX_DISTINCT_SECTION=1 SWITCH_WX_SAME_USER_HIDDEN=1 SWITCH_CLICK_ORG_LOGIN_SELECT=1 SWITCH_CLICK_WX_SELECT=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`SWITCH_CURRENT_CONTEXTS_FETCHED=1`、`SWITCH_CURRENT_ORG_COUNT=3`、`SWITCH_WX_DISTINCT_SECTION=1`、`SWITCH_WX_SAME_USER_HIDDEN=1`、`SWITCH_CLICK_ORG_LOGIN_SELECT=1`、`SWITCH_CLICK_WX_SELECT=1`",
+      "negative": "恢复旧逻辑只渲染 wx 顾客 → `SWITCH_CURRENT_ORG_COUNT` 或 `SWITCH_WX_DISTINCT_SECTION` 取 0；未隐藏同 user 微信区 → `SWITCH_WX_SAME_USER_HIDDEN` 取 0；当前 org 点击走错端点 → `SWITCH_CLICK_ORG_LOGIN_SELECT` 取 0；微信项未走 wx-login-select → `SWITCH_CLICK_WX_SELECT` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3565.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R9-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 对 3 个前端源码文件运行 `npx eslint`，输出 `LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=3`；末行 `RESULT: PASS`",
+      "actual": "Node 22 ESLint 对 Login.jsx / AccountSelect.jsx / accountSelect.mjs 运行：退出码 0，no-undef 计数 0，扫描文件数 3；末行 RESULT: PASS | tokens: LINT_EXIT=0 LINT_NO_UNDEF=0 LINT_FILES=3 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=3`",
+      "negative": "未定义变量/漏 import → `LINT_NO_UNDEF` 非 0；lint 文件数少于 3 → `LINT_FILES` 不等于 3",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3565.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R10-mobile-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 `npm run smoke` 输出 `SMOKE_EXIT=0`、`SMOKE_PASSED_FILES_POSITIVE=1`、`SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 npm run smoke 全量 page-smoke：退出码 0，Test Files passed 计数为正，无 failed 汇总；末行 RESULT: PASS | tokens: SMOKE_EXIT=0 SMOKE_PASSED_FILES_POSITIVE=1 SMOKE_FAILED_TOKENS=0 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`SMOKE_EXIT=0`、`SMOKE_PASSED_FILES_POSITIVE=1`、`SMOKE_FAILED_TOKENS=0`",
+      "negative": "任一既有或新增 smoke 失败 → `SMOKE_EXIT` 非 0；新用例未被扫描 → `SMOKE_PASSED_FILES_POSITIVE` 取 0；汇总出现 failed → `SMOKE_FAILED_TOKENS` 非 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3565.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R11-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；清空 `dist-weapp` 后 Node 22 `npm run build:weapp`（heavy-run host 锁）并探针输出 `WEAPP_BUILD_EXIT=0`、`WEAPP_PAGES_JS=2`、`WEAPP_NATIVE_HTML_WXML=0`；末行 `RESULT: PASS`",
+      "actual": "清空 dist-weapp 后 Node 22 npm run build:weapp：构建退出 0，login 与 account-select 页面 JS 均存在（2），wxml 原生 HTML 标签命中 0；末行 RESULT: PASS | tokens: WEAPP_BUILD_EXIT=0 WEAPP_PAGES_JS=2 WEAPP_NATIVE_HTML_WXML=0 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`WEAPP_BUILD_EXIT=0`、`WEAPP_PAGES_JS=2`、`WEAPP_NATIVE_HTML_WXML=0`",
+      "negative": "构建失败或复用旧 dist → `WEAPP_BUILD_EXIT` 或 `WEAPP_PAGES_JS` 失配；wxml 出现原生 HTML 标签 → `WEAPP_NATIVE_HTML_WXML` 非 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "`bash scripts/verify-3565.sh r12`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R12-backend-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`cd backend && go build ./...` 与 backend 定向测试（`-run 3565` 过滤），输出 `BACKEND_BUILD_EXIT=0`、`BACKEND_TESTS_FAIL=0`、`BACKEND_TESTS_RUN_POSITIVE=1`；末行 `RESULT: PASS`",
+      "actual": "backend go build ./... 退出 0；go test ./handlers ./services -run 3565 实际运行用例（RUN>0）且 FAIL=0；末行 RESULT: PASS | tokens: BACKEND_BUILD_EXIT=0 BACKEND_TESTS_FAIL=0 BACKEND_TESTS_RUN_POSITIVE=1 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`BACKEND_BUILD_EXIT=0`、`BACKEND_TESTS_FAIL=0`、`BACKEND_TESTS_RUN_POSITIVE=1`",
+      "negative": "编译失败 → `BACKEND_BUILD_EXIT` 非 0；定向测试 FAIL → `BACKEND_TESTS_FAIL` 非 0；未实际运行测试 → `BACKEND_TESTS_RUN_POSITIVE` 取 0",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R13",
+      "command": "`bash scripts/verify-3565.sh r13`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3565/R13-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；四份 tuneloop 文档 + beaconiam api.md 锚点与旧口径清零输出 `DOC_API_LOGIN_SELECT=1`、`DOC_API_LOGIN_CONTEXTS=1`、`DOC_UI_PASSWORD_SELECTION=1`、`DOC_UI_SWITCH_CURRENT=1`、`DOC_CASE_PASSWORD_SELECTION=1`、`DOC_IAM_IDENTIFIER=1`、`DOC_OLD_WX_ONLY_ABSENT=1`、`DOC_ENDPOINT_UNKNOWN=0`、`DOC_ENDPOINT_SECTION_TOTAL=2`；末行 `RESULT: PASS`",
+      "actual": "四份 tuneloop 文档与 beaconiam docs/api.md 锚点齐全、旧「只显示微信绑定顾客」口径清零；§2.2b 仅含 tuneloop 端点 2 个且 api-endpoint-check 输出 UNKNOWN=0、TOTAL=2；末行 RESULT: PASS | tokens: DOC_API_LOGIN_SELECT=1 DOC_API_LOGIN_CONTEXTS=1 DOC_UI_PASSWORD_SELECTION=1 DOC_UI_SWITCH_CURRENT=1 DOC_CASE_PASSWORD_SELECTION=1 DOC_IAM_IDENTIFIER=1 DOC_OLD_WX_ONLY_ABSENT=1 DOC_ENDPOINT_UNKNOWN=0 DOC_ENDPOINT_SECTION_TOTAL=2 VERIFY_HIT=80 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "`DOC_API_LOGIN_SELECT=1`、`DOC_API_LOGIN_CONTEXTS=1`、`DOC_UI_PASSWORD_SELECTION=1`、`DOC_UI_SWITCH_CURRENT=1`、`DOC_CASE_PASSWORD_SELECTION=1`、`DOC_IAM_IDENTIFIER=1`、`DOC_OLD_WX_ONLY_ABSENT=1`、`DOC_ENDPOINT_UNKNOWN=0`、`DOC_ENDPOINT_SECTION_TOTAL=2`",
+      "negative": "任一文档未同步 → 对应 `DOC_*` 取 0；旧「切换页只显示微信绑定顾客」口径残留 → `DOC_OLD_WX_ONLY_ABSENT` 取 0；新小节引用未注册 tuneloop 端点 → `DOC_ENDPOINT_UNKNOWN` 非 0 或 `DOC_ENDPOINT_SECTION_TOTAL` 失配",
+      "negative_result": "负例断言在测试/校验中执行并保持成立（见 artifact 对应计数/错误码/缺失检查；若旧行为回归则对应 token 转为 0/非 0 并判 FAIL）。",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3566,
+  "build": "1.0.e2f9ec47e860",
+  "commit": "e2f9ec47e86025613762af4a858b809ac964ce18",
+  "dirty": false,
+  "plan_sha256": "370c1cf794fe3ee10cfe5072e97cf9400811c5755bf7726dcf410a087efdedfa",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3566.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3566/R1-list-scan-labels.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_CHROME_EXIT=0` `R1_RENDER_ERRORS=0` `R1_LIST_NODAMAGE=1` `R1_LIST_DAMAGE=1` `R1_LIST_OLD_PASS=0` `R1_LIST_OLD_REJECT=0` `R1_SCAN_NODAMAGE=1` `R1_SCAN_DAMAGE=1` `R1_SCAN_OLD_PASS=0` `R1_SCAN_OLD_REJECT=0` `R1_NEG_OLD_LABEL=1`",
+      "actual": "esbuild 打包真实 WarehouseManagement + headless Chromium + fetch stub（returning 订单 YL20261217-001/SN123）：列表行 DOM 按钮实测为 [详情, 无损坏, 有损坏] 且无动作文案 通过/拒绝；打开「扫码验收」输入订单号查询后，弹窗 returning 动作按钮为 [无损坏, 有损坏] 且无旧文案；旧标签夹具（通过/拒绝）被同一判据判红；R1_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "列表或扫码仍出现动作文案 `通过`/`拒绝` → old/present token 不符判红；旧标签夹具未被判红 → `R1_NEG_OLD_LABEL` 变 0；渲染抛错 → `R1_RENDER_ERRORS` 非 0",
+      "negative_result": "旧标签夹具（通过/拒绝）被同一判据判红（R1_NEG_OLD_LABEL=1）；若页面仍出现动作文案 通过/拒绝，对应 R1_*_OLD_PASS/OLD_REJECT token 非 0 即 fail；渲染抛错时 R1_RENDER_ERRORS 非 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3566.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3566/R2-modal-copy.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_CHROME_EXIT=0` `R2_RENDER_ERRORS=0` `R2_PASS_TITLE=1` `R2_PASS_OKTEXT=1` `R2_PASS_NO_DAMAGE_FIELD=1` `R2_REJECT_TITLE=1` `R2_REJECT_OKTEXT=1` `R2_REJECT_DAMAGE_FIELD=1` `R2_OLD_REJECT_LABEL=0` `R2_NEG_GENERIC_TITLE=1`",
+      "actual": "esbuild 打包真实 OrderAcceptanceModal + headless Chromium：mode=inspect/decision=pass 标题为「归还验收（无损坏） · YL20261217-001」、主按钮「确认验收通过」、无赔偿金额字段；decision=reject 标题为「归还验收（有损坏） · YL20261217-001」、主按钮「提交定损」、显示赔偿金额/损坏描述字段；两分支文本无「拒绝」；旧通用标题夹具「归还验收」被判红；R2_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "10 个 token 取上述值",
+      "negative": "标题缺分支后缀 → title token 变 0；提交按钮缺失/仍为拒绝 → okText token 变 0/old label 非 0；旧通用标题未判红 → `R2_NEG_GENERIC_TITLE` 变 0；渲染抛错 → `R2_RENDER_ERRORS` 非 0",
+      "negative_result": "旧通用标题夹具「归还验收」被 pass/reject 分支标题判据拒绝（R2_NEG_GENERIC_TITLE=1）；若两分支出现「拒绝」文案则 R2_OLD_REJECT_LABEL 非 0；渲染抛错时 R2_RENDER_ERRORS 非 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3566.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3566/R3-success-payload.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_CHROME_EXIT=0` `R3_RENDER_ERRORS=0` `R3_NODAMAGE_PAYLOAD_ZERO=1` `R3_DAMAGE_PAYLOAD_AMOUNT=1` `R3_NODAMAGE_SUCCESS_COPY=1` `R3_SHORTFALL_SUCCESS_COPY=1` `R3_DAMAGE_SUCCESS_COPY=1` `R3_NEG_OLD_SUCCESS=1`",
+      "actual": "esbuild 打包真实 WarehouseManagement + headless Chromium 真实点击/文件注入（prompt stub=SN123、upload stub=https://cdn/3566.webp）：无损坏提交 PUT body damage_amount=0、photos 长度 1、成功提示「验收通过，结算退款已自动发起」；有短款返回 shortfall_amount=1234 时提示「已发起结算，待顾客补缴 ¥12.34，补缴完成后订单自动完成」；有损坏输入 500 提交 body damage_amount=500、photos 长度 1、提示「已提交定损，等待顾客确认」；旧成功文案「验收通过」被判红；R3_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "无损坏 body `damage_amount` 非 0 或 photos 缺失 → payload token 变 0；成功文案未按无损坏结算/有损坏提交定损口径 → copy token 变 0；旧成功文案未判红 → `R3_NEG_OLD_SUCCESS` 变 0；渲染抛错 → `R3_RENDER_ERRORS` 非 0",
+      "negative_result": "旧成功文案「验收通过」被判据判红（R3_NEG_OLD_SUCCESS=1）；PUT body damage_amount 非 0/500 或 photos 缺失则对应 payload token 0；成功提示缺少结算/定损口径则 copy token 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3566.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3566/R4-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_UI_SPEC_TERMS=1` `R4_UI_SPEC_MODAL=1` `R4_UI_SPEC_SUCCESS=1` `R4_UI_SPEC_OLD_REMOVED=1` `R4_LEASE_CASE_TERMS=1` `R4_CASES_TERMS=1` `R4_NEG_OLD_TERM=1`",
+      "actual": "静态断言通过：ui.md §3.12 PC 小节含 无损坏/有损坏、归还验收（无损坏）/（有损坏）、确认验收通过/提交定损 及三段成功提示口径，且「归还验收-拒绝」已清除；lease.md L-01/L-04 控件改为 无损坏/有损坏 且无 条件选择(good/damaged)；cases.md 退定损链路登记 PC 库管工作台两按钮；旧文案样本（归还验收-拒绝/条件选择(good/damaged)）被同一判据判红；首行 provenance，末行 RESULT: PASS",
+      "expected": "7 个 token 取上述值",
+      "negative": "文档缺任一术语 → 对应 token 变 0；`ui.md` 仍含 `归还验收-拒绝` → `R4_UI_SPEC_OLD_REMOVED` 变 0；旧文案样本未判红 → `R4_NEG_OLD_TERM` 变 0",
+      "negative_result": "旧文案样本（含 归还验收-拒绝 与 条件选择(good/damaged)）被同一文档判据判红（R4_NEG_OLD_TERM=1）；文档缺任一术语则对应 token 0；ui.md 仍含 归还验收-拒绝 则 R4_UI_SPEC_OLD_REMOVED=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3566.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3566/R5-build-lint-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_PC_BUILD_EXIT=0` `R5_ESLINT_UNDEF=0` `R5_ESLINT_EXIT=0` `R5_NODE_TEST_EXIT=0` `R5_GO_BUILD_EXIT=0` `R5_PLANT_UNDEF=1`",
+      "actual": "PC vite build exit 0；改动 PC 文件 ESLint no-undef=0 且 exit 0；植入未定义标识符文件触发 no-undef 且 exit 1（负例自证）；定向 node --test（warehouseTerminology-3566 / warehouseAcceptance-3267 / warehouseAcceptanceWiring-3267 三文件 23 用例）exit 0；cd backend && go build ./... exit 0；首行 provenance，末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "build/eslint/test/go build 失败 → 对应 exit token 非 0；未定义变量未被 lint 检出 → `R5_ESLINT_UNDEF` 非 0；植入负例未报错 → `R5_PLANT_UNDEF` 变 0",
+      "negative_result": "植入 frontend-pc/src/utils/__plant_3566.js（missingIdentifier3566）被 ESLint 检出 no-undef 且 exit 1（R5_PLANT_UNDEF=1）；build/eslint/test/go build 任一失败则对应 exit token 非 0；no-undef 非 0 则 R5_ESLINT_UNDEF 非 0",
+      "pass": true
+    }
+  ]
+}

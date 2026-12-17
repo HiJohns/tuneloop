@@ -1,0 +1,209 @@
+# build=1.0.0327bc637865 # commit=0327bc637865e86b5d34661a8a516d77f2e727c6 # dirty=false
+GENERATED_AT_HEAD=0327bc637865e86b5d34661a8a516d77f2e727c6
+# --- node --test frontend-pc/tests (3 files, exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-148e823d at_ms=1797481458831 wait_ms=183
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-148e823d wait_ms=183
+TAP version 13
+# Subtest: 照片：至少 1 张、最多 10 张，缺照片给出可展示的前置条件
+ok 1 - 照片：至少 1 张、最多 10 张，缺照片给出可展示的前置条件
+  ---
+  duration_ms: 3.262825
+  type: 'test'
+  ...
+# Subtest: collectPhotoUrls：去空白、去空值、保序去重
+ok 2 - collectPhotoUrls：去空白、去空值、保序去重
+  ---
+  duration_ms: 1.479237
+  type: 'test'
+  ...
+# Subtest: 归还验收-通过：不需要金额
+ok 3 - 归还验收-通过：不需要金额
+  ---
+  duration_ms: 0.31323
+  type: 'test'
+  ...
+# Subtest: 归还验收-拒绝：空 / 0 / 负数 / 非数字 一律拒绝（0 会被后端改写成 good）
+ok 4 - 归还验收-拒绝：空 / 0 / 负数 / 非数字 一律拒绝（0 会被后端改写成 good）
+  ---
+  duration_ms: 0.558857
+  type: 'test'
+  ...
+# Subtest: 归还验收-拒绝：超过两位小数拒绝，两位小数内通过并原样交给上层
+ok 5 - 归还验收-拒绝：超过两位小数拒绝，两位小数内通过并原样交给上层
+  ---
+  duration_ms: 0.382522
+  type: 'test'
+  ...
+# Subtest: 照片缺失优先于金额问题：拒绝分支先提示照片
+ok 6 - 照片缺失优先于金额问题：拒绝分支先提示照片
+  ---
+  duration_ms: 0.246187
+  type: 'test'
+  ...
+# Subtest: 确认收货载荷：字段名逐字对齐 api.md §6.15（含 photos，无 instrument_sn）
+ok 7 - 确认收货载荷：字段名逐字对齐 api.md §6.15（含 photos，无 instrument_sn）
+  ---
+  duration_ms: 0.469895
+  type: 'test'
+  ...
+# Subtest: 归还验收载荷：字段名逐字对齐 api.md §6.16（不含 condition）
+ok 8 - 归还验收载荷：字段名逐字对齐 api.md §6.16（不含 condition）
+  ---
+  duration_ms: 0.359431
+  type: 'test'
+  ...
+# Subtest: 归还验收载荷-通过：damage_amount 固定 0
+ok 9 - 归还验收载荷-通过：damage_amount 固定 0
+  ---
+  duration_ms: 0.689252
+  type: 'test'
+  ...
+# Subtest: 负例：拒绝分支金额非法时 buildReturnInspectBody 抛错（不得静默落 0）
+ok 10 - 负例：拒绝分支金额非法时 buildReturnInspectBody 抛错（不得静默落 0）
+  ---
+  duration_ms: 1.165108
+  type: 'test'
+  ...
+# Subtest: 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
+ok 11 - 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
+  ---
+  duration_ms: 0.819126
+  type: 'test'
+  ...
+# R3_PHOTOS_WIRED=2
+# R3_UPLOAD_ENTRY=1
+# R3_DEAD_MODAL=0
+# R3_GENERIC_FALLBACK=0
+# R3_PROMPT_TOTAL=1
+# R3_PREFIX_PHOTOS=0
+# R3_NEG_PHOTOS=1
+# R3_NEG_FALLBACK=1
+# Subtest: 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
+ok 12 - 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
+  ---
+  duration_ms: 3.911885
+  type: 'test'
+  ...
+# Subtest: 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（\#3567）
+ok 13 - 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 1（\#3567）
+  ---
+  duration_ms: 1.165017
+  type: 'test'
+  ...
+# Subtest: 前缀锚点：修前基线的两处 PUT 请求体都没有 photos（红样本可复现）
+ok 14 - 前缀锚点：修前基线的两处 PUT 请求体都没有 photos（红样本可复现）
+  ---
+  duration_ms: 161.131241
+  type: 'test'
+  ...
+# Subtest: 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
+ok 15 - 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
+  ---
+  duration_ms: 2.264542
+  type: 'test'
+  ...
+# Subtest: 负例 1：确认收货载荷去掉 photos → 判据必须判红
+ok 16 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
+  ---
+  duration_ms: 1.521488
+  type: 'test'
+  ...
+# Subtest: 负例 2：恢复通用兜底串 → 判据必须判红
+ok 17 - 负例 2：恢复通用兜底串 → 判据必须判红
+  ---
+  duration_ms: 3.230243
+  type: 'test'
+  ...
+# R2_RESOLVE_EXPLICIT=1
+# R2_RESOLVE_RECORD=1
+# R2_RESOLVE_EMPTY=1
+# R2_DELIVERY_NO_PROMPT=1
+# R2_PROMPT_ONLY_INSPECT=1
+# R2_INLINE_CALLSITE_SN=1
+# R2_INSPECT_FALLBACK_SN=1
+# R2_SCAN_PATH_UNCHANGED=1
+# R2_MODAL_READONLY=1
+# R2_NEG_DELIVERY_PROMPT=1
+# R2_NEG_CALLSITE_DROP=1
+# R2_NEG_MODAL_SUMMARY_DROP=1
+# Subtest: resolveInspectInstrumentSn：显式优先 / 行内回退 / 空安全
+ok 18 - resolveInspectInstrumentSn：显式优先 / 行内回退 / 空安全
+  ---
+  duration_ms: 6.428745
+  type: 'test'
+  ...
+# Subtest: 页面接线：delivery 0 prompt、全页仅 inspect 1 prompt、行内调用传 SN、扫码不变
+ok 19 - 页面接线：delivery 0 prompt、全页仅 inspect 1 prompt、行内调用传 SN、扫码不变
+  ---
+  duration_ms: 3.491222
+  type: 'test'
+  ...
+# Subtest: 弹窗只读摘要：订单号 + 乐器 SN，无 SN 输入控件，且父层传入 instrumentSn
+ok 20 - 弹窗只读摘要：订单号 + 乐器 SN，无 SN 输入控件，且父层传入 instrumentSn
+  ---
+  duration_ms: 5.177725
+  type: 'test'
+  ...
+# Subtest: 负例 1：delivery 恢复 prompt → 判据必须判红
+ok 21 - 负例 1：delivery 恢复 prompt → 判据必须判红
+  ---
+  duration_ms: 1.869919
+  type: 'test'
+  ...
+# Subtest: 负例 2：行内调用丢掉 record.instrument_sn → 判据必须判红
+ok 22 - 负例 2：行内调用丢掉 record.instrument_sn → 判据必须判红
+  ---
+  duration_ms: 0.771725
+  type: 'test'
+  ...
+# Subtest: 负例 3：弹窗删掉只读 SN 节点 → 判据必须判红
+ok 23 - 负例 3：弹窗删掉只读 SN 节点 → 判据必须判红
+  ---
+  duration_ms: 1.079834
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 592.002208
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797481459573 hold_ms=742
+R2_RESOLVE_EXPLICIT=1
+R2_RESOLVE_RECORD=1
+R2_RESOLVE_EMPTY=1
+R2_DELIVERY_NO_PROMPT=1
+R2_PROMPT_ONLY_INSPECT=1
+R2_INLINE_CALLSITE_SN=1
+R2_INSPECT_FALLBACK_SN=1
+R2_SCAN_PATH_UNCHANGED=1
+R2_MODAL_READONLY=1
+R2_NEG_DELIVERY_PROMPT=1
+R2_NEG_CALLSITE_DROP=1
+R2_NEG_MODAL_SUMMARY_DROP=1
+R2_EXISTING_3267_PROMPT_TOTAL=1
+R2_EXISTING_3267_RUNNER_EXPECT=1
+R2_NODE_TEST_EXIT=0
+EXPECT:R2_RESOLVE_EXPLICIT=1 OK
+EXPECT:R2_RESOLVE_RECORD=1 OK
+EXPECT:R2_RESOLVE_EMPTY=1 OK
+EXPECT:R2_DELIVERY_NO_PROMPT=1 OK
+EXPECT:R2_PROMPT_ONLY_INSPECT=1 OK
+EXPECT:R2_INLINE_CALLSITE_SN=1 OK
+EXPECT:R2_INSPECT_FALLBACK_SN=1 OK
+EXPECT:R2_SCAN_PATH_UNCHANGED=1 OK
+EXPECT:R2_MODAL_READONLY=1 OK
+EXPECT:R2_NEG_DELIVERY_PROMPT=1 OK
+EXPECT:R2_NEG_CALLSITE_DROP=1 OK
+EXPECT:R2_NEG_MODAL_SUMMARY_DROP=1 OK
+EXPECT:R2_EXISTING_3267_PROMPT_TOTAL=1 OK
+EXPECT:R2_EXISTING_3267_RUNNER_EXPECT=1 OK
+VERIFY_HIT=35
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

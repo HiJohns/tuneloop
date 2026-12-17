@@ -66,6 +66,11 @@ Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM J
   - **角色徽标（D4）**：`角色徽标 = role ∪ functional_roles`（`site_admin` 隐含 `site_member`；展示序 网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工）。顾客标签为「顾客」
   - **label（D2）**：基名 = IAM 覆盖 label → `org_name` → `site_name` → `merchant_name` → `#<org_id:8>`；同响应内重名才逐级升级为「商户名 · 基名」/「商户名 · 网点名」/「基名 · #<org_id 前 6 位>」/**「基名 · #<user_id 前 4 位>」**（跨账户同一 `org_id`：不同用户的同一组织靠 `user_id` 前缀区分），仍重名再按 `(user_id, account)` 追加 ` · #<序数>` 兜底 —— 同一响应内非顾客 label 严格互不相同
 - **兼容期**：存量多户（同一 openid 多 user）在 #2029 合并前保持双形态可用；`wx-accounts` 返回旧形态时前端需兼容
+- **账密登录上下文派生与选择（#3565）**：
+  - beaconiam password grant 与微信流程**共用** `BuildLoginContexts` / `DeriveLoginContexts`：非 `member` 的 active 组织关系 → 组织上下文；用户持有 `customer` 功能角色 → 追加顾客上下文（排在最后）。多上下文时返回 `{needs_context_selection:true, user_id, contexts, exchange_token}` 且不签发 token；单上下文直签；无上下文沿用历史 `resolveUserOrg` 回退。
+  - IAM 新增 `POST /api/v1/auth/password-login-select`（消费一次性 `exchange_token` 按 `org_id` / `customer` 签发，reuse/过期 `400 invalid or expired exchange_token`，非成员/`member` 关系 `403`）与 `GET /api/v1/auth/login-contexts`（JWT 保护，返回当前用户 `user_id` + `contexts`）。
+  - tuneloop 代理：`POST /api/auth/login-select`（exchange_token 模式或已登录 bearer 模式；bearer 模式复用 IAM `POST /api/v1/auth/select-org`，顾客上下文需携带 `client_id=<namespace>_wechat`，即 `app_type=wechat` 的 client）、`GET /api/auth/login-contexts`；错误映射：过期 `401/40110`、无权 `403/40303`、匿名 `401/40104`、上游异常 `502/50001`。
+  - 登录标识表单：用户名 / 邮箱 / **11 位手机号**等价（`#496`）；非 11 位纯数字（如 `456789`）不是手机号、也不是已知用户名 → `40006`。
 - **上下文切换后的个人中心显示（#2077/#2078，已确诊）**：
   - 「用户名密码登录」入口（#3487）：在登录点选择页对所有账户构成**始终显示**（含纯顾客、空账户、员工/混合），纯顾客可用账密切换其他已绑定账号或输入其他账号（旧门控「关联账户存在非顾客上下文」已移除）
   - 员工上下文『路人』根因 = **租户自动作用域 × 零租户自注册户**：`addTenantScope`（db.go Query/Delete 回调，#688 地基）按 JWT `tid` 追加 `WHERE tenant_id = ?`；员工上下文 `tid=<组织租户>` 而自注册户本地 `users.tenant_id = 00000000-…`（注册时上下文无租户）→ 按 `iam_sub` 查询仍被过滤 → GET `/users/me` 落 fallback 最小 shape（『路人』/『未绑定手机』）、PUT `/users/me` **静默 0 行更新**。顾客上下文 `tid=""`（D1）回调早退故正常
