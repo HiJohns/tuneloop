@@ -359,10 +359,11 @@ export default function WarehouseManagement() {
       if (isDelivery) {
         successText = '收货确认成功';
       } else if (current.decision === 'pass') {
-        successText = '验收通过';
         const shortfall = resp.data && resp.data.shortfall_amount;
         if (typeof shortfall === 'number' && shortfall > 0) {
-          successText += `，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;
+          successText = `已发起结算，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;
+        } else {
+          successText = '验收通过，结算退款已自动发起';
         }
       } else {
         successText = '已提交定损，等待顾客确认';
@@ -514,14 +515,14 @@ export default function WarehouseManagement() {
                 type="primary"
                 onClick={() => startInspect(record, 'pass')}
               >
-                通过
+                无损坏
               </Button>
               <Button 
                 size="small" 
                 danger
                 onClick={() => startInspect(record, 'reject')}
               >
-                拒绝
+                有损坏
               </Button>
             </>
           )}
@@ -751,7 +752,7 @@ export default function WarehouseManagement() {
                           disabled={!hasSn}
                           onClick={() => startInspect(scanOrder, 'pass', scanSn, true)}
                         >
-                          通过
+                          无损坏
                         </Button>
                       </Tooltip>
                       <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
@@ -760,7 +761,7 @@ export default function WarehouseManagement() {
                           disabled={!hasSn}
                           onClick={() => startInspect(scanOrder, 'reject', scanSn, true)}
                         >
-                          拒绝
+                          有损坏
                         </Button>
                       </Tooltip>
                     </>

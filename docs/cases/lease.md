@@ -270,7 +270,8 @@ steps:
         role: [staff]
         gate: "订单状态 = returning"
         reach: "PC 收货界面 → 扫码 → 验收"
-        controls: [扫码输入, 拍照, 条件选择(good/damaged), 提交按钮]
+        # #3566：PC 库管工作台 /warehouse returning 行与扫码验收弹窗动作按钮为「无损坏」/「有损坏」
+        controls: [扫码输入, 拍照, 无损坏/有损坏, 提交按钮]
         displays: [乐器信息, 租赁信息]
         ops:
           - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}
@@ -478,7 +479,8 @@ steps:
          role: [staff]
          gate: "订单状态 = returning"
          reach: "员工工作台 → 收货验收（订单详情 → 接收按钮跳转）"
-         controls: [扫码输入, 拍照, 条件选择(good/damaged), 定损金额输入, 评论输入]
+         # #3566：PC 库管工作台 /warehouse returning 动作按钮为「无损坏」/「有损坏」
+         controls: [扫码输入, 拍照, 无损坏/有损坏, 定损金额输入, 评论输入]
          displays: [乐器信息, 租赁信息]
          ops:
            - {type: api, method: PUT, path: /warehouse/orders/:id/return-inspect}

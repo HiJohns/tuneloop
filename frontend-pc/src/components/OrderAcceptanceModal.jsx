@@ -17,8 +17,8 @@ import {
 // `getUserMedia` + `ImageCapture`（Safari/Firefox 缺失，桌面常无摄像头）。
 const MODE_COPY = {
   delivery: { title: '确认收货', okText: '确认收货' },
-  inspectPass: { title: '归还验收', okText: '确认验收通过' },
-  inspectReject: { title: '归还验收', okText: '提交定损' },
+  inspectPass: { title: '归还验收（无损坏）', okText: '确认验收通过' },
+  inspectReject: { title: '归还验收（有损坏）', okText: '提交定损' },
 };
 
 function copyFor(mode, decision) {
