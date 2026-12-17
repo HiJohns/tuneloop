@@ -51,7 +51,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_EDIT_TYPE_OPTIONS=4` `R3_EDIT_TYPE_PREFILLED=1` `R3_EDIT_PUT_TYPE_FIELD=1` `R3_EDIT_NO_TYPE_SAVE_BLOCKED=1` `R3_EDIT_NO_TYPE_UPLOAD_BLOCKED=1` `R3_REGISTER_TYPE_OPTIONS=4` `R3_REGISTER_NO_TYPE_BLOCKED=1` `R3_REGISTER_UPLOAD_HAS_TYPE=1` `R3_PROFILE_TYPE_OPTIONS=4` `R3_PROFILE_NO_TYPE_BLOCKED=1` `R3_RESUBMIT_HAS_TYPE=1` `R3_INTRO_CONTROL_ABSENT=1` `R3_VITEST_EXIT=0`",
       "actual": "vitest 真实 render/fireEvent 渲染 EditProfile / Register / ProfileComplete：三入口均渲染四选项类型 Picker（学生证/教职工证/工作证/其他）；EditProfile 预填 GET users/me 的 id_photo_other_type 并 PUT 携带该字段；无类型保存/上传被 toast/alert 阻断且零 PUT/上传请求；Register 选图未选类型点击注册 alert 阻断且零 /auth/register；选类型后 uploadPending formData 含 second_doc_type=student；ProfileComplete 无类型点击支付会员费 toast 阻断且零 session 请求；驳回后重提前选类型上传 formData 含 second_doc_type；三页无介绍信控件；首行 provenance，末行 RESULT: PASS",
       "expected": "13 个 token 取上述值",
-      "negative": "任一页缺类型选项 → 对应 OPTIONS≠4；无类型仍可保存/上传/注册或发请求 → `*_BLOCKED=0`；上传 formData 无 `second_doc_type` → `R3_REGISTER_UPLOAD_HAS_TYPE=0`/`R3_RESUBMIT_HAS_TYPE=0`；PUT 不含类型 → `R3_EDIT_PUT_TYPE_FIELD=0`；出现介绍信控件 → `R3_INTRO_CONTROL_ABSENT=0`",
+      "negative": "任一页缺类型选项 → OPTIONS≠4；无类型仍可保存/上传/注册或发请求 → `*_BLOCKED=0`；上传 formData 无 `second_doc_type` → `R3_REGISTER_UPLOAD_HAS_TYPE=0`/`R3_RESUBMIT_HAS_TYPE=0`；PUT 不含类型 → `R3_EDIT_PUT_TYPE_FIELD=0`；出现介绍信控件 → `R3_INTRO_CONTROL_ABSENT=0`",
       "negative_result": "render/fireEvent 断言锁定负例：类型 Picker 选项数=4；无类型保存/上传/注册均被阻断且零请求；选类型上传 formData 含 second_doc_type；三页无介绍信控件；本次 13 个 token 均期望值",
       "pass": true
     },
@@ -62,7 +62,7 @@
       "artifacts": [
         "docs/evidence/3562/R4-pc-review-type-ui.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_QUEUE_TYPE_SHOWN=1` `R4_QUEUE_UNSET_SHOWN=1` `R4_REG_QUEUE_TYPE_DASH=1` `R4_MODAL_TYPE_SHOWN=1` `R4_MODAL_UNSET_SHOWN=1` `R4_REJECT_MODAL_TYPE_SHOWN=1` `R4_EMPTY_NOT_BLOCKED=1` `R4_HISTORY_TYPE_SHOWN=1` `R4_HISTORY_UNSET_SHOWN=1` `R4_NO_TYPE_SELECT=1` `R4_RENDER_ERRORS=0`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；真实 render/DOM 断言 `R4_QUEUE_TYPE_SHOWN=1` `R4_QUEUE_UNSET_SHOWN=1` `R4_REG_QUEUE_TYPE_DASH=1` `R4_MODAL_TYPE_SHOWN=1` `R4_MODAL_UNSET_SHOWN=1` `R4_REJECT_MODAL_TYPE_SHOWN=1` `R4_EMPTY_NOT_BLOCKED=1` `R4_HISTORY_TYPE_SHOWN=1` `R4_HISTORY_UNSET_SHOWN=1` `R4_NO_TYPE_SELECT=1` `R4_RENDER_ERRORS=0`",
       "actual": "esbuild 打包真实 FaceReviewPage + MemoryRouter + fetch stub，headless Chromium 渲染队列/历史 fixture：队列行显示「第二证件类型：学生证」/「未指定（历史数据）」、registration 行显示 `-`；通过弹窗展示用户类型只读行与历史空类型「未指定（历史数据）」且通过按钮不被禁用；驳回弹窗展示用户所选类型；历史详情弹窗展示类型与空值未指定；页面/弹窗无类型选择控件；R4_RENDER_ERRORS=0；首行 provenance，末行 RESULT: PASS",
       "expected": "11 个 token 取上述值",
       "negative": "队列/弹窗/历史不显示类型或未指定 → 对应 token 0；空类型历史 approve 按钮被禁用 → `R4_EMPTY_NOT_BLOCKED=0`；新增类型选择控件 → `R4_NO_TYPE_SELECT=0`；渲染抛错 → `R4_RENDER_ERRORS>0`",
@@ -79,7 +79,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_API_TYPE_REQUIRED=1` `R5_API_SNAPSHOT_TYPE=1` `R5_UI_PICKER_REQUIRED=1` `R5_UI_REVIEW_TYPE=1` `R5_FEATURES_RESTORED=1` `R5_CASES_RESTORED=1` `R5_CASES_MD_RESTORED=1` `R5_USER_MANAGEMENT_RESTORED=1` `R5_INTRO_STILL_RETIRED=1` `R5_OLD_RETIRED_ABSENT=1`",
       "actual": "静态文档断言通过：api.md 含类型必选/40002 负例、PUT 校验与审核快照 second_doc_type；ui.md 含三入口 Picker testid/占位、审核队列列与弹窗/历史只读展示及未指定历史数据；features/cases/cases.md/user-management 同步恢复口径；六份文档均保留介绍信退役且旧「无类型/类型已退役」现行表述已移除；首行 provenance，末行 RESULT: PASS",
       "expected": "10 个 token 取上述值",
-      "negative": "缺任一文档新条款 → 对应 token 0；出现现行「无类型选择/类型已退役」或要求恢复介绍信 → `R5_OLD_RETIRED_ABSENT=0`/`R5_INTRO_STILL_RETIRED=0`；api.md 缺 `second_doc_type` 快照或 `40002` 负例 → `R5_API_SNAPSHOT_TYPE=0`/`R5_API_TYPE_REQUIRED=0`",
+      "negative": "缺任一文档新条款 → 对应 token 0；出现现行「无类型选择/类型已退役」或要求恢复介绍信 → `R5_OLD_RETIRED_ABSENT=0`/`R5_INTRO_STILL_RETIRED=0`；api.md 缺 `second_doc_type` 快照或 `40002` 负例 → 对应 token 0",
       "negative_result": "文档断言锁定负例：旧现行口径关键字扫描 0 命中；介绍信退役表述在六份文档均存在；新条款 token 全部=1；本次 10 个 token 均期望值",
       "pass": true
     },
