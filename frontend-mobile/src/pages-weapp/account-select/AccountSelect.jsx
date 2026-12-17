@@ -28,6 +28,15 @@ function navigatePostAuth(url) {
   }
 }
 
+function currentRouteMode() {
+  try {
+    const params = Taro.getCurrentInstance()?.router?.params || {}
+    return params.mode || ''
+  } catch {
+    return ''
+  }
+}
+
 function persistLogin3565(data, contextItem, contextsList) {
   storage.setItem('token', data.access_token)
   if (data.expires_in) {
@@ -70,6 +79,11 @@ export default function AccountSelect() {
   const [pendingExpired, setPendingExpired] = useState('')
   const [currentPoints, setCurrentPoints] = useState([])
   const [currentUserId, setCurrentUserId] = useState('')
+  // #3601: explicit current-account loading states + pwd-select expired state.
+  const [currentLoaded, setCurrentLoaded] = useState(false)
+  const [currentError, setCurrentError] = useState('')
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const [pwdModeExpired, setPwdModeExpired] = useState(false)
 
   const hasCustomer = accounts.some(a => a.is_customer)
 
@@ -82,13 +96,13 @@ export default function AccountSelect() {
   // #3565: only show the WeChat-bound accounts section when those accounts
   // belong to a different user_id than the currently logged-in account (same
   // user is not duplicated).
-  const wxVisibleAccounts = currentPoints.length > 0
+  const wxVisibleAccounts = currentLoaded
     ? accounts.filter(a => a && a.user_id && a.user_id !== currentUserId)
     : accounts
-  const wxContextItems = currentPoints.length > 0 && wxVisibleAccounts.length === 0
+  const wxContextItems = currentLoaded && wxVisibleAccounts.length === 0
     ? []
     : sortLoginPoints(buildLoginPoints(wxVisibleAccounts))
-  const showCurrentSection = currentPoints.length > 0
+  const showCurrentSection = currentLoaded
   const showWxSection = pending ? false : (showCurrentSection ? wxContextItems.length > 0 : contextItems.length > 0)
   // #3487 D2：用户名密码登录入口对所有账户构成（含纯顾客、空账户、员工/混合）常显
   // （此前仅「存在非顾客上下文」时显示，#1639/#2077），保证纯顾客也能从本页切换其他账号。
@@ -105,8 +119,27 @@ export default function AccountSelect() {
 
   useEffect(() => {
     const load = async () => {
-      // #3565: pending password-selection mode — do not call wx.login/wx-accounts.
+      const routeMode = currentRouteMode()
       const rawPending = session.getItem('pwd_login_pending')
+      // #3601: ?mode=pwd-select requires a valid pending payload; missing or
+      // corrupt pending must never fall back to the WeChat account list.
+      if (routeMode === 'pwd-select') {
+        const parsed = parsePwdLoginPending(rawPending)
+        if (parsed) {
+          setPending(parsed)
+          setPendingPoints(buildPendingLoginPoints(parsed))
+          setPwdModeExpired(false)
+          setLoading(false)
+          return
+        }
+        if (rawPending) session.removeItem('pwd_login_pending')
+        setPending(null)
+        setPendingPoints([])
+        setPwdModeExpired(true)
+        setLoading(false)
+        return
+      }
+      // #3565: pending password-selection mode — do not call wx.login/wx-accounts.
       if (rawPending) {
         const parsed = parsePwdLoginPending(rawPending)
         if (parsed) {
@@ -118,6 +151,43 @@ export default function AccountSelect() {
         session.removeItem('pwd_login_pending')
       }
       try {
+        const token = getToken()
+        let curUserId = ''
+        let curPts = []
+        if (token) {
+          let currentOK = false
+          try {
+            const res = await request(`${env.apiBaseUrl}/auth/login-contexts`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+            if (res.ok !== false) {
+              const result = await res.json()
+              if (result.code === 20000 && result.data && Array.isArray(result.data.contexts)) {
+                curUserId = result.data.user_id || ''
+                curPts = sortLoginPoints(buildLoginPoints([{
+                  user_id: curUserId,
+                  contexts: result.data.contexts,
+                }]))
+                currentOK = true
+              }
+            }
+          } catch { /* handled as load failure below */ }
+          if (!currentOK) {
+            // #3601: never fall back to the WeChat-bound account list on failure.
+            setCurrentLoaded(false)
+            setCurrentError('无法加载当前账号登录点，请重试')
+            setCurrentUserId('')
+            setCurrentPoints([])
+            setAccounts([])
+            setLoading(false)
+            return
+          }
+        }
+        setCurrentLoaded(Boolean(token))
+        setCurrentError('')
+        setCurrentUserId(curUserId)
+        setCurrentPoints(curPts)
+
         let wxAccounts = []
         let wxLoaded = false
         // #2118：优先消费 resolveLogin 的预取结果——避免退出后紧接的第二次 wx.login 被节流
@@ -136,27 +206,6 @@ export default function AccountSelect() {
             }
           }
         } catch { /* 预取解析失败 → 回退自取 */ }
-
-        const token = getToken()
-        let curUserId = ''
-        let curPts = []
-        if (token) {
-          try {
-            const res = await request(`${env.apiBaseUrl}/auth/login-contexts`, {
-              headers: { Authorization: `Bearer ${token}` },
-            })
-            const result = await res.json()
-            if (result.code === 20000 && result.data && Array.isArray(result.data.contexts)) {
-              curUserId = result.data.user_id || ''
-              curPts = sortLoginPoints(buildLoginPoints([{
-                user_id: curUserId,
-                contexts: result.data.contexts,
-              }]))
-            }
-          } catch { /* current-context listing is best-effort */ }
-        }
-        setCurrentUserId(curUserId)
-        setCurrentPoints(curPts)
 
         if (!wxLoaded) {
           try {
@@ -186,7 +235,7 @@ export default function AccountSelect() {
       setLoading(false)
     }
     load()
-  }, [])
+  }, [reloadNonce])
 
   const handleContextLogin = async (item, retried = false) => {
     if (!retried) setLoggingIn(item.key)
@@ -360,6 +409,8 @@ export default function AccountSelect() {
         }
         const parsed = parsePwdLoginPending(payload)
         if (parsed) {
+          session.removeItem('wx_accounts_prefetched')
+          session.removeItem('wx_login_token')
           session.setItem('pwd_login_pending', JSON.stringify(payload))
           setPending(parsed)
           setPendingPoints(buildPendingLoginPoints(parsed))
@@ -446,6 +497,30 @@ export default function AccountSelect() {
     return <View style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}><Text style={{ color: '#a1a1aa' }}>加载中...</Text></View>
   }
 
+  if (pwdModeExpired) {
+    return (
+      <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 16 }}>登录选择已失效，请返回重新登录</Text>
+        <View onClick={() => Taro.redirectTo({ url: '/pages-weapp/login/index' })}
+          style={{ width: '100%', height: 44, backgroundColor: '#915F38', borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>返回登录</Text>
+        </View>
+      </View>
+    )
+  }
+
+  if (currentError) {
+    return (
+      <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: '#b91c1c', display: 'block', marginBottom: 16 }}>{currentError}</Text>
+        <View onClick={() => { setCurrentError(''); setLoading(true); setReloadNonce(n => n + 1) }}
+          style={{ width: '100%', height: 44, backgroundColor: '#915F38', borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>重试</Text>
+        </View>
+      </View>
+    )
+  }
+
   if (pending) {
     return (
       <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
@@ -473,12 +548,17 @@ export default function AccountSelect() {
       {showCurrentSection && (
         <>
           <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8 }}>当前账号登录点</Text>
-          {currentPoints.map(item => renderRow(item, handleCurrentContextLogin))}
+          {currentPoints.length === 0 ? (
+            <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 12 }}>当前账号暂无可用登录点</Text>
+          ) : currentPoints.map(item => renderRow(item, handleCurrentContextLogin))}
         </>
       )}
 
       {showCurrentSection && showWxSection && (
-        <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8, marginTop: 16 }}>当前微信绑定账号</Text>
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8, marginTop: 16 }}>当前微信绑定账号</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', display: 'block', marginBottom: 8 }}>该微信绑定账号与当前登录账号不同，切换后将使用该账号登录</Text>
+        </>
       )}
 
       {(showCurrentSection ? wxContextItems : contextItems).map(item => renderRow(item, handleContextLogin))}

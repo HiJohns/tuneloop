@@ -222,6 +222,8 @@ steps:
 - **账密多上下文选择（#3565，P-05）**：用户名密码登录（登录页或本页账密面板）返回 `needs_context_selection` 时不写 token，将 `{exchange_token,user_id,contexts}` 存 `session.pwd_login_pending` 并进入本页 pending 步骤（独立页面；不调用 `wx.login`/`wx-accounts`）→ 渲染全部登录点（组织在前、顾客最后）→ 点击项 `POST /auth/login-select {exchange_token, context}` → 成功写 token/refresh（set-or-clear）、`login_context={type,context}`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；`40110` 提示「登录凭证已过期，请重新登录」并清 pending。
 - **已登录切换页分区（#3565）**：有当前 token 且无 pending 时，本页调用 `GET /auth/login-contexts` 渲染「当前账号登录点」，并调用 `GET /auth/wx-accounts` 仅在微信绑定账号属于**不同 user_id** 时额外显示「当前微信绑定账号」分区（同 user_id 不重复）；点击当前账号项 → `POST /auth/login-select {context}`（bearer）；点击微信绑定项 → 既有 `POST /auth/wx-login-select`。
 - **账密标识（#3565）**：用户名 / 邮箱 / 11 位手机号等价登录（邮箱/用户名大小写不敏感；手机号支持 `+86`/`86`）；6 位 `456789` 不是合法手机号，按未知用户名返回 `40006`。
+- **错误态与跨账号提示（#3601）**：已登录当前账号 `GET /auth/login-contexts` 失败/非 200/响应缺 `contexts` → 显示「无法加载当前账号登录点，请重试」+「重试」，**不回落**渲染微信绑定账号列表、不调用 `wx-accounts`，重试成功恢复；`?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏 → 显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending、不调用 `wx-accounts`；微信绑定账号与当前登录账号 `user_id` 不同 → 保留「当前微信绑定账号」分区并提示「该微信绑定账号与当前登录账号不同，切换后将使用该账号登录」，同 `user_id` 隐藏无提示；`member` 零权限影子组织关系不是登录点（`linwx1978@163.com` 正确为 3 组织 + 顾客 = 4 个登录点）。
+- **登录页 pending 校验与残留清理（#3601）**：`needs_context_selection` 响应不完整（空 `exchange_token` 或空 `contexts`）不写 `pwd_login_pending`、不跳转并 toast；合法 selection 清理 `wx_accounts_prefetched`/`wx_login_token` 后写 pending；直接 `access_token` 登录清理旧 `login_contexts`/`wx_accounts_prefetched`/`wx_login_token`。
 - 同一微信号的历史多条绑定（存量多户，兼容期）→ 双形态兼容展示，待 #2029 合并
 
 ## 注册页改造（两阶段会话制，weapp）

@@ -1926,6 +1926,10 @@ API 来源：
 - **账密多上下文选择（#3565）**：用户名密码登录若返回 `needs_context_selection`（多组织员工 / 组织+顾客），登录页不写 token，将 `{exchange_token, user_id, contexts}` 暂存 `session.pwd_login_pending` 并导航 `/pages-weapp/account-select/index?mode=pwd-select`；登录点选择页进入 **pending 步骤**（独立页面）渲染全部登录点（组织在前、顾客最后），点击项 → `POST /api/auth/login-select {exchange_token, context}`；成功写 token/refresh（set-or-clear）、`login_context`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；40110 显示过期提示并清 pending。pending 模式不调用 `wx.login` / `wx-accounts`。
 - **已登录切换模式（#3565）**：有 token 且无 pending 时，页面加载 `GET /api/auth/login-contexts`（当前账号登录点）与 `GET /api/auth/wx-accounts`（当前微信绑定账号）；渲染「**当前账号登录点**」列表（带「当前登录点」徽标），仅当微信绑定账号属于**不同 user_id** 时额外渲染「**当前微信绑定账号**」分区并区分标题，同 user_id 不重复展示。当前账号项点击 → `POST /api/auth/login-select {context}`（带当前 bearer token）切换并更新 token/refresh、`login_context`、`login_contexts`；微信绑定项点击仍走 `POST /api/auth/wx-login-select`。
 - **账密输入占位（#3565 / #D7）**：登录页与账密面板占位统一「用户名 / 邮箱 / 手机号」（用户名/邮箱/11 位手机号等价；非 11 位纯数字如 `456789` 不是合法手机号）。
+- **当前账号加载失败不回落（#3601）**：已登录模式 `GET /api/auth/login-contexts` 失败（HTTP 非 2xx / 非 `20000` / 网络异常 / 响应缺 `contexts`）时显示「无法加载当前账号登录点，请重试」+「重试」按钮，**不回落**渲染微信绑定账号列表（不调用 `wx-accounts`、不显示其他账号登录点）；点击「重试」重新拉取当前账号上下文，成功后恢复页面。
+- **`mode=pwd-select` pending 失效态（#3601）**：`/account-select?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏时显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending，**不调用** `wx-accounts`、不渲染其他账号登录点。
+- **跨账号提示（#3601）**：微信绑定账号与当前登录账号 `user_id` 不同时保留「当前微信绑定账号」分区标题，并显示「该微信绑定账号与当前登录账号不同，切换后将使用该账号登录」；同 `user_id` 隐藏且无提示。
+- **`member` 不是登录点（#3601）**：登录点集合由 IAM `DeriveLoginContexts`/`BuildLoginContexts` 单点派生，`member` 零权限影子组织关系不是登录点；`linwx1978@163.com` 正确显示 3 个组织 + 顾客 = 4 个登录点（不是 5 个）。
 - **「注册为顾客」入口**（无顾客上下文时显示）：当前实现点击跳标准注册页 `/pages-weapp/profile-complete/index`（两阶段注册，**需支付会员费**），属于员工自助开顾客账户的既有流程（见 §2.6.1b）；后端本人自助追加 `customer` 角色的 `POST /api/user/register-as-customer` 暂无前端调用（#3499 记录偏差）
 - **兼容期**：存量多户（同 openid 多 user）双形态展示，待 #2029 合并
 
