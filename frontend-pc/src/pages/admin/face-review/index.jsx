@@ -11,7 +11,7 @@ import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
-import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTypeLabel } from '../../../utils/faceReviewCheck'
+import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTargetLabel, secondDocTypeLabel } from '../../../utils/faceReviewCheck'
 import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
@@ -134,27 +134,16 @@ export default function FaceReviewPage() {
 
   const columns = [
     {
-      // #3560: 最左「认证对象」纯文本列（不用 Tag/不加多余标签），同用户两条待审一眼可辨。
+      // #3560/#3603: 最左唯一「认证对象」纯文本列（不用 Tag/不加多余标签）：
+      // 身份证显示「身份证」；第二证件显示用户所选类型（历史空类型显示兼容文案）。
       title: '认证对象',
       key: 'review_target',
       render: (_, record) => (
         <Text data-testid="queue-review-target">
-          {faceReviewKindLabel(record.kind) === '第二证件复审' ? '第二证件' : '身份证'}
+          {faceReviewKindLabel(record.kind) === '第二证件复审'
+            ? secondDocTargetLabel(record.id_photo_other_type)
+            : '身份证'}
         </Text>
-      ),
-    },
-    {
-      // #3562: 第二证件复审队列展示用户本次提交所选类型（只读；历史空值显示未指定）。
-      title: '第二证件类型',
-      key: 'second_doc_type',
-      render: (_, record) => (
-        record.kind === 'second_doc'
-          ? (
-            <Text data-testid="queue-second-doc-type">
-              第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}
-            </Text>
-          )
-          : <Text type="secondary">-</Text>
       ),
     },
     {

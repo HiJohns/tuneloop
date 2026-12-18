@@ -51,6 +51,7 @@ const FIXTURES = {
       submitted_at: '2026-08-28T10:05:00Z',
       has_second_doc: true,
       id_photo_other_verified: false,
+      id_photo_other_type: 'teacher',
     },
   ],
 };
@@ -204,9 +205,9 @@ async function main() {
     return;
   }
 
-  // #3560: 队列首列改为「认证对象」纯文本（身份证 / 第二证件）区分行；弹窗类型标签仍在下方断言。
+  // #3560/#3603: 队列首列为「认证对象」纯文本（身份证 / 所选类型：本 fixture 为 teacher → 教职工证）。
   const regRow = rows.find((r) => rowKindLabel(r) === norm('身份证'));
-  const secondRow = rows.find((r) => rowKindLabel(r) === norm('第二证件'));
+  const secondRow = rows.find((r) => rowKindLabel(r) === norm('教职工证'));
   if (!regRow || !secondRow) {
     details.error = 'kind rows not found';
     details.labels = rows.map((r) => rowKindLabel(r));
@@ -220,7 +221,7 @@ async function main() {
   details.secondLabel = secondLabel;
   measurements.R2_ROW_KIND_DISTINCT = regLabel && secondLabel && regLabel !== secondLabel ? 1 : 0;
   measurements.R2_REG_ROW_LABEL_OK = regLabel === norm('身份证') ? 1 : 0;
-  measurements.R2_SECOND_ROW_LABEL_OK = secondLabel === norm('第二证件') ? 1 : 0;
+  measurements.R2_SECOND_ROW_LABEL_OK = secondLabel === norm('教职工证') ? 1 : 0;
   measurements.R2_REG_ROW_PHOTOS = photoCount(regRow);
   measurements.R2_SECOND_ROW_PHOTOS = photoCount(secondRow);
 
