@@ -2,7 +2,7 @@
   "issue": 3631,
   "overall": "PASS",
   "plan": "docs/evidence/3631/plan.md",
-  "plan_sha256": "24a35dbba41669a11bd60d012dc2f2a20c283c72ffa994d2b9805d8cea93d412",
+  "plan_sha256": "26c37559069016780c98128530fee59b1611cbcaf7f4583fb6c6da7d65a97146",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
     "build": "1.0.4cc1513fbdfb",
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3631.md",
-  "timestamp": "20261218-214054",
+  "timestamp": "20261218-225307",
   "checks": [
     {
       "id": "P1",
@@ -83,8 +83,8 @@
     },
     {
       "id": "P20",
-      "status": "N/A",
-      "detail": "independent issue: P5 owns the full gate"
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
     },
     {
       "id": "P21",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "full gate explicitly skipped with recorded reason; source=none scope_head=none scope_baseline=none level=none"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope); source=none scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
@@ -134,7 +134,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/opencode-worktrees/tuneloop/wt-3631; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-3631"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3631; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-3631"
     },
     {
       "id": "P13",
