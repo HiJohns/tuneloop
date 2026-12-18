@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3578,
-  "build": "1.0.9a556a988b92",
-  "commit": "9a556a988b927a0acd8e2c53bb30544acd49959d",
+  "build": "1.0.35fb9e51baab",
+  "commit": "35fb9e51baab7b981271cf73c589a2846f40ce24",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -24,7 +24,7 @@
       "actual": "DOC_FILES_CHECKED=8 DOC_COMMON_POLICY_ALL=1 DOC_MEMBERSHIP_POLICY=1 DOC_LEASE_POLICY=1 DOC_SETTLEMENT_SPEC_POLICY=1 DOC_ACCOUNTING_POLICY=1 DOC_FEATURES_POLICY=1 DOC_API_POLICY=1 DOC_CASES_POLICY=1 DOC_UI_POLICY=1 DOC_FORBIDDEN_CONFLICTS=0 R1_OK=1；末行 RESULT: PASS",
       "expected": "12 个 token 取上述值",
       "negative": "任一禁止旧串残留（本单实收/当前级别 pay_ratio/赠点退回/cap_rate 等）→ `DOC_FORBIDDEN_CONFLICTS` 非 0；任一文档缺公共政策句 → `DOC_COMMON_POLICY_ALL` 或对应文件标记归零；任一命中 → `R1_OK` 归零且 exit 1",
-      "negative_result": "临时注入文档负例：向 docs/cases/settlement-accounting-rules.md 追加「Q1 乐币基数=实际标价租金」、向 docs/cases/lease.md 追加付款侧「A0 ≤ floor(R_after_coupon_actual × ratio_snapshot)」与「pay_ratio 抵扣 ≤ floor(R_after_coupon_actual × ratio_snapshot)」后运行 r1，检测返回 exit 1、DOC_FORBIDDEN_CONFLICTS=4、R1_OK=0（4=实际标价租金/Q1 完整旧串/A0 付款侧漏串/pay_ratio 付款侧漏串）；此前 cases.md 注入「点数面板 / 非租金表格 ✅ 行 / 本次可用¥20.00 / 使用乐币[____] / 赠点分账 / 赠点到账 / 赠点/现金分账」9 条及注入「本单实收」/移除公共句负例仍判红；恢复后重跑 PASS。",
+      "negative_result": "临时注入文档负例（round 3 修复）：向 docs/cases/settlement-accounting-rules.md 追加「cash_paid = R_list − p_used + deposit」「R_after_coupon_actual − p_consumed」「R_after_coupon_actual − min(p_used, cap_actual)」、向 docs/cases/lease.md 追加「合同标价租金 − p_used」后运行 r1，检测返回 exit 1、DOC_FORBIDDEN_CONFLICTS=4、R1_OK=0（4=旧付款基式/未换算 actual 减点式/未换算 min 式/合同标价旧式）；恢复后重跑 PASS。此前负例（Q1 实际标价租金、A0/pay_ratio 付款侧 _actual、cases.md 点数面板/非租金 ✅/赠点分账到账/本次可用¥20.00 等 9 条、本单实收、移除公共句）仍判红。",
       "pass": true
     },
     {
