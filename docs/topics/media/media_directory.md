@@ -56,7 +56,11 @@ media_assets
 | Link Type | Fields | Entities |
 |-----------|--------|----------|
 | Instrument-linked | `instrument_id` (NOT NULL) | maintenance_tickets, repair_records, damage_assessments |
-| Entity-linked | `object_type` + `object_id` (NOT NULL) | repair_requests, transit_orders, appeals |
+| Entity-linked | `object_type` + `object_id` (NOT NULL) | repair_requests, transit_orders, appeals, orders（`object_type='order'` + `object_id=orders.id` 用于归还/验收照片，#3617） |
+
+### Data scope（#3617）
+
+损坏定损面板（`order.damage.photos`）与员工端活动日志（`activity-log`）按订单关联优先：`object_type='order'` + `object_id=orders.id` 归属当前订单；legacy 无关联数据按报告/事件时间窗口回退（定损面板 `damage_report.created_at -1m ~ +5m`，活动日志事件 `changed_at ±1h`），不再按乐器全量聚合，也不把其他订单的已关联媒体挂入当前订单事件。
 
 ### Key constraints
 
@@ -71,9 +75,9 @@ media_assets
 | `shipping` | Pre-shipment photos | → shipped |
 | `forwarding` | Inter-site forwarding | internal transfer |
 | `accepting` | Acceptance photos | receiving dock |
-| `returning` | Return photos | → returned |
+| `returning` | Return photos | in_lease/expired → returning（历史 → returned） |
 | `relaying` | Transit site unpack/repack | transit_order arrived/repacked |
-| `receiving` | Return inspection photos | → returned, → assessed |
+| `receiving` | Return inspection photos | → returned, → assessed, → pending_damage_response, → completed |
 | `repair` | Repair process photos | maintenance/repair workflow |
 | `repaired` | Repair completion photos | → maintenance, → repaired |
 | `face_capture` | 用户自拍核身素材（图片+视频，人工审核用） | 实名核身流程（长期保存，GC 豁免） |
