@@ -335,11 +335,11 @@ func CreateSiteTransferRequest(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 
 	if _, err := uuid.Parse(siteID); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "site_id is invalid"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "网点 ID 格式不正确"})
 		return
 	}
 	if _, err := uuid.Parse(userID); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "user_id is invalid"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "用户 ID 格式不正确"})
 		return
 	}
 	if !hasSiteAccess(db, tenantID, siteID, c) {
@@ -370,7 +370,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 
 	var site models.Site
 	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "Site not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "网点不存在"})
 		return
 	}
 	if strings.TrimSpace(site.OrgID) == "" {
@@ -479,7 +479,7 @@ func ListSiteTransferRequests(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 
 	if _, err := uuid.Parse(siteID); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "site_id is invalid"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "网点 ID 格式不正确"})
 		return
 	}
 	if !hasSiteAccess(db, tenantID, siteID, c) {
