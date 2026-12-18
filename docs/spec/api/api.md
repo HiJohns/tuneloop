@@ -5570,7 +5570,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 ### 8.11 点数钱包
 
-> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 均为**分**（1 点 = 1 分）。注册乐币 99 元 → `promo_points = 9900`；前端显示「9900 点」。支付抵扣（`gift_used`）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
+> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 以**分**存储与传输（cents；1 乐币 = 1 元 = 100 分，即 1 整点 = 100 分；前端与支付页按乐币整点显示/提交，`÷100` 换算为乐币）。注册乐币 99 元 → 存为 `promo_points = 9900` 分；前端按 `promo_points ÷ 100` 显示 99 乐币（1 乐币 = 1 元）。支付抵扣（`gift_used` 提交单位为整数乐币/元，后端 `FromYuan` 转分）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
 >
 > **#1945 乐币规则**：原「退款返点给自己」已取消（`refund_ratio` 字段废弃）。级别配置见 `gift_policies`（`pay_ratio` / `referral_ratio` / `referral_reg_points`）；全局参数 `GET/PUT /admin/point-settings`（`pay_ratio_max` / `point_batch_validity_months` / `point_expiry_reminder_days`）。
 >
@@ -5613,8 +5613,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
       {
         "id": "uuid",
         "type": "promo_earn",
-        "amount": 100.00,
-        "balance_after": 100.00,
+        "amount": 100,                 // 分（= 1 乐币）
+        "balance_after_prepaid": 100,  // 分
+        "balance_after_promo": 100,    // 分
         "description": "签到获赠",
         "created_at": "2026-06-28T00:00:00Z"
       }
@@ -6400,10 +6401,10 @@ JWT claims，不读该列）。
     "actual_rent_amount": 75000,
     "gift_points_used": 20000,
     "gift_cap": 7500,
-    "gift_points_refunded": 12500,
+    "gift_points_refunded": 12500,    // 乐币退还面值（分；= 12500 分 = 125 乐币）
     "cash_paid": 100000,
-    "total_refund": 45000,
-    "cash_refundable": 45000,
+    "total_refund": 57500,            // 分 = cash_refundable(45000) + gift_points_refunded(12500)
+    "cash_refundable": 45000,         // 实际现金净退款（分；不含乐币退还）
     "payable_shortfall": 0,      // #1743 补缴金额（分；应付 > 已付时 > 0）
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
@@ -6437,7 +6438,7 @@ JWT claims，不读该列）。
 
 **接口**: `POST /api/user/settlements/:orderId`
 
-**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）
+**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）。响应金额均为**分**（#1728 P3 契约，前端 /100 显示；与 §8.13 GET 预览同单位）。
 
 **请求 Body**:
 | 字段 | 类型 | 默认 | 说明 |
@@ -6450,8 +6451,8 @@ JWT claims，不读该列）。
   "code": 20000,
   "data": {
     "settlement_id": "uuid",
-    "cash_refundable": 450.00,
-    "gift_points_refunded": 125.00
+    "cash_refundable": 45000,         // 实际现金净退款（分）
+    "gift_points_refunded": 12500     // 乐币退还面值（分；= 125 乐币）
   }
 }
 ```

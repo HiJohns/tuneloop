@@ -115,6 +115,18 @@ FORBIDDEN=(
   'R_after_coupon_cents - p_used'
   'R_after_coupon − p_used'
   'R_after_coupon - p_used'
+  '"total_refund": 45000'
+  '"cash_refundable": 450.00'
+  '"gift_points_refunded": 125.00'
+  '1 点 = 1 分'
+  '9900 点'
+  '"amount": 100.00'
+  '"balance_after": 100.00'
+  'p_consumed_points * 100'
+  'p_refund_points * 100'
+  'p_used_points * 100'
+  'rent_cash_paid_cents - rent_cash_due_cents'
+  'rent_cash_due_cents - rent_cash_paid_cents'
 )
 
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&2; exit 2; }

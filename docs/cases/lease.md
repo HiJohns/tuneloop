@@ -805,7 +805,7 @@ steps:
 - **分会员级别独立设置**：默认级别兜底（level_id=0）
 - 归并旧体系：`points_policies.max_pay_ratio` 与 `membership_gift_ratios` 迁移至本策略，旧表退役
 - 修改后仅影响**新发生的支付/退款**，历史订单快照不变
-- **#1757 单位契约**：乐币账户（批次 `remaining_cents` 合计）与交易记录（`points_transactions.amount`）为**分**（1 点 = 1 分）；比例（pay_ratio/referral_ratio）为 0~1 小数，基数分运算（抵扣 = floor(券后租金分 × ratio_snapshot)；返佣 = floor(租金分 × referral_ratio)）
+- **#1757 单位契约**：乐币账户（批次 `remaining_cents` 合计）与交易记录（`points_transactions.amount`）以**分**存储与传输（cents；1 乐币 = 1 元 = 100 分 = 1 整点；前端/支付页按乐币整点显示与提交，接口分值 `÷100` 换算为乐币）；比例（pay_ratio/referral_ratio）为 0~1 小数，基数分运算（抵扣 = floor(券后租金分 × ratio_snapshot)；返佣 = floor(租金分 × referral_ratio)）
 
 ## 数据模型
 ```sql

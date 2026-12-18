@@ -128,9 +128,9 @@ p_refund_points   = p_used_points - p_consumed_points  # 正常返还只退押�
 
 # 租金账户（现金，分）
 rent_cash_paid_net_cents = 分配账本读取（禁止用 cash_paid_net − deposit_held 反推）
-rent_cash_due_cents   = R_after_coupon_cents - p_consumed_points * 100
-rent_refund_cents     = max(0, rent_cash_paid_cents - rent_cash_due_cents)
-rent_shortfall_cents  = max(0, rent_cash_due_cents - rent_cash_paid_cents)
+rent_cash_due_cents   = R_after_coupon_cents - PointsToCashCents(p_consumed_points)
+rent_refund_cents     = max(0, rent_cash_paid_net_cents - rent_cash_due_cents)
+rent_shortfall_cents  = max(0, rent_cash_due_cents - rent_cash_paid_net_cents)
 
 # 押金账户（争议隔离：仅无争议金额参与扣款）
 deductions_total_cents      = overdue_penalty + damage + logistics
@@ -151,8 +151,8 @@ net_cash_cents        = cash_refundable_cents - cash_payable_cents
 ### 10.3 不变量（实现与测试必须校验）
 
 ```text
-net_cash_cents + p_refund_points * 100
-  = cash_paid_cents + p_used_points * 100
+net_cash_cents + PointsToCashCents(p_refund_points)
+  = cash_paid_cents + PointsToCashCents(p_used_points)
     − R_after_coupon_cents − deductions_total_cents
 # 券不是支付，已体现在「实收减少」与「券后租金减少」两侧
 ```

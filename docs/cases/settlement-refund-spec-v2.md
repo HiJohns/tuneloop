@@ -32,14 +32,14 @@
 | 量 | 单位/类型 |
 |---|---|
 | 现金 | `*_cents int64` |
-| 乐币 | `*_points int64`，1 点 = 100 分 |
+| 乐币 | `*_points int64`，1 点 = 100 分（1 乐币 = 1 元；`gift_points_used` 等存储列以分计） |
 | 比例 | 整型 `ratio_num/ratio_den`（30% → 3/10），禁止浮点 |
 | 天数 | `int` |
 
 转换唯一出口（业务代码禁止自行 ×100 / ÷100）：
 
 ```go
-func PointsFromStoredCents(v int64) (int64, error) // gift_points_used 以 Cents 存储（900 点 = 90000）
+func PointsFromStoredCents(v int64) (int64, error) // gift_points_used 以 Cents 存储（900 点 = 90000 分）
 func StoredCentsFromPoints(p int64) int64
 func PointsToCashCents(p int64) int64
 ```
@@ -50,7 +50,7 @@ func PointsToCashCents(p int64) int64
 ratio_den > 0；0 <= ratio_num <= ratio_den
 金额/点数/天数 >= 0
 cap 计算：先算 R_after_coupon_cents * ratio_num，乘法前检查 <= MaxInt64/ratio_num
-rent_cash_due：p_consumed_points * 100 前检查 <= MaxInt64/100
+rent_cash_due：PointsToCashCents(p_consumed_points) 前检查 p_consumed_points <= MaxInt64/100
 错误：ErrSettlementInvalidInput / ErrSettlementOverflow
 ```
 
