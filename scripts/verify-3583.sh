@@ -286,9 +286,22 @@ row_r5() {
     heavy go test ./services -run '^(TestComputeRefundSpec|TestSettlementCalculator|TestGiftPointScreenshotFixture3583)' -count=1
   ) > "$WORK/r5-services.log" 2>&1
   services_rc=$?
+  # Regression coverage for the handlers package must include EVERY test function
+  # in the handler test files this branch modified (Audit Round 1 Bug 1/Bug 2:
+  # a fixed subset let changed fail-closed fixtures fail unseen).
+  local handler_files handler_regex
+  handler_files="$(git -C "$REPO" diff --name-only origin/develop...HEAD -- 'backend/handlers/*_test.go' 2>/dev/null || true)"
+  handler_regex="$(
+    for f in $handler_files; do
+      [ -f "$REPO/$f" ] && grep -oE '^func Test[A-Za-z0-9_]+' "$REPO/$f" | sed 's/^func //'
+    done | sort -u | paste -sd'|' -
+  )"
+  if [ -z "$handler_regex" ]; then
+    handler_regex='TestSettlementFailClosed3583|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestExecuteRefundNet_2424|TestComputeSettlement_DisputeIsolation_3291|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestAgreeDamage_CustomerNoTenant|TestLoadDamagePayment_IdCompat|TestDamagePhotos3617_CustomerPanelScopedToOrder'
+  fi
   (
     cd "$REPO/backend" || exit 2
-    heavy go test ./handlers -run '^(TestSettlementFailClosed3583|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestExecuteRefundNet_2424|TestComputeSettlement_DisputeIsolation_3291|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestAgreeDamage_CustomerNoTenant|TestLoadDamagePayment_IdCompat|TestDamagePhotos3617_CustomerPanelScopedToOrder)' -count=1
+    heavy go test ./handlers -run "^(${handler_regex})$" -count=1
   ) > "$WORK/r5-handlers.log" 2>&1
   handlers_rc=$?
 

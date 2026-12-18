@@ -154,6 +154,36 @@ func TestSettlementFailClosed3583(t *testing.T) {
 		partial185 = 1
 	}
 
+	// 4) ReturnOrder fail-closed：结算预览校验失败必须在任何写库前返回 500，
+	//    订单状态/日志/照片/状态历史均无副作用（Bug 4 回归）。
+	require.NoError(t, db.Model(&models.Order{}).Where("id = ?", order.ID).
+		Updates(map[string]interface{}{"status": models.OrderStatusInLease, "returned_at": nil}).Error)
+	router.POST("/api/orders/:id/return", ReturnOrder)
+	retBody, _ := json.Marshal(map[string]interface{}{
+		"courier_company": "SF",
+		"tracking_number": "RET-3583",
+		"photos":          []string{"/uploads/media/return-3583.jpg"},
+	})
+	retReq := httptest.NewRequest(http.MethodPost, "/api/orders/"+order.ID+"/return", bytes.NewBuffer(retBody))
+	retReq.Header.Set("Content-Type", "application/json")
+	retW := httptest.NewRecorder()
+	router.ServeHTTP(retW, retReq)
+	require.Equal(t, http.StatusInternalServerError, retW.Code, "ReturnOrder must fail-closed with 500: %s", retW.Body.String())
+	if contains185Or185Yuan(retW.Body.String()) {
+		partial185 = 1
+	}
+	var afterReturn models.Order
+	require.NoError(t, db.Where("id = ?", order.ID).First(&afterReturn).Error)
+	require.Equal(t, models.OrderStatusInLease, afterReturn.Status, "ReturnOrder failure must not mutate order status")
+	require.Nil(t, afterReturn.ReturnedAt, "ReturnOrder failure must not persist returned_at")
+	var orderLogs, statusHistories, returnMedia int64
+	require.NoError(t, db.Model(&models.OrderLog{}).Where("order_id = ?", order.ID).Count(&orderLogs).Error)
+	require.NoError(t, db.Model(&models.OrderStatusHistory{}).Where("order_id = ?", order.ID).Count(&statusHistories).Error)
+	require.NoError(t, db.Model(&models.InstrumentMedia{}).Where("object_type = ? AND object_id = ?", "order", order.ID).Count(&returnMedia).Error)
+	require.EqualValues(t, 0, orderLogs, "ReturnOrder failure must not write order_logs")
+	require.EqualValues(t, 0, statusHistories, "ReturnOrder failure must not write status history")
+	require.EqualValues(t, 0, returnMedia, "ReturnOrder failure must not persist return photos")
+
 	fmt.Printf("PROD_SETTLEMENT_ERROR_RETURNED=%d\n", settlementErrReturned)
 	fmt.Printf("PROD_SETTLEMENT_PARTIAL_FIELDS=%d\n", partialFields)
 	fmt.Printf("PROD_EXECUTE_REFUND_SETTLEMENT_ROWS=%d\n", afterSettlements-beforeSettlements)

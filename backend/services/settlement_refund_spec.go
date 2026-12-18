@@ -153,11 +153,9 @@ func ComputeRefundSpec(in RefundSpecInput) (RefundSpec, error) {
 		LegacyDerivedRentCash:        in.LegacyDerivedRentCash,
 	}
 
-	// 限额不变量：现金退款 ≤ 实收现金净额；退款合计 ≤ 实付总额。
-	if out.CashRefundableCents > in.CashPaidNetCents {
-		return RefundSpec{}, fmt.Errorf("%w: cash refundable %d exceeds cash paid net %d",
-			ErrSettlementInvariantViolation, out.CashRefundableCents, in.CashPaidNetCents)
-	}
+	// 限额不变量：退款合计 ≤ 实付总额；现金退款 ≤ 实收现金净额。
+	// 先判合计限额：任何合计超限都必然同时超过现金限额（PUsed = PConsumed + PRefund，
+	// PConsumed >= 0），先判合计可让两条限额分支各自可被独立负例命中。
 	refundTotal, err := sumInt64(out.CashRefundableCents, StoredCentsFromPoints(out.PRefundPoints))
 	if err != nil {
 		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
@@ -169,6 +167,10 @@ func ComputeRefundSpec(in RefundSpecInput) (RefundSpec, error) {
 	if refundTotal > paidTotal {
 		return RefundSpec{}, fmt.Errorf("%w: total refund %d exceeds total paid %d",
 			ErrSettlementInvariantViolation, refundTotal, paidTotal)
+	}
+	if out.CashRefundableCents > in.CashPaidNetCents {
+		return RefundSpec{}, fmt.Errorf("%w: cash refundable %d exceeds cash paid net %d",
+			ErrSettlementInvariantViolation, out.CashRefundableCents, in.CashPaidNetCents)
 	}
 
 	// §4 守恒：net + PointsToCash(p_refund) = cash_paid + PointsToCash(p_used)

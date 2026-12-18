@@ -1156,6 +1156,21 @@ func ReturnOrder(c *gin.Context) {
 	}
 
 	now := time.Now()
+	// Fail-closed: compute the settlement preview against the post-return order
+	// shape BEFORE any state mutation. A settlement validation failure returns
+	// 500 with zero side effects (no status/log/photo/history writes).
+	previewOrder := order
+	previewOrder.Status = models.OrderStatusReturning
+	previewOrder.CourierCompany = stringPtr(req.CourierCompany)
+	previewOrder.TrackingNumber = stringPtr(req.TrackingNumber)
+	previewOrder.ReturnedAt = &now
+	settlementPreview, previewErr := computeSettlement(previewOrder, db)
+	if previewErr != nil {
+		log.Printf("[ReturnOrder] compute settlement preview failed for order %s: %v", orderID, previewErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
+
 	// Update order status: in_lease -> returning
 	if err := db.Model(&models.Order{}).Where("id = ? AND tenant_id = ?", orderID, order.TenantID).
 		Updates(map[string]interface{}{
@@ -1244,12 +1259,6 @@ func ReturnOrder(c *gin.Context) {
 		return
 	}
 
-	settlementPreview, previewErr := computeSettlement(order, db)
-	if previewErr != nil {
-		log.Printf("[ReturnOrder] compute settlement preview failed for order %s: %v", orderID, previewErr)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
-		return
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
 		"data": gin.H{

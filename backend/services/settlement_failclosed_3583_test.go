@@ -51,23 +51,26 @@ func TestComputeRefundSpecFailClosed3583(t *testing.T) {
 	}
 	partial += refundSpecNonZero(conservation)
 
-	// 3) 现金退款限额破坏（押金持有 1000 分但现金实收 0）。
+	// 3) 现金退款限额破坏（仅现金限额违约：PUsed=1 点全部消耗，
+	//    refundable=100 > cash_paid=50，但 refundTotal=100 <= paidTotal=150）。
 	cashLimit, err := services.ComputeRefundSpec(services.RefundSpecInput{
-		RAfterCouponCents:    0,
-		PUsedPoints:          0,
+		RAfterCouponCents:    100,
+		PUsedPoints:          1,
 		RentCashPaidNetCents: 0,
-		DepositHeldCents:     1000,
-		CashPaidNetCents:     0,
-		RatioNum:             0,
+		DepositHeldCents:     100,
+		CashPaidNetCents:     50,
+		RatioNum:             1,
 		RatioDen:             1,
 	})
 	cashLimitErr := 0
-	if errors.Is(err, services.ErrSettlementInvariantViolation) && cashLimit == (services.RefundSpec{}) {
+	if errors.Is(err, services.ErrSettlementInvariantViolation) && cashLimit == (services.RefundSpec{}) &&
+		strings.Contains(err.Error(), "cash refundable") {
 		cashLimitErr = 1
 	}
 	partial += refundSpecNonZero(cashLimit)
 
-	// 4) 退款合计限额破坏（plan 负例：PUsed=100、比例 0、押金 100、现金实收 0）。
+	// 4) 退款合计限额破坏（仅命中合计限额分支：PUsed=100、比例 0、押金 100、
+	//    现金实收 0；合计 10100 > 实付 10000，若合计守卫缺失会落到现金分支）。
 	totalLimit, err := services.ComputeRefundSpec(services.RefundSpecInput{
 		RAfterCouponCents:    0,
 		PUsedPoints:          100,
@@ -78,7 +81,8 @@ func TestComputeRefundSpecFailClosed3583(t *testing.T) {
 		RatioDen:             1,
 	})
 	totalLimitErr := 0
-	if errors.Is(err, services.ErrSettlementInvariantViolation) && totalLimit == (services.RefundSpec{}) {
+	if errors.Is(err, services.ErrSettlementInvariantViolation) && totalLimit == (services.RefundSpec{}) &&
+		strings.Contains(err.Error(), "total refund") {
 		totalLimitErr = 1
 	}
 	partial += refundSpecNonZero(totalLimit)
@@ -164,28 +168,33 @@ func TestSettlementCalculatorFailClosed3583(t *testing.T) {
 		consErrNil = 1
 	}
 
-	// 现金限额破坏
+	// 现金限额破坏（仅现金限额违约：PUsed=1000 点按比例消耗 750 点，
+	// refundable=100000 > cash_paid=50000，但 refundTotal=125000 <= paidTotal=150000）。
 	inCash := base()
+	inCash.GiftPointsUsedStoredCents = 100000 // 1000 点
 	inCash.RentCashPaidNetCents = 0
 	inCash.DepositCashCollectedNetCents = 0
 	inCash.DepositHeldCents = 100000
-	inCash.CashPaidCents = 0
+	inCash.CashPaidCents = 50000
 	resCash, errCash := calc.Calculate(inCash)
 	cashErrNil := 0
-	if resCash == nil && errors.Is(errCash, services.ErrSettlementInvariantViolation) {
+	if resCash == nil && errors.Is(errCash, services.ErrSettlementInvariantViolation) &&
+		strings.Contains(errCash.Error(), "cash refundable") {
 		cashErrNil = 1
 	}
 
-	// 退款合计限额破坏
+	// 退款合计限额破坏（合计 200000 > 实付 100000；若合计守卫缺失会落到现金分支）。
 	inTotal := base()
-	inTotal.GiftPointsUsedStoredCents = 1000000 // 10000 点
+	inTotal.RatioNum = 0 // cap=0 → 1000 点全部退还
+	inTotal.GiftPointsUsedStoredCents = 100000
 	inTotal.RentCashPaidNetCents = 0
 	inTotal.DepositCashCollectedNetCents = 0
 	inTotal.DepositHeldCents = 100000
 	inTotal.CashPaidCents = 0
 	resTotal, errTotal := calc.Calculate(inTotal)
 	totalErrNil := 0
-	if resTotal == nil && errors.Is(errTotal, services.ErrSettlementInvariantViolation) {
+	if resTotal == nil && errors.Is(errTotal, services.ErrSettlementInvariantViolation) &&
+		strings.Contains(errTotal.Error(), "total refund") {
 		totalErrNil = 1
 	}
 

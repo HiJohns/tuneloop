@@ -84,6 +84,8 @@ func createTestOrder(t *testing.T, db *gorm.DB, tenantID, orgID, userID, instrum
 		StartDate:    strPtr("2026-06-01"),
 		EndDate:      strPtr("2026-07-01"),
 		Deposit:      models.FromYuan(500),
+		// Fail-closed invariant: held deposit must be backed by cash paid.
+		CashPaid: models.FromYuan(500),
 	}
 	testfixtures.SeedOrderParents(t, db, &ord2443_0)
 	require.NoError(t, db.Create(&ord2443_0).Error)
@@ -492,18 +494,21 @@ func TestInspectReturn_Good_ExecutesRefund(t *testing.T) {
 	end := time.Now().AddDate(0, 0, 10).Format("2006-01-02")
 	now := time.Now()
 	ord2443_3 := models.Order{
-		ID:                orderID,
-		TenantID:          tenantID,
-		OrgID:             orgID,
-		UserID:            userID,
-		InstrumentID:      instrumentID,
-		StartDate:         strPtr(start),
-		EndDate:           strPtr(end),
-		LeaseTerm:         12,
-		Status:            models.OrderStatusReturning,
+		ID:           orderID,
+		TenantID:     tenantID,
+		OrgID:        orgID,
+		UserID:       userID,
+		InstrumentID: instrumentID,
+		StartDate:    strPtr(start),
+		EndDate:      strPtr(end),
+		LeaseTerm:    12,
+		Status:       models.OrderStatusReturning,
+		// Fail-closed invariant: the held deposit must be covered by cash paid
+		// (500 元押金由 500 元现金实收覆盖；旧夹具 300 现金 + 200 预存点
+		// 违反「现金退款 ≤ 实收现金」限额）。预存点已在 #1531 移除。
 		Deposit:           models.FromYuan(500),
-		CashPaid:          models.FromYuan(300),
-		PrepaidPointsUsed: models.Cents(20000),
+		CashPaid:          models.FromYuan(500),
+		PrepaidPointsUsed: 0,
 		ReturnedAt:        &now,
 		PricingBreakdown:  strPtr(`{"base_daily_rent":10000,"final_daily_rent":10000,"total_amount":120000,"tier_segments":[{"days":12,"rate":10000,"tier":1,"discount":1,"subtotal":120000}]}`),
 	}
@@ -518,7 +523,7 @@ func TestInspectReturn_Good_ExecutesRefund(t *testing.T) {
 		UserID:    userID,
 		OrderID:   &orderID,
 		OrderType: "rent",
-		Amount:    models.FromYuan(300),
+		Amount:    models.FromYuan(500),
 		Type:      "payment",
 		Status:    "paid",
 		Method:    strPtr("mock"),

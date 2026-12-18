@@ -304,14 +304,17 @@ func TestSettlement_UserScenarioA_CouponWaiveDepositOnly(t *testing.T) {
 		LeaseTerm:    35,
 		Status:       models.OrderStatusReturned,
 		ReturnedAt:   timePtr1743(time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)),
-		Deposit:      models.FromYuan(10000),
-		CashPaid:     0,
-		CouponCode:   str1743Ptr("OREZ"),
+		// OREZ 整单全免（含押金）→ 押金未实收、不持有（fail-closed 限额
+		// 不变量：押金退还 ≤ 实收现金）。原价总额仍为 10000+340+100=10440。
+		Deposit:    0,
+		CashPaid:   0,
+		CouponCode: str1743Ptr("OREZ"),
 		// 原价总额 = 押金 10000 + 租金 340 + 物流 100 = 10440
 		CouponDiscount: models.FromYuan(10440),
 		ShippingFee:    models.FromYuan(100),
 		// 阶梯: 30 天 @10 元 + 5 天 @8 元 → 合同租金 340
-		PricingBreakdown: str1743Ptr(`{"base_daily_rent":1000,"rent_days":35,"pricing_tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":800}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
+		// pricing_tiers.daily_rate 为折扣前基准日租（1000 分），折扣由 discount_percent 施加。
+		PricingBreakdown: str1743Ptr(`{"base_daily_rent":1000,"rent_days":35,"pricing_tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
 	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
 	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
