@@ -1,4 +1,4 @@
-# build=1.0.ce5e64c2686f # commit=ce5e64c2686f7fb91283d2a4f59abe34f85a620b # dirty=false
+# build=1.0.6cb15c5d093b # commit=6cb15c5d093bfaa173f40346e49f26c4c47172fd # dirty=false
 # R3 settlement policy test: go test ./services -run '^TestGiftPointRefundPolicy3578$' -count=1 -v
     gift_point_policy_3578_test.go:22: SETTLE_SCREENSHOT_CAP_POINTS=0
     gift_point_policy_3578_test.go:23: SETTLE_SCREENSHOT_GIFT_REJECTED=1
@@ -12,7 +12,7 @@
     gift_point_policy_3578_test.go:84: SETTLE_EARLY_CONSERVATION_OK=1
 --- PASS: TestGiftPointRefundPolicy3578 (0.00s)
 PASS
-ok  	tuneloop-backend/services	0.019s
+ok  	tuneloop-backend/services	0.018s
 SETTLE_SCREENSHOT_CAP_POINTS=0
 SETTLE_SCREENSHOT_GIFT_REJECTED=1
 SETTLE_NORMAL_P_REFUND_POINTS=0
