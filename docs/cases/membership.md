@@ -10,6 +10,8 @@ source: 平台会员规则与权益手册（9.14.docx，2026-09-01 起执行）
 > **权威口径**：本文档对齐《平台会员规则与权益手册》（2026-09-01 起执行）。凡本文与旧文档（features.md §5.2 / cases.md 会员段）冲突，以本文为准。
 > **设计准则（#1939，写入 AGENTS.md）**：手册给出的所有数值（比例/上限/门槛/效期）均视为**可调整**——必须提供后台配置功能与调整用例，禁止硬编码。
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ## 术语与单位
 
 | 术语 | 定义 |
@@ -50,8 +52,9 @@ source: 平台会员规则与权益手册（9.14.docx，2026-09-01 起执行）
 
 ## 乐币使用（M-03 抵扣）
 
-- 抵扣范围：**仅租金**（初次付款/续期）；**不可抵扣**押金、物流费、维修费
-- 抵扣上限：`A0 ≤ floor(应付租金 × 当前级别 pay_ratio)`；**pay_ratio 手册值 = 100%（全额抵扣），后台可调**
+- 使用范围：**仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币**；押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止
+- 基数与单位：抵扣基数为**券后租金 `R_after_coupon`**（`rent` 取券后租金；`renewal` 取续期租金），比例取下单快照 `points_policy_snapshot`；1 乐币 = 1 元，整点/整数元使用；押金、物流与其他费用不进基数
+- 抵扣上限：`cap = floor(R_after_coupon × ratio_snapshot)`；**pay_ratio 手册值 = 100%（全额抵扣），后台可调**；超出上限或非整点拒绝
 - 消费扣减顺序：**FIFO——先到期先扣**（同到期按获取时间）；每次扣减按批次留痕
 
 ## 乐币效期与过期（M-05）
@@ -78,10 +81,13 @@ source: 平台会员规则与权益手册（9.14.docx，2026-09-01 起执行）
 
 ## 退款差额结算（M-06，**取消"退款返点给自己"**）
 
-- 付款 `R0 = C0 + A0` → 退款按调整后 `R1` 重算：`A1 = floor(R1 × pay_ratio)`
-- `A1 < A0`：退 `A0−A1` 回批次 + 退 `C0−C1` 回微信；`A1 ≥ A0`：乐币不退
+- 付款 `R0 = C0 + A0`（现金 + 乐币抵扣）；退款时按实际租期重算券后租金 `R_after_coupon_actual`（`overdue_rent` 计入租金，`overdue_penalty` 不计入；不含押金/物流/定损）
+- **提前归还**：`p_cap = floor(R_after_coupon_actual × ratio_snapshot)`（整点）；`p_consumed = min(p_used, p_cap)`；`p_refund = p_used − p_consumed`（整点），乐币超额退回原批次，少用不补、不折现
+- **正常返还只退押金**：押金不含乐币，正常返还退还场景不涉及退乐币（`gift_points_refunded = 0`）
+- **取消订单**全额退还该订单实际使用的乐币（整点）是独立合法路径，不套用提前归还的上限差额法
+- 现金、押金、额外费用分别核算；守恒关系 `退乐币价值 + 退现金 = 实收 − 实付` 必须成立；成功结算须满足 `现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
+- 展示/账本口径：`settlement.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
 - **手册无"退款返点给自己"福利 → 已移除**（`refund_rebate`/`SelfSpendRatio` 分支废除）
-- 保守校验：`退回乐币 + 退现金 = R0 − R1`
 
 ## 乐币规则配置（M-07，数值可调）
 

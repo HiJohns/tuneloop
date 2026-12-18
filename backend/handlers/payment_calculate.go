@@ -29,6 +29,10 @@ type PaymentCalculateResponse struct {
 	Amount  float64                `json:"amount"`
 	Wallet  *WalletInfo            `json:"wallet"`
 	Details map[string]interface{} `json:"details,omitempty"`
+
+	// giftCapBaseCents is the internal rent-only base for gift points
+	// (rent/renewal only; 0 for all other payment types).
+	giftCapBaseCents int64 `json:"-"`
 }
 
 type WalletInfo struct {
@@ -102,8 +106,11 @@ func CalculatePayment(c *gin.Context) {
 		return
 	}
 
-	if resp.Wallet != nil && resp.Amount > 0 {
-		resp.Wallet.MaxGiftAmount = math.Floor(resp.Amount*resp.Wallet.MaxGiftRatio*100) / 100
+	if resp.Wallet != nil {
+		resp.Wallet.MaxGiftAmount = 0
+		if giftPointsAllowedOrderType(req.Type) && resp.giftCapBaseCents > 0 && resp.Amount > 0 {
+			resp.Wallet.MaxGiftAmount = math.Floor(float64(resp.giftCapBaseCents)*resp.Wallet.MaxGiftRatio*100) / 100
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": resp})
@@ -151,18 +158,11 @@ func levelIDOrZero(id *int) int {
 // shipping_fee, all in cents. Returns false when the order has no usable
 // pricing_breakdown.total_amount (historic/test fixtures without PB).
 func rentOrderPayableCents(order models.Order) (models.Cents, bool) {
-	if order.PricingBreakdown == nil || *order.PricingBreakdown == "" {
-		return 0, false
-	}
-	var pb map[string]interface{}
-	if err := json.Unmarshal([]byte(*order.PricingBreakdown), &pb); err != nil {
-		return 0, false
-	}
-	v, ok := pb["total_amount"].(float64)
+	rent, ok := orderRentBaseCents(order)
 	if !ok {
 		return 0, false
 	}
-	return models.Cents(math.Round(v)) + order.Deposit + order.ShippingFee, true
+	return rent + order.Deposit + order.ShippingFee, true
 }
 
 func loadRentPayment(db *gorm.DB, userID, id string, resp *PaymentCalculateResponse) {
@@ -172,6 +172,9 @@ func loadRentPayment(db *gorm.DB, userID, id string, resp *PaymentCalculateRespo
 	}
 	resp.Title = "租赁支付"
 	resp.Amount = float64(order.Deposit + order.ShippingFee)
+	if rent, ok := orderRentBaseCents(order); ok {
+		resp.giftCapBaseCents = int64(rent)
+	}
 	if payable, ok := rentOrderPayableCents(order); ok {
 		resp.Amount = float64(payable)
 	}
@@ -412,6 +415,9 @@ func loadRenewalPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) 
 	resp.Title = "续期支付"
 	// #1758: record.Amount is Cents — pass through as cents (frontend /100).
 	resp.Amount = float64(record.Amount)
+	if record.Amount > 0 {
+		resp.giftCapBaseCents = int64(record.Amount)
+	}
 	// 支付确认页需展示续期支付明细（此前 details 缺失 → 确认页明细面板空白）。
 	// 明细以 record 为准（Days + Amount，分契约）；续期天数在 confirm 时持久化
 	// 到 Days 列（#1802 T1），金额取服务端已算好的续期费。
