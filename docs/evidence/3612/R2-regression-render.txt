@@ -1,0 +1,59 @@
+# build=1.0.e1b84f0bef5c # commit=e1b84f0bef5c81fffeec91ab9d054d072e42abb2 # dirty=false
+R1_RENDER_ERRORS=0
+R1_ENTRY_PRESENT=1
+R1_ENTRY_NAV=1
+R1_AGREEMENT_ROWS=8
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R1 会员中心危险入口（#3612 迁入） > renders the entry on MembershipCenter, navigates to the confirm page, and keeps Setting entry-free 466ms
+R2_RENDER_ERRORS=0
+R2_NOTICE_ITEMS=4
+R2_CONFIRM_INPUT_ABSENT=1
+R2_PASSWORD_INPUT=1
+R2_SUBMIT_BUTTON=1
+R2_SUBMIT_HEIGHT=48
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R2 确认页渲染 > renders notices, readonly masked phone and the H5 password input with 48px submit
+R3_REQUEST_ON_CLICK=1
+R3_BODY_NO_FORBIDDEN_FIELDS=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R3 无输入直接提交 > submits once without any confirm input and sends body without forbidden fields
+R4_ORDERS_RENDERED=1
+R4_ORDER_STATUS_CN=1
+R4_ORDER_JUMP=1
+R4_SUBMIT_ENABLED=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders in-progress orders with a Chinese status and a jump to my leases
+R4_BILLS_RENDERED=1
+R4_BILL_AMOUNT_YUAN=1
+R4_BILL_TYPE_CN=1
+R4_BILL_JUMP=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders outstanding bills with type, yuan amount and status
+R5_PASSWORD_RETAINED=1
+R5_THROTTLE_SECONDS=60
+R5_THROTTLE_SUBMIT_DISABLED=1
+R5_LOCKED_SECONDS=30
+R5_FORBIDDEN_NO_RETRY=1
+R5_SERVER_ERROR_RETRY=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000 > keeps the form and shows the countdown for throttle / lock, terminal for IAM refusal, retry for 5xx
+R6_RENDER_ERRORS=0
+R6_TOKEN_CLEARED=1
+R6_PERMS_CLEARED=1
+R6_TOAST_CALLS=1
+R6_HOME_RESET_CALLS=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R6 成功态 > clears every session key, toasts and returns home 823ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+MEMBERSHIP_SCROLL_PRESENT=1
+MEMBERSHIP_OVERFLOW_AUTO=1
+MEMBERSHIP_ROOT_CONTAINER=1
+MEMBERSHIP_HSCREEN_KEPT=1
+MEMBERSHIP_BG_KEPT=1
+MEMBERSHIP_PROMO_BTN_IN_SCROLL=1
+MEMBERSHIP_BOTTOM_CARD_IN_SCROLL=1
+MEMBERSHIP_HANDBOOK_CLICKABLE=1
+MEMBERSHIP_NO_OVERFLOW_RED=1
+MEMBERSHIP_CASES_PASS=2
+ ✓ scripts/page-smoke/h5-scroll-contract-3377.test.jsx > #3377-MEMBERSHIP 会员中心 H5 定高 ScrollView 契约 > R1: 根容器 overflowY=auto，h-screen 与底色保留，底部手册折叠条为容器后代且可点 427ms
+ ✓ scripts/page-smoke/h5-scroll-contract-3377.test.jsx > #3377-MEMBERSHIP 会员中心 H5 定高 ScrollView 契约 > R1 负例: 等价容器去掉 overflowY → 守卫判假（真容器仍判真）
+ Test Files  1 passed (1)
+      Tests  2 passed | 5 skipped (7)
+LEGACY_ACCOUNT_CANCEL_EXIT=0
+MEMBERSHIP_SCROLL_EXIT=0
+MOBILE_REGRESSION_EXIT=0
+RESULT: PASS
