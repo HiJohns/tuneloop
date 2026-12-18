@@ -107,8 +107,11 @@ async function handleIAMLogin(identifier, password) {
       if (result.data.refresh_token) storage.setItem('refresh_token', result.data.refresh_token)
       else storage.removeItem('refresh_token')
       try {
-        const claims = parseJWT(result.data.access_token)
-        storage.setItem('login_context', JSON.stringify({ type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }))
+        const claims = parseJWT(result.data.access_token) || {}
+        const loginContext = { type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }
+        const userId = claims.user_id || claims.sub || ''
+        if (userId) loginContext.user_id = userId
+        storage.setItem('login_context', JSON.stringify(loginContext))
       } catch {
         storage.removeItem('login_context')
       }

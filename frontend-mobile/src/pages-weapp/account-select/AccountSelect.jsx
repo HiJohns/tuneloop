@@ -46,7 +46,9 @@ function persistLogin3565(data, contextItem, contextsList) {
   else storage.removeItem('refresh_token') // #2111: set-or-clear
   if (contextItem) {
     try {
-      storage.setItem('login_context', JSON.stringify({ type: contextItem.type, context: contextItem.context || '' }))
+      const loginContext = { type: contextItem.type, context: contextItem.context || '' }
+      if (contextItem.user_id) loginContext.user_id = contextItem.user_id
+      storage.setItem('login_context', JSON.stringify(loginContext))
     } catch { /* ignore storage errors */ }
   }
   if (Array.isArray(contextsList) && contextsList.length > 0) {
@@ -107,6 +109,18 @@ export default function AccountSelect() {
   // #3487 D2：用户名密码登录入口对所有账户构成（含纯顾客、空账户、员工/混合）常显
   // （此前仅「存在非顾客上下文」时显示，#1639/#2077），保证纯顾客也能从本页切换其他账号。
   const greetingName = accounts[0]?.name || accounts[0]?.nickname || ''
+  // #3601 (C0): logged-in switch mode owns its own greeting/subtitle; the
+  // WeChat-bound account identity is confined to its dedicated section.
+  const pageTitle = showCurrentSection
+    ? '选择登录点'
+    : (greetingName ? `欢迎 ${greetingName}` : '选择登录点')
+  const pageSubtitle = showCurrentSection
+    ? `当前账号有 ${currentPoints.length} 个登录点`
+    : `该微信关联了 ${contextItems.length} 个登录点`
+  const wxBindNames = wxVisibleAccounts
+    .map(a => (a && (a.name || a.nickname || a.user_id)) || '')
+    .filter(Boolean)
+  const wxAccountLabel = wxBindNames.join(' / ') || (wxVisibleAccounts[0]?.user_id || '')
 
   useEffect(() => {
     try {
@@ -257,9 +271,11 @@ export default function AccountSelect() {
         }
         if (result.data.refresh_token) storage.setItem('refresh_token', result.data.refresh_token)
         else storage.removeItem('refresh_token') // #2111: set-or-clear
-        // #2111: 记录本次所选上下文（刷新后一致性校验基准）
+        // #2111: 记录本次所选上下文（刷新后一致性校验基准）；#3601 附带 user_id
         try {
-          storage.setItem('login_context', JSON.stringify({ type: item.type, context: item.context || '' }))
+          const loginContext = { type: item.type, context: item.context || '' }
+          if (item.user_id) loginContext.user_id = item.user_id
+          storage.setItem('login_context', JSON.stringify(loginContext))
         } catch {}
         // #2081: 一人多角——记住本次账号的可登录上下文，个人中心据此显示「切换登录点」入口
         // （多身份账号登录必经本页选上下文，故此处落盘可覆盖全部多身份会话；退出登录时清除）
@@ -432,8 +448,11 @@ export default function AccountSelect() {
         if (result.data.refresh_token) storage.setItem('refresh_token', result.data.refresh_token)
         else storage.removeItem('refresh_token')
         try {
-          const claims = parseJWT(result.data.access_token)
-          storage.setItem('login_context', JSON.stringify({ type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }))
+          const claims = parseJWT(result.data.access_token) || {}
+          const loginContext = { type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }
+          const userId = claims.user_id || claims.sub || ''
+          if (userId) loginContext.user_id = userId
+          storage.setItem('login_context', JSON.stringify(loginContext))
         } catch { storage.removeItem('login_context') }
         // #3487 D5：账切磋换账号后旧账号上下文列表/预取不跨账号残留
         try { storage.removeItem('login_contexts') } catch {}
@@ -461,8 +480,11 @@ export default function AccountSelect() {
     Taro.redirectTo({ url: '/pages-weapp/profile-complete/index' })
   }
 
-  const renderRow = (item, onSelect) => {
-    const isCurrent = isCurrentLoginPoint(item, currentKey)
+  const renderRow = (item, onSelect, allowCurrent = false) => {
+    // #3601: only rows belonging to the current-account section (or the
+    // unlogged WeChat list) may be marked "当前登录点"; wx-bound rows and
+    // pending rows must stay clickable and never inherit a stale badge.
+    const isCurrent = allowCurrent ? isCurrentLoginPoint(item, currentKey) : false
     // #3243 D4：徽标由服务端 `role_badges` 单点组合；旧服务端缺字段时回退
     // identityRoleText（#2849 口径），顾客行保持既有文案。
     const badgeText = (item.role_badges && item.role_badges.length > 0)
@@ -529,7 +551,7 @@ export default function AccountSelect() {
         {pendingExpired && (
           <Text style={{ fontSize: 13, color: '#b91c1c', display: 'block', marginBottom: 12 }}>{pendingExpired}</Text>
         )}
-        {pendingPoints.map(item => renderRow(item, handlePendingSelect))}
+        {pendingPoints.map(item => renderRow(item, handlePendingSelect, false))}
         <View style={{ marginTop: 24, display: 'flex', justifyContent: 'center' }} onClick={() => navigation.safeBack()}>
           <Text style={{ color: '#a1a1aa', fontSize: 13 }}>返回</Text>
         </View>
@@ -539,8 +561,8 @@ export default function AccountSelect() {
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', padding: 24, boxSizing: 'border-box' }}>
-      <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{greetingName ? `欢迎 ${greetingName}` : '选择登录点'}</Text>
-      <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>该微信关联了 {contextItems.length} 个登录点</Text>
+      <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{pageTitle}</Text>
+      <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>{pageSubtitle}</Text>
       {pendingExpired && (
         <Text style={{ fontSize: 13, color: '#b91c1c', display: 'block', marginBottom: 12 }}>{pendingExpired}</Text>
       )}
@@ -550,18 +572,19 @@ export default function AccountSelect() {
           <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8 }}>当前账号登录点</Text>
           {currentPoints.length === 0 ? (
             <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 12 }}>当前账号暂无可用登录点</Text>
-          ) : currentPoints.map(item => renderRow(item, handleCurrentContextLogin))}
+          ) : currentPoints.map(item => renderRow(item, handleCurrentContextLogin, true))}
         </>
       )}
 
       {showCurrentSection && showWxSection && (
         <>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 8, marginTop: 16 }}>当前微信绑定账号</Text>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 4, marginTop: 16 }}>当前微信绑定账号</Text>
+          <Text style={{ fontSize: 12, color: '#71717a', display: 'block', marginBottom: 4 }}>微信账号：{wxAccountLabel}</Text>
           <Text style={{ fontSize: 12, color: '#b45309', display: 'block', marginBottom: 8 }}>该微信绑定账号与当前登录账号不同，切换后将使用该账号登录</Text>
         </>
       )}
 
-      {(showCurrentSection ? wxContextItems : contextItems).map(item => renderRow(item, handleContextLogin))}
+      {(showCurrentSection ? wxContextItems : contextItems).map(item => renderRow(item, handleContextLogin, !showCurrentSection))}
 
       {!hasCustomer && !showCurrentSection && (
         <View onClick={goRegister}

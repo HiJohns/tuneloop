@@ -2,7 +2,8 @@
 //
 // 机器可判定 token（scripts/verify-3601.sh r5）：
 //   LOGIN_PENDING_CLEARS_WX_PREFETCH / LOGIN_INVALID_PENDING_BLOCKED /
-//   LOGIN_DIRECT_CLEARS_STALE_CONTEXTS / LOGIN_DIRECT_TOKEN_OK / LOGIN_PENDING_NO_TOKEN
+//   LOGIN_DIRECT_CLEARS_STALE_CONTEXTS / LOGIN_DIRECT_TOKEN_OK / LOGIN_PENDING_NO_TOKEN /
+//   LOGIN_DIRECT_CONTEXT_USER_ID
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import Taro from '@tarojs/taro'
@@ -189,18 +190,23 @@ describe('R5 login password pending validation and stale cleanup (#3601)', () =>
       && window.sessionStorage.getItem('wx_accounts_prefetched') === null
       && window.sessionStorage.getItem('wx_login_token') === null
     ) ? 1 : 0
+    let loginContextC = null
+    try { loginContextC = JSON.parse(window.localStorage.getItem('login_context') || 'null') } catch { loginContextC = null }
+    const contextUserId = (loginContextC && loginContextC.user_id === 'u3601') ? 1 : 0
 
     out('LOGIN_PENDING_CLEARS_WX_PREFETCH', clearsWxPrefetch)
     out('LOGIN_INVALID_PENDING_BLOCKED', invalidBlocked)
     out('LOGIN_DIRECT_CLEARS_STALE_CONTEXTS', directClears)
     out('LOGIN_DIRECT_TOKEN_OK', tokenStored)
     out('LOGIN_PENDING_NO_TOKEN', noToken)
+    out('LOGIN_DIRECT_CONTEXT_USER_ID', contextUserId)
 
     expect(clearsWxPrefetch).toBe(1)
     expect(invalidBlocked).toBe(1)
     expect(directClears).toBe(1)
     expect(tokenStored).toBe(1)
     expect(noToken).toBe(1)
+    expect(contextUserId).toBe(1)
     viewC.unmount()
   })
 })
