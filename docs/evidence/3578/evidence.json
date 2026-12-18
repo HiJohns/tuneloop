@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3578,
+  "build": "1.0.649844c9beb6",
+  "commit": "649844c9beb63f979c5042270442c20e9dd785a9",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "plan_sha256": "7cfce04d76ab76c13c0f2b8a7d7e1c39eb6f6d8f19792014e742e5701dd09218",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3578.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3578/R1-doc-convergence.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`DOC_FILES_CHECKED=8` `DOC_COMMON_POLICY_ALL=1` `DOC_MEMBERSHIP_POLICY=1` `DOC_LEASE_POLICY=1` `DOC_SETTLEMENT_SPEC_POLICY=1` `DOC_ACCOUNTING_POLICY=1` `DOC_FEATURES_POLICY=1` `DOC_API_POLICY=1` `DOC_CASES_POLICY=1` `DOC_UI_POLICY=1` `DOC_FORBIDDEN_CONFLICTS=0` `R1_OK=1`",
+      "actual": "DOC_FILES_CHECKED=8 DOC_COMMON_POLICY_ALL=1 DOC_MEMBERSHIP_POLICY=1 DOC_LEASE_POLICY=1 DOC_SETTLEMENT_SPEC_POLICY=1 DOC_ACCOUNTING_POLICY=1 DOC_FEATURES_POLICY=1 DOC_API_POLICY=1 DOC_CASES_POLICY=1 DOC_UI_POLICY=1 DOC_FORBIDDEN_CONFLICTS=0 R1_OK=1；末行 RESULT: PASS",
+      "expected": "12 个 token 取上述值",
+      "negative": "任一禁止旧串残留（本单实收/当前级别 pay_ratio/赠点退回/cap_rate 等）→ `DOC_FORBIDDEN_CONFLICTS` 非 0；任一文档缺公共政策句 → `DOC_COMMON_POLICY_ALL` 或对应文件标记归零；任一命中 → `R1_OK` 归零且 exit 1",
+      "negative_result": "临时注入文档负例：在 docs/cases/membership.md 注入禁止旧串「本单实收」并移除公共句「不涉及退乐币」后运行 r1，检测返回 exit 1、DOC_COMMON_POLICY_ALL=0、DOC_FORBIDDEN_CONFLICTS=1、R1_OK=0；恢复后重跑 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3578.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3578/R2-handler-guards.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`GUARD_REPAIR_REJECTED=1` `GUARD_DAMAGE_REJECTED=1` `GUARD_PAYMENT_SHORTFALL_REJECTED=1` `GUARD_LOSS_REJECTED=1` `GUARD_MEMBERSHIP_REJECTED=1` `GUARD_NON_WHOLE_POINT_REJECTED=1` `GUARD_PREPAY_DEPOSIT_EXCLUDED=1` `GUARD_RENT_PAY_MAX_GIFT_CENTS=50` `GUARD_DEPOSIT_REFUND_MAX_GIFT_CENTS=0` `GUARD_HELPER_RENT_RENEWAL_ONLY=1` `GUARD_HANDLERS_EXIT=0` `R2_OK=1`",
+      "actual": "GUARD_REPAIR_REJECTED=1 GUARD_DAMAGE_REJECTED=1 GUARD_PAYMENT_SHORTFALL_REJECTED=1 GUARD_LOSS_REJECTED=1 GUARD_MEMBERSHIP_REJECTED=1 GUARD_NON_WHOLE_POINT_REJECTED=1 GUARD_PREPAY_DEPOSIT_EXCLUDED=1 GUARD_RENT_PAY_MAX_GIFT_CENTS=50 GUARD_DEPOSIT_REFUND_MAX_GIFT_CENTS=0 GUARD_HELPER_RENT_RENEWAL_ONLY=1 GUARD_HANDLERS_EXIT=0 R2_OK=1；末行 RESULT: PASS",
+      "expected": "12 个 token 取上述值",
+      "negative": "任一非 rent/renewal 类型带 gift_used>0 未 40002/仍落记录 → 对应 token=0；押金/物流计入 prepay cap 放行 → `GUARD_PREPAY_DEPOSIT_EXCLUDED` 归零；非整点通过 → `GUARD_NON_WHOLE_POINT_REJECTED` 归零；deposit-refund 上限非 0 → `GUARD_DEPOSIT_REFUND_MAX_GIFT_CENTS` 非 0；测试非 0 → `GUARD_HANDLERS_EXIT` 非 0",
+      "negative_result": "TestGiftPointsPolicyGuards3578 内置负例断言：repair/damage/payment_shortfall/loss/membership 携带 gift_used=1 必须 40002 且无支付记录；rent gift_used=0.5 必须 40002；押金/物流不进 prepay 基数时 gift_used=1 必须 40002；deposit-refund max_gift_amount 必须为 0；任一命中偏差即断言非零退出，artifact 输出对应 token=0/GUARD_HANDLERS_EXIT!=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3578.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3578/R3-settlement-policy.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`SETTLE_SCREENSHOT_CAP_POINTS=0` `SETTLE_SCREENSHOT_GIFT_REJECTED=1` `SETTLE_NORMAL_P_REFUND_POINTS=0` `SETTLE_NORMAL_CASH_REFUNDABLE_CENTS=50000` `SETTLE_NORMAL_DEPOSIT_REFUND_CENTS=50000` `SETTLE_NORMAL_CONSERVATION_OK=1` `SETTLE_EARLY_CAP_POINTS=840` `SETTLE_EARLY_P_REFUND_POINTS=60` `SETTLE_EARLY_NET_CASH_CENTS=64000` `SETTLE_EARLY_CONSERVATION_OK=1` `SETTLE_SERVICES_EXIT=0` `R3_OK=1`",
+      "actual": "SETTLE_SCREENSHOT_CAP_POINTS=0 SETTLE_SCREENSHOT_GIFT_REJECTED=1 SETTLE_NORMAL_P_REFUND_POINTS=0 SETTLE_NORMAL_CASH_REFUNDABLE_CENTS=50000 SETTLE_NORMAL_DEPOSIT_REFUND_CENTS=50000 SETTLE_NORMAL_CONSERVATION_OK=1 SETTLE_EARLY_CAP_POINTS=840 SETTLE_EARLY_P_REFUND_POINTS=60 SETTLE_EARLY_NET_CASH_CENTS=64000 SETTLE_EARLY_CONSERVATION_OK=1 SETTLE_SERVICES_EXIT=0 R3_OK=1；末行 RESULT: PASS",
+      "expected": "12 个 token 取上述值",
+      "negative": "正常返还退点非 0 → `SETTLE_NORMAL_P_REFUND_POINTS` 非 0；押金进入乐币基数导致截图单 cap>0 → `SETTLE_SCREENSHOT_CAP_POINTS` 非 0 或 `SETTLE_SCREENSHOT_GIFT_REJECTED` 归零；提前返还 cap/退点/净现金偏离 → 对应 token 不匹配；测试非 0 → `SETTLE_SERVICES_EXIT` 非 0",
+      "negative_result": "TestGiftPointRefundPolicy3578 对纯函数契约断言：若正常返还产生退点则 SETTLE_NORMAL_P_REFUND_POINTS 非 0；若押金进入乐币基数则截图单 cap>0 且 1 点不再被拒（SETTLE_SCREENSHOT_GIFT_REJECTED=0）；若提前归还 cap/退点/净现金偏离则对应 token 不匹配；测试非零退出时 SETTLE_SERVICES_EXIT!=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3578.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3578/R4-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`verify_lib_finish` 对账；`GO_BUILD_EXIT=0` `HANDLERS_REGRESSION_EXIT=0` `SERVICES_REGRESSION_EXIT=0` `R4_OK=1`",
+      "actual": "GO_BUILD_EXIT=0 HANDLERS_REGRESSION_EXIT=0 SERVICES_REGRESSION_EXIT=0 R4_OK=1；末行 RESULT: PASS",
+      "expected": "4 个 token 取上述值",
+      "negative": "`go build ./...` 失败 → `GO_BUILD_EXIT` 非 0；翻转后的 #3397/#3419 或 #3521/#2362/#1757 回归失败 → `HANDLERS_REGRESSION_EXIT` 非 0；services 既有纯函数回归失败 → `SERVICES_REGRESSION_EXIT` 非 0；任一非 0 → `R4_OK` 归零且 exit 1",
+      "negative_result": "go build ./... 或定向 handlers/services 回归任一命令非零退出时，artifact 记录对应 *_EXIT 非 0 且 R4_OK=0（runner 返回非零并令合同对账失败）。",
+      "pass": true
+    }
+  ]
+}
