@@ -70,7 +70,7 @@
       "actual": "`R4_DOC_SECTIONS=5`、`R4_DOC_UPLOADS_PRIVATE=1`、`R4_DOC_REPAIR_TUNELOOP=1`（含 `--runtime-dirs-only /opt/tuneloop-pre/apps/tuneloop-pre tuneloop-pre`）、`R4_DOC_HOST_SYNC=1`（`/opt/flow/deploy.sh` 同步说明）、`R4_DOC_OWNER_CONTRACT=1`、`R4_DOC_AGREEMENT_DIR_GUARD=1`（`AGREEMENT_SIGNED_DIR` 静态根边界）、`R4_AGENTS_POINTER=1`（AGENTS.md 含 `uploads_private` 与文档指针）。",
       "expected": "文档 5 节；含 uploads_private、tuneloop-pre 纠偏、host 副本同步、deploy:deploy、AGREEMENT_SIGNED_DIR 边界；AGENTS 指针含 uploads_private",
       "negative": "缺主机副本同步、节数≠5、AGENTS 无 uploads_private 指针或文档缺 AGREEMENT_SIGNED_DIR 边界 → 判红",
-      "negative_result": "负例观测：文档二级标题恰 5 节（`R4_DOC_SECTIONS=5`，新增/重排标题会使 PLAN-LINT/断言失配）；文档缺 `uploads_private`/`AGREEMENT_SIGNED_DIR`/`/opt/flow/deploy.sh` 同步或 AGENTS.md 无 `uploads_private` 指针时对应 token=0 → 判红。",
+      "negative_result": "负例观测：文档二级标题恰 5 节（`R4_DOC_SECTIONS=5`，新增/重排标题会使 PLAN-LINT/断言失配）；文档缺 `uploads_private`/`AGREEMENT_SIGNED_DIR`//opt/flow/deploy.sh 同步或 AGENTS.md 无 `uploads_private` 指针时对应 token=0 → 判红。",
       "pass": true
     }
   ]
