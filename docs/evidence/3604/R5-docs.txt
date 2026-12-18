@@ -1,4 +1,4 @@
-# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
 # #3604 R5：三份文档锚点（api/ui/cases 同步 second_doc 第二证件驳回口径，保留 registration 原口径）
 S3604_DOC_API_KIND_COPY=1
 S3604_DOC_UI_KIND_COPY=1

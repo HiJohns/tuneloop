@@ -1,13 +1,13 @@
-# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
 # #3604 R1：second_doc 驳回 id_photo_unclear → 批次/通知/快照/历史同源第二证件文案（无身份证文案）；全 5 wire 码映射无身份证文案
 TESTS_EXECUTED=2
 TESTS_PASSED=2
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
---- PASS: TestFaceReviewSecondDoc3604_RejectSemantics (0.76s)
+--- PASS: TestFaceReviewSecondDoc3604_RejectSemantics (0.79s)
 --- PASS: TestFaceReviewSecondDoc3604_AllWireCodes (0.00s)
-ok  	tuneloop-backend/handlers	1.564s
+ok  	tuneloop-backend/handlers	2.253s
 S3604_SD_REJECT_STATUS=1
 S3604_SD_BATCH_TEXT_SECOND_DOC=1
 S3604_SD_NO_ID_CARD_COPY=1

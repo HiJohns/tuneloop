@@ -1,4 +1,4 @@
-# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
 # #3604 R3：PC 驳回弹窗真实 DOM——second_doc 仅 2 项（无身份证文案）且空原因可提交 payload 正确；registration 5 项保留；绕过 kind 过滤的植入负例被判红
 # --- node scripts/verify-3604.mjs reject (exit=0) ---
 HARNESS_OK mode=reject

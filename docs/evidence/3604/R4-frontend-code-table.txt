@@ -1,4 +1,4 @@
-# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
 # #3604 R4：前端纯函数/码表一致性（含 2 条注入负例）+ 既有前端测试 4 文件 + 定向 ESLint + PC 构建
 # --- node --test frontend-pc/tests/faceReviewSecondDoc-3604.test.mjs (exit=0) ---
 # tests 3
@@ -33,8 +33,8 @@ S3604_FE_ESLINT_NO_UNDEF=0
 # build: - Using dynamic import() to code-split the application
 # build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 # build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-# build: ✓ built in 28.56s
-# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797553854806 hold_ms=30057
+# build: ✓ built in 58.55s
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797615034636 hold_ms=59678
 S3604_FE_PC_BUILD_EXIT=0
 VERIFY_HIT=39
 VERIFY_MISS=0

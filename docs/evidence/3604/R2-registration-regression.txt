@@ -1,16 +1,16 @@
-# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
 # #3604 R2：registration/identity 回归（文案/通知/快照逐字不变）+ go build + 既有 face-review 定向测试
 --- PASS: TestFaceReviewSecondDoc3604_RegistrationRegression (0.87s)
-ok  	tuneloop-backend/handlers	1.885s
-ok  	tuneloop-backend/handlers	12.831s
+ok  	tuneloop-backend/handlers	1.929s
+ok  	tuneloop-backend/handlers	12.177s
 S3604_REG_BATCH_TEXT_UNCHANGED=1
 S3604_REG_NOTIFY_UNCHANGED=1
 S3604_REG_SNAPSHOT_UNCHANGED=1
 S3604_IDENTITY_TEXT_UNCHANGED=1
 # --- cd backend && go build ./... (exit=0) ---
-# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-4776b7be at_ms=1797553767812 wait_ms=3402
-# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-4776b7be wait_ms=3402
-# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797553787310 hold_ms=19498
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-c9435602 at_ms=1797614914251 wait_ms=7886
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-c9435602 wait_ms=7886
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797614957359 hold_ms=43108
 S3604_GO_BUILD_EXIT=0
 S3604_REGRESSION_EXIT=0
 VERIFY_HIT=39
