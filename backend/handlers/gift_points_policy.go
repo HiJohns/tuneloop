@@ -3,6 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"math"
+	"strconv"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -68,4 +70,105 @@ func resolvePrepayGiftBaseCents(db *gorm.DB, orderType, orderID string) (models.
 	default:
 		return 0, errMsg
 	}
+}
+
+// parseSnapshotIntField decodes an integer field from a snapshot JSON map.
+// exists reports key presence; valid reports whether the value is an integer.
+func parseSnapshotIntField(m map[string]interface{}, key string) (value int64, exists, valid bool) {
+	raw, ok := m[key]
+	if !ok {
+		return 0, false, false
+	}
+	n, ok := raw.(json.Number)
+	if !ok {
+		return 0, true, false
+	}
+	v, err := strconv.ParseInt(n.String(), 10, 64)
+	if err != nil {
+		return 0, true, false
+	}
+	return v, true, true
+}
+
+// parseSnapshotRatio parses the order's points_policy_snapshot into an integer
+// ratio. Integer ratio_num/ratio_den win (including 0/1); an old snapshot with
+// only a valid pay_ratio (0..1) is normalized to an integer ratio. Invalid
+// snapshots return ok=false so callers fall back to the live resolver.
+func parseSnapshotRatio(snapshot string) (num, den int64, ok bool) {
+	dec := json.NewDecoder(strings.NewReader(snapshot))
+	dec.UseNumber()
+	var m map[string]interface{}
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return 0, 0, false
+	}
+	rn, rnExists, rnValid := parseSnapshotIntField(m, "ratio_num")
+	rd, rdExists, rdValid := parseSnapshotIntField(m, "ratio_den")
+	if rnExists || rdExists {
+		if rnExists && rdExists && rnValid && rdValid && rd > 0 && rn >= 0 && rn <= rd {
+			return rn, rd, true
+		}
+		return 0, 0, false
+	}
+	raw, exists := m["pay_ratio"]
+	if !exists {
+		return 0, 0, false
+	}
+	n, ok := raw.(json.Number)
+	if !ok {
+		return 0, 0, false
+	}
+	f, err := strconv.ParseFloat(n.String(), 64)
+	if err != nil || f < 0 || f > 1 {
+		return 0, 0, false
+	}
+	return pointsRatioFromDecimal(f)
+}
+
+// resolveOrderPointsRatio returns the integer ratio for an order (#3582 D1):
+// valid order.PointsPolicySnapshot first (immutable across later policy
+// changes), old pay_ratio-only snapshots normalized, and only missing/invalid
+// snapshots fall back read-only to the unified resolver (never writing back).
+func resolveOrderPointsRatio(db *gorm.DB, order models.Order) (num, den int64, ok bool) {
+	if order.PointsPolicySnapshot != nil && strings.TrimSpace(*order.PointsPolicySnapshot) != "" {
+		if n, d, valid := parseSnapshotRatio(*order.PointsPolicySnapshot); valid {
+			return n, d, true
+		}
+	}
+	if db == nil || order.UserID == "" {
+		return 0, 0, false
+	}
+	var user models.User
+	if err := db.Select("membership_level_id").Where("id = ?", order.UserID).First(&user).Error; err != nil {
+		return 0, 0, false
+	}
+	res := resolveGiftRatioWithSource(db, levelIDOrZero(user.MembershipLevelID), order.TenantID, order.OrgID)
+	if !res.OK {
+		return 0, 0, false
+	}
+	return res.Num, res.Den, true
+}
+
+// buildPointsPolicySnapshot builds the immutable points_policy_snapshot JSON
+// written at order creation (#3582 D1/D5). It is shared by CreateOrder and
+// BatchCreateOrder and returns ok=false when the ratio cannot be resolved.
+func buildPointsPolicySnapshot(db *gorm.DB, levelID int, tenantID, orgID string) (string, bool) {
+	res := resolveGiftRatioWithSource(db, levelID, tenantID, orgID)
+	if !res.OK {
+		return "", false
+	}
+	snap := map[string]interface{}{
+		"pay_ratio": res.Ratio,
+		"ratio_num": res.Num,
+		"ratio_den": res.Den,
+		"source":    res.Source,
+	}
+	if res.Source == "points_policy" {
+		snap["scope_type"] = res.ScopeType
+		snap["scope_id"] = res.ScopeID
+	}
+	b, err := json.Marshal(snap)
+	if err != nil {
+		return "", false
+	}
+	return string(b), true
 }
