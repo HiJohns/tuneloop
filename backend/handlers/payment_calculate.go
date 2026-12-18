@@ -33,6 +33,11 @@ type PaymentCalculateResponse struct {
 	// giftCapBaseCents is the internal rent-only base for gift points
 	// (rent/renewal only; 0 for all other payment types).
 	giftCapBaseCents int64 `json:"-"`
+	// giftRatioNum/Den/OK carry the order snapshot ratio (#3582 D3) used to
+	// compute the whole-point cap for rent/renewal.
+	giftRatioNum int64 `json:"-"`
+	giftRatioDen int64 `json:"-"`
+	giftRatioOK  bool  `json:"-"`
 }
 
 type WalletInfo struct {
@@ -108,8 +113,12 @@ func CalculatePayment(c *gin.Context) {
 
 	if resp.Wallet != nil {
 		resp.Wallet.MaxGiftAmount = 0
-		if giftPointsAllowedOrderType(req.Type) && resp.giftCapBaseCents > 0 && resp.Amount > 0 {
-			resp.Wallet.MaxGiftAmount = math.Floor(float64(resp.giftCapBaseCents)*resp.Wallet.MaxGiftRatio*100) / 100
+		resp.Wallet.MaxGiftRatio = 0
+		if giftPointsAllowedOrderType(req.Type) && resp.giftRatioOK && resp.giftCapBaseCents > 0 && resp.Amount > 0 {
+			if capPoints, err := services.CalcPointsCap(resp.giftCapBaseCents, resp.giftRatioNum, resp.giftRatioDen); err == nil {
+				resp.Wallet.MaxGiftAmount = float64(capPoints * 100)
+				resp.Wallet.MaxGiftRatio = float64(resp.giftRatioNum) / float64(resp.giftRatioDen)
+			}
 		}
 	}
 
@@ -174,6 +183,9 @@ func loadRentPayment(db *gorm.DB, userID, id string, resp *PaymentCalculateRespo
 	resp.Amount = float64(order.Deposit + order.ShippingFee)
 	if rent, ok := orderRentBaseCents(order); ok {
 		resp.giftCapBaseCents = int64(rent)
+		if num, den, ratioOK := resolveOrderPointsRatio(db, order); ratioOK {
+			resp.giftRatioNum, resp.giftRatioDen, resp.giftRatioOK = num, den, true
+		}
 	}
 	if payable, ok := rentOrderPayableCents(order); ok {
 		resp.Amount = float64(payable)
@@ -417,6 +429,12 @@ func loadRenewalPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) 
 	resp.Amount = float64(record.Amount)
 	if record.Amount > 0 {
 		resp.giftCapBaseCents = int64(record.Amount)
+		var order models.Order
+		if err := db.Where("id = ?", id).First(&order).Error; err == nil {
+			if num, den, ratioOK := resolveOrderPointsRatio(db, order); ratioOK {
+				resp.giftRatioNum, resp.giftRatioDen, resp.giftRatioOK = num, den, true
+			}
+		}
 	}
 	// 支付确认页需展示续期支付明细（此前 details 缺失 → 确认页明细面板空白）。
 	// 明细以 record 为准（Days + Amount，分契约）；续期天数在 confirm 时持久化

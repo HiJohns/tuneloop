@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { formatCents } from '../../utils/money'
 import { computeDisplayedCashCents } from '../../utils/paymentAmount.mjs'
+import { isGiftPointsAllowedType, shouldShowGiftEntry } from '../../utils/giftPoints.mjs'
 import { NOTICE_WARNING } from '../../utils/noticeStyles.mjs'
 import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { View, Text, ScrollView, Input } from '@tarojs/components'
@@ -37,6 +38,7 @@ export default function Payment() {
   })
   const pType = paramState.type
   const pId = paramState.id
+  const giftAllowed = isGiftPointsAllowedType(pType)
   const pAmount = parseFloat(paramState.amount || '0')
   const pSessionId = paramState.session_id
   // #2308: 支付成功但 WxBind 过期 → 需要用户重新授权微信完成注册。
@@ -437,7 +439,7 @@ export default function Payment() {
       amount: payAmount / 100,
       open_id: '',
       // gift_used likewise cents → yuan (server FromYuan).
-      gift_used: appliedCoupon ? 0 : (pType === 'membership' ? 0 : giftUsed),
+      gift_used: appliedCoupon || !giftAllowed ? 0 : giftUsed,
     }
     if (pType === 'membership' && pSessionId) {
       body.session_id = pSessionId
@@ -659,7 +661,7 @@ export default function Payment() {
         </View>
 
         {/* Points usage (only for non-refund, non-appeal) */}
-        {!isRefund && !appliedCoupon && pType !== 'appeal' && pType !== 'membership' && data.amount > 0 && maxGift > 0 && (
+        {!isRefund && shouldShowGiftEntry({ type: pType, appliedCoupon, amountCents: data.amount, maxGiftCents: maxGift }) && (
           <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 16, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#000', marginBottom: 12 }}>{t("使用乐币")}</Text>
 
