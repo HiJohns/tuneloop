@@ -110,19 +110,38 @@ export function buildLoginPoints(accounts) {
   return points
 }
 
-// D5：当前登录点标识。`login_context` 由登录成功时写入（`{type, context}`），
+// D5：当前登录点标识。`login_context` 由登录成功时写入（`{type, context, user_id?}`），
 // 登出清理；读取不到时返回空 key，页面不显示徽标（与今天行为一致）。
+// #3601: when user_id is present the key is user-scoped so another account with the
+// same type+context (e.g. customer:customer) never matches as "current".
 export function currentLoginPointKey(loginContext) {
   if (!loginContext || typeof loginContext !== 'object') return ''
-  if (loginContext.type === 'customer') return 'customer:customer'
-  const context = loginContext.context || ''
-  if (!context) return ''
-  return `org:${context}`
+  let suffix = ''
+  if (loginContext.type === 'customer') {
+    suffix = 'customer:customer'
+  } else {
+    const context = loginContext.context || ''
+    if (!context) return ''
+    suffix = `org:${context}`
+  }
+  const userId = loginContext.user_id ? String(loginContext.user_id) : ''
+  return userId ? `user:${userId}:${suffix}` : suffix
 }
 
 // 登录点是否就是当前登录点（`type` + `context`，顾客为 'customer'）。
+// #3601: `user:<user_id>:` keys additionally require the row user_id to match;
+// legacy keys without user_id keep the #3243 type+context behaviour (D9).
 export function isCurrentLoginPoint(item, key) {
   if (!item || !key) return false
+  if (key.startsWith('user:')) {
+    const rest = key.slice('user:'.length)
+    const sep = rest.indexOf(':')
+    if (sep <= 0) return false
+    const userId = rest.slice(0, sep)
+    const innerKey = rest.slice(sep + 1)
+    if (!item.user_id || String(item.user_id) !== userId) return false
+    return isCurrentLoginPoint(item, innerKey)
+  }
   if (item.type === 'customer') return key === 'customer:customer'
   if (!item.context) return false
   return key === `org:${item.context}`

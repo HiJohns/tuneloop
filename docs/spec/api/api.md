@@ -737,6 +737,8 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - 单上下文/单组织仍返回既有 `{access_token, refresh_token, expires_in, token_type}` 响应并设置 cookie。
 - 登录标识：`identifier` 支持用户名 / 邮箱 / 11 位手机号（邮箱/用户名大小写不敏感；手机号接受 `+86`/`86` 前缀）。非 11 位纯数字（如 `456789`）不是手机号，按未知用户名处理（`40006` 用户名或密码错误）。
 - `PostRegister` 自动登录遇到 selection 响应时内部选择 `customer` 上下文，失败则返回 `500/50000`，禁止以空 token 继续写 cookie。
+- **空 token 守卫（#3601）**：当 IAM 对账密登录返回 `200` 但响应既不是 `needs_context_selection` 又缺少 `access_token`（异常/版本不匹配）时，登录接口返回 `502 / 50001`「登录服务暂不可用，请稍后重试」，**不写** auth cookie、**不返回**空 token（与 `PostRegister` 既有空 token 守卫对称）。
+- **登录点派生权威（#3601）**：`member` 类型的零权限影子组织关系**不是登录点**（不进入 `contexts[]`）；例如 `linwx1978@163.com` 正确显示 3 个组织 + 顾客 = 4 个登录点。
 
 ### 2.2b 账密上下文选择与切换（#3565）
 
