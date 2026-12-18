@@ -5,8 +5,8 @@
   "plan_sha256": "c9ee84c7d8f0d2f1a5bf223f7127dcc6a1c6a67ef1636b28a0cf188c15f48bd6",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.6967301dd13c",
-    "commit": "6967301dd13c47a08e231d4c53128e8fc8526cf0",
+    "build": "1.0.475613115fc9",
+    "commit": "475613115fc9812b9b122507a54974088bf9e69f",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3602.md",
-  "timestamp": "20261217-205819",
+  "summary": "tmp/fix-summary-3602.md",
+  "timestamp": "20261218-030313",
   "checks": [
     {
       "id": "P1",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ef3a6df80c8073ccd8ab533718dac438002917f4); source head=cache baseline=cache command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ef3a6df80c8073ccd8ab533718dac438002917f4); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
