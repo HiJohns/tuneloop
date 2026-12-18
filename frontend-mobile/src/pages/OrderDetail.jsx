@@ -1227,7 +1227,7 @@ export default function OrderDetail() {
                 </View>
               )}
               {showStaffDeliver && (
-                <View onClick={() => navigate(`/staff/receive?order_id=${orderId}&instrument=${order.instrument_id}`)}
+                <View data-testid="staff-order-deliver-btn" onClick={() => navigate(`/staff/deliver?order_id=${orderId}&instrument=${order.instrument_id}`)}
                   className="w-full py-3 bg-green-700 text-white rounded-2xl font-black flex items-center justify-center gap-2 cursor-pointer">
                   <PackageCheck size={20} /><Text>代收货</Text>
                 </View>
