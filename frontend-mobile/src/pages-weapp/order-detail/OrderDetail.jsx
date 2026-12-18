@@ -717,13 +717,18 @@ export default function OrderDetail() {
               {Number(order.settlement.payable_shortfall) > 0 && (
                 <>
                 <Row label="需补缴" value={`¥${formatCents((Number(order.settlement.payable_shortfall) || 0))}`} color="#dc2626" />
-                {/* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点 */}
-                <View
-                  style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
-                  onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
-                >
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
-                </View>
+                {!isStaff ? (
+                  /* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点；#3609: 顾客侧 CTA 不进员工界面 */
+                  <View
+                    data-testid="shortfall-pay-cta"
+                    style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
+                    onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
+                  </View>
+                ) : (
+                  <Text data-testid="shortfall-staff-hint" style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600', marginTop: 4 }}>待顾客补缴</Text>
+                )}
                 </>
               )}
             </View>
