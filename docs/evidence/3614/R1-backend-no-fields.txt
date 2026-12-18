@@ -1,0 +1,15 @@
+# build=1.0.d7a7cfa8b2c0 # commit=d7a7cfa8b2c0b552beefd6e18bad4de5e4be0a12 # dirty=false
+# R1 --- PASS: TestAccountCancelNoRequiredFields3614 (0.82s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	1.757s
+R1_HTTP=200
+R1_CODE=20000
+R1_LOCAL_DELETED=1
+R1_IAM_WRITES=1
+R1_AUDIT_HAS_CREDENTIAL=0
+R1_WX_UNBOUND_NO_BINDING=0
+R1_WX_UNBOUND_BOUND=1
+R1_BINDINGS_AFTER=0
+R1_IAM_FINAL_STATUS=1
+R1_OK=1
+RESULT: PASS
