@@ -1,9 +1,11 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3601 — [Bug][P1] 密码登录多登录点账号未出现登录点选择；「切换登录点」显示微信绑定账号（测试1211）的顾客上下文
 Checks-Index: v1
 Tags: bug, code:go, code:js, ui, scope:mobile
 
+> Rev 2（plan_gap 补遗）：仅在 `### Files` 增列既有夹具 `frontend-mobile/scripts/page-smoke/account-select-2849.test.jsx` 与 `frontend-mobile/scripts/page-smoke/account-select-3243.test.jsx`（各仅新增清理共享 `token` 前置，不改既有断言）；实现范围、Verification Matrix、Evidence Contract 不变。
+>
 > [Core Update Required] `docs/spec/api/api.md` / `docs/spec/ui/ui.md` / `docs/cases/account-select.md` 需补充本次错误态与跨账号显示口径（见 `## Core Update`）。
 >
 > 分析基线：`origin/develop` @ `ff7f830be`（只读核对，未修改任何业务代码）。
@@ -196,7 +198,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: L
-- Basis: 3 个源码文件（2 前端 + 1 后端）+ 3 个新增定向测试 + 3 份文档同步 + 1 个证据 runner + 9 条证据行 + 1 份持久 pre-ready 报告；无 migration/DB；跨仓部署前置为人工验收（非代码）。
+- Basis: 3 个源码文件（2 前端 + 1 后端）+ 3 个新增定向测试 + 2 个既有 page-smoke 夹具（仅清理共享 token 前置，不改既有断言）+ 3 份文档同步 + 1 个证据 runner + 9 条证据行 + 1 份持久 pre-ready 报告；无 migration/DB；跨仓部署前置为人工验收（非代码）。
 - Confidence: high
 
 ### Files（变更文件清单）
@@ -206,6 +208,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/auth.go`
 - `frontend-mobile/scripts/page-smoke/account-select-3601.test.jsx`
 - `frontend-mobile/scripts/page-smoke/login-password-3601.test.jsx`
+- `frontend-mobile/scripts/page-smoke/account-select-2849.test.jsx`
+- `frontend-mobile/scripts/page-smoke/account-select-3243.test.jsx`
 - `backend/handlers/auth_login_contexts_3601_test.go`
 - `scripts/verify-3601.sh`
 - `docs/spec/api/api.md`
@@ -239,4 +243,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R9 | `bash scripts/verify-3601.sh r9` | `docs/evidence/3601/R9-docs.txt` | exit 0；首行 provenance；三文档锚点 + 小节端点检查输出 `DOC_API_EMPTY_TOKEN_502=1`、`DOC_UI_CURRENT_FAIL_NO_FALLBACK=1`、`DOC_UI_PWD_MODE_EXPIRED=1`、`DOC_UI_WX_DIFF_HINT=1`、`DOC_UI_MEMBER_NOT_LOGIN_POINT=1`、`DOC_CASE_ERROR_STATES=1`、`DOC_ENDPOINT_UNKNOWN=0`、`DOC_ENDPOINT_SECTION_TOTAL=4`；末行 `RESULT: PASS` | `DOC_API_EMPTY_TOKEN_502=1`、`DOC_UI_CURRENT_FAIL_NO_FALLBACK=1`、`DOC_UI_PWD_MODE_EXPIRED=1`、`DOC_UI_WX_DIFF_HINT=1`、`DOC_UI_MEMBER_NOT_LOGIN_POINT=1`、`DOC_CASE_ERROR_STATES=1`、`DOC_ENDPOINT_UNKNOWN=0`、`DOC_ENDPOINT_SECTION_TOTAL=4` | 任一文档未同步 → 对应 `DOC_*` 取 0；api 小节含未注册 tuneloop 端点 → `DOC_ENDPOINT_UNKNOWN` 非 0 或 `TOTAL` 失配 | dev |
 
 *Model: DeepSeek V4.1 Flash 1214*
+
 

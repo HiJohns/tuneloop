@@ -4,7 +4,7 @@
   "build": "1.0.61e2930e4c95",
   "commit": "61e2930e4c95d2abe36c5f6e4ff9bfce219768f0",
   "dirty": false,
-  "plan_sha256": "9173b889a2acc10d7bfc33ad74928562cc0cfe50ae5342cbbb417b26a90136e4",
+  "plan_sha256": "72963002aae0d94103f1932a87643270f35137464ceea592562ea88aed741a21",
   "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3601 (branch issue-3601, base origin/develop ef3a6df80)；定向 Go handler 测试 + Node 22 vitest/eslint/build:weapp；重命令经 heavy-run.sh --scope host；不跑全量 go test ./...",
   "checks_applied": [
     "light-heavy.md",
