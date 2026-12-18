@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
 # scripts/verify-3169.sh — evidence runner for #3169
-#   S2 前端：我的 → 设置 → 注销账号入口与独立二次确认页（H5 + weapp）
+#   S2 前端：我的 → 会员中心 → 注销账号入口与独立二次确认页（H5 + weapp；#3612 迁入会员中心）
 #
 # 用法：
-#   bash scripts/verify-3169.sh r1     # 设置页危险入口（真实 render + fireEvent）
+#   bash scripts/verify-3169.sh r1     # 会员中心危险入口 + 协议页无入口（真实 render + fireEvent）
 #   bash scripts/verify-3169.sh r2     # 确认页渲染：影响说明 / 两个输入框 / 48px 按钮
 #   bash scripts/verify-3169.sh r3     # 逐字确认客户端拦截（不匹配零请求）
 #   bash scripts/verify-3169.sh r4     # 阻断态 40921 / 40922
