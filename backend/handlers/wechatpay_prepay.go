@@ -76,18 +76,26 @@ func PrepayOrder(c *gin.Context) {
 		return
 	}
 
-	// #3521 乐币抵扣入口校验（prepay 侧统一判定，拒绝时不落支付记录）
+	// #3521/#3578 乐币抵扣入口校验（prepay 侧统一判定，拒绝时不落支付记录）
 	giftUsedCents := models.FromYuan(req.GiftUsed)
 	if req.GiftUsed < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣金额不合法"})
+		return
+	}
+	if req.GiftUsed > 0 && (req.GiftUsed != math.Trunc(req.GiftUsed) || giftUsedCents%100 != 0) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币必须为整点数（100 分/点）"})
 		return
 	}
 	if req.GiftUsed > 0 && req.CouponCode != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "优惠码与乐币不可同时使用"})
 		return
 	}
-	if req.GiftUsed > 0 && req.OrderType == "membership" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "会员费不支持乐币抵扣"})
+	if req.GiftUsed > 0 && !giftPointsAllowedOrderType(req.OrderType) {
+		if req.OrderType == "membership" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "会员费不支持乐币抵扣"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该支付类型不支持乐币抵扣"})
 		return
 	}
 
@@ -394,9 +402,23 @@ func PrepayOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币余额不足"})
 			return
 		}
-		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), tenantID, "")
-		maxGift := models.Cents(math.Floor(float64(grossCents) * ratio))
-		if giftUsedCents > maxGift {
+		rentBaseCents, baseMsg := resolvePrepayGiftBaseCents(db, req.OrderType, effectiveOrderID)
+		if baseMsg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": baseMsg})
+			return
+		}
+		var giftOrder models.Order
+		if err := db.Where("id = ?", effectiveOrderID).First(&giftOrder).Error; err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币比例配置无效，暂不可使用乐币"})
+			return
+		}
+		ratioNum, ratioDen, ratioOK := resolveOrderPointsRatio(db, giftOrder)
+		if !ratioOK {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币比例配置无效，暂不可使用乐币"})
+			return
+		}
+		capPoints, capErr := services.CalcPointsCap(int64(rentBaseCents), ratioNum, ratioDen)
+		if capErr != nil || giftUsedCents > models.Cents(capPoints*100) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣超出本单上限"})
 			return
 		}

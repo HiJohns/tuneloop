@@ -1,0 +1,34 @@
+# build=1.0.d7a7cfa8b2c0 # commit=d7a7cfa8b2c0b552beefd6e18bad4de5e4be0a12 # dirty=false
+R4_WEAPP_RENDER_ERRORS=0
+R4_WEAPP_CONFIRM_INPUT_ABSENT=1
+R4_WEAPP_PASSWORD_INPUT_ABSENT=1
+R4_WEAPP_MASKED_PHONE_VISIBLE=1
+R4_WEAPP_SUBMIT_BODY_EMPTY=1
+R4_WEAPP_SUCCESS=1
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-WEAPP 无确认输入、无密码框、直接提交 > does not render password input on weapp and submits {} successfully 1036ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
+R4_ORDERS_RENDERED=1
+R4_ORDER_JUMP=1
+R4_BILLS_RENDERED=1
+R4_BILL_JUMP=1
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-STATE 阻断/错误/终态回归 > renders 40921 order and 40922 bill blockers and jumps to the right routes 327ms
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-STATE 阻断/错误/终态回归 > keeps 40924/40303 terminal disabled, 50000 retryable, and maps 40923 to H5 inline / weapp top
+R4_FORBIDDEN_NO_RETRY=1
+R4_SERVER_ERROR_RETRY=1
+ Test Files  1 passed (1)
+      Tests  2 passed | 4 skipped (6)
+R4_WEAPP_RENDER_ERRORS=0
+R4_WEAPP_CONFIRM_INPUT_ABSENT=1
+R4_WEAPP_PASSWORD_INPUT_ABSENT=1
+R4_WEAPP_MASKED_PHONE_VISIBLE=1
+R4_WEAPP_SUBMIT_BODY_EMPTY=1
+R4_WEAPP_SUCCESS=1
+R4_ORDERS_RENDERED=1
+R4_ORDER_JUMP=1
+R4_BILLS_RENDERED=1
+R4_BILL_JUMP=1
+R4_FORBIDDEN_NO_RETRY=1
+R4_SERVER_ERROR_RETRY=1
+R4_VITEST_EXIT=0
+RESULT: PASS

@@ -90,6 +90,7 @@ import StaffInstruments from './pages/StaffInstruments'
 import StaffInstrumentDetail from './pages/StaffInstrumentDetail'
 import StaffInstrumentForm from './pages/StaffInstrumentForm'
 import StaffReceiveConfirm from './pages/StaffReceiveConfirm'
+import StaffDeliverConfirm from './pages/StaffDeliverConfirm'
 import ShippingInterface from './pages/ShippingInterface'
 import Search from './pages/Search'
 import ReceivingInterface from './pages/ReceivingInterface'
@@ -306,6 +307,7 @@ function App() {
         <Route path="/staff/instrument" element={<ProtectedRoute><StaffInstrumentDetail /></ProtectedRoute>} />
         <Route path="/staff/receiving/:orderId" element={<ProtectedRoute><PathParamRedirect to="/staff/receive" pathParam="orderId" queryParam="order_id" /></ProtectedRoute>} />
         <Route path="/staff/receive" element={<ProtectedRoute><StaffReceiveConfirm /></ProtectedRoute>} />
+        <Route path="/staff/deliver" element={<ProtectedRoute><StaffDeliverConfirm /></ProtectedRoute>} />
         <Route path="/staff/shipping" element={<ProtectedRoute><ShippingInterface /></ProtectedRoute>} />
         <Route path="/staff/receiving" element={<ProtectedRoute><ReceivingInterface /></ProtectedRoute>} />
         <Route path="/staff/orders" element={<ProtectedRoute><StaffOrders /></ProtectedRoute>} />

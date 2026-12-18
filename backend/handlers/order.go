@@ -222,6 +222,14 @@ func deriveActualRent(db *gorm.DB, order *models.Order, settlementData map[strin
 	return actualRentDays, actualRentCents
 }
 
+// settlementTotalRefundCents returns the order-detail actual refund total
+// (#3584): net cash refund (DB column) + prepaid points + gift points face
+// value. This is the settled record total, distinct from the preview/confirm
+// gross-amount total_refund and breakdown.total_refund (v2.3 accounting).
+func settlementTotalRefundCents(s models.Settlement) models.Cents {
+	return s.CashRefundable + s.PrepaidRefunded + s.GiftPointsRefunded
+}
+
 // buildFeeDetail (#1803 T2): 统一费用明细三段结构（实付段/应付段/净额段）——
 // 单一数据源（computeSettlement）。settled 态从落库 settlement.Breakdown 读
 // 三段（重建现场，与落库完全一致）；未 settled 态实时 computeSettlement。
@@ -243,6 +251,7 @@ func fetchSettlementData(db *gorm.DB, orderID string) map[string]interface{} {
 			"gift_points_refunded":  settlement.GiftPointsRefunded,
 			"cash_refundable":       settlement.CashRefundable,
 			"prepaid_refunded":      settlement.PrepaidRefunded,
+			"total_refund":          settlementTotalRefundCents(settlement),
 			"refund_method":         settlement.RefundMethod,
 			"refund_status":         settlement.RefundStatus,
 			"overdue_charges_total": settlement.OverdueChargesTotal,
@@ -261,17 +270,17 @@ func fetchSettlementData(db *gorm.DB, orderID string) map[string]interface{} {
 // detail (GET /orders/:id) and the damage notification detail
 // (GET /notifications/:id, ref.damage, #1858) so both surfaces show identical
 // refund/shortfall figures (fields mirror the legacy inline damageData shape).
-func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models.DamageReport, settlementData map[string]interface{}, pricingBreakdownData interface{}) map[string]interface{} {
-	// Staff photos live in instrument_media (batch_type=receiving,
-	// is_display=false) — the InspectReturn photo upload writes there.
-	// damage_assessments.photos JSONB is deprecated (#1708/#1710).
+// loadDamagePanelPhotos returns the damage confirmation photos for this order
+// (#3617). Primary authority is the order link written by InspectReturn
+// (object_type='order', object_id=order.ID). Legacy rows predating the link
+// have no object_type/object_id, so only when no linked photos exist and a
+// damage report is present do we fall back to unlinked receiving images
+// created around the report timestamp (same request: report first, media after).
+// A missing report never falls back (never leak all instrument history).
+func loadDamagePanelPhotos(db *gorm.DB, order *models.Order, damageReport *models.DamageReport) []string {
 	photos := []string{}
-	if order.InstrumentID != "" {
-		var receivingMedia []models.InstrumentMedia
-		db.Where("instrument_id = ? AND batch_type = ? AND file_type = ?",
-			order.InstrumentID, "receiving", "image").
-			Order("created_at asc").Find(&receivingMedia)
-		for _, m := range receivingMedia {
+	appendPhotos := func(media []models.InstrumentMedia) {
+		for _, m := range media {
 			url := m.StorageKey
 			if !strings.HasPrefix(url, "/uploads/") && !strings.HasPrefix(url, "http") {
 				url = "/uploads/media/" + url
@@ -279,6 +288,35 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 			photos = append(photos, url)
 		}
 	}
+
+	var receivingMedia []models.InstrumentMedia
+	db.Where("tenant_id = ? AND object_type = ? AND object_id = ? AND batch_type = ? AND file_type = ?",
+		order.TenantID, "order", order.ID, "receiving", "image").
+		Order("sort_order asc, created_at asc").Find(&receivingMedia)
+	if len(receivingMedia) > 0 {
+		appendPhotos(receivingMedia)
+		return photos
+	}
+
+	if damageReport == nil || order.InstrumentID == "" {
+		return photos
+	}
+	reportAt := damageReport.CreatedAt
+	db.Where("tenant_id = ? AND instrument_id = ? AND batch_type = ? AND file_type = ? "+
+		"AND (object_type IS NULL OR object_type = '' OR object_id IS NULL) "+
+		"AND created_at >= ? AND created_at <= ?",
+		order.TenantID, order.InstrumentID, "receiving", "image",
+		reportAt.Add(-1*time.Minute), reportAt.Add(5*time.Minute)).
+		Order("sort_order asc, created_at asc").Find(&receivingMedia)
+	appendPhotos(receivingMedia)
+	return photos
+}
+
+func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models.DamageReport, settlementData map[string]interface{}, pricingBreakdownData interface{}) map[string]interface{} {
+	// Staff photos live in instrument_media (batch_type=receiving,
+	// is_display=false) — the InspectReturn photo upload writes there.
+	// damage_assessments.photos JSONB is deprecated (#1708/#1710).
+	photos := loadDamagePanelPhotos(db, order, damageReport)
 
 	// Actual rent days: settlement if present, else derive from the pricing
 	// breakdown (actual tier fields) or delivered_at→returned_at. All amounts
@@ -653,22 +691,55 @@ func GetOrder(c *gin.Context) {
 	var settlements []models.Settlement
 	db.Where("order_id = ?", orderID).Order("created_at DESC").Find(&settlements)
 	for _, s := range settlements {
-		totalRefund := s.CashRefundable + s.PrepaidRefunded + s.GiftPointsRefunded
-		if totalRefund <= 0 {
+		// #3584: each settlement splits into one row per actual refund channel.
+		// method=wechat_pay carries cash only — gift points and prepaid points
+		// are recorded on their own rows (zero components omitted; all-zero
+		// settlements filtered entirely to keep #1856 semantics).
+		if settlementTotalRefundCents(s) <= 0 {
 			continue
 		}
-		refundEntries = append(refundEntries, refundEntry{
-			ID:     s.ID,
-			Amount: float64(totalRefund), // #1743: 分契约
-			Breakdown: map[string]float64{
-				"cash":    float64(s.CashRefundable),
-				"prepaid": float64(s.PrepaidRefunded),
-				"gift":    float64(s.GiftPointsRefunded),
-			},
-			Method:    s.RefundMethod,
-			Status:    s.RefundStatus,
-			CreatedAt: s.CreatedAt,
-		})
+		if s.CashRefundable > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID,
+				Amount: float64(s.CashRefundable), // #1743: 分契约
+				Breakdown: map[string]float64{
+					"cash":    float64(s.CashRefundable),
+					"prepaid": 0,
+					"gift":    0,
+				},
+				Method:    s.RefundMethod,
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
+		if s.PrepaidRefunded > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID + ":prepaid",
+				Amount: float64(s.PrepaidRefunded),
+				Breakdown: map[string]float64{
+					"cash":    0,
+					"prepaid": float64(s.PrepaidRefunded),
+					"gift":    0,
+				},
+				Method:    "prepaid",
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
+		if s.GiftPointsRefunded > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID + ":gift",
+				Amount: float64(s.GiftPointsRefunded),
+				Breakdown: map[string]float64{
+					"cash":    0,
+					"prepaid": 0,
+					"gift":    float64(s.GiftPointsRefunded),
+				},
+				Method:    "gift_points",
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
 	}
 
 	// Fetch guarantors for deposit-free orders (#1557)
@@ -1104,6 +1175,8 @@ func ReturnOrder(c *gin.Context) {
 				TenantID:     order.TenantID,
 				OrgID:        order.OrgID,
 				InstrumentID: &order.InstrumentID,
+				ObjectType:   "order",
+				ObjectID:     stringPtr(orderID),
 				BatchID:      batchID,
 				BatchType:    "returning",
 				FileName:     fmt.Sprintf("return_%d.jpg", i+1),

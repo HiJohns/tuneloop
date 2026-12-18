@@ -1,0 +1,11 @@
+# build=1.0.d7a7cfa8b2c0 # commit=d7a7cfa8b2c0b552beefd6e18bad4de5e4be0a12 # dirty=false
+# ui_md_section=2.26 lines=40
+# registry=500 endpoints
+R6_DOC_API=1
+R6_DOC_UI=1
+R6_DOC_FEATURES=1
+R6_DOC_LIFECYCLE=1
+R6_DOC_H5WEAPP=1
+R6_DOC_NO_OLD_REQUIRED=1
+R6_ENDPOINT_IN_REGISTRY=1
+RESULT: PASS

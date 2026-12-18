@@ -1,0 +1,77 @@
+# build=1.0.5ef605604dc1 # commit=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4 # dirty=false
+GENERATED_AT_HEAD=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4
+# --- cd backend && go build ./... (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633624115 wait_ms=10824
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=10824
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633651928 hold_ms=27813
+R3_GO_BUILD_EXIT=0
+EXPECT:R3_GO_BUILD_EXIT=0 OK
+# --- cd backend && go test ./... -run "^$" -count=1 (compile smoke, exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633665533 wait_ms=12369
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=12369
+ok  	tuneloop-backend	0.033s [no tests to run]
+?   	tuneloop-backend/assets	[no test files]
+ok  	tuneloop-backend/bindmsg	0.017s [no tests to run]
+?   	tuneloop-backend/cmd/migrate	[no test files]
+ok  	tuneloop-backend/database	0.024s [no tests to run]
+ok  	tuneloop-backend/handlers	0.636s [no tests to run]
+ok  	tuneloop-backend/handlers/testfixtures	0.096s [no tests to run]
+?   	tuneloop-backend/internal/engine	[no test files]
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.030s [no tests to run]
+ok  	tuneloop-backend/models	0.014s [no tests to run]
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+ok  	tuneloop-backend/service	0.017s [no tests to run]
+ok  	tuneloop-backend/services	0.024s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.007s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.010s [no tests to run]
+ok  	tuneloop-backend/testutil	0.024s [no tests to run]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633739311 hold_ms=73778
+R3_GO_COMPILE_SMOKE_EXIT=0
+EXPECT:R3_GO_COMPILE_SMOKE_EXIT=0 OK
+# --- eslint MerchantManagement.jsx (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633750481 wait_ms=9941
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=9941
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633752904 hold_ms=2423
+R3_ESLINT_NO_UNDEF=0
+R3_ESLINT_EXIT=0
+EXPECT:R3_ESLINT_NO_UNDEF=0 OK
+EXPECT:R3_ESLINT_EXIT=0 OK
+# --- cd frontend-pc && vite build (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633754799 wait_ms=342
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=342
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4134 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
+dist/assets/index-XoZ5y_q5.js   2,706.27 kB │ gzip: 836.51 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 31.39s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633787323 hold_ms=32524
+R3_PC_BUILD_EXIT=0
+EXPECT:R3_PC_BUILD_EXIT=0 OK
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

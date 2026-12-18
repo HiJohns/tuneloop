@@ -5,6 +5,8 @@
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
 > fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ---
 
 ## 一、设计原则
@@ -212,7 +214,8 @@
 | `StaffInstruments.jsx` | `/staff/instruments` | 员工乐器管理 |
 | ~~`StaffOrderDetail.jsx`~~ | `/staff/orders/:id` | 已移除死壳（#2191）；该路由由 `OrderDetail.jsx` 承载 |
 | `StaffOrders.jsx` | `/staff/orders` | 员工订单管理 |
-| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工收货确认 |
+| `StaffDeliverConfirm.jsx` | `/staff/deliver` | 员工代收货确认（`shipped`；`PUT /api/warehouse/orders/:id/delivery`） |
+| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工归还接收确认（`returning`；`PUT /api/warehouse/orders/:id/return-inspect`） |
 | `Success.jsx` | `/success` | 成功页 |
 
 **迁移状态**: 所有 29 个 `.jsx` 页面已完成 HTML 标签迁移（`<div>`→`<View>`等），可通过 Vite（taro-shim 映射）和 Taro（原生编译）双构建。Taro 专有页面（`index.tsx`）与 Vite 页面（`*.jsx`）共存。
@@ -243,7 +246,8 @@
 | `/staff/instrument/new` | `StaffInstrumentForm` | 必须 | 新建乐器 |
 | `/staff/shipping` | `ShippingInterface` | 必须 | 发货界面 |
 | `/staff/receiving` | `ReceivingInterface` | 必须 | 收货界面 |
-| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 收货确认 |
+| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 归还接收确认 |
+| `/staff/deliver` | `StaffDeliverConfirm` | 必须 | 员工代收货确认 |
 
 ---
 
@@ -915,7 +919,7 @@ API 来源：
 | 已认证 | `face_verified=true` 且正反面齐 | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517） |
 | 缺正反面（置灰占位） | 未认证且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
 | 已上传待采集 | 正反面齐且 `id_verify_status=uploaded`（或首帧空值） | 「身份证照片已上传」+「待完成人脸识别」（琥珀色标题，**非红色**） | 「发起人脸识别」CTA |
-| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」 | 无 CTA（不显示「审核未通过」/「发起/重新发起人脸识别」） |
+| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
 | 已拒绝 | 正反面齐且 `id_verify_status=rejected` | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」） | 「发起人脸识别」CTA（重新发起入口） |
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
@@ -986,7 +990,7 @@ API 来源：
 |------|------|------|
 | `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正面 + 反面 + 第二证件照；#3562 第二证件类型必选） |
 | `uploaded`（已上传照片未采集） | 「提交自拍核身素材」按钮（#1807：不再提示人脸认证） | 拉起自拍采集（weapp 相机 / H5 上传）→ `POST /user/face-capture` |
-| `pending_review` | 琥珀色「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」（#3486） | 无 CTA（等待人工审核；不显示「审核未通过」/「重新发起」） |
+| `pending_review` | 琥珀色「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」（#3486）；后端不完整批次时追加恢复提示（`edit-face-verify-resume-hint` + `edit-face-verify-resume-cta`「查看实名认证进度」） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「重新发起」）；仅后端 `latest_batch.status=pending && has_image=true && has_video=false` 时显示「查看实名认证进度」入口进入核身页，不自动跳转（#3605） |
 | `verified` | ✅ 已认证（绿底）+ 姓名 + 掩码身份证 + 方法（腾讯云/人工） | 无 |
 | `rejected` | 红色「⚠️ 审核未通过」+「驳回原因：<id_verify_reject_reason>」（空时回落「请重新发起人脸识别」）+「请重新采集人脸信息后再次提交」（#3486） | 重新采集入口（weapp 相机快门 / H5「发起人脸识别」按钮） |
 
@@ -998,7 +1002,7 @@ API 来源：
 **上传离开 / 取消 / 恢复 / 部分失败（#3491）**:
 - **上传中不得强制停留**：weapp 进度文案为「正在上传 X%（可离开本页，返回后可继续或查看状态）」/无进度「正在上传…（可离开本页，返回后可继续或查看状态）」；H5 显示「正在上传，可离开本页；返回后可查看上传状态」（按钮文字保留「处理中...」）。**禁止**出现强制用户停留的旧文案。双方均提供取消控件：weapp「取消上传并返回」、H5「取消上传」；取消即 abort 本地上传、保留恢复标记 `face_capture_upload_resume_v1`；H5 取消后显式提示「已取消上传，可重试」。
 - **返回/再显示刷新**：页面使用 platform `useDidShow` 重新请求 `GET /api/users/me` 与 `GET /api/user/face-capture/status`。
-- **恢复面板**（`data-testid="face-verify-resume-panel"`）：`status === 'pending_review'` 且后端 `latest_batch.status === 'pending'`、`has_image === true`、`has_video === false` 且存在本地 resume marker 时显示。标题「实名认证上传未完成」，正文「照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。」；无可用本地视频路径时追加「原视频临时文件已失效，请重新采集视频或仅提交照片。」。控件：「继续上传视频」（仅 weapp 有临时视频路径时，带 `batch_id` 追加既有 pending 批次，上传中显示「正在上传视频 X%（可离开本页，返回后可继续查看）」与「取消上传并返回」，失败显式展示「视频上传失败：<原因>」并可重试）、「重新采集」、「仅提交照片」。无 resume marker 的同状态批次不显示恢复面板。
+- **恢复面板**（`data-testid="face-verify-resume-panel"`）：`status === 'pending_review'` 且后端 `latest_batch.status === 'pending'`、`has_image === true`、`has_video === false` 且查询成功时显示（面板可见性由后端完整度唯一决定，不要求本地 resume marker）。标题「实名认证上传未完成」，正文「照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。」；本地 marker 缺失或 `videoPath` 为空时仍显示面板并追加「原视频临时文件已失效，请重新采集视频或仅提交照片。」，隐藏「继续上传视频」、保留「重新采集」「仅提交照片」。控件：「继续上传视频」（仅 weapp 有临时视频路径时，带 `batch_id` 追加既有 pending 批次，上传中显示「正在上传视频 X%（可离开本页，返回后可继续查看）」与「取消上传并返回」，失败显式展示「视频上传失败：<原因>」并可重试）、「重新采集」、「仅提交照片」。点「仅提交照片」后本次会话关闭面板（`resumeDismissed`）；`has_video=true` 或查询失败/字段损坏时不显示恢复面板（#3605）。
 - **状态查询失败**：`/api/user/face-capture/status` 请求失败、非 20000、或 `latest_batch` 存在但 `has_image`/`has_video` 任一非 boolean → 显示「上传状态查询失败，请重试」+ 重试入口（`data-testid="face-verify-batch-query-failed"` / `face-verify-batch-retry`），不显示恢复面板、不猜测完成/未完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
 - **H5 视频部分失败**：响应 `video_saved === false` 不得 toast 后直接成功；必须持久显示「视频保存失败，仅照片已提交」+「重试视频」（仅 `video` + `batch_id` 追加既有批次）与「仅提交照片」，保留已选素材与恢复标记直到成功或用户明确选择仅提交照片。weapp 保留 `askVideoFail` 的「重试视频 / 仅提交照片」语义与原有进度/重试/失败反馈。
 
@@ -1074,7 +1078,7 @@ API 来源：
 - 顶部说明：平台员工可见全量用户（非 org 隔离）；商户数据仍 tenant 隔离
 - 支持 URL 参数 `?user_id=<id>` 按用户筛选（从用户详情「去审核队列」链接带入），显示筛选 Tag 可清除
 - 列表：待审核批次（pending_review）→ 用户姓名 + 证件照片（按批次 `kind` 分组：注册核身/身份证复审仅身份证正面/反面；`second_doc` 仅第二证件照）+ 自拍图/视频（可播放）+ 提交时间
-- **认证对象（#3560）**：队列最左侧新增「认证对象」纯文本列（`<Text data-testid="queue-review-target">`，不使用 Tag/不加多余标签）——`second_doc` →「第二证件」，`registration` / `identity` / 空或未知 →「身份证」；每行只展示本审核对象的信息与素材（身份证行无第二证件信息/素材，第二证件行仅第二证件照且自拍列「不适用」）；移除旧版实名采集状态标签、第二证件认证状态标签以及原「审核类型」Tag 列；队列不展示无有效素材的空待审行（空素材 pending 由后端过滤并在启动/删除清空时撤回）
+- **认证对象（#3560）**（#3603 合并列口径）：队列最左侧唯一「认证对象」纯文本列（`<Text data-testid="queue-review-target">`，不使用 Tag/不加多余标签）——`second_doc` → 用户所选第二证件类型中文（`student` →「学生证」、`teacher` →「教职工证」、`work` →「工作证」、`other` →「其他」，历史未知值回退原串）；`id_photo_other_type` 为空/null/仅空白的历史第二证件行显示「第二证件（未指定类型）」（不空白、不显示 `-`、不误显「身份证」）；`registration` / `identity` / 空或未知 →「身份证」（历史 #3560 曾以「第二证件」作为第二证件行取值，自 #3603 起由所选类型/兼容文案取代）；不再展示独立「第二证件类型」列及 `第二证件类型：` 前缀（不再注册 `queue-second-doc-type`；弹窗/历史只读类型展示保留，见下）；每行只展示本审核对象的信息与素材（身份证行无第二证件信息/素材，第二证件行仅第二证件照且自拍列「不适用」）；移除旧版实名采集状态标签、第二证件认证状态标签以及原「审核类型」Tag 列；队列不展示无有效素材的空待审行（空素材 pending 由后端过滤并在启动/删除清空时撤回）
 - **审核类型（#3548）**（弹窗/类型词表保留；队列列已由 #3560「认证对象」纯文本列取代）：弹窗标题/类型标签与行级完整词表仍保留——`registration` →「实名核身审核（身份证+人脸）」、`second_doc` →「第二证件复审（仅第二证件照）」、`identity` →「身份证复审（身份证正反面）」；同用户 `registration` 与 `second_doc` 两条 pending 时两行可一眼区分（队列展示见上条 #3560）
 - **照片分组（#3548）**：`GET /api/admin/face-review/queue` 的 `id_photos` 按 `kind` 分组返回（`registration` / `identity` 仅身份证正面/反面 + 自拍素材，`second_doc` 仅第二证件照）；证件照片列与弹窗 `IDPhotoCompare` 直接消费分组结果——非 `second_doc` 标签为「证件照正面」「证件照反面」，`second_doc` 仅「第二证件照」
 - **弹窗标题（#3548）**：通过/驳回弹窗标题随批次类型变化——`second_doc` 为「通过第二证件复审」/「驳回第二证件复审」，注册核身为「通过实名核身审核」/「驳回实名核身审核」，`identity` 为「通过身份证复审」/「驳回身份证复审」；弹窗内容顶部展示审核类型标签（`faceReviewQueueLabel`），不再使用旧通用标题；`second_doc` 自拍照片/自拍视频列显示「不适用」
@@ -1086,10 +1090,11 @@ API 来源：
   - **第二证件通过/驳回弹窗（#3518/#3562）**：显示用户姓名（`data-testid="second-doc-user-name"`）、第二证件照（仅「第二证件照」标签，不显示证件照正面/反面）、**第二证件类型只读行**——用户有类型时 `data-testid="second-doc-history-type"`，文案「第二证件类型：{中文}（用户提交，只读）」；历史空类型 `data-testid="second-doc-type-unset"`，文案「第二证件类型：未指定（历史数据）」，不阻塞审核；通过/驳回弹窗均展示该行；保留「最近核身/注册核身批次自拍照片与视频」区块（`data-testid="second-doc-face-capture"`）——`latest_face_capture` 存在时展示「来源批次：<batch_id> · <registration> · 提交时间：<时间>」与自拍照片（可放大预览）/自拍视频（`video controls` 可播放），缺失或某类为空时明确显示「无」，无核身批次显示「最近核身/注册核身批次：无」（接口无素材 `无则「无」`）；不新增类型选择控件、不新增视频上传。
 - 操作：「通过」/「驳回」
 - **驳回操作**（#3298 / #3547）：驳回对话框必须选「驳回类型」（5 类：姓名与身份证不一致 / 身份证照片不清晰或不完整 / 自拍与本人或证件照不符 / 身份证已过期 / 其他（见审核备注））。**标准 4 类**驳回原因选填——选中类型后「确认驳回」即可用，原因框 placeholder 为「审核备注（选填，仅供内部留痕；标准驳回类型无需填写）」；**仅选择「其他（见审核备注）」时驳回原因/审核备注必填**——未填时「确认驳回」禁用并显示可见提示「选择「其他」时请填写驳回原因」，placeholder 为「驳回原因（必填，将展示给顾客并写入审核备注）」。**姓名与身份证不一致时只能驳回**，不得通过。顾客侧收到「类型标签 + 处理指引」文案（如「姓名与身份证不一致：请重新上传本人身份证照片…」）；标准 4 类不展示审核备注后缀，仅「其他」追加「（审核备注：<原因>）」。
+  - **`kind=second_doc` 驳回（#3604）**：驳回弹窗仅提供 2 项——「第二证件照片不清晰或不完整」（`id_photo_unclear`）与「其他（见审核备注）」（`other`），不出现「身份证照片…」等身份证专属文案；标准类原因选填 / 其他必填规则不变。历史列表/详情驳回类型标签按批次 `kind` 展示（`second_doc` → 第二证件语义、`registration`/`identity` → 原身份证口径）；历史筛选下拉保持全局 5 项 wire 值。`registration`/`identity` 弹窗保持 5 项原口径。
 - 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 结构化文案，顾客端显示重新采集
 - **隐私边界**: 不展示身份证号明文（仅姓名 + 证件照，审核用）；顾客端仅展示掩码身份证
 - **历史留存（#2242 / #3298）**: 页面分「待审核 / 审核历史」两个 Tab——
-  - 审核队列在「认证对象」列后新增「第二证件类型」列：`kind==='second_doc'` 渲染 `data-testid="queue-second-doc-type"`（中文标签，空值显示「未指定（历史数据）」）；其他 `kind` 显示 `-`（#3562）
+  - 队列不再有独立「第二证件类型」列：`kind==='second_doc'` 在合并后的最左「认证对象」列（`data-testid="queue-review-target"`）只读显示用户所选类型（学生证/教职工证/工作证/其他，历史空类型显示「第二证件（未指定类型）」）；`registration` / `identity` 等显示「身份证」，无 `第二证件类型：` 前缀；弹窗与审核历史仍保留只读类型展示（`second-doc-history-type` / `second-doc-type-unset` / `history-second-doc-type` / `history-second-doc-type-unset`，空值「未指定（历史数据）」）（#3603）
   - 历史列：审核时间 / 实名姓名（含用户）/ 批次类型 / 结果 / 姓名一致性 / 确认时间 / 驳回类型 / 驳回原因 / 审核人 / 查看详情
   - 支持**按实名姓名搜索**（服务端 `real_name`）+ 结果筛选（通过/驳回）+ **驳回类型筛选**（`reject_code`）+ 服务端分页
   - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 姓名一致性 / 确认时间 / 驳回类型 / 第二证件类型（#3562：非空显示中文标签，空值显示「未指定（历史数据）」）/ 驳回原因 / 审核时间 / 审核人）
@@ -1138,7 +1143,7 @@ API 来源：
 | 身份证信息采集保存 | 「实名信息已采集」 | 消息列表可见 |
 | 证件照拒绝采用 | 「证件照未通过，请重新上传」 | 消息列表可见 + 警告条（§2.6.2b）恢复提醒 |
 | 人脸批次审核通过/驳回 | 复用 face-review 通知 | 顾客端状态联动 |
-| 第二证件复审批次审核通过/驳回（`kind=second_doc`，#3545） | 通过：「第二证件审核已通过」；驳回：「第二证件审核未通过，请重新提交」（`ntype=id_verify`，正文原因按结构化 `rejectText`） | 消息列表可见；不改变 `id_verify_status` 五态，也不声称人脸核身/实名认证结果 |
+| 第二证件复审批次审核通过/驳回（`kind=second_doc`，#3545/#3604） | 通过：「第二证件审核已通过」；驳回：「第二证件审核未通过，请重新提交」（`ntype=id_verify`，驳回原因使用第二证件语义 `rejectText`，如 `第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片`，不含「身份证」文案） | 消息列表可见；不改变 `id_verify_status` 五态，也不声称人脸核身/实名认证结果 |
 
 #### 2.6.2d 员工发货页核身校验（#1787）
 **ShippingInterface.jsx**（weapp+h5 共享）:
@@ -1344,7 +1349,7 @@ API 来源：
 |------|:---:|:---:|:---:|
 | `/my-repairs` | 我的维修工单列表 + 创建入口 | 本网点维修工单列表 + 待发回填物流 | 我的维修 + 待维修列表 |
 | `/repair` | ❌ 不可达 | **验收面板**（已修复 · 本站点 · 非本单维修人） | 维修面板（开始/记录/完成/接手） |
-| `/repair-request` | 维修工单详情 + 接受/拒绝报价 + 支付 + 评价/申诉 | 本单站点：收发货/过程记录 | 本单站点：报价/维修/过程记录 |
+| `/repair-request` | 维修工单详情 + 接受/拒绝报价 + 支付 + 评价/申诉 | 本单站点：收发货/过程记录 | 本单站点 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）：报价/维修/过程记录 |
 | `/create-repair` | **已删除（#2055）** | — | — |
 | `/receiving-repair-scan` | ❌ | 收货识别 | — |
 | `/staff/repair-scan` | ❌ | 转出中转处理 | — |
@@ -1358,7 +1363,7 @@ API 来源：
 - **R4** 接手仅限同站点（操作员站点 ∩ 乐器 current_site_id）
 - **R5** 改派负责人仅 `site_admin`
 - **R6** 遗留维保（maintenance）模块废弃（前端 4 页/路由移除，表数据保留）
-- **R7** 报价可见性：顾客本人 / 报价所属站点成员；无归属返回空集
+- **R7** 报价可见性：顾客本人 / 该单所属站点成员 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）；无归属返回空集
 
 **通用要求**：错误反馈一律 `dialog.alert`（weapp 无全局 alert）；时间按 §1.6；照片经 `photoSrc` 补 origin + 点击 `previewImage`；异步按钮须 loading/disabled 防重；跨端控件用 Taro 组件（禁原生 `<textarea>/<input>`）。
 
@@ -1367,7 +1372,7 @@ API 来源：
 **角色视图**（顶部 tab 由角色生成）：
 - 顾客：我的维修服务（`user/repair-services`）+ 只读「历史维修工单」区（本人 `repair_requests`，仅查看/跟进，**无创建**——创建已废弃 #2055）
 - 网点员工：本网点维修工单列表 + 「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）
-- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）
+- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；商户级技师按本商户全部网点可见（`sites.tenant_id = tid`）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -1399,14 +1404,14 @@ API 来源：
 
 #### 2.9.3 维修工单详情 `/repair-request`
 
-**可见性**：顾客本人 / 该单站点（`site_id`、`transit_site_id`、`controlled_site_id`）成员；其余 404（防探测）。受控情形对站点成员脱敏顾客联系信息（§双向脱敏）。**#2229 注**：受控商户维修**当前不支持**，故 PC 商户/网点管理员服务单列表所见顾客信息为**完整值**（不脱敏）；维修师信息对用户、用户信息对商户**双向可见**。
+**可见性**：顾客本人 / 该单站点（`site_id`、`transit_site_id`、`controlled_site_id`）成员 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid，覆盖本商户所属网点）；其余 404（防探测）。受控情形对站点成员脱敏顾客联系信息（§双向脱敏）。**#2229 注**：受控商户维修**当前不支持**，故 PC 商户/网点管理员服务单列表所见顾客信息为**完整值**（不脱敏）；维修师信息对用户、用户信息对商户**双向可见**。
 
 **阶段面板**（按状态 + 站点归属）：
-- 待估价：报价列表（R7 隔离）+ 维修师报价表单（技师，本单受控网点）
+- 待估价：报价列表（R7 隔离）+ 维修师报价表单（技师：本单站点有效角色含 `repair_technician`，或覆盖该站点的商户级技师；报价归属工单站点）
 - 待付款：支付入口（顾客）；价格明细（分 → /100）
 - 待发送：填物流（顾客）
 - 已发货/转入中：网点/中转网点收货（含拆箱拍照）
-- 维修中：维修师过程记录（**技师/员工可见输入表单**）+ 完成维修；重新报价（仅一次）
+- 维修中：维修师过程记录（**技师/员工可见输入表单**，含覆盖该站点的商户级技师）+ 完成维修；重新报价（仅一次）
 - 待发回：员工填发回物流
 - 已发回：顾客确认收货 → 评价/申诉
 
@@ -1484,6 +1489,8 @@ API 来源：
 - 日期口径（#1847）：`end_date` 列存租期末日（start + rent_days − 1）；「预计到期日 / 预期归还日」展示 = start + rent_days（归还截止日，LeaseInfo 计算口径）。租期展示一律走计算口径，裸读 end_date 会比预期归还早一天
 - 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费
 - 结算明细（已完成订单）：原始租金、实收租金、实际天数、可退现金、退款方式/状态
+- 退款区（#3584）按行分列「现金退款」（`settlement.cash_refundable`，实际现金净退款，`>0` 时显示）、「退回预付点」（`settlement.prepaid_refunded`，`>0` 时显示）、「乐币退还」（`settlement.gift_points_refunded`，`>0` 时显示）、「退款合计」（只读后端 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；退款区显示条件与结算状态「已退款/无需退款」判定均用 `Number(settlement.total_refund) > 0`
+- 收支记录（#3584）：逐条渲染后端拆分的 `refund_records`，按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -1747,9 +1754,9 @@ API 来源：
 
 **功能**:
  1. **租金计算** — 实际租期 × 日租金
-2. **赠点调整** — 已用赠点 vs 可用额度（`floor(实际租金 × cap_rate / 100)`），超额自动退回 promo_points
+2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 原实付现金 / 应退总额 / 可提现（原路退回）
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`。归还结算预览口径（毛额）；订单详情 `settlement.total_refund` 为实际退还合计（`settlements.cash_refundable` + `prepaid_refunded` + `gift_points_refunded`），见 §2.11（不改本节预览 `total_refund` 公式）
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -1760,10 +1767,10 @@ API 来源：
 **组件**: `frontend-mobile/src/pages/Checkout.jsx`
 
 **功能**: 在 `SingleCheckout`（独立租琴）结算时：
-- 展示当前赠点余额
-- 可选使用赠点抵扣（输入抵扣金额）
-- 赠点由系统自动计算（根据 points_policy.cap_rate 限定最高使用比例）
-- 底部确认栏显示：月租金、租期、押金、运费、赠点优惠、实付合计
+- 展示当前乐币余额
+- 仅 `rent`/`renewal` 可使用乐币；可选使用乐币抵扣（输入整数元/整点金额）
+- 乐币由系统自动计算（来源为下单快照 `points_policy_snapshot`，基数为券后租金，最高使用比例为快照 `ratio_snapshot`；押金/物流等其他费用不进基数）；非 `rent`/`renewal` 不展示乐币入口（`max_gift_amount = 0`）
+- 底部确认栏显示：月租金、租期、押金、运费、乐币优惠、实付合计
 
 
 ---
@@ -1804,10 +1811,12 @@ API 来源：
 **页面结构（自上而下）**:
 1. **会员等级卡**：当前档位名称（`/users/me` 的 `membership_level_name`，未定级显示「普通会员」）；卡片底部以分隔线 + 居中提示小字「请详细阅读页面下方会员规则与权益手册」（`text-xs text-amber-700`，`leading-relaxed`，#2273）
 2. **会员权益卡**（#1830 新增）：标题「会员权益」+ 当前档位名；内容 = `GET /api/membership/benefits?level_id=当前档`（admin 在 PC 会员级别管理维护）。行结构：标题加粗 + 说明小字；权益为空时不渲染该卡；用户等级变化后重新拉取自动跟随（仅展示当前档位，无切换器）
-3. **统计卡**：消费总额（元）；**积分**（`promo_points ÷ 100` 按元计，无单位——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
-4. **推广二维码卡**：文案「邀请好友注册，赚取奖励积分」
+3. **统计卡**：消费总额（元）；**乐币**（`promo_points` 存分，页面 `÷ 100` 按 1 乐币 = 1 元展示——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
+4. **推广二维码卡**：文案「邀请好友注册，赚取奖励乐币」
 5. **收货地址卡**：新增/编辑地址表单为跨端控件（Taro `Input` + 省/市/区 `Picker`，三级联动）
-6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现积分 / 积分使用 / 其他权益），所有会员一致
+6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现乐币 / 乐币使用 / 其他权益），所有会员一致
+
+**注销账号危险入口（#3612）**：推广二维码卡之后、会员规则与权益手册卡之前，独立危险区块 + 红色文案「注销账号」，跳转 H5 `/account-cancel` / weapp `/pages-weapp/account-cancel/index`；随会员中心顾客门控；协议页不提供。
 
 ---
 
@@ -1955,10 +1964,10 @@ API 来源：
 ### 2.21.2 PC 审核页：注册核身与第二证件复审分离（#2313）
 
 > PC「实名审核队列」按 `kind` 分开展示与操作：
-> - `kind=registration`：只展示/提交实名 5 项与通过/驳回；第二证件类型列显示 `-`，不展示类型选择控件，不要求 `second_doc_type`。
-> - `kind=second_doc`：独立条目，展示第二证件照片与用户所选类型（队列「第二证件类型」列 + 通过/驳回弹窗只读行；空值「未指定（历史数据）」）；**无类型选择控件**（#3562），历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）；审核快照记录用户当前类型（空类型省略键）。
+> - `kind=registration`：只展示/提交实名 5 项与通过/驳回；队列「认证对象」列显示「身份证」，无独立「第二证件类型」列/前缀，不展示类型选择控件，不要求 `second_doc_type`（#3603）。
+> - `kind=second_doc`：独立条目，展示第二证件照片与用户所选类型（队列合并后的最左「认证对象」列显示所选类型：学生证/教职工证/工作证/其他，历史空类型「第二证件（未指定类型）」；通过/驳回弹窗只读行空值「未指定（历史数据）」）；**无类型选择控件**（#3562），历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）；审核快照记录用户当前类型（空类型省略键）。
 > - 两批次的通过/驳回互不影响；删除第二证件后待审 second_doc 批次自动 rejected（后端 #2311）。
-> - **#3548 类型区分与照片分组（弹窗/照片分组保留）**：`id_photos` 按 `kind` 分组（`second_doc` 仅第二证件照，注册核身仅身份证正反面）；弹窗标题随类型变为「通过第二证件复审」/「驳回第二证件复审」/「通过实名核身审核」/「驳回实名核身审核」，弹窗内展示审核类型标签（口径见 §2.6.2c）。**#3560 认证对象列**：队列最左改为「认证对象」纯文本列（`second_doc` →「第二证件」，`registration` / `identity` →「身份证」，不用 Tag/不加多余标签），移除旧版实名采集状态标签、第二证件认证状态标签与原「审核类型」Tag 列；同名 pending 两行首列不同可一眼区分；队列不展示无有效素材的空待审行（口径见 §2.6.2c）。
+> - **#3548 类型区分与照片分组（弹窗/照片分组保留）**：`id_photos` 按 `kind` 分组（`second_doc` 仅第二证件照，注册核身仅身份证正反面）；弹窗标题随类型变为「通过第二证件复审」/「驳回第二证件复审」/「通过实名核身审核」/「驳回实名核身审核」，弹窗内展示审核类型标签（口径见 §2.6.2c）。**#3560/#3603 认证对象列**：队列最左为唯一「认证对象」纯文本列（`second_doc` → 用户所选类型（学生证/教职工证/工作证/其他，历史空类型「第二证件（未指定类型）」；历史 #3560 曾显示「第二证件」），`registration` / `identity` →「身份证」，不用 Tag/不加多余标签），不再有独立「第二证件类型」列及 `第二证件类型：` 前缀；移除旧版实名采集状态标签、第二证件认证状态标签与原「审核类型」Tag 列；同名 pending 两行首列不同可一眼区分；队列不展示无有效素材的空待审行（口径见 §2.6.2c）。
 > - **#3518/#3562 第二证件展示与重提**：`second_doc` 通过/驳回弹窗展示用户姓名、第二证件照、第二证件类型只读（有值中文/空值「未指定（历史数据）」）与最近核身/注册核身批次自拍照片/视频（来源批次+时间，照片可放大、视频可播放，无则「无」），不展示 front/back，无类型选择；用户侧编辑资料在第二证件驳回后显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」（`data-testid="second-doc-resubmit"`），重提前必须选择类型，重新提交不重做人脸、不影响 `face_verified`/五态。
 
 ### 2.22.1 注册页证件审核提示（#2044）
@@ -2060,33 +2069,38 @@ API 来源：
 > 历史 #3160 文案（已由 #3561 分档替换）：「删除后需重新上传并重新审核，确定删除该证件照？」（仅保留给未传 `deleteContext` 的注册/Checkout 旧调用方；编辑资料 `EditProfile` 按上表分档）。
 
 
-### 2.26 我的 → 设置 → 注销账号（#3169）
+### 2.26 我的 → 会员中心 → 注销账号（#3169 / #3614 / #3612）
 
-**适用**：H5 `/account-cancel`（`pages/AccountCancel.jsx`）与 weapp `pages-weapp/account-cancel/index`（同一份 jsx，薄壳 + `PageShell`）。后端端点 `POST /api/user/account/cancel`（S1 #3168）。
+**适用**：H5 `/account-cancel`（`pages/AccountCancel.jsx`）与 weapp `pages-weapp/account-cancel/index`（同一份 jsx，薄壳 + `PageShell`）。后端端点 `POST /api/user/account/cancel`（S1 #3168；#3614 修订请求字段为可选）与 `GET /api/users/me`（只读当前账号展示）。
 
-**入口**：我的 → 设置（`/setting`）→ 协议列表卡片**之外**的独立危险区块，红色文案「注销账号」。不得并入协议卡片（#1840 入口分层：设置页承载协议类条目）。
+**入口**：我的 → 会员中心（`/membership`；weapp `pages-weapp/membership/index`）→ 推广二维码卡之后、会员规则与权益手册卡之前的独立危险区块，红色文案「注销账号」；协议页不再提供注销入口（`/setting` 恢复纯协议列表）。
 
-**二次确认字段**（同一页，不拆结果页）：
+**只读账号展示与平台差异**（同一页，不拆结果页；页面不展示确认输入框）：
 
-| 字段 | 说明 |
+| 项 | 说明 |
 |------|------|
-| 逐字确认输入框 | 占位「请输入「注销账号」以确认」；客户端逐字不匹配时**不发请求**，行内错误「请输入「注销账号」以确认」（服务端同样以 40002 兜底） |
-| 登录密码输入框 | 恒定展示为**可选**（占位「登录密码（微信登录账户可留空）」）；密码必填条件 = 账户无微信绑定（服务端 `ResolveUserOpenid` 判定），前端不可预知，缺密码时服务端 40002 落密码框下方 |
+| 只读账号展示（`data-testid="account-cancel-readonly-account"`） | 页面挂载调用 `GET /api/users/me` 读取当前登录用户 `phone`，脱敏只读展示（11 位手机号如 `138****8926`）；无手机号或读取失败时展示当前登录账号标识（`email` → `username` → `name` → `id`，均无则「当前登录账号」）并明确提示「未获取到手机号」；只展示、不提交、不参与后端定位（注销目标始终只取 JWT `iam_sub`），读取失败不阻断注销提交 |
+| 确认文案（`data-testid="account-cancel-confirm-hint"`） | 有手机号：「将注销手机号 {脱敏手机号} 绑定的账号，注销后不可恢复」；无手机号：「未获取到手机号，将注销当前登录账号 {账号标识}，注销后不可恢复」 |
+| 登录密码输入框（H5） | 仅 H5（`!env.isMiniProgram`）展示为**可选**（占位「登录密码（微信登录账户可留空）」，`type="password"`）；留空提交 `{}`，非空才携带 `password` |
+| weapp 密码框 | **不渲染**密码输入框（小程序注册用户无用户可感知密码/不知道密码，避免注销死胡同）；页面保留 4 条影响说明 + 只读手机号/确认提示 + 48px「注销账号」按钮，点击即确认并提交 `{}`。H5/weapp 差异见 `docs/cases/h5-weapp-differences.md` A34 |
+
+提交请求体只包含可选 `password`（仅 H5 输入非空时）；**不得**包含 `phone`/`account`/`confirm_text`。
 
 **影响说明**（页面常驻 4 条）：注销后账户立即进入删除状态且不可恢复；历史订单与发票记录保留并归属原账户；账户余额、乐币与会员等级不随注销继承；微信绑定将解绑，可用同一手机号重新注册。
 
-**阻断与错误文案**（必须在页面内可见，不得只弹通用 toast；倒计时/终态均不清空表单）：
+**阻断与错误文案**（必须在页面内可见，不得只弹通用 toast；倒计时/终态/表单状态按既有契约保留）：
 
 | 响应 | 展示 |
 |------|------|
 | 409 / `40921` 进行中订单 | 「存在进行中的订单，暂时无法注销」+ `order_no · 状态中文` + 「去处理订单」跳转；按钮恢复可点 |
 | 409 / `40922` 未结清账单 | 「存在未结清的账单，暂时无法注销」+ `类型中文 ¥金额 状态中文` + 「去处理账单」跳转（金额按分转元两位小数） |
-| 409 / `40923` 密码不正确 | 密码框下行内错误，表单保留，可立即重试 |
+| 400 / `40002` 确认文本不匹配（防御性） | 顶部错误区显示服务端文案；页面不再产生该字段错误 |
+| 409 / `40923` 密码不正确 | H5（有密码框）：密码框下行内错误，表单保留，可立即重试；weapp（无密码框）：顶部错误区（防御性，仅旧客户端/测试携带密码时可能返回） |
 | 429 / `42900` 凭据频控 | 顶部错误「操作过于频繁，请稍后再试（剩余 N 秒）」，`N` 取 `data.retry_after_seconds`（缺省 60），倒计时内提交按钮禁用 |
 | 423 / `42300` 账号锁定 | 顶部错误「账号已锁定，请在 N 秒后重试」，倒计时内提交按钮禁用 |
 | 409 / `40924` IAM 拒绝终止 | 顶部错误「注销需要人工协助，请联系客服处理」，**不提供重试**（终态禁用） |
 
-其余：40002 行内；40303 员工账户终态禁用；50000（含 502）顶部错误可重试。
+其余：40303 员工账户终态禁用；50000（含 502）顶部错误可重试。
 
 **成功**：清空本地会话键（`token` / `token_expiry` / `refresh_token` / `login_contexts` / `login_context` / `user_*_perm` + session `token` / `wx_accounts_prefetched`，不走「会话失效」降级）→ toast「账号已注销」→ 回首页。
 
@@ -3178,7 +3192,8 @@ const handleSyncUsersFromIAM = async () => {
   - **净额段**：应退款 / 应补缴（无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
-- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额 + 「去补缴」按钮
+- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
+- 退款区（#3584）按行分列「现金退款」「退回预付点」「乐币退还」「退款合计」（同顾客订单详情 §2.11：退款合计只读 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；收支记录逐条渲染拆分的 `refund_records` 并按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -3188,13 +3203,17 @@ const handleSyncUsersFromIAM = async () => {
 | `reserved` | 无 | 等待用户支付 | — |
 | `paid` / `pending_shipment` | 发货 | /staff/shipping | order:update |
 | `in_transit` | 接收并转发 | /staff/shipping | order:update |
-| `shipped` | 无 | 乐器已发货，等待用户签收 | — |
+| `shipped` | 代收货 | `/staff/deliver?order_id=:order_id&instrument=:instrument_id` | order:update |
 | `in_lease` | 无 | 租赁中 | — |
 | `expired` | 无 | 租约已超期 ⚠️ | — |
-| `returning` | 收货 | /staff/receiving | inventory:manage |
+| `returning` | 接收 | `/staff/receiving?order_id=:order_id` | inventory:manage |
 | `returned` / `completed` | 无 | 该订单已完成 | — |
 | `cancelled` | 无 | 该订单已取消 | — |
 | `transferred` | 无 | 已过户 | — |
+
+> 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
+
+> 员工退款成功（#3619）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面提示「退款成功」并刷新订单详情（`GET /api/orders/:id`，失败时本地收口为 `completed`）为「该订单已完成」，退款按钮消失；**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
 
 #### 发货界面 (`/staff/shipping`)
 
@@ -3530,6 +3549,7 @@ const handleSyncUsersFromIAM = async () => {
 | OrderDetail（顾客） | 已有卡片，新增跳转 |
 | ReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ReturnConfirm | 已有卡片，新增跳转 |
+| StaffDeliverConfirm | 已有乐器信息卡片 + 跳转（员工代收货） |
 | StaffReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ShippingInterface | 已有卡片，新增商户/网点 + 跳转 |
 | ReceivingInterface | 已有卡片，新增商户/网点 + 跳转 |
@@ -3584,10 +3604,11 @@ const handleSyncUsersFromIAM = async () => {
 ### 3.25 维修服务页组（weapp + PC 后台）（#1942）
 
 > 完整流程见 `docs/cases/repair-service.md`（RS-01~RS-10）。页面组：
-> - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应（继续补差价/停止）| 评价（评分/留言/拍照）
+> - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应 | 评价（评分/留言/拍照）
+> - **#3622 加价类型（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价（新总价+到此为止修理费；料钱不参与补差）| 完成修理
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、新修理费总价、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；料钱不参与补差）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
@@ -4494,6 +4515,7 @@ components/
 
 - 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
 - 担保人新增表单口径（#3520 / #3585）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；**担保人三槽（身份证正面/反面/担保合同）均经 `POST /api/upload` 通用上传接口保存**，不得调用 `POST /api/user/id-photo` 或 `DELETE /api/user/id-photo`，不写入/不重置顾客本人身份证/第二证件与实名审核状态，删除仅清本地状态；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
+- 担保人新增表单布局口径（#3631）：weapp 端三个上传槽（身份证正面*/身份证反面*/担保合同*）纵向逐行排列、每槽宽度 100%（外层容器 `flexDirection: column`），不得沿用同行 30% 宽布局导致固定 128×80px 上传框互相遮挡；「已选 X/2（需至少 2 位担保人）」为独立 block 行并位于「+ 新增担保人 / − 收起」切换行上方，两行各自 `width: 100%` + `marginBottom: 8px`，不得作为相邻 inline Text 叠放。H5 保持现有同行三槽布局不变。
 - 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
 - 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。

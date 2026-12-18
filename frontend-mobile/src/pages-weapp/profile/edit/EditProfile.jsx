@@ -36,6 +36,9 @@ export default function EditProfile() {
   const [faceVerifiedAt, setFaceVerifiedAt] = useState('')
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
+  // #3605: 后端人脸批次完整度（pending_review 下决定是否展示「查看实名认证进度」入口）。
+  const [latestBatch, setLatestBatch] = useState(null)
+  const [batchQueryFailed, setBatchQueryFailed] = useState(false)
   const [identityInvalidatedAt, setIdentityInvalidatedAt] = useState('') // #3161: 证件变更失效标记
   const [hasUnreturnedRental, setHasUnreturnedRental] = useState(false) // #3561: 有乐器未归还不能删证件照
   const [needsCredentials, setNeedsCredentials] = useState(false) // #3546: 员工 PC 登录凭据设置入口
@@ -89,6 +92,43 @@ export default function EditProfile() {
   // role == 'USER'（含 oid/tid 非空的顾客）→ 顾客；仅非 USER 角色才视为员工
   const isStaff = !!claims.role && claims.role !== 'USER'
 
+  // #3605: 批次素材完整度唯一来源（GET /user/face-capture/status 的 latest_batch），
+  // 与 FaceVerify.fetchBatchStatus 同口径：latest_batch 缺省=无批次；非 20000 /
+  // 字段缺失或非布尔 / 网络失败 = 显式查询失败，绝不猜测 true/false。
+  const fetchFaceCaptureStatus = async () => {
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/face-capture/status`)
+      const result = await resp.json()
+      if (result.code !== 20000) {
+        setBatchQueryFailed(true)
+        setLatestBatch(null)
+        return
+      }
+      const lb = result.data?.latest_batch
+      if (lb === undefined || lb === null) {
+        setLatestBatch(null)
+        setBatchQueryFailed(false)
+        return
+      }
+      if (typeof lb !== 'object' || Array.isArray(lb) ||
+          typeof lb.has_image !== 'boolean' || typeof lb.has_video !== 'boolean') {
+        setBatchQueryFailed(true)
+        setLatestBatch(null)
+        return
+      }
+      setLatestBatch({
+        id: lb.id || '',
+        status: lb.status || '',
+        has_image: lb.has_image,
+        has_video: lb.has_video,
+      })
+      setBatchQueryFailed(false)
+    } catch (e) {
+      setBatchQueryFailed(true)
+      setLatestBatch(null)
+    }
+  }
+
   // #2103：fetchUser 提升为组件级——挂载 + useDidShow（人脸核验返回后即时刷新
   // 「审核中」状态，无需退出重进；#2095 同款 tab/回前台刷新模式）
   const fetchUser = async () => {
@@ -113,11 +153,18 @@ export default function EditProfile() {
           setIdCardNo(result.data.id_card_no || '')
           setFaceVerified(result.data.face_verified || false)
           setFaceVerifiedAt(result.data.face_verified_at || '')
-          setIdVerifyStatus(result.data.id_verify_status || '')
+          const nextStatus = result.data.id_verify_status || ''
+          setIdVerifyStatus(nextStatus)
           setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
           setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
           setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
           setNeedsCredentials(result.data.needs_credentials === true) // #3546
+          if (nextStatus === 'pending_review') {
+            await fetchFaceCaptureStatus()
+          } else {
+            setLatestBatch(null)
+            setBatchQueryFailed(false)
+          }
         }
       } catch (e) {
         // Silently ignore fetch errors on mount
@@ -140,10 +187,17 @@ export default function EditProfile() {
         setIdPhotoOtherRejectReason(result.data.id_photo_other_reject_reason || '') // #3518
         setFaceVerified(result.data.face_verified || false)
         setFaceVerifiedAt(result.data.face_verified_at || '')
-        setIdVerifyStatus(result.data.id_verify_status || '')
+        const nextStatus = result.data.id_verify_status || ''
+        setIdVerifyStatus(nextStatus)
         setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
         setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
         setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
+        if (nextStatus === 'pending_review') {
+          await fetchFaceCaptureStatus()
+        } else {
+          setLatestBatch(null)
+          setBatchQueryFailed(false)
+        }
       }
     } catch (e) {
       // Keep current state on refresh failure; upload feedback remains visible
@@ -341,6 +395,10 @@ export default function EditProfile() {
     .filter(Boolean)
     .join('；')
   const faceCtaBlocked = hasPhotoUploading || hasPhotoFailures
+  // #3605: 仅「后端 pending 批次只有照片、尚无视频」时提供核身页恢复入口。
+  const hasIncompleteFaceUpload = !batchQueryFailed && Boolean(latestBatch) &&
+    latestBatch.status === 'pending' &&
+    latestBatch.has_image === true && latestBatch.has_video === false
   const faceCtaStyle = {
     marginTop: 8,
     width: '100%',
@@ -499,6 +557,14 @@ export default function EditProfile() {
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
               <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>⏳ 实名认证待审核</Text>
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
+              {hasIncompleteFaceUpload && (
+                <Text data-testid="edit-face-verify-resume-hint" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。</Text>
+              )}
+              {hasIncompleteFaceUpload && (
+                <View data-testid="edit-face-verify-resume-cta" onClick={goFaceVerify} style={faceCtaStyle}>
+                  <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>查看实名认证进度</Text>
+                </View>
+              )}
             </View>
           ) : idVerifyStatus === 'rejected' ? (
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>

@@ -2,15 +2,16 @@
 // 用于：① MyRepairs「维修服务」Tab 内联（省一跳）② 独立页 /tech-repair-workbench（RS-02 深链）。
 // 自包含（挂载即拉 scope=mine 三查询）；仅用 @tarojs/components + platform + services/api（跨端）。
 import { useState, useEffect, useRef } from 'react'
-import { formatCents, yuanToCents as toCents } from '../utils/money'
-import { View, Text, Input, Video, Button, Image } from '@tarojs/components'
+import { formatCents } from '../utils/money'
+import { View, Text, Video, Button, Image } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import Taro from '@tarojs/taro'
-import { dialog, env, getInputValue, uploadFile as uploadFileApi } from '../platform'
+import { dialog, env, uploadFile as uploadFileApi } from '../platform'
 import { formatBeijingDate } from '../utils/format'
 import { photoSrc } from '../utils/media'
 import ImageUploader from './ImageUploader'
 import RepairServiceQuoteForm from './RepairServiceQuoteForm'
+import RepairServiceAdjustForm from './RepairServiceAdjustForm'
 import SegmentedTabs from './SegmentedTabs'
 
 const svcStatusLabels = {
@@ -50,10 +51,6 @@ const btnSecondaryStyle = {
   justifyContent: 'center', backgroundColor: '#F4F4F5', color: '#3F3F46',
   borderRadius: 8, fontSize: 13, fontWeight: 'bold',
 }
-const inputStyle = {
-  width: '100%', height: 36, boxSizing: 'border-box', backgroundColor: '#FAFAFA',
-  border: '1px solid #E4E4E7', borderRadius: 8, padding: '0 10px', fontSize: 13,
-}
 const labelStyle = { fontSize: 12, color: '#71717A' }
 
 export default function TechRepairSections() {
@@ -73,17 +70,7 @@ export default function TechRepairSections() {
   const [sortDir, setSortDir] = useState('desc')
   const [expanded, setExpanded] = useState('') // `${id}:quote|adjust`
   const [submitting, setSubmitting] = useState(false)
-  // 报价表单（元）
-  // 加价表单（元）
-  const [newQuoteYuan, setNewQuoteYuan] = useState('')
-  const [incurredYuan, setIncurredYuan] = useState('')
   const baseUrl = env.apiBaseUrl
-
-  const yuanToCents = (v) => {
-    const n = parseFloat(v)
-    if (isNaN(n) || n < 0) return -1
-    return toCents(n)
-  }
 
   const fetchLists = async () => {
     setLoading(true)
@@ -138,37 +125,8 @@ export default function TechRepairSections() {
 
   const toggle = (id, mode) => {
     if (expanded === `${id}:${mode}`) { setExpanded(''); return }
-    setNewQuoteYuan(''); setIncurredYuan(''); setReceiveFiles([])
+    setReceiveFiles([])
     setExpanded(`${id}:${mode}`)
-  }
-
-
-  const submitAdjust = async (id) => {
-    const newQuoteCents = yuanToCents(newQuoteYuan)
-    const incurredCents = yuanToCents(incurredYuan)
-    if (newQuoteCents <= 0) { dialog.alert('请填写正确的新修理费总价'); return }
-    if (incurredCents < 0) { dialog.alert('请填写正确的到此为止修理费'); return }
-    if (incurredCents > newQuoteCents) { dialog.alert('到此为止修理费不能超过新总价'); return }
-    setSubmitting(true)
-    try {
-      const res = await apiFetch(`${baseUrl}/repair-services/${id}/adjust`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ new_quote_cents: newQuoteCents, incurred_cents: incurredCents }),
-      })
-      const result = await res.json()
-      if (result.code === 20000) {
-        const d = result.data || {}
-        dialog.alert(`加价申请已提交，用户确认后补差价 ¥${formatCents((d.payable_cents || 0))}`)
-        setExpanded('')
-        fetchLists()
-      } else {
-        dialog.alert(resolveErrorMessage(result))
-      }
-    } catch (e) {
-      dialog.alert(resolveErrorMessage(e))
-    }
-    setSubmitting(false)
   }
 
   // #2116 修订：多张拍照统一提交——ImageUploader 累计后一键上传+收货（参照租赁收货环节）
@@ -351,23 +309,28 @@ export default function TechRepairSections() {
       })
     }
     const isOpen = expanded === `${rr.id}:adjust`
+    const adjustTypeText = rr.adjust_type === 'optional' ? '可选增项'
+      : (rr.adjust_type === 'mandatory' ? '必选加价' : '加价')
     return renderRow(rr, {
-      hint: rr.status === 'adjust_pending' ? '加价待用户确认，暂不能完工' : undefined,
+      hint: rr.status === 'adjust_pending' ? `加价待用户确认（${adjustTypeText}），暂不能完工` : undefined,
       onInfoTap: () => openDetail(rr.id),
       button: rr.status === 'repairing' ? { label: '完成修理', onClick: () => submitComplete(rr.id) } : null,
-      panel: isOpen && rr.status === 'repairing' ? (
+      panel: rr.status === 'repairing' ? (
         <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid #f4f4f5' }}>
-          <Text style={labelStyle}>发起加价（收货后维修中方可发起）</Text>
-          <Text style={labelStyle}>新修理费总价（元）</Text>
-          <Input style={inputStyle} type="digit" value={newQuoteYuan}
-            onInput={e => setNewQuoteYuan(getInputValue(e))} placeholder="如 300" />
-          <Text style={labelStyle}>到此为止修理费（元，用户不继续时按此结算）</Text>
-          <Input style={inputStyle} type="digit" value={incurredYuan}
-            onInput={e => setIncurredYuan(getInputValue(e))} placeholder="如 50" />
-          <Button disabled={submitting} onClick={() => submitAdjust(rr.id)}
-            style={{ ...btnPrimaryStyle, opacity: submitting ? 0.5 : 1 }}>
-            {submitting ? '处理中...' : '提交加价申请'}
+          <Button disabled={submitting} onClick={() => toggle(rr.id, 'adjust')}
+            style={{ ...btnSecondaryStyle, opacity: submitting ? 0.5 : 1 }}>
+            {isOpen ? '收起加价' : '发起加价'}
           </Button>
+          {isOpen && (
+            <>
+              <Text style={labelStyle}>发起加价（收货后维修中方可发起）</Text>
+              <RepairServiceAdjustForm
+                serviceId={rr.id}
+                onSubmitted={() => { setExpanded(''); fetchLists() }}
+                onCancel={() => setExpanded('')}
+              />
+            </>
+          )}
         </View>
       ) : null,
     })

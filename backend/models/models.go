@@ -666,6 +666,9 @@ const (
 	RepairReqStatusPendingRepair = "pending_repair" // #2116：员工代收货后、师傅开始维修前
 	RepairReqStatusDoneRepair    = "done_repair"
 	RepairReqStatusCancelled     = "cancelled" // #2093：顾客拒绝报价（终态）
+	// #3622：维修服务加价类型枚举（模型层唯一来源）
+	RepairAdjustTypeMandatory = "mandatory" // 必选加价（不加价无法继续维修）
+	RepairAdjustTypeOptional  = "optional"  // 可选增项（不接受仍按原报价继续）
 )
 
 // RepairRequest represents a customer repair request.
@@ -710,6 +713,8 @@ type RepairRequest struct {
 	QuoteStatus         string     `gorm:"type:varchar(20);default:''" json:"quote_status"`
 	AdjustedQuoteCents  *Cents     `gorm:"type:bigint" json:"adjusted_quote_cents"`  // 加价后新总价
 	IncurredRepairCents *Cents     `gorm:"type:bigint" json:"incurred_repair_cents"` // 到此为止修理费
+	AdjustType          string     `gorm:"type:varchar(20)" json:"adjust_type"`      // #3622 加价类型 mandatory|optional（历史为空）
+	AdjustNote          string     `gorm:"type:text" json:"adjust_note"`             // #3622 加价说明/费用依据
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
 	ClosedAt            *time.Time `json:"closed_at"`

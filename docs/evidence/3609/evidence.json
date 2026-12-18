@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3609,
+  "build": "1.0.952ddddb7ace",
+  "commit": "952ddddb7ace99bbb1d3a246c5af3509e28e0447",
+  "dirty": false,
+  "plan_sha256": "70355b866b9d0b9fa4a893acf16e6c5db82b0391b1c11fb9c22ed249e0e298aa",
+  "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3609 (branch issue-3609, base origin/develop 95bbe3dbf)；vitest jsdom + Node 22 + fresh build:h5/build:weapp；重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3609.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3609/R1-h5-order-detail.txt"
+      ],
+      "assert": "`H5_STAFF_NO_CTA=1` `H5_STAFF_AMOUNT=1` `H5_STAFF_HINT=1` `H5_CUSTOMER_CTA=1` `H5_CUSTOMER_NAV=1` `H5_NEGATIVE_RED=1` `H5_VITEST_EXIT=0`",
+      "actual": "PASS：H5_STAFF_NO_CTA=1 H5_STAFF_AMOUNT=1 H5_STAFF_HINT=1 H5_CUSTOMER_CTA=1 H5_CUSTOMER_NAV=1 H5_NEGATIVE_RED=1 H5_VITEST_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工仍渲染 `shortfall-pay-cta` 或无金额/提示 `H5_STAFF_*=0`；顾客无 CTA 或点击未跳 `/payment?type=payment_shortfall&id=order-3609` `H5_CUSTOMER_*=0`；Naive 负例未出现去补缴 `H5_NEGATIVE_RED=0`；vitest 失败 `H5_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "已执行负例检测：NaiveShortfall 修前形态在员工上下文命中「去补缴」（H5_NEGATIVE_RED=1），证明员工无 CTA 断言不是恒真；员工断言同时校验 [data-testid=shortfall-pay-cta] 为 null 且 body 不含「去补缴」；顾客点击后落 /payment?type=payment_shortfall&id=order-3609。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3609.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3609/R2-weapp-order-detail.txt"
+      ],
+      "assert": "`WEAPP_STAFF_NO_CTA=1` `WEAPP_STAFF_AMOUNT=1` `WEAPP_STAFF_HINT=1` `WEAPP_CUSTOMER_CTA=1` `WEAPP_CUSTOMER_NAV=1` `WEAPP_NEGATIVE_RED=1` `WEAPP_VITEST_EXIT=0`",
+      "actual": "PASS：WEAPP_STAFF_NO_CTA=1 WEAPP_STAFF_AMOUNT=1 WEAPP_STAFF_HINT=1 WEAPP_CUSTOMER_CTA=1 WEAPP_CUSTOMER_NAV=1 WEAPP_NEGATIVE_RED=1 WEAPP_VITEST_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工仍渲染 `shortfall-pay-cta` 或无金额/提示 `WEAPP_STAFF_*=0`；顾客无 CTA 或点击未调用 Taro.redirectTo('/pages-weapp/payment/index?type=payment_shortfall&id=order-3609') `WEAPP_CUSTOMER_*=0`；Naive 负例未出现去补缴 `WEAPP_NEGATIVE_RED=0`；vitest 失败 `WEAPP_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "已执行负例检测：NaiveShortfall 修前形态在 weapp 员工上下文命中「去补缴」（WEAPP_NEGATIVE_RED=1）；员工断言校验 [data-testid=shortfall-pay-cta] 为 null 且 body 不含「去补缴」；顾客点击触发 Taro.redirectTo('/pages-weapp/payment/index?type=payment_shortfall&id=order-3609')。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3609.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3609/R3-regression-build.txt"
+      ],
+      "assert": "`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "vitest 失败 `MOBILE_VITEST_EXIT!=0` 或 ESLint 失败 `MOBILE_ESLINT_EXIT!=0` 或 `no-undef>0` 或 H5/weapp 构建失败 `MOBILE_*_BUILD_EXIT!=0` 或 wxml 命中原生 HTML 标签 `WEAPP_RAW_HTML_COUNT>0` 即 FAIL",
+      "negative_result": "已执行负例检测：ESLint 变更源文件 0 错且 no-undef=0；定向 vitest 集合（新测试 + agreement-download-3427/weapp + agreement-sign-3428 + verify-warning-bar-pending-3105 + damage-receipt-3602 + shortfall-payment-param-3399）exit 0；fresh build:h5 / build:weapp exit 0；dist-weapp wxml 原生 HTML 探针 0 命中。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3609.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3609/R4-docs.txt"
+      ],
+      "assert": "`DOC_UI_3609=1`",
+      "actual": "PASS：DOC_UI_3609=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "ui.md §3.12 未写入员工只读需补缴金额/不渲染去补缴按钮口径 `DOC_UI_3609=0` 即 FAIL",
+      "negative_result": "已执行负例检测：静态断言要求 ui.md 同时含「员工侧仅只读展示需补缴金额」「不渲染顾客侧「去补缴」按钮」「顾客侧保留「去补缴」→ 订单支付页」；缺失任一则 DOC_UI_3609=0。",
+      "pass": true
+    }
+  ]
+}

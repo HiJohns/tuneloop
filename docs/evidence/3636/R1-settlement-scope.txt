@@ -1,0 +1,105 @@
+# build=1.0.5ef605604dc1 # commit=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4 # dirty=false
+GENERATED_AT_HEAD=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4
+# --- cd backend && go test ./handlers -run <3636/2261/2260> -count=1 -v (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633796678 wait_ms=2940
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=2940
+[WARNING] No .env file found in common paths
+TEST_DB_NAME=tuneloop_test_3636
+TEST_DB_WORKER=0
+2026/12/18 22:43:28 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3636 sslmode=disable
+2026/12/18 22:43:28 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3636
+2026/12/18 22:43:28 [DB] Connected to database 'tuneloop_test_3636'
+=== RUN   TestSettlementConfig_3636
+2026/12/18 22:43:28 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3636 sslmode=disable
+2026/12/18 22:43:28 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3636
+2026/12/18 22:43:28 [DB] Connected to database 'tuneloop_test_3636'
+
+2026/12/18 22:43:29 [32m/tmp/opencode/tuneloop/wt-3636/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[688.661ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.360ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '3cfe377c-5968-4b30-a1ce-adc13068c487' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+    billing_settlement_scope_3636_test.go:94: R1_ADMIN_GET_PLATFORM=200
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.386ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'd5b2c404-7ffc-4761-b8d2-b38713e1e425' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+    billing_settlement_scope_3636_test.go:98: R1_ADMIN_GET_TARGET=200
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.382ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'c78929f4-050f-4eeb-b748-6c65b54a0aa5' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:330 [35;1mrecord not found
+[0m[33m[0.322ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'c78929f4-050f-4eeb-b748-6c65b54a0aa5' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/18 22:43:29 [SettlementConfig] created merchant=679cb3e7-9eb6-4c90-b39e-20e8f3b3903b receiver=bank/622200003636 ratio=0.40 enabled=true
+    billing_settlement_scope_3636_test.go:110: R1_ADMIN_PUT_TARGET=200
+    billing_settlement_scope_3636_test.go:121: R1_ADMIN_CROSS_TENANT=404
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.339ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'd5b2c404-7ffc-4761-b8d2-b38713e1e425' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+    billing_settlement_scope_3636_test.go:132: R1_MERCHANT_ADMIN_OWN=200
+    billing_settlement_scope_3636_test.go:136: R1_MERCHANT_ADMIN_CROSS=404
+
+2026/12/18 22:43:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[0.413ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'e494a00c-969c-4041-ba74-9b8c3884f6cf' ORDER BY "merchants"."id" LIMIT 1
+    billing_settlement_scope_3636_test.go:155: R1_SITE_ADMIN_DENIED=404
+    billing_settlement_scope_3636_test.go:164: R1_EMPTY_TID_ADMIN=200
+--- PASS: TestSettlementConfig_3636 (0.86s)
+=== RUN   TestSettlementConfig_ExplicitMerchantScope_2261
+
+2026/12/18 22:43:30 [32m/tmp/opencode/tuneloop/wt-3636/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[564.010ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_settlement_configs", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+
+2026/12/18 22:43:30 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.571ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'e91b56df-536a-41f9-bc79-802147fbe272' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+
+2026/12/18 22:43:30 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:330 [35;1mrecord not found
+[0m[33m[0.320ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'e91b56df-536a-41f9-bc79-802147fbe272' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/18 22:43:30 [SettlementConfig] created merchant=334b5c0c-53fe-409e-81d0-ae1e65ea2d26 receiver=bank/6222 ratio=0.50 enabled=true
+
+2026/12/18 22:43:30 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:283 [35;1mrecord not found
+[0m[33m[0.273ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '71068049-f5fa-4b9e-95bf-c688e889ba21' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+--- PASS: TestSettlementConfig_ExplicitMerchantScope_2261 (0.65s)
+=== RUN   TestSettlementConfig_AnchoredToMerchantOrg_2260
+
+2026/12/18 22:43:30 [32m/tmp/opencode/tuneloop/wt-3636/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[542.637ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_settlement_configs", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+
+2026/12/18 22:43:31 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:330 [35;1mrecord not found
+[0m[33m[0.532ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'f53c7449-a77f-49c4-bb5f-9c6b06582832' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/18 22:43:31 [SettlementConfig] created merchant=f7fa0cbf-678f-4511-b6b0-ef48c15bafa6 receiver=bank/6222000011112222 ratio=0.50 enabled=true
+--- PASS: TestSettlementConfig_AnchoredToMerchantOrg_2260 (0.63s)
+PASS
+ok  	tuneloop-backend/handlers	2.966s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633811275 hold_ms=14597
+# go-test-guard exit=0
+TESTS_EXECUTED=3
+TESTS_PASSED=3
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+R1_GO_TEST_EXIT=0
+R1_TESTS_RAN=1
+EXPECT:R1_GO_TEST_EXIT=0 OK
+EXPECT:R1_TESTS_RAN=1 OK
+R1_ADMIN_GET_TARGET=200
+EXPECT:R1_ADMIN_GET_TARGET=200 OK
+R1_ADMIN_PUT_TARGET=200
+EXPECT:R1_ADMIN_PUT_TARGET=200 OK
+R1_ADMIN_GET_PLATFORM=200
+EXPECT:R1_ADMIN_GET_PLATFORM=200 OK
+R1_ADMIN_CROSS_TENANT=404
+EXPECT:R1_ADMIN_CROSS_TENANT=404 OK
+R1_MERCHANT_ADMIN_OWN=200
+EXPECT:R1_MERCHANT_ADMIN_OWN=200 OK
+R1_MERCHANT_ADMIN_CROSS=404
+EXPECT:R1_MERCHANT_ADMIN_CROSS=404 OK
+R1_SITE_ADMIN_DENIED=404
+EXPECT:R1_SITE_ADMIN_DENIED=404 OK
+R1_EMPTY_TID_ADMIN=200
+EXPECT:R1_EMPTY_TID_ADMIN=200 OK
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

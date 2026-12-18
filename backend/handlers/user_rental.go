@@ -825,39 +825,12 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 		return
 	}
 
-	// #2362 Rev.2（B1/A1/D4）：请求单位仍是元（兼容旧客户端），此处是唯一的
-	// float→cents 边界；cap 基数为券后租金（rentSubtotal，不含押金/运费），
-	// 比例来自 points_policies（整数比），无政策时按 legacy 三级回退不猜比例。
+	// #2362 Rev.2（B1/A1/D4）/ #3582 D5：请求单位仍是元（兼容旧客户端），此处是
+	// 唯一的 float→cents 边界；cap 基数为券后租金（rentSubtotal，不含押金/运费）。
+	// 比例统一走 resolveGiftRatioWithSource（gift_policies → points_policies →
+	// 默认 0.3；pay_ratio=0 为合法 0/1 禁止抵扣，不回退）。
 	rentAfterCouponCents := models.FromYuan(rentSubtotal)
-	capRatioNum, capRatioDen := int64(0), int64(1)
-	capRatioResolved := false
-	capRatioSource := "unresolved"
-	capPolicyPayRatio := 0.0
-	var capPolicyRow struct {
-		ScopeType string  `json:"scope_type"`
-		ScopeID   *string `json:"scope_id"`
-		PayRatio  float64 `json:"pay_ratio"`
-	}
-	if err := db.Table("points_policies").
-		Select("scope_type, scope_id, max_pay_ratio AS pay_ratio").
-		Where("is_active = ?", true).
-		Order("CASE scope_type WHEN 'site' THEN 0 WHEN 'merchant' THEN 1 WHEN 'system' THEN 2 END ASC").
-		Limit(1).Find(&capPolicyRow).Error; err == nil && capPolicyRow.PayRatio > 0 {
-		if n, d, ok := pointsRatioFromDecimal(capPolicyRow.PayRatio); ok {
-			capRatioNum, capRatioDen, capRatioResolved = n, d, true
-			capRatioSource = "points_policy"
-			capPolicyPayRatio = capPolicyRow.PayRatio
-		}
-	}
-	if !capRatioResolved {
-		if policy := services.GetGiftPolicyByLevel(db, levelIDOrZero(userWallet.MembershipLevelID)); policy != nil && policy.PayRatio > 0 {
-			if n, d, ok := pointsRatioFromDecimal(policy.PayRatio); ok {
-				capRatioNum, capRatioDen, capRatioResolved = n, d, true
-				capRatioSource = "gift_policy"
-				capPolicyPayRatio = policy.PayRatio
-			}
-		}
-	}
+	ratioRes := resolveGiftRatioWithSource(db, levelIDOrZero(userWallet.MembershipLevelID), effectiveTenantID, effectiveOrgID)
 
 	if req.GiftPointsUsed < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币使用数量不能为负"})
@@ -866,12 +839,12 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	}
 	if req.GiftPointsUsed > 0 {
 		usedCents := models.FromYuan(req.GiftPointsUsed)
-		if !capRatioResolved {
+		if !ratioRes.OK {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该订单的乐币比例无法确定，暂不可使用乐币"})
 			tx.Rollback()
 			return
 		}
-		if _, perr := validatePointsUsage(int64(rentAfterCouponCents), int64(usedCents), capRatioNum, capRatioDen); perr != nil {
+		if _, perr := validatePointsUsage(int64(rentAfterCouponCents), int64(usedCents), ratioRes.Num, ratioRes.Den); perr != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"code": perr.Code, "message": perr.Message})
 			tx.Rollback()
 			return
@@ -941,25 +914,12 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 		order.PricingBreakdown = &pricingBreakdownJSON
 	}
 
-	// Snapshot the applicable points policy at time of order（#2362 Rev.2 A1）：
-	// 整数比 ratio_num/ratio_den 是 cap 的唯一来源；pay_ratio 仅保留兼容/展示。
-	func() {
-		snap := map[string]interface{}{
-			"pay_ratio": capPolicyPayRatio,
-			"ratio_num": capRatioNum,
-			"ratio_den": capRatioDen,
-			"source":    capRatioSource,
-		}
-		if capRatioSource == "points_policy" {
-			snap["scope_type"] = capPolicyRow.ScopeType
-			snap["scope_id"] = capPolicyRow.ScopeID
-		}
-		snapBytes, err := json.Marshal(snap)
-		if err == nil {
-			snapStr := string(snapBytes)
-			order.PointsPolicySnapshot = &snapStr
-		}
-	}()
+	// Snapshot the applicable points policy at time of order（#2362 Rev.2 A1 /
+	// #3582 D5）：整数比 ratio_num/ratio_den 是 cap 的唯一来源；pay_ratio 仅
+	// 保留兼容/展示。无法解析时不写假比例（也不影响未使用乐币的下单）。
+	if snapStr, ok := buildPointsPolicySnapshot(db, levelIDOrZero(userWallet.MembershipLevelID), effectiveTenantID, effectiveOrgID); ok {
+		order.PointsPolicySnapshot = &snapStr
+	}
 
 	// Snapshot creation request for audit/compliance
 	requestSnapshot := map[string]interface{}{
@@ -1481,18 +1441,9 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			PricingBreakdown:     pricingBreakdownJSON,
 		}
 
-		// Snapshot applicable gift policy (#1900: replaces legacy points_policies)
-		if policy := services.GetGiftPolicyByLevel(database.GetDB().WithContext(c.Request.Context()), levelIDOrZero(userWallet.MembershipLevelID)); policy != nil {
-			snap, err := json.Marshal(map[string]interface{}{
-				"source":         "gift_policies",
-				"level_id":       policy.LevelID,
-				"pay_ratio":      policy.PayRatio,
-				"referral_ratio": policy.ReferralRatio,
-			})
-			if err == nil {
-				snapStr := string(snap)
-				order.PointsPolicySnapshot = &snapStr
-			}
+		// Snapshot applicable points policy via the shared builder (#3582 D5).
+		if snapStr, ok := buildPointsPolicySnapshot(db, levelIDOrZero(userWallet.MembershipLevelID), effectiveTenantID, effectiveOrgID); ok {
+			order.PointsPolicySnapshot = &snapStr
 		}
 
 		// Snapshot creation request for audit/compliance
@@ -1890,15 +1841,19 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		prepaidPointsBalance = localUser.PrepaidPoints.ToYuan()
 	}
 
-	// #3397: the gift cap uses the very same formula as POST /api/pay/calculate:
-	//   cap_cents = cash_to_pay(分) × pay_ratio; cash_to_pay = total_rent + deposit
-	// The estimated shipping fee is disclosed only, never part of the base
-	// (#3222/#1621), and the ratio comes from the shared resolver.
+	// #3397/#3578/#3582 D2: the gift cap base is rent only (total_rent,
+	// excluding deposit/shipping); the cap uses the single integer ratio +
+	// services.CalcPointsCap whole-point formula so quote and payment agree.
 	giftPointsMaxCents := float64(0)
 	if localUser.ID != "" {
-		giftCapBaseCents := totalRentCents + depositCents
-		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), middleware.GetTenantID(ctx), "")
-		giftPointsMaxCents = math.Floor(float64(giftCapBaseCents) * ratio)
+		res := resolveGiftRatioWithSource(db, levelIDOrZero(localUser.MembershipLevelID), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx))
+		capPoints := int64(0)
+		if res.OK {
+			if cp, err := services.CalcPointsCap(totalRentCents, res.Num, res.Den); err == nil {
+				capPoints = cp
+			}
+		}
+		giftPointsMaxCents = float64(capPoints * 100)
 		if giftPointsBalance < giftPointsMaxCents {
 			giftPointsMaxCents = giftPointsBalance
 		}
@@ -1906,8 +1861,8 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 
 	prepaidPointsMax := prepaidPointsBalance
 	shippingFeeCents := int64(math.Round(shippingFee * 100))
-	// #3222：cash_to_pay 是本单实收（租金 + 押金），与 POST /api/user/orders 的
-	// amount 同源。物流费不在下单收取（#1621），仅作预计值单独披露。
+	// #3222：cash_to_pay = 租金 + 押金，与 POST /api/user/orders 的 amount 同源。
+	// 物流费不在下单收取（#1621），仅作预计值单独披露。
 	cashToPayCents := totalRentCents + depositCents
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{

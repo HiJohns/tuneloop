@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3636,
+  "build": "1.0.5ef605604dc1",
+  "commit": "5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4",
+  "dirty": false,
+  "plan_sha256": "8549ba6b8c6392b4c0478da890d2c85187a70e03f034dec98c920de7ce1aa7d2",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3636.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3636/R1-settlement-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_ADMIN_GET_TARGET=200` `R1_ADMIN_PUT_TARGET=200` `R1_ADMIN_GET_PLATFORM=200` `R1_ADMIN_CROSS_TENANT=404` `R1_MERCHANT_ADMIN_OWN=200` `R1_MERCHANT_ADMIN_CROSS=404` `R1_SITE_ADMIN_DENIED=404` `R1_EMPTY_TID_ADMIN=200`",
+      "actual": "bash scripts/verify-3636.sh r1 exit 0；R1_GO_TEST_EXIT=0 R1_TESTS_RAN=1 R1_ADMIN_GET_TARGET=200 R1_ADMIN_PUT_TARGET=200 R1_ADMIN_GET_PLATFORM=200 R1_ADMIN_CROSS_TENANT=404 R1_MERCHANT_ADMIN_OWN=200 R1_MERCHANT_ADMIN_CROSS=404 R1_SITE_ADMIN_DENIED=404 R1_EMPTY_TID_ADMIN=200；首行 provenance（commit=5ef605604dc1, dirty=false），末行 RESULT: PASS；red baseline 见 docs/evidence/3636/R1-red-defect.txt（基线 R1_ADMIN_GET_TARGET=404、R1_SITE_ADMIN_DENIED=200）",
+      "expected": "10 个 token 取上述值",
+      "negative": "平台管理员仍被解析为单一商户（基线）→ `R1_ADMIN_GET_TARGET=404`；商户管理员跨商户放行 → `R1_MERCHANT_ADMIN_CROSS=200`；未解析 site_admin 放行 → `R1_SITE_ADMIN_DENIED=200`；跨 tenant 放行 → `R1_ADMIN_CROSS_TENANT=200`；零用例/全 skip → `R1_TESTS_RAN=0`；测试失败 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "基线 worktree（billing.go 未修）实测 R1_ADMIN_GET_TARGET=404、R1_ADMIN_PUT_TARGET=404、R1_SITE_ADMIN_DENIED=200（docs/evidence/3636/R1-red-defect.txt）；修复后全部 token 取期望值且既有 #2260/#2261 用例通过",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3636.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3636/R2-delete-toast.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_NODE_TEST_EXIT=0` `R2_SOURCE_GUARDED=1` `R2_DELETE_FAILURE_TEXT_ZH=1` `R2_NO_ASCII_LEAK=1` `R2_UNKNOWN_ALERT_ABSENT=1` `R2_NAIVE_BASELINE_RED=1` `R2_APIERROR_PASSTHROUGH=1` `R2_REGRESSION_2700_EXIT=0` `R2_REGRESSION_3330_EXIT=0` `R2_REGRESSION_2841_EXIT=0`",
+      "actual": "bash scripts/verify-3636.sh r2 exit 0；R2_NODE_TEST_EXIT=0 R2_SOURCE_GUARDED=1 R2_DELETE_FAILURE_TEXT_ZH=1 R2_NO_ASCII_LEAK=1 R2_UNKNOWN_ALERT_ABSENT=1 R2_NAIVE_BASELINE_RED=1 R2_APIERROR_PASSTHROUGH=1 R2_REGRESSION_2700_EXIT=0 R2_REGRESSION_3330_EXIT=0 R2_REGRESSION_2841_EXIT=0；首行 provenance（commit=5ef605604dc1, dirty=false），末行 RESULT: PASS；red baseline 见 docs/evidence/3636/R1-red-defect.txt（基线 R2_SOURCE_GUARDED=0、R2_DELETE_FAILURE_TEXT_ZH=0、R2_NO_ASCII_LEAK=0）",
+      "expected": "10 个 token 取上述值",
+      "negative": "保留 `error?.message` 裸透传旧表达式 → `R2_SOURCE_GUARDED=0`、`R2_DELETE_FAILURE_TEXT_ZH=0`、`R2_NO_ASCII_LEAK=0`；not_applied 输出 unknown → `R2_UNKNOWN_ALERT_ABSENT=0`；负例朴素实现未被区分 → `R2_NAIVE_BASELINE_RED=0`；既有守卫失败 → `R2_REGRESSION_*` 非 0",
+      "negative_result": "基线 worktree（MerchantManagement.jsx 未修）Node 测试实测 R2_SOURCE_GUARDED=0、R2_DELETE_FAILURE_TEXT_ZH=0、R2_NO_ASCII_LEAK=0、朴素表达式输出 Failed to fetch（docs/evidence/3636/R1-red-defect.txt）；修复后 #2700/#3330/#2841/#2609 回归 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3636.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3636/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_GO_BUILD_EXIT=0` `R3_GO_COMPILE_SMOKE_EXIT=0` `R3_ESLINT_NO_UNDEF=0` `R3_ESLINT_EXIT=0` `R3_PC_BUILD_EXIT=0`",
+      "actual": "bash scripts/verify-3636.sh r3 exit 0；R3_GO_BUILD_EXIT=0 R3_GO_COMPILE_SMOKE_EXIT=0 R3_ESLINT_NO_UNDEF=0 R3_ESLINT_EXIT=0 R3_PC_BUILD_EXIT=0；首行 provenance（commit=5ef605604dc1, dirty=false），末行 RESULT: PASS",
+      "expected": "5 个 token 取上述值",
+      "negative": "Go 编译失败 → `R3_GO_BUILD_EXIT` 非 0；包编译失败 → `R3_GO_COMPILE_SMOKE_EXIT` 非 0；未定义变量 → `R3_ESLINT_NO_UNDEF>0`；ESLint/PC build 失败 → 对应 `*_EXIT` 非 0",
+      "negative_result": "同一 runner 对 go build/Go 编译冒烟/ESLint no-undef/PC vite build 逐项断言 exit 0（实际均 0）；任何一步失败即对应 *_EXIT 非 0 或 R3_ESLINT_NO_UNDEF>0",
+      "pass": true
+    }
+  ]
+}

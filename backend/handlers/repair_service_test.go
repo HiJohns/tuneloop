@@ -282,6 +282,7 @@ func TestRepairService_AdjustAcceptPaysDifference(t *testing.T) {
 	// 师傅加价：新总价 30000、到此为止 5000（双字段契约）
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{
 		"new_quote_cents": 30000, "incurred_cents": 5000,
+		"adjust_type": "mandatory", "adjust_note": "主板损坏",
 	})
 	require.Equal(t, float64(20000), resp["code"])
 	assert.Equal(t, float64(10000), svcData(t, resp)["payable_cents"], "应付为差价 10000")
@@ -324,7 +325,10 @@ func TestRepairService_AdjustDeclineSettlement(t *testing.T) {
 	svcPay(t, f, id, 25000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF1"})
 	svcReceive2116(t, f, id) // #2116: 加价须在收货后维修中
-	svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{"new_quote_cents": 30000, "incurred_cents": 5000})
+	svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{
+		"new_quote_cents": 30000, "incurred_cents": 5000,
+		"adjust_type": "mandatory", "adjust_note": "主板损坏",
+	})
 
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/adjust/decline", nil)
 	require.Equal(t, float64(20000), resp["code"])
@@ -547,7 +551,10 @@ func TestRepairService_Timeline(t *testing.T) {
 	svcPay(t, f, id, 25000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-TL"})
 	svcReceive2116(t, f, id) // #2116: 加价须在收货后维修中
-	svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{"new_quote_cents": 30000, "incurred_cents": 5000})
+	svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{
+		"new_quote_cents": 30000, "incurred_cents": 5000,
+		"adjust_type": "mandatory", "adjust_note": "主板损坏",
+	})
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/adjust/accept", nil)
 	svcPay(t, f, id, 10000)
 	svcPost(t, f, staff, "/repair-services/"+id+"/legs", gin.H{"leg": 1, "logistics_fee_cents": 1000})
@@ -1018,7 +1025,10 @@ func TestRepairService_Notifications_2090(t *testing.T) {
 	svcPay(t, f, id, 25000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SFN"})
 	svcReceive2116(t, f, id) // #2116: 加价须在收货后维修中
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{"new_quote_cents": 30000, "incurred_cents": 5000})
+	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{
+		"new_quote_cents": 30000, "incurred_cents": 5000,
+		"adjust_type": "mandatory", "adjust_note": "主板损坏",
+	})
 	require.Equal(t, float64(20000), resp["code"])
 	require.NoError(t, f.db.Where("ref_id = ? AND action_type = ?", id, "repair_svc_adjust").First(&n).Error, "加价后应通知顾客")
 	assert.Equal(t, "维修单有新的加价申请", n.Title)

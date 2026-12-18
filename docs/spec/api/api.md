@@ -915,19 +915,20 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **接口**: `POST /api/user/account/cancel`（登记在 `userOptionalAuth` 组：顾客无 `tid`/`oid` 也可调用）
 
-**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 可选确认文本 → 可选密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
 
 那一次 IAM 写是 `PUT /api/v1/users/:id`，同时完成三件事：终态 `status=deleted`、解绑全部微信绑定（空 `wx_openid`）、`token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`，使旧 access/refresh token 立即失效）。**不使用** `DELETE /api/v1/users/:id`——该接口会写 `inactive + mark_deleted`（可被下次微信登录复活）并覆盖终态。
 
 **请求 Body**:
 ```json
-{ "confirm_text": "注销账号", "password": "<可选：无微信绑定的账户必填>" }
+{}
 ```
+`confirm_text` 与 `password` 均为可选字段（兼容旧客户端）；空请求 `{}` 可直接注销。
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `confirm_text` | string | 必须逐字等于「注销账号」（二次确认文本） |
-| `password` | string | 账号**无**微信绑定时必填（IAM 密码登录校验）；有微信绑定时可省略（微信身份即凭据） |
+| `confirm_text` | string | **可选**；缺省或空不阻断。非空时仍必须等于「注销账号」（二次确认文本），不匹配返回 `40002` |
+| `password` | string | **可选（所有账户均可不填）**；非空时走 IAM 密码登录校验（错误密码 `40923`、IAM 锁定 `42300`、频控 `42900`）。无微信绑定账户不再要求必填密码 |
 
 **成功响应（HTTP 200）**:
 ```json
@@ -951,8 +952,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 |---|---|---|---|
 | 未登录 | 401 | `40104` | `{message}` |
 | 员工上下文（`IsStaffContext`） | 403 | `40303` | `{message:"员工账户不支持自助注销，请联系管理员处理"}` |
-| 请求体不可解析 / `confirm_text` 缺失或不等于「注销账号」 | 400 | `40002` | `{message}`（中文契约文案，如「请输入「注销账号」以确认」） |
-| 无微信绑定的账户缺 `password` | 400 | `40002` | `{message:"请输入登录密码以确认注销"}` |
+| 请求体不可解析 / `confirm_text` 非空且不等于「注销账号」 | 400 | `40002` | `{message}`（中文契约文案） |
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
@@ -970,7 +970,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **`40922` 未结清账单来源**（不设时限，两源合并计数）：
 - `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
-- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = `cash_refundable`，单位分）。
+- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = 落库列 `settlements.cash_refundable`（实际现金净退款），单位分）。
 
 `count = len(items)`。
 
@@ -995,7 +995,7 @@ Retry-After: <整数秒>
 - `dimension` 是**首先**触发的维度（先判账号，再判 IP）。
 - 被限流时**不调用 IAM**（登录不发密码授权请求、注销不调 `VerifyPassword`），本地 DB 写 0 次、审计 0 行。
 - 不复用 `40923`：`40923` 的语义是「密码不正确，可立即重试」，与「必须等待」互斥。
-- 注销端点的位置：`confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求带 `password`** 时判定——微信绑定免密码路径不消耗额度。
+- 注销端点的位置：可选 `confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求携带非空 `password`** 时参与频控——无密码提交（`{}`，含微信绑定/小程序登录账户）不消耗额度。
 
 **计数口径**：
 
@@ -1044,7 +1044,7 @@ Content-Type: application/json
 - **与 `42900` 互斥**：`42900` 是本进程失败计数触发的冷却（重启清零、多实例不共享），423 是 IAM 的权威跨服务窗口；两者不互换、不叠加。
 - **与 `40923` 互斥**：`40923` 的语义是「密码不正确，可立即重试」；被锁定时密码根本没有被比较。
 - **不计入本地凭据频控**（§2.4.3）：本地计数的语义是「IAM 判密码无效（401）」，对 423 计数会让本地冷却覆盖上游秒数，给出错误的等待时间。
-- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，出现在密码二次确认阶段。
+- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，仅在请求携带非空 `password` 进入密码二次确认阶段时可能返回（`{}` 无密码路径不触发）。
 
 ---
 
@@ -3429,6 +3429,10 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **数据来源**: `order_status_history` + `instrument_media`，按订单分组，按时间排序。
 
+- **状态迁移 → batch_type（#3617）**：精确迁移 `in_lease → returning` / `expired → returning` → `returning`；`returning → pending_damage_response` / `returning → completed` / `returning → returned` / `returned → assessed` / `pending_damage_response → assessed` → `receiving`；保留目标状态后缀回退，`→ completed` 仍为空（`deposit_refunding → completed` 不挂 receiving）。
+- **按订单隔离（#3617）**：媒体按订单 `object_type='order'` + `object_id` 隔离，属于其他订单的已关联媒体不挂入当前订单事件；legacy 无关联媒体按事件 `ChangedAt ±1h` 回退。
+- **URL 归一（#3617）**：`storage_key` 已以 `/uploads/` 或 `http` 开头则原样使用；否则经 `GetURL` 并回退 `/uploads/media/<key>`，禁止二次加 `/uploads/media/` 前缀。
+
 #### 5.10.9 上传大小限制
 
 全站点设置，存储于 `system_settings` 表：
@@ -3921,8 +3925,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "actual_rent_days": 1,
       "actual_rent_amount": 100,          // 分
       "original_rent_amount": 200,        // 分
-      "gift_points_refunded": 0,
-      "cash_refundable": 0,               // 分
+      "gift_points_refunded": 0,          // 乐币退还面值（分）；正常返还只退押金且押金不含乐币，不涉及退乐币 => 0
+      "cash_refundable": 0,               // DB 列 settlements.cash_refundable = 实际现金净退款（分；不含乐币退还；API 结算预览/确认的 cash_refundable 为现金退款毛额；执行口径 breakdown.net_cash）
+      "total_refund": 0,                  // #3584 订单详情实际退还合计（分）= settlements.cash_refundable（实际现金净退款）+ prepaid_refunded + gift_points_refunded；区别于归还结算预览/确认接口的毛额 total_refund 与 breakdown.total_refund（v2.3 记账毛额口径）
       "prepaid_refunded": 0,
       "refund_method": "wechat",
       "refund_status": "pending",         // pending=处理中 / completed=已退回 / failed=失败
@@ -3934,7 +3939,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "damage_amount": 10000,     // 定损金额（分；迁移后统一来自 damage_reports，见 #1708/#1711）
       "description": "弦断了",
       "status": "pending",        // pending=待决策 / agreed / appealed / completed（good 验收）
-      "photos": ["/uploads/media/x.webp"], // 仅来自 instrument_media（receiving 批次）
+      "photos": ["/uploads/media/x.webp"], // 仅来自 instrument_media（receiving 批次）；#3617 起仅当前订单本次验收照片：object_type='order' + object_id=order.ID（legacy 无关联仅在 damage_report.created_at -1m ~ +5m 窗口回退），通知详情 ref.damage 同源
       "actual_rent_days": 29,
       "actual_rent_amount": 290000, // 分
       "shipping_fee": 5000,       // 分
@@ -3967,12 +3972,20 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "created_at": "2026-09-09T12:57:08Z"
       }
     ],
-    "refund_records": [ // #1856 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分
+    "refund_records": [ // #1856/#3584 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分；现金/预付点/乐币分账，每行仅承载单一方式
       {
-        "id": "uuid",
-        "amount": 5000,           // 退款合计 = cash_refundable + prepaid_refunded + gift_points_refunded
+        "id": "settlement-uuid",  // #3584 现金行沿用 settlement.id（兼容既有单现金行）
+        "amount": 5000,           // 实际微信现金退款（分）
         "breakdown": { "cash": 5000, "prepaid": 0, "gift": 0 },
-        "method": "wechat_pay",   // settlement.refund_method
+        "method": "wechat_pay",   // 仅实际微信现金退款（不得混入乐币/预付点）
+        "status": "completed",
+        "created_at": "2026-09-09T12:57:08Z"
+      },
+      {
+        "id": "settlement-uuid:gift", // #3584 乐币行 id = "<settlement_id>:gift"
+        "amount": 1500,           // 乐币退还面值（分）；不进入微信退款
+        "breakdown": { "cash": 0, "prepaid": 0, "gift": 1500 },
+        "method": "gift_points",  // 乐币退还单列
         "status": "completed",
         "created_at": "2026-09-09T12:57:08Z"
       }
@@ -3980,6 +3993,10 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   }
 }
 ```
+
+**`refund_records` 分账规则（#3584）**：每个 settlement 按实际分项拆成最多 3 行——现金分项（`settlement.CashRefundable > 0`，`method` 沿用 `settlement.RefundMethod`，正常为 `wechat_pay`，`id = settlement.id`）、预付点分项（`PrepaidRefunded > 0`，`method = "prepaid"`，`id = "<settlement_id>:prepaid"`）、乐币分项（`GiftPointsRefunded > 0`，`method = "gift_points"`，`id = "<settlement_id>:gift"`）；`breakdown` 固定三键 `cash/prepaid/gift` 零填充且每行仅本行分项非零；零分项不生成行（仅乐币 settlement 不生成 `wechat_pay` 零金额行），全零 settlement 整条滤除；`method=wechat_pay` 仅承载实际微信现金退款，不得包含乐币或预付点。
+
+**口径区分（#3584）**：订单详情 `settlement.total_refund` = 结算记录实际退还合计（DB 净现金 + 预付点 + 乐币），与归还结算预览/确认接口的 `cash_refundable`/`total_refund` 毛额口径以及 `settlement.breakdown.total_refund`（v2.3 记账毛额）不同；前端退款区「退款合计」只读订单详情 `settlement.total_refund`，不得客户端相加。
 
 ---
 
@@ -4326,6 +4343,8 @@ PUT /api/warehouse/orders/:id/delivery
 | `photos` | string[] | ✅ | 收货照片 URL 列表，来源 `POST /api/upload` 的 `data.url`。**字段缺省 → 400** `参数不合法：照片不能为空`；空数组 `[]` 可通过（服务端只拦「没传」，不拦「没照片」） |
 
 **说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点。PC 库管工作台与移动端一致：先逐张 `POST /api/upload`，再把返回的 URL 打进本请求；`photos` 落 `instrument_media.storage_key`（batch_type=`delivery`）。
+
+**调用方**: 顾客本人或员工角色（`site_admin` / `site_member` / `merchant_admin` / `system_admin`）均可调用；员工代顾客确认收货时按可见组织范围校验订单归属，并在 `order_status_history` 写入历史备注「员工代收货，物流签收，开始租赁」。H5/weapp 员工入口为 `/staff/deliver`（`StaffDeliverConfirm.jsx`），提交前逐张 `POST /api/upload`，不得以 `PUT /api/warehouse/orders/:id/return-inspect` 代替。
 
 ### 6.16 归还验收
 ```
@@ -4932,7 +4951,7 @@ POST /api/warehouse/orders/:id/assess-damage
 #### 7.12.2 维修工单列表
 **接口**: `GET /api/repair-requests`
 **Query**: `status`（可选，逗号分隔多状态）
-**说明**: USER → 本人维修工单；员工 → 本网点（目标契约 #1881：无站点归属返回空集，不回退全量；merchant_admin 按商户范围）；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段
+**说明**: USER → 本人维修工单；员工 → 本网点（目标契约 #1881：无站点归属返回空集，不回退全量；merchant_admin 按商户范围）；商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）按其商户所属网点集合（sites.tenant_id = tid）查看本商户维修工单，跨商户/跨站点不可见；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段
 **错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）
 
 #### 7.12.3 维修工单详情
@@ -4961,14 +4980,14 @@ POST /api/warehouse/orders/:id/assess-damage
 **接口**: `POST /api/repair-requests/:id/quotes`
 **请求**（金额单位：**元**，落库转分）: `{"material_fee": 100, "service_fee": 50, "logistics_fee": 20, "duration": "3天", "comment": "..."}`
 **响应**: `data` = RepairQuote（`material_fee/service_fee/logistics_fee` 为**分**；`quote_no`；`is_renegotiation`；`status`）
-**说明**: 评论过敏感信息校验；报价 `site_id` 取技师站点
-**目标契约（#1881 R7）**: 仅受控/目标网点 `repair_technician` 可提；路由移出 userOptionalAuth（匿名拒绝）
+**说明**: 评论过敏感信息校验；报价 `site_id` 取技师站点；站点技师按 site_members 有效角色集合（roles 优先）判定；无 site_members 的商户级技师经 merchantTechnicianCoversSite 兜底，报价归属工单站点
+**目标契约（#1881 R7）**: 仅受控/目标网点 `repair_technician`（含商户级技师）可提；路由移出 userOptionalAuth（匿名拒绝）
 **错误**: 40001 / 40002 敏感信息 / 50000
 
 #### 7.13.2 报价列表
 **接口**: `GET /api/repair-requests/:id/quotes`
 **说明**: 顾客（全权）见报价全字段；受控情形脱敏（去 `repair_request_id/site_id/worker_id/is_renegotiation`）；员工见站点报价 + `total_amount`（分）；另返回 `accepted_quote`（无则 `null`）
-**目标契约（#1881 R7）**: 员工按本人全部站点过滤（修复 members[0]/空集回退）；跨网点互不可见
+**目标契约（#1881 R7）**: 员工按本人全部站点过滤（修复 members[0]/空集回退）；商户级技师按本商户所属站点过滤报价可见集合（sites.tenant_id = tid）；跨网点/跨商户互不可见
 **错误**: 40002 repair_request_id required
 
 #### 7.13.3 接受报价（顾客）
@@ -5101,7 +5120,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`、`quote_status`
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
@@ -5136,15 +5155,24 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.9 加价申请（维修师）
 **接口**: `POST /api/repair-services/:id/adjust`
-**请求**: 新修理费 + 到此为止修理费（二者同填）
-**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`
-**副作用（#2090）**: 通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID）
+**请求**: `{new_quote_cents, adjust_type, adjust_note, incurred_cents?}`
+- `new_quote_cents`：新修理费总价（必填，≥0）
+- `adjust_type`：加价类型，**必填** ∈ `mandatory`（必选加价，不加价无法继续维修）/ `optional`（可选增项，不接受仍按原报价继续基础维修）
+- `adjust_note`：加价说明/费用依据，**必填**，trim 后 1–200 字
+- `incurred_cents`：已产生检测/前置工时费；**必选加价必填且 > 0 且 ≤ `new_quote_cents`**；**可选增项须省略或 0**
+**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）
+**响应**: `{id, status, payable_cents, adjust_type, adjust_note, incurred_cents}`
+**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费；40900：非 `repairing` 或缺少报价
+**副作用（#2090/#3622）**: 写入 `adjust_requested` 时间线（类型/说明/金额与工时费）；通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID），正文含类型、说明与拒绝后果（必选：拒绝将终止维修并按已产生检测/前置工时费结算退款；可选：拒绝仍按原报价继续基础维修）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
 #### 7.15.10 加价响应（用户）
-**接口**: `POST /api/user/repair-services/:id/adjust/respond`
-**请求**: `{decision: continue|cancel}`
-**说明**: 继续 → 立即补差价；不继续 → 乐器待发回
+**接口（接受）**: `POST /api/user/repair-services/:id/adjust/accept`
+**接口（拒绝）**: `POST /api/user/repair-services/:id/adjust/decline`
+**接受说明**: 必选加价/可选增项通用；返回 `{payable_cents}`（补差 = 新总价 − 原报价修理费），用户随后 `POST /api/pay/prepay` 支付差价，回调置 `quote_status=accepted` 且状态回到 `repairing`，结算按新总价。
+**拒绝说明**: 仅 `adjust_pending` 可响应，按 `adjust_type` 分流：
+- `optional` 可选增项 → `quote_status=declined`，状态回到 `repairing`（继续按原报价维修），响应 `{status:"repairing", action:"continue"}`；
+- `mandatory` 必选加价（及历史空类型）→ `quote_status=declined`，状态置 `done_repair`（待发回），响应 `{status:"done_repair", action:"stopped"}`，发回结算扣除已产生检测/前置工时费（不得全额退款），与回程实际物流费一并结清。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.11 完成修理（维修师）
@@ -5561,7 +5589,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 ### 8.11 点数钱包
 
-> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 均为**分**（1 点 = 1 分）。注册乐币 99 元 → `promo_points = 9900`；前端显示「9900 点」。支付抵扣（`gift_used`）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
+> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 以**分**存储与传输（cents；1 乐币 = 1 元 = 100 分，即 1 整点 = 100 分；前端与支付页按乐币整点显示/提交，`÷100` 换算为乐币）。注册乐币 99 元 → 存为 `promo_points = 9900` 分；前端按 `promo_points ÷ 100` 显示 99 乐币（1 乐币 = 1 元）。支付抵扣（`gift_used` 提交单位为整数乐币/元，后端 `FromYuan` 转分）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
 >
 > **#1945 乐币规则**：原「退款返点给自己」已取消（`refund_ratio` 字段废弃）。级别配置见 `gift_policies`（`pay_ratio` / `referral_ratio` / `referral_reg_points`）；全局参数 `GET/PUT /admin/point-settings`（`pay_ratio_max` / `point_batch_validity_months` / `point_expiry_reminder_days`）。
 >
@@ -5604,8 +5632,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
       {
         "id": "uuid",
         "type": "promo_earn",
-        "amount": 100.00,
-        "balance_after": 100.00,
+        "amount": 100,                 // 分（= 1 乐币）
+        "balance_after_prepaid": 100,  // 分
+        "balance_after_promo": 100,    // 分
         "description": "签到获赠",
         "created_at": "2026-06-28T00:00:00Z"
       }
@@ -5618,6 +5647,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 ### 8.11.1 支付计算
+
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
 
 **接口**: `POST /api/pay/calculate`
 
@@ -5637,8 +5668,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | type | string | 同请求 |
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
-| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。`max_gift_amount = floor(amount × max_gift_ratio × 100) / 100`，其中 `amount` = **本单实收**（租金 + 押金 + 订单实际收取的物流费；新单物流费为 0），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**（#3397）。 |
-| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等） |
+| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（订单快照比例，`ratio_num/ratio_den`）、`max_gift_amount`（本单可抵上限，分，整点 cap × 100 分）。**仅 `rent`/`renewal` 可使用乐币**：优先读取订单 `points_policy_snapshot` 的 `ratio_num`/`ratio_den`（旧快照仅 `pay_ratio` 时归一化为整数比；缺失/无效才按 `gift_policies → points_policies → 0.3` 只读回退，`pay_ratio=0` 为合法 0/1 禁止抵扣），`capPoints = services.CalcPointsCap(R_after_coupon_cents, ratio_num, ratio_den)`（等价 `floor(R_after_coupon_cents × ratio_num / (100 × ratio_den))`，1 乐币 = 1 元、整点），`max_gift_amount = capPoints × 100` 分；基数仅券后租金（`rent` 取订单 `pricing_breakdown.total_amount`，`renewal` 取续期券后金额），不含押金/物流/其他费用；非 `rent`/`renewal` 类型 `max_gift_amount = 0`、`max_gift_ratio = 0`（前端据此隐藏乐币入口）。 |
+| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
 
 ### 8.11.2a 优惠码校验（预览，#2291）
 
@@ -5670,11 +5701,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **参数约束（#2110）**: `order_type ∈ {rent, repair, damage, payment_shortfall, loss}` 时 **`order_id` 必填**（空值 → 40002）；此前空 id 会走通用分支生成与订单脱钩的孤儿支付记录。`repair_service` 为 `repair` 的入口别名（服务端规范化）。
 
-**说明**: 创建预付支付记录。支持赠点抵扣，抵扣后仅支付现金差额。
+**说明**: 创建预付支付记录。仅 `rent`/`renewal` 支持乐币抵扣（整点/整元），抵扣后仅支付现金差额。
 
 > **#1758 单位契约**：请求 `amount` / `gift_used` 为**元**（decimal，服务端 `FromYuan` 转分——前端把 calculate 响应的分值 /100 后提交）；响应为**分**契约（#1728 P3，前端 /100 显示）。**禁止分当元提交**（曾致 7d5cadd7 多扣 100 倍）。
 
-> **#3521 乐币零现金支付**：乐币抵扣后现金差额可为 0，`POST /api/pay/prepay` 接受 `amount=0` + `gift_used>0`（与 `coupon_code` 互斥，会员费不接受乐币）。服务端按订单应付总额（与 `/pay/calculate` 同一 loader）校验 `amount + gift_used == 应付额`，并校验乐币余额与 `pay_ratio` 比例上限；通过后同步记账 `order_payment_records.status=paid`、`method=points` 并扣减 FIFO 乐币批次（返回 `20000`，仅 `out_trade_no`，无 `prepay_id`/`code_url`）。乐币抵扣额持久化到独立列 `order_payment_records.gift_points_used`（分），是微信回调覆盖 `raw_response` 后的扣点权威列（旧记录回退读取 `raw_response.gift_used`）。校验失败返回 `40002`：乐币抵扣金额不合法 / 优惠码与乐币不可同时使用 / 用户信息不存在，请重新登录 / 乐币余额不足 / 乐币抵扣超出本单上限 / 支付金额与订单金额不一致，请返回支付页刷新后重试。
+> **#3521/#3578 乐币零现金支付与范围校验**：乐币抵扣后现金差额可为 0，`POST /api/pay/prepay` 接受 `amount=0` + `gift_used>0`（与 `coupon_code` 互斥）。**仅 `rent`/`renewal` 可带 `gift_used>0`**；`repair`/`repair_service`/`damage`/`payment_shortfall`/`loss`/`membership` 等非租金类型带 `gift_used>0` 一律返回 `40002`（`membership` 文案「会员费不支持乐币抵扣」，其余「该支付类型不支持乐币抵扣」）且不落支付记录。`gift_used` 必须为整数元/整点（100 分/点），非整元/非整点返回 `40002`「乐币必须为整点数（100 分/点）」且不落记录。服务端按订单应付总额（与 `/pay/calculate` 同一 loader）校验 `amount + gift_used == 应付额`，并校验乐币余额与**券后租金基数**的订单快照比例整点上限（`points_policy_snapshot` 的 `ratio_num`/`ratio_den`；旧快照仅 `pay_ratio` 时归一化，缺失/无效才只读回退统一 resolver；`capPoints = floor(R_after_coupon_cents × ratio_num / (100 × ratio_den))`，整点 `gift_used <= capPoints × 100` 分）；无法确定租金基数返回 `40002`「无法确定订单租金，暂不可使用乐币」，无有效比例返回 `40002`「乐币比例配置无效，暂不可使用乐币」。通过后同步记账 `order_payment_records.status=paid`、`method=points` 并扣减 FIFO 乐币批次（返回 `20000`，仅 `out_trade_no`，无 `prepay_id`/`code_url`）。乐币抵扣额持久化到独立列 `order_payment_records.gift_points_used`（分），是微信回调覆盖 `raw_response` 后的扣点权威列（旧记录回退读取 `raw_response.gift_used`）。校验失败返回 `40002`：乐币抵扣金额不合法 / 乐币必须为整点数（100 分/点） / 优惠码与乐币不可同时使用 / 会员费不支持乐币抵扣 / 该支付类型不支持乐币抵扣 / 用户信息不存在，请重新登录 / 乐币余额不足 / 无法确定订单租金，暂不可使用乐币 / 乐币抵扣超出本单上限 / 支付金额与订单金额不一致，请返回支付页刷新后重试。
 
 > **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
 
@@ -5690,8 +5721,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 |------|------|------|
 | order_id | uuid | 订单 ID |
 | order_type | string | rent / repair / damage / renewal / membership |
-| amount | decimal(元) | 现金支付金额（总额 − 赠点；有优惠码时传原金额，后端重算） |
-| gift_used | decimal(元) | 赠点抵扣金额（默认 0；优惠码场景前端传 0） |
+| amount | decimal(元) | 现金支付金额（总额 − 乐币；有优惠码时传原金额，后端重算） |
+| gift_used | decimal(元) | 乐币抵扣金额（默认 0；仅 rent/renewal；必须为整数元/整点；优惠码场景前端传 0） |
 | open_id | string | 微信 openid（仅 JSAPI 支付，可选；后端可按 iam_sub 回填） |
 | coupon_code | string | 优惠码（可选；后台配置的 `waive`/`percent`，前端先经 `/coupons/validate` 查询；测试码已生产停用） |
 
@@ -6155,7 +6186,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `action` | string | ✅ | `approve` / `reject` |
 | `reason` | string | ❌ | 驳回原因（仅 `reject_code=other` 时必填；标准 4 类选填，空串接受） |
 | `name_matches_id_card` | bool | ✅（approve，注册核身批次） | 员工已核对「证件照上的姓名 == 待确认姓名」；缺失或 `false` → `40002`（`name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)`）。`kind=second_doc` 复审批次不要求（该批次无姓名录入对象） |
-| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`） |
+| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`）。`#3604`：wire 五值枚举不变；`kind=second_doc` 批次按第二证件语义生成顾客可见文案（`id_photo_unclear` → `第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片`，全部映射不含「身份证」「人脸」「实名认证」），`registration` / `identity` / 历史空 kind 保持既有身份证/人脸口径（如 `id_photo_unclear` → `身份证照片不清晰或不完整：请重新上传清晰、完整的身份证正反面照片`） |
 
 **姓名一致性确认（#3298，强制）**:
 
@@ -6167,7 +6198,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
-- reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`
+- reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`；`#3604`：文案按 `batch.kind` 分流——`kind=second_doc` 使用第二证件语义（如 `id_photo_unclear` → `第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片`；其余 wire 值兼容映射为第二证件口径），`face_capture_batches.reject_reason`、审计快照 `reject_reason`、审核历史 `reject_reason` 与通知正文同源复用 `rejectText`，`registration`/`identity` 逐字保持原身份证/人脸口径
 - **审核结果通知（#3545）**: 事务提交后按 `batch.kind` 发系统通知（`ntype=id_verify`、`ref_id=user_id`、`ref_type=user`；不新增通知类型、不改前端 `typeConfig`、无需数据迁移）；`kind=second_doc` 使用第二证件语义（approve 标题「第二证件审核已通过」/正文「您的第二证件已审核通过」；reject 标题「第二证件审核未通过，请重新提交」/正文「您的第二证件审核未通过，请重新提交。原因：<rejectText>」，不得出现「人脸核身」「实名认证已通过/未通过」表述）；其余 `kind` 保持既有人脸核身通知文案不变；`second_doc` 审核只更新 `id_photo_other_verified`，不改变 `face_verified` 与 `id_verify_status` 五态派生
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）
 
@@ -6188,7 +6219,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `reject_code` | string | 结构化驳回类型（仅 reject） |
 
 支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
-驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。
+驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。`#3604`：历史行的 `reject_code` 标签与 `reject_reason` 按批次 `kind` 展示——`kind=second_doc` 使用第二证件语义（`id_photo_unclear` → `第二证件照片不清晰或不完整`），`registration`/`identity` 保持原身份证口径；wire 五值枚举与 `?reject_code=` 过滤不变。通知正文原因沿用同一 `rejectText`（`kind=second_doc` 标题/前缀见「审核结果通知（#3545）」）。
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
@@ -6324,7 +6355,7 @@ JWT claims，不读该列）。
 
 **接口**: `POST /api/rental/calculate`
 
-**说明**: 计算租金阶梯明细、押金、物流费、积分上限。用户可在返回限额内选择赠点使用量以计算现金差额。
+**说明**: 计算租金阶梯明细、押金、物流费、乐币抵扣上限。**仅 `rent`/`renewal` 可使用乐币**，乐币只抵扣券后租金；用户可在返回限额内选择乐币使用量（整点/整数元）计算现金差额。
 
 **请求 Body**:
 ```json
@@ -6346,28 +6377,27 @@ JWT claims，不读该列）。
     "total_rent": 6800,
     "deposit": 2000,
     "shipping_fee": 5000,
-    "gift_points_max": 26,
+    "gift_points_max": 20,
     "gift_points_used": 0,
     "cash_to_pay": 8800
   }
 }
 ```
 
-> **示例复现口径（#3419）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分）；按兜底 `pay_ratio=0.3`，支付侧 `wallet.max_gift_amount=2640` 分、报价侧 `gift_points_max=26` 元（`floor(2640/100)`）；`shipping_fee=5000` 分仅披露、不进基数。
+> **示例复现口径（#3582）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分，金额不变量）；按 `ratio_num=3, ratio_den=10`（0.3），乐币基数仅券后租金 `6800` 分 → `capPoints=floor(6800 × 3 / (100 × 10))=20` 点，报价侧 `gift_points_max=20`、支付侧 `wallet.max_gift_amount=2000` 分（20 点 × 100 分）；`shipping_fee=5000` 分仅披露、不进基数；押金与物流不进乐币基数。
 >
 > **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
-> **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
+> **赠点上限唯一算式（#3397/#3582）**：仅 `rent`/`renewal` 可使用乐币；`capPoints = floor(R_after_coupon_cents × ratio_num / (100 × ratio_den))`（唯一实现 `services.CalcPointsCap`，1 乐币 = 1 元、**整点**）；比例优先订单 `points_policy_snapshot` 的 `ratio_num`/`ratio_den`（旧快照仅 `pay_ratio` 时归一化为整数比；缺失/无效才按 `gift_policies → points_policies → 0.3` 只读回退，`pay_ratio=0` 为合法 0/1 禁止抵扣）；`gift_points_max = min(余额点数, capPoints)`；`wallet.max_gift_amount = capPoints × 100` 分；非 `rent`/`renewal` 类型 `max_gift_amount = 0`；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
 >
-> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。
-> - **两端口径关系（#3419 修订 #3397）**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算并返回**分**（`floor(本单实收分 × pay_ratio)`，不取整元）；报价侧 `gift_points_max` 返回**元**（`floor(上限分 / 100)`）。**当赠点余额 ≥ 基数上限分（即余额不夹取，见下一行的夹取位置差异）时**，两者只在**整元粒度**上一致：`gift_points_max × 100 <= max_gift_amount < gift_points_max × 100 + 100`（差值恒小于 1 元），**仅当**上限分恰为 100 的整数倍时严格相等。**当赠点余额 < 基数上限分（余额夹取生效）时上界不再恒成立**：报价侧被余额夹到 `gift_points_max = floor(余额分 / 100)` 元，与支付侧 `max_gift_amount` 的差值 = `max_gift_amount − floor(余额分 / 100) × 100`，**在一般情况下可远大于 1 元**（示例：余额 `1000` 分、`本单实收 = 8800` 分、`pay_ratio = 0.3` → 报价侧 `10` 元 = `1000` 分、支付侧 `2640` 分，差值 `1640` 分 = `16.4` 元；仅当余额与基数上限分落在同一整百分桶内时差值才仍小于 1 元）。**禁止**以 `gift_points_max × 100 == max_gift_amount` 作验收断言：本段示例（余额充足）`本单实收 = 8800` 分、`pay_ratio = 0.3` → 支付侧 `2640` 分、报价侧 `26` 元（`2600` 分），断言相等必判红；上限分为 100 整数倍的**历史夹具** `backend/handlers/gift_cap_3397_test.go`（等式在该夹具下为真，按 #3419 D4 保持不动）属**例外**，不得作为新断言的模板。
-> - **余额夹取位置不同**：报价侧 `gift_points_max` 已对余额取 `min`（先 `min(余额分, 上限分)` 再取整元）；支付侧 `wallet.max_gift_amount` **不含**余额夹取，余额在 `wallet.promo_points`（分）单独给出，前端按 `min(promo_points, max_gift_amount)` 计算可抵扣上限（`frontend-mobile/src/pages/Payment.jsx`）。
-> - **基数差异的唯一来源**：支付侧 `amount` = 订单 `pricing_breakdown.total_amount` + `order.deposit` + 订单**实际收取**的物流费（新单为 0）；报价发生在下单之前，故除「订单实际收取过物流费」外两侧基数逐值相等。
-> - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
+> - **券后租金（乐币基数）**：`rent` 取订单券后租金 `R_after_coupon`（`total_rent − coupon_discount`）；`renewal` 取续期租金；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金一律不进基数且禁止使用乐币。
+> - **两端口径关系**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）与报价侧 `gift_points_max`（元）同用整点 cap（`capPoints × 100` 分），两侧严格相等：`gift_points_max × 100 == max_gift_amount`；支付侧 `max_gift_ratio` 返回快照 `ratio_num/ratio_den`。
+> - **余额夹取位置不同**：报价侧 `gift_points_max` 已对余额取 `min`（`min(余额点数, capPoints)`）；支付侧 `wallet.max_gift_amount` **不含**余额夹取，余额在 `wallet.promo_points`（分）单独给出，前端按 `min(promo_points, max_gift_amount)` 计算可抵扣上限（`frontend-mobile/src/pages/Payment.jsx`）。
+> - **快照比例解析（两侧同源）**：优先订单 `points_policy_snapshot`（`ratio_num`/`ratio_den`；旧快照仅合法 `pay_ratio` 时按十进制归一化）；快照缺失或字段损坏才只读回退统一 resolver：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`，不回写旧快照。`pay_ratio = 0` 表示**禁止**乐币抵扣（合法 0/1，上限为 0），不得解释为「不设上限」。
 >
-> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（金额 payable 口径，不含物流费；与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
 >
-> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。赠点上限的基数与 `cash_to_pay` 一致（#3397 修订 #3222 的旧口径）。
+> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。**乐币基数仅为券后租金（不含押金/物流）**；`cash_to_pay` 仍为 `total_rent + deposit` 的金额不变量。
 
 ---
 
@@ -6390,10 +6420,10 @@ JWT claims，不读该列）。
     "actual_rent_amount": 75000,
     "gift_points_used": 20000,
     "gift_cap": 7500,
-    "gift_points_refunded": 12500,
+    "gift_points_refunded": 12500,    // 乐币退还面值（分；= 12500 分 = 125 乐币）
     "cash_paid": 100000,
-    "total_refund": 45000,
-    "cash_refundable": 45000,
+    "total_refund": 57500,            // 分 = API cash_refundable（现金退款毛额 45000）+ gift_points_refunded（乐币退还面值 12500）
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；租金可退 + 押金可退，不含乐币退还；执行口径见 breakdown.net_cash；落库 settlements.cash_refundable 为实际现金净退款）
     "payable_shortfall": 0,      // #1743 补缴金额（分；应付 > 已付时 > 0）
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
@@ -6427,7 +6457,7 @@ JWT claims，不读该列）。
 
 **接口**: `POST /api/user/settlements/:orderId`
 
-**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）
+**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）。响应金额均为**分**（#1728 P3 契约，前端 /100 显示；与 §8.13 GET 预览同单位）。
 
 **请求 Body**:
 | 字段 | 类型 | 默认 | 说明 |
@@ -6440,8 +6470,8 @@ JWT claims，不读该列）。
   "code": 20000,
   "data": {
     "settlement_id": "uuid",
-    "cash_refundable": 450.00,
-    "gift_points_refunded": 125.00
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；与预览同口径；落库 settlements.cash_refundable 为实际现金净退款，执行口径 net_cash）
+    "gift_points_refunded": 12500     // 乐币退还面值（分；= 125 乐币）
   }
 }
 ```
@@ -6719,7 +6749,7 @@ POST /api/appeals/:id/agree
 
 | 接口 | 说明 |
 |------|------|
-| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分）——消息详情据此展示结算方向并决定同意后分流 |
+| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流 |
 | `POST /api/repair-appeals` | 顾客维修工单申诉（列表/关闭/审核等仍为员工接口） |
 | `POST /api/appeals`、`POST /api/appeals/:id/agree` | 顾客定损申诉/同意 |
 | `GET /api/orders/by-instrument-sn` | 乐器详情页"当前租赁中"（顾客/员工共用） |

@@ -1,13 +1,13 @@
 package handlers
 
-// #3419 契约测试：报价侧 `gift_points_max`（元，`floor(上限分/100)`）与支付页
-// `wallet.max_gift_amount`（分）只在**整元粒度**上一致，非整百基数下严格相等
-// 必须判红（#3419 修订 #3397 的「100 分 = 1 元换算后逐值相等」表述）。
+// #3419 契约测试（#3582 翻转为整点口径）：报价侧 `gift_points_max`（元）与支付页
+// `wallet.max_gift_amount`（分）必须严格相等（整点 floor(R_after_coupon × ratio)）。
 //
-//	子例 A（非整百基数、余额充足）：本单实收 8800 分 × pay_ratio 0.3 = 2640 分
-//	  → 报价 26 元（2600 分）；差值 40 分 < 100 分（1 元）；严格相等不得成立。
-//	子例 B（余额夹取只在报价侧）：余额 1000 分 → 报价 10 元（`min(1000, 2640)`）；
-//	  支付侧 `max_gift_amount` 仍 2640 分（余额只在 `wallet.promo_points` 单独给出）。
+//	子例 A（非整百基数、余额充足）：券后租金（仅租金，不含押金）6800 分 × 3/10 →
+//	  整点 cap 20 点 = 2000 分；报价 20 元、支付 2000 分，严格相等成立（旧非整点
+//	  2040 分是历史基线，必须不出现）。
+//	子例 B（余额夹取只在报价侧）：余额 1000 分 → 报价 10 元（`min(1000, 2000)`）；
+//	  支付侧 `max_gift_amount` 仍 2000 分（余额只在 `wallet.promo_points` 单独给出）。
 //
 // 夹具自建，不复用 #3397 的用例函数（两张单的验收合同互不牵连）；
 // `seedPointsBatch` 是共享 seed 工具，可直接调用。测试库由
@@ -203,10 +203,10 @@ func token3419(t *testing.T, name string, got, want interface{}) {
 	assert.Equal(t, want, got, "%s mismatch", name)
 }
 
-// TestGiftCapWholeYuanGranularity3419 锁定「整元粒度一致、严格相等可为假」：
-// 非整百基数下 `gift_points_max × 100 == max_gift_amount` 必须判红（差值 < 1 元）。
+// TestGiftCapWholeYuanGranularity3419 锁定「整点一致」：两侧都按整点 cap 计算，
+// `gift_points_max × 100 == max_gift_amount` 必须成立（#3582 翻转旧非整点断言）。
 func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
-	t.Run("non_integral_hundred_base", func(t *testing.T) {
+	t.Run("whole_point_parity", func(t *testing.T) {
 		f := setupGiftCap3419(t, models.FromYuan(2000)) // 余额 200000 分
 		clearGiftSources3419(t, f.db)
 
@@ -221,26 +221,26 @@ func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
 		payAmount := intField3419(t, pay, "amount")
 		payCapCents := intField3419(t, wallet, "max_gift_amount")
 
-		// 夹具自证：本单实收 = 租金 + 押金；预计物流费只披露、不进基数。
+		// 夹具自证：券后租金 = 仅租金（不含押金/物流）；现金应付仍为租金+押金。
 		token3419(t, "Q2_TOTAL_RENT_CENTS", totalRent, int64(6800))
 		token3419(t, "Q2_DEPOSIT_CENTS", deposit, int64(2000))
 		token3419(t, "Q2_SHIPPING_FEE_CENTS", shipping, int64(5000))
 		token3419(t, "Q2_CASH_TO_PAY_CENTS", cash, int64(8800))
 		token3419(t, "Q2_PAY_AMOUNT_CENTS", payAmount, int64(8800))
 
-		// 核心断言：报价按整元向下取整，支付侧保留分。
-		token3419(t, "Q2_QUOTE_CAP_YUAN", quoteCapYuan, int64(26))
-		token3419(t, "Q2_PAY_MAX_GIFT_CENTS", payCapCents, int64(2640))
+		// 核心断言：报价与支付都按整点 cap；基数为券后租金 6800 分（20 点 = 2000 分）。
+		token3419(t, "Q2_QUOTE_CAP_YUAN", quoteCapYuan, int64(20))
+		token3419(t, "Q2_PAY_MAX_GIFT_CENTS", payCapCents, int64(2000))
 
 		quoteTimes100 := quoteCapYuan * 100
-		token3419(t, "Q2_QUOTE_TIMES100_CENTS", quoteTimes100, int64(2600))
+		token3419(t, "Q2_QUOTE_TIMES100_CENTS", quoteTimes100, int64(2000))
 
 		strictEqual := int64(0)
 		if quoteTimes100 == payCapCents {
 			strictEqual = 1
 		}
-		// 负例：严格相等成立即判红（说明夹具退回整百基数或实现改成取整元）。
-		token3419(t, "Q2_STRICT_EQUAL", strictEqual, int64(0))
+		// 正例：整点口径下两侧必须逐值相等。
+		token3419(t, "Q2_STRICT_EQUAL", strictEqual, int64(1))
 
 		granularEqual := int64(0)
 		if quoteTimes100 <= payCapCents && payCapCents < quoteTimes100+100 {
@@ -248,7 +248,25 @@ func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
 		}
 		token3419(t, "Q2_GRANULAR_EQUAL", granularEqual, int64(1))
 
-		token3419(t, "Q2_DIFF_CENTS", payCapCents-quoteTimes100, int64(40))
+		token3419(t, "Q2_DIFF_CENTS", payCapCents-quoteTimes100, int64(0))
+
+		// 负例：旧非整点值 2040 分必须不再出现。
+		nonWholeCents := int64(math.Floor(float64(totalRent) * 0.3))
+		token3419(t, "Q2_NON_WHOLE_CENTS", nonWholeCents, int64(2040))
+		nonWholeIncluded := int64(0)
+		if payCapCents == nonWholeCents {
+			nonWholeIncluded = 1
+		}
+		token3419(t, "Q2_NON_WHOLE_INCLUDED", nonWholeIncluded, int64(0))
+
+		// 负例：旧口径把押金算进基数 → 2640 分；必须不出现。
+		oldDepositCapCents := int64(math.Floor(float64(totalRent+deposit) * 0.3))
+		token3419(t, "Q2_OLD_DEPOSIT_CAP_CENTS", oldDepositCapCents, int64(2640))
+		depositIncluded := int64(0)
+		if payCapCents == oldDepositCapCents {
+			depositIncluded = 1
+		}
+		token3419(t, "Q2_DEPOSIT_INCLUDED", depositIncluded, int64(0))
 		// 聚合标记（非独立断言）：置位表示子例 A 断言全部执行完毕。
 		token3419(t, "Q2_OK", 1, 1)
 	})
@@ -267,18 +285,18 @@ func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
 		token3419(t, "Q2_BALANCE_CENTS", balanceCents, int64(1000))
 		// 报价侧 `min(余额, 上限)` 再取整元：floor(1000/100) = 10 元。
 		token3419(t, "Q2_BALANCE_QUOTE_YUAN", quoteCapYuan, int64(10))
-		// 支付侧不夹余额：`max_gift_amount` 仍按本单实收计算。
-		token3419(t, "Q2_BALANCE_PAY_CENTS", payCapCents, int64(2640))
+		// 支付侧不夹余额：`max_gift_amount` 仍按券后租金（仅租金）整点 cap=2000 分计算。
+		token3419(t, "Q2_BALANCE_PAY_CENTS", payCapCents, int64(2000))
 
 		payIgnoresBalance := int64(0)
 		if payCapCents > balanceCents {
 			payIgnoresBalance = 1
 		}
-		// 负例：支付侧被余额夹取（2640 < 1000 不成立）即判红。
+		// 负例：支付侧被余额夹取（2000 > 1000）即判红。
 		token3419(t, "Q2_PAY_IGNORES_BALANCE", payIgnoresBalance, int64(1))
 
-		// 负例：余额夹取时 §8.12 的整元粒度不等式不再有保证（10 × 100 = 1000 ≰ 2640，
-		// 差值 1640 分 ≫ 1 元）。上界只在「余额 ≥ 基数上限分（余额不夹取）」时有保证。
+		// 负例：余额夹取时两侧不再相等（10 × 100 = 1000 ≠ 2000），上界仅在
+		// 「余额 ≥ 基数上限分（余额不夹取）」时有保证。
 		balanceBoundHolds := int64(0)
 		if quoteCapYuan*100 <= payCapCents && payCapCents < quoteCapYuan*100+100 {
 			balanceBoundHolds = 1

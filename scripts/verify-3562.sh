@@ -259,9 +259,9 @@ row_r5() {
   api_type="$(has_all "$api" 'second_doc_type 必填且需为 student/teacher/work/other' 'id_photo_other_type 需为 student/teacher/work/other' '40002' '介绍信 `intro_letter_url` 仍维持退役只读')"
   api_snap="$(has_all "$api" 'second_doc_type' 'second_doc_photo' '未指定（历史数据）' '审核请求字段忽略')"
   ui_picker="$(has_all "$ui" 'edit-second-doc-type-picker' 'register-second-doc-type-picker' 'profile-complete-second-doc-type-picker' '请先选择第二证件类型' '历史数据未指定类型，请选择')"
-  ui_review="$(has_all "$ui" 'queue-second-doc-type' 'second-doc-history-type' 'second-doc-type-unset' '第二证件类型：{中文}（用户提交，只读）' '未指定（历史数据）')"
+  ui_review="$(has_all "$ui" 'queue-review-target' 'second-doc-history-type' 'second-doc-type-unset' '第二证件类型：{中文}（用户提交，只读）' '未指定（历史数据）')"
   feat_ok="$(has_all "$feat" '第二证件类型选择恢复（#3562' 'student | teacher | work | other' '无类型不可提交' '未指定（历史数据）' '介绍信与推荐信仍维持 #3162 退役')"
-  cases_ok="$(has_all "$cases" '第二证件类型必选（#3562' 'student | teacher | work | other' '介绍信仍维持 #3162 退役' '未指定（历史数据）' 'queue-second-doc-type' 'second_doc_type' '40002')"
+  cases_ok="$(has_all "$cases" '第二证件类型必选（#3562' 'student | teacher | work | other' '介绍信仍维持 #3162 退役' '未指定（历史数据）' 'queue-review-target' 'second_doc_type' '40002')"
   cases_md_ok="$(has_all "$cases_md" '第二证件类型' 'id_photo_other_type' '请先选择第二证件类型' '40002' 'second_doc_type')"
   um_ok="$(has_all "$um" 'id_photo_other_type' '未指定（历史数据）' '不恢复类型编辑')"
   for f in "$api" "$ui" "$feat" "$cases" "$cases_md" "$um"; do

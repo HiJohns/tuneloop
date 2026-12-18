@@ -14,6 +14,14 @@ const damageStatusLabels = {
   pending: '待确认', completed: '已完成', agreed: '已确认', appealed: '申诉中', cancelled: '已撤销', resolved: '已解决',
 }
 
+// #3626 / #2034: effective site roles (roles wins, fallback to primary role).
+function effectiveSiteRoles(s) {
+  const list = Array.isArray(s?.roles) && s.roles.length > 0 ? s.roles : [s?.role]
+  return list
+    .map(r => String(r || '').trim().toLowerCase())
+    .filter(Boolean)
+}
+
 export default function RepairWorkflow() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -155,7 +163,8 @@ export default function RepairWorkflow() {
   const isValid = ['repair_pending', 'repair_in_progress', 'repair_completed'].includes(status)
   // #1883 R1: acceptance requires staff of THIS instrument's site and not the
   // assigned repair worker (no self-acceptance, even for dual roles)
-  const isSiteStaffHere = siteMemberships.some(s => s.site_id === instrument.current_site_id && ['site_admin', 'site_member'].includes(s.role))
+  const isSiteStaffHere = siteMemberships.some(s => s.site_id === instrument.current_site_id
+    && effectiveSiteRoles(s).some(r => ['site_admin', 'site_member'].includes(r)))
   const canAccept = status === 'repair_completed' && isSiteStaffHere && currentUserId !== workerId
 
   return (

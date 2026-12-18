@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3612,
+  "build": "1.0.e1b84f0bef5c",
+  "commit": "e1b84f0bef5c81fffeec91ab9d054d072e42abb2",
+  "dirty": false,
+  "plan_sha256": "ad8689005dec2673322fad9b64f7af6c7d3dfd35fe971b353eace0a7142dec19",
+  "environment": "isolated worktree on branch issue-3612 @ e1b84f0bef5c; Node v22.23.5 (Taro v4 requires Node 22); heavy commands (vitest / eslint / build) wrapped by heavy-run.sh host lock; jsdom render evidence (real vitest render/fireEvent).",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3612.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3612/R1-entry-migration.txt"
+      ],
+      "assert": "`H5_MEMBERSHIP_ENTRY=1` `H5_MEMBERSHIP_NAV=1` `H5_SETTING_NO_ENTRY=1` `WEAPP_MEMBERSHIP_ROUTE=1` `WEAPP_MEMBERSHIP_NAV=1` `R1_NEGATIVE_RED=1` `R1_VITEST_EXIT=0`",
+      "actual": "docs/evidence/3612/R1-entry-migration.txt 末行 RESULT: PASS；实测 token：H5_MEMBERSHIP_ENTRY=1, H5_MEMBERSHIP_NAV=1, H5_SETTING_NO_ENTRY=1, WEAPP_MEMBERSHIP_ROUTE=1, WEAPP_MEMBERSHIP_NAV=1, R1_NEGATIVE_RED=1, R1_VITEST_EXIT=0",
+      "expected": "同左",
+      "negative": "MembershipCenter 无入口/非红色/点击未到 `/account-cancel` 或 token 归零；Setting 仍有入口或协议非 8 行 `H5_SETTING_NO_ENTRY` 归零；weapp 路由未映射或未调用 `Taro.navigateTo('/pages-weapp/account-cancel/index')` `WEAPP_MEMBERSHIP_*` 归零；LegacySettingEntry 负例未出现「注销账号」或未映射路径非 null `R1_NEGATIVE_RED` 归零；vitest 非 0 `R1_VITEST_EXIT` 归零",
+      "negative_result": "LegacySettingEntry 负例渲染命中「注销账号」且 toWeappRoute('/not-mapped-3612') 为 null（R1_NEGATIVE_RED=1）；H5/weapp 正例与 Setting 无入口断言均为 1，vitest exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3612.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3612/R2-regression-render.txt"
+      ],
+      "assert": "`LEGACY_ACCOUNT_CANCEL_EXIT=0` `MEMBERSHIP_SCROLL_EXIT=0` `MOBILE_REGRESSION_EXIT=0`",
+      "actual": "docs/evidence/3612/R2-regression-render.txt 末行 RESULT: PASS；实测 token：LEGACY_ACCOUNT_CANCEL_EXIT=0, MEMBERSHIP_SCROLL_EXIT=0, MOBILE_REGRESSION_EXIT=0",
+      "expected": "同左",
+      "negative": "#3169 R1/确认页 2–6 组用例 任一失败 `LEGACY_ACCOUNT_CANCEL_EXIT` 非 0；#3377 会员中心滚动/最后可交互控件断言失败 `MEMBERSHIP_SCROLL_EXIT` 非 0；综合失败 `MOBILE_REGRESSION_EXIT` 非 0 即 FAIL",
+      "negative_result": "#3169 文件 7 tests passed（更新后 R1 会员中心入口 + Setting 无入口 + 确认页 R2–R6），#3377-MEMBERSHIP 2 tests passed（MEMBERSHIP_BOTTOM_CARD_IN_SCROLL=1、MEMBERSHIP_CASES_PASS=2），两命令 exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3612.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3612/R3-build-eslint.txt"
+      ],
+      "assert": "`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `WEAPP_MEMBERSHIP_BUNDLE=1` `WEAPP_ACCOUNT_CANCEL_BUNDLE=1`",
+      "actual": "docs/evidence/3612/R3-build-eslint.txt 末行 RESULT: PASS；实测 token：MOBILE_ESLINT_EXIT=0, MOBILE_ESLINT_UNDEF=0, MOBILE_H5_BUILD_EXIT=0, MOBILE_WEAPP_BUILD_EXIT=0, WEAPP_RAW_HTML_COUNT=0, WEAPP_MEMBERSHIP_BUNDLE=1, WEAPP_ACCOUNT_CANCEL_BUNDLE=1",
+      "expected": "同左",
+      "negative": "ESLint 失败或 `no-undef>0` 或 H5/weapp 构建失败 或 wxml 命中原生 HTML 标签或缺失页面 bundle 即任一 token 偏离期望值则 FAIL；跑全量套件命中 P20 `E_LOCAL_FULL_SUITE`",
+      "negative_result": "ESLint exit 0 且 no-undef=0（4 条 warning 仅为 i18n/exhaustive-deps）；fresh build:h5 与 build:weapp 均 exit 0；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；membership 与 account-cancel bundle 均存在。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3612.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3612/R4-docs.txt"
+      ],
+      "assert": "`DOC_UI_ENTRY=1` `DOC_UI_SETTING_REMOVED=1` `DOC_PROFILE_ENTRY=1` `DOC_MEMBERSHIP_ENTRY=1`",
+      "actual": "docs/evidence/3612/R4-docs.txt 末行 RESULT: PASS；实测 token：DOC_UI_ENTRY=1, DOC_UI_SETTING_REMOVED=1, DOC_PROFILE_ENTRY=1, DOC_MEMBERSHIP_ENTRY=1",
+      "expected": "同左",
+      "negative": "ui.md 仍写「我的 → 设置 → 注销账号」或缺「协议页不再提供注销入口」`DOC_UI_*` 归零；profile.md/membership.md 未写会员中心注销入口对应 token 归零即 FAIL",
+      "negative_result": "ui.md 新入口标题 / §2.21 条目 / 「协议页不再提供注销入口」命中且旧「我的 → 设置 → 注销账号」已消失；profile.md 与 membership.md 均记录会员中心入口与新路径（四项 token 全 1）。",
+      "pass": true
+    }
+  ]
+}

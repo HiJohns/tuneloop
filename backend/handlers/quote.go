@@ -56,7 +56,9 @@ func SubmitQuote(c *gin.Context) {
 	}
 	siteID := ""
 	for _, m := range resolveOperatorSiteMemberships(db, userID) {
-		if m.Role == "repair_technician" {
+		// #3613：按成员有效角色集合判定（roles 优先，回退主角色），避免复合角色
+		// （site_member + repair_technician）被主角色过滤拒绝。
+		if hasSiteRole([]siteMembership{m}, m.SiteID, services.RoleRepairTechnician) {
 			siteID = m.SiteID
 			break
 		}
@@ -141,8 +143,27 @@ func ListQuotes(c *gin.Context) {
 		// #1881 R7: staff/tech see only quotes from their own sites; no
 		// memberships → empty list (never fall back to a cross-site listing).
 		siteIDs := []string{}
+		seen := map[string]struct{}{}
 		for _, m := range resolveOperatorSiteMemberships(db, userID) {
+			if _, ok := seen[m.SiteID]; ok {
+				continue
+			}
+			seen[m.SiteID] = struct{}{}
 			siteIDs = append(siteIDs, m.SiteID)
+		}
+		// #3613: 商户级技师（无 site_members 行）按本商户所属站点过滤；
+		// 查询失败 fail-closed，不静默返回空集。
+		merchantSiteIDs, err := merchantSiteIDsForTechnician(ctx, db)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
+			return
+		}
+		for _, sid := range merchantSiteIDs {
+			if _, ok := seen[sid]; ok {
+				continue
+			}
+			seen[sid] = struct{}{}
+			siteIDs = append(siteIDs, sid)
 		}
 		if len(siteIDs) == 0 {
 			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "accepted_quote": nil}})

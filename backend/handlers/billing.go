@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/csv"
 	"log"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -362,15 +364,40 @@ func UpsertSettlementConfig(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": cfg})
 }
 
-// settlementConfigAllowed（#2261）：结算配置的显式商户范围校验。
-// 操作者可解析到商户时，仅允许本商户；无法解析（平台管理员）不限制。
+// isPlatformAdminSettlementScope（#3636）：平台管理员判定复用共享业务角色
+// 谓词与 IAM 主组织判定，不新写第二份角色字符串解析。
+func isPlatformAdminSettlementScope(ctx context.Context) bool {
+	switch middleware.GetBusinessRole(ctx) {
+	case middleware.BusinessRoleSystemAdmin, middleware.BusinessRolePlatformStaff:
+		return true
+	}
+	if client, ok := ctx.Value(middleware.ContextKeyIAMClient).(*services.IAMClient); ok && client != nil {
+		return isPlatformOrg2247(client, middleware.GetOrgID(ctx))
+	}
+	return false
+}
+
+// settlementConfigAllowed（#2261 / #3636）：结算配置的显式商户范围校验。
+//   - 平台管理员不是某一单一商户：按自身 tenant 允许同 tenant 商户（tid 为空时
+//     兼容 #2261 合成平台管理员用例），跨 tenant 仍 404（保持 #2260）。
+//   - 商户管理员/已解析商户：仅允许本商户 org。
+//   - 未解析的非平台身份一律拒绝，关闭 site_admin 等越权读写面。
+//
 // 返回 false 时已写入 404 响应（不暴露他商户存在性）。
 func settlementConfigAllowed(c *gin.Context, merchant models.Merchant) bool {
-	if op, ok := resolveOperatorMerchantConfig(c.Request.Context()); ok {
-		if op.OrgID == "" || op.OrgID != merchant.OrgID {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "merchant not found"})
-			return false
+	ctx := c.Request.Context()
+	allowed := false
+	if isPlatformAdminSettlementScope(ctx) {
+		tid := middleware.GetTenantID(ctx)
+		if tid == "" || merchant.TenantID == tid || merchant.OrgID == tid {
+			allowed = true
 		}
+	} else if op, ok := resolveOperatorMerchantConfig(ctx); ok && op.OrgID != "" && op.OrgID == merchant.OrgID {
+		allowed = true
 	}
-	return true
+	if allowed {
+		return true
+	}
+	c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "merchant not found"})
+	return false
 }

@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3582,
+  "build": "1.0.0d0cc26bdf27",
+  "commit": "0d0cc26bdf27360f441378112cc644626775e919",
+  "dirty": false,
+  "plan_sha256": "184693af9d3166e6fb9576e114c623c61d366b5d9461c950688ac741732d7d0c",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3582.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R1-cap-base-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；QUOTE_CAP_YUAN=900 PAY_MAX_GIFT_CENTS=90000 QUOTE_PAY_UNIT_PARITY=1 QUOTE_DEPOSIT_INCLUDED=0 PAY_DEPOSIT_INCLUDED=0 SHIPPING_EXCLUDED=1 PAY_AMOUNT_CENTS=320000 WHOLE_POINT_CAP_CENTS=2000 NON_WHOLE_CAP_REJECTED=1",
+      "actual": "QUOTE_CAP_YUAN=900 PAY_MAX_GIFT_CENTS=90000 QUOTE_PAY_UNIT_PARITY=1 QUOTE_DEPOSIT_INCLUDED=0 PAY_DEPOSIT_INCLUDED=0 SHIPPING_EXCLUDED=1 PAY_AMOUNT_CENTS=320000 WHOLE_POINT_CAP_CENTS=2000 NON_WHOLE_CAP_REJECTED=1 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一基数含押金/物流（960/96000）→ *_DEPOSIT_INCLUDED=1 或 SHIPPING_EXCLUDED=0；两端不一致 → QUOTE_PAY_UNIT_PARITY=0；仍出非整点 2040 → WHOLE_POINT_CAP_CENTS=2040/NON_WHOLE_CAP_REJECTED=0；金额或 cap 失配 → 对应值非期望；测试非 0 即 FAIL",
+      "negative_result": "TestGiftPointsCapBase3582 内置负例断言：押金/物流不计入基数（QUOTE_DEPOSIT_INCLUDED=0/PAY_DEPOSIT_INCLUDED=0/SHIPPING_EXCLUDED=1，960/96000/915/91500 旧值不得出现）；6800 分基数必须整点 2000 分而非 2040，命中非整点即 NON_WHOLE_CAP_REJECTED=0 且测试失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3582.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R2-prepay-policy.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PREPAY_REPAIR_REJECTED=1 PREPAY_DAMAGE_REJECTED=1 PREPAY_SHORTFALL_REJECTED=1 PREPAY_LOSS_REJECTED=1 PREPAY_MEMBERSHIP_REJECTED=1 PREPAY_NON_WHOLE_REJECTED=1 PREPAY_SNAPSHOT_RATIO_USED=1 PREPAY_OVER_CAP_REJECTED=1 PREPAY_WHOLE_POINT_CAP_REJECTED=1 PREPAY_RENT_ALLOWED=1 PREPAY_RENEWAL_ALLOWED=1",
+      "actual": "PREPAY_REPAIR_REJECTED=1 PREPAY_DAMAGE_REJECTED=1 PREPAY_SHORTFALL_REJECTED=1 PREPAY_LOSS_REJECTED=1 PREPAY_MEMBERSHIP_REJECTED=1 PREPAY_NON_WHOLE_REJECTED=1 PREPAY_SNAPSHOT_RATIO_USED=1 PREPAY_OVER_CAP_REJECTED=1 PREPAY_WHOLE_POINT_CAP_REJECTED=1 PREPAY_RENT_ALLOWED=1 PREPAY_RENEWAL_ALLOWED=1 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一非租类型或非整点/超限请求被接受、或落支付记录 → 对应 token=0；快照被实时策略覆盖（gift 901 被接受）→ PREPAY_SNAPSHOT_RATIO_USED=0/PREPAY_OVER_CAP_REJECTED=0；整点上限被放宽（gift 21 被接受）→ PREPAY_WHOLE_POINT_CAP_REJECTED=0；合法纯乐币 rent/renewal 失败 → *_ALLOWED=0",
+      "negative_result": "TestGiftPointsPrepayPolicy3582 表驱动负例：repair/damage/payment_shortfall/loss/membership 携带 gift_used=1 均 400/40002 且不落支付记录；非整点 0.5 100 分/点拒绝；快照 3/10 下实时策略改 0.9 仍拒绝 901（若用实时比例 0.9 会放行，PREPAY_SNAPSHOT_RATIO_USED=0）；6800 分基数 gift 21 超整点 cap 20 拒绝（若仍按非整点 20.4 点数会放行）；任一偏差 token=0 且测试非零退出。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3582.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R3-legacy-order-snapshot.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；ORDER_COUPON_AFTER_BASE=1 ORDER_DEPOSIT_EXCLUDED=1 ORDER_OVER_CAP_REJECTED=1 ORDER_NON_WHOLE_REJECTED=1 ORDER_SNAPSHOT_RATIO_NUM=3 ORDER_SNAPSHOT_RATIO_DEN=10 ORDER_GIFT_POLICY_PRIORITY=1 ORDER_SNAPSHOT_IMMUTABLE=1",
+      "actual": "ORDER_COUPON_AFTER_BASE=1 ORDER_DEPOSIT_EXCLUDED=1 ORDER_OVER_CAP_REJECTED=1 ORDER_NON_WHOLE_REJECTED=1 ORDER_SNAPSHOT_RATIO_NUM=3 ORDER_SNAPSHOT_RATIO_DEN=10 ORDER_GIFT_POLICY_PRIORITY=1 ORDER_SNAPSHOT_IMMUTABLE=1 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "旧券前/含押金基数放行 gift 850 → ORDER_DEPOSIT_EXCLUDED=0/ORDER_OVER_CAP_REJECTED=0；快照缺整数比/优先级错误/被实时策略覆盖 → 对应 token=0；非整点落单 → ORDER_NON_WHOLE_REJECTED=0；测试非 0 即 FAIL",
+      "negative_result": "TestGiftPointsLegacyOrder3582 负例断言：券后租金 270000 分下 cap 810 点，850 被拒且不落 orders（旧券前 900 或含押金 960 会放行）；810.5 非整点被拒不落 orders；双策略取 GiftPolicy 0.2（1/5）而非 PointsPolicy 0.4；GiftPolicy pay_ratio=0 拒绝乐币；下单后实时策略改 0.9 时 pay 仍 81000 分且 prepay gift 811 拒绝；任一偏差 token=0 且测试非零退出。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3582.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R4-mobile-gift-entry.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；H5_RENT_GIFT_ENTRY=1 H5_RENEWAL_GIFT_ENTRY=1 H5_REPAIR_GIFT_ENTRY=0 H5_REPAIR_SERVICE_GIFT_ENTRY=0 H5_DAMAGE_GIFT_ENTRY=0 H5_PAYMENT_SHORTFALL_GIFT_ENTRY=0 H5_LOSS_GIFT_ENTRY=0 H5_MEMBERSHIP_GIFT_ENTRY=0 H5_DISALLOWED_GIFT_USED_ZERO=1 WEAPP_RENT_GIFT_ENTRY=1 WEAPP_RENEWAL_GIFT_ENTRY=1 WEAPP_REPAIR_GIFT_ENTRY=0 WEAPP_REPAIR_SERVICE_GIFT_ENTRY=0 WEAPP_DAMAGE_GIFT_ENTRY=0 WEAPP_PAYMENT_SHORTFALL_GIFT_ENTRY=0 WEAPP_LOSS_GIFT_ENTRY=0 WEAPP_MEMBERSHIP_GIFT_ENTRY=0 R4_VITEST_EXIT=0",
+      "actual": "H5_RENT_GIFT_ENTRY=1 H5_RENEWAL_GIFT_ENTRY=1 H5_REPAIR_GIFT_ENTRY=0 H5_REPAIR_SERVICE_GIFT_ENTRY=0 H5_DAMAGE_GIFT_ENTRY=0 H5_PAYMENT_SHORTFALL_GIFT_ENTRY=0 H5_LOSS_GIFT_ENTRY=0 H5_MEMBERSHIP_GIFT_ENTRY=0 H5_DISALLOWED_GIFT_USED_ZERO=1 WEAPP_RENT_GIFT_ENTRY=1 WEAPP_RENEWAL_GIFT_ENTRY=1 WEAPP_REPAIR_GIFT_ENTRY=0 WEAPP_REPAIR_SERVICE_GIFT_ENTRY=0 WEAPP_DAMAGE_GIFT_ENTRY=0 WEAPP_PAYMENT_SHORTFALL_GIFT_ENTRY=0 WEAPP_LOSS_GIFT_ENTRY=0 WEAPP_MEMBERSHIP_GIFT_ENTRY=0 R4_VITEST_EXIT=0 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一端 rent/renewal 缺入口 → *_RENT_GIFT_ENTRY=0/*_RENEWAL_GIFT_ENTRY=0；任一非租类型仍展示「使用乐币」→ 对应 *_GIFT_ENTRY=1；repair prepay 提交非零 gift_used → H5_DISALLOWED_GIFT_USED_ZERO=0；vitest 非 0 → R4_VITEST_EXIT 非 0",
+      "negative_result": "payment-gift-entry-3582.test.jsx 对 H5 与 weapp 分别以 stub /pay/calculate wallet.max_gift_amount=10000 渲染：rent/renewal DOM 必须出现「使用乐币」+ number 输入框，六类非租类型不得出现；H5 repair 点击支付后捕获 /pay/prepay 请求体必须 gift_used=0；任一 token 不符或 vitest 非零退出即 R4_VITEST_EXIT 非 0 并判 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3582.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R5-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_API_RENT_ONLY_BASE=1 DOC_API_SNAPSHOT_RATIO=1 DOC_API_WHOLE_POINT=1 DOC_API_OLD_NON_WHOLE_REMOVED=1 DOC_FEATURES_ALIGNED=1 DOC_MEMBERSHIP_ALIGNED=1 SRC_SHARED_GIFT_HELPER_USED=1 SRC_H5_OLD_GIFT_CONDITION_REMOVED=1 SRC_WEAPP_OLD_GIFT_CONDITION_REMOVED=1 R5_STATIC_EXIT=0",
+      "actual": "DOC_API_RENT_ONLY_BASE=1 DOC_API_SNAPSHOT_RATIO=1 DOC_API_WHOLE_POINT=1 DOC_API_OLD_NON_WHOLE_REMOVED=1 DOC_FEATURES_ALIGNED=1 DOC_MEMBERSHIP_ALIGNED=1 SRC_SHARED_GIFT_HELPER_USED=1 SRC_H5_OLD_GIFT_CONDITION_REMOVED=1 SRC_WEAPP_OLD_GIFT_CONDITION_REMOVED=1 R5_STATIC_EXIT=0 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "文档缺新口径或旧冲突串残留 → 对应 DOC_* token=0；双端 Payment 未用共享 helper 或旧条件/prepay 旧写法残留 → SRC_*=0；静态断言失败 → R5_STATIC_EXIT 非 0",
+      "negative_result": "r5 静态断言负例：api.md/features.md/membership.md 缺任一目标口径串或残留旧串（不取整元/2040/floor(amount × max_gift_ratio)/fenced 旧公式等）→ 对应 DOC_* token=0；前端未用共享 helper 或仍含旧入口条件/prepay 写法 → SRC_* token=0；任一已废弃 #3578 产物存在 → R5_STATIC_EXIT=1；本次全部目标 token=1 且 R5_STATIC_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3582.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R6-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；GO_BUILD_EXIT=0 BACKEND_TARGETED_REGRESSION_EXIT=0 R6_EXIT=0",
+      "actual": "GO_BUILD_EXIT=0 BACKEND_TARGETED_REGRESSION_EXIT=0 R6_EXIT=0 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "go build ./... 或任一定向测试（含 #3578/#3397/#3419 翻转断言、#3521/#2362 兼容）非 0 → 对应 token 非 0",
+      "negative_result": "R6 运行 go build ./... 与定向 handlers 回归（新 3 测试 + #3578/#3397/#3419/#3521/#2362 兼容）；任一命令非零退出时对应 *_EXIT 非 0 且 R6_EXIT=1，合同对账判 FAIL；本次 GO_BUILD_EXIT=0 且 BACKEND_TARGETED_REGRESSION_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3582.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3582/R7-mobile-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 R7_EXIT=0",
+      "actual": "MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 R7_EXIT=0 VERIFY_HIT=66 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一构建/lint/vitest 非 0 → 对应 token 非 0；ESLint no-undef>0 → MOBILE_ESLINT_UNDEF>0；weapp wxml 原生 HTML 交互/媒体标签命中 → WEAPP_RAW_HTML_COUNT>0；跑全量套件 → 不允许（由 Gate-Board #2450 承担）",
+      "negative_result": "R7 负例：eslint 非 0 或 no-undef>0 → MOBILE_ESLINT_EXIT/MOBILE_ESLINT_UNDEF 非 0；定向 vitest 非 0 → MOBILE_REGRESSION_VITEST_EXIT 非 0；build:h5/build:weapp 非 0 或缺失 dist-weapp → 对应 build/token 非 0；wxml 命中原生 HTML 交互/媒体标签（base.wxml 除外）→ WEAPP_RAW_HTML_COUNT>0；任一命中 R7_EXIT=1；本次全部为 0。",
+      "pass": true
+    }
+  ]
+}

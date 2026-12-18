@@ -7,20 +7,21 @@ import { env, dialog, navigation, storage, session, getInputValue } from '../pla
 import { primaryButtonStyle } from '../utils/buttonStyles.mjs'
 import { formatCents } from '../utils/money'
 
-// #3169 S2：我的 → 设置 → 注销账号（独立二次确认页，H5 + weapp 同源）。
+// #3169 S2 / #3614：我的 → 设置 → 注销账号（独立确认页，H5 + weapp 同源）。
 //
-// 契约（S1 #3168，已合入）：POST /api/user/account/cancel（userOptionalAuth）
-//   请求 { confirm_text: '注销账号', password?: string }
-//   200/20000 成功；400/40002 confirm_text 或 password 缺失；409/40921 进行中订单；
-//   409/40922 未结清账单；409/40923 密码不正确；429/42900 凭据频控；
-//   423/42300 IAM 锁定；409/40924 IAM 拒绝终止（不可重试）；403/40303 员工账户；
-//   502|500/50000 服务端失败（可重试）。
+// 契约（S1 #3168 + #3614 Owner Decision）：
+//   * POST /api/user/account/cancel（application userOptionalAuth）：请求默认 `{}`；
+//     `confirm_text` / `password` 均可选（旧客户端兼容；非空错误仍 40002/40923）；
+//     200/20000 成功；409/40921 进行中订单；409/40922 未结清账单；
+//     409/40923 密码不正确；429/42900 凭据频控；423/42300 IAM 锁定；
+//     409/40924 IAM 拒绝终止（不可重试）；403/40303 员工账户；
+//     502|500/50000 服务端失败（可重试）。
+//   * 页面不展示确认输入框；只读展示 `GET /api/users/me` 的手机号（脱敏）或账号标识
+//     与确认文案（只展示、不提交、不参与后端定位，注销目标始终取 JWT iam_sub）。
+//   * H5 保留可选登录密码框；weapp 不显示密码框（docs/cases/h5-weapp-differences.md A34）。
 //
-// 设计裁定见 Accepted Plan：D1 无独立结果页（toast + 回首页）；D2 密码框恒定可选
-// （密码必填条件 = 无微信绑定，服务端 ResolveUserOpenid 判定，前端不可预知）；
-// D9 42900/42300 用倒计时禁用而非按密码错误处理。
-
-const CONFIRM_TEXT = '注销账号'
+// 设计裁定见 Accepted Plan：D1 无独立结果页（toast + 回首页）；D9 42900/42300 用倒计时
+// 禁用而非按密码错误处理。
 
 const NOTICE_ITEMS = [
   '注销后账户立即进入删除状态，且不可恢复',
@@ -96,12 +97,27 @@ function clearSession() {
   SESSION_SESSION_KEYS.forEach((key) => session.removeItem(key))
 }
 
+// 手机号脱敏只读展示：#3614 约定 11 位手机号展示为 138****8926（首 3 尾 4）。
+function maskPhone(raw) {
+  const phone = String(raw || '').trim()
+  if (!phone) return ''
+  if (/^\d{11}$/.test(phone)) return `${phone.slice(0, 3)}****${phone.slice(-4)}`
+  if (phone.length >= 4) return `${phone.slice(0, 2)}****${phone.slice(-2)}`
+  return ''
+}
+
+function pickAccountIdentifier(data) {
+  for (const key of ['email', 'username', 'name', 'id']) {
+    const value = data && data[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return ''
+}
+
 export default function AccountCancel() {
   const navigate = useNavigate()
 
-  const [confirmText, setConfirmText] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmError, setConfirmError] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [formError, setFormError] = useState('')
   const [orders, setOrders] = useState([])
@@ -112,6 +128,8 @@ export default function AccountCancel() {
   const [cooldown, setCooldown] = useState(0)
   // 42900 / 42300 的等待文案必须在倒计时内实时刷新，归零后清除（#3169 fixreview）。
   const [cooldownKind, setCooldownKind] = useState('')
+  // 只读账号展示：GET /api/users/me 的 phone（脱敏）或账号标识；失败/无手机号不阻断注销。
+  const [accountInfo, setAccountInfo] = useState({ loading: true, maskedPhone: '', identifier: '' })
   const homeRedirectTimer = useRef(null)
 
   // 42900 / 42300 倒计时：只在「无冷却 ↔ 有冷却」切换时重建定时器，归零即清。
@@ -126,6 +144,29 @@ export default function AccountCancel() {
 
   useEffect(() => () => {
     if (homeRedirectTimer.current) clearTimeout(homeRedirectTimer.current)
+  }, [])
+
+  // 只读展示当前账号：手机号只展示、不提交、不参与后端定位（注销目标始终取 JWT iam_sub）。
+  useEffect(() => {
+    let alive = true
+    api.get('/users/me')
+      .then((res) => {
+        if (!alive) return
+        const payload = res && !Array.isArray(res) && res.code === 20000
+          && res.data && typeof res.data === 'object' && !Array.isArray(res.data)
+          ? res.data
+          : {}
+        setAccountInfo({
+          loading: false,
+          maskedPhone: maskPhone(payload.phone),
+          identifier: pickAccountIdentifier(payload),
+        })
+      })
+      .catch(() => {
+        if (!alive) return
+        setAccountInfo({ loading: false, maskedPhone: '', identifier: '' })
+      })
+    return () => { alive = false }
   }, [])
 
   // 跨端导航：两端页面名不同，禁止裸短路径（#1665 weapp 前缀错位静默失败）。
@@ -153,7 +194,6 @@ export default function AccountCancel() {
   }
 
   const resetFeedback = () => {
-    setConfirmError('')
     setPasswordError('')
     setFormError('')
     setCooldownKind('')
@@ -167,12 +207,8 @@ export default function AccountCancel() {
     const message = (err && err.message) || ''
 
     if (code === 40002) {
-      // 服务端口径：confirm_text 不匹配落在确认框下；缺密码落在密码框下。
-      if (message.includes('密码')) {
-        setPasswordError(message || '请输入登录密码以确认注销')
-      } else {
-        setConfirmError(message || '请输入「注销账号」以确认')
-      }
+      // 防御性：页面已不再发送 confirm_text；服务端非空不匹配错误落顶部区。
+      setFormError(message || '注销失败，请稍后再试')
       return
     }
     if (code === 40921) {
@@ -186,7 +222,13 @@ export default function AccountCancel() {
       return
     }
     if (code === 40923) {
-      setPasswordError(message || '注销确认失败，请重新输入密码')
+      const msg = message || '注销确认失败，请重新输入密码'
+      if (env.isMiniProgram) {
+        // weapp 无密码框：防御性映射到顶部错误区。
+        setFormError(msg)
+      } else {
+        setPasswordError(msg)
+      }
       return
     }
     if (code === 42900) {
@@ -217,15 +259,10 @@ export default function AccountCancel() {
 
     resetFeedback()
 
-    const trimmed = confirmText.trim()
-    if (trimmed !== CONFIRM_TEXT) {
-      setConfirmError('请输入「注销账号」以确认')
-      return
-    }
-
-    const body = { confirm_text: trimmed }
-    // 微信直登账户无密码；password 只在用户填写时提交（服务端 40002 兜底）。
-    if (password) body.password = password
+    // #3614：无确认输入；body 只包含可选 password（仅 H5 非空时携带），
+    // 绝不包含 phone / account / confirm_text。
+    const body = {}
+    if (!env.isMiniProgram && password !== '') body.password = password
 
     setSubmitting(true)
     try {
@@ -261,6 +298,21 @@ export default function AccountCancel() {
     : ''
   const formMessage = cooldownMessage || formError
 
+  const displayIdentifier = accountInfo.identifier || '当前登录账号'
+  const accountDisplay = accountInfo.loading
+    ? '正在获取当前账号...'
+    : (accountInfo.maskedPhone || displayIdentifier)
+  let confirmHint = '正在获取当前账号...'
+  if (!accountInfo.loading) {
+    if (accountInfo.maskedPhone) {
+      confirmHint = `将注销手机号 ${accountInfo.maskedPhone} 绑定的账号，注销后不可恢复`
+    } else if (accountInfo.identifier) {
+      confirmHint = `未获取到手机号，将注销当前登录账号 ${accountInfo.identifier}，注销后不可恢复`
+    } else {
+      confirmHint = '未获取到手机号，将注销当前登录账号，注销后不可恢复'
+    }
+  }
+
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
       <ScrollView style={{ width: '100%' }}>
@@ -275,39 +327,52 @@ export default function AccountCancel() {
         </View>
 
         <View className="mx-4 mt-3 bg-white rounded-2xl shadow-sm p-4">
-          <Text className="text-base font-bold text-zinc-800">请输入「注销账号」以确认</Text>
-          <View className="mt-3 border border-zinc-200 rounded-xl p-3">
-            <Input
+          <Text className="text-base font-bold text-zinc-800">当前账号</Text>
+          <View className="mt-3">
+            <Text
               className="text-sm text-zinc-800"
-              value={confirmText}
-              placeholder="请输入「注销账号」以确认"
-              onInput={(e) => setConfirmText(getInputValue(e))}
-              data-testid="account-cancel-confirm-input"
-            />
-          </View>
-          {confirmError ? (
-            <Text className="text-sm mt-2" style={{ color: '#ef4444' }} data-testid="account-cancel-confirm-error">
-              {confirmError}
+              data-testid="account-cancel-readonly-account"
+            >
+              {accountDisplay}
             </Text>
-          ) : null}
+          </View>
+          <View className="mt-2">
+            <Text
+              className="text-sm text-zinc-500"
+              data-testid="account-cancel-confirm-hint"
+            >
+              {confirmHint}
+            </Text>
+          </View>
 
-          <Text className="text-base font-bold text-zinc-800 mt-4">登录密码</Text>
-          <View className="mt-3 border border-zinc-200 rounded-xl p-3">
-            <Input
-              className="text-sm text-zinc-800"
-              // weapp 用 `password` 布尔属性遮罩；H5（taro-shim → 原生 input）用 type="password"，
-              // 否则密码明文可见（A15 平台层分支，两端用户可见结果等价）。
-              {...(env.isMiniProgram ? { password: true } : { type: 'password' })}
-              value={password}
-              placeholder="登录密码（微信登录账户可留空）"
-              onInput={(e) => setPassword(getInputValue(e))}
-              data-testid="account-cancel-password-input"
-            />
-          </View>
-          {passwordError ? (
-            <Text className="text-sm mt-2" style={{ color: '#ef4444' }} data-testid="account-cancel-password-error">
-              {passwordError}
-            </Text>
+          {!env.isMiniProgram ? (
+            <>
+              <View className="mt-4">
+                <Text
+                  className="text-base font-bold text-zinc-800"
+                  data-testid="account-cancel-password-label"
+                >
+                  登录密码
+                </Text>
+              </View>
+              <View className="mt-3 border border-zinc-200 rounded-xl p-3">
+                <Input
+                  className="text-sm text-zinc-800"
+                  type="password"
+                  value={password}
+                  placeholder="登录密码（微信登录账户可留空）"
+                  onInput={(e) => setPassword(getInputValue(e))}
+                  data-testid="account-cancel-password-input"
+                />
+              </View>
+              {passwordError ? (
+                <View className="mt-2" data-testid="account-cancel-password-error-block">
+                  <Text className="text-sm" style={{ color: '#ef4444' }} data-testid="account-cancel-password-error">
+                    {passwordError}
+                  </Text>
+                </View>
+              ) : null}
+            </>
           ) : null}
         </View>
 

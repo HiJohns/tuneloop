@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { formatCents } from '../../utils/money'
+import { formatRefundMethodLabel } from '../../utils/refundDisplay'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView, Image, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError, downloadOrderAgreement } from '../../services/api'
@@ -276,7 +277,8 @@ export default function OrderDetail() {
       const result = await resp.json()
       if (result.code === 20000) {
         dialog.toast('退款成功', { icon: 'success' })
-        setTimeout(() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=refund&id=${id}` }), 800)
+        await loadOrder()
+        setOrder(prev => (prev ? { ...prev, status: 'completed' } : prev))
       } else {
         dialog.alert(resolveErrorMessage(result, '请稍后重试'), { title: t('退款失败') })
       }
@@ -680,19 +682,19 @@ export default function OrderDetail() {
           )}
 
           {/* ③ 退款 */}
-          {order.settlement && (order.settlement.cash_refundable > 0 || order.settlement.prepaid_refunded > 0 || order.settlement.gift_points_refunded > 0) && (
+          {order.settlement && Number(order.settlement.total_refund) > 0 && (
             <>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>退款</Text>
-              {order.settlement.cash_refundable > 0 && (
+              {Number(order.settlement.cash_refundable) > 0 && (
                 <Row label="现金退款" value={`¥${formatCents((order.settlement.cash_refundable || 0))}`} color="#3b82f6" />
               )}
-              {order.settlement.prepaid_refunded > 0 && (
+              {Number(order.settlement.prepaid_refunded) > 0 && (
                 <Row label="退回预付点" value={`¥${formatCents((order.settlement.prepaid_refunded || 0))}`} color="#3b82f6" />
               )}
-              {order.settlement.gift_points_refunded > 0 && (
-                <Row label="赠送乐币退还" value={`¥${formatCents((order.settlement.gift_points_refunded || 0))}`} color="#3b82f6" />
+              {Number(order.settlement.gift_points_refunded) > 0 && (
+                <Row label="乐币退还" value={`¥${formatCents((order.settlement.gift_points_refunded || 0))}`} color="#3b82f6" />
               )}
-              <Row label="退款合计" value={`¥${formatCents((Number(order.settlement.cash_refundable) + Number(order.settlement.prepaid_refunded) + Number(order.settlement.gift_points_refunded)))}`} color="#16a34a" />
+              <Row label="退款合计" value={`¥${formatCents(Number(order.settlement.total_refund))}`} color="#16a34a" />
             </>
           )}
 
@@ -707,7 +709,7 @@ export default function OrderDetail() {
                 <Row
                   label="退款状态"
                   value={order.settlement.refund_status === 'completed'
-                    ? (((Number(order.settlement.cash_refundable) || 0) + (Number(order.settlement.prepaid_refunded) || 0) + (Number(order.settlement.gift_points_refunded) || 0)) > 0 ? '已退款' : '无需退款')
+                    ? (Number(order.settlement.total_refund) > 0 ? '已退款' : '无需退款')
                     // #1785: show "待补缴" when shortfall is pending (not generic "处理中")
                     : order.settlement.refund_status === 'pending' && Number(order.settlement.payable_shortfall) > 0 ? '待补缴'
                     : order.settlement.refund_status === 'pending' ? '处理中' : order.settlement.refund_status}
@@ -717,13 +719,18 @@ export default function OrderDetail() {
               {Number(order.settlement.payable_shortfall) > 0 && (
                 <>
                 <Row label="需补缴" value={`¥${formatCents((Number(order.settlement.payable_shortfall) || 0))}`} color="#dc2626" />
-                {/* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点 */}
-                <View
-                  style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
-                  onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
-                >
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
-                </View>
+                {!isStaff ? (
+                  /* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点；#3609: 顾客侧 CTA 不进员工界面 */
+                  <View
+                    data-testid="shortfall-pay-cta"
+                    style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
+                    onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
+                  </View>
+                ) : (
+                  <Text data-testid="shortfall-staff-hint" style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600', marginTop: 4 }}>待顾客补缴</Text>
+                )}
                 </>
               )}
             </View>
@@ -745,7 +752,7 @@ export default function OrderDetail() {
                 return <Row key={pr.id} label={`支付 · ${formatPayMethod(pr.method)}`.trim()} value={`¥${formatCents(Number(pr.amount))}`} />
               })}
               {(order.refund_records || []).filter(rf => Number(rf.amount) > 0).map(rf => (
-                <Row key={rf.id} label={`退款 · ${rf.method === 'prepaid' ? '预付点' : rf.method === 'cash_withdrawal' ? '现金' : '微信'}`} value={`-¥${formatCents(Number(rf.amount))}`} color="#16a34a" />
+                <Row key={rf.id} label={formatRefundMethodLabel(rf.method)} value={`-¥${formatCents(Number(rf.amount))}`} color="#16a34a" />
               ))}
               {(() => {
                 const paid = (order.payment_records || []).filter(p => p.method !== 'waived').reduce((s, p) => s + Number(p.amount || 0), 0)
@@ -1091,7 +1098,7 @@ export default function OrderDetail() {
                 style={btnStyle('#06b6d4')}>🚚 接收并转发</View>
             )}
             {showStaffDeliver && (
-              <View onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-receive-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
+              <View data-testid="staff-order-deliver-btn" onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-deliver-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
                 style={btnStyle('#15803d')}>📦 代收货</View>
             )}
             {showStaffReceive && (
@@ -1099,7 +1106,7 @@ export default function OrderDetail() {
                 style={btnStyle('#be123c')}>↩️ 接收</View>
             )}
             {showStaffRefund && (
-              <View onClick={actionLoading ? undefined : handleStaffRefund}
+              <View data-testid="staff-refund-btn" onClick={actionLoading ? undefined : handleStaffRefund}
                 style={{ ...btnStyle('#d97706'), opacity: actionLoading ? 0.5 : 1 }}>
                 {actionLoading ? '处理中...' : '💸 退款'}
               </View>
