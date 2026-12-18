@@ -9,16 +9,15 @@ import { formatCents } from '../utils/money'
 
 // #3169 S2：我的 → 设置 → 注销账号（独立二次确认页，H5 + weapp 同源）。
 //
-// 契约（S1 #3168，已合入）：POST /api/user/account/cancel（userOptionalAuth）
-//   请求 { confirm_text: '注销账号', password?: string }
-//   200/20000 成功；400/40002 confirm_text 或 password 缺失；409/40921 进行中订单；
-//   409/40922 未结清账单；409/40923 密码不正确；429/42900 凭据频控；
-//   423/42300 IAM 锁定；409/40924 IAM 拒绝终止（不可重试）；403/40303 员工账户；
+// 契约（S1 #3168 + #3615）：POST /api/user/account/cancel（userOptionalAuth）
+//   请求 { confirm_text: '注销账号' }（#3615：注销不再要求输入登录密码；
+//   页面不展示密码框、不提交 password，旧客户端可选 password 由服务端兼容）
+//   200/20000 成功；400/40002 confirm_text 缺失或不匹配；409/40921 进行中订单；
+//   409/40922 未结清账单；409/40924 IAM 拒绝终止（不可重试）；403/40303 员工账户；
 //   502|500/50000 服务端失败（可重试）。
 //
-// 设计裁定见 Accepted Plan：D1 无独立结果页（toast + 回首页）；D2 密码框恒定可选
-// （密码必填条件 = 无微信绑定，服务端 ResolveUserOpenid 判定，前端不可预知）；
-// D9 42900/42300 用倒计时禁用而非按密码错误处理。
+// 设计裁定见 Accepted Plan：D1 无独立结果页（toast + 回首页）；
+// D2 页面只保留逐字确认输入，密码输入框/频控/锁定倒计时已移除（#3615）。
 
 const CONFIRM_TEXT = '注销账号'
 
@@ -69,8 +68,6 @@ const SESSION_STORAGE_KEYS = [
 
 const SESSION_SESSION_KEYS = ['token', 'wx_accounts_prefetched']
 
-const DEFAULT_COOLDOWN_SECONDS = 60
-
 function orderStatusLabel(status) {
   if (!status) return ''
   return ORDER_STATUS_LABELS[status] || status
@@ -86,11 +83,6 @@ function billStatusLabel(status) {
   return BILL_STATUS_LABELS[status] || status
 }
 
-function cooldownSeconds(data) {
-  const seconds = Number(data && data.retry_after_seconds)
-  return Number.isFinite(seconds) && seconds >= 1 ? seconds : DEFAULT_COOLDOWN_SECONDS
-}
-
 function clearSession() {
   SESSION_STORAGE_KEYS.forEach((key) => storage.removeItem(key))
   SESSION_SESSION_KEYS.forEach((key) => session.removeItem(key))
@@ -100,29 +92,14 @@ export default function AccountCancel() {
   const navigate = useNavigate()
 
   const [confirmText, setConfirmText] = useState('')
-  const [password, setPassword] = useState('')
   const [confirmError, setConfirmError] = useState('')
-  const [passwordError, setPasswordError] = useState('')
   const [formError, setFormError] = useState('')
   const [orders, setOrders] = useState([])
   const [bills, setBills] = useState([])
   const [submitting, setSubmitting] = useState(false)
   // 终态（40924 / 40303）：不可重试，按钮保持禁用。
   const [terminal, setTerminal] = useState(false)
-  const [cooldown, setCooldown] = useState(0)
-  // 42900 / 42300 的等待文案必须在倒计时内实时刷新，归零后清除（#3169 fixreview）。
-  const [cooldownKind, setCooldownKind] = useState('')
   const homeRedirectTimer = useRef(null)
-
-  // 42900 / 42300 倒计时：只在「无冷却 ↔ 有冷却」切换时重建定时器，归零即清。
-  const counting = cooldown > 0
-  useEffect(() => {
-    if (!counting) return undefined
-    const timer = setInterval(() => {
-      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [counting])
 
   useEffect(() => () => {
     if (homeRedirectTimer.current) clearTimeout(homeRedirectTimer.current)
@@ -154,9 +131,7 @@ export default function AccountCancel() {
 
   const resetFeedback = () => {
     setConfirmError('')
-    setPasswordError('')
     setFormError('')
-    setCooldownKind('')
     setOrders([])
     setBills([])
   }
@@ -167,12 +142,7 @@ export default function AccountCancel() {
     const message = (err && err.message) || ''
 
     if (code === 40002) {
-      // 服务端口径：confirm_text 不匹配落在确认框下；缺密码落在密码框下。
-      if (message.includes('密码')) {
-        setPasswordError(message || '请输入登录密码以确认注销')
-      } else {
-        setConfirmError(message || '请输入「注销账号」以确认')
-      }
+      setConfirmError(message || '请输入「注销账号」以确认')
       return
     }
     if (code === 40921) {
@@ -183,20 +153,6 @@ export default function AccountCancel() {
     if (code === 40922) {
       setBills(Array.isArray(data.items) ? data.items : [])
       setFormError('存在未结清的账单，暂时无法注销')
-      return
-    }
-    if (code === 40923) {
-      setPasswordError(message || '注销确认失败，请重新输入密码')
-      return
-    }
-    if (code === 42900) {
-      setCooldown(cooldownSeconds(data))
-      setCooldownKind('throttle')
-      return
-    }
-    if (code === 42300) {
-      setCooldown(cooldownSeconds(data))
-      setCooldownKind('locked')
       return
     }
     if (code === 40924) {
@@ -213,7 +169,7 @@ export default function AccountCancel() {
   }
 
   const handleSubmit = async () => {
-    if (submitting || terminal || cooldown > 0) return
+    if (submitting || terminal) return
 
     resetFeedback()
 
@@ -224,8 +180,6 @@ export default function AccountCancel() {
     }
 
     const body = { confirm_text: trimmed }
-    // 微信直登账户无密码；password 只在用户填写时提交（服务端 40002 兜底）。
-    if (password) body.password = password
 
     setSubmitting(true)
     try {
@@ -253,13 +207,8 @@ export default function AccountCancel() {
     }
   }
 
-  const submitDisabled = submitting || terminal || cooldown > 0
-  const cooldownMessage = cooldown > 0
-    ? (cooldownKind === 'locked'
-        ? `账号已锁定，请在 ${cooldown} 秒后重试`
-        : `操作过于频繁，请稍后再试（剩余 ${cooldown} 秒）`)
-    : ''
-  const formMessage = cooldownMessage || formError
+  const submitDisabled = submitting || terminal
+  const formMessage = formError
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
@@ -288,25 +237,6 @@ export default function AccountCancel() {
           {confirmError ? (
             <Text className="text-sm mt-2" style={{ color: '#ef4444' }} data-testid="account-cancel-confirm-error">
               {confirmError}
-            </Text>
-          ) : null}
-
-          <Text className="text-base font-bold text-zinc-800 mt-4">登录密码</Text>
-          <View className="mt-3 border border-zinc-200 rounded-xl p-3">
-            <Input
-              className="text-sm text-zinc-800"
-              // weapp 用 `password` 布尔属性遮罩；H5（taro-shim → 原生 input）用 type="password"，
-              // 否则密码明文可见（A15 平台层分支，两端用户可见结果等价）。
-              {...(env.isMiniProgram ? { password: true } : { type: 'password' })}
-              value={password}
-              placeholder="登录密码（微信登录账户可留空）"
-              onInput={(e) => setPassword(getInputValue(e))}
-              data-testid="account-cancel-password-input"
-            />
-          </View>
-          {passwordError ? (
-            <Text className="text-sm mt-2" style={{ color: '#ef4444' }} data-testid="account-cancel-password-error">
-              {passwordError}
             </Text>
           ) : null}
         </View>

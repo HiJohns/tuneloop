@@ -1,20 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 // #3169 S2：注销账号页（我的 → 设置 → 注销账号）的渲染 / 交互 / 阻断 / 成功态。
+// #3615：注销不再要求输入登录密码（页面无密码框、提交体仅 confirm_text）。
 //
-// 契约 token 由 console.info 输出（scripts/page-smoke/setup.js 只静音 console.log/debug），
-// scripts/verify-3169.sh r1..r6 逐行校验：
-//   R1_RENDER_ERRORS / R1_ENTRY_PRESENT / R1_ENTRY_NAV / R1_AGREEMENT_ROWS
-//   R2_RENDER_ERRORS / R2_NOTICE_ITEMS / R2_CONFIRM_INPUT / R2_PASSWORD_INPUT /
-//   R2_SUBMIT_BUTTON / R2_SUBMIT_HEIGHT
-//   R3_NO_REQUEST_ON_MISMATCH / R3_CONFIRM_INLINE_ERROR / R3_REQUEST_ON_MATCH
-//   R4_ORDERS_RENDERED / R4_ORDER_STATUS_CN / R4_ORDER_JUMP / R4_BILLS_RENDERED /
-//   R4_BILL_AMOUNT_YUAN / R4_BILL_TYPE_CN / R4_BILL_JUMP / R4_SUBMIT_ENABLED
-//   R5_PASSWORD_RETAINED / R5_THROTTLE_SECONDS / R5_THROTTLE_SUBMIT_DISABLED /
-//   R5_LOCKED_SECONDS / R5_FORBIDDEN_NO_RETRY / R5_SERVER_ERROR_RETRY
-//   R6_RENDER_ERRORS / R6_TOKEN_CLEARED / R6_PERMS_CLEARED / R6_TOAST_CALLS / R6_HOME_RESET_CALLS
+// 契约 token 由 console.info 输出（scripts/page-smoke/setup.js 只静音 console.log/debug）：
+//   #3169 历史证据 runner 已冻结（pinned commit），当前断言随 #3615 翻转：
+//   R2_PASSWORD_INPUT=0（无密码框），R5 仅覆盖 40002/40924/40303/50000。
+//   #3615 runner（scripts/verify-3615.sh r2）校验：
+//   FRONTEND_PASSWORD_INPUT_ABSENT / FRONTEND_PASSWORD_LABEL_ABSENT /
+//   FRONTEND_REQUEST_NO_PASSWORD / FRONTEND_REQUEST_CONFIRM_TEXT /
+//   FRONTEND_OLD_PASSWORD_MESSAGE_ABSENT
+//   （其余既有 token：R1_* / R2_* / R3_* / R4_* / R5_FORBIDDEN_NO_RETRY /
+//     R5_SERVER_ERROR_RETRY / R6_* 保持输出）
 //
 // 平台层（storage / session / request / dialog / navigation / env）全部 mock：
 // services/api.js 走真实实现，因此 40921 / 40922 / 42900 / 42300 / 40924 / 50000 的
@@ -124,19 +123,8 @@ async function typeConfirm(value) {
   fireEvent.input(screen.getByTestId('account-cancel-confirm-input'), { target: { value } })
 }
 
-async function typePassword(value) {
-  fireEvent.input(screen.getByTestId('account-cancel-password-input'), { target: { value } })
-}
-
 async function submit() {
   fireEvent.click(screen.getByTestId('account-cancel-submit'))
-}
-
-// 只 fake setInterval/clearInterval 时，等响应落地的微任务需手动 flush（waitFor 依赖 setInterval）。
-async function flushAsync() {
-  await act(async () => {
-    for (let i = 0; i < 20; i += 1) await Promise.resolve()
-  })
 }
 
 beforeEach(async () => {
@@ -192,7 +180,7 @@ describe('#3169 R1 设置页危险入口', () => {
 })
 
 describe('#3169 R2 确认页渲染', () => {
-  it('renders notices, both inputs and the 48px submit button', async () => {
+  it('renders notices, the confirm input only (no password input) and the 48px submit button', async () => {
     renderErrors = 0
     mockSuccess()
     renderCancelPage()
@@ -201,11 +189,9 @@ describe('#3169 R2 确认页渲染', () => {
     expect(noticeHits).toBe(4)
 
     expect(screen.getByTestId('account-cancel-confirm-input')).toBeTruthy()
-    const passwordInput = screen.getByTestId('account-cancel-password-input')
-    expect(passwordInput).toBeTruthy()
-    // H5 侧必须是遮罩输入（taro-shim 把 Taro Input 映射为原生 input，
-    // 只写 `password` 布尔属性会退化成明文框）。
-    expect(passwordInput.type).toBe('password')
+    // #3615：注销不再要求输入登录密码——密码框与「登录密码」标签必须不存在。
+    expect(screen.queryByTestId('account-cancel-password-input')).toBeNull()
+    expect(document.body.textContent).not.toContain('登录密码')
 
     const submitButton = screen.getByTestId('account-cancel-submit')
     expect(submitButton).toBeTruthy()
@@ -218,7 +204,7 @@ describe('#3169 R2 确认页渲染', () => {
     console.info('R2_RENDER_ERRORS=0')
     console.info(`R2_NOTICE_ITEMS=${noticeHits}`)
     console.info('R2_CONFIRM_INPUT=1')
-    console.info('R2_PASSWORD_INPUT=1')
+    console.info('R2_PASSWORD_INPUT=0')
     console.info('R2_SUBMIT_BUTTON=1')
     console.info(`R2_SUBMIT_HEIGHT=${submitHeight}`)
   })
@@ -317,66 +303,17 @@ describe('#3169 R4 阻断态 40921 / 40922', () => {
   })
 })
 
-describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
-  it('keeps the form and shows the countdown for throttle / lock, terminal for IAM refusal, retry for 5xx', async () => {
-    // 40923 密码不正确 → 行内错误，表单保留。
-    mockError(409, { code: 40923, message: '注销确认失败，请重新输入密码' })
-    renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
-    await typePassword('pw-3169')
-    await submit()
-    await waitFor(() => expect(screen.getByTestId('account-cancel-password-error')).toBeTruthy())
-    expect(screen.getByTestId('account-cancel-password-error').textContent).toContain('请重新输入密码')
-    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
-    cleanup()
-
-    // 42900 凭据频控 → 倒计时 60 秒、按钮禁用、密码保留；时间推进后文案递减，归零清除等待文案并恢复按钮。
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    mockError(429, { code: 42900, reason: 'too_many_attempts', data: { retry_after_seconds: 60 } })
-    renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
-    await typePassword('pw-3169')
-    await submit()
-    await flushAsync()
-    expect(document.body.textContent).toContain('剩余 60 秒')
-    const throttleSeconds = Number(((document.body.textContent.match(/剩余 (\d+) 秒/) || [])[1] || 0))
-    expect(throttleSeconds).toBe(60)
-    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
-    const passwordRetained = screen.getByTestId('account-cancel-password-input').value === 'pw-3169'
-    expect(passwordRetained).toBe(true)
-
-    act(() => { vi.advanceTimersByTime(1000) })
-    expect(document.body.textContent).toContain('剩余 59 秒')
-    expect(document.body.textContent).not.toContain('剩余 60 秒')
-    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
-
-    act(() => { vi.advanceTimersByTime(59000) })
-    expect(document.body.textContent).not.toContain('操作过于频繁')
-    expect(screen.queryByTestId('account-cancel-error')).toBeNull()
-    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
-    cleanup()
-
-    // 42300 IAM 锁定 → 倒计时 30 秒；推进后递减，到期清等待文案并恢复按钮。
-    mockError(423, { code: 42300, reason: 'account_locked', data: { retry_after_seconds: 30 } })
+describe('#3169 R5 错误分支 40002 / 40924 / 40303 / 50000（#3615 起移除密码错误/频控/锁定倒计时）', () => {
+  it('shows inline confirm error, terminal for IAM refusal / staff accounts, retry for 5xx', async () => {
+    // 40002 服务端确认文本错误 → 落确认框下方行内错误，表单保留可重试。
+    mockError(400, { code: 40002, message: '请输入「注销账号」以确认' })
     renderCancelPage()
     await typeConfirm(CONFIRM_TEXT)
     await submit()
-    await flushAsync()
-    expect(document.body.textContent).toContain('30 秒后重试')
-    const lockedSeconds = Number(((document.body.textContent.match(/(\d+) 秒后重试/) || [])[1] || 0))
-    expect(lockedSeconds).toBe(30)
-    expect(screen.getByTestId('account-cancel-submit').disabled).toBe(true)
-
-    act(() => { vi.advanceTimersByTime(1000) })
-    expect(document.body.textContent).toContain('请在 29 秒后重试')
-    expect(document.body.textContent).not.toContain('请在 30 秒后重试')
-
-    act(() => { vi.advanceTimersByTime(29000) })
-    expect(document.body.textContent).not.toContain('账号已锁定')
-    expect(screen.queryByTestId('account-cancel-error')).toBeNull()
+    await waitFor(() => expect(screen.getByTestId('account-cancel-confirm-error')).toBeTruthy())
+    expect(screen.getByTestId('account-cancel-confirm-error').textContent).toContain('请输入「注销账号」以确认')
     expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
     cleanup()
-    vi.useRealTimers()
 
     // 40924 IAM 拒绝终止 → 联系客服、不可重试（终态禁用）。
     mockError(409, { code: 40924, reason: 'iam_forbidden', message: 'IAM forbidden' })
@@ -388,6 +325,16 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     expect(forbiddenDisabled).toBe(true)
     cleanup()
 
+    // 40303 员工账户 → 终态禁用（不可自助注销）。
+    mockError(403, { code: 40303, message: '员工账户不支持自助注销，请联系管理员处理' })
+    renderCancelPage()
+    await typeConfirm(CONFIRM_TEXT)
+    await submit()
+    await waitFor(() => expect(document.body.textContent).toContain('员工账户不支持自助注销'))
+    const staffDisabled = screen.getByTestId('account-cancel-submit').disabled
+    expect(staffDisabled).toBe(true)
+    cleanup()
+
     // 502/50000 → 顶部错误，可重试。
     mockError(502, { code: 50000, message: '注销未完成，请联系客服处理' })
     renderCancelPage()
@@ -397,13 +344,48 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     const serverRetryEnabled = screen.getByTestId('account-cancel-submit').disabled === false
     expect(serverRetryEnabled).toBe(true)
 
-    console.info('# R5 time_advance: 42900 display 60->59->cleared; 42300 display 30->29->cleared')
-    console.info(`R5_PASSWORD_RETAINED=${passwordRetained ? 1 : 0}`)
-    console.info(`R5_THROTTLE_SECONDS=${throttleSeconds}`)
-    console.info('R5_THROTTLE_SUBMIT_DISABLED=1')
-    console.info(`R5_LOCKED_SECONDS=${lockedSeconds}`)
     console.info(`R5_FORBIDDEN_NO_RETRY=${forbiddenDisabled ? 1 : 0}`)
+    console.info(`R5_STAFF_NO_RETRY=${staffDisabled ? 1 : 0}`)
     console.info(`R5_SERVER_ERROR_RETRY=${serverRetryEnabled ? 1 : 0}`)
+  })
+})
+
+describe('#3615 无密码注销', () => {
+  it('renders no password input and submits only confirm_text', async () => {
+    renderErrors = 0
+    mockSuccess()
+    renderCancelPage()
+
+    const passwordInputAbsent = screen.queryByTestId('account-cancel-password-input') === null
+    const bodyText = document.body.textContent || ''
+    const passwordLabelAbsent = !bodyText.includes('登录密码')
+    const oldPasswordMessageAbsent = !bodyText.includes('请输入登录密码以确认注销')
+    expect(passwordInputAbsent).toBe(true)
+    expect(passwordLabelAbsent).toBe(true)
+    expect(oldPasswordMessageAbsent).toBe(true)
+
+    await typeConfirm(CONFIRM_TEXT)
+    await submit()
+    await waitFor(() => expect(h.request.mock.calls.length).toBe(1))
+
+    const [url, options] = h.request.mock.calls[0]
+    const submitted = JSON.parse(options.body || '{}')
+    const requestNoPassword = !Object.prototype.hasOwnProperty.call(submitted, 'password')
+    const requestConfirmText = submitted.confirm_text === CONFIRM_TEXT
+    expect(String(url)).toContain('/user/account/cancel')
+    expect(options.method).toBe('POST')
+    expect(requestNoPassword).toBe(true)
+    expect(requestConfirmText).toBe(true)
+
+    await waitFor(() => expect(h.toast.mock.calls.length).toBe(1))
+    expect(h.toast.mock.calls[0][0]).toBe('账号已注销')
+    expect(renderErrors).toBe(0)
+
+    console.info(`FRONTEND_PASSWORD_INPUT_ABSENT=${passwordInputAbsent ? 1 : 0}`)
+    console.info(`FRONTEND_PASSWORD_LABEL_ABSENT=${passwordLabelAbsent ? 1 : 0}`)
+    console.info(`FRONTEND_REQUEST_NO_PASSWORD=${requestNoPassword ? 1 : 0}`)
+    console.info(`FRONTEND_REQUEST_CONFIRM_TEXT=${requestConfirmText ? 1 : 0}`)
+    console.info(`FRONTEND_OLD_PASSWORD_MESSAGE_ABSENT=${oldPasswordMessageAbsent ? 1 : 0}`)
   })
 })
 

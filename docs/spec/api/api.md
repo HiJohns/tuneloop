@@ -915,19 +915,21 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **接口**: `POST /api/user/account/cancel`（登记在 `userOptionalAuth` 组：顾客无 `tid`/`oid` 也可调用）
 
-**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 可选密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+
+> **#3615 起注销不再要求输入登录密码**：前端不展示密码输入框、仅提交 `confirm_text`；`password 仅保留为旧客户端可选字段`（请求显式携带时仍执行 IAM 密码校验、凭据频控与 423 锁定映射；不携带时不产生 `40923`/`42900`/`42300`）。
 
 那一次 IAM 写是 `PUT /api/v1/users/:id`，同时完成三件事：终态 `status=deleted`、解绑全部微信绑定（空 `wx_openid`）、`token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`，使旧 access/refresh token 立即失效）。**不使用** `DELETE /api/v1/users/:id`——该接口会写 `inactive + mark_deleted`（可被下次微信登录复活）并覆盖终态。
 
 **请求 Body**:
 ```json
-{ "confirm_text": "注销账号", "password": "<可选：无微信绑定的账户必填>" }
+{ "confirm_text": "注销账号", "password": "<可选：仅旧客户端兼容字段，注销不再要求输入登录密码>" }
 ```
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `confirm_text` | string | 必须逐字等于「注销账号」（二次确认文本） |
-| `password` | string | 账号**无**微信绑定时必填（IAM 密码登录校验）；有微信绑定时可省略（微信身份即凭据） |
+| `password` | string | 可选（旧客户端兼容）；注销不再要求输入登录密码；提供时仍执行 IAM 密码登录校验与凭据频控 |
 
 **成功响应（HTTP 200）**:
 ```json
@@ -952,7 +954,6 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 未登录 | 401 | `40104` | `{message}` |
 | 员工上下文（`IsStaffContext`） | 403 | `40303` | `{message:"员工账户不支持自助注销，请联系管理员处理"}` |
 | 请求体不可解析 / `confirm_text` 缺失或不等于「注销账号」 | 400 | `40002` | `{message}`（中文契约文案，如「请输入「注销账号」以确认」） |
-| 无微信绑定的账户缺 `password` | 400 | `40002` | `{message:"请输入登录密码以确认注销"}` |
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
@@ -995,7 +996,7 @@ Retry-After: <整数秒>
 - `dimension` 是**首先**触发的维度（先判账号，再判 IP）。
 - 被限流时**不调用 IAM**（登录不发密码授权请求、注销不调 `VerifyPassword`），本地 DB 写 0 次、审计 0 行。
 - 不复用 `40923`：`40923` 的语义是「密码不正确，可立即重试」，与「必须等待」互斥。
-- 注销端点的位置：`confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求带 `password`** 时判定——微信绑定免密码路径不消耗额度。
+- 注销端点的位置：`confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求显式携带 `password`**（旧客户端可选字段）时判定——注销不再要求输入登录密码，不带 `password` 的路径不调用 `VerifyPassword`、不消耗额度。
 
 **计数口径**：
 
@@ -1044,7 +1045,7 @@ Content-Type: application/json
 - **与 `42900` 互斥**：`42900` 是本进程失败计数触发的冷却（重启清零、多实例不共享），423 是 IAM 的权威跨服务窗口；两者不互换、不叠加。
 - **与 `40923` 互斥**：`40923` 的语义是「密码不正确，可立即重试」；被锁定时密码根本没有被比较。
 - **不计入本地凭据频控**（§2.4.3）：本地计数的语义是「IAM 判密码无效（401）」，对 423 计数会让本地冷却覆盖上游秒数，给出错误的等待时间。
-- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，出现在密码二次确认阶段。
+- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，且**仅当请求显式携带 `password`** 时才会进入密码校验/锁定分支（注销不再要求输入登录密码）。
 
 ---
 

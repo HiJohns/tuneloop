@@ -45,6 +45,12 @@ func tok3168(t *testing.T, name string, value int) {
 	t.Logf("#3168 %s=%d", name, value)
 }
 
+// tok3615 prints one observed value for the #3615 evidence runner.
+func tok3615(t *testing.T, name string, value int) {
+	t.Helper()
+	t.Logf("#3615 %s=%d", name, value)
+}
+
 // raw3168 prints a string observation verbatim (the contract has string-valued
 // tokens such as `R1_IAM_FINAL_STATUS=deleted` that a 0/1 flag cannot express).
 func raw3168(t *testing.T, name, value string) {
@@ -485,8 +491,10 @@ func TestAccountCancelUnsettledBillsBlock3168(t *testing.T) {
 	require.True(t, ok, "R3 must block with 409/40922 count=2 covering both sources: %s", resp.raw)
 }
 
-// TestAccountCancelConfirmAndPassword3168 is R4: the four confirmation failures
-// (40002 ×3, 40923 ×1) all stop before any write.
+// TestAccountCancelConfirmAndPassword3168 is R4: the three confirmation failures
+// (40002 ×2, 40923 ×1) all stop before any write. #3615 removed the old
+// "no password on an unbound account → 40002" expectation; that request now
+// succeeds and is covered by TestAccountCancelNoPassword3615.
 func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := seedUser3168(t, "active")
@@ -496,7 +504,6 @@ func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	iam := newFakeCancelIAM3168()
 	missing := cancel3168(t, iam, customerActor3168(f), `{}`)
 	mismatch := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销"}`)
-	noPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号"}`)
 
 	iam.verifyErr = errAccountCancelBadPassword
 	wrongPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"wrong"}`)
@@ -509,8 +516,6 @@ func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	tok3168(t, "CONFIRM_MISSING_CODE", missing.code)
 	tok3168(t, "CONFIRM_MISMATCH_HTTP", mismatch.status)
 	tok3168(t, "CONFIRM_MISMATCH_CODE", mismatch.code)
-	tok3168(t, "PASSWORD_REQUIRED_HTTP", noPassword.status)
-	tok3168(t, "PASSWORD_REQUIRED_CODE", noPassword.code)
 	tok3168(t, "WRONG_PASSWORD_HTTP", wrongPassword.status)
 	tok3168(t, "WRONG_PASSWORD_CODE", wrongPassword.code)
 	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
@@ -518,13 +523,12 @@ func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 
 	ok := missing.status == http.StatusBadRequest && missing.code == 40002 &&
 		mismatch.status == http.StatusBadRequest && mismatch.code == 40002 &&
-		noPassword.status == http.StatusBadRequest && noPassword.code == 40002 &&
 		wrongPassword.status == http.StatusConflict && wrongPassword.code == 40923 &&
 		before.equals(after) && writes == 0
 	tok3168(t, "OK", flag3168(ok))
 
-	require.True(t, ok, "R4 all four negatives must be 4xx with zero writes: %s | %s | %s | %s",
-		missing.raw, mismatch.raw, noPassword.raw, wrongPassword.raw)
+	require.True(t, ok, "R4 all three negatives must be 4xx with zero writes: %s | %s | %s",
+		missing.raw, mismatch.raw, wrongPassword.raw)
 }
 
 // TestAccountCancelWxBoundNoPassword3168 is R5: a WeChat binding is itself the
@@ -563,6 +567,63 @@ func TestAccountCancelWxBoundNoPassword3168(t *testing.T) {
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R5 must accept a wx-bound account without a password: %s", resp.raw)
+}
+
+// TestAccountCancelNoPassword3615: a customer without a WeChat binding can cancel
+// with only the confirmation text. #3615 removed the forced-password 40002 gate,
+// while the single IAM write, local soft-delete and SELF_CANCEL audit must all
+// still happen.
+func TestAccountCancelNoPassword3615(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	f := seedUser3168(t, "active")
+
+	// openid == "" and bindings == 0: no WeChat binding (the old failing shape).
+	iam := newFakeCancelIAM3168()
+	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号"}`)
+
+	var user models.User
+	require.NoError(t, db.Where("id = ?", f.localID).First(&user).Error)
+
+	var audits []models.AuditLog
+	require.NoError(t, db.Where("user_id = ? AND action = ?", f.localID, auditActionSelfCancel).Find(&audits).Error)
+	hasCredential := true
+	if len(audits) > 0 && audits[0].Details != nil {
+		var details map[string]interface{}
+		require.NoError(t, json.Unmarshal([]byte(*audits[0].Details), &details))
+		if v, ok := details["has_credential"].(bool); ok {
+			hasCredential = v
+		}
+	}
+	iamStatus, _, bindings, writes, _ := iam.snapshot()
+	oldRequired := 0
+	if resp.status == http.StatusBadRequest && resp.code == 40002 &&
+		strings.Contains(resp.raw, "请输入登录密码以确认注销") {
+		oldRequired = 1
+	}
+	wxUnbound := false
+	if data, ok := resp.body["data"].(map[string]interface{}); ok {
+		if v, ok := data["wx_unbound"].(bool); ok {
+			wxUnbound = v
+		}
+	}
+
+	localDeleted := user.DeletedAt != nil && user.Status == accountCancelTerminalStatus
+	iamDeleted := iamStatus == accountCancelTerminalStatus
+
+	tok3615(t, "HTTP", resp.status)
+	tok3615(t, "CODE", resp.code)
+	tok3615(t, "LOCAL_DELETED", flag3168(localDeleted))
+	tok3615(t, "IAM_DELETED", flag3168(iamDeleted))
+	tok3615(t, "IAM_WRITES", writes)
+	tok3615(t, "AUDIT_HAS_CREDENTIAL", flag3168(hasCredential))
+	tok3615(t, "OLD_REQUIRED", oldRequired)
+
+	ok := resp.status == http.StatusOK && resp.code == 20000 && localDeleted && iamDeleted &&
+		writes == 1 && len(audits) == 1 && !hasCredential && oldRequired == 0 &&
+		!wxUnbound && bindings == 0
+	tok3615(t, "OK", flag3168(ok))
+
+	require.True(t, ok, "#3615 no-password cancel must succeed with IAM deleted/local soft-delete/audit: %s", resp.raw)
 }
 
 // TestAccountCancelIAMTerminalFailure3168 is R8: a failed IAM terminal write is
