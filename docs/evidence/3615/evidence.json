@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3615,
+  "build": "1.0.003d5bcc6bed",
+  "commit": "003d5bcc6bed8d53a669eaffbc95d357c5b4bcf7",
+  "dirty": false,
+  "plan_sha256": "da0a8406b5d1763c69585a5d9bac3b56ba0128816cdc3a002161aba272d862c4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3615.sh r1`",
+      "artifact": "docs/evidence/3615/R1-backend-no-password.txt",
+      "artifacts": [
+        "docs/evidence/3615/R1-backend-no-password.txt"
+      ],
+      "exit": 0,
+      "assert": "`NO_PASSWORD_HTTP=200` `NO_PASSWORD_CODE=20000` `NO_PASSWORD_LOCAL_DELETED=1` `NO_PASSWORD_IAM_DELETED=1` `NO_PASSWORD_IAM_WRITES=1` `NO_PASSWORD_AUDIT_HAS_CREDENTIAL=0` `NO_PASSWORD_OLD_REQUIRED=0` `BACKEND_BUILD_EXIT=0` `BACKEND_COMPILE_EXIT=0` `BACKEND_TESTS_EXIT=0`",
+      "actual": "NO_PASSWORD_HTTP=200; NO_PASSWORD_CODE=20000; NO_PASSWORD_LOCAL_DELETED=1; NO_PASSWORD_IAM_DELETED=1; NO_PASSWORD_IAM_WRITES=1; NO_PASSWORD_AUDIT_HAS_CREDENTIAL=0; NO_PASSWORD_OLD_REQUIRED=0; BACKEND_BUILD_EXIT=0; BACKEND_COMPILE_EXIT=0; BACKEND_TESTS_EXIT=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "无密码请求仍 400/40002 或本地/IAM 未终态或写次数不为 1 → `NO_PASSWORD_*` 不符；编译/构建/定向测试失败 → `BACKEND_*_EXIT` 非 0；删除可选密码校验致错误密码不再 40923 → 定向测试失败",
+      "negative_result": "新测试 TestAccountCancelNoPassword3615 断言无绑定无密码请求 200/20000、本地软删、IAM 终态 deleted 且生效写 1 次、SELF_CANCEL 审计 has_credential=false、旧 40002 行为计数 OLD_REQUIRED=0；TestAccountCancelConfirmAndPassword3168 保留 40002×2 与错误密码 40923 负例；TestCancelLockout3270 / TestAuthThrottleCancelAccountDimension3214 回归通过；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3615.sh r2`",
+      "artifact": "docs/evidence/3615/R2-frontend-no-password.txt",
+      "artifacts": [
+        "docs/evidence/3615/R2-frontend-no-password.txt"
+      ],
+      "exit": 0,
+      "assert": "`FRONTEND_PASSWORD_INPUT_ABSENT=1` `FRONTEND_PASSWORD_LABEL_ABSENT=1` `FRONTEND_REQUEST_NO_PASSWORD=1` `FRONTEND_REQUEST_CONFIRM_TEXT=1` `FRONTEND_OLD_PASSWORD_MESSAGE_ABSENT=1` `FRONTEND_VITEST_EXIT=0`",
+      "actual": "FRONTEND_PASSWORD_INPUT_ABSENT=1; FRONTEND_PASSWORD_LABEL_ABSENT=1; FRONTEND_REQUEST_NO_PASSWORD=1; FRONTEND_REQUEST_CONFIRM_TEXT=1; FRONTEND_OLD_PASSWORD_MESSAGE_ABSENT=1; FRONTEND_VITEST_EXIT=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "页面仍出现密码框或「登录密码」→ 对应 `FRONTEND_*_ABSENT` 为 0；请求体含 password 或 confirm_text 不符 → `FRONTEND_REQUEST_*` 为 0；旧错误文案仍在 → `FRONTEND_OLD_PASSWORD_MESSAGE_ABSENT` 为 0；vitest 失败 → `FRONTEND_VITEST_EXIT` 非 0",
+      "negative_result": "负例断言：render( 后 queryByTestId(account-cancel-password-input) 为 null、document.body.textContent 不含「登录密码」与「请输入登录密码以确认注销」；捕获请求体 JSON 不含 password 键且 confirm_text==「注销账号」；成功 toast「账号已注销」；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3615.sh r3`",
+      "artifact": "docs/evidence/3615/R3-regression-build.txt",
+      "artifacts": [
+        "docs/evidence/3615/R3-regression-build.txt"
+      ],
+      "exit": 0,
+      "assert": "`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_VITEST_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ESLint 失败或 no-undef 非 0 → `MOBILE_ESLINT_*` 不符；页面回归/新测试失败 → `MOBILE_VITEST_EXIT` 非 0；H5/weapp 构建失败 → `MOBILE_*_BUILD_EXIT` 非 0；wxml 命中原生 HTML 标签 → `WEAPP_RAW_HTML_COUNT` 非 0",
+      "negative_result": "ESLint exit 0 且 no-undef 计数 0；整文件 8/8 vitest 通过（含翻转后的 R2/R5 与 #3615 describe）；fresh build:h5/build:weapp 均 exit 0；wxml 原生 HTML 探针命中 0；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3615.sh r4`",
+      "artifact": "docs/evidence/3615/R4-docs.txt",
+      "artifacts": [
+        "docs/evidence/3615/R4-docs.txt"
+      ],
+      "exit": 0,
+      "assert": "`DOC_API_3615=1` `DOC_UI_3615=1` `DOC_FEATURES_3615=1` `OLD_PASSWORD_DOC_HITS=0`",
+      "actual": "DOC_API_3615=1; DOC_UI_3615=1; DOC_FEATURES_3615=1; OLD_PASSWORD_DOC_HITS=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档缺新口径 → 对应 `DOC_*` 为 0；旧密码必填/密码框片段残留 → `OLD_PASSWORD_DOC_HITS` 非 0",
+      "negative_result": "三份核心文档命中新口径短语（api.md/ui.md/features.md），旧片段「无微信绑定的账户缺 `password`」「密码/微信身份校验」「登录密码（微信登录账户可留空）」命中总数 0；RESULT: PASS",
+      "pass": true
+    }
+  ]
+}

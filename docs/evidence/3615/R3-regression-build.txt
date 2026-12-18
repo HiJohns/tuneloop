@@ -1,0 +1,56 @@
+# build=1.0.003d5bcc6bed # commit=003d5bcc6bed8d53a669eaffbc95d357c5b4bcf7 # dirty=false
+# eslint [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-73f35e97 at_ms=1797590255510 wait_ms=195
+# eslint [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-73f35e97 wait_ms=195
+# eslint 
+# eslint /tmp/opencode/tuneloop/wt-3615/frontend-mobile/src/pages/AccountCancel.jsx
+# eslint   194:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   217:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   227:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   232:27  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   262:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   281:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint ✖ 6 problems (0 errors, 6 warnings)
+# eslint 
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797590257657 hold_ms=2147
+# eslint_exit=0 no_undef=0
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R1 设置页危险入口 > renders the entry outside the agreement card and navigates to the confirm page 343ms
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R2 确认页渲染 > renders notices, the confirm input only (no password input) and the 48px submit button
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R3 逐字确认客户端拦截 > blocks mismatched confirm text without any request, then submits once on match
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders in-progress orders with a Chinese status and a jump to my leases
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders outstanding bills with type, yuan amount and status
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R5 错误分支 40002 / 40924 / 40303 / 50000（#3615 起移除密码错误/频控/锁定倒计时） > shows inline confirm error, terminal for IAM refusal / staff accounts, retry for 5xx
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3615 无密码注销 > renders no password input and submits only confirm_text
+# vitest  ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R6 成功态 > clears every session key, toasts and returns home 825ms
+# vitest  Test Files  1 passed (1)
+# vitest       Tests  8 passed (8)
+# full_file_vitest_exit=0
+# h5 Entrypoints:
+# h5   app (436 KiB)
+# h5       js/793.js
+# h5       css/app.css
+# h5       js/app.js
+# h5 
+# h5 
+# h5 webpack 5.91.0 compiled with 2 warnings in 195225 ms
+# h5 
+# h5 [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797590488660 hold_ms=225553
+# h5_build_exit=0
+# weapp ✔ Webpack
+# weapp   Compiled successfully in 48.23s
+# weapp 
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797591330176 hold_ms=57606
+# weapp_build_exit=0
+MOBILE_ESLINT_EXIT=0
+MOBILE_ESLINT_UNDEF=0
+MOBILE_VITEST_EXIT=0
+MOBILE_H5_BUILD_EXIT=0
+MOBILE_WEAPP_BUILD_EXIT=0
+WEAPP_RAW_HTML_COUNT=0
+RESULT: PASS
