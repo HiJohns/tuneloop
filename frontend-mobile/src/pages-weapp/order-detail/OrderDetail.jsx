@@ -309,13 +309,18 @@ export default function OrderDetail() {
 
   // 定损接受/拒绝（#1707）：复用通知详情页的 appealsApi.agree + 申诉流程
   const handleDamageAccept = async (damage) => {
-    // #1724：补缴/退还按 refund 公式（damage − refund / refund − damage）
+    // #3602：确认框消费后端单一净缺口（shortfall/refund/actual_rent_amount），
+    // 禁止前端用 damage_amount − refund 自算。
     const amt = Number(damage.damage_amount || 0)
     const rf = Number(damage.refund || 0)
+    const sf = Number(damage.shortfall || 0)
+    const rent = Number(damage.actual_rent_amount || 0)
     const ok = await dialog.confirm(
-      amt > rf
-        ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，需补缴 ¥${formatCents((amt - rf))}`
-        : `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，将退还差额 ¥${formatCents((rf - amt))}`,
+      sf > 0
+        ? `定损金额 ¥${formatCents(amt)}，实际租期租金 ¥${formatCents(rent)}，需补缴 ¥${formatCents(sf)}`
+        : rf > 0
+          ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}`
+          : `定损金额 ¥${formatCents(amt)}，无额外补缴或退还`,
       { title: t('确认接受定损') },
     )
     if (!ok) return
