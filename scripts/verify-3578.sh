@@ -87,6 +87,15 @@ FORBIDDEN=(
   'points_policy.cap_rate'
   'floor(实际租金 × cap_rate / 100)'
   '赠点退回'
+  '点数面板'
+  '材料费 + 服务费 + 物流费 | ✅'
+  '新总额 - 已付 = 差额 | ✅'
+  '需补付（红） | ✅'
+  '本次可用         ¥20.00'
+  '使用乐币         [____]'
+  '赠点分账'
+  '赠点到账'
+  '赠点/现金分账'
 )
 
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&2; exit 2; }
