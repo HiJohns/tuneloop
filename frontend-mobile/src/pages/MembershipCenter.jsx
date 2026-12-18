@@ -260,6 +260,22 @@ export default function MembershipCenter() {
         </View>
       )}
 
+      {/* 危险操作（#3612）：我的 → 会员中心 → 注销账号（独立页二次确认）。
+          位于推广二维码卡之后、会员手册卡之前，不改变 #3377「最后可交互控件 = 手册折叠条」。 */}
+      <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-4" data-testid="account-cancel-entry-danger">
+        <View
+          className="flex justify-between items-center py-3.5"
+          data-testid="account-cancel-entry"
+          onClick={() => nav('/account-cancel')}
+        >
+          <View className="flex items-center gap-2">
+            <Text className="text-lg">⚠️</Text>
+            <Text className="text-base font-bold" style={{ color: '#ef4444' }}>注销账号</Text>
+          </View>
+          <Text className="text-sm text-zinc-300">❯</Text>
+        </View>
+      </View>
+
       {/* Membership rules & benefits handbook (#1830 增量: backend-editable) */}
       <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-4 mb-8">
         <View className="flex items-center justify-between" onClick={() => setShowHandbook(!showHandbook)}>

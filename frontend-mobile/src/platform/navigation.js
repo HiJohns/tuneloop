@@ -22,6 +22,7 @@ const ROUTE_MAP = [
   { match: '/message-detail', type: 'navigateTo', url: '/pages-weapp/message-detail/index' },
   { match: '/profile/edit', type: 'navigateTo', url: '/pages-weapp/profile/edit/index' },
   { match: '/membership',  type: 'navigateTo', url: '/pages-weapp/membership/index' },
+  { match: '/account-cancel', type: 'navigateTo', url: '/pages-weapp/account-cancel/index' },
   { match: '/checkout',    type: 'navigateTo', url: '/pages-weapp/checkout/index' },
   { match: '/cart',        type: 'navigateTo', url: '/pages-weapp/cart/index' },
   { match: '/payment',     type: 'navigateTo', url: '/pages-weapp/payment/index' },

@@ -32,6 +32,7 @@ source: 平台会员规则与权益手册（9.14.docx，2026-09-01 起执行）
 
 - 会员中心（`MembershipCenter.jsx`）展示会员等级/权益/乐币/推广等，**不包含收货地址**
 - 收货地址管理归属**个人资料**（见 `docs/cases/profile.md`）
+- 注销账号入口（#3612）：会员中心 → 注销账号（H5 `/account-cancel` / weapp `pages-weapp/account-cancel/index`）；平台规则页不提供
 
 ## 关键规则
 

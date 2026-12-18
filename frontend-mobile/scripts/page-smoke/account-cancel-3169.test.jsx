@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
-// #3169 S2：注销账号页（我的 → 设置 → 注销账号）的渲染 / 交互 / 阻断 / 成功态。
+// #3169 S2：注销账号页（#3612 起入口位于 我的 → 会员中心 → 注销账号）的渲染 / 交互 / 阻断 / 成功态。
 //
 // 契约 token 由 console.info 输出（scripts/page-smoke/setup.js 只静音 console.log/debug），
 // scripts/verify-3169.sh r1..r6 逐行校验：
@@ -65,6 +65,9 @@ vi.mock('../../src/platform', () => ({
   useDidShow: () => {},
   previewImage: vi.fn(),
   getInputValue: (e) => e.target?.value ?? '',
+  toWeappRoute: (p) => (p === '/account-cancel'
+    ? { type: 'navigateTo', url: '/pages-weapp/account-cancel/index' }
+    : null),
   env: h.env,
 }))
 
@@ -77,6 +80,7 @@ const NOTICE_ITEMS = [
 
 let AccountCancel
 let Setting
+let MembershipCenter
 let renderErrors = 0
 let postResponse = null
 
@@ -166,6 +170,8 @@ beforeEach(async () => {
   AccountCancel = cancelMod.default
   const settingMod = await import('../../src/pages/Setting')
   Setting = settingMod.default
+  const membershipMod = await import('../../src/pages/MembershipCenter')
+  MembershipCenter = membershipMod.default
 })
 
 afterEach(() => {
@@ -173,13 +179,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('#3169 R1 设置页危险入口', () => {
-  it('renders the entry outside the agreement card and navigates to the confirm page', async () => {
+describe('#3169 R1 会员中心危险入口（#3612 迁入）', () => {
+  it('renders the entry on MembershipCenter, navigates to the confirm page, and keeps Setting entry-free', async () => {
     renderErrors = 0
     safeRender(
-      <MemoryRouter initialEntries={['/setting']}>
+      <MemoryRouter initialEntries={['/membership']}>
         <Routes>
-          <Route path="/setting" element={<Setting />} />
+          <Route path="/membership" element={<MembershipCenter />} />
           <Route path="/account-cancel" element={<div>ACCOUNT_CANCEL_STUB</div>} />
         </Routes>
       </MemoryRouter>,
@@ -188,16 +194,28 @@ describe('#3169 R1 设置页危险入口', () => {
     const entry = screen.getByTestId('account-cancel-entry')
     expect(entry).toBeTruthy()
     expect(entry.textContent).toContain('注销账号')
+    // 入口必须是独立危险区块（不属于任何协议列表）。
+    expect(screen.getByTestId('account-cancel-entry-danger').contains(entry)).toBe(true)
+    expect(screen.queryByTestId('agreement-list')).toBeNull()
+
+    fireEvent.click(entry)
+    await waitFor(() => expect(document.body.textContent).toContain('ACCOUNT_CANCEL_STUB'))
+
+    cleanup()
+    safeRender(
+      <MemoryRouter initialEntries={['/setting']}>
+        <Routes>
+          <Route path="/setting" element={<Setting />} />
+        </Routes>
+      </MemoryRouter>,
+    )
 
     const agreementList = screen.getByTestId('agreement-list')
     const agreementRows = agreementList.children.length
     expect(agreementRows).toBe(8)
-    // 入口必须在协议卡片之外（独立危险区块）。
-    expect(agreementList.contains(entry)).toBe(false)
-    expect(screen.getByTestId('account-cancel-entry-danger').contains(entry)).toBe(true)
-
-    fireEvent.click(entry)
-    await waitFor(() => expect(document.body.textContent).toContain('ACCOUNT_CANCEL_STUB'))
+    expect(screen.queryByTestId('account-cancel-entry')).toBeNull()
+    expect(screen.queryByTestId('account-cancel-entry-danger')).toBeNull()
+    expect(document.body.textContent).not.toContain('注销账号')
 
     expect(renderErrors).toBe(0)
     console.info('R1_RENDER_ERRORS=0')
