@@ -22,3 +22,17 @@ export function isStaffRole(token = getToken()) {
 export function isPureTechnician(roles = []) {
   return roles.includes('repair_technician') && !roles.some(r => ['site_admin', 'site_member'].includes(r))
 }
+
+// #3613: 商户级技师（无 site_members 行）——与后端 services.IsMerchantLevelTechnician
+// 同口径：JWT fn_roles 含 repair_technician 且 oid/tid 非空且 oid === tid。
+// 仅用于前端显示门控，后端仍是鉴权权威。
+export function isMerchantLevelTechnician(token = getToken()) {
+  const claims = parseJWT(token)
+  if (!claims) return false
+  const fnRoles = Array.isArray(claims.fn_roles) ? claims.fn_roles : []
+  const hasTech = fnRoles.some(r => String(r || '').trim().toLowerCase() === 'repair_technician')
+  if (!hasTech) return false
+  const oid = String(claims.oid || '').trim()
+  const tid = String(claims.tid || '').trim()
+  return !!oid && !!tid && oid === tid
+}
