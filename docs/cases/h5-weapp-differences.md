@@ -58,6 +58,7 @@
 | A32 | 会员费支付装载与定价（#3400） | 支付页 `/payment?type=membership&amount=<分>` 由**客户端**从跳转方传入的分值装载明细（不调 `/pay/calculate`，后端不支持该 type），prepay 走 **Native 扫码**（`code_url` + `/pay/query` 轮询） | 支付页由**客户端**装载 `Amount`（两阶段 session 返回的分值）+ JSAPI 拉起 | 机制不同（Native vs JSAPI）；**两端用户可见语义一致**：会费金额由**服务端**定价（`system_settings.membership_fee` 元→分，客户端 `amount` 仅展示）、缺金额一律终止态（不发明价格）、明细为「入会费 + 合计」 |
 | A33 | 担保合同模板下载（#3520） | 点击「下载担保合同模板」→ `window.open(url, '_blank')` 新窗口打开/下载静态 PDF | 点击「下载担保合同模板」→ `Taro.downloadFile` 获取临时文件 → `Taro.openDocument({fileType:'pdf'})` 打开；失败（含 downloadFile 域名未白名单）→ `Taro.setClipboardData({data:url})` 复制链接 + toast 提示，不静默 | 平台机制差异、**两端用户可见结果等价**：均可取得模板或可访问链接，失败显式提示；模板路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf` |
 | A34 | 注销账号页密码框（#3614） | H5 保留可选登录密码输入框（占位「登录密码（微信登录账户可留空）」）做额外二次确认 | weapp 不显示密码输入框，避免小程序注册用户无用户可感知密码/不知道密码形成注销死胡同 | 可接受平台差异（Owner Decision 2026-12-18）；两端均不展示确认输入框、均只读展示脱敏手机号（`GET /api/users/me`）+ 确认提示、点击「注销账号」即确认并提交（weapp `{}`，H5 可带可选 `password`） |
+| A35 | 确认订单页担保人表单布局（#3631） | 三上传槽保持现有同行 `flex gap-2` + 三个 `flex-1` 包装；「已选」位于担保人信息区顶部 | weapp 三上传槽纵向逐行（容器 `flexDirection: column`、每槽 `width:100%`），「已选 X/2…」独立 block 行位于「+ 新增担保人 / − 收起」切换行上方 | 平台渲染差异（weapp `<text>` 默认 inline、上传框固定 128×80，30% 同行容器会遮挡）；两端功能/交互语义等价：三槽可见可点、上传/删除/预览/保存与 ≥2 位选择逻辑一致，H5 不回归 |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3631,
+  "build": "1.0.4cc1513fbdfb",
+  "commit": "4cc1513fbdfb1ad2ee48a9a6a5f99f2125af24a3",
+  "dirty": false,
+  "plan_sha256": "26c37559069016780c98128530fee59b1611cbcaf7f4583fb6c6da7d65a97146",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3631.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R1-status-toggle-rows.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 结构断言全绿 + 旧结构负例判红",
+      "actual": "vitest jsdom 真实 render/fireEvent/screen（weapp 分支）：展开新增担保人表单后状态行（guarantor-selected-status）与切换行（guarantor-toggle-row）为独立 div block 行，各 width 100%、marginBottom 8px，状态行 DOM 顺序在切换行之前且仅含状态 Text、切换行仅含切换 Text；点击切换行收起后结构保持；旧相邻 inline span DOM 负例被判红；R1_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R1_RENDER=1` `R1_STATUS_SEPARATE_ROW=1` `R1_STATUS_ABOVE_TOGGLE=1` `R1_ROWS_HAVE_SPACING=1` `R1_NEGATIVE_RED=1` `R1_OK=1`",
+      "negative": "两个 Text 仍同父相邻 inline、状态不在切换上方、行缺 width 100%/marginBottom、旧结构负例未被检测器判红 → 对应 token 非期望值或 exit 非 0",
+      "negative_result": "负例可判假：内联旧 DOM 片段（同一 div 内相邻 <span>− 收起</span><span>已选 0/2…</span>）经同一行结构判据返回 false → R1_NEGATIVE_RED=1；R1 断言同时对旧结构（非 div / 缺 width 100% / 缺 marginBottom / 顺序错误）判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3631.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R2-photo-slots-stack.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + `@testing-library` render/fireEvent/screen 布局与可点断言全绿 + 旧结构负例判红",
+      "actual": "vitest jsdom 真实 render/fireEvent/screen（weapp 分支 + spy Taro.chooseImage/Taro.uploadFile）：三上传槽容器 guarantor-photo-slots 为 flexDirection column / width 100%，三个子槽 front/back/contract 按序各 width 100% / flexDirection column，子树无 width 30% 元素；三槽标签与占位文案完整，依次点击「正面」「反面」「担保合同」触发 chooseImage/uploadFile 各 3 次；旧 flex row + 30% 槽 DOM 负例被判红；R2_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R2_RENDER=1` `R2_SLOTS_CONTAINER_COLUMN=1` `R2_SLOTS_FULL_WIDTH=1` `R2_NO_30_PERCENT=1` `R2_SLOTS_CLICKABLE=1` `R2_NEGATIVE_RED=1` `R2_OK=1`",
+      "negative": "三槽仍同行 row/任一槽 30% 宽/容器非 column、三槽点击未全部触发 chooseImage、旧结构负例未被判红 → 对应 token 非期望值或 exit 非 0",
+      "negative_result": "负例可判假：内联旧 DOM 片段（display:flex row 容器 + 三个 width:30% 子槽）经同一布局判据返回 false → R2_NEGATIVE_RED=1；若容器仍 row、任一槽 30% 或子树含 30% 宽度则 R2_NO_30_PERCENT / R2_SLOTS_CONTAINER_COLUMN / R2_SLOTS_FULL_WIDTH 非 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3631.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R3-weapp-functional-regression.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + vitest 定向 render 回归 3 文件",
+      "actual": "Node 22 vitest jsdom 定向回归 3 文件（新布局 + #3585 weapp 上传/删除/保存 + #3520 weapp 模板/上传）全部通过（Test Files 3 passed，Tests 4 passed）；R3_VITEST_EXIT=0、R3_OK=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R3_VITEST_EXIT=0` `R3_OK=1`",
+      "negative": "任一 weapp 回归测试失败（上传/删除/保存/模板/布局）→ vitest exit 非 0 或 token 非期望值",
+      "negative_result": "任一 weapp 回归测试失败 → vitest exit 非 0，R3_VITEST_EXIT 非 0 且 R3_OK=0，runner 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3631.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R4-h5-regression.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + vitest 定向 render 回归 2 文件 + H5 源码未改",
+      "actual": "Node 22 vitest jsdom 定向回归 2 个既有 H5 测试文件（#3585/#3520）全部通过；git diff --quiet origin/develop -- frontend-mobile/src/pages/Checkout.jsx 无输出（H5 源码未改）；R4_H5_VITEST_EXIT=0、R4_H5_SOURCE_UNCHANGED=1、R4_OK=1；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R4_H5_VITEST_EXIT=0` `R4_H5_SOURCE_UNCHANGED=1` `R4_OK=1`",
+      "negative": "任一 H5 回归测试失败或 H5 源文件有 diff → 对应 token 非期望值或 exit 非 0",
+      "negative_result": "任一 H5 回归测试失败 → R4_H5_VITEST_EXIT 非 0；H5 页面出现 diff → R4_H5_SOURCE_UNCHANGED=0；R4_OK=0，runner 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3631.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R5-build-lint-probe.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + Node 22 ESLint no-undef 计数 + fresh build:h5/build:weapp + wxml 探针",
+      "actual": "Node 22 ESLint src/pages-weapp/Checkout.jsx no-undef=0；fresh npm run build:h5 exit 0；fresh npm run build:weapp exit 0；dist-weapp 除 base.wxml 外 wxml 原生 HTML 交互/媒体标签命中文件数 0；R5_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R5_ESLINT_UNDEF=0` `R5_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_RAW_HTML_COUNT=0` `R5_OK=1`",
+      "negative": "ESLint no-undef > 0、构建 exit 非 0、dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签 → 对应 token 非期望值；跑全量测试套件作为行级命令 → 不允许（由批次 gate 承担）",
+      "negative_result": "ESLint no-undef > 0 → R5_ESLINT_UNDEF 非 0；H5/weapp 构建失败 → 对应 exit 非 0；dist-weapp 非 base.wxml 含原生 HTML 标签 → R5_WEAPP_RAW_HTML_COUNT 非 0；R5_OK=0，runner 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3631.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3631/R6-docs-layout.txt"
+      ],
+      "assert": "exit 0 + 首行 provenance + 末行 RESULT PASS + `verify_lib_finish` 对账 + 文档静态断言 + 负例判定",
+      "actual": "docs/spec/ui/ui.md 含 #3631 担保人新增表单布局口径（纵向逐行/每槽 100%/无 30% 同行/独立 block 状态行在切换行上方/非相邻 inline Text）；docs/cases/h5-weapp-differences.md 含 A35 行；tmp 副本删除对应句后检测器均判红；R6_* token 符合合同；首行 provenance，末行 RESULT: PASS",
+      "expected": "`R6_UI_DOC_LAYOUT=1` `R6_DIFF_DOC_A35=1` `R6_NEG_DETECTOR=1` `R6_OK=1`",
+      "negative": "任一份文档缺 #3631 布局/差异句或负例副本未被检测器判红 → 对应 token 非期望值或 exit 非 0",
+      "negative_result": "任一文档缺 #3631 布局口径或 A35 行 → R6_UI_DOC_LAYOUT/R6_DIFF_DOC_A35 非 1；负例副本未被检测器判红 → R6_NEG_DETECTOR=0；R6_OK=0，runner 判 FAIL",
+      "pass": true
+    }
+  ]
+}

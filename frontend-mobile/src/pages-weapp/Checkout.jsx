@@ -661,17 +661,17 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                     <Input value={newGuarantor.address} onInput={e => setNewGuarantor(prev => ({ ...prev, address: e.detail.value }))} placeholder={t("联系地址")}
                       style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', height: 44, boxSizing: 'border-box' }} />
                   </View>
-                  {/* #1782: ID photo uploads */}
-                  <View style={{ display: 'flex', width: '100%', marginBottom: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                    <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  {/* #1782 / #3631: ID photo uploads stacked per row on weapp */}
+                  <View data-testid="guarantor-photo-slots" style={{ display: 'flex', flexDirection: 'column', width: '100%', marginBottom: 8 }}>
+                    <View data-testid="guarantor-slot-front" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 8 }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("身份证正面*")}</Text>
                       <IdPhotoUploader side="front" uploadPath="/upload" onChange={onFrontPhotoChange} />
                     </View>
-                    <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <View data-testid="guarantor-slot-back" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 8 }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("身份证反面*")}</Text>
                       <IdPhotoUploader side="back" uploadPath="/upload" onChange={setGPhotoBack} />
                     </View>
-                    <View style={{ width: '30%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <View data-testid="guarantor-slot-contract" style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 0 }}>
                       <Text style={{ fontSize: 11, color: '#374151', marginBottom: 4 }}>{t("担保合同*")}</Text>
                       <IdPhotoUploader side="other" uploadPath="/upload" label={t("担保合同")} onChange={setGPhotoOther} />
                     </View>
@@ -683,13 +683,16 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
                 </View>
               )}
 
-              <Text style={{ fontSize: 13, color: '#915F38', marginBottom: 8 }} onClick={() => setShowAddGuarantor(!showAddGuarantor)}>
-                {showAddGuarantor ? '− 收起' : '+ 新增担保人'}
-              </Text>
+              {/* #3631: status and toggle are separate block rows on weapp */}
+              <View data-testid="guarantor-selected-status" style={{ width: '100%', marginBottom: 8 }}>
+                <Text style={{ display: 'block', fontSize: 12, color: selectedGuarantorIds.length < 2 ? '#ef4444' : '#16a34a', fontWeight: '600' }}>
+                  {selectedGuarantorIds.length >= 2 ? `已选 ${selectedGuarantorIds.length} 位担保人` : `已选 ${selectedGuarantorIds.length}/2（需至少 2 位担保人）`}
+                </Text>
+              </View>
 
-              <Text style={{ fontSize: 12, color: selectedGuarantorIds.length < 2 ? '#ef4444' : '#16a34a', fontWeight: '600' }}>
-                {selectedGuarantorIds.length >= 2 ? `已选 ${selectedGuarantorIds.length} 位担保人` : `已选 ${selectedGuarantorIds.length}/2（需至少 2 位担保人）`}
-              </Text>
+              <View data-testid="guarantor-toggle-row" style={{ width: '100%', marginBottom: 8 }} onClick={() => setShowAddGuarantor(!showAddGuarantor)}>
+                <Text style={{ display: 'block', fontSize: 13, color: '#915F38' }}>{showAddGuarantor ? '− 收起' : '+ 新增担保人'}</Text>
+              </View>
             </View>
           )}
         </View>
