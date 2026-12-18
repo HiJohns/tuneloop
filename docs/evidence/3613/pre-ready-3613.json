@@ -1,12 +1,12 @@
 {
   "issue": 3613,
   "overall": "PASS",
-  "plan": "docs/evidence/3613/plan.md",
-  "plan_sha256": "e429651147a7c4a0adefa27091168f30b72d220ac52a39d3b2d153a21598d072",
+  "plan": "/tmp/opencode/tuneloop/wt-3613/tmp/pre-ready-3613.bZ8ToZ/plan.md",
+  "plan_sha256": "2ac70b0f748ff0f6615ffe895ebca43964cd0dfe0a335483b7b33b071fc2f5ea",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.e2bcb7d3fd5f",
-    "commit": "e2bcb7d3fd5f7bc44c4a5a416045db687fd29aa7",
+    "build": "1.0.7209165be02f",
+    "commit": "7209165be02f8c840ad893ab337b49d730404269",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3613.md",
-  "timestamp": "20261218-163809",
+  "timestamp": "20261218-201022",
   "checks": [
     {
       "id": "P1",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=c3af453e4cac3e7334aee6fdcdcc9e3ffc3db060 trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=cache(reused:non-input) command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (c3af453e4cac3e7334aee6fdcdcc9e3ffc3db060); source head=cache baseline=cache(reused:non-input) command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
