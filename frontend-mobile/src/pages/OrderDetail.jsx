@@ -270,12 +270,10 @@ export default function OrderDetail() {
   }
 
   // Staff-triggered refund for deposit_refunding orders (L-04 path 2/3).
-  // Executes the differential settlement on the backend and jumps to the
-  // refund receipt page.
-  // Staff-triggered refund for deposit_refunding orders (L-04 path 2/3).
-  // Executes the differential settlement on the backend and jumps to the
-  // refund receipt page.
+  // Executes the differential settlement on the backend, then refreshes the
+  // order as completed instead of jumping to the customer payment page (#3619).
   const handleStaffRefund = async () => {
+    if (refunding) return
     const ok = await dialog.confirm('确认执行退款？将按结算差额退回现金与赠点。')
     if (!ok) return
     setRefunding(true)
@@ -285,7 +283,19 @@ export default function OrderDetail() {
       })
       const result = await resp.json()
       if (result.code === 20000) {
-        navigate(`/payment?type=refund&id=${orderId}`, { replace: true })
+        dialog.toast('退款成功')
+        let refreshed = false
+        try {
+          const reload = await apiFetch(`${baseUrl}/orders/${orderId}`)
+          const reloadData = await reload.json()
+          if (reloadData.code === 20000 && reloadData.data) {
+            setOrder(reloadData.data)
+            refreshed = true
+          }
+        } catch { /* fall back to local completed state below */ }
+        if (!refreshed) {
+          setOrder(prev => (prev ? { ...prev, status: 'completed' } : prev))
+        }
       } else {
         dialog.alert('退款失败: ' + (resolveErrorMessage(result, '请重试')))
       }
@@ -1239,7 +1249,7 @@ export default function OrderDetail() {
                 </View>
               )}
               {showStaffRefund && (
-                <View onClick={handleStaffRefund}
+                <View data-testid="staff-refund-btn" onClick={refunding ? undefined : handleStaffRefund}
                   className="w-full py-3 bg-amber-600 text-white rounded-2xl font-black flex items-center justify-center gap-2 cursor-pointer">
                   <Banknote size={20} /><Text>{refunding ? '退款处理中...' : '退款'}</Text>
                 </View>

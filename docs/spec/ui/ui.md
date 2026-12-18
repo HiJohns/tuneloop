@@ -3209,6 +3209,8 @@ const handleSyncUsersFromIAM = async () => {
 
 > 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
 
+> 员工退款成功（#3619）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面提示「退款成功」并刷新订单详情（`GET /api/orders/:id`，失败时本地收口为 `completed`）为「该订单已完成」，退款按钮消失；**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
+
 #### 发货界面 (`/staff/shipping`)
 
 **组件**: `frontend-mobile/src/pages/ShippingInterface.jsx`
