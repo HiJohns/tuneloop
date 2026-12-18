@@ -276,7 +276,8 @@ export default function OrderDetail() {
       const result = await resp.json()
       if (result.code === 20000) {
         dialog.toast('退款成功', { icon: 'success' })
-        setTimeout(() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=refund&id=${id}` }), 800)
+        await loadOrder()
+        setOrder(prev => (prev ? { ...prev, status: 'completed' } : prev))
       } else {
         dialog.alert(resolveErrorMessage(result, '请稍后重试'), { title: t('退款失败') })
       }
@@ -1104,7 +1105,7 @@ export default function OrderDetail() {
                 style={btnStyle('#be123c')}>↩️ 接收</View>
             )}
             {showStaffRefund && (
-              <View onClick={actionLoading ? undefined : handleStaffRefund}
+              <View data-testid="staff-refund-btn" onClick={actionLoading ? undefined : handleStaffRefund}
                 style={{ ...btnStyle('#d97706'), opacity: actionLoading ? 0.5 : 1 }}>
                 {actionLoading ? '处理中...' : '💸 退款'}
               </View>
