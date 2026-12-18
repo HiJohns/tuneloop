@@ -1,0 +1,38 @@
+# build=1.0.816d4fc30de6 # commit=816d4fc30de68ceb211028a7611373ff08e2dd37 # dirty=false
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3630/frontend-mobile/src/pages/AccountCancel.jsx
+# eslint   277:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   320:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   330:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   354:18  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   363:31  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   397:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   416:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint ✖ 9 problems (0 errors, 9 warnings)
+# eslint 
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797631456802 hold_ms=1917
+CANCEL3630_ESLINT_EXIT=0
+CANCEL3630_ESLINT_UNDEF=0
+# vitest  Test Files  3 passed (3)
+# vitest       Tests  16 passed (16)
+CANCEL3630_REGRESSION_VITEST_EXIT=0
+# h5       js/842.js
+# h5       css/app.css
+# h5       js/app.js
+# h5 
+# h5 
+# h5 webpack 5.91.0 compiled with 2 warnings in 150382 ms
+# h5 
+# h5 [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797631648455 hold_ms=180190
+CANCEL3630_H5_BUILD_EXIT=0
+# weapp 
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797631785693 hold_ms=59370
+CANCEL3630_WEAPP_BUILD_EXIT=0
+CANCEL3630_WEAPP_RAW_HTML_COUNT=0
+RESULT: PASS

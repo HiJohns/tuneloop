@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "issue": 3630,
+  "build": "1.0.816d4fc30de6",
+  "commit": "816d4fc30de68ceb211028a7611373ff08e2dd37",
+  "dirty": false,
+  "plan_sha256": "16ecae83933e7a483bf19a2c22fd5b2d9d07b8ee66173fe867e90f8d8810de02",
+  "environment": "isolated worktree /home/coder/opencode-worktrees/tuneloop/wt-3630 (branch issue-3630 @ 816d4fc30de6); Node v22 (Taro v4 requires Node 22); every heavy command (vitest / eslint / build) wrapped by heavy-run.sh host lock.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3630.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3630/R1-render-block-layout.txt"
+      ],
+      "assert": "`CANCEL3630_H5_RENDER_ERRORS=0` `CANCEL3630_H5_CONFIRM_INPUT_ABSENT=1` `CANCEL3630_H5_CONFIRM_ERROR_ABSENT=1` `CANCEL3630_H5_HINT_BLOCK=1` `CANCEL3630_H5_LABEL_BLOCK=1` `CANCEL3630_H5_LABEL_MT4=1` `CANCEL3630_H5_HINT_LABEL_SEPARATE_BLOCKS=1` `CANCEL3630_H5_PASSWORD_ERROR_BLOCK=1` `CANCEL3630_H5_LEGACY_INLINE_RED=1` `CANCEL3630_WEAPP_RENDER_ERRORS=0` `CANCEL3630_WEAPP_HINT_BLOCK=1` `CANCEL3630_WEAPP_PASSWORD_ABSENT=1` `CANCEL3630_WEAPP_CONFIRM_ERROR_ABSENT=1` `CANCEL3630_VITEST_EXIT=0`",
+      "actual": "docs/evidence/3630/R1-render-block-layout.txt 末行 RESULT: PASS；实测 token：CANCEL3630_H5_RENDER_ERRORS=0, CANCEL3630_H5_CONFIRM_INPUT_ABSENT=1, CANCEL3630_H5_CONFIRM_ERROR_ABSENT=1, CANCEL3630_H5_HINT_BLOCK=1, CANCEL3630_H5_LABEL_BLOCK=1, CANCEL3630_H5_LABEL_MT4=1, CANCEL3630_H5_HINT_LABEL_SEPARATE_BLOCKS=1, CANCEL3630_H5_PASSWORD_ERROR_BLOCK=1, CANCEL3630_H5_LEGACY_INLINE_RED=1, CANCEL3630_WEAPP_RENDER_ERRORS=0, CANCEL3630_WEAPP_HINT_BLOCK=1, CANCEL3630_WEAPP_PASSWORD_ABSENT=1, CANCEL3630_WEAPP_CONFIRM_ERROR_ABSENT=1, CANCEL3630_VITEST_EXIT=0",
+      "expected": "同左",
+      "negative": "H5 hint/label/错误行非块级或共享父级或 `mt-2`/`mt-4` 缺失；出现确认输入/确认错误；weapp 渲染密码区；修前 inline 负例未被判红；vitest 非 0，均使对应 token 非期望值即 FAIL",
+      "negative_result": "同文件 LegacyInlineLayout 复刻修前相邻裸 Text（span，同父卡片 div、父级无 mt-2/mt-4）实测 blockOwned=false（CANCEL3630_H5_LEGACY_INLINE_RED=1），证明块级断言可证伪；H5 渲染无确认输入/确认错误，40923 错误位于 mt-2 块级容器；weapp 无密码标签/输入/错误。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3630.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3630/R2-lint-build-regression.txt"
+      ],
+      "assert": "`CANCEL3630_ESLINT_EXIT=0` `CANCEL3630_ESLINT_UNDEF=0` `CANCEL3630_REGRESSION_VITEST_EXIT=0` `CANCEL3630_H5_BUILD_EXIT=0` `CANCEL3630_WEAPP_BUILD_EXIT=0` `CANCEL3630_WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "docs/evidence/3630/R2-lint-build-regression.txt 末行 RESULT: PASS；实测 token：CANCEL3630_ESLINT_EXIT=0, CANCEL3630_ESLINT_UNDEF=0, CANCEL3630_REGRESSION_VITEST_EXIT=0, CANCEL3630_H5_BUILD_EXIT=0, CANCEL3630_WEAPP_BUILD_EXIT=0, CANCEL3630_WEAPP_RAW_HTML_COUNT=0",
+      "expected": "同左",
+      "negative": "ESLint 失败或 `no-undef>0`；定向/回归 vitest 失败；H5/weapp 构建失败；wxml 命中原生 HTML 交互/媒体标签；跑全量套件触发 P20 `E_LOCAL_FULL_SUITE`",
+      "negative_result": "ESLint exit 0 且 no-undef=0；3630+3614+3169 定向 vitest 回归 exit 0；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 交互/媒体标签计数 0；未运行全量套件。",
+      "pass": true
+    }
+  ]
+}
