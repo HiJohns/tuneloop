@@ -214,7 +214,8 @@
 | `StaffInstruments.jsx` | `/staff/instruments` | 员工乐器管理 |
 | ~~`StaffOrderDetail.jsx`~~ | `/staff/orders/:id` | 已移除死壳（#2191）；该路由由 `OrderDetail.jsx` 承载 |
 | `StaffOrders.jsx` | `/staff/orders` | 员工订单管理 |
-| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工收货确认 |
+| `StaffDeliverConfirm.jsx` | `/staff/deliver` | 员工代收货确认（`shipped`；`PUT /api/warehouse/orders/:id/delivery`） |
+| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工归还接收确认（`returning`；`PUT /api/warehouse/orders/:id/return-inspect`） |
 | `Success.jsx` | `/success` | 成功页 |
 
 **迁移状态**: 所有 29 个 `.jsx` 页面已完成 HTML 标签迁移（`<div>`→`<View>`等），可通过 Vite（taro-shim 映射）和 Taro（原生编译）双构建。Taro 专有页面（`index.tsx`）与 Vite 页面（`*.jsx`）共存。
@@ -245,7 +246,8 @@
 | `/staff/instrument/new` | `StaffInstrumentForm` | 必须 | 新建乐器 |
 | `/staff/shipping` | `ShippingInterface` | 必须 | 发货界面 |
 | `/staff/receiving` | `ReceivingInterface` | 必须 | 收货界面 |
-| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 收货确认 |
+| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 归还接收确认 |
+| `/staff/deliver` | `StaffDeliverConfirm` | 必须 | 员工代收货确认 |
 
 ---
 
@@ -3195,13 +3197,15 @@ const handleSyncUsersFromIAM = async () => {
 | `reserved` | 无 | 等待用户支付 | — |
 | `paid` / `pending_shipment` | 发货 | /staff/shipping | order:update |
 | `in_transit` | 接收并转发 | /staff/shipping | order:update |
-| `shipped` | 无 | 乐器已发货，等待用户签收 | — |
+| `shipped` | 代收货 | `/staff/deliver?order_id=:order_id&instrument=:instrument_id` | order:update |
 | `in_lease` | 无 | 租赁中 | — |
 | `expired` | 无 | 租约已超期 ⚠️ | — |
-| `returning` | 收货 | /staff/receiving | inventory:manage |
+| `returning` | 接收 | `/staff/receiving?order_id=:order_id` | inventory:manage |
 | `returned` / `completed` | 无 | 该订单已完成 | — |
 | `cancelled` | 无 | 该订单已取消 | — |
 | `transferred` | 无 | 已过户 | — |
+
+> 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
 
 #### 发货界面 (`/staff/shipping`)
 
@@ -3537,6 +3541,7 @@ const handleSyncUsersFromIAM = async () => {
 | OrderDetail（顾客） | 已有卡片，新增跳转 |
 | ReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ReturnConfirm | 已有卡片，新增跳转 |
+| StaffDeliverConfirm | 已有乐器信息卡片 + 跳转（员工代收货） |
 | StaffReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ShippingInterface | 已有卡片，新增商户/网点 + 跳转 |
 | ReceivingInterface | 已有卡片，新增商户/网点 + 跳转 |

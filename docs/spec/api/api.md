@@ -4336,6 +4336,8 @@ PUT /api/warehouse/orders/:id/delivery
 
 **说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点。PC 库管工作台与移动端一致：先逐张 `POST /api/upload`，再把返回的 URL 打进本请求；`photos` 落 `instrument_media.storage_key`（batch_type=`delivery`）。
 
+**调用方**: 顾客本人或员工角色（`site_admin` / `site_member` / `merchant_admin` / `system_admin`）均可调用；员工代顾客确认收货时按可见组织范围校验订单归属，并在 `order_status_history` 写入历史备注「员工代收货，物流签收，开始租赁」。H5/weapp 员工入口为 `/staff/deliver`（`StaffDeliverConfirm.jsx`），提交前逐张 `POST /api/upload`，不得以 `PUT /api/warehouse/orders/:id/return-inspect` 代替。
+
 ### 6.16 归还验收
 ```
 PUT /api/warehouse/orders/:id/return-inspect

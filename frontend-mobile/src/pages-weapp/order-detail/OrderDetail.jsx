@@ -1096,7 +1096,7 @@ export default function OrderDetail() {
                 style={btnStyle('#06b6d4')}>🚚 接收并转发</View>
             )}
             {showStaffDeliver && (
-              <View onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-receive-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
+              <View data-testid="staff-order-deliver-btn" onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-deliver-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
                 style={btnStyle('#15803d')}>📦 代收货</View>
             )}
             {showStaffReceive && (
