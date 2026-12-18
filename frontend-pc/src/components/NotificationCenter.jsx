@@ -14,6 +14,10 @@ const TYPE_TAG = {
   invite_application: { color: 'orange', text: '邀请申请' },
   invite_rejected: { color: 'red', text: '申请被拒' },
   staff_invite: { color: 'blue', text: '加入邀请' },
+  member_transfer_application: { color: 'orange', text: '转出申请' },
+  member_transfer_requested: { color: 'blue', text: '转出申请已提交' },
+  member_transfer_approved: { color: 'green', text: '转出通过' },
+  member_transfer_rejected: { color: 'red', text: '转出被拒' },
 }
 
 function parseActionData(raw) {

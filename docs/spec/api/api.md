@@ -126,7 +126,7 @@
 | `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
 
 **回收副作用（#3275）**：三条停用/移除入口 —— `PUT /technician-profiles/:id/status`（`inactive`）、
-`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
+`DELETE /api/sites/:id/members/:uid`（#3623：site_admin 收口为 `403/40301`，仅 `merchant_admin`/`system_admin` 受控路径）、`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
 在改状态/解绑/停用之前先回收 IAM 功能角色 `repair_technician`（**只删该码**，`merchant_staff` 等保留）；
 回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」且**零本地变更**（档案仍 `active`、成员行保留、
 账号不停用）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
@@ -547,6 +547,41 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
   - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
 - **负责人保护（#3255）**：目标成员若是本组织 OWNER → `403` + code `40303` + 「该成员是本组织负责人，请先完成负责人移交」，且**不调用** IAM 写接口、**不写**本地行。守卫按 `owner ⇒ admin` 短路：目标本地角色不是 `site_admin` 时直接放行（零 IAM 关系查询）；IAM 关系查询失败 → `502` + code `50200`（fail-closed）。`DELETE /api/sites/:id/members/:uid` 同口径。
+- **网点管理员直接移除收口（#3623）**：`DELETE /api/sites/:id/members/:uid` 对 `business_role=site_admin` 返回 `403` + code `40301` + 「网点管理员不能直接移除成员，请提交转出申请」（零 IAM、零删除、零缓存写）；`merchant_admin`/`system_admin` 保留受控直接路径（仅解绑该网点 org + 删该网点行）。
+
+#### 网点成员转出申请（#3623）
+
+> 独立实体 `site_member_transfer_requests`（`id/tenant_id/merchant_id/merchant_org_id/site_id/site_org_id/user_id/role/roles/status/requested_by/requested_by_name/request_note/requested_at/decided_by/decided_at/decision_scope/identity_result/identity_snapshot/unbind_scope/reject_reason/created_at/updated_at`），不复用 `staff_invites`；`status ∈ pending|approved|rejected`，`decision_scope ∈ site_only|merchant_dismiss`，`identity_result ∈ single|multi`；部分唯一索引 `(site_id, user_id) WHERE status='pending'`。
+
+**提交转出申请**：`POST /api/sites/:id/members/:uid/transfer-requests`
+- **权限**：`siteRequired` 组 + `ExplicitTenantScope` + `RequireRole("ADMIN","OWNER","NAMESPACE_ADMIN")`，handler 业务门控 `business_role=site_admin` 且为目标网点 active `site_admin`；仅可对本网点 active 成员提交。
+- **请求 Body**：`{ "note": "可选备注" }`（空 body 合法）。
+- **成功**：`201` + code `20100`，`data = {request_id,status:"pending",site_id,user_id,created_at}`；同 `(site_id,user_id)` 已有 pending → `409/40900`「该成员已有待审批的转出申请」；非本网点管理员 → `403/40303`；非 site_admin → `403/40301`；非成员 → `404/40400`；非法 UUID → `400/40001`；商户解析失败 → `400/40002`。
+- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知商户管理员（`member_transfer_application`，`action_type=invite_manage` 直达 `/staff/invites`）与目标用户（`member_transfer_requested`）。
+
+**网点侧查看转出申请**：`GET /api/sites/:id/transfer-requests`
+- 权限同网点组；本网点 site_admin 仅见本网点，商户管理员校验本商户、系统管理员放行；分页 `page/page_size/status`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,requested_by_name,requested_at,status,reject_reason,decided_at,decision_scope,identity_result`）与 `total/page/page_size`。
+- `GET /api/sites/:id/members` 每行追加 `transfer_status`（`pending|rejected|approved|""`，取该用户在本网点最新一条申请）、`transfer_request_id`、`transfer_reject_reason`、`transfer_requested_at`。
+
+**商户管理员待办列表**：`GET /api/admin/member-transfer-requests`
+- **权限**：`authRequired` + `RequireCusPerm("member:invite")`；handler 校验 `business_role=merchant_admin` 并按操作者商户 `merchant_org_id + merchant_id` 严格过滤（跨商户不可见）。
+- **Query**：`status`、`site_id`、`page`、`page_size`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,user_phone,user_email,requested_by,requested_by_name,requested_at,status,decision_scope,identity_result,reject_reason`）按 `requested_at DESC`。
+
+**商户管理员待办数**：`GET /api/admin/member-transfer-requests/pending-count`（权限同上）→ `200/20000 {data:{count}}`。
+
+**转出申请详情**：`GET /api/admin/member-transfer-requests/:id`（权限同上；不存在 `404/40404`，跨商户 `403/40303`）
+- **响应**：申请字段 + 实时身份：`identities[]`（`kind=site_member|merchant_member|technician`，含 `site_id/site_name/role/roles/org_id/label` 中文标签）、`identity_count`、`predicted_action`（`site_only|merchant_dismiss|stale`）、`predicted_outcome_text`（multi：「审批通过后仅解除「{网点名}」身份，保留其余 {N} 个身份与权限」；single：「审批通过后将执行商户级开除：解除商户及该商户下全部网点关系，保留账号为顾客」；stale：「该成员已不在本网点，无法执行转出」）、`stale`。
+
+**审批同意**：`POST /api/admin/member-transfer-requests/:id/approve`
+- **权限**：商户管理员（本商户；`business_role=merchant_admin`）；禁止自批（操作者本地 users.id == `requested_by` → `403/40303`「不能审批本人提交的转出申请」）；非 pending → `409/40910`「该申请已被处理」；目标已不在申请网点 → `409/40910`「该成员已不在本网点，无法执行转出」（零 IAM、请求保持 pending）。
+- **审批时点身份重判**（基于当前 active `site_members` + `DirectMerchantRole` 的 `merchant_members` + active `technician_profiles`）：
+  - 多身份 → 仅解绑申请网点 org、删除该网点 `site_members` 行，保留其它身份/权限/技师；`decision_scope=site_only`，`identity_result=multi`，审计 `SITE_MEMBER_TRANSFER_APPROVED`。
+  - 单身份 → 商户级开除：先回收技师能力（失败 `500/50000`「解除维修师能力失败，请稍后重试」），再解绑商户 org + 全部网点 org（失败 `502/50000`「解除成员关系失败，请稍后重试」，无本地半态），单事务清理 `site_members`/`merchant_members`、`technician_profiles` 置 `inactive`、`reconcileUserCache`、保留 `users` active/不软删、更新申请 `decision_scope=merchant_dismiss/identity_result=single`、写审计 `OFFBOARD_MEMBER`（`source=site_transfer_request`、`request_id`、`operator_id`、`identity_result`、`identities`、`unbind_scope`、`local_removed`）。
+  - IAM 解绑 404（已解绑/关系不存在）按幂等成功支持重试；其它 IAM 错误显式非 2xx，禁止静默吞错。
+- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`。
+
+**拒绝**：`POST /api/admin/member-transfer-requests/:id/reject`
+- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
 
 #### 中转网点成员改角色（#2815）
 
@@ -8928,6 +8963,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ##### 12.3.5.4 移除商户成员
 
 **接口**: `DELETE /api/admin/merchants/:id/members/:uid`
+
+**级联口径（#3623）**：与单身份转出审批共用 `dismissMerchantMember` —— 解绑商户 org + 该商户下全部 active 网点 org（去重）→ 删除 `site_members`/`merchant_members` → `technician_profiles` 置 `inactive` → `reconcileUserCache`（无残余身份时回落 `USER`）→ **保留 `users` 记录**（不软删、`status=active`，可继续以顾客登录/可重新加入）→ 审计 `OFFBOARD_MEMBER`（`source=merchant_member_remove`、`request_id=""`、`identity_result`、`identities`、`unbind_scope` 含商户 org+全部网点 org、`local_removed`、`technician_revoked`）；不调用 IAM 全局删除。
 
 **回收副作用（#3275）**：解绑商户关系**之前**先回收该用户在本商户 org 的 `repair_technician` 功能角色
 （业务开关 `technician_profiles.status` 置 `inactive`，`merchant_staff` 等其它能力保留）；回收失败 →

@@ -132,9 +132,17 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 27 | `repair:start` | 开始维修 | 维修 | 启动维修流程/指派师傅 |
 | 28 | `repair:complete` | 完成维修 | 维修 | 标记维修完成 |
 | 29 | `repair:accept` | 验收维修 | 维修 | 验收维修结果 |
-| 30 | `member:invite` | 邀请成员 | 成员 | 邀请非本商户成员加入商户 + 审批网点提交的邀请申请（#2114；商户管理员默认，可授予商户直属 staff） |
+| 30 | `member:invite` | 邀请成员 | 成员 | 邀请非本商户成员加入商户 + 审批网点提交的邀请申请（#2114）+ **审批本商户网点成员转出申请（#3623：`/api/admin/member-transfer-requests*` 列表/详情/审批/拒绝，禁止自批/跨商户）**；商户管理员默认，可授予商户直属 staff |
 | 31 | `member:add` | 免审批添加成员 | 成员 | 网点管理员直接新建成员/邀请商户外成员，跳过商户审批（#3122；默认关闭，由商户管理员按商户授予 `site_admin`，可撤销、审计留痕） |
 | 32 | `order:amount_edit` | 修改订单金额 | 订单 | 待支付（`reserved`）订单修改租金/押金/物流费（#3516；默认仅授予 `site_admin`/`site_member`；端点 `PUT /api/orders/:id/amounts` 使用严格门禁 `RequireCusPermStrict` fail-closed） |
+
+### 3.1.1 网点成员转出申请权限（#3623）
+
+- **不新增 cus_perm 位**：沿用现有 `member:invite`（bit 30）承载商户管理员对转出申请的审批。
+- **网点管理员**：可对本网点 active 成员提交转出申请（`POST /api/sites/:id/members/:uid/transfer-requests`）并查看本网点列表（`GET /api/sites/:id/transfer-requests`）；仅限本网点且为 active `site_admin`，跨网点 `403/40303`；**不能直接移除**：`DELETE /api/sites/:id/members/:uid` 对 site_admin 返回 `403/40301`（零 IAM/零删除）。
+- **商户管理员**：持 `member:invite`，按本商户（`merchant_org_id + merchant_id`）审批/拒绝转出申请；禁止自批（`403/40303`）、跨商户审批 `403/40303`；单身份批准 = 商户级开除（保留 `users` 为顾客），多身份批准 = 仅解除申请网点身份。
+- **审计动作登记**：`SITE_MEMBER_TRANSFER_REQUESTED`、`SITE_MEMBER_TRANSFER_APPROVED`、`SITE_MEMBER_TRANSFER_REJECTED`、`OFFBOARD_MEMBER`（单身份开除/商户直接移除）。
+- `member:add`（bit 31）与转出申请无关，不改变免审批添加口径。
 
 ### 3.2 旧码→新码迁移映射
 

@@ -30,7 +30,8 @@ var allTables = []interface{}{
 	&models.InvoiceApplication{},
 	&models.MaintenanceWorker{},
 	&models.SiteMember{},
-	&models.MerchantMember{}, // #2064: 账户管理 personnel_type 员工判定依赖
+	&models.SiteMemberTransferRequest{}, // #3623: 网点成员转出申请
+	&models.MerchantMember{},            // #2064: 账户管理 personnel_type 员工判定依赖
 	&models.StaffInvite{},    // #2114: 邀请与成员管理测试
 	&models.Instrument{},
 	&models.Order{},
