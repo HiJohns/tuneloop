@@ -100,6 +100,21 @@ FORBIDDEN=(
   'Q1 乐币基数=实际标价租金'
   'A0 ≤ floor(R_after_coupon_actual'
   '抵扣 ≤ floor(R_after_coupon_actual'
+  'R_list − p_used'
+  'R_list - p_used'
+  'R_list−p_used'
+  '合同标价租金 − p_used'
+  '合同标价租金 - p_used'
+  '合同标价租金−p_used'
+  'R_after_coupon_actual − p_consumed'
+  'R_after_coupon_actual - p_consumed'
+  'R_after_coupon_actual−p_consumed'
+  'R_after_coupon_actual − min(p_used'
+  'R_after_coupon_actual − p_refund'
+  'R_after_coupon_cents − p_used'
+  'R_after_coupon_cents - p_used'
+  'R_after_coupon − p_used'
+  'R_after_coupon - p_used'
 )
 
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&2; exit 2; }

@@ -339,7 +339,7 @@ steps:
   - `instruments.deposit_reduced` 非空即已配置，`0` 为**显式零差额档**（差额档资格：实名 + 第二证件已审核 + ≥2 担保人 + 支付差额，#3161）；`NULL` 才是未配置；
   - 零押金档仍仅由「全额押金=0」触发，不得凭信用免掉全额押金；确认页（pricing-v2）与下单校验（`resolveDepositTier`）必须同源。
 - 结算：**分账户**（租金 / 押金 / 额外费用）分别核算，执行层按净额一次收付 —— 公式见 **L-06 v2**
-- **乐币抵扣（仅 rent/renewal 通用）**：仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币；`A0 ≤ floor(R_after_coupon × ratio_snapshot)`（**券在前、不含押金**；比例取**下单快照** `points_policy_snapshot` 的 `ratio_snapshot`，不溯既往；1 乐币 = 1 元、整点使用）；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止；现金 `C0 = 券后租金 − A0`，押金 `De` 单列
+- **乐币抵扣（仅 rent/renewal 通用）**：仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币；`A0 ≤ floor(R_after_coupon × ratio_snapshot)`（**券在前、不含押金**；比例取**下单快照** `points_policy_snapshot` 的 `ratio_snapshot`，不溯既往；1 乐币 = 1 元、整点使用）；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止；现金 `C0 = R_after_coupon_cents − PointsToCashCents(A0)`（现金一律分、乐币一律点），押金 `De` 单列
 - **退款差额**：提前归还按实际租期券后租金 `R_after_coupon_actual` 重算 `cap_actual = floor(R_after_coupon_actual × ratio_snapshot)`；`p_consumed = min(p_used, cap_actual)`、`p_refund = p_used − p_consumed`（整点，超额才退，少用不折现、不补发）；**正常返还只退押金**（押金不含乐币，不涉及退乐币）；租金现金差额与押金退款分账户核算（详见 **L-06 v2**）
 - **累计花销口径**：`total_spending` 按 `C1`（实付现金）累计，不含乐币面值——避免乐币循环放大（详见 L-06）
 
@@ -849,7 +849,7 @@ steps:
   - seq: 2
     action: 系统差额结算（内部）
     frontend: []
-    api: {method: POST, path: /orders/:id/refund, params: [], internal: "L-06 v2 分账户：cap_actual=floor(R_after_coupon_actual×ratio_snapshot); p_consumed=min(p_used,cap_actual); p_refund=p_used−p_consumed; rent_cash_paid=cash_paid−deposit; rent_cash_due=R_after_coupon_actual−min(p_used,cap_actual)*100; rent_refund=max(0,rent_cash_paid−rent_cash_due); rent_shortfall=max(0,−(...)); deposit_refund=deposit−min(deposit,deductions); other_fee_shortfall=max(0,deductions−deposit); net_cash=rent_refund+deposit_refund−rent_shortfall−other_fee_shortfall"}
+    api: {method: POST, path: /orders/:id/refund, params: [], internal: "L-06 v2 分账户：cap_actual=floor(R_after_coupon_actual_cents×ratio_num/(100×ratio_den)); p_consumed=min(p_used,cap_actual); p_refund=p_used−p_consumed; rent_cash_paid=分配账本读取（禁止 cash_paid−deposit 反推）; rent_cash_due=R_after_coupon_actual_cents−PointsToCashCents(p_consumed); rent_refund=max(0,rent_cash_paid−rent_cash_due); rent_shortfall=max(0,rent_cash_due−rent_cash_paid); deposit_refund=deposit_held−min(deposit_held,deductions); other_fee_shortfall=max(0,deductions−deposit_held); net_cash=rent_refund+deposit_refund−rent_shortfall−other_fee_shortfall"}
   - seq: 3
     action: 关单并累计花销（内部）
     frontend: []
@@ -882,13 +882,13 @@ steps:
      （**提前归还**超额退点，回原批次并保留原到期日；少用不补发、不折现）
    - **正常返还**：正常返还只退押金，押金不含乐币，不涉及退乐币（`p_refund = 0`、`gift_points_refunded = 0`）
    - **取消订单**：全额退还实际使用乐币为独立合法路径，不套用提前归还差额法
-   - **租金账户**：`rent_cash_paid = cash_paid − deposit`；`rent_cash_due = R_after_coupon_actual − p_consumed`；
-     `rent_refund = max(0, paid − due)`；`rent_shortfall = max(0, due − paid)`
-   - **押金账户**：`deposit_deductions = min(deposit, deductions)`（deductions = 逾期 + 定损 + 物流）；
-     `deposit_refund = deposit − deposit_deductions`；`other_fee_shortfall = max(0, deductions − deposit)`
-   - **汇总**：`cash_refundable = rent_refund + deposit_refund`；`cash_payable = rent_shortfall + other_fee_shortfall`；
-     `net_cash = cash_refundable − cash_payable`（**执行层按净额一次收/付**；渠道/资金来源/协议不允许时按原交易分笔执行，账务合计仍等于 net_cash；账本保留分账户分录）
-   - 校验（守恒）：`net_cash + p_refund*100 = cash_paid + p_used*100 − R_after_coupon_actual − deductions`；`现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
+   - **租金账户**：`rent_cash_paid_cents = 分配账本读取（禁止用 cash_paid − deposit 反推）`；`rent_cash_due_cents = R_after_coupon_actual_cents − PointsToCashCents(p_consumed)`；
+     `rent_refund_cents = max(0, rent_cash_paid_cents − rent_cash_due_cents)`；`rent_shortfall_cents = max(0, rent_cash_due_cents − rent_cash_paid_cents)`
+   - **押金账户**：`deposit_deductions_cents = min(deposit_held_cents, deductions_cents)`（deductions = 逾期 + 定损 + 物流）；
+     `deposit_refund_cents = deposit_held_cents − deposit_deductions_cents`；`other_fee_shortfall_cents = max(0, deductions_cents − deposit_held_cents)`
+   - **汇总**：`cash_refundable_cents = rent_refund_cents + deposit_refund_cents`；`cash_payable_cents = rent_shortfall_cents + other_fee_shortfall_cents`；
+     `net_cash_cents = cash_refundable_cents − cash_payable_cents`（**执行层按净额一次收/付**；渠道/资金来源/协议不允许时按原交易分笔执行，账务合计仍等于 net_cash_cents；账本保留分账户分录）
+   - 校验（守恒）：`net_cash_cents + PointsToCashCents(p_refund) = cash_paid_cents + PointsToCashCents(p_used) − R_after_coupon_actual_cents − deductions_cents`；`现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
    - **押金不得抵扣租金缺口**；**争议金额不抵扣**（申诉中原额挂起，仅结清无争议部分）
 3. **关单**：订单状态 → `completed`（已完成/done）；`total_spending += C1`（实付现金口径）
 4. **通知**：发送订单完成通知——完整收据 + 感谢语 + 提前归还超额乐币退回（仅 `p_refund > 0` 时显示；正常返还只退押金，不涉及退乐币）+ 现金退款/乐币退还/退款合计分列 + 会员中心链接
@@ -896,11 +896,11 @@ steps:
 ## 关键规则
 - **三条不可违反的口径（v2）**：① 押金 ≠ 折扣（独立账户、独立退还）；② 应付租金按标价重算（禁止用实付/标价倒推日租）；③ 乐币只退超额（`p_refund = max(0, p_used − cap)`）
 - **乐币比例取下单快照**（`points_policy_snapshot`），政策变更不溯既往；缺快照老单 fallback 最新并标 `legacy_policy`
-- **新单必须足额收款**：`cash_paid = 合同标价租金 − p_used + deposit`；历史少收单标 `legacy_underpaid`，不追溯
+- **新单必须足额收款**：`cash_paid = R_after_coupon_cents − PointsToCashCents(p_used) + deposit_cents`（券在前，Q16）；历史少收单标 `legacy_underpaid`，不追溯
 - **净额结清的三条硬约束**：协议授权（押金可扣项须在《租用服务协议》明示）/ 争议不抵扣（申诉挂起）/ 账本分账户（净额只作用于现金动作）
 - **对外毛额 / 执行净额（#2424）**：API `cash_refundable` / `payable_shortfall` 为**毛额**；`net_cash` 为**执行口径**（>0 退款、<0 补缴、=0 直接 completed）；`settlements.cash_refundable` 存**实际现金净退款**；`gift_points_refunded` = 乐币退还面值；`total_refund` = 现金退款 + 乐币退还面值，前端必须分列现金退款/乐币退还/退款合计；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，禁止混加为「退款·微信」
 - **优惠券权威（#2424 Rev.6）**：逐笔 `order_payment_records.coupon_discount` 为权威（`orders.coupon_discount` 仅 legacy 按段原价占比兜底）；`R_after_coupon = rentPayable − usedCoupon`，`usedCoupon = Σ Usage[i]/Days[i] × segmentCoupon[i]`，乐币只走 `p_used`
-- **累计花销口径 = 实付现金租金（`rent_cash_due`，不含押金、不含乐币面值）**：防止乐币循环放大（行业惯例：按实付现金计）
+- **累计花销口径 = 实付现金租金（`rent_cash_due_cents`，不含押金、不含乐币面值）**：防止乐币循环放大（行业惯例：按实付现金计）
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio`/`refund_rebate` 已移除）
 - 支付快照必须存 `points_policy_snapshot`（含 `ratio_num/ratio_den`，修复此前仅存 scope_type/scope_id 导致比例缺失）
 - 支付回调使用乐币后必须同步扣减 `cash_paid`（防结算双计）

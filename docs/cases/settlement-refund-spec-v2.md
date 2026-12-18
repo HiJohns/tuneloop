@@ -49,7 +49,7 @@ func PointsToCashCents(p int64) int64
 ```text
 ratio_den > 0；0 <= ratio_num <= ratio_den
 金额/点数/天数 >= 0
-cap 计算：先算 R_actual_list_cents * ratio_num，乘法前检查 <= MaxInt64/ratio_num
+cap 计算：先算 R_after_coupon_cents * ratio_num，乘法前检查 <= MaxInt64/ratio_num
 rent_cash_due：p_consumed_points * 100 前检查 <= MaxInt64/100
 错误：ErrSettlementInvalidInput / ErrSettlementOverflow
 ```

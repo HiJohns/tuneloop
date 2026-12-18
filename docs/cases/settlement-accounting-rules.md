@@ -121,7 +121,7 @@
 # 比例：整型 ratio_num / ratio_den（30% → 3/10），禁止浮点
 # 租金三层：R_actual_list_cents（券前标价）→ coupon_discount_cents → R_after_coupon_cents
 
-# 乐币（仅 rent/renewal；基数为券后实际租金 R_after_coupon_actual；Q16：券在前；整点）
+# 乐币（仅 rent/renewal；支付侧基数为券后租金 R_after_coupon，结算退款按实际租期重算为 R_after_coupon_actual，即下文 R_after_coupon_cents；Q16：券在前；整点）
 cap_points        = floor(R_after_coupon_cents * ratio_num / (100 * ratio_den))
 p_consumed_points = min(p_used_points, cap_points)
 p_refund_points   = p_used_points - p_consumed_points  # 正常返还只退押金 => 0；提前归还超额退点；取消订单全额退还为独立路径
@@ -164,7 +164,7 @@ net_cash_cents + p_refund_points * 100
 
 | # | 决议 |
 |---|---|
-| Q8 | 新单**必须足额收款**：`cash_paid = R_list − p_used + deposit`；历史少收单标 `legacy_underpaid` 不追溯 |
+| Q8 | 新单**必须足额收款**：`cash_paid = R_after_coupon_cents − PointsToCashCents(p_used) + deposit_cents`（券在前，Q16）；历史少收单标 `legacy_underpaid` 不追溯 |
 | Q11 | 乐币比例取**下单快照**（`points_policy_snapshot` 的 `ratio_snapshot`），不溯既往；缺快照 fallback 最新并标 `legacy_policy`；仅 `rent`/`renewal` 可用乐币，券后租金为基数、整点使用 |
 | Q13 | **执行层净额结清**（多退少补一次完成）；核算仍分账户，账本保留两条以上分录 |
 | Q16 | 优惠券在前、乐币在后；上限按 `R_after_coupon_actual`（券后实际租金）× `ratio_snapshot`，整点；正常返还只退押金，不涉及退乐币；取消订单全额退实际使用乐币为独立合法路径 |
