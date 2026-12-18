@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3584,
+  "build": "1.0.a52c9be3ad24",
+  "commit": "a52c9be3ad245482662a7812598663e06ed8141c",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3584.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3584/R1-refund-records-split.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REFUND_RECORDS_SPLIT_COUNT=2` `REFUND_RECORD_CASH_ONLY=1` `REFUND_RECORD_WECHAT_AMOUNT=500` `REFUND_RECORD_GIFT_AMOUNT=160` `REFUND_RECORD_GIFT_METHOD=1` `REFUND_RECORD_NO_MIXED_WECHAT=1` `REFUND_RECORD_GIFT_ONLY_NO_WECHAT=1` `SETTLEMENT_TOTAL_REFUND_CENTS=660` `SETTLEMENT_CASH_REFUNDABLE_CENTS=500` `SETTLEMENT_GIFT_REFUNDED_CENTS=160` `R1_GO_TEST_EXIT=0`",
+      "actual": "REFUND_RECORDS_SPLIT_COUNT=2; REFUND_RECORD_CASH_ONLY=1; REFUND_RECORD_WECHAT_AMOUNT=500; REFUND_RECORD_GIFT_AMOUNT=160; REFUND_RECORD_GIFT_METHOD=1; REFUND_RECORD_NO_MIXED_WECHAT=1; REFUND_RECORD_GIFT_ONLY_NO_WECHAT=1; SETTLEMENT_TOTAL_REFUND_CENTS=660; SETTLEMENT_CASH_REFUNDABLE_CENTS=500; SETTLEMENT_GIFT_REFUNDED_CENTS=160; R1_GO_TEST_EXIT=0",
+      "expected": "11 个 token 取上述值",
+      "negative": "wechat_pay 行含 gift 金额或金额 660 → `REFUND_RECORD_NO_MIXED_WECHAT` 归零；仅乐币仍生成 wechat 行 → `REFUND_RECORD_GIFT_ONLY_NO_WECHAT` 归零；total_refund 非 660 → `SETTLEMENT_TOTAL_REFUND_CENTS` 失配；测试非 0 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3584.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3584/R2-cancel-full-refund.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CANCEL_GIFT_USED_CENTS=300` `CANCEL_GIFT_REFUNDED_CENTS=300` `CANCEL_BATCH_RESTORED_CENTS=300` `CANCEL_SETTLEMENT_ROWS=0` `CANCEL_RESPONSE_TOTAL_REFUND_CENTS=300` `R2_GO_TEST_EXIT=0`",
+      "actual": "CANCEL_GIFT_USED_CENTS=300; CANCEL_GIFT_REFUNDED_CENTS=300; CANCEL_BATCH_RESTORED_CENTS=300; CANCEL_SETTLEMENT_ROWS=0; CANCEL_RESPONSE_TOTAL_REFUND_CENTS=300; R2_GO_TEST_EXIT=0",
+      "expected": "6 个 token 取上述值",
+      "negative": "取消路径走 settlement cap 差额 → `CANCEL_SETTLEMENT_ROWS` 非 0 或 `CANCEL_GIFT_REFUNDED_CENTS` 非 300；批次未恢复 → `CANCEL_BATCH_RESTORED_CENTS` 非 300；测试失败 → `R2_GO_TEST_EXIT` 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3584.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3584/R3-mobile-refund-display.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_CASH_ROW=1` `H5_GIFT_ROW=1` `H5_TOTAL_ROW=1` `H5_TOTAL_REFUND_CENTS=660` `H5_REFUND_RECORD_ROWS=2` `H5_NO_MIXED_WECHAT=1` `WEAPP_CASH_ROW=1` `WEAPP_GIFT_ROW=1` `WEAPP_TOTAL_ROW=1` `WEAPP_TOTAL_REFUND_CENTS=660` `WEAPP_REFUND_RECORD_ROWS=2` `WEAPP_NO_MIXED_WECHAT=1` `R3_VITEST_EXIT=0`",
+      "actual": "H5_CASH_ROW=1; H5_GIFT_ROW=1; H5_TOTAL_ROW=1; H5_TOTAL_REFUND_CENTS=660; H5_REFUND_RECORD_ROWS=2; H5_NO_MIXED_WECHAT=1; WEAPP_CASH_ROW=1; WEAPP_GIFT_ROW=1; WEAPP_TOTAL_ROW=1; WEAPP_TOTAL_REFUND_CENTS=660; WEAPP_REFUND_RECORD_ROWS=2; WEAPP_NO_MIXED_WECHAT=1; R3_VITEST_EXIT=0",
+      "expected": "13 个 token 取上述值",
+      "negative": "任一端仍混加现金+乐币为微信行或未分别渲染 → 对应 `*_NO_MIXED_WECHAT`/`*_ROW` 归零；合计非 660 → `*_TOTAL_REFUND_CENTS` 失配；测试失败 → `R3_VITEST_EXIT` 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3584.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3584/R4-docs-source-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_API_REFUND_SPLIT=1` `DOC_API_TOTAL_REFUND=1` `DOC_API_WECHAT_CASH_ONLY=1` `DOC_API_BREAKDOWN_DISTINCTION=1` `DOC_UI_REFUND_SPLIT=1` `DOC_UI_METHOD_LABELS=1` `DOC_OLD_MIXED_TOTAL_REMOVED=1` `SRC_OLD_MIXED_SUM_REMOVED=1` `SRC_OLD_WECHAT_FALLBACK_REMOVED=1` `SRC_SETTLEMENT_TOTAL_REFUND_READ=1` `REFUND_DISPLAY_UTIL=1` `R4_STATIC_EXIT=0`",
+      "actual": "DOC_API_REFUND_SPLIT=1; DOC_API_TOTAL_REFUND=1; DOC_API_WECHAT_CASH_ONLY=1; DOC_API_BREAKDOWN_DISTINCTION=1; DOC_UI_REFUND_SPLIT=1; DOC_UI_METHOD_LABELS=1; DOC_OLD_MIXED_TOTAL_REMOVED=1; SRC_OLD_MIXED_SUM_REMOVED=1; SRC_OLD_WECHAT_FALLBACK_REMOVED=1; SRC_SETTLEMENT_TOTAL_REFUND_READ=1; REFUND_DISPLAY_UTIL=1; R4_STATIC_EXIT=0",
+      "expected": "12 个 token 取上述值",
+      "negative": "文档缺分账/口径区分标记或旧混合合计句残留；两页残留旧三项求和/旧微信回退/未读取 `settlement.total_refund`；`refundDisplay.js` 缺失或映射不全 → 对应 token 归零且 exit 1",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3584.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3584/R5-build-lint-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`GO_BUILD_EXIT=0` `BACKEND_TARGETED_REGRESSION_EXIT=0` `MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `MOBILE_REGRESSION_VITEST_EXIT=0` `R5_EXIT=0`",
+      "actual": "GO_BUILD_EXIT=0; BACKEND_TARGETED_REGRESSION_EXIT=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; MOBILE_REGRESSION_VITEST_EXIT=0; R5_EXIT=0",
+      "expected": "9 个 token 取上述值",
+      "negative": "任一构建/lint/回归非 0 → 对应 token 非 0；weapp wxml 含原生 HTML 交互/媒体标签 → `WEAPP_RAW_HTML_COUNT` 非 0；ESLint `no-undef>0` → `MOBILE_ESLINT_UNDEF` 非 0；跑全量套件 → 不允许（由 Gate-Board #2450 承担）",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    }
+  ]
+}
