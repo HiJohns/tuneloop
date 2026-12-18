@@ -1,4 +1,4 @@
-# build=1.0.b54b8d051525 # commit=b54b8d0515255ab2a511d34bb598252126eeb1d2 # dirty=false
+# build=1.0.9a556a988b92 # commit=9a556a988b927a0acd8e2c53bb30544acd49959d # dirty=false
 # R4 go build ./... + targeted handlers/services regression
 # build_rc=0 handlers_rc=0 services_rc=0
 GO_BUILD_EXIT=0

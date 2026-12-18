@@ -1,4 +1,4 @@
-# build=1.0.b54b8d051525 # commit=b54b8d0515255ab2a511d34bb598252126eeb1d2 # dirty=false
+# build=1.0.9a556a988b92 # commit=9a556a988b927a0acd8e2c53bb30544acd49959d # dirty=false
 # R1 static document convergence scan (8 policy documents)
 # common policy lines: 仅 rent/renewal 可使用乐币 / 正常返还只退押金 / 押金不含乐币 / 不涉及退乐币
 DOC_FILES_CHECKED=8

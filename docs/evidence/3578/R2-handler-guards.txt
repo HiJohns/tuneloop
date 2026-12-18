@@ -1,4 +1,4 @@
-# build=1.0.b54b8d051525 # commit=b54b8d0515255ab2a511d34bb598252126eeb1d2 # dirty=false
+# build=1.0.9a556a988b92 # commit=9a556a988b927a0acd8e2c53bb30544acd49959d # dirty=false
 # R2 handler guard test: go test ./handlers -run '^TestGiftPointsPolicyGuards3578$' -count=1 -v
     gift_points_policy_3578_test.go:166: GUARD_REPAIR_REJECTED=1
     gift_points_policy_3578_test.go:166: GUARD_DAMAGE_REJECTED=1
@@ -10,9 +10,9 @@
     gift_points_policy_3578_test.go:237: GUARD_RENT_PAY_MAX_GIFT_CENTS=50
     gift_points_policy_3578_test.go:249: GUARD_DEPOSIT_REFUND_MAX_GIFT_CENTS=0
     gift_points_policy_3578_test.go:264: GUARD_HELPER_RENT_RENEWAL_ONLY=1
---- PASS: TestGiftPointsPolicyGuards3578 (0.89s)
+--- PASS: TestGiftPointsPolicyGuards3578 (0.71s)
 PASS
-ok  	tuneloop-backend/handlers	1.423s
+ok  	tuneloop-backend/handlers	1.234s
 GUARD_REPAIR_REJECTED=1
 GUARD_DAMAGE_REJECTED=1
 GUARD_PAYMENT_SHORTFALL_REJECTED=1
