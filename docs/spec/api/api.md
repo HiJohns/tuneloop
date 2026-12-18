@@ -5116,7 +5116,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`、`quote_status`
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
@@ -5151,15 +5151,24 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.9 加价申请（维修师）
 **接口**: `POST /api/repair-services/:id/adjust`
-**请求**: 新修理费 + 到此为止修理费（二者同填）
-**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`
-**副作用（#2090）**: 通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID）
+**请求**: `{new_quote_cents, adjust_type, adjust_note, incurred_cents?}`
+- `new_quote_cents`：新修理费总价（必填，≥0）
+- `adjust_type`：加价类型，**必填** ∈ `mandatory`（必选加价，不加价无法继续维修）/ `optional`（可选增项，不接受仍按原报价继续基础维修）
+- `adjust_note`：加价说明/费用依据，**必填**，trim 后 1–200 字
+- `incurred_cents`：已产生检测/前置工时费；**必选加价必填且 > 0 且 ≤ `new_quote_cents`**；**可选增项须省略或 0**
+**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）
+**响应**: `{id, status, payable_cents, adjust_type, adjust_note, incurred_cents}`
+**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费；40900：非 `repairing` 或缺少报价
+**副作用（#2090/#3622）**: 写入 `adjust_requested` 时间线（类型/说明/金额与工时费）；通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID），正文含类型、说明与拒绝后果（必选：拒绝将终止维修并按已产生检测/前置工时费结算退款；可选：拒绝仍按原报价继续基础维修）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
 #### 7.15.10 加价响应（用户）
-**接口**: `POST /api/user/repair-services/:id/adjust/respond`
-**请求**: `{decision: continue|cancel}`
-**说明**: 继续 → 立即补差价；不继续 → 乐器待发回
+**接口（接受）**: `POST /api/user/repair-services/:id/adjust/accept`
+**接口（拒绝）**: `POST /api/user/repair-services/:id/adjust/decline`
+**接受说明**: 必选加价/可选增项通用；返回 `{payable_cents}`（补差 = 新总价 − 原报价修理费），用户随后 `POST /api/pay/prepay` 支付差价，回调置 `quote_status=accepted` 且状态回到 `repairing`，结算按新总价。
+**拒绝说明**: 仅 `adjust_pending` 可响应，按 `adjust_type` 分流：
+- `optional` 可选增项 → `quote_status=declined`，状态回到 `repairing`（继续按原报价维修），响应 `{status:"repairing", action:"continue"}`；
+- `mandatory` 必选加价（及历史空类型）→ `quote_status=declined`，状态置 `done_repair`（待发回），响应 `{status:"done_repair", action:"stopped"}`，发回结算扣除已产生检测/前置工时费（不得全额退款），与回程实际物流费一并结清。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.11 完成修理（维修师）
