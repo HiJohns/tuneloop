@@ -640,7 +640,8 @@ steps:
   - 费用明细含实际租期/实际租金/赔偿金额/退款（数据来自后端 `order.damage` 对象，前端不自行算退款）
   - 接受按钮调用 `POST /appeals/:damage_id/agree`；拒绝按钮提交 `POST /appeals`（body: damage_report_id + appeal_reason）
   - report 已处理（agreed/appealed）时按钮隐藏、显示状态文案
-  - **定损照片数据来源（#1708 更新）**：`order.damage.photos` **仅**来自 `instrument_media`（batch_type=receiving, file_type=image, is_display=false，storage_key 补 `/uploads/media/` 前缀）——damage_assessments.photos JSONB 已废弃（#1710/#1711），不再读取
+  - **定损照片数据来源（#1708/#3617 更新）**：`order.damage.photos` **仅**来自 `instrument_media`（batch_type=receiving, file_type=image, is_display=false，storage_key 补 `/uploads/media/` 前缀）；#3617 起为仅本次验收照片（订单关联优先 + legacy 窗口）：优先 `object_type='order'` + `object_id=order.ID`，legacy 无关联则仅在 `damage_report.created_at -1m ~ +5m` 窗口内回退——damage_assessments.photos JSONB 已废弃（#1710/#1711），不再读取
+  - **员工端活动日志照片回溯（#3617）**：`GET /api/instruments/:id/activity-log` 按订单隔离媒体（`object_type='order'` + `object_id`）；`in_lease/expired → returning` 显示 `returning` 照片，`returning → pending_damage_response` / `returning → completed` 显示 `receiving` 照片；legacy 无关联媒体按事件 `ChangedAt ±1h` 回退，URL 统一 `/uploads/media/...` 单前缀
   - **静态检查必须验证数据源而非仅 JSX**：displays 的"定损照片"需交叉核对 GetOrder 的 photos 组装（两个来源），防止"前端有渲染、后端无数据"的脱节
 
 ## 验收

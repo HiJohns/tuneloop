@@ -3429,6 +3429,10 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **数据来源**: `order_status_history` + `instrument_media`，按订单分组，按时间排序。
 
+- **状态迁移 → batch_type（#3617）**：精确迁移 `in_lease → returning` / `expired → returning` → `returning`；`returning → pending_damage_response` / `returning → completed` / `returning → returned` / `returned → assessed` / `pending_damage_response → assessed` → `receiving`；保留目标状态后缀回退，`→ completed` 仍为空（`deposit_refunding → completed` 不挂 receiving）。
+- **按订单隔离（#3617）**：媒体按订单 `object_type='order'` + `object_id` 隔离，属于其他订单的已关联媒体不挂入当前订单事件；legacy 无关联媒体按事件 `ChangedAt ±1h` 回退。
+- **URL 归一（#3617）**：`storage_key` 已以 `/uploads/` 或 `http` 开头则原样使用；否则经 `GetURL` 并回退 `/uploads/media/<key>`，禁止二次加 `/uploads/media/` 前缀。
+
 #### 5.10.9 上传大小限制
 
 全站点设置，存储于 `system_settings` 表：
@@ -3935,7 +3939,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "damage_amount": 10000,     // 定损金额（分；迁移后统一来自 damage_reports，见 #1708/#1711）
       "description": "弦断了",
       "status": "pending",        // pending=待决策 / agreed / appealed / completed（good 验收）
-      "photos": ["/uploads/media/x.webp"], // 仅来自 instrument_media（receiving 批次）
+      "photos": ["/uploads/media/x.webp"], // 仅来自 instrument_media（receiving 批次）；#3617 起仅当前订单本次验收照片：object_type='order' + object_id=order.ID（legacy 无关联仅在 damage_report.created_at -1m ~ +5m 窗口回退），通知详情 ref.damage 同源
       "actual_rent_days": 29,
       "actual_rent_amount": 290000, // 分
       "shipping_fee": 5000,       // 分
@@ -6730,7 +6734,7 @@ POST /api/appeals/:id/agree
 
 | 接口 | 说明 |
 |------|------|
-| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分）——消息详情据此展示结算方向并决定同意后分流 |
+| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流 |
 | `POST /api/repair-appeals` | 顾客维修工单申诉（列表/关闭/审核等仍为员工接口） |
 | `POST /api/appeals`、`POST /api/appeals/:id/agree` | 顾客定损申诉/同意 |
 | `GET /api/orders/by-instrument-sn` | 乐器详情页"当前租赁中"（顾客/员工共用） |
