@@ -1,10 +1,12 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3631 — [Bug][weapp][#3520] 确认订单担保人表单布局重叠：已选 X/2 与收起/新增同行、三上传槽同行互相遮挡
 Checks-Index: v1
 
 Tags: bug, code:js, ui, doc
 
+> **Rev 2（Round 1 plan_gap 补遗）**：仅增补独立 Issue 的全量 gate 归属——新增 `### Gate Scope`（`Gate Scope: local` + `Gate-Board: #2450`，分析时只读核对 `gh issue view 2450 --json state,labels` 为 `OPEN` 且含 `type:batch`）；执行侧重跑 `pre-ready-check.sh` 时**禁止** `--no-full-gate`，使 P5 由 Gate-Board `#2450` 承担（行级证据保持定向 vitest/ESLint/构建/文档断言，不由本单跑全量套件），并同步刷新 `docs/evidence/3631/pre-ready-3631.json`、`docs/evidence/3631/plan.md` 与 Work Summary。`Verification Matrix` / `Evidence Contract` / `### Files` / R1–R6 实现与冻结断言均不变；本轮 `/analyze` 仅只读核对，未改业务代码、未创建 worktree、未运行重命令。
+>
 > **selector（唯一权威）**：`bash ~/.config/opencode/scripts/select-checks.sh --tags "bug,code:js,ui,scope:mobile" --files "frontend-mobile/src/pages-weapp/Checkout.jsx,frontend-mobile/scripts/page-smoke/guarantor-layout-weapp-3631.test.jsx,scripts/verify-3631.sh,docs/evidence/3631/plan.md" --list`
 > → `light-heavy` / `verification-matrix` / `plan-completeness` / `frontend-diag` / `diag-feasibility`；`WARN:CHECK_UNKNOWN_TAG scope:mobile`（宽泛平台标签，已登记 Decision Lock D7）；`WARN:CHECK_CAP dropped=...` 未选模块不打开，按内联最小步骤记录 `SKIP:CHECK_NOT_SELECTED`。本轮 `/analyze` 仅只读（`gh` / `git` / `rg` / `grep` / `sed` / selector / plan-lint），未运行 `npm` / `go` / `make` / 全量 pre-ready、未创建 worktree、未修改业务代码；运行期证据由 `/work` 在 heavy 结点生成。
 >
@@ -23,6 +25,7 @@ Tags: bug, code:js, ui, doc
 | F7 | jsdom 测试配置把 Taro `View` 映射为 `div`、`Text` 映射为 `span`，可真实 `render(` 检测 block 行包装、容器 `flexDirection: column`、槽宽 `100%` 与无 `30%` 宽度；但不能替代真机像素级渲染 | `frontend-mobile/src/taro-shim.js:3-5`；`frontend-mobile/vitest.config.js` | 自动化证据锁结构契约；真实 weapp 真机复测归验收阶段人工回执（Decision Lock D6） |
 | F8 | 文档现状：`docs/spec/ui/ui.md` §8.1（L4513）只写担保人三槽上传/模板口径，未写 weapp 布局；`docs/cases/h5-weapp-differences.md` §2 现有 A33 担保合同模板下载，无担保人表单布局条目 | `docs/spec/ui/ui.md:4513`；`docs/cases/h5-weapp-differences.md:59`（及 §2 表） | 按 `AGENTS.md` 强制同步要求，先补登可接受平台差异 A35 与 UI 布局口径 |
 | F9 | 本单零后端/零 API/零 DB/零迁移：沿用既有 `POST /api/upload`、`GET/POST /api/user/guarantors` 等；不新增端点或业务码 | `frontend-mobile/src/pages-weapp/Checkout.jsx:404-478,668-676` | 不改后端、模型、迁移与权限 |
+| F10 | 独立 Issue（正文无 `Parent: #N`）全量 gate 归属：Round 1 使用 `--no-full-gate` 且计划无 `### Gate Scope` / `### Batch Gate Reference`，P5 为 N/A 被判红；只读核对 `Gate-Board #2450` 当前 `OPEN` 且含 `type:batch` | `gh issue view 2450 --json state,labels`；`git show origin/issue-3631:docs/evidence/3631/pre-ready-3631.json` | Rev 2 增补 `### Gate Scope`（local + `Gate-Board: #2450`）；执行侧重跑 `pre-ready-check.sh`（禁止 `--no-full-gate`） |
 
 ## 1. 实现设计（实现前锁定）
 
@@ -63,6 +66,13 @@ Tags: bug, code:js, ui, doc
 - `r5`：Node 22 下 `./node_modules/.bin/eslint src/pages-weapp/Checkout.jsx -f json` 统计 `no-undef`；`npm run build:h5`；`npm run build:weapp`；对 `frontend-mobile/dist-weapp/**/*.wxml`（排除 `base.wxml`）用 `grep -lE '<(div|span|img|button|input|textarea|p|select|a)\b'` 统计命中文件数；写 `R5_ESLINT_UNDEF=0` `R5_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_RAW_HTML_COUNT=0` `R5_OK=1` 到 `docs/evidence/3631/R5-build-lint-probe.txt`。
 - `r6`：静态断言 `docs/spec/ui/ui.md` 含 #3631 布局句、`docs/cases/h5-weapp-differences.md` 含 A35 行；负例：临时副本删除对应句子后检测器必须判红；写 `R6_UI_DOC_LAYOUT=1` `R6_DIFF_DOC_A35=1` `R6_NEG_DETECTOR=1` `R6_OK=1` 到 `docs/evidence/3631/R6-docs-layout.txt`。
 - 任一行失败/断言失败 → 产物 `RESULT: FAIL`、exit 1；基础设施失败 exit 2；不得伪造 token。
+
+### Gate Scope
+
+- Gate Scope: local
+- Gate-Board: #2450
+- 本单为独立 Issue（正文无 `Parent: #N`），按 #170 将全量 `go test ./...` / 全量回归交给 Gate-Board `#2450`（分析时只读核对 `gh issue view 2450 --json state,labels`：`OPEN` 且含 `type:batch`）批次 gate 承担；行级证据仍只跑定向 vitest（R1–R4）、ESLint + fresh `build:h5`/`build:weapp` + wxml 探针（R5）与文档静态断言（R6），不得在合同行或证据产物中出现无 `-run` 的全量套件（避免 P20 `E_LOCAL_FULL_SUITE`）。
+- 返工 gate：本轮 Rev 2 仅补全 Gate 归属；执行侧必须重跑 `pre-ready-check.sh`，**禁止** `--no-full-gate`，使其 P5 通过 `Gate-Board #2450`（`pass: covered by gate wave board #2450 (local scope)`），并刷新 `docs/evidence/3631/pre-ready-3631.json`、`docs/evidence/3631/plan.md`（与新 Accepted Plan 评论逐字一致）与 Work Summary（删除 `no-full-gate` 跳过表述）。
 
 ## Core Update
 
@@ -182,6 +192,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | D8 R5/R6 的 `evidence_type: static` 属非 UI 交互行为行；真实 UI 交互行为由 R1–R4 render 覆盖；Owner 豁免 R5/R6 静态证据行 | Architect | 遵循 `verification-matrix.md` §2.1/§2.2 与既有静态豁免先例 | 若评审拒绝豁免 → 回 Architect 将静态检查并入 render/命令行（不删断言） |
 | D9 口径权威：本单为缺陷修复，采用 `target_semantics`（担保人表单在三槽/状态切换上不得重叠且控件可见可点）；现状 30% 同行与相邻 inline Text 仅作缺陷事实，不作为目标口径 | Architect | Issue 正文现象与验收建议；不构成 `historical_baseline` 与规格混用 | 不得以现状实现否定修复目标 |
 | D10 真实 weapp 认证/上传权限、预生产/线上发布包版本验证属部署/验收侧；本单不做部署动作 | Architect | 本单仅本地修复与证据；`make release`/上传小程序不由 AI 执行 | 不以本地构建成功声称线上已验证 |
+| D11 独立 Issue 全量 gate 归属：`Gate Scope: local` + `Gate-Board: #2450`（OPEN + `type:batch`，由批次 gate 承担全量回归）；本单行级证据只跑定向测试，`pre-ready-check.sh` 禁止 `--no-full-gate` | Architect | Issue #3631 无 `Parent:`；`pre-ready.md` §7「No build system」豁免不成立；Round 1 plan_gap 要求补齐合法全量 gate 归属 | 若看板关闭/失去 `type:batch` 或仍以 `--no-full-gate` 跳过 → P5 `E_GATE_SCOPE_UNBOUND`/N/A 判红，必须先修复 gate 归属再 ready |
 
 ### Out of Scope
 
@@ -233,4 +244,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - Confidence: high
 
 *Model: DeepSeek V4.1 Flash 1214*
+
 

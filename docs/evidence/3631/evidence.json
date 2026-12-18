@@ -4,7 +4,7 @@
   "build": "1.0.4cc1513fbdfb",
   "commit": "4cc1513fbdfb1ad2ee48a9a6a5f99f2125af24a3",
   "dirty": false,
-  "plan_sha256": "24a35dbba41669a11bd60d012dc2f2a20c283c72ffa994d2b9805d8cea93d412",
+  "plan_sha256": "26c37559069016780c98128530fee59b1611cbcaf7f4583fb6c6da7d65a97146",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
