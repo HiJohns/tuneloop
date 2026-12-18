@@ -26,6 +26,28 @@ export const REJECT_CODE_LABELS = REJECT_CODE_OPTIONS.reduce((acc, option) => {
   return acc
 }, {})
 
+// #3604: 第二证件复审（kind=second_doc）的驳回归属语义——wire 值枚举不变，
+// 文案与前端弹窗选项按 kind 切换；标签与后端 secondDocRejectCodeText 逐字一致。
+export const SECOND_DOC_REJECT_CODE_LABELS = {
+  name_mismatch: '第二证件信息与提交信息不一致',
+  id_photo_unclear: '第二证件照片不清晰或不完整',
+  selfie_mismatch: '第二证件照片与提交信息不符',
+  id_expired: '第二证件已过期',
+  other: '其他（见审核备注）',
+}
+
+export const SECOND_DOC_REJECT_CODE_OPTIONS = [
+  { value: 'id_photo_unclear', label: SECOND_DOC_REJECT_CODE_LABELS.id_photo_unclear },
+  { value: 'other', label: SECOND_DOC_REJECT_CODE_LABELS.other },
+]
+
+export const SECOND_DOC_REJECT_CODE_VALUES = SECOND_DOC_REJECT_CODE_OPTIONS.map((option) => option.value)
+
+// #3604: 驳回弹窗按批次 kind 选择选项集；仅 second_doc 收敛为 2 项，其余保持全局 5 项。
+export function rejectCodeOptionsForKind(kind) {
+  return kind === 'second_doc' ? SECOND_DOC_REJECT_CODE_OPTIONS : REJECT_CODE_OPTIONS
+}
+
 // #3562: 第二证件类型由用户提交（student/teacher/work/other），审核端只读展示，
 // 不选择类型、不提交 `second_doc_type`。
 export const SECOND_DOC_TYPE_LABELS = {
@@ -47,7 +69,8 @@ export const ID_CARD_PATTERN = /^\d{17}[\dX]$/
 export const NAME_CONFIRM_LABEL = '我已核对：身份证上的姓名与上方姓名一致'
 export const NAME_CONFIRM_HINT = '未确认姓名一致性不能通过；如不一致请驳回（选择「姓名与身份证不一致」）'
 
-export function rejectCodeLabel(code) {
+export function rejectCodeLabel(code, kind) {
+  if (kind === 'second_doc') return SECOND_DOC_REJECT_CODE_LABELS[code] || '-'
   return REJECT_CODE_LABELS[code] || '-'
 }
 
@@ -148,11 +171,13 @@ export function buildApprovePayload({
 }
 
 // 驳回弹窗校验：类型必须选；仅「其他（见审核备注）」要求填写原因（#3547）。
-export function validateRejectForm({ rejectCode, reason } = {}) {
+// #3604: second_doc 仅允许第二证件选项集（2 项），其余 kind 保持全局 5 项。
+export function validateRejectForm({ rejectCode, reason, kind } = {}) {
+  const allowed = kind === 'second_doc' ? SECOND_DOC_REJECT_CODE_VALUES : REJECT_CODE_VALUES
   const errors = {}
   if (!trimmed(rejectCode)) {
     errors.reject_code = '请选择驳回类型'
-  } else if (!REJECT_CODE_VALUES.includes(rejectCode)) {
+  } else if (!allowed.includes(rejectCode)) {
     errors.reject_code = '驳回类型无效'
   }
   if (rejectCode === 'other' && !trimmed(reason)) errors.reason = '请填写驳回原因'

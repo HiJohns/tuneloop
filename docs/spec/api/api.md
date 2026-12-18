@@ -6153,7 +6153,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `action` | string | ✅ | `approve` / `reject` |
 | `reason` | string | ❌ | 驳回原因（仅 `reject_code=other` 时必填；标准 4 类选填，空串接受） |
 | `name_matches_id_card` | bool | ✅（approve，注册核身批次） | 员工已核对「证件照上的姓名 == 待确认姓名」；缺失或 `false` → `40002`（`name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)`）。`kind=second_doc` 复审批次不要求（该批次无姓名录入对象） |
-| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`） |
+| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`）。`#3604`：wire 五值枚举不变；`kind=second_doc` 批次按第二证件语义生成顾客可见文案（`id_photo_unclear` → `第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片`，全部映射不含「身份证」「人脸」「实名认证」），`registration` / `identity` / 历史空 kind 保持既有身份证/人脸口径（如 `id_photo_unclear` → `身份证照片不清晰或不完整：请重新上传清晰、完整的身份证正反面照片`） |
 
 **姓名一致性确认（#3298，强制）**:
 
@@ -6165,7 +6165,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
-- reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`
+- reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`；`#3604`：文案按 `batch.kind` 分流——`kind=second_doc` 使用第二证件语义（如 `id_photo_unclear` → `第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片`；其余 wire 值兼容映射为第二证件口径），`face_capture_batches.reject_reason`、审计快照 `reject_reason`、审核历史 `reject_reason` 与通知正文同源复用 `rejectText`，`registration`/`identity` 逐字保持原身份证/人脸口径
 - **审核结果通知（#3545）**: 事务提交后按 `batch.kind` 发系统通知（`ntype=id_verify`、`ref_id=user_id`、`ref_type=user`；不新增通知类型、不改前端 `typeConfig`、无需数据迁移）；`kind=second_doc` 使用第二证件语义（approve 标题「第二证件审核已通过」/正文「您的第二证件已审核通过」；reject 标题「第二证件审核未通过，请重新提交」/正文「您的第二证件审核未通过，请重新提交。原因：<rejectText>」，不得出现「人脸核身」「实名认证已通过/未通过」表述）；其余 `kind` 保持既有人脸核身通知文案不变；`second_doc` 审核只更新 `id_photo_other_verified`，不改变 `face_verified` 与 `id_verify_status` 五态派生
 - **留痕双写**: `face_capture_batches.reviewed_by/at` + `audit_logs`（action=`face_review_approve`/`face_review_reject`，目标 user_id，操作人=平台员工本地 users 缓存）
 
@@ -6186,7 +6186,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `reject_code` | string | 结构化驳回类型（仅 reject） |
 
 支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
-驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。
+驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。`#3604`：历史行的 `reject_code` 标签与 `reject_reason` 按批次 `kind` 展示——`kind=second_doc` 使用第二证件语义（`id_photo_unclear` → `第二证件照片不清晰或不完整`），`registration`/`identity` 保持原身份证口径；wire 五值枚举与 `?reject_code=` 过滤不变。通知正文原因沿用同一 `rejectText`（`kind=second_doc` 标题/前缀见「审核结果通知（#3545）」）。
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）

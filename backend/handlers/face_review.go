@@ -496,9 +496,10 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	// #3162: 介绍信门禁（40912）随类型退役一并删除。
 
 	// #3298/#3547: 结构化驳回 → 顾客可见文案（标准 4 类 = 标签 + 指引；仅 other 追加审核备注），落库/通知/快照同源。
+	// #3604: 文案按批次 kind 分流——second_doc 使用第二证件语义，其余 kind 保持既有人脸核身口径。
 	rejectText := ""
 	if req.Action == "reject" {
-		rejectText = rejectReasonText(req.RejectCode, req.Reason)
+		rejectText = rejectReasonTextForKind(batch.Kind, req.RejectCode, req.Reason)
 	}
 
 	// 操作人姓名（本地 users 缓存，audit 留痕用）。
@@ -750,6 +751,42 @@ func rejectCodeText(code string) (string, string) {
 // 标准 4 类恒为 "<标签>：<指引>"（不追加审核备注）；仅 other 追加 "（审核备注：<reason>）"。
 func rejectReasonText(code, note string) string {
 	label, guidance := rejectCodeText(code)
+	text := label + "：" + guidance
+	if code == "other" && strings.TrimSpace(note) != "" {
+		text += "（审核备注：" + strings.TrimSpace(note) + "）"
+	}
+	return text
+}
+
+// #3604: secondDocRejectCodeText 返回第二证件复审批次（kind=second_doc）的驳回（标签, 顾客指引）。
+// wire 值保持与 validRejectCode 相同的 5 个枚举（兼容旧客户端/历史记录），文案不得出现身份证/人脸/实名认证口径。
+func secondDocRejectCodeText(code string) (string, string) {
+	switch code {
+	case "name_mismatch":
+		return "第二证件信息与提交信息不一致", "请核对并重新上传本人第二证件照片"
+	case "id_photo_unclear":
+		return "第二证件照片不清晰或不完整", "请重新上传清晰、完整的第二证件照片"
+	case "selfie_mismatch":
+		return "第二证件照片与提交信息不符", "请重新上传清晰、完整的第二证件照片"
+	case "id_expired":
+		return "第二证件已过期", "请更新有效证件后重新上传证件照"
+	default:
+		return "其他（见审核备注）", "请按审核备注补充材料后重新提交"
+	}
+}
+
+// #3604: rejectCodeTextForKind 按批次 kind 选择驳回文案；仅 second_doc 使用第二证件口径，
+// 其余 kind（registration / identity / 历史空值等）逐字沿用既有人脸核身口径。
+func rejectCodeTextForKind(kind, code string) (string, string) {
+	if kind == faceCaptureKindSecondDoc {
+		return secondDocRejectCodeText(code)
+	}
+	return rejectCodeText(code)
+}
+
+// #3604: rejectReasonTextForKind 按批次 kind 拼装顾客可见驳回文案（规则与 rejectReasonText 一致）。
+func rejectReasonTextForKind(kind, code, note string) string {
+	label, guidance := rejectCodeTextForKind(kind, code)
 	text := label + "：" + guidance
 	if code == "other" && strings.TrimSpace(note) != "" {
 		text += "（审核备注：" + strings.TrimSpace(note) + "）"

@@ -182,7 +182,7 @@ steps:
         role: [platform_staff, system_admin]
         gate: "SysPermUserUpdate"
         reach: "平台管理 → 实名审核队列 → 待审核批次"
-        controls: [证件照三张预览, 证件照对照（正面/反面并排、可放大）, 自拍图/视频预览, 姓名一致确认勾选框（默认不勾选）, 真实姓名输入框, 身份证号输入框, 有效期输入框, 签发机关输入框, 住址输入框, 通过按钮（未勾选确认时禁用）, 驳回按钮（必选类型；仅「其他（见审核备注）」时必填原因）, 驳回类型选择（5 类）]
+        controls: [证件照三张预览, 证件照对照（正面/反面并排、可放大）, 自拍图/视频预览, 姓名一致确认勾选框（默认不勾选）, 真实姓名输入框, 身份证号输入框, 有效期输入框, 签发机关输入框, 住址输入框, 通过按钮（未勾选确认时禁用）, 驳回按钮（必选类型；仅「其他（见审核备注）」时必填原因）, 驳回类型选择（5 类；#3604 second_doc 仅 2 类）]
         displays: [认证对象, 第二证件类型, 用户姓名, 提交时间, 待确认姓名, 证件照正反面]
         ops:
           - {type: api, method: GET, path: /admin/face-review/queue}
@@ -190,7 +190,7 @@ steps:
     api:
       - {method: GET, path: /admin/face-review/queue, params: []}
       - {method: POST, path: /admin/face-review/:batchId, params: [action], gate: "approve（注册核身）必填 name_matches_id_card=true（缺失/false → 40002）+ 未采录时必填 real_name+id_card_no+id_card_expire+id_card_authority+id_card_address（宽松校验：非空即可）；approve（second_doc）不要求姓名确认、不要求 second_doc_type（#3562 用户类型为权威，请求字段接受并忽略）；reject 必选 reject_code（5 值之一，缺失/非法 → 40002）；仅 reject_code=other 时必填 reason（缺失/空白 → 40002）；标准 4 类 reason 选填（空串接受）"}
-    rule: "#1807/#3298/#3519: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写；**仅姓名+身份证号视为未采录，员工需按证件照补录完整 5 项**（`id_info_collected` 仅在 5 项齐全时为 true）；**姓名必须与身份证一致**，员工需显式勾选确认（默认不勾选、未勾选禁用通过），不一致只能选「姓名与身份证不一致」驳回，不允许未核对即通过；审计记录 name_checked/name_checked_at/name_consistency，驳回记录 reject_code（#3547 另写可选 reject_note 保留员工备注）；顾客可见文案由服务端生成（类型标签+处理指引），如「姓名与身份证不一致：请重新上传本人身份证照片…」；#3547：标准 4 类顾客文案不带「（审核备注：…）」后缀、仅 reject_code=other 追加审核备注；字段边界：审核队列不返回身份证号明文，仅证件照供核对；**#3562 第二证件复审**：队列/弹窗只读展示用户本次提交所选第二证件类型（有值显示中文标签，历史空值显示「未指定（历史数据）」，不阻塞审核），不提供类型选择控件，介绍信仍退役（40912/40902 no_intro_letter 均不返回）；审核快照在用户类型非空时记录 second_doc_type；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
+    rule: "#1807/#3298/#3519: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写；**仅姓名+身份证号视为未采录，员工需按证件照补录完整 5 项**（`id_info_collected` 仅在 5 项齐全时为 true）；**姓名必须与身份证一致**，员工需显式勾选确认（默认不勾选、未勾选禁用通过），不一致只能选「姓名与身份证不一致」驳回，不允许未核对即通过；审计记录 name_checked/name_checked_at/name_consistency，驳回记录 reject_code（#3547 另写可选 reject_note 保留员工备注）；顾客可见文案由服务端生成（类型标签+处理指引），如「姓名与身份证不一致：请重新上传本人身份证照片…」；#3547：标准 4 类顾客文案不带「（审核备注：…）」后缀、仅 reject_code=other 追加审核备注；字段边界：审核队列不返回身份证号明文，仅证件照供核对；**#3604 第二证件驳回语义**：`kind=second_doc` 驳回选项仅 `id_photo_unclear`（标签「第二证件照片不清晰或不完整」）与 `other`（「其他（见审核备注）」），顾客可见 `reject_reason`/通知/快照使用第二证件语义（如「第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片」），不含「身份证」文案；wire `reject_code` 五值枚举不变（`name_mismatch`/`id_photo_unclear`/`selfie_mismatch`/`id_expired`/`other`）；`registration`/`identity` 保持 5 类与既有身份证/人脸口径不变（如 `id_photo_unclear` → `身份证照片不清晰或不完整：请重新上传清晰、完整的身份证正反面照片`）；**#3562 第二证件复审**：队列/弹窗只读展示用户本次提交所选第二证件类型（有值显示中文标签，历史空值显示「未指定（历史数据）」，不阻塞审核），不提供类型选择控件，介绍信仍退役（40912/40902 no_intro_letter 均不返回）；审核快照在用户类型非空时记录 second_doc_type；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
 ---
 
 # P-04 身份证照片全流程管理
