@@ -51,8 +51,27 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 		// #1881: staff scope to their sites; no memberships → empty result
 		// (never fall back to a tenant-wide listing).
 		siteIDs := []string{}
+		seen := map[string]struct{}{}
 		for _, m := range resolveOperatorSiteMemberships(db, userID) {
+			if _, ok := seen[m.SiteID]; ok {
+				continue
+			}
+			seen[m.SiteID] = struct{}{}
 			siteIDs = append(siteIDs, m.SiteID)
+		}
+		// #3613: 商户级技师（无 site_members 行）可见本商户所属全部网点；
+		// 查询失败 fail-closed（不得降级为全量）。
+		merchantSiteIDs, err := merchantSiteIDsForTechnician(ctx, db)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
+			return
+		}
+		for _, sid := range merchantSiteIDs {
+			if _, ok := seen[sid]; ok {
+				continue
+			}
+			seen[sid] = struct{}{}
+			siteIDs = append(siteIDs, sid)
 		}
 		if len(siteIDs) == 0 {
 			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}}})
@@ -64,6 +83,25 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 	query.Order("created_at DESC").Find(&requests)
 	enriched := enrichRepairRequestList(db, requests)
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": enriched}})
+}
+
+// merchantSiteIDsForTechnician returns the merchant's site ids visible to a
+// merchant-level technician (#3613): JWT fn_roles contains repair_technician
+// and oid == tid. The scope is sites.tenant_id == JWT tid (same predicate as
+// merchantTechnicianCoversSite); non-technicians and empty tenants return nil.
+func merchantSiteIDsForTechnician(ctx context.Context, db *gorm.DB) ([]string, error) {
+	if !services.IsMerchantLevelTechnician(middleware.GetFunctionalRoles(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+		return nil, nil
+	}
+	tenantID := strings.TrimSpace(middleware.GetTenantID(ctx))
+	if tenantID == "" {
+		return nil, nil
+	}
+	var siteIDs []string
+	if err := db.Model(&models.Site{}).Where("tenant_id = ?", tenantID).Pluck("id", &siteIDs).Error; err != nil {
+		return nil, err
+	}
+	return siteIDs, nil
 }
 
 // enrichRepairRequestList enriches a slice of RepairRequests with resolved names
@@ -1043,13 +1081,9 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 	if req.ControlledSiteID != nil {
 		requoteSiteID = *req.ControlledSiteID
 	}
-	requoteAllowed := false
-	for _, m := range resolveOperatorSiteMemberships(db, userID) {
-		if m.SiteID == requoteSiteID && m.Role == "repair_technician" {
-			requoteAllowed = true
-			break
-		}
-	}
+	// #3613：按成员有效角色集合判定（roles 优先，回退主角色），复合角色
+	// （site_member + repair_technician）站点技师不再被主角色过滤拒绝。
+	requoteAllowed := hasSiteRole(resolveOperatorSiteMemberships(db, userID), requoteSiteID, services.RoleRepairTechnician)
 	// #3258 D-7/E8：商户级技师没有 site_members 行；网点属于本商户即可重新报价。
 	if !requoteAllowed {
 		requoteAllowed = merchantTechnicianCoversSite(ctx, db, requoteSiteID)
@@ -1089,18 +1123,20 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 		}
 	}
 
-	// Determine technician's site
-	var siteID string
-	var localUser models.User
-	if err := db.Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
-		var members []models.SiteMember
-		db.Where("user_id = ? AND role = ?", localUser.ID, "repair_technician").Limit(1).Find(&members)
-		if len(members) > 0 {
-			siteID = members[0].SiteID
+	// Determine technician's site: find the caller's membership at the
+	// request/controlled site whose effective role set contains
+	// repair_technician (#3613); fall back to requoteSiteID for
+	// merchant-level technicians without site_members rows (#3258 D-7/E8).
+	siteID := ""
+	for _, m := range resolveOperatorSiteMemberships(db, userID) {
+		if m.SiteID != requoteSiteID {
+			continue
+		}
+		if hasSiteRole([]siteMembership{m}, m.SiteID, services.RoleRepairTechnician) {
+			siteID = m.SiteID
+			break
 		}
 	}
-	// #3258 D-7/E8：去网点化的技师没有 site_members 行 → 报价归属**工单网点**
-	// （req.SiteID / ControlledSiteID），与 quote.go 的商户级兜底口径一致。
 	if siteID == "" {
 		siteID = requoteSiteID
 	}

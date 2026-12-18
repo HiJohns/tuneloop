@@ -1,0 +1,15 @@
+# build=1.0.7209165be02f # commit=7209165be02f8c840ad893ab337b49d730404269 # dirty=false
+# backend_build_rc=0
+BACKEND_BUILD_EXIT=0
+# eslint_rc=0 no_undef=0
+MOBILE_ESLINT_EXIT=0
+MOBILE_ESLINT_UNDEF=0
+# vitest_rc=0
+MOBILE_VITEST_EXIT=0
+# h5_build_rc=0
+MOBILE_H5_BUILD_EXIT=0
+# weapp_build_rc=0
+MOBILE_WEAPP_BUILD_EXIT=0
+# weapp_raw_html_count=0
+WEAPP_RAW_HTML_COUNT=0
+RESULT: PASS

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3613,
+  "build": "1.0.7209165be02f",
+  "commit": "7209165be02f8c840ad893ab337b49d730404269",
+  "dirty": false,
+  "plan_sha256": "2ac70b0f748ff0f6615ffe895ebca43964cd0dfe0a335483b7b33b071fc2f5ea",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3613.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3613/R1-backend-legacy-list-quotes.txt"
+      ],
+      "assert": "`R1_GO_TEST_EXIT=0` `TECH_LIST_HAS_MERCHANT_SITE1=1` `TECH_LIST_HAS_MERCHANT_SITE2=1` `TECH_LIST_EXCLUDES_FOREIGN_SITE=1` `TECH_LIST_EXCLUDES_FOREIGN_TENANT=1` `SITE_STAFF_LIST_UNCHANGED=1` `NO_SITE_STAFF_LIST_EMPTY=1` `TECH_QUOTE_SUBMIT_STATUS=200` `TECH_QUOTE_ATTRIBUTED_REQUEST_SITE=1` `TECH_QUOTES_LIST_HAS_OWN=1` `TECH_QUOTES_LIST_EXCLUDES_FOREIGN_SITE=1` `SITE_TECH_QUOTES_ISOLATED=1` `MULTI_ROLE_TECH_QUOTE_STATUS=200` `MULTI_ROLE_TECH_REQUOTE_STATUS=200` `MULTI_ROLE_REQUOTE_ATTRIBUTED_REQUEST_SITE=1` `SITE_TECH_REQUOTE_REGRESSION_STATUS=200` `MERCHANT_TECH_REQUOTE_STATUS=200` `NON_SITE_TECH_REQUOTE_STATUS=403` `SITE_MEMBER_REQUOTE_STATUS=403` `FOREIGN_TECH_REQUOTE_DENIED=1` `SERVICE_MINE_LIST_HAS_PENDING=1` `SERVICE_QUOTE_STATUS=200`",
+      "actual": "R1 go_test_rc=0；R1_GO_TEST_EXIT=0 TECH_LIST_HAS_MERCHANT_SITE1=1 TECH_LIST_HAS_MERCHANT_SITE2=1 TECH_LIST_EXCLUDES_FOREIGN_SITE=1 TECH_LIST_EXCLUDES_FOREIGN_TENANT=1 SITE_STAFF_LIST_UNCHANGED=1 NO_SITE_STAFF_LIST_EMPTY=1 TECH_QUOTE_SUBMIT_STATUS=200 TECH_QUOTE_ATTRIBUTED_REQUEST_SITE=1 TECH_QUOTES_LIST_HAS_OWN=1 TECH_QUOTES_LIST_EXCLUDES_FOREIGN_SITE=1 SITE_TECH_QUOTES_ISOLATED=1 MULTI_ROLE_TECH_QUOTE_STATUS=200 MULTI_ROLE_TECH_REQUOTE_STATUS=200 MULTI_ROLE_REQUOTE_ATTRIBUTED_REQUEST_SITE=1 SITE_TECH_REQUOTE_REGRESSION_STATUS=200 MERCHANT_TECH_REQUOTE_STATUS=200 NON_SITE_TECH_REQUOTE_STATUS=403 SITE_MEMBER_REQUOTE_STATUS=403 FOREIGN_TECH_REQUOTE_DENIED=1 SERVICE_MINE_LIST_HAS_PENDING=1 SERVICE_QUOTE_STATUS=200；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "任一跨商户/跨站点隔离 token 归零（`TECH_LIST_EXCLUDES_FOREIGN_*=0`、`TECH_QUOTES_LIST_EXCLUDES_FOREIGN_SITE=0`、`SITE_TECH_QUOTES_ISOLATED=0`、`NO_SITE_STAFF_LIST_EMPTY=0`）；复合角色提交/重新报价被拒 `MULTI_ROLE_TECH_QUOTE_STATUS!=200` / `MULTI_ROLE_TECH_REQUOTE_STATUS!=200`；归属错误 `MULTI_ROLE_REQUOTE_ATTRIBUTED_REQUEST_SITE=0`；既有站点技师/商户级技师 requote 回归失败 `SITE_TECH_REQUOTE_REGRESSION_STATUS!=200` / `MERCHANT_TECH_REQUOTE_STATUS!=200`；非本站点/site_member/他商户 requote 未被拒 `NON_SITE_TECH_REQUOTE_STATUS!=403` / `SITE_MEMBER_REQUOTE_STATUS!=403` / `FOREIGN_TECH_REQUOTE_DENIED=0`；service 新链路遗漏 `SERVICE_MINE_LIST_HAS_PENDING=0` 或报价失败 `SERVICE_QUOTE_STATUS!=200`；`R1_GO_TEST_EXIT!=0` 即 FAIL",
+      "negative_result": "修前 RepairRequestHandler.List/ListQuotes 仅按 site_members 取站点，商户级技师 siteIDs 为空 → 列表/报价为空；SubmitQuote/Requote 读主角色忽略 roles 复合角色被 403，Requote 归属只查主角色；修后 TEST 全部 token=期望值且 go test exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3613.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3613/R2-repair-request-quote-ui.txt"
+      ],
+      "assert": "`R2_VITEST_EXIT=0` `RQ_MERCHANT_TECH_ADD_QUOTE=1` `RQ_MERCHANT_TECH_FORM_OPENS=1` `RQ_MERCHANT_TECH_QUOTE_LIST=1` `RQ_MERCHANT_TECH_RECORD_FORM=1` `RQ_SITE_MEMBER_NO_QUOTE=1` `RQ_NON_MERCHANT_FN_NO_QUOTE=1` `RQ_CUSTOMER_NO_QUOTE=1`",
+      "actual": "R2 vitest_rc=0；R2_VITEST_EXIT=0 RQ_MERCHANT_TECH_ADD_QUOTE=1 RQ_MERCHANT_TECH_FORM_OPENS=1 RQ_MERCHANT_TECH_QUOTE_LIST=1 RQ_MERCHANT_TECH_RECORD_FORM=1 RQ_SITE_MEMBER_NO_QUOTE=1 RQ_NON_MERCHANT_FN_NO_QUOTE=1 RQ_CUSTOMER_NO_QUOTE=1；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "商户级技师无「添加报价」`RQ_MERCHANT_TECH_ADD_QUOTE=0`；点击无提交表单 `RQ_MERCHANT_TECH_FORM_OPENS=0`；Q3613 报价消息/添加记录缺失 `RQ_MERCHANT_TECH_*=0`；site_member/非商户根 fn/顾客出现添加报价 `RQ_*_NO_QUOTE=0`；`R2_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "修前 RepairRequestDetail 只按 sites[].role 判定技师，商户级技师 sites=[] 且复合角色 roles 数组被忽略 → 无「添加报价」；修后商户级/复合角色正例通过，site_member/非商户根 fn/顾客负例均无报价表单",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3613.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3613/R3-my-repairs-tech-workbench.txt"
+      ],
+      "assert": "`R3_VITEST_EXIT=0` `MYREPAIRS_TECH_DEFAULT_SERVICE=1` `MYREPAIRS_TECH_PENDING_CARD=1` `MYREPAIRS_TECH_QUOTE_FORM_OPENS=1` `MYREPAIRS_STAFF_DEFAULT_LEGACY=1` `MYREPAIRS_EXPLICIT_TAB_RESPECTED=1`",
+      "actual": "R3 vitest_rc=0；R3_VITEST_EXIT=0 MYREPAIRS_TECH_DEFAULT_SERVICE=1 MYREPAIRS_TECH_PENDING_CARD=1 MYREPAIRS_TECH_QUOTE_FORM_OPENS=1 MYREPAIRS_STAFF_DEFAULT_LEGACY=1 MYREPAIRS_EXPLICIT_TAB_RESPECTED=1；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "技师无 tab 仍落 legacy `MYREPAIRS_TECH_DEFAULT_SERVICE=0`；无 RS3613 卡片 `MYREPAIRS_TECH_PENDING_CARD=0`；点填写报价无表单 `MYREPAIRS_TECH_QUOTE_FORM_OPENS=0`；site_member 默认被改或 `?tab=legacy` 失效 `MYREPAIRS_*=0`；`R3_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "修前 MyRepairs 员工固定 legacy Tab，纯技师无 tab 参数首屏看不到维修师工作台/待报价；修后纯技师自动切 service，site_member 仍 legacy、?tab=legacy 显式保持",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3613.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3613/R4-regression-build.txt"
+      ],
+      "assert": "`BACKEND_BUILD_EXIT=0` `MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "r4 backend_build_rc=0 eslint_rc=0 no_undef=0 vitest_rc=0 h5_build_rc=0 weapp_build_rc=0 weapp_raw_html_count=0；BACKEND_BUILD_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "Go build 失败 `BACKEND_BUILD_EXIT!=0`；ESLint 失败或 no-undef>0 `MOBILE_ESLINT_*=0`；任一 vitest 回归失败 `MOBILE_VITEST_EXIT!=0`；H5/weapp 构建失败 `MOBILE_*_BUILD_EXIT!=0`；wxml 含原生 HTML `WEAPP_RAW_HTML_COUNT>0` 即 FAIL",
+      "negative_result": "go build ./... exit 0；3 个变更前端源文件 ESLint no-undef=0；新测试+3 个既有 vitest 回归全通过；H5/weapp 构建 exit 0；dist-weapp wxml 原生 HTML 探针命中 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3613.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3613/R5-docs.txt"
+      ],
+      "assert": "`DOC_UI_3613=1` `DOC_API_3613=1`",
+      "actual": "r5 ui_doc_ok=1 api_doc_ok=1；DOC_UI_3613=1 DOC_API_3613=1；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "ui.md 缺「覆盖该站点的商户级技师」或「默认展示「维修服务」Tab」`DOC_UI_3613=0`；api.md 缺 `sites.tenant_id = tid` 或「商户级技师」`DOC_API_3613=0` 即 FAIL",
+      "negative_result": "docs/spec/ui/ui.md 含「覆盖该站点的商户级技师」「默认展示「维修服务」Tab」；docs/spec/api/api.md 含「sites.tenant_id = tid」「商户级技师」；缺失任一则对应 token=0",
+      "pass": true
+    }
+  ]
+}

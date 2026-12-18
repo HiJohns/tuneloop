@@ -4947,7 +4947,7 @@ POST /api/warehouse/orders/:id/assess-damage
 #### 7.12.2 维修工单列表
 **接口**: `GET /api/repair-requests`
 **Query**: `status`（可选，逗号分隔多状态）
-**说明**: USER → 本人维修工单；员工 → 本网点（目标契约 #1881：无站点归属返回空集，不回退全量；merchant_admin 按商户范围）；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段
+**说明**: USER → 本人维修工单；员工 → 本网点（目标契约 #1881：无站点归属返回空集，不回退全量；merchant_admin 按商户范围）；商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）按其商户所属网点集合（sites.tenant_id = tid）查看本商户维修工单，跨商户/跨站点不可见；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段
 **错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）
 
 #### 7.12.3 维修工单详情
@@ -4976,14 +4976,14 @@ POST /api/warehouse/orders/:id/assess-damage
 **接口**: `POST /api/repair-requests/:id/quotes`
 **请求**（金额单位：**元**，落库转分）: `{"material_fee": 100, "service_fee": 50, "logistics_fee": 20, "duration": "3天", "comment": "..."}`
 **响应**: `data` = RepairQuote（`material_fee/service_fee/logistics_fee` 为**分**；`quote_no`；`is_renegotiation`；`status`）
-**说明**: 评论过敏感信息校验；报价 `site_id` 取技师站点
-**目标契约（#1881 R7）**: 仅受控/目标网点 `repair_technician` 可提；路由移出 userOptionalAuth（匿名拒绝）
+**说明**: 评论过敏感信息校验；报价 `site_id` 取技师站点；站点技师按 site_members 有效角色集合（roles 优先）判定；无 site_members 的商户级技师经 merchantTechnicianCoversSite 兜底，报价归属工单站点
+**目标契约（#1881 R7）**: 仅受控/目标网点 `repair_technician`（含商户级技师）可提；路由移出 userOptionalAuth（匿名拒绝）
 **错误**: 40001 / 40002 敏感信息 / 50000
 
 #### 7.13.2 报价列表
 **接口**: `GET /api/repair-requests/:id/quotes`
 **说明**: 顾客（全权）见报价全字段；受控情形脱敏（去 `repair_request_id/site_id/worker_id/is_renegotiation`）；员工见站点报价 + `total_amount`（分）；另返回 `accepted_quote`（无则 `null`）
-**目标契约（#1881 R7）**: 员工按本人全部站点过滤（修复 members[0]/空集回退）；跨网点互不可见
+**目标契约（#1881 R7）**: 员工按本人全部站点过滤（修复 members[0]/空集回退）；商户级技师按本商户所属站点过滤报价可见集合（sites.tenant_id = tid）；跨网点/跨商户互不可见
 **错误**: 40002 repair_request_id required
 
 #### 7.13.3 接受报价（顾客）
