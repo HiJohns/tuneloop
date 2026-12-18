@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
@@ -46,6 +47,27 @@ var statusToBatchType = map[string]string{
 	" → maintenance":      "repaired",
 }
 
+// transitionToBatchType holds precise from → to transitions (#3617).
+// It takes precedence over the suffix fallback above so unrelated flows
+// ending in the same target state (e.g. deposit_refunding → completed) do not
+// inherit inspection photos.
+var transitionToBatchType = map[string]string{
+	"in_lease → returning":                "returning",
+	"expired → returning":                 "returning",
+	"returning → pending_damage_response": "receiving",
+	"returning → completed":               "receiving",
+	"returning → returned":                "receiving",
+	"returned → assessed":                 "receiving",
+	"pending_damage_response → assessed":  "receiving",
+}
+
+func activityBatchType(from, to string) string {
+	if bt, ok := transitionToBatchType[from+" → "+to]; ok {
+		return bt
+	}
+	return statusToBatchType[" → "+to]
+}
+
 // GetInstrumentActivityLog returns the full activity log for an instrument
 func GetInstrumentActivityLog(c *gin.Context) {
 	instrumentID := c.Param("id")
@@ -83,24 +105,39 @@ func GetInstrumentActivityLog(c *gin.Context) {
 		historyByOrder[h.OrderID] = append(historyByOrder[h.OrderID], h)
 	}
 
-	// Get all media for this instrument
+	// Get all media for this instrument (oldest first, deterministic order)
 	storage := services.MediaStorageFromContext(c)
 	var mediaList []models.InstrumentMedia
 	db.Where("instrument_id = ? AND tenant_id = ?", instrumentID, tenantID).
-		Find(&mediaList)
+		Order("created_at ASC, sort_order ASC").Find(&mediaList)
 
-	// Build media lookup by batch_type
+	// Index media by order link first (#3617): order-linked rows are grouped
+	// by order + batch_type; legacy rows without an order link are kept by
+	// batch_type and only matched to events inside the ±1h fallback window.
 	type mediaInfo struct {
-		URL      string
-		FileType string
+		URL       string
+		FileType  string
+		BatchType string
+		CreatedAt time.Time
 	}
-	mediaByBatchType := make(map[string][]mediaInfo)
+	linkedByOrderBatch := make(map[string][]mediaInfo)
+	legacyByBatch := make(map[string][]mediaInfo)
 	for _, m := range mediaList {
-		url, _ := storage.GetURL(ctx, m.StorageKey)
-		if url == "" {
-			url = "/uploads/media/" + m.StorageKey
+		url := m.StorageKey
+		if !strings.HasPrefix(url, "/uploads/") && !strings.HasPrefix(url, "http") {
+			if resolved, err := storage.GetURL(ctx, m.StorageKey); err == nil && resolved != "" {
+				url = resolved
+			} else {
+				url = "/uploads/media/" + m.StorageKey
+			}
 		}
-		mediaByBatchType[m.BatchType] = append(mediaByBatchType[m.BatchType], mediaInfo{URL: url, FileType: m.FileType})
+		info := mediaInfo{URL: url, FileType: m.FileType, BatchType: m.BatchType, CreatedAt: m.CreatedAt}
+		if m.ObjectType == "order" && m.ObjectID != nil && *m.ObjectID != "" {
+			key := *m.ObjectID + "|" + m.BatchType
+			linkedByOrderBatch[key] = append(linkedByOrderBatch[key], info)
+		} else {
+			legacyByBatch[m.BatchType] = append(legacyByBatch[m.BatchType], info)
+		}
 	}
 
 	// Build sessions
@@ -116,8 +153,7 @@ func GetInstrumentActivityLog(c *gin.Context) {
 			}
 
 			// Determine which batch_type to show for this event
-			eventSuffix := " → " + h.StatusTo
-			batchType := statusToBatchType[eventSuffix]
+			batchType := activityBatchType(h.StatusFrom, h.StatusTo)
 
 			var mediaItems []struct {
 				URL       string `json:"url"`
@@ -125,14 +161,24 @@ func GetInstrumentActivityLog(c *gin.Context) {
 				FileType  string `json:"file_type"`
 			}
 			if batchType != "" {
-				if items, ok := mediaByBatchType[batchType]; ok {
-					for _, item := range items {
-						mediaItems = append(mediaItems, struct {
-							URL       string `json:"url"`
-							BatchType string `json:"batch_type"`
-							FileType  string `json:"file_type"`
-						}{URL: item.URL, BatchType: batchType, FileType: item.FileType})
+				items := linkedByOrderBatch[o.ID+"|"+batchType]
+				if len(items) == 0 {
+					for _, item := range legacyByBatch[batchType] {
+						diff := item.CreatedAt.Sub(h.ChangedAt)
+						if diff < 0 {
+							diff = -diff
+						}
+						if diff <= time.Hour {
+							items = append(items, item)
+						}
 					}
+				}
+				for _, item := range items {
+					mediaItems = append(mediaItems, struct {
+						URL       string `json:"url"`
+						BatchType string `json:"batch_type"`
+						FileType  string `json:"file_type"`
+					}{URL: item.URL, BatchType: batchType, FileType: item.FileType})
 				}
 			}
 

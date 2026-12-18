@@ -715,6 +715,11 @@ type settlementResult struct {
 	DiscountedRent            float64 // #1836: 段级折后租金应收（元）
 	DiscountedDue             float64 // #1836: 段级折后应收（元，含物流原价）
 	SegmentModel              bool    // #1836: 净额是否由段级模型判定（false=#1743 兜底）
+	// #3602: 定损净缺口单一口径的结算快照（分）。PaidTotalCents 含押金与
+	// 已核销补款（租金券已折入折后租金，不重复计入）；ShippingFeeCents 与
+	// 结算净额使用同一 shippingFee 变量（含归还追加物流费）。
+	PaidTotalCents   int64
+	ShippingFeeCents int64
 	// #2327 S3b/D14: 支付分收口动作（complete/cancel），空=未走支付分。
 	// 现金退款与支付分担保是两条独立通道，本字段只决定支付分侧动作。
 	PayscoreAction      string
@@ -1702,6 +1707,8 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		DiscountedRent:            discountedRent,
 		DiscountedDue:             discountedDue,
 		SegmentModel:              useDiscounted,
+		PaidTotalCents:            c(paidTotal),
+		ShippingFeeCents:          c(shippingFee),
 		PayscoreAction:            payAction.PayscoreAction,
 		PayscoreDeductCents:       payAction.PayscoreDeductCents,
 		Breakdown:                 breakdown,

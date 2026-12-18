@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3614,
+  "build": "1.0.d7a7cfa8b2c0",
+  "commit": "d7a7cfa8b2c0b552beefd6e18bad4de5e4be0a12",
+  "dirty": false,
+  "plan_sha256": "0b4a716225f90d09346051d146c5ac7e0d28c39873af6de6ddb4e3150daa0c60",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-3614 (branch issue-3614 @ d7a7cfa8b2c0); Node v22.23.5 (Taro v4 requires Node 22); Postgres test DB on 127.0.0.1:15433 (TUNELOOP_TEST_DB=tuneloop_test_3614); every heavy command (go test / vitest / eslint / build) wrapped by heavy-run.sh host lock.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3614.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R1-backend-no-fields.txt"
+      ],
+      "assert": "R1_HTTP=200` `R1_CODE=20000` `R1_LOCAL_DELETED=1` `R1_IAM_WRITES=1` `R1_AUDIT_HAS_CREDENTIAL=0` `R1_WX_UNBOUND_NO_BINDING=0` `R1_WX_UNBOUND_BOUND=1` `R1_BINDINGS_AFTER=0` `R1_IAM_FINAL_STATUS=1` `R1_OK=1",
+      "actual": "docs/evidence/3614/R1-backend-no-fields.txt 末行 RESULT: PASS；实测 token：R1_HTTP=200, R1_CODE=20000, R1_LOCAL_DELETED=1, R1_IAM_WRITES=1, R1_AUDIT_HAS_CREDENTIAL=0, R1_WX_UNBOUND_NO_BINDING=0, R1_WX_UNBOUND_BOUND=1, R1_BINDINGS_AFTER=0, R1_IAM_FINAL_STATUS=1, R1_OK=1",
+      "expected": "同左",
+      "negative": "返回 40002 缺确认文本/密码或本地未软删或 IAM 写非 1 次或绑定未清/终态非 deleted → 对应 `R1_*` 非期望值即 FAIL",
+      "negative_result": "无字段 `{}` 用例对无绑定/有绑定双夹具均 200/20000；显式非法值负例在 R2 实测 400/40002 与 409/40923 零写入；R1 负例由 token 直接承担（绑定未清/终态非 deleted → R1_WX_UNBOUND_BOUND / R1_IAM_FINAL_STATUS = 0）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3614.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R2-backend-optional-validation.txt"
+      ],
+      "assert": "R2_MISMATCH_HTTP=400` `R2_MISMATCH_CODE=40002` `R2_WRONG_PASSWORD_HTTP=409` `R2_WRONG_PASSWORD_CODE=40923` `R2_LOCKED_HTTP=423` `R2_LOCKED_CODE=42300` `R2_THROTTLE_HTTP=429` `R2_THROTTLE_CODE=42900` `R2_ZERO_WRITES=1` `R2_OK=1",
+      "actual": "docs/evidence/3614/R2-backend-optional-validation.txt 末行 RESULT: PASS；实测 token：R2_MISMATCH_HTTP=400, R2_MISMATCH_CODE=40002, R2_WRONG_PASSWORD_HTTP=409, R2_WRONG_PASSWORD_CODE=40923, R2_LOCKED_HTTP=423, R2_LOCKED_CODE=42300, R2_THROTTLE_HTTP=429, R2_THROTTLE_CODE=42900, R2_ZERO_WRITES=1, R2_OK=1",
+      "expected": "同左",
+      "negative": "错确认文本/错密码/锁定/频控被放行或映射错误 → HTTP/code token 非期望；任一负例产生本地/IAM 写入 → `R2_ZERO_WRITES=0` 即 FAIL",
+      "negative_result": "四组独立夹具实测：错误 confirm_text 400/40002、错误密码 409/40923、IAM 锁定 423/42300、频控 429/42900；本地快照与 IAM writes 均零变更（R2_ZERO_WRITES=1）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3614.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R3-h5-ui-render.txt"
+      ],
+      "assert": "R3_H5_RENDER_ERRORS=0` `R3_H5_CONFIRM_INPUT_ABSENT=1` `R3_H5_PASSWORD_INPUT_PRESENT=1` `R3_H5_MASKED_PHONE_VISIBLE=1` `R3_H5_CONFIRM_HINT_VISIBLE=1` `R3_H5_NO_PHONE_FALLBACK=1` `R3_H5_NOTICE_ITEMS=4` `R3_H5_SUBMIT_HEIGHT=48` `R3_H5_REQUEST_ON_CLICK=1` `R3_H5_BODY_NO_FORBIDDEN_FIELDS=1` `R3_H5_TOKEN_CLEARED=1` `R3_H5_TOAST_CALLS=1` `R3_H5_HOME_RESET_CALLS=1` `R3_H5_PRIOR_FORM_NEGATIVE=1` `R3_VITEST_EXIT=0",
+      "actual": "docs/evidence/3614/R3-h5-ui-render.txt 末行 RESULT: PASS；实测 token：R3_H5_RENDER_ERRORS=0, R3_H5_CONFIRM_INPUT_ABSENT=1, R3_H5_PASSWORD_INPUT_PRESENT=1, R3_H5_MASKED_PHONE_VISIBLE=1, R3_H5_CONFIRM_HINT_VISIBLE=1, R3_H5_NOTICE_ITEMS=4, R3_H5_SUBMIT_HEIGHT=48, R3_H5_REQUEST_ON_CLICK=1, R3_H5_BODY_NO_FORBIDDEN_FIELDS=1, R3_H5_TOKEN_CLEARED=1, R3_H5_TOAST_CALLS=1, R3_H5_HOME_RESET_CALLS=1, R3_H5_NO_PHONE_FALLBACK=1, R3_H5_PRIOR_FORM_NEGATIVE=1, R3_VITEST_EXIT=0",
+      "expected": "同左",
+      "negative": "H5 仍渲染确认输入框或密码框缺失或非 password 或只读手机号/确认文案/无手机号回退缺失或点击不发请求或 body 含 phone/account/confirm_text 或会话未清/toast/回首页不符或 `PriorForm` 负例未拦截 → 对应 `R3_*` 非期望值即 FAIL",
+      "negative_result": "H5 无确认输入、点击一次直接提交 `{}`；无手机号/读取失败回退仍可提交；同文件 `PriorForm` 负例实测空值点击请求 0 次（R3_H5_PRIOR_FORM_NEGATIVE=1），证明新断言非恒真。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3614.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R4-weapp-ui-blockers.txt"
+      ],
+      "assert": "R4_WEAPP_RENDER_ERRORS=0` `R4_WEAPP_CONFIRM_INPUT_ABSENT=1` `R4_WEAPP_PASSWORD_INPUT_ABSENT=1` `R4_WEAPP_MASKED_PHONE_VISIBLE=1` `R4_WEAPP_SUBMIT_BODY_EMPTY=1` `R4_WEAPP_SUCCESS=1` `R4_ORDERS_RENDERED=1` `R4_ORDER_JUMP=1` `R4_BILLS_RENDERED=1` `R4_BILL_JUMP=1` `R4_FORBIDDEN_NO_RETRY=1` `R4_SERVER_ERROR_RETRY=1` `R4_VITEST_EXIT=0",
+      "actual": "docs/evidence/3614/R4-weapp-ui-blockers.txt 末行 RESULT: PASS；实测 token：R4_WEAPP_RENDER_ERRORS=0, R4_WEAPP_CONFIRM_INPUT_ABSENT=1, R4_WEAPP_PASSWORD_INPUT_ABSENT=1, R4_WEAPP_MASKED_PHONE_VISIBLE=1, R4_WEAPP_SUBMIT_BODY_EMPTY=1, R4_WEAPP_SUCCESS=1, R4_ORDERS_RENDERED=1, R4_ORDER_JUMP=1, R4_BILLS_RENDERED=1, R4_BILL_JUMP=1, R4_FORBIDDEN_NO_RETRY=1, R4_SERVER_ERROR_RETRY=1, R4_VITEST_EXIT=0",
+      "expected": "同左",
+      "negative": "weapp 仍渲染确认输入或密码框或只读手机号缺失或提交 body 非 `{}` 或阻断列表未渲染/状态未中文化/金额非 `¥` 两位小数/跳转未到目标路由/40924 后仍可点/50000 后不可重试 → 对应 `R4_*` 非期望值即 FAIL",
+      "negative_result": "weapp 分支无密码框/无确认输入并提交 `{}` 成功；40921/40922 阻断渲染+跳转、40924/40303 终态禁用、50000 可重试、40923 H5 行内/weapp 顶部均实测（R4_* = 1）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3614.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R5-lint-build-regression.txt"
+      ],
+      "assert": "R5_ESLINT_EXIT=0` `R5_ESLINT_UNDEF=0` `R5_VITEST_EXIT=0` `R5_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_RAW_HTML_COUNT=0",
+      "actual": "docs/evidence/3614/R5-lint-build-regression.txt 末行 RESULT: PASS；实测 token：R5_ESLINT_EXIT=0, R5_ESLINT_UNDEF=0, R5_VITEST_EXIT=0, R5_H5_BUILD_EXIT=0, R5_WEAPP_BUILD_EXIT=0, R5_WEAPP_RAW_HTML_COUNT=0",
+      "expected": "同左",
+      "negative": "ESLint 失败或 `no-undef>0` 或 vitest 失败或 H5/weapp 构建失败或 wxml 含原生 HTML 标签 → 对应 `R5_*` 非期望值即 FAIL",
+      "negative_result": "ESLint exit 0 且 no-undef=0；3614+3169 定向 vitest 退出 0；fresh build:h5/build:weapp 退出 0；dist-weapp 非 base.wxml 原生 HTML 交互标签计数 0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3614.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3614/R6-docs-sync.txt"
+      ],
+      "assert": "R6_DOC_API=1` `R6_DOC_UI=1` `R6_DOC_FEATURES=1` `R6_DOC_LIFECYCLE=1` `R6_DOC_H5WEAPP=1` `R6_DOC_NO_OLD_REQUIRED=1` `R6_ENDPOINT_IN_REGISTRY=1",
+      "actual": "docs/evidence/3614/R6-docs-sync.txt 末行 RESULT: PASS；实测 token：R6_DOC_API=1, R6_DOC_UI=1, R6_DOC_FEATURES=1, R6_DOC_LIFECYCLE=1, R6_DOC_H5WEAPP=1, R6_DOC_NO_OLD_REQUIRED=1, R6_ENDPOINT_IN_REGISTRY=1",
+      "expected": "同左",
+      "negative": "任一文档缺新口径或残留旧必填措辞或 A34 未登记或端点不在注册表 → 对应 `R6_*` 为 0 即 FAIL",
+      "negative_result": "五份文档新口径/A34 命中且旧必填措辞 0 命中；端点注册表含 POST /api/user/account/cancel 与 GET /api/users/me。",
+      "pass": true
+    }
+  ]
+}

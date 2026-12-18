@@ -334,13 +334,18 @@ export default function OrderDetail() {
     }
   }
   const handleDamageAccept = async (damage) => {
-    // #1724：补缴/退还按 refund 公式（damage − refund / refund − damage），非押金对比
+    // #3602：确认框消费后端单一净缺口（shortfall/refund/actual_rent_amount），
+    // 禁止前端用 damage_amount − refund 自算。
     const amt = Number(damage.damage_amount || 0)
     const rf = Number(damage.refund || 0)
+    const sf = Number(damage.shortfall || 0)
+    const rent = Number(damage.actual_rent_amount || 0)
     const ok = await dialog.confirm(
-      amt > rf
-        ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，需补缴 ¥${formatCents((amt - rf))}`
-        : `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，将退还差额 ¥${formatCents((rf - amt))}`
+      sf > 0
+        ? `定损金额 ¥${formatCents(amt)}，实际租期租金 ¥${formatCents(rent)}，需补缴 ¥${formatCents(sf)}`
+        : rf > 0
+          ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}`
+          : `定损金额 ¥${formatCents(amt)}，无额外补缴或退还`
     )
     if (!ok) return
     setActionLoading(true)
@@ -977,11 +982,20 @@ export default function OrderDetail() {
               <Text className="text-zinc-500 font-medium">需补缴</Text>
               <Text className="text-red-500 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents((settlement.payable_shortfall || 0))}</Text>
             </View>
-            {/* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点 */}
-            <View className="w-full py-3 bg-red-500 text-white rounded-2xl font-black flex items-center justify-center gap-2 mt-2"
-              onClick={() => navigate(`/payment?type=payment_shortfall&id=${orderId}`)}>
-              去补缴 ¥{formatCents((settlement.payable_shortfall || 0))}
-            </View>
+            {!isStaff ? (
+              /* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点；#3609: 顾客侧 CTA 不进员工界面 */
+              <View
+                data-testid="shortfall-pay-cta"
+                className="w-full py-3 bg-red-500 text-white rounded-2xl font-black flex items-center justify-center gap-2 mt-2"
+                onClick={() => navigate(`/payment?type=payment_shortfall&id=${orderId}`)}
+              >
+                去补缴 ¥{formatCents((settlement.payable_shortfall || 0))}
+              </View>
+            ) : (
+              <Text data-testid="shortfall-staff-hint" className="text-orange-500 font-medium">
+                待顾客补缴
+              </Text>
+            )}
             </>
             )}
         </View>
@@ -1213,7 +1227,7 @@ export default function OrderDetail() {
                 </View>
               )}
               {showStaffDeliver && (
-                <View onClick={() => navigate(`/staff/receive?order_id=${orderId}&instrument=${order.instrument_id}`)}
+                <View data-testid="staff-order-deliver-btn" onClick={() => navigate(`/staff/deliver?order_id=${orderId}&instrument=${order.instrument_id}`)}
                   className="w-full py-3 bg-green-700 text-white rounded-2xl font-black flex items-center justify-center gap-2 cursor-pointer">
                   <PackageCheck size={20} /><Text>代收货</Text>
                 </View>

@@ -309,13 +309,18 @@ export default function OrderDetail() {
 
   // 定损接受/拒绝（#1707）：复用通知详情页的 appealsApi.agree + 申诉流程
   const handleDamageAccept = async (damage) => {
-    // #1724：补缴/退还按 refund 公式（damage − refund / refund − damage）
+    // #3602：确认框消费后端单一净缺口（shortfall/refund/actual_rent_amount），
+    // 禁止前端用 damage_amount − refund 自算。
     const amt = Number(damage.damage_amount || 0)
     const rf = Number(damage.refund || 0)
+    const sf = Number(damage.shortfall || 0)
+    const rent = Number(damage.actual_rent_amount || 0)
     const ok = await dialog.confirm(
-      amt > rf
-        ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，需补缴 ¥${formatCents((amt - rf))}`
-        : `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}，将退还差额 ¥${formatCents((rf - amt))}`,
+      sf > 0
+        ? `定损金额 ¥${formatCents(amt)}，实际租期租金 ¥${formatCents(rent)}，需补缴 ¥${formatCents(sf)}`
+        : rf > 0
+          ? `定损金额 ¥${formatCents(amt)}，应退 ¥${formatCents(rf)}`
+          : `定损金额 ¥${formatCents(amt)}，无额外补缴或退还`,
       { title: t('确认接受定损') },
     )
     if (!ok) return
@@ -712,13 +717,18 @@ export default function OrderDetail() {
               {Number(order.settlement.payable_shortfall) > 0 && (
                 <>
                 <Row label="需补缴" value={`¥${formatCents((Number(order.settlement.payable_shortfall) || 0))}`} color="#dc2626" />
-                {/* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点 */}
-                <View
-                  style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
-                  onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
-                >
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
-                </View>
+                {!isStaff ? (
+                  /* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点；#3609: 顾客侧 CTA 不进员工界面 */
+                  <View
+                    data-testid="shortfall-pay-cta"
+                    style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
+                    onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
+                  </View>
+                ) : (
+                  <Text data-testid="shortfall-staff-hint" style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600', marginTop: 4 }}>待顾客补缴</Text>
+                )}
                 </>
               )}
             </View>
@@ -1086,7 +1096,7 @@ export default function OrderDetail() {
                 style={btnStyle('#06b6d4')}>🚚 接收并转发</View>
             )}
             {showStaffDeliver && (
-              <View onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-receive-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
+              <View data-testid="staff-order-deliver-btn" onClick={() => Taro.navigateTo({ url: `/pages-weapp/staff-deliver-confirm/index?order_id=${id}&instrument=${order.instrument_id}` })}
                 style={btnStyle('#15803d')}>📦 代收货</View>
             )}
             {showStaffReceive && (

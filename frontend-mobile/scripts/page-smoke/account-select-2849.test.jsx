@@ -55,6 +55,8 @@ const accounts = [
 
 describe('身份选择按组织域拆分 (#2849 R4)', () => {
   it('TestAccountSelectRendersDomainIdentities2849', async () => {
+    // #3601: legacy wx-account fixture is unauthenticated; clear the shared token.
+    window.localStorage.removeItem('token')
     window.sessionStorage.setItem('wx_accounts_prefetched', JSON.stringify({
       accounts,
       exchange_token: 'exchange-2849',

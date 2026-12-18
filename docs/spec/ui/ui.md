@@ -5,6 +5,8 @@
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
 > fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ---
 
 ## 一、设计原则
@@ -212,7 +214,8 @@
 | `StaffInstruments.jsx` | `/staff/instruments` | 员工乐器管理 |
 | ~~`StaffOrderDetail.jsx`~~ | `/staff/orders/:id` | 已移除死壳（#2191）；该路由由 `OrderDetail.jsx` 承载 |
 | `StaffOrders.jsx` | `/staff/orders` | 员工订单管理 |
-| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工收货确认 |
+| `StaffDeliverConfirm.jsx` | `/staff/deliver` | 员工代收货确认（`shipped`；`PUT /api/warehouse/orders/:id/delivery`） |
+| `StaffReceiveConfirm.jsx` | `/staff/receiving/:orderId` | 员工归还接收确认（`returning`；`PUT /api/warehouse/orders/:id/return-inspect`） |
 | `Success.jsx` | `/success` | 成功页 |
 
 **迁移状态**: 所有 29 个 `.jsx` 页面已完成 HTML 标签迁移（`<div>`→`<View>`等），可通过 Vite（taro-shim 映射）和 Taro（原生编译）双构建。Taro 专有页面（`index.tsx`）与 Vite 页面（`*.jsx`）共存。
@@ -243,7 +246,8 @@
 | `/staff/instrument/new` | `StaffInstrumentForm` | 必须 | 新建乐器 |
 | `/staff/shipping` | `ShippingInterface` | 必须 | 发货界面 |
 | `/staff/receiving` | `ReceivingInterface` | 必须 | 收货界面 |
-| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 收货确认 |
+| `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 归还接收确认 |
+| `/staff/deliver` | `StaffDeliverConfirm` | 必须 | 员工代收货确认 |
 
 ---
 
@@ -915,7 +919,7 @@ API 来源：
 | 已认证 | `face_verified=true` 且正反面齐 | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517） |
 | 缺正反面（置灰占位） | 未认证且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
 | 已上传待采集 | 正反面齐且 `id_verify_status=uploaded`（或首帧空值） | 「身份证照片已上传」+「待完成人脸识别」（琥珀色标题，**非红色**） | 「发起人脸识别」CTA |
-| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」 | 无 CTA（不显示「审核未通过」/「发起/重新发起人脸识别」） |
+| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
 | 已拒绝 | 正反面齐且 `id_verify_status=rejected` | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」） | 「发起人脸识别」CTA（重新发起入口） |
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
@@ -986,7 +990,7 @@ API 来源：
 |------|------|------|
 | `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正面 + 反面 + 第二证件照；#3562 第二证件类型必选） |
 | `uploaded`（已上传照片未采集） | 「提交自拍核身素材」按钮（#1807：不再提示人脸认证） | 拉起自拍采集（weapp 相机 / H5 上传）→ `POST /user/face-capture` |
-| `pending_review` | 琥珀色「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」（#3486） | 无 CTA（等待人工审核；不显示「审核未通过」/「重新发起」） |
+| `pending_review` | 琥珀色「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」（#3486）；后端不完整批次时追加恢复提示（`edit-face-verify-resume-hint` + `edit-face-verify-resume-cta`「查看实名认证进度」） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「重新发起」）；仅后端 `latest_batch.status=pending && has_image=true && has_video=false` 时显示「查看实名认证进度」入口进入核身页，不自动跳转（#3605） |
 | `verified` | ✅ 已认证（绿底）+ 姓名 + 掩码身份证 + 方法（腾讯云/人工） | 无 |
 | `rejected` | 红色「⚠️ 审核未通过」+「驳回原因：<id_verify_reject_reason>」（空时回落「请重新发起人脸识别」）+「请重新采集人脸信息后再次提交」（#3486） | 重新采集入口（weapp 相机快门 / H5「发起人脸识别」按钮） |
 
@@ -998,7 +1002,7 @@ API 来源：
 **上传离开 / 取消 / 恢复 / 部分失败（#3491）**:
 - **上传中不得强制停留**：weapp 进度文案为「正在上传 X%（可离开本页，返回后可继续或查看状态）」/无进度「正在上传…（可离开本页，返回后可继续或查看状态）」；H5 显示「正在上传，可离开本页；返回后可查看上传状态」（按钮文字保留「处理中...」）。**禁止**出现强制用户停留的旧文案。双方均提供取消控件：weapp「取消上传并返回」、H5「取消上传」；取消即 abort 本地上传、保留恢复标记 `face_capture_upload_resume_v1`；H5 取消后显式提示「已取消上传，可重试」。
 - **返回/再显示刷新**：页面使用 platform `useDidShow` 重新请求 `GET /api/users/me` 与 `GET /api/user/face-capture/status`。
-- **恢复面板**（`data-testid="face-verify-resume-panel"`）：`status === 'pending_review'` 且后端 `latest_batch.status === 'pending'`、`has_image === true`、`has_video === false` 且存在本地 resume marker 时显示。标题「实名认证上传未完成」，正文「照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。」；无可用本地视频路径时追加「原视频临时文件已失效，请重新采集视频或仅提交照片。」。控件：「继续上传视频」（仅 weapp 有临时视频路径时，带 `batch_id` 追加既有 pending 批次，上传中显示「正在上传视频 X%（可离开本页，返回后可继续查看）」与「取消上传并返回」，失败显式展示「视频上传失败：<原因>」并可重试）、「重新采集」、「仅提交照片」。无 resume marker 的同状态批次不显示恢复面板。
+- **恢复面板**（`data-testid="face-verify-resume-panel"`）：`status === 'pending_review'` 且后端 `latest_batch.status === 'pending'`、`has_image === true`、`has_video === false` 且查询成功时显示（面板可见性由后端完整度唯一决定，不要求本地 resume marker）。标题「实名认证上传未完成」，正文「照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。」；本地 marker 缺失或 `videoPath` 为空时仍显示面板并追加「原视频临时文件已失效，请重新采集视频或仅提交照片。」，隐藏「继续上传视频」、保留「重新采集」「仅提交照片」。控件：「继续上传视频」（仅 weapp 有临时视频路径时，带 `batch_id` 追加既有 pending 批次，上传中显示「正在上传视频 X%（可离开本页，返回后可继续查看）」与「取消上传并返回」，失败显式展示「视频上传失败：<原因>」并可重试）、「重新采集」、「仅提交照片」。点「仅提交照片」后本次会话关闭面板（`resumeDismissed`）；`has_video=true` 或查询失败/字段损坏时不显示恢复面板（#3605）。
 - **状态查询失败**：`/api/user/face-capture/status` 请求失败、非 20000、或 `latest_batch` 存在但 `has_image`/`has_video` 任一非 boolean → 显示「上传状态查询失败，请重试」+ 重试入口（`data-testid="face-verify-batch-query-failed"` / `face-verify-batch-retry`），不显示恢复面板、不猜测完成/未完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
 - **H5 视频部分失败**：响应 `video_saved === false` 不得 toast 后直接成功；必须持久显示「视频保存失败，仅照片已提交」+「重试视频」（仅 `video` + `batch_id` 追加既有批次）与「仅提交照片」，保留已选素材与恢复标记直到成功或用户明确选择仅提交照片。weapp 保留 `askVideoFail` 的「重试视频 / 仅提交照片」语义与原有进度/重试/失败反馈。
 
@@ -1748,9 +1752,9 @@ API 来源：
 
 **功能**:
  1. **租金计算** — 实际租期 × 日租金
-2. **赠点调整** — 已用赠点 vs 可用额度（`floor(实际租金 × cap_rate / 100)`），超额自动退回 promo_points
+2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 原实付现金 / 应退总额 / 可提现（原路退回）
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -1761,10 +1765,10 @@ API 来源：
 **组件**: `frontend-mobile/src/pages/Checkout.jsx`
 
 **功能**: 在 `SingleCheckout`（独立租琴）结算时：
-- 展示当前赠点余额
-- 可选使用赠点抵扣（输入抵扣金额）
-- 赠点由系统自动计算（根据 points_policy.cap_rate 限定最高使用比例）
-- 底部确认栏显示：月租金、租期、押金、运费、赠点优惠、实付合计
+- 展示当前乐币余额
+- 仅 `rent`/`renewal` 可使用乐币；可选使用乐币抵扣（输入整数元/整点金额）
+- 乐币由系统自动计算（来源为下单快照 `points_policy_snapshot`，基数为券后租金，最高使用比例为快照 `ratio_snapshot`；押金/物流等其他费用不进基数）；非 `rent`/`renewal` 不展示乐币入口（`max_gift_amount = 0`）
+- 底部确认栏显示：月租金、租期、押金、运费、乐币优惠、实付合计
 
 
 ---
@@ -1805,10 +1809,12 @@ API 来源：
 **页面结构（自上而下）**:
 1. **会员等级卡**：当前档位名称（`/users/me` 的 `membership_level_name`，未定级显示「普通会员」）；卡片底部以分隔线 + 居中提示小字「请详细阅读页面下方会员规则与权益手册」（`text-xs text-amber-700`，`leading-relaxed`，#2273）
 2. **会员权益卡**（#1830 新增）：标题「会员权益」+ 当前档位名；内容 = `GET /api/membership/benefits?level_id=当前档`（admin 在 PC 会员级别管理维护）。行结构：标题加粗 + 说明小字；权益为空时不渲染该卡；用户等级变化后重新拉取自动跟随（仅展示当前档位，无切换器）
-3. **统计卡**：消费总额（元）；**积分**（`promo_points ÷ 100` 按元计，无单位——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
-4. **推广二维码卡**：文案「邀请好友注册，赚取奖励积分」
+3. **统计卡**：消费总额（元）；**乐币**（`promo_points` 存分，页面 `÷ 100` 按 1 乐币 = 1 元展示——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
+4. **推广二维码卡**：文案「邀请好友注册，赚取奖励乐币」
 5. **收货地址卡**：新增/编辑地址表单为跨端控件（Taro `Input` + 省/市/区 `Picker`，三级联动）
-6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现积分 / 积分使用 / 其他权益），所有会员一致
+6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现乐币 / 乐币使用 / 其他权益），所有会员一致
+
+**注销账号危险入口（#3612）**：推广二维码卡之后、会员规则与权益手册卡之前，独立危险区块 + 红色文案「注销账号」，跳转 H5 `/account-cancel` / weapp `/pages-weapp/account-cancel/index`；随会员中心顾客门控；协议页不提供。
 
 ---
 
@@ -1927,6 +1933,12 @@ API 来源：
 - **账密多上下文选择（#3565）**：用户名密码登录若返回 `needs_context_selection`（多组织员工 / 组织+顾客），登录页不写 token，将 `{exchange_token, user_id, contexts}` 暂存 `session.pwd_login_pending` 并导航 `/pages-weapp/account-select/index?mode=pwd-select`；登录点选择页进入 **pending 步骤**（独立页面）渲染全部登录点（组织在前、顾客最后），点击项 → `POST /api/auth/login-select {exchange_token, context}`；成功写 token/refresh（set-or-clear）、`login_context`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；40110 显示过期提示并清 pending。pending 模式不调用 `wx.login` / `wx-accounts`。
 - **已登录切换模式（#3565）**：有 token 且无 pending 时，页面加载 `GET /api/auth/login-contexts`（当前账号登录点）与 `GET /api/auth/wx-accounts`（当前微信绑定账号）；渲染「**当前账号登录点**」列表（带「当前登录点」徽标），仅当微信绑定账号属于**不同 user_id** 时额外渲染「**当前微信绑定账号**」分区并区分标题，同 user_id 不重复展示。当前账号项点击 → `POST /api/auth/login-select {context}`（带当前 bearer token）切换并更新 token/refresh、`login_context`、`login_contexts`；微信绑定项点击仍走 `POST /api/auth/wx-login-select`。
 - **账密输入占位（#3565 / #D7）**：登录页与账密面板占位统一「用户名 / 邮箱 / 手机号」（用户名/邮箱/11 位手机号等价；非 11 位纯数字如 `456789` 不是合法手机号）。
+- **当前账号加载失败不回落（#3601）**：已登录模式 `GET /api/auth/login-contexts` 失败（HTTP 非 2xx / 非 `20000` / 网络异常 / 响应缺 `contexts`）时显示「无法加载当前账号登录点，请重试」+「重试」按钮，**不回落**渲染微信绑定账号列表（不调用 `wx-accounts`、不显示其他账号登录点）；点击「重试」重新拉取当前账号上下文，成功后恢复页面。
+- **`mode=pwd-select` pending 失效态（#3601）**：`/account-select?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏时显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending，**不调用** `wx-accounts`、不渲染其他账号登录点。
+- **跨账号提示（#3601）**：微信绑定账号与当前登录账号 `user_id` 不同时保留「当前微信绑定账号」分区标题，并显示「该微信绑定账号与当前登录账号不同，切换后将使用该账号登录」；同 `user_id` 隐藏且无提示。
+- **已登录 greeting 与副标题归属（#3601）**：已登录切换模式主标题固定「选择登录点」、副标题「当前账号有 N 个登录点」（N = 当前账号 `login-contexts` 返回的上下文数），不得使用微信绑定账号的姓名或登录点数作为主欢迎语/副标题；微信绑定账号姓名只在其分区内的归属行「微信账号：{name}」展示。
+- **当前登录点徽标归属隔离（#3601）**：`login_context` 写入附带可选 `user_id`，`currentLoginPointKey`/`isCurrentLoginPoint` 对携带 `user_id` 的记录按账号精确匹配；微信绑定分区行与 `pending` 行不显示「当前登录点」徽标且保持可点击（即使 legacy `login_context` 无 `user_id`）。
+- **`member` 不是登录点（#3601）**：登录点集合由 IAM `DeriveLoginContexts`/`BuildLoginContexts` 单点派生，`member` 零权限影子组织关系不是登录点；`linwx1978@163.com` 正确显示 3 个组织 + 顾客 = 4 个登录点（不是 5 个）。
 - **「注册为顾客」入口**（无顾客上下文时显示）：当前实现点击跳标准注册页 `/pages-weapp/profile-complete/index`（两阶段注册，**需支付会员费**），属于员工自助开顾客账户的既有流程（见 §2.6.1b）；后端本人自助追加 `customer` 角色的 `POST /api/user/register-as-customer` 暂无前端调用（#3499 记录偏差）
 - **兼容期**：存量多户（同 openid 多 user）双形态展示，待 #2029 合并
 
@@ -2055,33 +2067,38 @@ API 来源：
 > 历史 #3160 文案（已由 #3561 分档替换）：「删除后需重新上传并重新审核，确定删除该证件照？」（仅保留给未传 `deleteContext` 的注册/Checkout 旧调用方；编辑资料 `EditProfile` 按上表分档）。
 
 
-### 2.26 我的 → 设置 → 注销账号（#3169）
+### 2.26 我的 → 会员中心 → 注销账号（#3169 / #3614 / #3612）
 
-**适用**：H5 `/account-cancel`（`pages/AccountCancel.jsx`）与 weapp `pages-weapp/account-cancel/index`（同一份 jsx，薄壳 + `PageShell`）。后端端点 `POST /api/user/account/cancel`（S1 #3168）。
+**适用**：H5 `/account-cancel`（`pages/AccountCancel.jsx`）与 weapp `pages-weapp/account-cancel/index`（同一份 jsx，薄壳 + `PageShell`）。后端端点 `POST /api/user/account/cancel`（S1 #3168；#3614 修订请求字段为可选）与 `GET /api/users/me`（只读当前账号展示）。
 
-**入口**：我的 → 设置（`/setting`）→ 协议列表卡片**之外**的独立危险区块，红色文案「注销账号」。不得并入协议卡片（#1840 入口分层：设置页承载协议类条目）。
+**入口**：我的 → 会员中心（`/membership`；weapp `pages-weapp/membership/index`）→ 推广二维码卡之后、会员规则与权益手册卡之前的独立危险区块，红色文案「注销账号」；协议页不再提供注销入口（`/setting` 恢复纯协议列表）。
 
-**二次确认字段**（同一页，不拆结果页）：
+**只读账号展示与平台差异**（同一页，不拆结果页；页面不展示确认输入框）：
 
-| 字段 | 说明 |
+| 项 | 说明 |
 |------|------|
-| 逐字确认输入框 | 占位「请输入「注销账号」以确认」；客户端逐字不匹配时**不发请求**，行内错误「请输入「注销账号」以确认」（服务端同样以 40002 兜底） |
-| 登录密码输入框 | 恒定展示为**可选**（占位「登录密码（微信登录账户可留空）」）；密码必填条件 = 账户无微信绑定（服务端 `ResolveUserOpenid` 判定），前端不可预知，缺密码时服务端 40002 落密码框下方 |
+| 只读账号展示（`data-testid="account-cancel-readonly-account"`） | 页面挂载调用 `GET /api/users/me` 读取当前登录用户 `phone`，脱敏只读展示（11 位手机号如 `138****8926`）；无手机号或读取失败时展示当前登录账号标识（`email` → `username` → `name` → `id`，均无则「当前登录账号」）并明确提示「未获取到手机号」；只展示、不提交、不参与后端定位（注销目标始终只取 JWT `iam_sub`），读取失败不阻断注销提交 |
+| 确认文案（`data-testid="account-cancel-confirm-hint"`） | 有手机号：「将注销手机号 {脱敏手机号} 绑定的账号，注销后不可恢复」；无手机号：「未获取到手机号，将注销当前登录账号 {账号标识}，注销后不可恢复」 |
+| 登录密码输入框（H5） | 仅 H5（`!env.isMiniProgram`）展示为**可选**（占位「登录密码（微信登录账户可留空）」，`type="password"`）；留空提交 `{}`，非空才携带 `password` |
+| weapp 密码框 | **不渲染**密码输入框（小程序注册用户无用户可感知密码/不知道密码，避免注销死胡同）；页面保留 4 条影响说明 + 只读手机号/确认提示 + 48px「注销账号」按钮，点击即确认并提交 `{}`。H5/weapp 差异见 `docs/cases/h5-weapp-differences.md` A34 |
+
+提交请求体只包含可选 `password`（仅 H5 输入非空时）；**不得**包含 `phone`/`account`/`confirm_text`。
 
 **影响说明**（页面常驻 4 条）：注销后账户立即进入删除状态且不可恢复；历史订单与发票记录保留并归属原账户；账户余额、乐币与会员等级不随注销继承；微信绑定将解绑，可用同一手机号重新注册。
 
-**阻断与错误文案**（必须在页面内可见，不得只弹通用 toast；倒计时/终态均不清空表单）：
+**阻断与错误文案**（必须在页面内可见，不得只弹通用 toast；倒计时/终态/表单状态按既有契约保留）：
 
 | 响应 | 展示 |
 |------|------|
 | 409 / `40921` 进行中订单 | 「存在进行中的订单，暂时无法注销」+ `order_no · 状态中文` + 「去处理订单」跳转；按钮恢复可点 |
 | 409 / `40922` 未结清账单 | 「存在未结清的账单，暂时无法注销」+ `类型中文 ¥金额 状态中文` + 「去处理账单」跳转（金额按分转元两位小数） |
-| 409 / `40923` 密码不正确 | 密码框下行内错误，表单保留，可立即重试 |
+| 400 / `40002` 确认文本不匹配（防御性） | 顶部错误区显示服务端文案；页面不再产生该字段错误 |
+| 409 / `40923` 密码不正确 | H5（有密码框）：密码框下行内错误，表单保留，可立即重试；weapp（无密码框）：顶部错误区（防御性，仅旧客户端/测试携带密码时可能返回） |
 | 429 / `42900` 凭据频控 | 顶部错误「操作过于频繁，请稍后再试（剩余 N 秒）」，`N` 取 `data.retry_after_seconds`（缺省 60），倒计时内提交按钮禁用 |
 | 423 / `42300` 账号锁定 | 顶部错误「账号已锁定，请在 N 秒后重试」，倒计时内提交按钮禁用 |
 | 409 / `40924` IAM 拒绝终止 | 顶部错误「注销需要人工协助，请联系客服处理」，**不提供重试**（终态禁用） |
 
-其余：40002 行内；40303 员工账户终态禁用；50000（含 502）顶部错误可重试。
+其余：40303 员工账户终态禁用；50000（含 502）顶部错误可重试。
 
 **成功**：清空本地会话键（`token` / `token_expiry` / `refresh_token` / `login_contexts` / `login_context` / `user_*_perm` + session `token` / `wx_accounts_prefetched`，不走「会话失效」降级）→ toast「账号已注销」→ 回首页。
 
@@ -3173,7 +3190,7 @@ const handleSyncUsersFromIAM = async () => {
   - **净额段**：应退款 / 应补缴（无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
-- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额 + 「去补缴」按钮
+- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -3183,13 +3200,15 @@ const handleSyncUsersFromIAM = async () => {
 | `reserved` | 无 | 等待用户支付 | — |
 | `paid` / `pending_shipment` | 发货 | /staff/shipping | order:update |
 | `in_transit` | 接收并转发 | /staff/shipping | order:update |
-| `shipped` | 无 | 乐器已发货，等待用户签收 | — |
+| `shipped` | 代收货 | `/staff/deliver?order_id=:order_id&instrument=:instrument_id` | order:update |
 | `in_lease` | 无 | 租赁中 | — |
 | `expired` | 无 | 租约已超期 ⚠️ | — |
-| `returning` | 收货 | /staff/receiving | inventory:manage |
+| `returning` | 接收 | `/staff/receiving?order_id=:order_id` | inventory:manage |
 | `returned` / `completed` | 无 | 该订单已完成 | — |
 | `cancelled` | 无 | 该订单已取消 | — |
 | `transferred` | 无 | 已过户 | — |
+
+> 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
 
 #### 发货界面 (`/staff/shipping`)
 
@@ -3525,6 +3544,7 @@ const handleSyncUsersFromIAM = async () => {
 | OrderDetail（顾客） | 已有卡片，新增跳转 |
 | ReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ReturnConfirm | 已有卡片，新增跳转 |
+| StaffDeliverConfirm | 已有乐器信息卡片 + 跳转（员工代收货） |
 | StaffReceiveConfirm | 已有卡片，新增商户名 + 跳转 |
 | ShippingInterface | 已有卡片，新增商户/网点 + 跳转 |
 | ReceivingInterface | 已有卡片，新增商户/网点 + 跳转 |

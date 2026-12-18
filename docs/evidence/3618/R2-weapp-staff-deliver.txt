@@ -1,0 +1,18 @@
+# build=1.0.033e3b9d28dd # commit=033e3b9d28ddb53a689506b717398d6f12e93db7 # dirty=false
+WEAPP_ORDER_NAV_DELIVER=1
+WEAPP_NAV_TARGET_OK=1
+WEAPP_ORDER_NAV_OLD_ROUTE=0
+WEAPP_ROUTE_MAP_OK=1
+WEAPP_NEGATIVE_RED=1
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-WEAPP 员工代收货 > R2-1 weapp 订单详情「代收货」跳转新页面且 query 完整 485ms
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-WEAPP 员工代收货 > R2-2 navigation 映射 /staff/deliver 保留 query
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-WEAPP 员工代收货 > R2-3 可证伪负例：NaiveOldDeliverButton 确实命中旧路由
+ Test Files  1 passed (1)
+      Tests  3 passed | 3 skipped (6)
+WEAPP_ORDER_NAV_DELIVER=1
+WEAPP_NAV_TARGET_OK=1
+WEAPP_ORDER_NAV_OLD_ROUTE=0
+WEAPP_ROUTE_MAP_OK=1
+WEAPP_NEGATIVE_RED=1
+WEAPP_VITEST_EXIT=0
+RESULT: PASS

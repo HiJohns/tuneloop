@@ -77,6 +77,8 @@ const renderedLabels = () => Array.from(document.querySelectorAll('div'))
 
 describe('登录点选择页展示口径 (#3243 R5)', () => {
   it('TestAccountSelectLoginPoints3243', async () => {
+    // #3601: these legacy wx-account fixtures are unauthenticated; clear the shared token.
+    window.localStorage.removeItem('token')
     seed()
     window.localStorage.setItem('login_context', JSON.stringify({ type: 'org', context: 'org-C' }))
 
@@ -147,6 +149,7 @@ describe('登录点选择页展示口径 (#3243 R5)', () => {
 
   it('TestAccountSelectWithoutLoginContext3243', async () => {
     // 无 login_context（首次登录 / 历史会话）→ 不显示徽标，行为与今天一致。
+    window.localStorage.removeItem('token')
     seed()
     render(<AccountSelect />)
 
@@ -164,6 +167,7 @@ describe('登录点选择页展示口径 (#3243 R5)', () => {
 
   it('TestAccountSelectDomainIdentitiesRegression3243', async () => {
     // #2849 回归：按组织域拆分的两条登录点不得合并，职位仍由 role ∪ fn_roles 产出。
+    window.localStorage.removeItem('token')
     const domainAccounts = [
       {
         user_id: 'user-1',
@@ -211,6 +215,7 @@ describe('登录点选择页展示口径 (#3243 R5)', () => {
   })
 
   it('TestAccountSelectCrossAccountOrder3243', async () => {
+    window.localStorage.removeItem('token')
     // #3243 R5（Rev 3 观察项 2）：两账户平铺后必须按**全局**规范序渲染，
     // 不得按 accounts[] 分块呈现（账户块序与规范序相反）。
     const crossAccounts = [

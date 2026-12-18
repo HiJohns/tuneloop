@@ -1,0 +1,21 @@
+# build=1.0.e1b84f0bef5c # commit=e1b84f0bef5c81fffeec91ab9d054d072e42abb2 # dirty=false
+ ✓ scripts/page-smoke/account-cancel-entry-3612.test.jsx > AC3612-H5 会员中心注销入口与协议页清理 > renders the red danger entry on MembershipCenter and navigates to /account-cancel
+ ✓ scripts/page-smoke/account-cancel-entry-3612.test.jsx > AC3612-H5 会员中心注销入口与协议页清理 > keeps Setting as a pure 8-row agreement list with no account-cancel entry
+H5_MEMBERSHIP_ENTRY=1
+H5_MEMBERSHIP_NAV=1
+H5_SETTING_NO_ENTRY=1
+WEAPP_MEMBERSHIP_ROUTE=1
+WEAPP_MEMBERSHIP_NAV=1
+R1_NEGATIVE_RED=1
+ ✓ scripts/page-smoke/account-cancel-entry-3612.test.jsx > AC3612-WEAPP 会员中心入口经路由映射跳转注销页 > maps /account-cancel and calls Taro.navigateTo with the weapp page url
+ ✓ scripts/page-smoke/account-cancel-entry-3612.test.jsx > AC3612-NEGATIVE 负例可证伪 > legacy Setting entry still matches 注销账号 and unmapped weapp route is null
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+H5_MEMBERSHIP_ENTRY=1
+H5_MEMBERSHIP_NAV=1
+H5_SETTING_NO_ENTRY=1
+WEAPP_MEMBERSHIP_ROUTE=1
+WEAPP_MEMBERSHIP_NAV=1
+R1_NEGATIVE_RED=1
+R1_VITEST_EXIT=0
+RESULT: PASS

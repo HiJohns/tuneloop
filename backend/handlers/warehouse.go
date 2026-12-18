@@ -623,6 +623,8 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 				TenantID:     tenantID,
 				OrgID:        order.OrgID,
 				InstrumentID: &order.InstrumentID,
+				ObjectType:   "order",
+				ObjectID:     stringPtr(orderID),
 				BatchID:      batchID,
 				BatchType:    "receiving",
 				FileName:     fmt.Sprintf("return_%d.jpg", i+1),

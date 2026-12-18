@@ -1,0 +1,6 @@
+# build=1.0.c407f195fb8d # commit=c407f195fb8d48277863fcbe26af90365af99ffa # dirty=false
+# r4 media_ok=1 api_ok=1 cases_ok=1
+DOC3617_MEDIA_LINKING_RULE=1
+DOC3617_ACTIVITY_RULE=1
+DOC3617_CASES_RULE=1
+RESULT: PASS

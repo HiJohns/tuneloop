@@ -16,9 +16,13 @@ package handlers
 //   * 任一前置校验失败 → 零写入；IAM 拒绝终止（403/404）→ 409/40924；
 //     其他 IAM 失败 → 502；本地提交失败 → 500 且不静默（事务外审计）。
 //
-// 执行顺序固定为：鉴权 → 员工守卫 → 请求体 → confirm_text → 载入本地行 →
-// 进行中订单 → 未结清账单 → 凭据频控（#3214）→ 二次确认 → 唯一一次 IAM 写 +
-// 终态复核 → 本地事务。
+// #3614 — 请求字段 `confirm_text` 与 `password` 均为**可选**（兼容旧客户端）：
+// 空请求 `{}` 即可注销；`confirm_text` 非空时仍严格校验等于「注销账号」，
+// `password` 非空时仍走 IAM 密码校验/频控/锁定；不再要求无微信绑定账户必填密码。
+//
+// 执行顺序固定为：鉴权 → 员工守卫 → 请求体 → 可选 confirm_text → 载入本地行 →
+// 进行中订单 → 未结清账单 → 可选凭据频控（#3214）→ 可选密码二次确认 →
+// 唯一一次 IAM 写 + 终态复核 → 本地事务。
 
 import (
 	"crypto/rand"
@@ -41,9 +45,9 @@ import (
 )
 
 const (
-	// accountCancelConfirmText 是逐字确认文本（Decision Lock D8：请求体**不设**
-	// `binding:"required"`，缺失由业务分支返回 40002 与契约中文文案，避免把
-	// `confirm_text` 塞进 bindmsg 全局称呼表）。
+	// accountCancelConfirmText 是可选确认文本（#3614）：请求体**不设**
+	// `binding:"required"`，缺省/空不阻断；仅当非空且不等于该文本时返回 40002
+	// 与契约中文文案（避免把 `confirm_text` 塞进 bindmsg 全局称呼表）。
 	accountCancelConfirmText = "注销账号"
 	// accountCancelRejectReason is stored on invalidated face-capture batches.
 	accountCancelRejectReason = "账号已注销"
@@ -222,8 +226,9 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	// 4. Literal confirmation text.
-	if strings.TrimSpace(req.ConfirmText) != accountCancelConfirmText {
+	// 4. Optional confirmation text (#3614): clients may omit it ({}); if provided
+	// non-empty it must still match exactly.
+	if v := strings.TrimSpace(req.ConfirmText); v != "" && v != accountCancelConfirmText {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请输入「注销账号」以确认"})
 		return
 	}
@@ -291,7 +296,7 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 
 	// 8. Credential-attempt throttle (#3214). The gate sits after the business
 	// blockers (40921/40922 keep their priority, D9) and only when the request
-	// actually carries a password: the WeChat-bound path spends no attempt.
+	// actually carries a non-empty password (#3614: password is optional).
 	password := strings.TrimSpace(req.Password)
 	accountKey := passwordAttemptAccountKey(accountCancelLoginIdentifier(user))
 	clientIP := c.ClientIP()
@@ -304,18 +309,13 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		}
 	}
 
-	// 9. Second factor (D2): a WeChat binding is itself a credential; accounts
-	// without one must prove knowledge of the password.
+	// 9. Resolve the wx binding (used for unbind response/audit; fail-closed on
+	// transport errors, never downgraded to "no binding") and verify the optional
+	// password when supplied (#3614: no password is required for any customer).
 	openid, err := iam.ResolveUserOpenid(iamSub)
 	if err != nil {
-		// Transport failure must not be downgraded to "no binding" (that would
-		// silently drop the password requirement).
 		log.Printf("[AccountCancel] resolve wx binding failed iam_sub=%s: %v", iamSub, err)
 		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "注销失败，请稍后再试"})
-		return
-	}
-	if password == "" && openid == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请输入登录密码以确认注销"})
 		return
 	}
 	hasCredential := false

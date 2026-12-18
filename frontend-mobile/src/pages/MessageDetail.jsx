@@ -81,6 +81,9 @@ export default function MessageDetail() {
   const shortfall = Number(damagePreview?.shortfall ?? 0)
   const refund = Number(damagePreview?.refund ?? 0)
   const actualRent = Number(damagePreview?.actual_rent_amount ?? 0)
+  // #3602：支付按钮金额优先 action_data.pay_amount（分）→ damage.shortfall（分）→ 旧押金差回退。
+  const rawPayAmount = actionData.pay_amount ?? damagePreview?.shortfall
+  const payAmount = Number(rawPayAmount != null ? rawPayAmount : Math.max(0, damageAmount - deposit))
 
   const goBack = () => {
     if (env.isMiniProgram) {
@@ -95,7 +98,7 @@ export default function MessageDetail() {
       shortfall > 0
         ? `定损金额 ¥${formatCents(damageAmount)}，实际租期租金 ¥${formatCents(actualRent)}，需补缴 ¥${formatCents(shortfall)}`
         : refund > 0
-          ? `定损金额 ¥${formatCents(damageAmount)}，应退 ¥${formatCents(refund)}，将退还差额 ¥${formatCents(Math.max(0, refund - damageAmount))}`
+          ? `定损金额 ¥${formatCents(damageAmount)}，应退 ¥${formatCents(refund)}`
           : `定损金额 ¥${formatCents(damageAmount)}，无额外补缴或退还`
     )
     if (!ok) return
@@ -164,20 +167,13 @@ export default function MessageDetail() {
   }
 
   const handlePayment = () => {
+    const orderId = actionData.order_id || order?.id || ''
     if (env.isMiniProgram) {
-      Taro.redirectTo({ url: `/pages-weapp/payment/index?type=damage&id=${actionData.order_id || order?.id || ''}` })
+      Taro.redirectTo({ url: `/pages-weapp/payment/index?type=damage&id=${orderId}` })
       return
     }
-    navigate('/payment-complete', {
-      state: {
-        paymentAmount: damageAmount - deposit,
-        damageAmount,
-        deposit,
-        merchantName: ref?.order?.merchant_name || '商户',
-        orderId: actionData.order_id || order?.id,
-      },
-      replace: true,
-    })
+    // #3602：H5 与 weapp/OrderDetail 对齐，进入真实支付确认页（不再跳旧完成页）。
+    navigate(`/payment?type=damage&id=${orderId}`, { replace: true })
   }
 
   const handleRepairAction = () => {
@@ -309,21 +305,22 @@ export default function MessageDetail() {
                 {damageReport && (() => {
                   const damageInfo = ref?.damage || order?.damage || null
                   if (!damageInfo) return null
-                  const shortfallAmt = Number(damageInfo.shortfallAmt || 0)
-                  const refundAmt = Number(damageInfo.refundAmt || 0)
-                  if (shortfallAmt > 0) {
+                  // #3602：后端字段是 shortfall / refund（净额，分），不是 *Amt。
+                  const shortfallCents = Number(damageInfo.shortfall || 0)
+                  const refundCents = Number(damageInfo.refund || 0)
+                  if (shortfallCents > 0) {
                     return (
                       <View className="flex justify-between">
                         <Text className="text-gray-500">结算方向</Text>
-                        <Text className="font-medium" style={{ color: '#dc2626' }}>需补缴 ¥{formatCents(shortfallAmt)}</Text>
+                        <Text className="font-medium" style={{ color: '#dc2626' }}>需补缴 ¥{formatCents(shortfallCents)}</Text>
                       </View>
                     )
                   }
-                  if (refundAmt > 0) {
+                  if (refundCents > 0) {
                     return (
                       <View className="flex justify-between">
                         <Text className="text-gray-500">结算方向</Text>
-                        <Text className="font-medium" style={{ color: '#16a34a' }}>应退 ¥{formatCents(refundAmt)}</Text>
+                        <Text className="font-medium" style={{ color: '#16a34a' }}>应退 ¥{formatCents(refundCents)}</Text>
                       </View>
                     )
                   }
@@ -360,7 +357,7 @@ export default function MessageDetail() {
               onClick={handlePayment}
               className="w-full mt-6 py-2.5 bg-brand-primary text-white rounded-lg text-sm font-medium"
             >
-              支付 ¥{formatCents(Math.max(0, damageAmount - deposit))}
+              支付 ¥{formatCents(Math.max(0, payAmount))}
             </Button>
           )}
 

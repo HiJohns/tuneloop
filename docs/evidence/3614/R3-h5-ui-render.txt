@@ -1,0 +1,36 @@
+# build=1.0.d7a7cfa8b2c0 # commit=d7a7cfa8b2c0b552beefd6e18bad4de5e4be0a12 # dirty=false
+R3_H5_RENDER_ERRORS=0
+R3_H5_CONFIRM_INPUT_ABSENT=1
+R3_H5_PASSWORD_INPUT_PRESENT=1
+R3_H5_MASKED_PHONE_VISIBLE=1
+R3_H5_CONFIRM_HINT_VISIBLE=1
+R3_H5_NOTICE_ITEMS=4
+R3_H5_SUBMIT_HEIGHT=48
+R3_H5_REQUEST_ON_CLICK=1
+R3_H5_BODY_NO_FORBIDDEN_FIELDS=1
+R3_H5_TOKEN_CLEARED=1
+R3_H5_TOAST_CALLS=1
+R3_H5_HOME_RESET_CALLS=1
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-H5 无确认输入、只读手机号、保留密码框 > renders readonly masked phone, no confirm input, keeps H5 password input and submits {} once 1146ms
+R3_H5_NO_PHONE_FALLBACK=1
+R3_H5_PRIOR_FORM_NEGATIVE=1
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-H5 无确认输入、只读手机号、保留密码框 > falls back to account identifier when phone is missing or /users/me fails without blocking submit
+ ✓ scripts/page-smoke/account-cancel-3614.test.jsx > AC3614-H5 无确认输入、只读手机号、保留密码框 > PriorForm negative control renders the old confirm input and blocks empty submit with 0 requests
+ Test Files  1 passed (1)
+      Tests  3 passed | 3 skipped (6)
+R3_H5_RENDER_ERRORS=0
+R3_H5_CONFIRM_INPUT_ABSENT=1
+R3_H5_PASSWORD_INPUT_PRESENT=1
+R3_H5_MASKED_PHONE_VISIBLE=1
+R3_H5_CONFIRM_HINT_VISIBLE=1
+R3_H5_NO_PHONE_FALLBACK=1
+R3_H5_NOTICE_ITEMS=4
+R3_H5_SUBMIT_HEIGHT=48
+R3_H5_REQUEST_ON_CLICK=1
+R3_H5_BODY_NO_FORBIDDEN_FIELDS=1
+R3_H5_TOKEN_CLEARED=1
+R3_H5_TOAST_CALLS=1
+R3_H5_HOME_RESET_CALLS=1
+R3_H5_PRIOR_FORM_NEGATIVE=1
+R3_VITEST_EXIT=0
+RESULT: PASS

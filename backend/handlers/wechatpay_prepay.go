@@ -76,18 +76,26 @@ func PrepayOrder(c *gin.Context) {
 		return
 	}
 
-	// #3521 乐币抵扣入口校验（prepay 侧统一判定，拒绝时不落支付记录）
+	// #3521/#3578 乐币抵扣入口校验（prepay 侧统一判定，拒绝时不落支付记录）
 	giftUsedCents := models.FromYuan(req.GiftUsed)
 	if req.GiftUsed < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣金额不合法"})
+		return
+	}
+	if req.GiftUsed > 0 && (req.GiftUsed != math.Trunc(req.GiftUsed) || giftUsedCents%100 != 0) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币必须为整点数（100 分/点）"})
 		return
 	}
 	if req.GiftUsed > 0 && req.CouponCode != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "优惠码与乐币不可同时使用"})
 		return
 	}
-	if req.GiftUsed > 0 && req.OrderType == "membership" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "会员费不支持乐币抵扣"})
+	if req.GiftUsed > 0 && !giftPointsAllowedOrderType(req.OrderType) {
+		if req.OrderType == "membership" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "会员费不支持乐币抵扣"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该支付类型不支持乐币抵扣"})
 		return
 	}
 
@@ -320,6 +328,18 @@ func PrepayOrder(c *gin.Context) {
 			}
 		}
 	}
+	// #3602 D4: damage prepay is priced from the single damage authority
+	// (loadDamagePayment -> computeDamageBreakdown), never the client-supplied
+	// amount. Zero payable damage is rejected before any record is created.
+	if req.OrderType == "damage" && effectiveOrderID != "" {
+		var calcResp PaymentCalculateResponse
+		loadDamagePayment(db, effectiveOrderID, &calcResp)
+		if calcResp.Amount <= 0 {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待支付的定损金额"})
+			return
+		}
+		baseAmount = models.Cents(math.Round(calcResp.Amount))
+	}
 	// #3516: coupon snapshot "original amount" must use the server-priced
 	// pre-coupon base, never models.FromYuan(req.Amount).
 	preCouponBaseAmount := baseAmount
@@ -382,8 +402,13 @@ func PrepayOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币余额不足"})
 			return
 		}
+		rentBaseCents, baseMsg := resolvePrepayGiftBaseCents(db, req.OrderType, effectiveOrderID)
+		if baseMsg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": baseMsg})
+			return
+		}
 		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), tenantID, "")
-		maxGift := models.Cents(math.Floor(float64(grossCents) * ratio))
+		maxGift := models.Cents(math.Floor(float64(rentBaseCents) * ratio))
 		if giftUsedCents > maxGift {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣超出本单上限"})
 			return

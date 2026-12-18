@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3605,
+  "build": "1.0.5d4fe5cf3476",
+  "commit": "5d4fe5cf3476b3d71af6278da5e1a31afb40e76d",
+  "dirty": false,
+  "plan_sha256": "92c2aeb3246cf829f06b368b5052564e9369b15e30a36c83beaed306c1929e5c",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3605.sh r1`",
+      "artifact": "docs/evidence/3605/R1-editprofile-entry.txt",
+      "artifacts": [
+        "docs/evidence/3605/R1-editprofile-entry.txt"
+      ],
+      "exit": 0,
+      "assert": "`EP3605_ENTRY_VISIBLE=1` `EP3605_NO_AUTO_NAV=1` `EP3605_ENTRY_NAV=1` `EP3605_NO_ENTRY_VIDEO_DONE=1` `EP3605_NO_ENTRY_QUERY_FAIL=1` `EP3605_VITEST_EXIT=0`",
+      "actual": "EP3605_ENTRY_VISIBLE=1; EP3605_NO_AUTO_NAV=1; EP3605_ENTRY_NAV=1; EP3605_NO_ENTRY_VIDEO_DONE=1; EP3605_NO_ENTRY_QUERY_FAIL=1; EP3605_VITEST_EXIT=0; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "不完整批次无入口 `EP3605_ENTRY_VISIBLE=0` 或渲染即导航 `EP3605_NO_AUTO_NAV=0` 或点击未跳 `/pages-weapp/face-verify/index` `EP3605_ENTRY_NAV=0` 或常规/失败场景误出入口 `EP3605_NO_ENTRY_*=0` 或 vitest 失败 `EP3605_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "负例已断言：has_video=true、latest_batch 缺省、status 50000、非布尔字段均无 CTA 且保留「实名认证待审核」；点击前无 Taro.navigateTo，点击后跳转 /pages-weapp/face-verify/index；status URL 仅单 /api 前缀；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3605.sh r2`",
+      "artifact": "docs/evidence/3605/R2-faceverify-stale-panel.txt",
+      "artifacts": [
+        "docs/evidence/3605/R2-faceverify-stale-panel.txt"
+      ],
+      "exit": 0,
+      "assert": "`FV3605_PANEL_NO_MARKER=1` `FV3605_STALE_HINT=1` `FV3605_STALE_NO_VIDEO_BTN=1` `FV3605_STALE_RECAPTURE_PHOTO_ONLY=1` `FV3605_MARKER_VIDEO_BTN=1` `FV3605_VIDEO_DONE_NO_PANEL=1` `FV3605_VITEST_EXIT=0`",
+      "actual": "FV3605_PANEL_NO_MARKER=1; FV3605_STALE_HINT=1; FV3605_STALE_NO_VIDEO_BTN=1; FV3605_STALE_RECAPTURE_PHOTO_ONLY=1; FV3605_MARKER_VIDEO_BTN=1; FV3605_VIDEO_DONE_NO_PANEL=1; FV3605_VITEST_EXIT=0; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "无 marker 面板不可见 `FV3605_PANEL_NO_MARKER=0` 或缺失效提示 `FV3605_STALE_HINT=0` 或无路径仍显示继续上传 `FV3605_STALE_NO_VIDEO_BTN=0` 或缺重采/仅提交照片 `FV3605_STALE_RECAPTURE_PHOTO_ONLY=0` 或有路径无继续上传 `FV3605_MARKER_VIDEO_BTN=0` 或 has_video 仍出面板 `FV3605_VIDEO_DONE_NO_PANEL=0` 或 vitest 失败即 FAIL",
+      "negative_result": "负例已断言：无 marker 仍显示面板与失效提示且无继续上传按钮、有重采/仅提交照片；点仅提交照片后面板关闭且 toast「已提交照片，等待审核」；has_video=true 清除陈旧 marker 且无面板；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3605.sh r3`",
+      "artifact": "docs/evidence/3605/R3-regression-build.txt",
+      "artifacts": [
+        "docs/evidence/3605/R3-regression-build.txt"
+      ],
+      "exit": 0,
+      "assert": "`MOBILE_VITEST_EXIT=0` `MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_VITEST_EXIT=0; H5_BUILD_EXIT=0; MOBILE_H5_BUILD_EXIT=0; WEAPP_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "vitest 失败 `MOBILE_VITEST_EXIT!=0` 或 ESLint 失败 `MOBILE_ESLINT_EXIT!=0` 或 `no-undef>0` 或 H5/weapp 构建失败 `MOBILE_*_BUILD_EXIT!=0` 或 wxml 命中原生 HTML 标签 `WEAPP_RAW_HTML_COUNT>0` 即 FAIL",
+      "negative_result": "变更源文件 ESLint exit 0 且 no-undef=0；定向 vitest（新测试 + 3006/3486/3491/3314/3573/3531/3517）exit 0；fresh build:h5/build:weapp exit 0；wxml 原生 HTML 探针命中 0；RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3605.sh r4`",
+      "artifact": "docs/evidence/3605/R4-docs.txt",
+      "artifacts": [
+        "docs/evidence/3605/R4-docs.txt"
+      ],
+      "exit": 0,
+      "assert": "`DOC_UI_3605=1` `DOC_CASES_3605=1` `DOC_DIFF_3605=1`",
+      "actual": "DOC_UI_3605=1; DOC_CASES_3605=1; DOC_DIFF_3605=1; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档未写入入口或不完整 pending/无 marker 面板口径 `DOC_*=0` 即 FAIL",
+      "negative_result": "ui.md / id-photos.md / h5-weapp-differences.md 均含「查看实名认证进度」入口与无 marker/路径失效恢复面板口径；静态 grep 命中；RESULT: PASS",
+      "pass": true
+    }
+  ]
+}

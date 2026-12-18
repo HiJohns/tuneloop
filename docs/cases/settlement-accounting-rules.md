@@ -5,6 +5,8 @@
 >
 > **确认记录**：2026-10-24 用户确认 §1–§8 全部口径（净额、乐币不双扣、term_version、补缴含超收退款、Cents + dry-run 分批、返点五项、逾期费、P2a→P5 顺序），执行 Issue 见 §9（#2278–#2283）。
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ## 0. 统一符号
 
 - `Paid` = `Σ order_payment_records(type='payment', status='paid').amount`
@@ -21,7 +23,9 @@
 
 ## 2. `record.Amount` 与乐币
 
+- **使用范围（#3578）**：仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币；押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；乐币基数为券后租金 `R_after_coupon`，比例为下单快照 `points_policy_snapshot` 的 `ratio_snapshot`，1 乐币 = 1 元、整点使用。
 - **裁定**：prepay 时已扣乐币/优惠；回调**不得**再从 `cash_paid` 扣 gift。乐币只体现在 `gift_points_used` 与 `point_batch_consumptions`（FIFO 留痕）。
+- **退还口径**：正常返还只退押金，押金不含乐币，不涉及退乐币（`gift_points_refunded = 0`）；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算 `p_cap`，`p_consumed = min(p_used, p_cap)`，`p_refund = p_used − p_consumed`（整点）；取消订单全额退还实际使用乐币为独立合法路径。
 - 依据：`rent` 路径 `cash_paid = record.Amount` 覆盖写，实际未重复扣；但 `renewal/damage/shortfall/loss` 不覆盖，存在重复扣风险（C2）。
 - 状态：**[已确认 2026-10-24]**：所有路径统一「预付/扣款时已扣乐币，支付回调不再重复扣减」；rent 路径为现状基线，renewal/damage/shortfall/loss 按 P2b 修复。
 
@@ -47,7 +51,8 @@
 - 依据：`wechatpay_callback.go:357-392` 已有分支但缺累加/退款触发；P0 实证 `YL20260914-003` 差 5 分。
 - 状态：**[已确认 2026-10-24]**（P2a 执行；幂等键 + 超收退款）。
 - **超收应结口径（#3551）**：超收应结现金只取落库结算快照 `cash_paid - net_cash`（单位分，`net_cash` 可为负；负数反转后应结仍不小于 0）；旧结算无该快照时按 `Breakdown` 字段回退（段模型 `discounted_rent`、`overdue_fee`、`damage_deducted`、`deposit_deducted_shipping`），无 `Breakdown` 时保留列口径回退。**补缴仅补齐应付时不得生成补缴超收退款**（`excess = 0`，无退款流水/无微信退款调用）；真实多收仍按既有幂等流程退回。
-- **定损到账路径（#3551 Rev 2）**：定损到账（damage）仅补齐应付时不得生成「租赁结算退款」流水/微信退款调用；`net_cash = 0`、`cash_refundable = 0`、`refund_status = completed`、订单 completed，只有真实多收才退。`computeSettlement` 的租金实收（`total_rent_paid` / `contract_rent`）与 refund spec 的现金实收入参必须剔除已计入 `orders.cash_paid` 的 `damage`/`payment_shortfall` 现金（`supplementCashPaid`），同时该现金在 `paidTotal`/`supplement_paid` 中只计一次，避免补款被当成租金实收而误退。`order_term_versions` 初始版本 `total_amount` 与不可变 `pricing_breakdown.total_amount` 均为**分**单位；历史被 ×100 写入的 `version=1` 行由 `LoadTermVersions` 读侧按 `pricing_breakdown.total_amount` 精确归一，不改写快照、不新增 DML。
+- **定损到账路径（#3551 Rev 2）**：定损到账（damage）仅补齐应付时不得生成「租赁结算退款」流水/微信退款调用；`net_cash = 0`、API `cash_refundable` = 0 且落库 `settlements.cash_refundable`（实际现金净退款）= 0、`refund_status = completed`、订单 completed，只有真实多收才退。`computeSettlement` 的租金实收（`total_rent_paid` / `contract_rent`）与 refund spec 的现金实收入参必须剔除已计入 `orders.cash_paid` 的 `damage`/`payment_shortfall` 现金（`supplementCashPaid`），同时该现金在 `paidTotal`/`supplement_paid` 中只计一次，避免补款被当成租金实收而误退。`order_term_versions` 初始版本 `total_amount` 与不可变 `pricing_breakdown.total_amount` 均为**分**单位；历史被 ×100 写入的 `version=1` 行由 `LoadTermVersions` 读侧按 `pricing_breakdown.total_amount` 精确归一，不改写快照、不新增 DML。
+- **定损净缺口口径（#3602）**：定损补缴/退还的单一权威为 `computeDamageBreakdown`（复用 `computeSettlement` 的折后租金、未争议定损、物流与已付合计含押金；`deposit_deduction` 为信息项；租金券已折入租金不重复计入）。四入口同源：面板预览（`buildDamagePanelData`）、接受定损（`POST /api/appeals/:id/agree`）、支付页计算（`POST /api/pay/calculate`）与预支付（`POST /api/pay/prepay`）。预支付对 `order_type=damage` 采用服务端定价并忽略客户端 `amount`，无待付金额返回 40900 不落 pending。支付页小票 `details` 全部为分（int64 分）且满足等式 `pay_amount = max(0, rent_subtotal + shipping_fee + damage_amount - paid_total)`；面板预览沿用 #3291 D-9 不扣逾期，不产生 180/81 等错值。
 
 ## 5. `total_spending` 单位
 
@@ -104,9 +109,10 @@
 
 | # | 原则 |
 |---|---|
-| P1 | **押金 ≠ 折扣**：押金独立账户，归还时退还（可扣逾期/定损/物流），不参与租金折算、不作乐币基数 |
-| P2 | **应付租金按标价重算**：`R_actual = 标价日租 × 实际天数`（含阶梯），禁止用「实付 ÷ 标价」倒推日租 |
-| P3 | **乐币只抵租金且有上限**：`cap = floor(R_actual × ratio_snapshot)`；超额退点、少用不补、不折现 |
+| P1 | **押金 ≠ 折扣**：押金独立账户，归还时退还（可扣逾期/定损/物流），不参与租金折算、不作乐币基数；押金不含乐币 |
+| P2 | **应付租金按标价重算**：`R_actual = 标价日租 × 实际天数`（含阶梯），禁止用「实付 ÷ 标价」倒推日租；提前归还以券后租金 `R_after_coupon_actual` 计算上限 |
+| P3 | **乐币只抵租金且有上限**：仅 `rent`/`renewal` 可使用乐币，比例为下单快照 `ratio_snapshot`（`points_policy_snapshot`），整点使用；`cap = floor(R_after_coupon_actual × ratio_snapshot)`；超额退点、少用不补、不折现；**正常返还只退押金**（不涉及退乐币，`p_refund = 0`）；取消订单全额退还实际使用乐币为独立合法路径 |
+| P4 | **展示/账本分账**：API `cash_refundable` = 现金退款毛额（即 breakdown `cash_refundable_gross`）、`net_cash` = 执行口径；落库 `settlements.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`；前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」 |
 
 ### 10.2 分账户公式（金额整数分 / 乐币整数点）
 
@@ -115,16 +121,16 @@
 # 比例：整型 ratio_num / ratio_den（30% → 3/10），禁止浮点
 # 租金三层：R_actual_list_cents（券前标价）→ coupon_discount_cents → R_after_coupon_cents
 
-# 乐币（基数为券后实际租金；Q16：券在前）
+# 乐币（仅 rent/renewal；支付侧基数为券后租金 R_after_coupon，结算退款按实际租期重算为 R_after_coupon_actual，即下文 R_after_coupon_cents；Q16：券在前；整点）
 cap_points        = floor(R_after_coupon_cents * ratio_num / (100 * ratio_den))
 p_consumed_points = min(p_used_points, cap_points)
-p_refund_points   = p_used_points - p_consumed_points
+p_refund_points   = p_used_points - p_consumed_points  # 正常返还只退押金 => 0；提前归还超额退点；取消订单全额退还为独立路径
 
 # 租金账户（现金，分）
 rent_cash_paid_net_cents = 分配账本读取（禁止用 cash_paid_net − deposit_held 反推）
-rent_cash_due_cents   = R_after_coupon_cents - p_consumed_points * 100
-rent_refund_cents     = max(0, rent_cash_paid_cents - rent_cash_due_cents)
-rent_shortfall_cents  = max(0, rent_cash_due_cents - rent_cash_paid_cents)
+rent_cash_due_cents   = R_after_coupon_cents - PointsToCashCents(p_consumed_points)
+rent_refund_cents     = max(0, rent_cash_paid_net_cents - rent_cash_due_cents)
+rent_shortfall_cents  = max(0, rent_cash_due_cents - rent_cash_paid_net_cents)
 
 # 押金账户（争议隔离：仅无争议金额参与扣款）
 deductions_total_cents      = overdue_penalty + damage + logistics
@@ -134,7 +140,7 @@ deposit_refund_cents        = deposit_held_cents - deposit_deductions_cents
 other_fee_shortfall_cents   = max(0, undisputed_deductions_cents - deposit_held_cents)
 
 # 汇总（执行层）
-cash_refundable_cents = rent_refund_cents + deposit_refund_cents
+cash_refundable_cents = rent_refund_cents + deposit_refund_cents   # 毛额（API cash_refundable）；落库 settlements.cash_refundable = max(0, net_cash_cents)
 cash_payable_cents    = rent_shortfall_cents + other_fee_shortfall_cents
 net_cash_cents        = cash_refundable_cents - cash_payable_cents
 ```
@@ -145,8 +151,8 @@ net_cash_cents        = cash_refundable_cents - cash_payable_cents
 ### 10.3 不变量（实现与测试必须校验）
 
 ```text
-net_cash_cents + p_refund_points * 100
-  = cash_paid_cents + p_used_points * 100
+net_cash_cents + PointsToCashCents(p_refund_points)
+  = cash_paid_cents + PointsToCashCents(p_used_points)
     − R_after_coupon_cents − deductions_total_cents
 # 券不是支付，已体现在「实收减少」与「券后租金减少」两侧
 ```
@@ -158,9 +164,11 @@ net_cash_cents + p_refund_points * 100
 
 | # | 决议 |
 |---|---|
-| Q8 | 新单**必须足额收款**：`cash_paid = R_list − p_used + deposit`；历史少收单标 `legacy_underpaid` 不追溯 |
-| Q11 | 乐币比例取**下单快照**（`points_policy_snapshot`），不溯既往；缺快照 fallback 最新并标 `legacy_policy` |
+| Q8 | 新单**必须足额收款**：`cash_paid = R_after_coupon_cents − PointsToCashCents(p_used) + deposit_cents`（券在前，Q16）；历史少收单标 `legacy_underpaid` 不追溯 |
+| Q11 | 乐币比例取**下单快照**（`points_policy_snapshot` 的 `ratio_snapshot`），不溯既往；缺快照 fallback 最新并标 `legacy_policy`；仅 `rent`/`renewal` 可用乐币，券后租金为基数、整点使用 |
 | Q13 | **执行层净额结清**（多退少补一次完成）；核算仍分账户，账本保留两条以上分录 |
+| Q16 | 优惠券在前、乐币在后；上限按 `R_after_coupon_actual`（券后实际租金）× `ratio_snapshot`，整点；正常返还只退押金，不涉及退乐币；取消订单全额退实际使用乐币为独立合法路径 |
+| 展示/账本 | API `cash_refundable` = 现金退款毛额（`net_cash` = 执行口径）、落库 `settlements.cash_refundable` = 实际现金净退款、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`；前端分列现金退款/乐币退还/退款合计 |
 
 ### 10.5 净额结清的三条硬约束
 
@@ -191,6 +199,6 @@ net_cash_cents + p_refund_points * 100
 
 ### 10.8 待确认（不阻塞文档定稿）
 
-Q1 乐币基数=实际标价租金、Q2 floor、Q3 整数分、Q4 扣款顺序 逾期→定损→物流、Q5 押金不抵租金、
+Q1 乐币基数=券后租金（`R_after_coupon`；提前归还按券后实际租金 `R_after_coupon_actual` 重算）、Q2 floor、Q3 整数分、Q4 扣款顺序 逾期→定损→物流、Q5 押金不抵租金、
 Q6 续费同合同累计、Q7 历史不重算、Q9 乐币原路冲正、Q10 取消三档、Q12 阶梯按实际天数重算；
 **Q16 已确认：券在前、乐币上限按券后实际租金**；**Q17 已确认：支付分配账本列入本期**。
