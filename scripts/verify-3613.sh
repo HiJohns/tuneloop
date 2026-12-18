@@ -182,6 +182,13 @@ run_r1() {
   want_from_log TECH_QUOTES_LIST_EXCLUDES_FOREIGN_SITE 1 "$WORK/r1.clean.log"
   want_from_log SITE_TECH_QUOTES_ISOLATED 1 "$WORK/r1.clean.log"
   want_from_log MULTI_ROLE_TECH_QUOTE_STATUS 200 "$WORK/r1.clean.log"
+  want_from_log MULTI_ROLE_TECH_REQUOTE_STATUS 200 "$WORK/r1.clean.log"
+  want_from_log MULTI_ROLE_REQUOTE_ATTRIBUTED_REQUEST_SITE 1 "$WORK/r1.clean.log"
+  want_from_log SITE_TECH_REQUOTE_REGRESSION_STATUS 200 "$WORK/r1.clean.log"
+  want_from_log MERCHANT_TECH_REQUOTE_STATUS 200 "$WORK/r1.clean.log"
+  want_from_log NON_SITE_TECH_REQUOTE_STATUS 403 "$WORK/r1.clean.log"
+  want_from_log SITE_MEMBER_REQUOTE_STATUS 403 "$WORK/r1.clean.log"
+  want_from_log FOREIGN_TECH_REQUOTE_DENIED 1 "$WORK/r1.clean.log"
   want_from_log SERVICE_MINE_LIST_HAS_PENDING 1 "$WORK/r1.clean.log"
   want_from_log SERVICE_QUOTE_STATUS 200 "$WORK/r1.clean.log"
   emit_check R1_GO_TEST_EXIT "$rc" 0

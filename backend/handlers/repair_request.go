@@ -1081,13 +1081,9 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 	if req.ControlledSiteID != nil {
 		requoteSiteID = *req.ControlledSiteID
 	}
-	requoteAllowed := false
-	for _, m := range resolveOperatorSiteMemberships(db, userID) {
-		if m.SiteID == requoteSiteID && m.Role == "repair_technician" {
-			requoteAllowed = true
-			break
-		}
-	}
+	// #3613：按成员有效角色集合判定（roles 优先，回退主角色），复合角色
+	// （site_member + repair_technician）站点技师不再被主角色过滤拒绝。
+	requoteAllowed := hasSiteRole(resolveOperatorSiteMemberships(db, userID), requoteSiteID, services.RoleRepairTechnician)
 	// #3258 D-7/E8：商户级技师没有 site_members 行；网点属于本商户即可重新报价。
 	if !requoteAllowed {
 		requoteAllowed = merchantTechnicianCoversSite(ctx, db, requoteSiteID)
@@ -1127,18 +1123,20 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 		}
 	}
 
-	// Determine technician's site
-	var siteID string
-	var localUser models.User
-	if err := db.Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
-		var members []models.SiteMember
-		db.Where("user_id = ? AND role = ?", localUser.ID, "repair_technician").Limit(1).Find(&members)
-		if len(members) > 0 {
-			siteID = members[0].SiteID
+	// Determine technician's site: find the caller's membership at the
+	// request/controlled site whose effective role set contains
+	// repair_technician (#3613); fall back to requoteSiteID for
+	// merchant-level technicians without site_members rows (#3258 D-7/E8).
+	siteID := ""
+	for _, m := range resolveOperatorSiteMemberships(db, userID) {
+		if m.SiteID != requoteSiteID {
+			continue
+		}
+		if hasSiteRole([]siteMembership{m}, m.SiteID, services.RoleRepairTechnician) {
+			siteID = m.SiteID
+			break
 		}
 	}
-	// #3258 D-7/E8：去网点化的技师没有 site_members 行 → 报价归属**工单网点**
-	// （req.SiteID / ControlledSiteID），与 quote.go 的商户级兜底口径一致。
 	if siteID == "" {
 		siteID = requoteSiteID
 	}

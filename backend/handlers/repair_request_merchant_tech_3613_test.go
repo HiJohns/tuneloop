@@ -38,10 +38,11 @@ type fixture3613 struct {
 	techLocal     string
 	siteStaffSub  string
 	noSiteSub     string
-	multiRoleSub  string
-	siteTechSub   string
-	customerSub   string
-	customerLocal string
+	multiRoleSub   string
+	siteTechSub    string
+	foreignTechSub string
+	customerSub    string
+	customerLocal  string
 }
 
 func setupFixture3613(t *testing.T) *fixture3613 {
@@ -92,6 +93,7 @@ func setupFixture3613(t *testing.T) *fixture3613 {
 	f.noSiteSub, _ = mkUser(f.merchantA, f.merchantA, "no-site-staff")
 	f.multiRoleSub, _ = mkUser(f.merchantA, f.merchantA, "multi-role-tech")
 	f.siteTechSub, _ = mkUser(f.merchantA, f.merchantA, "site-tech")
+	f.foreignTechSub, _ = mkUser(f.foreignTenant, f.foreignTenant, "foreign-tech")
 	f.customerSub, f.customerLocal = mkUser(f.merchantA, f.merchantA, "customer")
 
 	siteMember := func(sub, siteID, role string, roles []string) {
@@ -118,6 +120,13 @@ func actorTech3613(f *fixture3613, sub string) testutil.TestActor {
 func actorStaff3613(f *fixture3613, sub string) testutil.TestActor {
 	return testutil.TestActor{
 		TenantID: f.merchantA, OrgID: f.merchantA, UserID: sub, Role: "STAFF",
+	}
+}
+
+func actorForeignTech3613(f *fixture3613, sub string) testutil.TestActor {
+	return testutil.TestActor{
+		TenantID: f.foreignTenant, OrgID: f.foreignTenant, UserID: sub, Role: "STAFF",
+		FunctionalRoles: []string{"repair_technician"},
 	}
 }
 
@@ -325,6 +334,40 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 		`{"quote_repair_cents":10000,"quote_material_cents":1000,"quote_logistics_cents":500}`,
 		tech, gin.Params{{Key: "id", Value: foreignServiceID}}, svcH.Quote)
 
+	// Rev 2 (#3613): Requote effective-role gating + quote attribution.
+	reqRepairMulti := seedRepairReq3613(t, db, f.merchantA, f.site1, models.RepairReqStatusRepairing)
+	reqRepairSiteTech := seedRepairReq3613(t, db, f.merchantA, f.site1, models.RepairReqStatusRepairing)
+	reqRepairMerchantS2 := seedRepairReq3613(t, db, f.merchantA, f.site2, models.RepairReqStatusRepairing)
+	reqRepairNonSite := seedRepairReq3613(t, db, f.merchantA, f.site2, models.RepairReqStatusRepairing)
+	reqRepairSiteMember := seedRepairReq3613(t, db, f.merchantA, f.site1, models.RepairReqStatusRepairing)
+	reqRepairForeign := seedRepairReq3613(t, db, f.merchantA, f.site1, models.RepairReqStatusRepairing)
+
+	requoteBody := `{"material_fee":30,"service_fee":40,"logistics_fee":0,"duration":"2天","comment":"requote"}`
+	requoteCall := func(reqID string, actor testutil.TestActor) *httptest.ResponseRecorder {
+		return call3613(t, http.MethodPost, "/repair-requests/"+reqID+"/requote", requoteBody, actor,
+			gin.Params{{Key: "id", Value: reqID}}, rrHandler.Requote)
+	}
+
+	multiRequote := requoteCall(reqRepairMulti.ID, multiRole)
+	multiRequoteStatus := multiRequote.Code
+	multiRequoteAttributed := 0
+	var multiRequoteQuote models.RepairQuote
+	if err := db.Where("repair_request_id = ? AND is_renegotiation = ?", reqRepairMulti.ID, true).
+		First(&multiRequoteQuote).Error; err == nil && multiRequoteQuote.SiteID == reqRepairMulti.SiteID {
+		multiRequoteAttributed = 1
+	}
+
+	siteTechRequote := requoteCall(reqRepairSiteTech.ID, siteTech)
+	siteTechRequoteStatus := siteTechRequote.Code
+	merchantRequote := requoteCall(reqRepairMerchantS2.ID, tech)
+	merchantRequoteStatus := merchantRequote.Code
+	nonSiteRequote := requoteCall(reqRepairNonSite.ID, siteTech)
+	nonSiteRequoteStatus := nonSiteRequote.Code
+	siteMemberRequote := requoteCall(reqRepairSiteMember.ID, siteStaff)
+	siteMemberRequoteStatus := siteMemberRequote.Code
+	foreignRequote := requoteCall(reqRepairForeign.ID, actorForeignTech3613(f, f.foreignTechSub))
+	foreignRequoteDenied := foreignRequote.Code == http.StatusForbidden || foreignRequote.Code == http.StatusNotFound
+
 	emit := func(name string, v int) {
 		fmt.Printf("%s=%d\n", name, v)
 	}
@@ -346,6 +389,13 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	emit("TECH_QUOTES_LIST_EXCLUDES_FOREIGN_SITE", flag(quotesExcludeForeignSite))
 	emit("SITE_TECH_QUOTES_ISOLATED", flag(siteQuotesIsolated))
 	emit("MULTI_ROLE_TECH_QUOTE_STATUS", multiStatus)
+	emit("MULTI_ROLE_TECH_REQUOTE_STATUS", multiRequoteStatus)
+	emit("MULTI_ROLE_REQUOTE_ATTRIBUTED_REQUEST_SITE", multiRequoteAttributed)
+	emit("SITE_TECH_REQUOTE_REGRESSION_STATUS", siteTechRequoteStatus)
+	emit("MERCHANT_TECH_REQUOTE_STATUS", merchantRequoteStatus)
+	emit("NON_SITE_TECH_REQUOTE_STATUS", nonSiteRequoteStatus)
+	emit("SITE_MEMBER_REQUOTE_STATUS", siteMemberRequoteStatus)
+	emit("FOREIGN_TECH_REQUOTE_DENIED", flag(foreignRequoteDenied))
 	emit("SERVICE_MINE_LIST_HAS_PENDING", flag(svcHasPending))
 	emit("SERVICE_QUOTE_STATUS", svcQuoteStatus)
 
@@ -362,6 +412,13 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	require.True(t, quotesExcludeForeignSite, "merchant tech must not see foreign-site quote")
 	require.True(t, siteQuotesIsolated, "site technician must only see own-site quotes")
 	require.Equal(t, http.StatusOK, multiStatus, "multi-role site technician quote body=%s", multiSubmit.Body.String())
+	require.Equal(t, http.StatusOK, multiRequoteStatus, "multi-role site technician requote body=%s", multiRequote.Body.String())
+	require.Equal(t, 1, multiRequoteAttributed, "multi-role requote must be attributed to the request/controlled site")
+	require.Equal(t, http.StatusOK, siteTechRequoteStatus, "site technician requote regression body=%s", siteTechRequote.Body.String())
+	require.Equal(t, http.StatusOK, merchantRequoteStatus, "merchant technician requote body=%s", merchantRequote.Body.String())
+	require.Equal(t, http.StatusForbidden, nonSiteRequoteStatus, "non-site technician requote must be 403 body=%s", nonSiteRequote.Body.String())
+	require.Equal(t, http.StatusForbidden, siteMemberRequoteStatus, "site member requote must be 403 body=%s", siteMemberRequote.Body.String())
+	require.True(t, foreignRequoteDenied, "foreign merchant technician requote must be denied, got %d body=%s", foreignRequote.Code, foreignRequote.Body.String())
 	require.True(t, svcHasPending, "merchant tech scope=mine must see own pending_quote service")
 	require.Equal(t, http.StatusOK, svcQuoteStatus, "service quote body=%s", svcQuote.Body.String())
 	require.True(t, svcCrossQuote.Code == http.StatusForbidden || svcCrossQuote.Code == http.StatusNotFound,
