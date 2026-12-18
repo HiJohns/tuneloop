@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3578,
-  "build": "1.0.35fb9e51baab",
-  "commit": "35fb9e51baab7b981271cf73c589a2846f40ce24",
+  "build": "1.0.ce5e64c2686f",
+  "commit": "ce5e64c2686f7fb91283d2a4f59abe34f85a620b",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -24,7 +24,7 @@
       "actual": "DOC_FILES_CHECKED=8 DOC_COMMON_POLICY_ALL=1 DOC_MEMBERSHIP_POLICY=1 DOC_LEASE_POLICY=1 DOC_SETTLEMENT_SPEC_POLICY=1 DOC_ACCOUNTING_POLICY=1 DOC_FEATURES_POLICY=1 DOC_API_POLICY=1 DOC_CASES_POLICY=1 DOC_UI_POLICY=1 DOC_FORBIDDEN_CONFLICTS=0 R1_OK=1；末行 RESULT: PASS",
       "expected": "12 个 token 取上述值",
       "negative": "任一禁止旧串残留（本单实收/当前级别 pay_ratio/赠点退回/cap_rate 等）→ `DOC_FORBIDDEN_CONFLICTS` 非 0；任一文档缺公共政策句 → `DOC_COMMON_POLICY_ALL` 或对应文件标记归零；任一命中 → `R1_OK` 归零且 exit 1",
-      "negative_result": "临时注入文档负例（round 3 修复）：向 docs/cases/settlement-accounting-rules.md 追加「cash_paid = R_list − p_used + deposit」「R_after_coupon_actual − p_consumed」「R_after_coupon_actual − min(p_used, cap_actual)」、向 docs/cases/lease.md 追加「合同标价租金 − p_used」后运行 r1，检测返回 exit 1、DOC_FORBIDDEN_CONFLICTS=4、R1_OK=0（4=旧付款基式/未换算 actual 减点式/未换算 min 式/合同标价旧式）；恢复后重跑 PASS。此前负例（Q1 实际标价租金、A0/pay_ratio 付款侧 _actual、cases.md 点数面板/非租金 ✅/赠点分账到账/本次可用¥20.00 等 9 条、本单实收、移除公共句）仍判红。",
+      "negative_result": "临时注入文档负例（round 4 修复）：向 docs/spec/api/api.md 追加 12 条旧口径串（\"total_refund\": 45000、\"cash_refundable\": 450.00、\"gift_points_refunded\": 125.00、1 点 = 1 分、9900 点、\"amount\": 100.00、\"balance_after\": 100.00、p_consumed_points * 100、p_refund_points * 100、p_used_points * 100、rent_cash_paid_cents - rent_cash_due_cents、rent_cash_due_cents - rent_cash_paid_cents）后运行 r1，检测返回 exit 1、DOC_FORBIDDEN_CONFLICTS=12、R1_OK=0（12 条新增标记全部命中）；恢复后重跑 PASS。此前负例（cash_paid = R_list − p_used + deposit、R_after_coupon_actual − p_consumed、R_after_coupon_actual − min(p_used, cap_actual)、合同标价租金 − p_used、Q1 实际标价租金、A0/pay_ratio 付款侧 _actual、cases.md 点数面板/非租金 ✅/赠点分账到账/本次可用¥20.00 等 9 条、本单实收、移除公共句）仍判红。",
       "pass": true
     },
     {
