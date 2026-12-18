@@ -1,0 +1,10 @@
+# build=1.0.4cc1513fbdfb # commit=4cc1513fbdfb1ad2ee48a9a6a5f99f2125af24a3 # dirty=false
+# r5 eslint_exit=0 no_undef=0
+# r5 h5_build_exit=0
+# r5 weapp_build_exit=0 raw_html_files=0
+R5_ESLINT_UNDEF=0
+R5_H5_BUILD_EXIT=0
+R5_WEAPP_BUILD_EXIT=0
+R5_WEAPP_RAW_HTML_COUNT=0
+R5_OK=1
+RESULT: PASS

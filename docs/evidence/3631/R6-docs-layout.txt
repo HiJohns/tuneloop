@@ -1,0 +1,6 @@
+# build=1.0.4cc1513fbdfb # commit=4cc1513fbdfb1ad2ee48a9a6a5f99f2125af24a3 # dirty=false
+R6_UI_DOC_LAYOUT=1
+R6_DIFF_DOC_A35=1
+R6_NEG_DETECTOR=1
+R6_OK=1
+RESULT: PASS
