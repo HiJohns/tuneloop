@@ -53,6 +53,7 @@ const FIXTURES = {
       has_second_doc: true,
       id_photo_other_verified: false,
       id_info_collected: true,
+      id_photo_other_type: 'student',
     },
   ],
 };
@@ -226,7 +227,8 @@ async function main() {
     !headers.includes(norm('审核类型')) ? 1 : 0;
 
   const regRow = rows.find((r) => rowTarget(r) === norm('身份证'));
-  const secondRow = rows.find((r) => rowTarget(r) === norm('第二证件'));
+  // #3603：second_doc 首列显示用户所选类型（本 fixture 为 student → 学生证）。
+  const secondRow = rows.find((r) => rowTarget(r) === norm('学生证'));
   if (!regRow || !secondRow) {
     details.error = 'target rows not found';
     details.targets = rows.map((r) => rowTarget(r));
@@ -242,7 +244,7 @@ async function main() {
     regTarget === norm('身份证') && firstCellText(regRow) === norm('身份证') &&
     firstCellHasTag(regRow) === 0 ? 1 : 0;
   measurements.R2_SECOND_TARGET_OK =
-    secondTarget === norm('第二证件') && firstCellText(secondRow) === norm('第二证件') &&
+    secondTarget === norm('学生证') && firstCellText(secondRow) === norm('学生证') &&
     firstCellHasTag(secondRow) === 0 ? 1 : 0;
 
   const bodyText = document.body.innerText || '';

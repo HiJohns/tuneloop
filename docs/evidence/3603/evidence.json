@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3603,
+  "build": "1.0.6af084bfcf58",
+  "commit": "6af084bfcf58cfdebf41ca410de78450821e2dfe",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3603.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3603/R1-pc-merged-target.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_COLUMNS_OK=1` `R1_ID_TARGET_OK=1` `R1_TYPE_TARGETS_OK=1` `R1_UNSET_TARGET_OK=1` `R1_NO_TYPE_PREFIX_OK=1` `R1_MODAL_TYPE_OK=1` `R1_HISTORY_TYPE_OK=1` `R1_RENDER_ERRORS=0` `R1_NODE_EXIT=0`（esbuild + Chromium 真实 DOM render）",
+      "actual": "exit=0；首行 provenance（# build=1.0.6af084bfcf58 # commit=6af084bfcf58cfdebf41ca410de78450821e2dfe # dirty=false）；R1_COLUMNS_OK=1 R1_ID_TARGET_OK=1 R1_TYPE_TARGETS_OK=1 R1_UNSET_TARGET_OK=1 R1_NO_TYPE_PREFIX_OK=1 R1_MODAL_TYPE_OK=1 R1_HISTORY_TYPE_OK=1 R1_RENDER_ERRORS=0 R1_NODE_EXIT=0；末行 RESULT: PASS（esbuild + Chromium 真实 DOM render）",
+      "expected": "9 个 token 取上述值",
+      "negative": "保留独立第二证件类型列 → `R1_COLUMNS_OK=0`；身份证行非身份证 → `R1_ID_TARGET_OK=0`；第二证件类型映射错 → `R1_TYPE_TARGETS_OK=0`；空类型显示身份证/空白/`-` → `R1_UNSET_TARGET_OK=0`；出现 `第二证件类型：` 前缀/旧 testid → `R1_NO_TYPE_PREFIX_OK=0`；弹窗/历史丢类型 → `R1_MODAL_TYPE_OK=0`/`R1_HISTORY_TYPE_OK=0`；渲染报错 → `R1_RENDER_ERRORS>0`；node 失败 → `R1_NODE_EXIT` 非 0",
+      "negative_result": "红绿实证：baseline 页面 + 新 harness（docs/evidence/3603/R1-red-defect.txt）R1_COLUMNS_OK=0 R1_TYPE_TARGETS_OK=0 R1_UNSET_TARGET_OK=0 R1_NO_TYPE_PREFIX_OK=0 HARNESS_ASSERT_OK=0 / R1_RED_EXIT=1；fix commit 上复跑全部 token=期望值、R1_NODE_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3603.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3603/R2-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_UI_MERGED=1` `R2_CASES_MERGED=1` `R2_OLD_COLUMN_ABSENT=1` `R2_MODAL_DOC_KEPT=1`",
+      "actual": "exit=0；首行 provenance（dirty=false）；R2_UI_MERGED=1 R2_CASES_MERGED=1 R2_OLD_COLUMN_ABSENT=1 R2_MODAL_DOC_KEPT=1；末行 RESULT: PASS（静态文档 grep 断言）",
+      "expected": "4 个 token 取上述值",
+      "negative": "ui.md/cases 缺合并列或历史兼容文案 → 对应 MERGED=0；保留独立列现行描述 → `R2_OLD_COLUMN_ABSENT=0`；删弹窗/历史类型说明 → `R2_MODAL_DOC_KEPT=0`",
+      "negative_result": "docs/spec/ui/ui.md 与 docs/cases/id-photos.md 按 #3603 合并列口径更新；独立「第二证件类型」列/queue-second-doc-type/第二证件类型：前缀等旧现行描述均移除；弹窗与历史只读类型 testid/空值「未指定（历史数据）」保留，4 个 token 均=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3603.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3603/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_NODE_UNIT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_ESLINT_EXIT=0` `R3_PC_BUILD_EXIT=0` `R3_LEGACY_3562_EXIT=0` `R3_LEGACY_3548_EXIT=0` `R3_LEGACY_3560_EXIT=0`",
+      "actual": "exit=0；首行 provenance（dirty=false）；R3_NODE_UNIT_EXIT=0 R3_ESLINT_UNDEF=0 R3_ESLINT_EXIT=0 R3_PC_BUILD_EXIT=0 R3_LEGACY_3562_EXIT=0 R3_LEGACY_3548_EXIT=0 R3_LEGACY_3560_EXIT=0；末行 RESULT: PASS（15 tests pass / 0 fail；legacy harness HARNESS_ASSERT_OK=1）",
+      "expected": "7 个 token 取上述值",
+      "negative": "单测失败 → 对应 `*_EXIT` 非 0；未定义变量 → `R3_ESLINT_UNDEF>0`；ESLint/build 失败 → 对应 `*_EXIT` 非 0；旧 DOM harness 回归失败 → 对应 `R3_LEGACY_*_EXIT` 非 0",
+      "negative_result": "Node 22 新增 faceReviewTarget-3603.test.mjs + 既有 faceReviewKind / faceReviewCheck-3298 共 15 tests 全过；ESLint no-undef=0 且 exit=0；vite build exit=0；更新后的 #3562/#3548/#3560 DOM harness 均 exit=0 且 HARNESS_ASSERT_OK=1。",
+      "pass": true
+    }
+  ]
+}

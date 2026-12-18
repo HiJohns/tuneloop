@@ -42,6 +42,17 @@ export function secondDocTypeLabel(value) {
   return SECOND_DOC_TYPE_LABELS[key] || key
 }
 
+// #3603: 队列合并列「认证对象」的历史空类型兼容文案（队列不能空白/显示 `-`/误显身份证）。
+export const SECOND_DOC_UNSET_TARGET_LABEL = '第二证件（未指定类型）'
+
+// #3603: 队列合并列取值——second_doc 显示用户所选类型（未知历史值回退原串），
+// 历史空类型显示固定兼容文案；非 second_doc 的「身份证」由调用方处理。
+export function secondDocTargetLabel(value) {
+  const key = String(value == null ? '' : value).trim()
+  if (!key) return SECOND_DOC_UNSET_TARGET_LABEL
+  return secondDocTypeLabel(key)
+}
+
 export const ID_CARD_PATTERN = /^\d{17}[\dX]$/
 
 export const NAME_CONFIRM_LABEL = '我已核对：身份证上的姓名与上方姓名一致'
