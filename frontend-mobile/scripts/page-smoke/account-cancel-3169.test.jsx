@@ -41,6 +41,7 @@ const h = vi.hoisted(() => {
     toast: vi.fn(),
     resetToHome: vi.fn(),
     navigateTo: vi.fn(),
+    env: { apiBaseUrl: '/api', isMiniProgram: false, isDev: false, version: '1.0.0-test' },
   }
 })
 
@@ -64,10 +65,9 @@ vi.mock('../../src/platform', () => ({
   useDidShow: () => {},
   previewImage: vi.fn(),
   getInputValue: (e) => e.target?.value ?? '',
-  env: { apiBaseUrl: '/api', isMiniProgram: false, isDev: false, version: '1.0.0-test' },
+  env: h.env,
 }))
 
-const CONFIRM_TEXT = '注销账号'
 const NOTICE_ITEMS = [
   '注销后账户立即进入删除状态，且不可恢复',
   '历史订单与发票记录保留，并归属原账户',
@@ -78,6 +78,7 @@ const NOTICE_ITEMS = [
 let AccountCancel
 let Setting
 let renderErrors = 0
+let postResponse = null
 
 const jsonResponse = (status, body) => ({
   ok: status >= 200 && status < 300,
@@ -109,19 +110,31 @@ function renderCancelPage() {
   )
 }
 
+function installRequestMock() {
+  h.request.mockImplementation((url) => {
+    if (String(url).includes('/users/me')) {
+      return Promise.resolve(jsonResponse(200, {
+        code: 20000,
+        data: { id: 'u-3169', phone: '13800008926', email: '3169@example.test' },
+      }))
+    }
+    return Promise.resolve(postResponse || jsonResponse(200, { code: 20000, data: {} }))
+  })
+}
+
 function mockSuccess() {
-  h.request.mockResolvedValue(jsonResponse(200, {
+  postResponse = jsonResponse(200, {
     code: 20000,
     data: { user_id: 'u-3169', cancelled_at: '2026-12-13T00:00:00Z', wx_unbound: true },
-  }))
+  })
 }
 
 function mockError(status, body) {
-  h.request.mockResolvedValue(jsonResponse(status, body))
+  postResponse = jsonResponse(status, body)
 }
 
-async function typeConfirm(value) {
-  fireEvent.input(screen.getByTestId('account-cancel-confirm-input'), { target: { value } })
+function cancelCalls() {
+  return h.request.mock.calls.filter(([url]) => String(url).includes('/user/account/cancel'))
 }
 
 async function typePassword(value) {
@@ -146,6 +159,9 @@ beforeEach(async () => {
   h.request.mockReset()
   h.toast.mockReset()
   h.resetToHome.mockReset()
+  h.env.isMiniProgram = false
+  postResponse = null
+  installRequestMock()
   const cancelMod = await import('../../src/pages/AccountCancel')
   AccountCancel = cancelMod.default
   const settingMod = await import('../../src/pages/Setting')
@@ -192,15 +208,19 @@ describe('#3169 R1 设置页危险入口', () => {
 })
 
 describe('#3169 R2 确认页渲染', () => {
-  it('renders notices, both inputs and the 48px submit button', async () => {
+  it('renders notices, readonly masked phone and the H5 password input with 48px submit', async () => {
     renderErrors = 0
     mockSuccess()
     renderCancelPage()
 
+    await waitFor(() => expect(screen.getByTestId('account-cancel-readonly-account').textContent).toContain('138****8926'))
+
     const noticeHits = NOTICE_ITEMS.filter((text) => screen.queryByText(text) !== null).length
     expect(noticeHits).toBe(4)
 
-    expect(screen.getByTestId('account-cancel-confirm-input')).toBeTruthy()
+    expect(screen.queryByTestId('account-cancel-confirm-input')).toBeNull()
+    expect(screen.getByTestId('account-cancel-confirm-hint').textContent)
+      .toContain('将注销手机号 138****8926 绑定的账号，注销后不可恢复')
     const passwordInput = screen.getByTestId('account-cancel-password-input')
     expect(passwordInput).toBeTruthy()
     // H5 侧必须是遮罩输入（taro-shim 把 Taro Input 映射为原生 input，
@@ -217,34 +237,32 @@ describe('#3169 R2 确认页渲染', () => {
     expect(renderErrors).toBe(0)
     console.info('R2_RENDER_ERRORS=0')
     console.info(`R2_NOTICE_ITEMS=${noticeHits}`)
-    console.info('R2_CONFIRM_INPUT=1')
+    console.info('R2_CONFIRM_INPUT_ABSENT=1')
     console.info('R2_PASSWORD_INPUT=1')
     console.info('R2_SUBMIT_BUTTON=1')
     console.info(`R2_SUBMIT_HEIGHT=${submitHeight}`)
   })
 })
 
-describe('#3169 R3 逐字确认客户端拦截', () => {
-  it('blocks mismatched confirm text without any request, then submits once on match', async () => {
+describe('#3169 R3 无输入直接提交', () => {
+  it('submits once without any confirm input and sends body without forbidden fields', async () => {
     mockSuccess()
     renderCancelPage()
+    await waitFor(() => expect(screen.getByTestId('account-cancel-readonly-account').textContent).toContain('138****8926'))
 
-    await typeConfirm('注销')
     await submit()
-    await waitFor(() => expect(screen.getByTestId('account-cancel-confirm-error')).toBeTruthy())
-    expect(screen.getByTestId('account-cancel-confirm-error').textContent).toContain('请输入「注销账号」以确认')
-    const callsOnMismatch = h.request.mock.calls.length
-    expect(callsOnMismatch).toBe(0)
+    await waitFor(() => expect(cancelCalls().length).toBe(1))
+    const [url, options] = cancelCalls()[0]
+    expect(String(url)).toContain('/user/account/cancel')
+    expect(options.method).toBe('POST')
+    const body = JSON.parse(options.body)
+    expect(body).toEqual({})
+    expect(body).not.toHaveProperty('confirm_text')
+    expect(body).not.toHaveProperty('phone')
+    expect(body).not.toHaveProperty('account')
 
-    await typeConfirm(CONFIRM_TEXT)
-    await submit()
-    await waitFor(() => expect(h.request.mock.calls.length).toBe(1))
-    const callsOnMatch = h.request.mock.calls.length
-    expect(callsOnMatch).toBe(1)
-
-    console.info(`R3_NO_REQUEST_ON_MISMATCH=${callsOnMismatch === 0 ? 1 : 0}`)
-    console.info('R3_CONFIRM_INLINE_ERROR=1')
-    console.info(`R3_REQUEST_ON_MATCH=${callsOnMatch === 1 ? 1 : 0}`)
+    console.info('R3_REQUEST_ON_CLICK=1')
+    console.info('R3_BODY_NO_FORBIDDEN_FIELDS=1')
   })
 })
 
@@ -261,7 +279,6 @@ describe('#3169 R4 阻断态 40921 / 40922', () => {
     })
     renderCancelPage()
 
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
 
     await waitFor(() => expect(screen.getByTestId('account-cancel-blocking-order')).toBeTruthy())
@@ -294,7 +311,6 @@ describe('#3169 R4 阻断态 40921 / 40922', () => {
     })
     renderCancelPage()
 
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
 
     await waitFor(() => expect(screen.getByTestId('account-cancel-blocking-bill')).toBeTruthy())
@@ -322,7 +338,6 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     // 40923 密码不正确 → 行内错误，表单保留。
     mockError(409, { code: 40923, message: '注销确认失败，请重新输入密码' })
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await typePassword('pw-3169')
     await submit()
     await waitFor(() => expect(screen.getByTestId('account-cancel-password-error')).toBeTruthy())
@@ -334,7 +349,6 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     mockError(429, { code: 42900, reason: 'too_many_attempts', data: { retry_after_seconds: 60 } })
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await typePassword('pw-3169')
     await submit()
     await flushAsync()
@@ -359,7 +373,6 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     // 42300 IAM 锁定 → 倒计时 30 秒；推进后递减，到期清等待文案并恢复按钮。
     mockError(423, { code: 42300, reason: 'account_locked', data: { retry_after_seconds: 30 } })
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
     await flushAsync()
     expect(document.body.textContent).toContain('30 秒后重试')
@@ -381,7 +394,6 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     // 40924 IAM 拒绝终止 → 联系客服、不可重试（终态禁用）。
     mockError(409, { code: 40924, reason: 'iam_forbidden', message: 'IAM forbidden' })
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
     await waitFor(() => expect(document.body.textContent).toContain('联系客服'))
     const forbiddenDisabled = screen.getByTestId('account-cancel-submit').disabled
@@ -391,7 +403,6 @@ describe('#3169 R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000', () => {
     // 502/50000 → 顶部错误，可重试。
     mockError(502, { code: 50000, message: '注销未完成，请联系客服处理' })
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
     await waitFor(() => expect(screen.getByTestId('account-cancel-error')).toBeTruthy())
     const serverRetryEnabled = screen.getByTestId('account-cancel-submit').disabled === false
@@ -423,7 +434,6 @@ describe('#3169 R6 成功态', () => {
 
     mockSuccess()
     renderCancelPage()
-    await typeConfirm(CONFIRM_TEXT)
     await submit()
 
     await waitFor(() => expect(h.toast.mock.calls.length).toBe(1))
