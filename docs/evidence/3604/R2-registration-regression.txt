@@ -1,0 +1,21 @@
+# build=1.0.c02479dd2d3a # commit=c02479dd2d3a38190d1bc4200f5ad4bbb69fa798 # dirty=false
+# #3604 R2：registration/identity 回归（文案/通知/快照逐字不变）+ go build + 既有 face-review 定向测试
+--- PASS: TestFaceReviewSecondDoc3604_RegistrationRegression (0.87s)
+ok  	tuneloop-backend/handlers	1.929s
+ok  	tuneloop-backend/handlers	12.177s
+S3604_REG_BATCH_TEXT_UNCHANGED=1
+S3604_REG_NOTIFY_UNCHANGED=1
+S3604_REG_SNAPSHOT_UNCHANGED=1
+S3604_IDENTITY_TEXT_UNCHANGED=1
+# --- cd backend && go build ./... (exit=0) ---
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-c9435602 at_ms=1797614914251 wait_ms=7886
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-c9435602 wait_ms=7886
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797614957359 hold_ms=43108
+S3604_GO_BUILD_EXIT=0
+S3604_REGRESSION_EXIT=0
+VERIFY_HIT=39
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -300,7 +300,7 @@ export default function FaceReviewPage() {
       dataIndex: 'reject_code',
       key: 'reject_code',
       width: 150,
-      render: (v) => (v ? rejectCodeLabel(v) : '-'),
+      render: (v, r) => (v ? rejectCodeLabel(v, r.kind) : '-'),
     },
     {
       title: '驳回原因',
@@ -466,7 +466,7 @@ export default function FaceReviewPage() {
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>住址</Text><Text>{historyDetail.id_card_address || '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>姓名一致性</Text><Text>{nameConsistencyLabel(historyDetail)}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>确认时间</Text><Text>{historyDetail.name_checked_at ? formatBeijingDateTimeShort(historyDetail.name_checked_at) : '-'}</Text></Space>
-            <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回类型</Text><Text>{historyDetail.reject_code ? rejectCodeLabel(historyDetail.reject_code) : '-'}</Text></Space>
+            <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回类型</Text><Text>{historyDetail.reject_code ? rejectCodeLabel(historyDetail.reject_code, historyDetail.kind) : '-'}</Text></Space>
             {(historyDetail.kind === 'second_doc' || historyDetail.second_doc_type) && (
               /* #3562: 第二证件类型为现行字段；历史快照空值只读兼容显示未指定 */
               historyDetail.second_doc_type ? (
