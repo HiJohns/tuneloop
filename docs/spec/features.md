@@ -8,6 +8,8 @@
 > 最后更新: 2026-09-14
 > 来源: 《乐器租赁小程序功能报价清单-26.3.16》
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ## 一、 用户端（微信小程序）
 
 用户端面向最终租机用户，重点在于商品展示、便捷租赁及维保服务闭环。
@@ -39,7 +41,7 @@
 * **微信支付集成**：支持微信支付（JSAPI 小程序内 / Native 扫码（H5 与 PC 浏览器））。运行时一律真实微信支付（#1719 移除模拟支付）。支付页支持后台配置的 waive/percent 优惠码（所有支付类型通用）：前端经 `/api/coupons/validate` 查询折后金额，最终扣款由后端重算；测试码生产停用。
 * **支付记录**：每笔支付记录写入 `order_payment_records` 表，含 `out_trade_no`、`transaction_id`、金额、方式、状态，支持 PC 端 `/admin/payments` 页面对账。
 * **退款处理**：押金退还和结算退款通过微信退款 API 原路退回，记录写入 `order_refund_records`。
-  * **订单完成触发结算**（#1537）：`InspectReturn` good 验收 → `completed`，自动调用 `computeSettlement` 退款。退款顺序：赠点超 cap 部分退回 promo_points → 剩余现金退款。
+  * **订单完成触发结算**（#1537）：`InspectReturn` good 验收 → `completed`，自动调用 `computeSettlement` 退款。**正常返还只退押金**（押金不含乐币，不涉及退乐币）；**提前归还**按券后实际租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例重算上限，超额乐币退回原批次，再按分账户退现金；**取消订单**全额退还实际使用乐币为独立合法路径。展示与账本必须分列现金退款/乐币退还/退款合计，`refund_records` 的 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，禁止把两者混加为「退款·微信」。
   * **损坏流程**（#1544）：`InspectReturn` damaged → `pending_damage_response`（客户必须响应）。接受 → `deposit_refunding` → 退款确认 → `completed`。拒绝 → `damage_appealing` → 商户管理员调整 → `deposit_refunding` → `completed`。
 * **协议签署**：集成在线租用协议，确保租赁合规。
 
@@ -193,7 +195,7 @@
 **三项级别配置**（`gift_policies`）：
 | 配置 | 说明 | 消费点 |
 |------|------|--------|
-| `pay_ratio` | 抵扣比例：初次付款/续费时，乐币抵扣 ≤ floor(应付总额 × pay_ratio)，且 ≤ 全局抵扣上限 | 支付页抵扣上限 |
+| `pay_ratio` | 抵扣比例：仅 `rent`/`renewal` 可使用乐币；抵扣上限 ≤ floor(券后租金 `R_after_coupon` × 下单快照 `points_policy_snapshot` 比例)，且 ≤ 全局抵扣上限；整点使用；非 `rent`/`renewal` 类型 `max_gift_amount = 0` | 支付页抵扣上限 |
 | `referral_ratio` | 裂变比例：被推荐人产生租金时，推荐人返佣 = floor(租金 × 推荐人级别 referral_ratio) | 被推荐人付款时发放 |
 | `referral_reg_points` | 邀请奖：被推荐人注册成功后，发放给推荐人的乐币数（flat） | 注册完成时发放 |
 
@@ -204,9 +206,11 @@
 | `point_batch_validity_months` | `24` | 乐币有效期（月）；发放批次按 `获取 + 有效期` 归一化到次月首日 00:00（北京时间）后到期失效 |
 | `point_expiry_reminder_days` | `30` | 到期提醒提前量（天） |
 
-**退款差额结算规则**（付款 `R0 = C0 + A0` → 退款按调整后 `R1` 重算）：
-- `A1 = floor(R1 × 当前级别 pay_ratio)`
-- `A1 < A0`：退 `A0−A1` 回乐币账户（原批次按消费逆序恢复，保留原到期日），退 `C0−C1` 回微信（`C1 = R1 − A1`）
+**退款差额结算规则**（付款 `R0 = C0 + A0` → 退款按实际租期重算券后租金 `R_after_coupon_actual`）：
+- 仅 `rent`/`renewal` 可使用乐币；比例取下单快照 `points_policy_snapshot` 的 `ratio_snapshot`，1 乐币 = 1 元、整点使用；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止
+- **正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；**提前归还**：`p_cap = floor(R_after_coupon_actual × ratio_snapshot)`，`p_consumed = min(p_used, p_cap)`，`p_refund = p_used − p_consumed`（整点），超额乐币退回原批次（按消费逆序恢复，保留原到期日），现金按分账户核算
+- **取消订单**全额退还实际使用乐币（整点）为独立合法路径，不套用提前归还差额法
+- 展示/账本：API `cash_refundable` = 现金退款毛额、API `payable_shortfall` = 毛额缺口、`net_cash` = 执行口径（>0 退款、<0 补缴、=0 直接 completed）；落库 `settlements.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
 - 累计花销 `total_spending` 按 **C1（实付现金）** 累计，不含乐币面值（行业惯例：航司里程/信用卡积分均按实付；防乐币循环放大）
 - **不再发放"退款返点给自己"**（`refund_ratio` 随 #1945 移除；旧 `points_policies.max_pay_ratio` 与 `membership_gift_ratios` 并入本策略）
 
@@ -240,7 +244,7 @@
 
 ### 费用明细展示
 
-支付确认页需展示：各阶明细（天数范围 × 日费 × 折扣 = 小计）→ 总租金 → 押金 → 物流费 → 赠点上限制 → 现金差额
+支付确认页需展示：各阶明细（天数范围 × 日费 × 折扣 = 小计）→ 总租金 → 押金 → 物流费 → 乐币抵扣上限（仅 rent/renewal，基于券后租金）→ 现金差额
 
 ### 折扣要素
 | 折扣类型 | 来源 | 说明 |
@@ -257,7 +261,7 @@
 
 **逾期费收取**：逾期费在**归还验收时统一收取**（`InspectReturn` 计算，`overdue_daily_fee` 或默认 1.5× 日租金），从押金扣除。不再有每日 01:00 自动扣款（`OverdueDeductionScheduler` 仅做 `expired` 状态转移），不产生 `overdue_charges` 挂账。详见 `docs/cases/cases.md §2.5`。
 
-**订单完成结算**：订单进入 `completed` 状态时（good 验收自动、damaged 接受/申诉后员工点退款、损坏赔偿支付回调），执行差额结算：按调整后应付 R1 与用户当前级别乐币规则重算抵扣上限 A1，超 A1 的乐币退回原批次（保留原到期日），剩余现金（C0−C1）走微信原路退款；关单后 `total_spending += C1`（实付现金口径）；**不再发放退款返点**（#1945 取消"返点给自己"）。最后发送完成通知（标准收据 + 感谢 + 会员中心链接）。`DepositRefundScheduler` 仅作 `deposit_refunding` 超时兜底。详见 `docs/cases/cases.md §2.7` 与 `docs/cases/lease.md L-06`。
+**订单完成结算**：订单进入 `completed` 状态时（good 验收自动、damaged 接受/申诉后员工点退款、损坏赔偿支付回调），执行差额结算：**正常返还只退押金**（押金不含乐币，不涉及退乐币，`p_refund = 0`）；**提前归还**按券后实际租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 的 `ratio_snapshot` 重算上限 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`，`p_refund = p_used − min(p_used, p_cap)`（整点），超额乐币退回原批次（保留原到期日），剩余现金按分账户走微信原路退款；取消订单全额退还实际使用乐币为独立合法路径；展示/账本分列现金退款/乐币退还/退款合计，`refund_records` 的 `method=wechat_pay` 仅含实际微信现金退款、乐币退还单列 `method=gift_points`；关单后 `total_spending += C1`（实付现金口径）；**不再发放退款返点**（#1945 取消"返点给自己"）。最后发送完成通知（标准收据 + 感谢 + 会员中心链接）。`DepositRefundScheduler` 仅作 `deposit_refunding` 超时兜底。详见 `docs/cases/cases.md §2.7` 与 `docs/cases/lease.md L-06`。
 
 ---
 

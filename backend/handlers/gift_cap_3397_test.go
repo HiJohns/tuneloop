@@ -2,8 +2,8 @@ package handlers
 
 // #3397 契约测试：报价端点与支付页端点的「赠点上限」必须逐值相等
 //
-//	R1 POST /api/rental/calculate 的 gift_points_max 不再计入预计物流费，
-//	   与本单实收 × pay_ratio 相等；POST /api/pay/calculate 的 max_gift_amount
+//	R1 POST /api/rental/calculate 的 gift_points_max 以券后租金（仅租金，不含
+//	   押金/物流）为基数，与 POST /api/pay/calculate 的 max_gift_amount 同源；
 //	   按 100 分/元换算后与报价上限逐值相等。
 //	R2 比例解析两侧同链：gift_policies → 旧 points_policies → 兜底 0.3
 //	   （旧实现报价侧无 gift_policies 时上限为 0）。
@@ -224,16 +224,16 @@ func TestGiftCapQuoteMatchesPayment3397(t *testing.T) {
 	payCapCents := intField3397(t, wallet, "max_gift_amount")
 	promoPoints := intField3397(t, wallet, "promo_points")
 
-	// 夹具自证（本单实收 = 租金 + 押金；预计物流费 50 元只披露）。
+	// 夹具自证（券后租金 = 仅租金，不含押金/物流；现金应付仍为租金+押金）。
 	token3397(t, "Q1_TOTAL_RENT_CENTS", totalRent, int64(300000))
 	token3397(t, "Q1_DEPOSIT_CENTS", deposit, int64(20000))
 	token3397(t, "Q1_SHIPPING_FEE_CENTS", shipping, int64(5000))
 	token3397(t, "Q1_CASH_TO_PAY_CENTS", cash, int64(320000))
 	token3397(t, "Q1_PAY_AMOUNT_CENTS", payAmount, int64(320000))
 
-	// 核心断言：两侧上限逐值相等（100 分 = 1 元）。
-	token3397(t, "Q1_QUOTE_CAP_YUAN", quoteCapYuan, int64(960))
-	token3397(t, "Q1_PAY_MAX_GIFT_CENTS", payCapCents, int64(96000))
+	// 核心断言：两侧上限逐值相等（100 分 = 1 元）；基数为券后租金 300000 分。
+	token3397(t, "Q1_QUOTE_CAP_YUAN", quoteCapYuan, int64(900))
+	token3397(t, "Q1_PAY_MAX_GIFT_CENTS", payCapCents, int64(90000))
 	equalAfterUnit := int64(0)
 	if quoteCapYuan*100 == payCapCents {
 		equalAfterUnit = 1
@@ -252,6 +252,14 @@ func TestGiftCapQuoteMatchesPayment3397(t *testing.T) {
 		shippingIncluded = 1
 	}
 	token3397(t, "Q1_SHIPPING_INCLUDED", shippingIncluded, int64(0))
+	// 负例：旧口径把押金算进基数 → 960 元；必须不出现。
+	oldDepositCapYuan := int64(math.Floor(float64(totalRent+deposit) * 0.3 / 100))
+	token3397(t, "Q1_OLD_DEPOSIT_CAP_YUAN", oldDepositCapYuan, int64(960))
+	depositIncluded := int64(0)
+	if quoteCapYuan == oldDepositCapYuan {
+		depositIncluded = 1
+	}
+	token3397(t, "Q1_DEPOSIT_INCLUDED", depositIncluded, int64(0))
 	token3397(t, "Q1_OK", 1, 1)
 }
 
@@ -274,8 +282,8 @@ func TestGiftCapRatioResolution3397(t *testing.T) {
 		quoteCapYuan := intField3397(t, quote, "gift_points_max")
 		payCapCents := intField3397(t, wallet, "max_gift_amount")
 
-		token3397(t, "Q2_LEGACY_QUOTE_YUAN", quoteCapYuan, int64(1280))
-		token3397(t, "Q2_LEGACY_PAY_CENTS", payCapCents, int64(128000))
+		token3397(t, "Q2_LEGACY_QUOTE_YUAN", quoteCapYuan, int64(1200))
+		token3397(t, "Q2_LEGACY_PAY_CENTS", payCapCents, int64(120000))
 		legacyEqual := int64(0)
 		if quoteCapYuan*100 == payCapCents {
 			legacyEqual = 1
@@ -295,8 +303,8 @@ func TestGiftCapRatioResolution3397(t *testing.T) {
 		quoteCapYuan := intField3397(t, quote, "gift_points_max")
 		payCapCents := intField3397(t, wallet, "max_gift_amount")
 
-		token3397(t, "Q2_DEFAULT_QUOTE_YUAN", quoteCapYuan, int64(960))
-		token3397(t, "Q2_DEFAULT_PAY_CENTS", payCapCents, int64(96000))
+		token3397(t, "Q2_DEFAULT_QUOTE_YUAN", quoteCapYuan, int64(900))
+		token3397(t, "Q2_DEFAULT_PAY_CENTS", payCapCents, int64(90000))
 		defaultEqual := int64(0)
 		if quoteCapYuan*100 == payCapCents {
 			defaultEqual = 1

@@ -970,7 +970,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **`40922` 未结清账单来源**（不设时限，两源合并计数）：
 - `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
-- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = `cash_refundable`，单位分）。
+- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = 落库列 `settlements.cash_refundable`（实际现金净退款），单位分）。
 
 `count = len(items)`。
 
@@ -3921,8 +3921,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "actual_rent_days": 1,
       "actual_rent_amount": 100,          // 分
       "original_rent_amount": 200,        // 分
-      "gift_points_refunded": 0,
-      "cash_refundable": 0,               // 分
+      "gift_points_refunded": 0,          // 乐币退还面值（分）；正常返还只退押金且押金不含乐币，不涉及退乐币 => 0
+      "cash_refundable": 0,               // DB 列 settlements.cash_refundable = 实际现金净退款（分；不含乐币退还；API 结算预览/确认的 cash_refundable 为现金退款毛额；执行口径 breakdown.net_cash）
+      "total_refund": 0,                  // 退款合计（分）= API cash_refundable（现金退款毛额）+ 乐币退还面值；展示必须分列
       "prepaid_refunded": 0,
       "refund_method": "wechat",
       "refund_status": "pending",         // pending=处理中 / completed=已退回 / failed=失败
@@ -3967,12 +3968,20 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "created_at": "2026-09-09T12:57:08Z"
       }
     ],
-    "refund_records": [ // #1856 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分
+    "refund_records": [ // #1856 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分；现金/乐币分账，每行仅承载单一方式
       {
         "id": "uuid",
-        "amount": 5000,           // 退款合计 = cash_refundable + prepaid_refunded + gift_points_refunded
+        "amount": 5000,           // 实际微信现金退款（分）
         "breakdown": { "cash": 5000, "prepaid": 0, "gift": 0 },
-        "method": "wechat_pay",   // settlement.refund_method
+        "method": "wechat_pay",   // 仅实际微信现金退款（不得混入乐币退还）
+        "status": "completed",
+        "created_at": "2026-09-09T12:57:08Z"
+      },
+      {
+        "id": "uuid",
+        "amount": 1500,           // 乐币退还面值（分）；不进入微信退款
+        "breakdown": { "cash": 0, "prepaid": 0, "gift": 1500 },
+        "method": "gift_points",  // 乐币退还单列
         "status": "completed",
         "created_at": "2026-09-09T12:57:08Z"
       }
@@ -5561,7 +5570,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 ### 8.11 点数钱包
 
-> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 均为**分**（1 点 = 1 分）。注册乐币 99 元 → `promo_points = 9900`；前端显示「9900 点」。支付抵扣（`gift_used`）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
+> **#1757 单位契约**：`promo_points` / `points_transactions.amount` 以**分**存储与传输（cents；1 乐币 = 1 元 = 100 分，即 1 整点 = 100 分；前端与支付页按乐币整点显示/提交，`÷100` 换算为乐币）。注册乐币 99 元 → 存为 `promo_points = 9900` 分；前端按 `promo_points ÷ 100` 显示 99 乐币（1 乐币 = 1 元）。支付抵扣（`gift_used` 提交单位为整数乐币/元，后端 `FromYuan` 转分）、推荐奖励、裂变返佣全链路分运算。乐币规则比例（`pay_ratio` / `referral_ratio`）为 0~1 小数，不受单位影响；`referral_reg_points` 为乐币数（元）。
 >
 > **#1945 乐币规则**：原「退款返点给自己」已取消（`refund_ratio` 字段废弃）。级别配置见 `gift_policies`（`pay_ratio` / `referral_ratio` / `referral_reg_points`）；全局参数 `GET/PUT /admin/point-settings`（`pay_ratio_max` / `point_batch_validity_months` / `point_expiry_reminder_days`）。
 >
@@ -5604,8 +5613,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
       {
         "id": "uuid",
         "type": "promo_earn",
-        "amount": 100.00,
-        "balance_after": 100.00,
+        "amount": 100,                 // 分（= 1 乐币）
+        "balance_after_prepaid": 100,  // 分
+        "balance_after_promo": 100,    // 分
         "description": "签到获赠",
         "created_at": "2026-06-28T00:00:00Z"
       }
@@ -5618,6 +5628,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 ### 8.11.1 支付计算
+
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
 
 **接口**: `POST /api/pay/calculate`
 
@@ -5637,8 +5649,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | type | string | 同请求 |
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
-| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。`max_gift_amount = floor(amount × max_gift_ratio × 100) / 100`，其中 `amount` = **本单实收**（租金 + 押金 + 订单实际收取的物流费；新单物流费为 0），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**（#3397）。 |
-| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等） |
+| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。**仅 `rent`/`renewal` 可使用乐币**：`max_gift_amount = floor(券后租金 R_after_coupon 分 × max_gift_ratio × 100) / 100`，基数为券后租金（不含押金/物流/其他费用；`rent` 取券后租金，`renewal` 取续期租金），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**；非 `rent`/`renewal` 类型 `max_gift_amount = 0`（前端据此隐藏乐币入口）。 |
+| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
 
 ### 8.11.2a 优惠码校验（预览，#2291）
 
@@ -5670,11 +5682,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **参数约束（#2110）**: `order_type ∈ {rent, repair, damage, payment_shortfall, loss}` 时 **`order_id` 必填**（空值 → 40002）；此前空 id 会走通用分支生成与订单脱钩的孤儿支付记录。`repair_service` 为 `repair` 的入口别名（服务端规范化）。
 
-**说明**: 创建预付支付记录。支持赠点抵扣，抵扣后仅支付现金差额。
+**说明**: 创建预付支付记录。仅 `rent`/`renewal` 支持乐币抵扣（整点/整元），抵扣后仅支付现金差额。
 
 > **#1758 单位契约**：请求 `amount` / `gift_used` 为**元**（decimal，服务端 `FromYuan` 转分——前端把 calculate 响应的分值 /100 后提交）；响应为**分**契约（#1728 P3，前端 /100 显示）。**禁止分当元提交**（曾致 7d5cadd7 多扣 100 倍）。
 
-> **#3521 乐币零现金支付**：乐币抵扣后现金差额可为 0，`POST /api/pay/prepay` 接受 `amount=0` + `gift_used>0`（与 `coupon_code` 互斥，会员费不接受乐币）。服务端按订单应付总额（与 `/pay/calculate` 同一 loader）校验 `amount + gift_used == 应付额`，并校验乐币余额与 `pay_ratio` 比例上限；通过后同步记账 `order_payment_records.status=paid`、`method=points` 并扣减 FIFO 乐币批次（返回 `20000`，仅 `out_trade_no`，无 `prepay_id`/`code_url`）。乐币抵扣额持久化到独立列 `order_payment_records.gift_points_used`（分），是微信回调覆盖 `raw_response` 后的扣点权威列（旧记录回退读取 `raw_response.gift_used`）。校验失败返回 `40002`：乐币抵扣金额不合法 / 优惠码与乐币不可同时使用 / 用户信息不存在，请重新登录 / 乐币余额不足 / 乐币抵扣超出本单上限 / 支付金额与订单金额不一致，请返回支付页刷新后重试。
+> **#3521/#3578 乐币零现金支付与范围校验**：乐币抵扣后现金差额可为 0，`POST /api/pay/prepay` 接受 `amount=0` + `gift_used>0`（与 `coupon_code` 互斥）。**仅 `rent`/`renewal` 可带 `gift_used>0`**；`repair`/`repair_service`/`damage`/`payment_shortfall`/`loss`/`membership` 等非租金类型带 `gift_used>0` 一律返回 `40002`（`membership` 文案「会员费不支持乐币抵扣」，其余「该支付类型不支持乐币抵扣」）且不落支付记录。`gift_used` 必须为整数元/整点（100 分/点），非整元/非整点返回 `40002`「乐币必须为整点数（100 分/点）」且不落记录。服务端按订单应付总额（与 `/pay/calculate` 同一 loader）校验 `amount + gift_used == 应付额`，并校验乐币余额与**租金基数**（券后租金）× `pay_ratio` 上限；无法确定租金基数返回 `40002`「无法确定订单租金，暂不可使用乐币」。通过后同步记账 `order_payment_records.status=paid`、`method=points` 并扣减 FIFO 乐币批次（返回 `20000`，仅 `out_trade_no`，无 `prepay_id`/`code_url`）。乐币抵扣额持久化到独立列 `order_payment_records.gift_points_used`（分），是微信回调覆盖 `raw_response` 后的扣点权威列（旧记录回退读取 `raw_response.gift_used`）。校验失败返回 `40002`：乐币抵扣金额不合法 / 乐币必须为整点数（100 分/点） / 优惠码与乐币不可同时使用 / 会员费不支持乐币抵扣 / 该支付类型不支持乐币抵扣 / 用户信息不存在，请重新登录 / 乐币余额不足 / 无法确定订单租金，暂不可使用乐币 / 乐币抵扣超出本单上限 / 支付金额与订单金额不一致，请返回支付页刷新后重试。
 
 > **#3400 `membership` 定价权威 = 服务端**：非两阶段 session 的 `membership` 会费由服务端读取 `system_settings.membership_fee`（**元**）→ 分计费，**客户端提交的 `amount` 被忽略**（仅用于页面展示/优惠码预览）；两阶段 session（`session_id`）沿用 `registration_sessions.amount`（分）。优惠码在此服务端金额上重算。
 
@@ -5690,8 +5702,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 |------|------|------|
 | order_id | uuid | 订单 ID |
 | order_type | string | rent / repair / damage / renewal / membership |
-| amount | decimal(元) | 现金支付金额（总额 − 赠点；有优惠码时传原金额，后端重算） |
-| gift_used | decimal(元) | 赠点抵扣金额（默认 0；优惠码场景前端传 0） |
+| amount | decimal(元) | 现金支付金额（总额 − 乐币；有优惠码时传原金额，后端重算） |
+| gift_used | decimal(元) | 乐币抵扣金额（默认 0；仅 rent/renewal；必须为整数元/整点；优惠码场景前端传 0） |
 | open_id | string | 微信 openid（仅 JSAPI 支付，可选；后端可按 iam_sub 回填） |
 | coupon_code | string | 优惠码（可选；后台配置的 `waive`/`percent`，前端先经 `/coupons/validate` 查询；测试码已生产停用） |
 
@@ -6324,7 +6336,7 @@ JWT claims，不读该列）。
 
 **接口**: `POST /api/rental/calculate`
 
-**说明**: 计算租金阶梯明细、押金、物流费、积分上限。用户可在返回限额内选择赠点使用量以计算现金差额。
+**说明**: 计算租金阶梯明细、押金、物流费、乐币抵扣上限。**仅 `rent`/`renewal` 可使用乐币**，乐币只抵扣券后租金；用户可在返回限额内选择乐币使用量（整点/整数元）计算现金差额。
 
 **请求 Body**:
 ```json
@@ -6346,28 +6358,27 @@ JWT claims，不读该列）。
     "total_rent": 6800,
     "deposit": 2000,
     "shipping_fee": 5000,
-    "gift_points_max": 26,
+    "gift_points_max": 20,
     "gift_points_used": 0,
     "cash_to_pay": 8800
   }
 }
 ```
 
-> **示例复现口径（#3419）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分）；按兜底 `pay_ratio=0.3`，支付侧 `wallet.max_gift_amount=2640` 分、报价侧 `gift_points_max=26` 元（`floor(2640/100)`）；`shipping_fee=5000` 分仅披露、不进基数。
+> **示例复现口径（#3578）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分，金额不变量）；按兜底 `pay_ratio=0.3`，乐币基数仅券后租金 `6800` 分 → `wallet.max_gift_amount=2040` 分、报价侧 `gift_points_max=20` 元（`floor(2040/100)`）；`shipping_fee=5000` 分仅披露、不进基数；押金与物流不进乐币基数。
 >
 > **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
-> **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
+> **赠点上限唯一算式（#3397/#3578）**：仅 `rent`/`renewal` 可使用乐币；`赠点上限 = min(用户乐币余额, floor(券后租金分 × pay_ratio))`；先按**分**算出上限（`floor(券后租金分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；**整点**使用；非 `rent`/`renewal` 类型 `max_gift_amount = 0`；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
 >
-> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。
-> - **两端口径关系（#3419 修订 #3397）**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算并返回**分**（`floor(本单实收分 × pay_ratio)`，不取整元）；报价侧 `gift_points_max` 返回**元**（`floor(上限分 / 100)`）。**当赠点余额 ≥ 基数上限分（即余额不夹取，见下一行的夹取位置差异）时**，两者只在**整元粒度**上一致：`gift_points_max × 100 <= max_gift_amount < gift_points_max × 100 + 100`（差值恒小于 1 元），**仅当**上限分恰为 100 的整数倍时严格相等。**当赠点余额 < 基数上限分（余额夹取生效）时上界不再恒成立**：报价侧被余额夹到 `gift_points_max = floor(余额分 / 100)` 元，与支付侧 `max_gift_amount` 的差值 = `max_gift_amount − floor(余额分 / 100) × 100`，**在一般情况下可远大于 1 元**（示例：余额 `1000` 分、`本单实收 = 8800` 分、`pay_ratio = 0.3` → 报价侧 `10` 元 = `1000` 分、支付侧 `2640` 分，差值 `1640` 分 = `16.4` 元；仅当余额与基数上限分落在同一整百分桶内时差值才仍小于 1 元）。**禁止**以 `gift_points_max × 100 == max_gift_amount` 作验收断言：本段示例（余额充足）`本单实收 = 8800` 分、`pay_ratio = 0.3` → 支付侧 `2640` 分、报价侧 `26` 元（`2600` 分），断言相等必判红；上限分为 100 整数倍的**历史夹具** `backend/handlers/gift_cap_3397_test.go`（等式在该夹具下为真，按 #3419 D4 保持不动）属**例外**，不得作为新断言的模板。
+> - **券后租金（乐币基数）**：`rent` 取订单券后租金 `R_after_coupon`（`total_rent − coupon_discount`）；`renewal` 取续期租金；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金一律不进基数且禁止使用乐币。
+> - **两端口径关系（#3419 修订 #3397/#3578）**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**券后租金**为基数、按同一 `pay_ratio` 计算并返回**分**（`floor(券后租金分 × pay_ratio)`，不取整元）；报价侧 `gift_points_max` 返回**元**（`floor(上限分 / 100)`）。**当余额 ≥ 基数上限分（不夹取）时**，两者只在**整元粒度**上一致：`gift_points_max × 100 <= max_gift_amount < gift_points_max × 100 + 100`（差值恒小于 1 元），仅当上限分恰为 100 的整数倍时严格相等。**当余额 < 基数上限分（余额夹取生效）时上界不再恒成立**：报价侧被余额夹到 `gift_points_max = floor(余额分 / 100)` 元，与支付侧 `max_gift_amount` 的差值可远大于 1 元（示例：余额 `1000` 分、券后租金 `6800` 分、`pay_ratio = 0.3` → 报价侧 `10` 元 = `1000` 分、支付侧 `2040` 分，差值 `1040` 分 = `10.4` 元）。**禁止**以 `gift_points_max × 100 == max_gift_amount` 作验收断言（本段示例余额充足时支付侧 `2040` 分、报价侧 `20` 元 = `2000` 分，严格相等必判红）。
 > - **余额夹取位置不同**：报价侧 `gift_points_max` 已对余额取 `min`（先 `min(余额分, 上限分)` 再取整元）；支付侧 `wallet.max_gift_amount` **不含**余额夹取，余额在 `wallet.promo_points`（分）单独给出，前端按 `min(promo_points, max_gift_amount)` 计算可抵扣上限（`frontend-mobile/src/pages/Payment.jsx`）。
-> - **基数差异的唯一来源**：支付侧 `amount` = 订单 `pricing_breakdown.total_amount` + `order.deposit` + 订单**实际收取**的物流费（新单为 0）；报价发生在下单之前，故除「订单实际收取过物流费」外两侧基数逐值相等。
-> - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
+> - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**乐币抵扣（上限为 0），不得解释为「不设上限」。
 >
-> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（金额 payable 口径，不含物流费；与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
 >
-> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。赠点上限的基数与 `cash_to_pay` 一致（#3397 修订 #3222 的旧口径）。
+> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。**乐币基数仅为券后租金（不含押金/物流）**；`cash_to_pay` 仍为 `total_rent + deposit` 的金额不变量。
 
 ---
 
@@ -6390,10 +6401,10 @@ JWT claims，不读该列）。
     "actual_rent_amount": 75000,
     "gift_points_used": 20000,
     "gift_cap": 7500,
-    "gift_points_refunded": 12500,
+    "gift_points_refunded": 12500,    // 乐币退还面值（分；= 12500 分 = 125 乐币）
     "cash_paid": 100000,
-    "total_refund": 45000,
-    "cash_refundable": 45000,
+    "total_refund": 57500,            // 分 = API cash_refundable（现金退款毛额 45000）+ gift_points_refunded（乐币退还面值 12500）
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；租金可退 + 押金可退，不含乐币退还；执行口径见 breakdown.net_cash；落库 settlements.cash_refundable 为实际现金净退款）
     "payable_shortfall": 0,      // #1743 补缴金额（分；应付 > 已付时 > 0）
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
@@ -6427,7 +6438,7 @@ JWT claims，不读该列）。
 
 **接口**: `POST /api/user/settlements/:orderId`
 
-**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）
+**说明**: 确认结算（创建 settlement 记录，更新余额 and 订单状态）。响应金额均为**分**（#1728 P3 契约，前端 /100 显示；与 §8.13 GET 预览同单位）。
 
 **请求 Body**:
 | 字段 | 类型 | 默认 | 说明 |
@@ -6440,8 +6451,8 @@ JWT claims，不读该列）。
   "code": 20000,
   "data": {
     "settlement_id": "uuid",
-    "cash_refundable": 450.00,
-    "gift_points_refunded": 125.00
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；与预览同口径；落库 settlements.cash_refundable 为实际现金净退款，执行口径 net_cash）
+    "gift_points_refunded": 12500     // 乐币退还面值（分；= 125 乐币）
   }
 }
 ```

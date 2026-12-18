@@ -5,6 +5,8 @@
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
 > fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+
 ---
 
 ## 一、设计原则
@@ -1747,9 +1749,9 @@ API 来源：
 
 **功能**:
  1. **租金计算** — 实际租期 × 日租金
-2. **赠点调整** — 已用赠点 vs 可用额度（`floor(实际租金 × cap_rate / 100)`），超额自动退回 promo_points
+2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 原实付现金 / 应退总额 / 可提现（原路退回）
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -1760,10 +1762,10 @@ API 来源：
 **组件**: `frontend-mobile/src/pages/Checkout.jsx`
 
 **功能**: 在 `SingleCheckout`（独立租琴）结算时：
-- 展示当前赠点余额
-- 可选使用赠点抵扣（输入抵扣金额）
-- 赠点由系统自动计算（根据 points_policy.cap_rate 限定最高使用比例）
-- 底部确认栏显示：月租金、租期、押金、运费、赠点优惠、实付合计
+- 展示当前乐币余额
+- 仅 `rent`/`renewal` 可使用乐币；可选使用乐币抵扣（输入整数元/整点金额）
+- 乐币由系统自动计算（来源为下单快照 `points_policy_snapshot`，基数为券后租金，最高使用比例为快照 `ratio_snapshot`；押金/物流等其他费用不进基数）；非 `rent`/`renewal` 不展示乐币入口（`max_gift_amount = 0`）
+- 底部确认栏显示：月租金、租期、押金、运费、乐币优惠、实付合计
 
 
 ---
@@ -1804,10 +1806,10 @@ API 来源：
 **页面结构（自上而下）**:
 1. **会员等级卡**：当前档位名称（`/users/me` 的 `membership_level_name`，未定级显示「普通会员」）；卡片底部以分隔线 + 居中提示小字「请详细阅读页面下方会员规则与权益手册」（`text-xs text-amber-700`，`leading-relaxed`，#2273）
 2. **会员权益卡**（#1830 新增）：标题「会员权益」+ 当前档位名；内容 = `GET /api/membership/benefits?level_id=当前档`（admin 在 PC 会员级别管理维护）。行结构：标题加粗 + 说明小字；权益为空时不渲染该卡；用户等级变化后重新拉取自动跟随（仅展示当前档位，无切换器）
-3. **统计卡**：消费总额（元）；**积分**（`promo_points ÷ 100` 按元计，无单位——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
-4. **推广二维码卡**：文案「邀请好友注册，赚取奖励积分」
+3. **统计卡**：消费总额（元）；**乐币**（`promo_points` 存分，页面 `÷ 100` 按 1 乐币 = 1 元展示——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
+4. **推广二维码卡**：文案「邀请好友注册，赚取奖励乐币」
 5. **收货地址卡**：新增/编辑地址表单为跨端控件（Taro `Input` + 省/市/区 `Picker`，三级联动）
-6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现积分 / 积分使用 / 其他权益），所有会员一致
+6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现乐币 / 乐币使用 / 其他权益），所有会员一致
 
 ---
 

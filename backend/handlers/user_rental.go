@@ -1890,13 +1890,14 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		prepaidPointsBalance = localUser.PrepaidPoints.ToYuan()
 	}
 
-	// #3397: the gift cap uses the very same formula as POST /api/pay/calculate:
-	//   cap_cents = cash_to_pay(分) × pay_ratio; cash_to_pay = total_rent + deposit
-	// The estimated shipping fee is disclosed only, never part of the base
-	// (#3222/#1621), and the ratio comes from the shared resolver.
+	// #3397/#3578: the gift cap base is rent only (total_rent, excluding
+	// deposit/shipping); the same rent-only formula is used by
+	// POST /api/pay/calculate. The estimated shipping fee is disclosed only,
+	// never part of the base (#3222/#1621), and the ratio comes from the
+	// shared resolver.
 	giftPointsMaxCents := float64(0)
 	if localUser.ID != "" {
-		giftCapBaseCents := totalRentCents + depositCents
+		giftCapBaseCents := totalRentCents
 		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), middleware.GetTenantID(ctx), "")
 		giftPointsMaxCents = math.Floor(float64(giftCapBaseCents) * ratio)
 		if giftPointsBalance < giftPointsMaxCents {
@@ -1906,8 +1907,8 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 
 	prepaidPointsMax := prepaidPointsBalance
 	shippingFeeCents := int64(math.Round(shippingFee * 100))
-	// #3222：cash_to_pay 是本单实收（租金 + 押金），与 POST /api/user/orders 的
-	// amount 同源。物流费不在下单收取（#1621），仅作预计值单独披露。
+	// #3222：cash_to_pay = 租金 + 押金，与 POST /api/user/orders 的 amount 同源。
+	// 物流费不在下单收取（#1621），仅作预计值单独披露。
 	cashToPayCents := totalRentCents + depositCents
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{

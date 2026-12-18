@@ -1,0 +1,13 @@
+# build=1.0.6cb15c5d093b # commit=6cb15c5d093bfaa173f40346e49f26c4c47172fd # dirty=false
+# R4 go build ./... + targeted handlers/services regression
+# build_rc=0 handlers_rc=0 services_rc=0
+GO_BUILD_EXIT=0
+HANDLERS_REGRESSION_EXIT=0
+SERVICES_REGRESSION_EXIT=0
+R4_OK=1
+VERIFY_HIT=40
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
