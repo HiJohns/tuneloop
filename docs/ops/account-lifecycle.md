@@ -100,6 +100,12 @@ sequenceDiagram
 - **阻断条件**：进行中订单（11 个状态，见 api.md §2.4.2）与未结清账单（欠款 `order_payment_records` + 待退 `settlements`）任一存在 → 409，且**零写入**。
 - **审计**：`audit_logs.action='SELF_CANCEL'`（事务内），`details` 含 `reason`/`has_credential`/`wx_openid_sha256`/`face_batches_rejected`/`token_revoked`/`iam_final_status`（openid 只存 sha256，不存原文）；三类失败审计在事务外独立写入，不随回滚消失。
 
+### 交互与契约修订（#3614 / Owner Decision 2026-12-18）
+
+- **不要求填写确认文本与密码**：`POST /api/user/account/cancel` 请求体 `{}` 即可注销（有微信绑定仍解绑并 `wx_unbound=true`）；`confirm_text` 非空不匹配仍 `40002`，`password` 非空仍走 IAM 密码校验/频控/锁定（`40923` / `42300` / `42900`，仅携带时可能返回）；无密码提交同样完成唯一一次 IAM 终态写（`status=deleted` + 清微信绑定 + 随机密码吊销 token）、本地软删、`pending` 核身批次 `rejected` 与 `SELF_CANCEL` 审计。
+- **页面只读展示当前账号**：注销页从 `GET /api/users/me` 读取 `phone` 并脱敏只读展示（如 `138****8926`；无手机号/读取失败时展示当前登录账号标识并提示「未获取到手机号」），同时展示确认文案「将注销手机号 … 绑定的账号，注销后不可恢复」；手机号/账号标识只展示、不提交、不参与后端定位，注销目标始终只取 JWT `iam_sub`。
+- **H5/weapp 密码框差异**：H5 保留可选登录密码框做额外二次确认；weapp 不显示密码输入框（避免小程序注册用户无用户可感知密码/不知道密码形成注销死胡同），见 `docs/cases/h5-weapp-differences.md` A34。其余终态/审计/阻断语义不变。
+
 **已知限制（运维需知）**
 
 - **IAM 组织关系未停用**：`user_org_relations.is_active` 仍为 `true`，只影响 IAM 侧成员列表展示，不构成登录或复活通道（登录判定读 `users.status`）。「一次性终止（终态 + relation 停用 + token 吊销）」的原子能力由 HiJohns/beaconiam#531 承接。

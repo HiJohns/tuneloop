@@ -485,46 +485,46 @@ func TestAccountCancelUnsettledBillsBlock3168(t *testing.T) {
 	require.True(t, ok, "R3 must block with 409/40922 count=2 covering both sources: %s", resp.raw)
 }
 
-// TestAccountCancelConfirmAndPassword3168 is R4: the four confirmation failures
-// (40002 ×3, 40923 ×1) all stop before any write.
+// TestAccountCancelConfirmAndPassword3168 is R4: #3614 flipped the old
+// "missing confirm_text / missing password => 40002" expectations; only the
+// non-empty invalid confirm text and explicit wrong password negatives remain,
+// each on an independent fixture with zero writes.
 func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	f := seedUser3168(t, "active")
-	seedPendingFaceBatches3168(t, db, f.localID)
-	before := readSnapshot3168(t, db, f.localID)
 
-	iam := newFakeCancelIAM3168()
-	missing := cancel3168(t, iam, customerActor3168(f), `{}`)
-	mismatch := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销"}`)
-	noPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号"}`)
+	mismatchFixture := seedUser3614(t, db, "qa-3168-mismatch", "13900003631", "mismatch-3168@example.test")
+	wrongFixture := seedUser3614(t, db, "qa-3168-wrong", "13900003632", "wrong-3168@example.test")
+	beforeMismatch := readSnapshot3168(t, db, mismatchFixture.localID)
+	beforeWrong := readSnapshot3168(t, db, wrongFixture.localID)
 
-	iam.verifyErr = errAccountCancelBadPassword
-	wrongPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"wrong"}`)
-	iam.verifyErr = nil
+	mismatchIAM := newFakeCancelIAM3168()
+	mismatch := cancel3168(t, mismatchIAM, customerActor3168(mismatchFixture), `{"confirm_text":"注销"}`)
 
-	after := readSnapshot3168(t, db, f.localID)
-	_, _, _, writes, _ := iam.snapshot()
+	wrongIAM := newFakeCancelIAM3168()
+	wrongIAM.verifyErr = errAccountCancelBadPassword
+	wrongPassword := cancel3168(t, wrongIAM, customerActor3168(wrongFixture), `{"confirm_text":"注销账号","password":"wrong"}`)
 
-	tok3168(t, "CONFIRM_MISSING_HTTP", missing.status)
-	tok3168(t, "CONFIRM_MISSING_CODE", missing.code)
+	afterMismatch := readSnapshot3168(t, db, mismatchFixture.localID)
+	afterWrong := readSnapshot3168(t, db, wrongFixture.localID)
+	_, _, _, writesMismatch, _ := mismatchIAM.snapshot()
+	_, _, _, writesWrong, _ := wrongIAM.snapshot()
+	writes := writesMismatch + writesWrong
+	localUnchanged := beforeMismatch.equals(afterMismatch) && beforeWrong.equals(afterWrong)
+
 	tok3168(t, "CONFIRM_MISMATCH_HTTP", mismatch.status)
 	tok3168(t, "CONFIRM_MISMATCH_CODE", mismatch.code)
-	tok3168(t, "PASSWORD_REQUIRED_HTTP", noPassword.status)
-	tok3168(t, "PASSWORD_REQUIRED_CODE", noPassword.code)
 	tok3168(t, "WRONG_PASSWORD_HTTP", wrongPassword.status)
 	tok3168(t, "WRONG_PASSWORD_CODE", wrongPassword.code)
-	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
+	tok3168(t, "LOCAL_UNCHANGED", flag3168(localUnchanged))
 	tok3168(t, "IAM_WRITES", writes)
 
-	ok := missing.status == http.StatusBadRequest && missing.code == 40002 &&
-		mismatch.status == http.StatusBadRequest && mismatch.code == 40002 &&
-		noPassword.status == http.StatusBadRequest && noPassword.code == 40002 &&
+	ok := mismatch.status == http.StatusBadRequest && mismatch.code == 40002 &&
 		wrongPassword.status == http.StatusConflict && wrongPassword.code == 40923 &&
-		before.equals(after) && writes == 0
+		localUnchanged && writes == 0
 	tok3168(t, "OK", flag3168(ok))
 
-	require.True(t, ok, "R4 all four negatives must be 4xx with zero writes: %s | %s | %s | %s",
-		missing.raw, mismatch.raw, noPassword.raw, wrongPassword.raw)
+	require.True(t, ok, "R4 non-empty invalid confirm/password negatives must be 4xx with zero writes: %s | %s",
+		mismatch.raw, wrongPassword.raw)
 }
 
 // TestAccountCancelWxBoundNoPassword3168 is R5: a WeChat binding is itself the
