@@ -72,10 +72,13 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit 是不可变 pin，禁止由历史反推（值取自 docs/evidence/3585/ provenance）。
+FIX_COMMIT_PIN="c0e8c5fa4b4989719c55c4f93d12f3d52072f91e"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || {
+  echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2
+  exit 2
+}
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT

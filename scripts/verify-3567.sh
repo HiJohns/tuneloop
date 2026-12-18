@@ -65,10 +65,13 @@ case "$MODE" in
   r4) OUT="$OUT_DIR/R4-docs.txt" ;;
 esac
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit 是不可变 pin，禁止由历史反推（值取自 docs/evidence/3567/ provenance）。
+FIX_COMMIT_PIN="0327bc637865e86b5d34661a8a516d77f2e727c6"
+git rev-parse --verify "${FIX_COMMIT_PIN}^{commit}" >/dev/null 2>&1 || {
+  echo "ERROR: FIX_COMMIT_PIN not resolvable: $FIX_COMMIT_PIN" >&2
+  exit 2
+}
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 HEAVY_TIMEOUT="${HEAVY_LOCK_TIMEOUT:-1800}"
