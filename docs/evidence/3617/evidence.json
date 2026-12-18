@@ -69,5 +69,6 @@
       "negative_result": "三篇文档均含订单关联/新迁移/按订单隔离/legacy 窗口/URL 归一规则，静态断言全为 1",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "d19b90d77e22657824b065c49342aed7444eaa44"
 }
