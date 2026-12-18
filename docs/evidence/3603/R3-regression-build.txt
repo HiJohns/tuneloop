@@ -1,0 +1,25 @@
+# build=1.0.6af084bfcf58 # commit=6af084bfcf58cfdebf41ca410de78450821e2dfe # dirty=false
+# #3603 R3：Node 单测 + ESLint + PC build + 旧 DOM harness 回归
+NODE_UNIT_EXIT=0
+# tests 15
+# pass 15
+# fail 0
+ESLINT_UNDEF=0 ESLINT_EXIT=0
+PC_BUILD_EXIT=0
+LEGACY_3562_EXIT=0 LEGACY_3548_EXIT=0 LEGACY_3560_EXIT=0
+/home/coder/tmp/opencode/tuneloop/wt-3603/tmp/verify-3603-Ow37SI/legacy-3562.log:HARNESS_ASSERT_OK=1
+/home/coder/tmp/opencode/tuneloop/wt-3603/tmp/verify-3603-Ow37SI/legacy-3548.log:HARNESS_ASSERT_OK=1
+/home/coder/tmp/opencode/tuneloop/wt-3603/tmp/verify-3603-Ow37SI/legacy-3560.log:HARNESS_ASSERT_OK=1
+R3_NODE_UNIT_EXIT=0
+R3_ESLINT_UNDEF=0
+R3_ESLINT_EXIT=0
+R3_PC_BUILD_EXIT=0
+R3_LEGACY_3562_EXIT=0
+R3_LEGACY_3548_EXIT=0
+R3_LEGACY_3560_EXIT=0
+VERIFY_HIT=20
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
