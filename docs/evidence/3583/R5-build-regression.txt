@@ -1,4 +1,4 @@
-# build=1.0.dda5374b1d0d # commit=dda5374b1d0d7c6debc346170f7a6c3cd610c2a6 # dirty=false
+# build=1.0.3cc1dcd9e908 # commit=3cc1dcd9e9083a5d2ff1a8106892b4705206875e # dirty=false
 GO_BUILD_EXIT=0
 SERVICES_TARGETED_TESTS_EXIT=0
 HANDLERS_TARGETED_TESTS_EXIT=0

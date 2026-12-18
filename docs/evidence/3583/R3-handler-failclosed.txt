@@ -1,7 +1,7 @@
-# build=1.0.dda5374b1d0d # commit=dda5374b1d0d7c6debc346170f7a6c3cd610c2a6 # dirty=false
-# R3 --- PASS: TestSettlementFailClosed3583 (0.84s)
+# build=1.0.3cc1dcd9e908 # commit=3cc1dcd9e9083a5d2ff1a8106892b4705206875e # dirty=false
+# R3 --- PASS: TestSettlementFailClosed3583 (1.55s)
 # R3 PASS
-# R3 ok  	tuneloop-backend/handlers	1.579s
+# R3 ok  	tuneloop-backend/handlers	2.972s
 PROD_SETTLEMENT_ERROR_RETURNED=1
 PROD_SETTLEMENT_PARTIAL_FIELDS=0
 PROD_EXECUTE_REFUND_SETTLEMENT_ROWS=0
