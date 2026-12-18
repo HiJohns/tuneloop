@@ -1,9 +1,9 @@
-# build=1.0.61e2930e4c95 # commit=61e2930e4c95d2abe36c5f6e4ff9bfce219768f0 # dirty=false
+# build=1.0.c217ea2b5a22 # commit=c217ea2b5a2290229bef26f34c728d40bf11288e # dirty=false
 # #3601 R7：移动端全量 page-smoke 回归（Node 22 npm run smoke）
 SMOKE_EXIT=0
 SMOKE_PASSED_FILES_POSITIVE=1
 SMOKE_FAILED_TOKENS=0
-VERIFY_HIT=44
+VERIFY_HIT=55
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

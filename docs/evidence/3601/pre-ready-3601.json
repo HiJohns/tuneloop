@@ -1,12 +1,12 @@
 {
   "issue": 3601,
   "overall": "PASS",
-  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3601/tmp/pre-ready-3601.p6hY3y/plan.md",
-  "plan_sha256": "72963002aae0d94103f1932a87643270f35137464ceea592562ea88aed741a21",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3601/tmp/pre-ready-3601.7wkdpS/plan.md",
+  "plan_sha256": "a9b682f93ab58fed2262fb67e7eb89df3caa84f8d5bf86b300733aad4fdda261",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.61e2930e4c95",
-    "commit": "61e2930e4c95d2abe36c5f6e4ff9bfce219768f0",
+    "build": "1.0.c217ea2b5a22",
+    "commit": "c217ea2b5a2290229bef26f34c728d40bf11288e",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3601.md",
-  "timestamp": "20261218-000901",
+  "timestamp": "20261218-012233",
   "checks": [
     {
       "id": "P1",
@@ -79,12 +79,12 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base ef3a6df is an ancestor of HEAD"
+      "detail": "claim-time base f797326 is an ancestor of HEAD"
     },
     {
       "id": "P20",
-      "status": "N/A",
-      "detail": "independent issue: P5 owns the full gate"
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
     },
     {
       "id": "P21",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=ef3a6df80c8073ccd8ab533718dac438002917f4 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=f797326301661dab8e25b4e68ab87844416819d9 trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "full gate explicitly skipped with recorded reason; source=none scope_head=none scope_baseline=none level=none"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope); source=none scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
