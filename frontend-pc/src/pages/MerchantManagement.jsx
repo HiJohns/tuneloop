@@ -280,7 +280,7 @@ const MerchantManagement = () => {
       }
     } catch (error) {
       // 400 族由传输层抛 ApiError（code/message 挂在 error 上，无 response 属性）。
-      const failureText = isBusinessCorrectableConflict(error) ? conflictText(error, '删除商户失败') : (error?.message || '删除商户失败');
+      const failureText = isBusinessCorrectableConflict(error) ? conflictText(error, '删除商户失败') : userFacingErrorMessage(error, '删除商户失败');
       await reportDeleteFailure({ merchantId, failureText, ambiguous: isAmbiguousCreateFailure(error) });
     }
   };
