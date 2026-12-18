@@ -753,8 +753,9 @@ flowchart TD
 2. **费用明细展示**（按 type 不同）
    - `rent`：阶梯定价（tier_segments）、租金小计、押金
    - `repair`/`requote`：材料费、服务费、物流费
-   - `damage`：已付部分（租金/押金，灰色只读）+ 损失评估金额 + 押金抵扣 + 需补付（红色高亮）
-     - 需补付 = max(0, 损失评估金额 - 押金)
+   - `damage`：已付部分（租金小计/押金/物流费，灰色只读）+ 已付合计 + 损失评估金额 + 押金抵扣 + 需补付（红色高亮）
+     - 金额唯一权威 = `computeDamageBreakdown`（折后租金 + 物流 + 未争议定损 − 已付合计含押金；租金券已折入租金不重复计入；全部分）
+     - 需补付 `pay_amount = max(0, rent_subtotal + shipping_fee + damage_amount − paid_total)`（`deposit_deduction` 为信息项，已含在 `paid_total` 内）
    - `points`：不显示费用明细，仅显示充值金额
     - 退款类型（refund/deposit-refund）：可退现金、赠点退回
 
@@ -844,9 +845,11 @@ flowchart TD
 └─────────────────────────────────────┘
 ```
 
-- `需补付 = max(0, 损失评估金额 - 押金)`
+- 金额统一由 `computeDamageBreakdown`（`computeSettlement` 同源）计算：`due = 折后租金 + 物流 + 未争议定损`，`paid_total = 已付合计（含押金/已核销补款；租金券已折入租金，不重复计入）`，`pay_amount = max(0, due − paid_total)`，`refund_amount = max(0, paid_total − due)`
+- 小票 `details` 全部为分（int64 分）：`rent_subtotal` / `deposit` / `shipping_fee` / `paid_total` / `damage_amount` / `deposit_deduction` / `pay_amount` / `refund_amount`；等式 `pay_amount = max(0, rent_subtotal + shipping_fee + damage_amount - paid_total)` 成立；`deposit_deduction` 为 `paid_total` 内信息项
 - 需补付 = 0 → 绿色按钮"无需支付 ¥0"（直接确认，无需调支付接口）
 - 需补付 > 0 → 显示点数面板 + "微信支付 ¥X"
+- 定损补缴入口先「接受」确认框、订单详情面板、接受接口与支付页必须展示同一金额（禁止前端 `damage_amount − refund` 自算）
 
 ## 2. 租赁闭环
 

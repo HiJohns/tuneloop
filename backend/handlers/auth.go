@@ -465,6 +465,15 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 		return
 	}
 
+	// #3601: guard against an IAM 200 response that carries neither a context
+	// selection payload nor an access token (abnormal / version mismatch).
+	// Never set cookies or return an empty-token success body.
+	if tokenResp == nil || strings.TrimSpace(tokenResp.AccessToken) == "" {
+		log.Printf("[Login] IAM returned empty access token without context selection identifier=%q", req.Identifier)
+		c.JSON(http.StatusBadGateway, gin.H{"code": 50001, "message": "登录服务暂不可用，请稍后重试"})
+		return
+	}
+
 	// #2181: 账密登录同样设置会话 cookie（与 OAuth 回调一致）
 	setAuthCookies(c, tokenResp)
 

@@ -883,14 +883,14 @@ function renderDetailsBlock(details, type) {
     )
   }
   if (type === 'damage') {
-    const pb = details.paid_breakdown || {}
+    // #3602: details 全为扁平分字段（与后端 computeDamageBreakdown 同源）。
     return (
       <View>
         <View style={{ opacity: 0.5 }}>
-          <Row label={t("租金小计")} value={`¥${formatCents(Number(pb.rent_subtotal || 0))}`} />
-          <Row label={t("押金")} value={`¥${formatCents(Number(pb.deposit || 0))}`} />
-          <Row label={t("物流费")} value={`¥${formatCents(Number(pb.shipping_fee || 0))}`} />
-          <Row label={t("已付合计")} value={`¥${formatCents(Number(pb.paid_total || 0))}`} bold />
+          <Row label={t("租金小计")} value={`¥${formatCents(Number(details.rent_subtotal || 0))}`} />
+          <Row label={t("押金")} value={`¥${formatCents(Number(details.deposit || 0))}`} />
+          <Row label={t("物流费")} value={`¥${formatCents(Number(details.shipping_fee || 0))}`} />
+          <Row label={t("已付合计")} value={`¥${formatCents(Number(details.paid_total || 0))}`} bold />
         </View>
         <View style={{ borderTop: '1px solid #f4f4f5', paddingTop: 8, marginTop: 4 }}>
           <Row label={t("损失评估")} value={`¥${formatCents(Number(details.damage_amount || 0))}`} />

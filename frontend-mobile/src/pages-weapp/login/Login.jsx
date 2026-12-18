@@ -6,6 +6,7 @@ import { resolveErrorMessage } from '../../services/api'
 import { computeExpiryMs } from '../../services/sessionToken.mjs'
 import { parseJWT } from '../../platform/init'
 import AgreementCheckbox from '../../components/AgreementCheckbox'
+import { parsePwdLoginPending } from '../../utils/accountSelect.mjs'
 import { t } from '../../i18n'
 
 
@@ -74,11 +75,27 @@ async function handleIAMLogin(identifier, password) {
     // #3565: multi-context password login must not store a token — stash the
     // single-use exchange token + contexts and move to the account-select step.
     if (result.code === 20000 && result.data?.needs_context_selection) {
-      session.setItem('pwd_login_pending', JSON.stringify({
+      const payload = {
         exchange_token: result.data.exchange_token || '',
         user_id: result.data.user_id || '',
         contexts: result.data.contexts || [],
-      }))
+      }
+      const parsed = parsePwdLoginPending(payload)
+      if (!parsed) {
+        dialog.toast('登录信息不完整，请重试')
+        Taro.hideLoading()
+        return
+      }
+      // #3601: drop stale WeChat login residue before entering pending selection.
+      session.removeItem('wx_accounts_prefetched')
+      session.removeItem('wx_login_token')
+      session.setItem('pwd_login_pending', JSON.stringify(payload))
+      const verified = parsePwdLoginPending(session.getItem('pwd_login_pending'))
+      if (!verified) {
+        dialog.toast('登录信息保存失败，请重试')
+        Taro.hideLoading()
+        return
+      }
       Taro.hideLoading()
       Taro.redirectTo({ url: '/pages-weapp/account-select/index?mode=pwd-select' })
       return
@@ -90,11 +107,18 @@ async function handleIAMLogin(identifier, password) {
       if (result.data.refresh_token) storage.setItem('refresh_token', result.data.refresh_token)
       else storage.removeItem('refresh_token')
       try {
-        const claims = parseJWT(result.data.access_token)
-        storage.setItem('login_context', JSON.stringify({ type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }))
+        const claims = parseJWT(result.data.access_token) || {}
+        const loginContext = { type: claims.oid ? 'org' : 'customer', context: claims.oid || '' }
+        const userId = claims.user_id || claims.sub || ''
+        if (userId) loginContext.user_id = userId
+        storage.setItem('login_context', JSON.stringify(loginContext))
       } catch {
         storage.removeItem('login_context')
       }
+      // #3601: old account contexts/prefetch must not leak into a new account session.
+      try { storage.removeItem('login_contexts') } catch { /* ignore storage errors */ }
+      session.removeItem('wx_accounts_prefetched')
+      session.removeItem('wx_login_token')
       session.removeItem('pwd_login_pending')
       eventBus.emit('loginSuccess')
       Taro.hideLoading()
