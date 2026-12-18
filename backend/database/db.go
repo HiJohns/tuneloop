@@ -513,6 +513,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261213001, "agreement_review_logs", "", "协议上传与审核留痕表（#3428）"},
 	{20261213001, "order_agreements", "status", "协议审核状态列（#3428）"},
 	{20261213001, "order_agreements", "signed_sha256", "签署件摘要列（#3428）"},
+	// #3622：维修服务加价类型/说明列（缺登记会让快照库缺列却启动通过，见 #1986）。
+	{20261218001, "repair_requests", "adjust_type", "维修服务加价类型列（#3622）"},
+	{20261218001, "repair_requests", "adjust_note", "维修服务加价说明列（#3622）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移

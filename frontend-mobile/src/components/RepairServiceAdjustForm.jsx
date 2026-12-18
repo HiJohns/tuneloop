@@ -1,0 +1,127 @@
+// #3622：维修服务加价共享表单（工作台内联 + 维修服务详情页共用，跨端 Taro 控件）。
+// 区分必选加价（mandatory，必填已产生检测/前置工时费）与可选增项（optional，不接受仍按原报价继续）。
+import { useState } from 'react'
+import { View, Text, Input, Textarea, Button } from '@tarojs/components'
+import { apiFetch, resolveErrorMessage } from '../services/api'
+import { dialog, env, getInputValue } from '../platform'
+import { formatCents, yuanToCents } from '../utils/money'
+
+const baseUrl = env.apiBaseUrl
+const labelStyle = { fontSize: 12, color: '#52525B', marginTop: 4 }
+const inputStyle = {
+  width: '100%', height: 40, border: '1px solid #E4E4E7', borderRadius: 8,
+  padding: '0 10px', fontSize: 14, boxSizing: 'border-box', backgroundColor: '#FFFFFF',
+}
+const textareaStyle = {
+  width: '100%', minHeight: 64, border: '1px solid #E4E4E7', borderRadius: 8,
+  padding: 10, fontSize: 13, boxSizing: 'border-box', backgroundColor: '#FFFFFF',
+}
+const btnStyle = {
+  width: '100%', height: 44, borderRadius: 10, backgroundColor: '#18181B', color: '#FFFFFF',
+  fontSize: 14, fontWeight: 'bold', display: 'flex', alignItems: 'center',
+  justifyContent: 'center', margin: 0,
+}
+const btnSecondaryStyle = {
+  width: '100%', height: 40, borderRadius: 10, backgroundColor: '#F4F4F5', color: '#3F3F46',
+  fontSize: 13, fontWeight: 'bold', display: 'flex', alignItems: 'center',
+  justifyContent: 'center', margin: 0,
+}
+const ADJUST_TYPES = [
+  { value: 'mandatory', label: '必选加价', hint: '不加价则原工单无法继续维修；用户拒绝将终止维修并扣除已产生工时费' },
+  { value: 'optional', label: '可选增项', hint: '发现额外问题；用户不接受仍按原报价继续基础维修' },
+]
+
+export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCancel }) {
+  const [adjustType, setAdjustType] = useState('')
+  const [adjustNote, setAdjustNote] = useState('')
+  const [newQuoteYuan, setNewQuoteYuan] = useState('')
+  const [incurredYuan, setIncurredYuan] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const submit = async () => {
+    const note = adjustNote.trim()
+    if (!adjustType) { dialog.alert('请选择加价类型（必选加价或可选增项）'); return }
+    if (!note) { dialog.alert('请填写加价说明'); return }
+    if (Array.from(note).length > 200) { dialog.alert('加价说明最多 200 字'); return }
+    const newQuoteCents = yuanToCents(newQuoteYuan)
+    if (newQuoteCents <= 0) { dialog.alert('请填写正确的新修理费总价'); return }
+    let incurredCents = 0
+    if (adjustType === 'mandatory') {
+      if (String(incurredYuan).trim() === '') {
+        dialog.alert('必选加价必须填写已产生检测/前置工时费')
+        return
+      }
+      const n = parseFloat(incurredYuan)
+      if (isNaN(n) || n <= 0) {
+        dialog.alert('必选加价必须填写已产生检测/前置工时费')
+        return
+      }
+      incurredCents = Math.round(n * 100)
+      if (incurredCents > newQuoteCents) { dialog.alert('已产生工时费不能超过新报价'); return }
+    }
+    const payload = { new_quote_cents: newQuoteCents, adjust_type: adjustType, adjust_note: note }
+    if (adjustType === 'mandatory') payload.incurred_cents = incurredCents
+    setSubmitting(true)
+    try {
+      const res = await apiFetch(`${baseUrl}/repair-services/${serviceId}/adjust`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await res.json()
+      if (result.code === 20000) {
+        const d = result.data || {}
+        const baseMsg = `加价申请已提交，用户确认后补差价 ¥${formatCents(d.payable_cents || 0)}`
+        dialog.alert(adjustType === 'optional' ? `${baseMsg}；用户不接受仍可按原报价继续维修` : baseMsg)
+        if (onSubmitted) onSubmitted()
+      } else {
+        dialog.alert(resolveErrorMessage(result))
+      }
+    } catch (e) {
+      dialog.alert(resolveErrorMessage(e))
+    }
+    setSubmitting(false)
+  }
+
+  return (
+    <View style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Text style={labelStyle}>加价类型（必选）</Text>
+      {ADJUST_TYPES.map(opt => {
+        const selected = adjustType === opt.value
+        return (
+          <View key={opt.value} onClick={() => setAdjustType(opt.value)}
+            style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, border: selected ? '1px solid #915F38' : '1px solid #E4E4E7', borderRadius: 8, backgroundColor: selected ? '#FDF6F0' : '#FFFFFF' }}>
+            <View style={{ width: 16, height: 16, borderRadius: 999, boxSizing: 'border-box', border: selected ? '5px solid #915F38' : '1px solid #D4D4D8' }} />
+            <View style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0%', minWidth: 0 }}>
+              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#3F3F46' }}>{opt.label}</Text>
+              <Text style={{ fontSize: 11, color: '#71717A' }}>{opt.hint}</Text>
+            </View>
+          </View>
+        )
+      })}
+      <Text style={labelStyle}>加价说明（必填，≤200 字）</Text>
+      <Textarea value={adjustNote} maxlength={200} onInput={e => setAdjustNote(getInputValue(e))}
+        placeholder="请说明加价理由/费用依据" style={textareaStyle} />
+      <Text style={labelStyle}>新修理费总价（元）</Text>
+      <Input style={inputStyle} type="digit" value={newQuoteYuan}
+        onInput={e => setNewQuoteYuan(getInputValue(e))} placeholder="如 300" />
+      {adjustType === 'mandatory' && (
+        <>
+          <Text style={labelStyle}>已产生检测/前置工时费（元，必填；用户拒绝时从退款扣除）</Text>
+          <Input style={inputStyle} type="digit" value={incurredYuan}
+            onInput={e => setIncurredYuan(getInputValue(e))} placeholder="如 50" />
+        </>
+      )}
+      {adjustType === 'optional' && (
+        <Text style={{ fontSize: 11, color: '#71717A' }}>用户不接受时仍按原报价继续基础维修</Text>
+      )}
+      <Button disabled={submitting} onClick={submit}
+        style={{ ...btnStyle, opacity: submitting ? 0.5 : 1 }}>
+        {submitting ? '处理中...' : '提交加价申请'}
+      </Button>
+      {onCancel && (
+        <Button disabled={submitting} onClick={onCancel} style={btnSecondaryStyle}>取消</Button>
+      )}
+    </View>
+  )
+}

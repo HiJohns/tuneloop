@@ -546,6 +546,8 @@ var bindFieldLabels = map[string]string{
 	"leg":             "物流段数",
 	"new_quote_cents": "新报价金额",
 	"incurred_cents":  "已发生金额",
+	"adjust_type":     "加价类型",
+	"adjust_note":     "加价说明",
 	"rating":          "评分",
 	"days":            "租赁天数",
 	"refresh_token":   "刷新令牌",
