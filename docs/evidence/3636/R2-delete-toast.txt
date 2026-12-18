@@ -1,0 +1,151 @@
+# build=1.0.5ef605604dc1 # commit=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4 # dirty=false
+GENERATED_AT_HEAD=5ef605604dc1427ab0b21be6cbc49bb8fe9f69b4
+# --- node --test frontend-pc/tests/merchantDeleteFailure-3636.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a at_ms=1797633827806 wait_ms=14166
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e73aff6a wait_ms=14166
+TAP version 13
+# R2_SOURCE_GUARDED=1
+# R2_DELETE_FAILURE_TEXT_ZH=1
+# R2_NO_ASCII_LEAK=1
+# R2_UNKNOWN_ALERT_ABSENT=1
+# R2_APIERROR_PASSTHROUGH=1
+# R2_NAIVE_BASELINE_RED=1
+# Subtest: handleDelete catch uses userFacingErrorMessage and keeps delegation
+ok 1 - handleDelete catch uses userFacingErrorMessage and keeps delegation
+  ---
+  duration_ms: 5.293877
+  type: 'test'
+  ...
+# Subtest: network TypeError falls back to Chinese delete failure text without unknown alert
+ok 2 - network TypeError falls back to Chinese delete failure text without unknown alert
+  ---
+  duration_ms: 1.869549
+  type: 'test'
+  ...
+# Subtest: ApiError Chinese message still passes through
+ok 3 - ApiError Chinese message still passes through
+  ---
+  duration_ms: 0.401302
+  type: 'test'
+  ...
+# Subtest: negative baseline: naive error?.message leaks Failed to fetch (falsifiable)
+ok 4 - negative baseline: naive error?.message leaks Failed to fetch (falsifiable)
+  ---
+  duration_ms: 0.559798
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 192.743901
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633828571 hold_ms=765
+R2_NODE_TEST_EXIT=0
+EXPECT:R2_NODE_TEST_EXIT=0 OK
+R2_SOURCE_GUARDED=1
+EXPECT:R2_SOURCE_GUARDED=1 OK
+R2_DELETE_FAILURE_TEXT_ZH=1
+EXPECT:R2_DELETE_FAILURE_TEXT_ZH=1 OK
+R2_NO_ASCII_LEAK=1
+EXPECT:R2_NO_ASCII_LEAK=1 OK
+R2_UNKNOWN_ALERT_ABSENT=1
+EXPECT:R2_UNKNOWN_ALERT_ABSENT=1 OK
+R2_NAIVE_BASELINE_RED=1
+EXPECT:R2_NAIVE_BASELINE_RED=1 OK
+R2_APIERROR_PASSTHROUGH=1
+EXPECT:R2_APIERROR_PASSTHROUGH=1 OK
+# --- node --test frontend-pc/tests/operationOutcomeWiring-3330.test.mjs (exit=0) ---
+  ---
+  duration_ms: 0.546388
+  type: 'test'
+  ...
+# Subtest: negative C: unknown but only a toast (no persistent notice / no recovery) is rejected
+ok 4 - negative C: unknown but only a toast (no persistent notice / no recovery) is rejected
+  ---
+  duration_ms: 0.406953
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.846526
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633848895 hold_ms=253
+R2_REGRESSION_3330_EXIT=0
+EXPECT:R2_REGRESSION_3330_EXIT=0 OK
+# --- node --test frontend-pc/tests/catchGuardWiring-2700.test.mjs (exit=0) ---
+  ---
+  duration_ms: 0.265588
+  type: 'test'
+  ...
+# Subtest: MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+ok 3 - MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 1.57158
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 131.338965
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633849476 hold_ms=270
+R2_REGRESSION_2700_EXIT=0
+EXPECT:R2_REGRESSION_2700_EXIT=0 OK
+# --- node --test frontend-pc/tests/merchantCreateSuccess-2841.test.mjs (exit=0) ---
+  ---
+  duration_ms: 1.466716
+  type: 'test'
+  ...
+# Subtest: page keeps the delete/settlement success predicates untouched (D5)
+ok 4 - page keeps the delete/settlement success predicates untouched (D5)
+  ---
+  duration_ms: 0.362242
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 219.339692
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633850325 hold_ms=449
+R2_REGRESSION_2841_EXIT=0
+EXPECT:R2_REGRESSION_2841_EXIT=0 OK
+# --- node --test frontend-pc/tests/userFacingErrorMessage.test.mjs (exit=0) ---
+ok 4 - naive implementation is distinguishable (fixture is falsifiable)
+  ---
+  duration_ms: 0.533797
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 164.910874
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797633851380 hold_ms=381
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
