@@ -1,0 +1,6 @@
+# build=1.0.c407f195fb8d # commit=c407f195fb8d48277863fcbe26af90365af99ffa # dirty=false
+# r3 build_rc=0
+# r3 regression_rc=0
+D3617_GO_BUILD_EXIT=0
+D3617_REGRESSION_EXIT=0
+RESULT: PASS

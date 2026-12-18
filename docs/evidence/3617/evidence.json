@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3617,
+  "build": "1.0.c407f195fb8d",
+  "commit": "c407f195fb8d48277863fcbe26af90365af99ffa",
+  "dirty": false,
+  "plan_sha256": "1fc6bd3d364cbfe84da7bdb7c43769eab606b7d9797a9ae55c5f02a82654eecb",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3617.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3617/R1-damage-photos.txt"
+      ],
+      "assert": "`D3617_ORDER_LINK_OK=1` `D3617_CURRENT_ONLY=1` `D3617_HISTORY_EXCLUDED=1` `D3617_OTHER_ORDER_EXCLUDED=1` `D3617_LEGACY_WINDOW_OK=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "R1 go_test_rc=0；D3617_ORDER_LINK_OK=1 D3617_CURRENT_ONLY=1 D3617_HISTORY_EXCLUDED=1 D3617_OTHER_ORDER_EXCLUDED=1 D3617_LEGACY_WINDOW_OK=1 R1_GO_TEST_EXIT=0；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 非 1/0，或 O1 photos 含旧图/他单图/数量非 2，或 legacy 显示 T-24h，或 report=nil 非空即 FAIL",
+      "negative_result": "修前 buildDamagePanelData 按 instrument_id + receiving 全量查询，会把 3617-old.webp 与 3617-other.webp 混入且主查询未命中时报告为 nil 仍返回历史图 → D3617_CURRENT_ONLY/HISTORY_EXCLUDED/OTHER_ORDER_EXCLUDED/LEGACY_WINDOW_OK 为 0；修后全部为 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3617.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3617/R2-activity-log.txt"
+      ],
+      "assert": "`A3617_RETURN_PHOTOS=1` `A3617_INSPECT_PHOTOS=1` `A3617_GOOD_INSPECT_PHOTOS=1` `A3617_CROSS_ORDER_EXCLUDED=1` `A3617_CLOSURE_NO_RECEIVING=1` `A3617_LEGACY_FALLBACK_OK=1` `A3617_URL_NORMALIZED=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "R2 go_test_rc=0；A3617_RETURN_PHOTOS=1 A3617_INSPECT_PHOTOS=1 A3617_GOOD_INSPECT_PHOTOS=1 A3617_CROSS_ORDER_EXCLUDED=1 A3617_CLOSURE_NO_RECEIVING=1 A3617_LEGACY_FALLBACK_OK=1 A3617_URL_NORMALIZED=1 R2_GO_TEST_EXIT=0；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 token 非 1/0，或 A 验收事件为空/混入他单图、押金关闭挂 receiving、legacy 近时图缺失、URL 双前缀即 FAIL",
+      "negative_result": "修前 statusToBatchType 无 returning→pending_damage_response/returning→completed 映射导致验收事件 media 为空，且按乐器全量挂图并给 /uploads/media/ key 二次加前缀 → INSPECT/GOOD_INSPECT/CROSS_ORDER/URL_NORMALIZED 为 0；修后全部为 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3617.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3617/R3-build-regression.txt"
+      ],
+      "assert": "`D3617_GO_BUILD_EXIT=0` `D3617_REGRESSION_EXIT=0`",
+      "actual": "r3 build_rc=0 regression_rc=0；D3617_GO_BUILD_EXIT=0 D3617_REGRESSION_EXIT=0；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "build exit 非 0 或既有定向回归任一失败即 FAIL",
+      "negative_result": "go build ./... 与既有 TestGetOrder_DamagePanel/TestInspectReturn_/TestInstrumentMisc_ExplicitScope_2276/TestGetNotificationDetail_DamageRef_ 定向回归全部 exit 0（legacy 窗口不翻转旧断言）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3617.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3617/R4-docs.txt"
+      ],
+      "assert": "`DOC3617_MEDIA_LINKING_RULE=1` `DOC3617_ACTIVITY_RULE=1` `DOC3617_CASES_RULE=1`",
+      "actual": "r4 media_ok=1 api_ok=1 cases_ok=1；DOC3617_MEDIA_LINKING_RULE=1 DOC3617_ACTIVITY_RULE=1 DOC3617_CASES_RULE=1；首行 provenance（dirty=false），末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档规则缺失（grep 无命中）即 FAIL",
+      "negative_result": "三篇文档均含订单关联/新迁移/按订单隔离/legacy 窗口/URL 归一规则，静态断言全为 1",
+      "pass": true
+    }
+  ]
+}
