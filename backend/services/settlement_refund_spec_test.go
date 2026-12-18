@@ -293,11 +293,8 @@ func TestComputeRefundSpecBounds_2423(t *testing.T) {
 		if !errors.Is(err, ErrSettlementInvariantViolation) {
 			t.Fatalf("conservation mismatch: err=%v, want ErrSettlementInvariantViolation", err)
 		}
-		if got.ConservationOK {
-			t.Fatal("conservation mismatch: ConservationOK must be false")
-		}
-		if got.ConservationLeftCents == got.ConservationRightCents {
-			t.Fatalf("conservation mismatch: left/right unexpectedly equal (%d)", got.ConservationLeftCents)
+		if got != (RefundSpec{}) {
+			t.Fatalf("conservation mismatch: fail-closed must return zero-value RefundSpec, got %+v", got)
 		}
 	})
 }

@@ -70,7 +70,10 @@ func TestSettlementSpecPreview_2424(t *testing.T) {
 	order := seedSpecPreviewFixture(t)
 	db := testfixtures.GetTestDB(t)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Phase B（D2）：对外字段切换为 spec 语义。
 	require.InDelta(t, 660.00, result.TotalRefund, 0.01, "TotalRefund = 乐币面值 160 + 现金毛额 500")
@@ -159,7 +162,10 @@ func TestSettlementSpecSwitch_2424(t *testing.T) {
 	order := seedSpecPreviewFixture(t)
 	db := testfixtures.GetTestDB(t)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.InDelta(t, 500.00, result.CashRefundable, 0.01, "CashRefundable（毛）")
 	require.InDelta(t, 460.00, result.PayableShortfall, 0.01, "PayableShortfall（毛）")

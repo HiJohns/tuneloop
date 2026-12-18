@@ -266,10 +266,16 @@ func TestDamagePhotos3617_CustomerPanelScopedToOrder(t *testing.T) {
 		CreatedAt:    reportTime.Add(-24 * time.Hour),
 	}).Error)
 
-	legacyData := buildDamagePanelData(db, &legacyOrder, &legacyReport, nil, nil)
+	legacyData, err := buildDamagePanelData(db, &legacyOrder, &legacyReport, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 	legacyPhotos, _ := legacyData["photos"].([]string)
 	legacyWindowOK := len(legacyPhotos) == 1 && legacyPhotos[0] == "/uploads/media/3617-legacy-near.webp"
-	nilReportData := buildDamagePanelData(db, &legacyOrder, nil, nil, nil)
+	nilReportData, err := buildDamagePanelData(db, &legacyOrder, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 	nilReportPhotos, _ := nilReportData["photos"].([]string)
 	legacyWindowOK = legacyWindowOK && len(nilReportPhotos) == 0
 

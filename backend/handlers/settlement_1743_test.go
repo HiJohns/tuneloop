@@ -59,7 +59,10 @@ func TestComputeSettlement_TierOverflowDays(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 2, result.ActualDays)
 	require.Equal(t, 36.0, result.RentPayable, "Re is priced by covered days C (1), NOT extended to Ca (2)")
 	// #1743 审计: C (cover_days) must be persisted with the calculation.
@@ -315,7 +318,10 @@ func TestSettlement_UserScenarioA_CouponWaiveDepositOnly(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// 实际 10 天 → Re = 10 × 10 = 100
 	require.Equal(t, 100.0, result.RentPayable, "Re for 10 actual days")
@@ -356,7 +362,10 @@ func TestSettlement_CouponRefundRatio(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// 实际 10 天 → Re = 10 × 50 = 500（原价）
 	require.Equal(t, 500.0, result.RentPayable)
@@ -397,7 +406,10 @@ func TestSettlement_UserScenarioB_NoDepositNoCoupon(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 100.0, result.RentPayable)
 	// #2424 Phase B：毛额 = 租金多付 240；净额 = 240 − 物流 100 = 140（旧口径）。
@@ -454,7 +466,10 @@ func TestSettlement_UserScenarioC_Overdue_Shortfall(t *testing.T) {
 		OverdueFee:   models.FromYuan(75),
 	}).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Re 封顶在覆盖天数 35 → 340（绝不按 40 天展开 = 380）
 	require.Equal(t, 340.0, result.RentPayable, "Re caps at covered days C")

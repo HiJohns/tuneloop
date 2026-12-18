@@ -266,7 +266,10 @@ func TestFeeDetail_SettledReconstruction(t *testing.T) {
 	// 模拟 ConfirmSettlement/executeRefund：computeSettlement 落库。
 	var order models.Order
 	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	breakdownJSON, _ := json.Marshal(result.Breakdown)
 	require.NoError(t, db.Create(&models.Settlement{
 		ID:                  uuid.New().String(),

@@ -591,7 +591,10 @@ func TestComputeSettlement_CashPaidExcludesDeposit(t *testing.T) {
 		PricingBreakdown:  strPtr(`{"base_daily_rent":10000,"final_daily_rent":10000,"tier_segments":[{"days":30,"rate":10000,"tier":1,"discount":1,"subtotal":300000}]}`),
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	totalRefund := result.CashRefundable
 
 	// Correct refund should be ¥3000 (deposit only, rent+shipping consumed).
@@ -626,7 +629,10 @@ func TestComputeSettlement_EarlyReturn(t *testing.T) {
 		PricingBreakdown:  strPtr(`{"base_daily_rent":10000,"final_daily_rent":10000,"tier_segments":[{"days":30,"rate":10000,"tier":1,"discount":1,"subtotal":300000}]}`),
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	totalRefund := result.CashRefundable
 
 	// Refund = deposit(3000) + unused rent = 3000 + (3000 - actualRent)
@@ -672,7 +678,10 @@ func TestComputeSettlement_DamageAccept(t *testing.T) {
 		PricingBreakdown:  strPtr(`{"base_daily_rent":10000,"final_daily_rent":10000,"tier_segments":[{"days":30,"rate":10000,"tier":1,"discount":1,"subtotal":300000}]}`),
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	totalRefund := result.CashRefundable
 
 	require.Equal(t, 2500.0, totalRefund, "Damage ¥500 deducted from deposit: ¥3000-¥500=¥2500")
@@ -714,7 +723,10 @@ func TestComputeSettlement_LateReturn(t *testing.T) {
 		PricingBreakdown:  strPtr(`{"base_daily_rent":10000,"final_daily_rent":10000,"tier_segments":[{"days":35,"rate":10000,"tier":1,"discount":1,"subtotal":350000}]}`),
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	// #2424 Phase B：执行按净额；毛额含押金全退 2220，净额扣租金缺口 470 → 1750。
 	totalRefund := result.NetCash
 	require.InDelta(t, 2220.0, result.CashRefundable, 0.01, "gross cash refundable = deposit − overdue − shipping")

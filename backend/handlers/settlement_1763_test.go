@@ -45,7 +45,10 @@ func TestComputeSettlement_NoDamageNoOverdue_ZeroCents(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Zero deductions must stay zero (legacy c(0) = 1).
 	require.Equal(t, int64(0), result.Breakdown["damage_deducted"], "no damage report → 0 cents")
@@ -87,7 +90,10 @@ func TestComputeSettlement_WholeYuanNotShifted(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, int64(3600), result.Breakdown["total_rent_paid"], "¥36.00 → 3600 cents, not 3601")
 	require.Equal(t, int64(3600), result.Breakdown["rent_payable"], "¥36.00 → 3600 cents, not 3601")
@@ -123,7 +129,10 @@ func TestComputeSettlement_FractionalCents(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, int64(29), result.Breakdown["total_rent_paid"], "¥0.29 → 29 cents")
 	require.Equal(t, int64(29), result.Breakdown["rent_payable"], "¥0.29 → 29 cents")

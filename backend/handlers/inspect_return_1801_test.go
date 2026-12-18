@@ -192,7 +192,10 @@ func TestComputeSettlement_IncludesAdditionalShippingFee(t *testing.T) {
 		UpdatedAt:             time.Now(),
 	}).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	// shipping 合计 = order.ShippingFee(20) + additional(50) = 70 元 = 7000 分
 	require.Equal(t, int64(7000), result.Breakdown["deposit_deducted_shipping"],
 		"追加物流费必须合入 shipping 费用项")

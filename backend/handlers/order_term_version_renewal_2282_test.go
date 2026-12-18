@@ -126,7 +126,10 @@ func TestOrderTermVersion_MultiRenewalImmutable_2282(t *testing.T) {
 	fullOrder.Status = models.OrderStatusReturning
 	fullOrder.DeliveredAt = &delivered
 	fullOrder.ReturnedAt = &returned
-	full := computeSettlement(fullOrder, db)
+	full, err := computeSettlement(fullOrder, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	assert.InDelta(t, 11550.0, full.RentPayable, 0.01, "全期 rentPayable=Σ版本段")
 
 	// 提前归还 45 天：30 天原价 + 15 天 95%
@@ -136,6 +139,9 @@ func TestOrderTermVersion_MultiRenewalImmutable_2282(t *testing.T) {
 	earlyOrder.Status = models.OrderStatusReturning
 	earlyOrder.DeliveredAt = &earlyDelivered
 	earlyOrder.ReturnedAt = &earlyReturned
-	early := computeSettlement(earlyOrder, db)
+	early, err := computeSettlement(earlyOrder, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	assert.InDelta(t, 4425.0, early.RentPayable, 0.01, "提前归还按版本段截断（3000+1425）")
 }

@@ -337,7 +337,32 @@ func (c *SettlementCalculator) Calculate(in SettlementInput) (*SettlementResult,
 	if err := checkSettlementInvariant(res, in.CashPaidCents); err != nil {
 		return nil, err
 	}
+	// 8) 限额不变量：现金退款 ≤ 实收现金；退款合计 ≤ 实付总额。
+	if err := checkSettlementLimits(res, in); err != nil {
+		return nil, err
+	}
 	return res, nil
+}
+
+// checkSettlementLimits 校验退款限额不变量；不成立时返回错误而不是返回结果。
+func checkSettlementLimits(res *SettlementResult, in SettlementInput) error {
+	if res.CashRefundableCents > in.CashPaidCents {
+		return fmt.Errorf("%w: cash refundable %d exceeds cash paid %d",
+			ErrSettlementInvariantViolation, res.CashRefundableCents, in.CashPaidCents)
+	}
+	refundTotal, err := sumInt64(res.CashRefundableCents, StoredCentsFromPoints(res.GiftPointsRefunded))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	paidTotal, err := sumInt64(in.CashPaidCents, StoredCentsFromPoints(res.GiftPointsUsed))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	if refundTotal > paidTotal {
+		return fmt.Errorf("%w: total refund %d exceeds total paid %d",
+			ErrSettlementInvariantViolation, refundTotal, paidTotal)
+	}
+	return nil
 }
 
 func (c *SettlementCalculator) now() time.Time {

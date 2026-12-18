@@ -58,7 +58,10 @@ func TestComputeSettlement_FeeItems_Direction(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	feeItems := feeItemsFrom(t, result.Breakdown)
 
 	// rent: paid rent (200) − payable (20) = +180 → refund 18000 cents
@@ -105,7 +108,10 @@ func TestComputeSettlement_FeeItems_Shortfall(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	feeItems := feeItemsFrom(t, result.Breakdown)
 
 	// rent: 600 − 100 = +500 → refund（段级模型：段实付=合同全款 600，折后日租=原价）

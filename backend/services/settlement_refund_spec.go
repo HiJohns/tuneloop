@@ -83,36 +83,36 @@ type RefundSpec struct {
 // ComputeRefundSpec 按 spec v2.3 §3/§4 计算退款分账户结果。
 //
 // 非法输入（负值、ratio_den<=0、ratio_num>ratio_den、溢出）返回
-// ErrSettlementInvalidInput / ErrSettlementOverflow；守恒式不成立返回
-// ErrSettlementInvariantViolation，同时返回 ConservationOK=false 的结果（D4：
-// 不静默、不返回部分成功）。
+// ErrSettlementInvalidInput / ErrSettlementOverflow；守恒式或限额不变量不成立
+// 返回 ErrSettlementInvariantViolation。任何失败都返回零值 RefundSpec{}，
+// 调用方不得消费部分字段（fail-closed）。
 func ComputeRefundSpec(in RefundSpecInput) (RefundSpec, error) {
 	var out RefundSpec
 
 	if err := validateRefundSpecInput(in); err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 
 	pCap, err := CalcPointsCap(in.RAfterCouponCents, in.RatioNum, in.RatioDen)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 	pConsumed := minInt64(in.PUsedPoints, pCap)
 	pRefund := in.PUsedPoints - pConsumed
 
 	pointsCash, err := pointsToCashChecked(pConsumed)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 	if pointsCash > in.RAfterCouponCents {
-		return out, fmt.Errorf("%w: points cash %d exceeds rent after coupon %d",
+		return RefundSpec{}, fmt.Errorf("%w: points cash %d exceeds rent after coupon %d",
 			ErrSettlementInvalidInput, pointsCash, in.RAfterCouponCents)
 	}
 	due := in.RAfterCouponCents - pointsCash
 
 	balance, err := subInt64(in.RentCashPaidNetCents, due)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 
 	depositDeductions := minInt64(in.DepositHeldCents, in.OtherFeeCents)
@@ -121,15 +121,15 @@ func ComputeRefundSpec(in RefundSpecInput) (RefundSpec, error) {
 
 	refundable, err := sumInt64(maxInt64(0, balance), depositRefund)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 	payable, err := sumInt64(maxInt64(0, -balance), otherFeeShortfall)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 	net, err := subInt64(refundable, payable)
 	if err != nil {
-		return out, err
+		return RefundSpec{}, err
 	}
 
 	out = RefundSpec{
@@ -153,32 +153,50 @@ func ComputeRefundSpec(in RefundSpecInput) (RefundSpec, error) {
 		LegacyDerivedRentCash:        in.LegacyDerivedRentCash,
 	}
 
+	// 限额不变量：现金退款 ≤ 实收现金净额；退款合计 ≤ 实付总额。
+	if out.CashRefundableCents > in.CashPaidNetCents {
+		return RefundSpec{}, fmt.Errorf("%w: cash refundable %d exceeds cash paid net %d",
+			ErrSettlementInvariantViolation, out.CashRefundableCents, in.CashPaidNetCents)
+	}
+	refundTotal, err := sumInt64(out.CashRefundableCents, StoredCentsFromPoints(out.PRefundPoints))
+	if err != nil {
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	paidTotal, err := sumInt64(in.CashPaidNetCents, StoredCentsFromPoints(in.PUsedPoints))
+	if err != nil {
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	if refundTotal > paidTotal {
+		return RefundSpec{}, fmt.Errorf("%w: total refund %d exceeds total paid %d",
+			ErrSettlementInvariantViolation, refundTotal, paidTotal)
+	}
+
 	// §4 守恒：net + PointsToCash(p_refund) = cash_paid + PointsToCash(p_used)
 	//                                                        − R_after_coupon − deductions。
 	left, err := sumInt64(out.NetCashCents, StoredCentsFromPoints(out.PRefundPoints))
 	if err != nil {
-		return out, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
 	}
 	rightStart, err := sumInt64(in.CashPaidNetCents, StoredCentsFromPoints(in.PUsedPoints))
 	if err != nil {
-		return out, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
 	}
 	right, err := subInt64(rightStart, in.RAfterCouponCents)
 	if err != nil {
-		return out, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
 	}
 	right, err = subInt64(right, in.OtherFeeCents)
 	if err != nil {
-		return out, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+		return RefundSpec{}, fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
 	}
-	out.ConservationLeftCents = left
-	out.ConservationRightCents = right
 
 	if left != right {
-		return out, fmt.Errorf("%w: left=%d right=%d (net=%d p_refund=%d cash_paid=%d p_used=%d R_after_coupon=%d deductions=%d)",
+		return RefundSpec{}, fmt.Errorf("%w: left=%d right=%d (net=%d p_refund=%d cash_paid=%d p_used=%d R_after_coupon=%d deductions=%d)",
 			ErrSettlementInvariantViolation, left, right, out.NetCashCents, out.PRefundPoints,
 			in.CashPaidNetCents, in.PUsedPoints, in.RAfterCouponCents, in.OtherFeeCents)
 	}
+	out.ConservationLeftCents = left
+	out.ConservationRightCents = right
 	out.ConservationOK = true
 	return out, nil
 }
