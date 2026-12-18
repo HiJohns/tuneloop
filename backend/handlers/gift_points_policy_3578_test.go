@@ -208,7 +208,8 @@ func TestGiftPointsPolicyGuards3578(t *testing.T) {
 	require.Equal(t, 1, depositExcluded, "deposit/shipping must not enter prepay gift cap base")
 	t.Logf("GUARD_PREPAY_DEPOSIT_EXCLUDED=%d", depositExcluded)
 
-	// 4. POST /api/pay/calculate：rent 基数仅租金 50c；deposit-refund max_gift_amount=0。
+	// 4. POST /api/pay/calculate：rent 基数仅租金 50c（#3582 整点后 floor(50×1/100)=0 点）；
+	//    deposit-refund max_gift_amount=0。
 	calcCall := func(typ string) (int, map[string]interface{}) {
 		body, err := json.Marshal(map[string]interface{}{"type": typ, "id": f.orderID})
 		require.NoError(t, err)
@@ -233,7 +234,7 @@ func TestGiftPointsPolicyGuards3578(t *testing.T) {
 		}
 	}
 	require.Equal(t, http.StatusOK, rentHTTP, "rent calculate body=%s", rentCalc["body"])
-	require.Equal(t, int64(50), rentMaxGift, "rent max_gift_amount must use rent-only base 50c")
+	require.Equal(t, int64(0), rentMaxGift, "rent max_gift_amount must use rent-only base 50c, whole-point floor -> 0c")
 	t.Logf("GUARD_RENT_PAY_MAX_GIFT_CENTS=%d", rentMaxGift)
 
 	depHTTP, depCalc := calcCall("deposit-refund")

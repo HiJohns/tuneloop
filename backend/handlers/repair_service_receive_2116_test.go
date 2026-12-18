@@ -196,7 +196,10 @@ func TestAdjust2116_RejectedWhileShipping(t *testing.T) {
 	svcPay(t, f, id, 25000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-X"})
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{"new_quote_cents": 30000, "incurred_cents": 5000})
+	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/adjust", gin.H{
+		"new_quote_cents": 30000, "incurred_cents": 5000,
+		"adjust_type": "mandatory", "adjust_note": "主板损坏",
+	})
 	assert.Equal(t, float64(40900), resp["code"], "收货前不可加价")
 }
 

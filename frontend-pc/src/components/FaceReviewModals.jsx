@@ -13,7 +13,7 @@ import { Checkbox, Image, Input, Modal, Select, Space, Tag, Typography } from 'a
 import {
   NAME_CONFIRM_HINT,
   NAME_CONFIRM_LABEL,
-  REJECT_CODE_OPTIONS,
+  rejectCodeOptionsForKind,
   secondDocTypeLabel,
   buildApprovePayload,
   buildRejectPayload,
@@ -343,7 +343,8 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
     setFormError('')
   }
 
-  const gate = validateRejectForm({ rejectCode, reason })
+  const recordKind = record && record.kind
+  const gate = validateRejectForm({ rejectCode, reason, kind: recordKind })
   const isOther = rejectCode === 'other'
   const otherReasonMissing = isOther && String(reason || '').trim() === ''
 
@@ -388,7 +389,7 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
           className="reject-code-select"
           value={rejectCode || undefined}
           onChange={setRejectCode}
-          options={REJECT_CODE_OPTIONS}
+          options={rejectCodeOptionsForKind(recordKind)}
           placeholder="驳回类型（必选）"
           style={{ width: '100%', marginBottom: 12 }}
         />

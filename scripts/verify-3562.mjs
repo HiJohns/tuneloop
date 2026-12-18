@@ -233,17 +233,30 @@ async function main() {
     return;
   }
 
-  const typeA = rowA.querySelector('[data-testid="queue-second-doc-type"]');
-  measurements.R4_QUEUE_TYPE_SHOWN = typeA && norm(typeA.textContent).includes(norm('学生证'))
-    && norm(typeA.textContent).includes(norm('第二证件类型')) ? 1 : 0;
-  const typeB = rowB.querySelector('[data-testid="queue-second-doc-type"]');
-  measurements.R4_QUEUE_UNSET_SHOWN = typeB && norm(typeB.textContent).includes(norm('未指定（历史数据）')) ? 1 : 0;
-
-  // registration row 的第二证件类型单元格必须显示 '-'。
+  // #3603：队列合并为单一最左「认证对象」列（queue-review-target），
+  // 不再有独立「第二证件类型」列/queue-second-doc-type 节点/第二证件类型：前缀。
+  const targetOf = (row) => {
+    const el = row.querySelector('[data-testid="queue-review-target"]');
+    return el ? norm(el.textContent) : '';
+  };
   const headers = Array.from(document.querySelectorAll('.ant-table-thead th')).map((th) => norm(th.textContent));
   const typeCol = headers.indexOf(norm('第二证件类型'));
-  const regCells = rowC.querySelectorAll('td');
-  measurements.R4_REG_QUEUE_TYPE_DASH = typeCol >= 0 && regCells[typeCol] && norm(regCells[typeCol].textContent) === '-' ? 1 : 0;
+  const noTypeColumn = typeCol < 0;
+  const queueTable = document.querySelector('.ant-table');
+  const queueText = queueTable ? (queueTable.innerText || '') : '';
+  const noLegacyPrefixOrNode = !queueText.includes('第二证件类型：')
+    && !document.querySelector('[data-testid="queue-second-doc-type"]');
+  const typeA = targetOf(rowA);
+  measurements.R4_QUEUE_TYPE_SHOWN = noTypeColumn && noLegacyPrefixOrNode
+    && typeA === norm('学生证') ? 1 : 0;
+  const typeB = targetOf(rowB);
+  measurements.R4_QUEUE_UNSET_SHOWN = noTypeColumn && noLegacyPrefixOrNode
+    && typeB === norm('第二证件（未指定类型）') ? 1 : 0;
+
+  // registration row 首列为「身份证」，无独立第二证件类型列（旧横线列已移除）。
+  const typeC = targetOf(rowC);
+  measurements.R4_REG_QUEUE_TYPE_DASH = noTypeColumn && noLegacyPrefixOrNode
+    && typeC === norm('身份证') ? 1 : 0;
   details.typeCol = typeCol;
   details.rowC = rowC.innerText;
 

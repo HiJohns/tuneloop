@@ -266,7 +266,7 @@ body_r2() { # artifact
   t_helper="$(tok_from_log "$log" GUARD_HELPER_RENT_RENEWAL_ONLY)"
   if [ "$rc" = "0" ] && [ "$t_repair" = "1" ] && [ "$t_damage" = "1" ] && \
      [ "$t_shortfall" = "1" ] && [ "$t_loss" = "1" ] && [ "$t_membership" = "1" ] && \
-     [ "$t_nonwhole" = "1" ] && [ "$t_deposit" = "1" ] && [ "$t_rentcap" = "50" ] && \
+     [ "$t_nonwhole" = "1" ] && [ "$t_deposit" = "1" ] && [ "$t_rentcap" = "0" ] && \
      [ "$t_depcap" = "0" ] && [ "$t_helper" = "1" ]; then
     r2_ok=1
   fi

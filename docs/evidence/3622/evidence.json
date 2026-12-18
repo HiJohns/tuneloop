@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3622,
+  "build": "1.0.8daf91b338b9",
+  "commit": "8daf91b338b9242bcdbc5a687c4ddaf412299f2c",
+  "dirty": false,
+  "plan_sha256": "65f32e733ffbb9c02682219c91343c029dfa1681472a11199925a789f2e33277",
+  "environment": "heavy node worktree (branch issue-3622, base origin/develop); Node 22 vitest jsdom + fresh build:h5/build:weapp; 重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3622.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R1-backend-adjust.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`ADJ_GO_TEST_EXIT=0` `ADJ_TYPE_REQUIRED=1` `ADJ_NOTE_REQUIRED=1` `ADJ_MANDATORY_INCURRED_REQUIRED=1` `ADJ_OPTIONAL_INCURRED_REJECTED=1` `ADJ_OPTIONAL_ACCEPT_OK=1` `ADJ_OPTIONAL_DECLINE_REPAIRING=1` `ADJ_OPTIONAL_DECLINE_ORIGINAL_BASE=1` `ADJ_MANDATORY_ACCEPT_OK=1` `ADJ_MANDATORY_DECLINE_DONE_REPAIR=1` `ADJ_MANDATORY_DECLINE_PARTIAL_REFUND=1` `ADJ_MANDATORY_DECLINE_SHORTFALL_OK=1` `ADJ_RESPONSE_FIELDS_OK=1` `ADJ_TIMELINE_NOTIFY_OK=1` `ADJ_LEGACY_DECLINE_COMPAT=1` `ADJ_NEGATIVE_RED=1`",
+      "actual": "PASS：ADJ_TYPE_REQUIRED=1 ADJ_NOTE_REQUIRED=1 ADJ_MANDATORY_INCURRED_REQUIRED=1 ADJ_OPTIONAL_INCURRED_REJECTED=1 ADJ_OPTIONAL_ACCEPT_OK=1 ADJ_OPTIONAL_DECLINE_REPAIRING=1 ADJ_OPTIONAL_DECLINE_ORIGINAL_BASE=1 ADJ_MANDATORY_ACCEPT_OK=1 ADJ_MANDATORY_DECLINE_DONE_REPAIR=1 ADJ_MANDATORY_DECLINE_PARTIAL_REFUND=1 ADJ_MANDATORY_DECLINE_SHORTFALL_OK=1 ADJ_RESPONSE_FIELDS_OK=1 ADJ_TIMELINE_NOTIFY_OK=1 ADJ_LEGACY_DECLINE_COMPAT=1 ADJ_NEGATIVE_RED=1 ADJ_GO_TEST_EXIT=0 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "缺类型/说明/必选工时费仍成功；可选拒绝仍停修或按加价/工时费结算；必选拒绝按全额退款或结算基准错；响应缺字段；legacy 兼容失败；Naive 负例不红；Go 测试非 0 → 对应 token 反向",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3622.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R2-migration-schema.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MIG_UP_ADJUST_TYPE=1` `MIG_UP_ADJUST_NOTE=1` `MIG_DOWN_DROPS=1` `MIG_FILES_PAIRED=1` `MIG_ARTIFACT_FIELDS=1` `MIG_ARTIFACT_VERSION=1` `MIG_DB_TEST_EXIT=0` `MIG_NEGATIVE_RED=1`",
+      "actual": "PASS：MIG_DB_TEST_EXIT=0 MIG_UP_ADJUST_TYPE=1 MIG_UP_ADJUST_NOTE=1 MIG_DOWN_DROPS=1 MIG_FILES_PAIRED=1 MIG_ARTIFACT_FIELDS=1 MIG_ARTIFACT_VERSION=1 MIG_NEGATIVE_RED=1 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "up 缺列或 down 未 drop；工件版本/表/列未登记或误登记合成列；数据库测试非 0 → 对应 token 反向",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3622.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R3-mobile-adjust-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`TECH_FORM_TYPE_NOTE_VISIBLE=1` `TECH_OPTIONAL_HIDES_INCURRED=1` `TECH_OPTIONAL_PAYLOAD_OK=1` `TECH_MANDATORY_REQUIRES_INCURRED=1` `TECH_MANDATORY_PAYLOAD_OK=1` `USER_OPTIONAL_CARD_TYPE_NOTE=1` `USER_OPTIONAL_DECLINE_LABEL=1` `USER_OPTIONAL_DECLINE_REPAIRING=1` `USER_MANDATORY_CARD_INCURRED=1` `USER_MANDATORY_DECLINE_LABEL=1` `USER_MANDATORY_DECLINE_DONE_REPAIR=1` `WORKBENCH_ADJUST_PANEL_REACHABLE=1` `WORKBENCH_PENDING_HINT_TYPE=1` `ADJ_NEGATIVE_RED=1` `ADJ_VITEST_EXIT=0`",
+      "actual": "PASS：TECH_FORM_TYPE_NOTE_VISIBLE=1 TECH_OPTIONAL_HIDES_INCURRED=1 TECH_OPTIONAL_PAYLOAD_OK=1 TECH_MANDATORY_REQUIRES_INCURRED=1 TECH_MANDATORY_PAYLOAD_OK=1 USER_OPTIONAL_CARD_TYPE_NOTE=1 USER_OPTIONAL_DECLINE_LABEL=1 USER_OPTIONAL_DECLINE_REPAIRING=1 USER_MANDATORY_CARD_INCURRED=1 USER_MANDATORY_DECLINE_LABEL=1 USER_MANDATORY_DECLINE_DONE_REPAIR=1 WORKBENCH_ADJUST_PANEL_REACHABLE=1 WORKBENCH_PENDING_HINT_TYPE=1 ADJ_NEGATIVE_RED=1 ADJ_VITEST_EXIT=0 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "可选显示/提交工时费；必选 0 工时可提交；payload 缺类型/说明或值错；工作台 adjust 不可达；用户卡缺类型/说明/工时费或按钮文案错；拒绝后状态错；Naive 负例不红；vitest 非 0 → 对应 token 反向",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3622.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R4-mobile-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；ESLint no-undef>0；dist-weapp 含原生 HTML 交互/媒体标签；跑全量套件 → 不允许（由批次 gate 承担）",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3622.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R5-backend-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`GO_BUILD_EXIT=0` `GO_HANDLER_REGRESSION_EXIT=0` `GO_BINDMSG_REGRESSION_EXIT=0`",
+      "actual": "PASS：GO_BUILD_EXIT=0 GO_HANDLER_REGRESSION_EXIT=0 GO_BINDMSG_REGRESSION_EXIT=0 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "编译失败或既有 handler/bindmsg 定向回归失败；跑全量套件 → 不允许（由批次 gate 承担）",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3622.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3622/R6-docs-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_CASES_TYPES=1` `DOC_CASES_SETTLEMENT=1` `DOC_CASES_STATE_MACHINE=1` `DOC_API_ADJUST_FIELDS=1` `DOC_API_ACCEPT_DECLINE=1` `DOC_UI_TECH_FORM=1` `DOC_UI_USER_RESPONSE=1` `DOC_UI_WORKBENCH=1` `DOC_OLD_TEXT_ABSENT=1` `DOC_STATIC_EXIT=0`",
+      "actual": "PASS：DOC_CASES_TYPES=1 DOC_CASES_SETTLEMENT=1 DOC_CASES_STATE_MACHINE=1 DOC_API_ADJUST_FIELDS=1 DOC_API_ACCEPT_DECLINE=1 DOC_UI_TECH_FORM=1 DOC_UI_USER_RESPONSE=1 DOC_UI_WORKBENCH=1 DOC_OLD_TEXT_ABSENT=1 DOC_STATIC_EXIT=0 VERIFY_HIT=58 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一份文档缺新口径；api.md 仍残留旧 respond 占位路径；cases 仍写拒绝一律停修或必选不填工时费；ui.md 仍写统一加价表单 → 对应 token 反向",
+      "negative_result": "已执行负例与反向判据（见产物 CHECK 行与测试负例）：全部为期望值，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    }
+  ]
+}

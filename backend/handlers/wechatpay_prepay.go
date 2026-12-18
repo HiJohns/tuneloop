@@ -407,9 +407,18 @@ func PrepayOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": baseMsg})
 			return
 		}
-		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), tenantID, "")
-		maxGift := models.Cents(math.Floor(float64(rentBaseCents) * ratio))
-		if giftUsedCents > maxGift {
+		var giftOrder models.Order
+		if err := db.Where("id = ?", effectiveOrderID).First(&giftOrder).Error; err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币比例配置无效，暂不可使用乐币"})
+			return
+		}
+		ratioNum, ratioDen, ratioOK := resolveOrderPointsRatio(db, giftOrder)
+		if !ratioOK {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币比例配置无效，暂不可使用乐币"})
+			return
+		}
+		capPoints, capErr := services.CalcPointsCap(int64(rentBaseCents), ratioNum, ratioDen)
+		if capErr != nil || giftUsedCents > models.Cents(capPoints*100) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "乐币抵扣超出本单上限"})
 			return
 		}

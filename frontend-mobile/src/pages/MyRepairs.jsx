@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { formatCents } from '../utils/money'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Taro from '@tarojs/taro'
@@ -51,6 +51,8 @@ export default function MyRepairs() {
   const [showPending, setShowPending] = useState(true)
   // #1957 入口区分：维修工单（v3）/ 维修服务（RS-10）；#2050 顾客锁定「维修服务」
   const [svcTab, setSvcTab] = useState((!isStaff || searchParams.get('tab') === 'service') ? 'service' : 'legacy')
+  // #3613: 用户显式点选 tab 后不再自动切换（纯技师默认 service 仅作用于未指定 tab 的首屏）。
+  const userPickedTabRef = useRef(false)
   const [myServices, setMyServices] = useState([])
   const [servicesLoaded, setServicesLoaded] = useState(false)
   const [svcPage, setSvcPage] = useState(1)
@@ -73,6 +75,11 @@ export default function MyRepairs() {
 
       const hasSiteRole = fetchedRoles.some(r => ['site_admin', 'site_member'].includes(r))
       const isPureTech = fetchedRoles.includes('repair_technician') && !hasSiteRole
+      // #3613: 纯维修师在未显式指定 tab、也未手动点选时默认落「维修服务」Tab
+      // （维修师工作台内联，待报价立即可见）；显式 ?tab=legacy/service 保持。
+      if (isPureTech && !userPickedTabRef.current && !searchParams.get('tab')) {
+        setSvcTab('service')
+      }
 
       const fetches = []
 
@@ -318,7 +325,11 @@ export default function MyRepairs() {
         <SegmentedTabs
           options={[{ key: 'legacy', label: '维修工单' }, { key: 'service', label: '维修服务' }]}
           value={svcTab}
-          onChange={(k) => (k === 'service' ? openServiceTab() : setSvcTab('legacy'))}
+          onChange={(k) => {
+            userPickedTabRef.current = true
+            if (k === 'service') openServiceTab()
+            else setSvcTab('legacy')
+          }}
         />
       </View>
       )}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3604,
+  "build": "1.0.c02479dd2d3a",
+  "commit": "c02479dd2d3a38190d1bc4200f5ad4bbb69fa798",
+  "dirty": false,
+  "plan_sha256": "811302a83135678066cbe96168208fbb887f1360bd7dbe0b52ca3d5d9cc6a623",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3604.sh r1",
+      "artifacts": [
+        "docs/evidence/3604/R1-backend-second-doc-reject.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；`S3604_SD_REJECT_STATUS=1` `S3604_SD_BATCH_TEXT_SECOND_DOC=1` `S3604_SD_NO_ID_CARD_COPY=1` `S3604_SD_NOTIFY_MATCHES=1` `S3604_SD_NOTIFY_NO_FACE_COPY=1` `S3604_SD_SNAPSHOT_MATCHES=1` `S3604_SD_HISTORY_MATCHES=1` `S3604_WIRE_CODES_UNCHANGED=1` `S3604_SD_ALL_CODES_NO_ID_CARD=1` `S3604_SD_TEST_EXIT=0`",
+      "actual": "exit=0；10 个 R1 合同 token 均按期望值命中（S3604_SD_*=1、WIRE_CODES_UNCHANGED=1、SD_TEST_EXIT=0）",
+      "expected": "同左",
+      "negative": "second_doc 文案仍含「身份证」/快照或历史或通知不同源 → 对应 token=0；wire 枚举被改 → `S3604_WIRE_CODES_UNCHANGED=0`；测试未执行 → `S3604_SD_TEST_EXIT` 非 0",
+      "negative_result": "未触发：修复后 second_doc 文案/通知/快照/历史同源且无身份证文案，全部 token 命中期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3604.sh r2",
+      "artifacts": [
+        "docs/evidence/3604/R2-registration-regression.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；`S3604_REG_BATCH_TEXT_UNCHANGED=1` `S3604_REG_NOTIFY_UNCHANGED=1` `S3604_REG_SNAPSHOT_UNCHANGED=1` `S3604_IDENTITY_TEXT_UNCHANGED=1` `S3604_GO_BUILD_EXIT=0` `S3604_REGRESSION_EXIT=0`",
+      "actual": "exit=0；6 个 R2 合同 token 均按期望值命中（4 个 REG/IDENTITY token=1、GO_BUILD_EXIT=0、REGRESSION_EXIT=0）",
+      "expected": "同左",
+      "negative": "registration/identity 文案被 second_doc 口径覆盖 → 对应 REG/IDENTITY token=0；编译或既有回归失败 → 对应 exit token 非 0",
+      "negative_result": "未触发：registration/identity 文案逐字不变，go build 与既有 face-review 定向测试通过",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3604.sh r3",
+      "artifacts": [
+        "docs/evidence/3604/R3-reject-modal-dom.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；`S3604_DOM_SD_OPTION_COUNT=2` `S3604_DOM_SD_LABEL_SECOND_DOC=1` `S3604_DOM_SD_NO_ID_CARD_COPY=1` `S3604_DOM_SD_SUBMIT_NO_REASON=1` `S3604_DOM_SD_PAYLOAD=1` `S3604_DOM_REG_OPTION_COUNT=5` `S3604_DOM_REG_ID_CARD_LABEL_KEPT=1` `S3604_DOM_RENDER_ERRORS=0` `S3604_DOM_NEG_KIND_FILTER_RED=1`",
+      "actual": "exit=0；9 个 R3 合同 token 均按期望值命中（second_doc=2 项且无身份证文案、payload 正确；registration=5 项；负例被捕获；render errors=0）",
+      "expected": "同左",
+      "negative": "second_doc 弹窗仍显示 5 项或身份证文案 → `S3604_DOM_SD_OPTION_COUNT` 非 2 / `S3604_DOM_SD_NO_ID_CARD_COPY=0`；提交 payload 不符 → `S3604_DOM_SD_PAYLOAD=0`；registration 选项变少 → `S3604_DOM_REG_OPTION_COUNT` 非 5；植入负例未捕获 → `S3604_DOM_NEG_KIND_FILTER_RED=0`；渲染错误 → `S3604_DOM_RENDER_ERRORS` 非 0",
+      "negative_result": "未触发：真实 Chromium DOM 中 second_doc 仅 2 项且无身份证文案，空原因提交 payload 正确，绕过 kind 过滤的植入副本被判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3604.sh r4",
+      "artifacts": [
+        "docs/evidence/3604/R4-frontend-code-table.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；`S3604_FE_SD_OPTIONS_TWO=1` `S3604_FE_SD_NO_ID_CARD_LABEL=1` `S3604_FE_SD_LABELS_MATCH_BACKEND=1` `S3604_FE_REG_OPTIONS_FIVE=1` `S3604_FE_REG_COPY_UNCHANGED=1` `S3604_FE_NEG_KIND_TABLE_RED=1` `S3604_FE_NEG_LABEL_PARITY_RED=1` `S3604_FE_NODE_TEST_FILES_PASSED=4` `S3604_FE_ESLINT_NO_UNDEF=0` `S3604_FE_PC_BUILD_EXIT=0`",
+      "actual": "exit=0；10 个 R4 合同 token 均按期望值命中（7 个 FE token=1、4 文件通过、ESLint no-undef=0、Vite build exit=0）",
+      "expected": "同左",
+      "negative": "前后端码表/标签漂移 → `S3604_FE_SD_LABELS_MATCH_BACKEND=0`/对应负例 token=0；任一测试文件失败 → `S3604_FE_NODE_TEST_FILES_PASSED` 非 4；ESLint no-undef>0 → `S3604_FE_ESLINT_NO_UNDEF` 非 0；build 失败 → `S3604_FE_PC_BUILD_EXIT` 非 0",
+      "negative_result": "未触发：前后端码表/第二证件标签逐字一致，两条注入负例判红，4 个测试文件通过，ESLint no-undef=0，Vite build 成功",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3604.sh r5",
+      "artifacts": [
+        "docs/evidence/3604/R5-docs.txt"
+      ],
+      "exit": 0,
+      "assert": "exit 0；`S3604_DOC_API_KIND_COPY=1` `S3604_DOC_UI_KIND_COPY=1` `S3604_DOC_CASES_KIND_COPY=1` `S3604_DOC_REG_KEPT=1`",
+      "actual": "exit=0；4 个 R5 文档锚点 token 均=1（api/ui/cases 同步 #3604 second_doc 口径且保留 registration 原口径）",
+      "expected": "同左",
+      "negative": "任一文档缺 #3604 second_doc 口径 → 对应 token=0；registration 原口径被删 → `S3604_DOC_REG_KEPT=0`",
+      "negative_result": "未触发：三份文档均含 #3604 second_doc 口径并保留 registration 身份证原口径",
+      "pass": true
+    }
+  ]
+}
