@@ -1,0 +1,10 @@
+# build=1.0.952ddddb7ace # commit=952ddddb7ace99bbb1d3a246c5af3509e28e0447 # dirty=false
+# r4 has_staff=1 has_no_cta=1 has_customer=1
+DOC_UI_3609=1
+# CHECK:DOC_UI_3609=OK
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
