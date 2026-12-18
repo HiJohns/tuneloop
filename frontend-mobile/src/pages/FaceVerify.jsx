@@ -90,6 +90,9 @@ export default function FaceVerify() {
   const [latestBatch, setLatestBatch] = useState(null)
   const [batchQueryFailed, setBatchQueryFailed] = useState(false)
   const [resumeMarker, setResumeMarker] = useState(() => readResumeMarker())
+  // #3605: 面板可见性不再依赖本地 marker，点「仅提交照片」后需要会话内 dismissed
+  // 以关闭当前面板（新不完整批次/重新进入时复位）。
+  const [resumeDismissed, setResumeDismissed] = useState(false)
   const [captureOverride, setCaptureOverride] = useState(false)
   const [resuming, setResuming] = useState(false)
   const [resumeError, setResumeError] = useState('')
@@ -172,6 +175,11 @@ export default function FaceVerify() {
         reject_reason: lb.reject_reason || null,
         has_image: lb.has_image,
         has_video: lb.has_video,
+      }
+      const incomplete = normalized.status === 'pending' &&
+        normalized.has_image === true && normalized.has_video === false
+      if (incomplete && (!latestBatch || latestBatch.id !== normalized.id)) {
+        setResumeDismissed(false)
       }
       setLatestBatch(normalized)
       setBatchQueryFailed(false)
@@ -723,6 +731,7 @@ export default function FaceVerify() {
   const handleResumePhotoOnly = () => {
     clearResumeMarker()
     setResumeError('')
+    setResumeDismissed(true)
     dialog.toast('已提交照片，等待审核')
   }
 
@@ -951,11 +960,13 @@ export default function FaceVerify() {
     )
   }
 
-  // #3491: 恢复面板条件（两端统一）——pending_review + 后端 pending 仅照片（has_image && !has_video）
-  // + 本地 resume marker；无 marker 按普通 pending 展示，查询失败时不展示。
+  // #3605: 恢复面板条件（两端统一）——仅由后端完整度决定：pending_review +
+  // latest_batch(status=pending, has_image=true, has_video=false) 且查询成功；
+  // 不再要求本地 resume marker（marker 只决定是否提供「继续上传视频」）；
+  // 查询失败/字段损坏或 has_video=true 时不展示。
   const showResumePanel = !loading && idPhotoState === 'yes' && status === 'pending_review' &&
     !batchQueryFailed && latestBatch && latestBatch.status === 'pending' &&
-    latestBatch.has_image === true && latestBatch.has_video === false && Boolean(resumeMarker)
+    latestBatch.has_image === true && latestBatch.has_video === false && !resumeDismissed
 
   const renderResumePanel = () => {
     if (!showResumePanel) return null
