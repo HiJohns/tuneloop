@@ -1,0 +1,18 @@
+# build=1.0.a52c9be3ad24 # commit=a52c9be3ad245482662a7812598663e06ed8141c # dirty=false
+# r5 go_build_exit=0
+# r5 backend_regression_exit=0
+# r5 eslint_exit=0 no_undef=0
+# r5 vitest_exit=0
+# r5 h5_build_exit=0
+# r5 weapp_build_exit=0 raw_html_files=0
+# r5_exit=0
+GO_BUILD_EXIT=0
+BACKEND_TARGETED_REGRESSION_EXIT=0
+MOBILE_ESLINT_EXIT=0
+MOBILE_ESLINT_UNDEF=0
+MOBILE_H5_BUILD_EXIT=0
+MOBILE_WEAPP_BUILD_EXIT=0
+WEAPP_RAW_HTML_COUNT=0
+MOBILE_REGRESSION_VITEST_EXIT=0
+R5_EXIT=0
+RESULT: PASS

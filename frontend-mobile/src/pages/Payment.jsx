@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
 import { computeDisplayedCashCents } from '../utils/paymentAmount.mjs'
+import { isGiftPointsAllowedType, shouldShowGiftEntry } from '../utils/giftPoints.mjs'
 // #3400: 会员费 URL amount 是「分」契约，必须经单一换算模块解析（非法 → 0 → 终止态）。
 import { membershipAmountCentsFromParam } from '../utils/membershipFee.mjs'
 import { t } from '../i18n'
@@ -28,6 +29,7 @@ export default function Payment() {
   const navigate = useNavigate()
   const pType = searchParams.get('type') || ''
   const pId = searchParams.get('id') || ''
+  const giftAllowed = isGiftPointsAllowedType(pType)
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -264,7 +266,7 @@ export default function Payment() {
 
       {pType === 'membership' && <MembershipBenefitsCard />}
 
-      {!isRefund && !appliedCoupon && pType !== 'appeal' && data.amount > 0 && maxGift > 0 && (
+      {!isRefund && shouldShowGiftEntry({ type: pType, appliedCoupon, amountCents: data.amount, maxGiftCents: maxGift }) && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
           <div className="text-sm font-black text-black mb-3">{t("使用乐币")}</div>
 
@@ -460,7 +462,7 @@ export default function Payment() {
               order_type: pType,
               // #1758: data.amount / payAmount are cents; prepay expects yuan (FromYuan).
               amount: (appliedCoupon ? amountCents : payAmount) / 100,
-              gift_used: appliedCoupon ? 0 : giftUsed,
+              gift_used: appliedCoupon || !giftAllowed ? 0 : giftUsed,
               ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
             }),
           })
@@ -489,7 +491,7 @@ export default function Payment() {
           // (server FromYuan) — sending cents as yuan overcharged 100×
           // (7d5cadd7: ¥0.04 charged as ¥3.01).
           amount: (appliedCoupon ? amountCents : payAmount) / 100,
-          gift_used: appliedCoupon ? 0 : giftUsed,
+          gift_used: appliedCoupon || !giftAllowed ? 0 : giftUsed,
           ...(appliedCoupon ? { coupon_code: appliedCoupon.code } : {}),
         }),
       })

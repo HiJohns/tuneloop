@@ -222,6 +222,14 @@ func deriveActualRent(db *gorm.DB, order *models.Order, settlementData map[strin
 	return actualRentDays, actualRentCents
 }
 
+// settlementTotalRefundCents returns the order-detail actual refund total
+// (#3584): net cash refund (DB column) + prepaid points + gift points face
+// value. This is the settled record total, distinct from the preview/confirm
+// gross-amount total_refund and breakdown.total_refund (v2.3 accounting).
+func settlementTotalRefundCents(s models.Settlement) models.Cents {
+	return s.CashRefundable + s.PrepaidRefunded + s.GiftPointsRefunded
+}
+
 // buildFeeDetail (#1803 T2): 统一费用明细三段结构（实付段/应付段/净额段）——
 // 单一数据源（computeSettlement）。settled 态从落库 settlement.Breakdown 读
 // 三段（重建现场，与落库完全一致）；未 settled 态实时 computeSettlement。
@@ -243,6 +251,7 @@ func fetchSettlementData(db *gorm.DB, orderID string) map[string]interface{} {
 			"gift_points_refunded":  settlement.GiftPointsRefunded,
 			"cash_refundable":       settlement.CashRefundable,
 			"prepaid_refunded":      settlement.PrepaidRefunded,
+			"total_refund":          settlementTotalRefundCents(settlement),
 			"refund_method":         settlement.RefundMethod,
 			"refund_status":         settlement.RefundStatus,
 			"overdue_charges_total": settlement.OverdueChargesTotal,
@@ -682,22 +691,55 @@ func GetOrder(c *gin.Context) {
 	var settlements []models.Settlement
 	db.Where("order_id = ?", orderID).Order("created_at DESC").Find(&settlements)
 	for _, s := range settlements {
-		totalRefund := s.CashRefundable + s.PrepaidRefunded + s.GiftPointsRefunded
-		if totalRefund <= 0 {
+		// #3584: each settlement splits into one row per actual refund channel.
+		// method=wechat_pay carries cash only — gift points and prepaid points
+		// are recorded on their own rows (zero components omitted; all-zero
+		// settlements filtered entirely to keep #1856 semantics).
+		if settlementTotalRefundCents(s) <= 0 {
 			continue
 		}
-		refundEntries = append(refundEntries, refundEntry{
-			ID:     s.ID,
-			Amount: float64(totalRefund), // #1743: 分契约
-			Breakdown: map[string]float64{
-				"cash":    float64(s.CashRefundable),
-				"prepaid": float64(s.PrepaidRefunded),
-				"gift":    float64(s.GiftPointsRefunded),
-			},
-			Method:    s.RefundMethod,
-			Status:    s.RefundStatus,
-			CreatedAt: s.CreatedAt,
-		})
+		if s.CashRefundable > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID,
+				Amount: float64(s.CashRefundable), // #1743: 分契约
+				Breakdown: map[string]float64{
+					"cash":    float64(s.CashRefundable),
+					"prepaid": 0,
+					"gift":    0,
+				},
+				Method:    s.RefundMethod,
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
+		if s.PrepaidRefunded > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID + ":prepaid",
+				Amount: float64(s.PrepaidRefunded),
+				Breakdown: map[string]float64{
+					"cash":    0,
+					"prepaid": float64(s.PrepaidRefunded),
+					"gift":    0,
+				},
+				Method:    "prepaid",
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
+		if s.GiftPointsRefunded > 0 {
+			refundEntries = append(refundEntries, refundEntry{
+				ID:     s.ID + ":gift",
+				Amount: float64(s.GiftPointsRefunded),
+				Breakdown: map[string]float64{
+					"cash":    0,
+					"prepaid": 0,
+					"gift":    float64(s.GiftPointsRefunded),
+				},
+				Method:    "gift_points",
+				Status:    s.RefundStatus,
+				CreatedAt: s.CreatedAt,
+			})
+		}
 	}
 
 	// Fetch guarantors for deposit-free orders (#1557)

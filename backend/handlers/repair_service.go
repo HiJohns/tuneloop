@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -28,13 +29,14 @@ import (
 //	→ 用户寄出（shipping）→ 分段物流实填 → 师傅完工（complete → done_repair）
 //	→ 网点员工发回并结算（closed，多退少补）→ 用户评价
 //
-// 加价（docs/cases/repair-service.md RS-06）：repairing → adjust_pending
-//   - `new_quote_cents` = 新修理费**总价**；`incurred_cents` = **到此为止已发生**的修理费
+// 加价（docs/cases/repair-service.md RS-06，#3622）：repairing → adjust_pending
+//   - `new_quote_cents` = 新修理费**总价**；`adjust_type` = mandatory（必选加价）| optional（可选增项）
+//   - `adjust_note` = 费用依据/说明；`incurred_cents` = 已产生检测/前置工时费（必选必填 >0）
 //   - accept → 补差 = 新总价 − 原报价修理费（虚拟商品支付，回调 → repairing）
-//   - decline → 停止修理 → done_repair，结算修理费基准 = incurred
+//   - decline：optional → 继续按原报价维修（repairing）；mandatory → done_repair，结算基准 = incurred
 //
-// 结算（RS-08）：actual = 修理费基准（accept→新总价 / decline→incurred / 无加价→原报价）
-// + Σ各段实填物流费；prepaid = Σ已付；多退少补。
+// 结算（RS-08）：actual = 修理费基准（accept→新总价 / optional decline→原报价 /
+// mandatory decline→incurred / 无加价→原报价）+ Σ各段实填物流费；prepaid = Σ已付；多退少补。
 type RepairServiceHandler struct{}
 
 func NewRepairServiceHandler() *RepairServiceHandler { return &RepairServiceHandler{} }
@@ -97,10 +99,25 @@ func repairServiceActualCents(rr *models.RepairRequest, legsTotal models.Cents) 
 }
 
 // repairServiceRepairOnly 结算用修理费基准（RS-08）：
-// 用户拒绝加价 → incurred（到此为止）；已加价 → 新总价；否则原报价修理费。
+//  1. quote_status=declined 且 adjust_type=optional（可选增项被拒）→ 原报价修理费
+//     （不得用 adjusted_quote_cents / incurred_repair_cents）；
+//  2. quote_status=declined 且（mandatory 或历史空串）→ incurred（到此为止工时费）；
+//  3. 其他（含已接受加价后 quote_status=accepted）→ 新总价；
+//  4. 否则原报价修理费（兜底 0）。
+//
+// #3622：可选拒绝继续维修时，若不先短路 optional，历史逻辑会把可选增项误按
+// 加价/已发生工时费结算。
 func repairServiceRepairOnly(rr *models.RepairRequest) models.Cents {
-	if rr.QuoteStatus == "declined" && rr.IncurredRepairCents != nil {
-		return *rr.IncurredRepairCents
+	if rr.QuoteStatus == "declined" {
+		if rr.AdjustType == models.RepairAdjustTypeOptional {
+			if rr.QuoteRepairCents != nil {
+				return *rr.QuoteRepairCents
+			}
+			return 0
+		}
+		if rr.IncurredRepairCents != nil {
+			return *rr.IncurredRepairCents
+		}
 	}
 	if rr.AdjustedQuoteCents != nil {
 		return *rr.AdjustedQuoteCents
@@ -1410,23 +1427,53 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 }
 
 // Adjust POST /api/repair-services/:id/adjust （师傅加价）
-// 请求体（RS-06）：{new_quote_cents（新修理费总价）, incurred_cents（到此为止修理费）}
+// 请求体（RS-06，#3622）：{new_quote_cents（新修理费总价）, adjust_type（mandatory|optional）,
+// adjust_note（加价说明，≤200 字）, incurred_cents（必选必填：已产生检测/前置工时费；可选须省略或 0）}
 func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	var body struct {
-		NewQuoteCents int64 `json:"new_quote_cents" binding:"required"`
-		IncurredCents int64 `json:"incurred_cents" binding:"required"`
+		NewQuoteCents int64  `json:"new_quote_cents" binding:"required"`
+		IncurredCents *int64 `json:"incurred_cents"`
+		AdjustType    string `json:"adjust_type" binding:"required"`
+		AdjustNote    string `json:"adjust_note" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg；金额关系是业务校验（下一分支）
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	if body.NewQuoteCents < 0 || body.IncurredCents < 0 {
+	// 先保留原有金额负数检查（既有断言命中原文案），再做类型/说明/工时费校验。
+	if body.NewQuoteCents < 0 || (body.IncurredCents != nil && *body.IncurredCents < 0) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新报价与实际发生费用不能为空"})
 		return
 	}
-	if body.IncurredCents > body.NewQuoteCents {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "实际发生费用不能超过新报价"})
+	if body.AdjustType != models.RepairAdjustTypeMandatory && body.AdjustType != models.RepairAdjustTypeOptional {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择加价类型（必选加价或可选增项）"})
+		return
+	}
+	note := strings.TrimSpace(body.AdjustNote)
+	if note == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写加价说明"})
+		return
+	}
+	if utf8.RuneCountInString(note) > 200 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "加价说明最多 200 字"})
+		return
+	}
+	if body.AdjustType == models.RepairAdjustTypeMandatory {
+		if body.IncurredCents == nil || *body.IncurredCents == 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "必选加价必须填写已产生检测/前置工时费"})
+			return
+		}
+		if *body.IncurredCents < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "已产生工时费不能为负"})
+			return
+		}
+		if *body.IncurredCents > body.NewQuoteCents {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "已产生工时费不能超过新报价"})
+			return
+		}
+	} else if body.IncurredCents != nil && *body.IncurredCents != 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "可选增项无需填写已产生工时费"})
 		return
 	}
 	ctx := c.Request.Context()
@@ -1456,14 +1503,24 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "缺少报价"})
 		return
 	}
+	updates := map[string]interface{}{
+		"adjust_type":          body.AdjustType,
+		"adjust_note":          note,
+		"adjusted_quote_cents": models.Cents(body.NewQuoteCents),
+		"quote_status":         "pending",
+		"status":               models.RepairReqStatusAdjustPending,
+		"updated_at":           time.Now(),
+	}
+	var incurredResp int64
+	if body.AdjustType == models.RepairAdjustTypeMandatory {
+		updates["incurred_repair_cents"] = models.Cents(*body.IncurredCents)
+		incurredResp = *body.IncurredCents
+	} else {
+		// 可选增项：清掉历史 incurred，避免误用于结算。
+		updates["incurred_repair_cents"] = nil
+	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
-		Updates(map[string]interface{}{
-			"incurred_repair_cents": models.Cents(body.IncurredCents),
-			"adjusted_quote_cents":  models.Cents(body.NewQuoteCents),
-			"quote_status":          "pending",
-			"status":                models.RepairReqStatusAdjustPending,
-			"updated_at":            time.Now(),
-		}).Error; err != nil {
+		Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交费用调整失败"})
 		return
 	}
@@ -1472,24 +1529,41 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	if diff < 0 {
 		diff = 0
 	}
-	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
-		fmt.Sprintf("发起加价：新总价 %s 元，到此为止 %s 元", yuanCents(body.NewQuoteCents), yuanCents(body.IncurredCents)))
-	// #2090：通知顾客（加价待确认）
-	if rr.TenantID != "" {
-		customerID := localUserIDBySub(db, rr.UserID)
-		if customerID == "" {
-			customerID = rr.UserID
+	codeStr := ""
+	if rr.RepairCode != nil {
+		codeStr = *rr.RepairCode
+	}
+	if body.AdjustType == models.RepairAdjustTypeMandatory {
+		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+			fmt.Sprintf("发起必选加价：新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
+				yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		if rr.TenantID != "" {
+			customerID := localUserIDBySub(db, rr.UserID)
+			if customerID == "" {
+				customerID = rr.UserID
+			}
+			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
+				fmt.Sprintf("维修单（%s）有新的必选加价申请：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。", codeStr, note),
+				rr.ID, "repair_service", "repair_svc_adjust")
 		}
-		codeStr := ""
-		if rr.RepairCode != nil {
-			codeStr = *rr.RepairCode
+	} else {
+		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+			fmt.Sprintf("发起可选增项：新总价 %s 元，说明：%s", yuanCents(body.NewQuoteCents), note))
+		// #2090：通知顾客（加价待确认）
+		if rr.TenantID != "" {
+			customerID := localUserIDBySub(db, rr.UserID)
+			if customerID == "" {
+				customerID = rr.UserID
+			}
+			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
+				fmt.Sprintf("维修单（%s）有新的可选增项申请：%s。同意需补差价，拒绝仍按原报价继续基础维修。", codeStr, note),
+				rr.ID, "repair_service", "repair_svc_adjust")
 		}
-		services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
-			fmt.Sprintf("维修单（%s）有新的加价申请，请查看并确认。", codeStr), rr.ID, "repair_service", "repair_svc_adjust")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"id": rr.ID, "status": models.RepairReqStatusAdjustPending,
-		"payable_cents": diff, "incurred_cents": body.IncurredCents,
+		"payable_cents": diff, "incurred_cents": incurredResp,
+		"adjust_type": body.AdjustType, "adjust_note": note,
 	}})
 }
 
@@ -1521,12 +1595,22 @@ func (h *RepairServiceHandler) AdjustAccept(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": msg})
 		return
 	}
-	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_accepted", "用户同意加价")
+	acceptComment := "用户同意加价"
+	switch rr.AdjustType {
+	case models.RepairAdjustTypeMandatory:
+		acceptComment = "同意必选加价"
+	case models.RepairAdjustTypeOptional:
+		acceptComment = "同意可选增项"
+	}
+	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_accepted", acceptComment)
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": rr.ID, "status": rr.Status, "payable_cents": payable}})
 }
 
 // AdjustDecline POST /api/user/repair-services/:id/adjust/decline
-// 用户拒绝加价 → 师傅停止修理 → done_repair（待发回）；结算修理费基准 = incurred_cents
+// 用户拒绝加价（#3622 RS-06）：
+//   - 可选增项 → 不执行增项，继续按原报价维修（status=repairing, action=continue）；
+//   - 必选加价（及历史空类型）→ 终止维修待发回（status=done_repair, action=stopped），
+//     结算修理费基准 = incurred_cents（扣除已产生检测/前置工时费）。
 func (h *RepairServiceHandler) AdjustDecline(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -1543,17 +1627,25 @@ func (h *RepairServiceHandler) AdjustDecline(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待处理的费用调整"})
 		return
 	}
+	newStatus := models.RepairReqStatusDoneRepair
+	action := "stopped"
+	comment := "用户拒绝必选加价，停止修理并按已产生工时费结算"
+	if rr.AdjustType == models.RepairAdjustTypeOptional {
+		newStatus = models.RepairReqStatusRepairing
+		action = "continue"
+		comment = "用户拒绝可选增项，继续按原报价维修"
+	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
 		Updates(map[string]interface{}{
 			"quote_status": "declined",
-			"status":       models.RepairReqStatusDoneRepair,
+			"status":       newStatus,
 			"updated_at":   time.Now(),
 		}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "拒绝费用调整失败"})
 		return
 	}
-	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_declined", "用户拒绝加价，停止修理")
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": rr.ID, "status": models.RepairReqStatusDoneRepair, "action": "stopped"}})
+	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_declined", comment)
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": rr.ID, "status": newStatus, "action": action}})
 }
 
 // Complete POST /api/repair-services/:id/complete （师傅完工；契约见 RS-07）

@@ -9,6 +9,7 @@ import RepairRecordPanel from '../components/RepairRecordPanel'
 import StaffIdPhotoViewer from '../components/StaffIdPhotoViewer'
 import { formatBeijingDateTimeShort } from '../utils/format'
 import { photoSrc } from '../utils/media'
+import { isMerchantLevelTechnician } from '../utils/role'
 import { t } from '../i18n'
 
 
@@ -63,8 +64,18 @@ export default function RepairRequestDetail() {
   })()
   // #1884: gate panels by the request's sites (not just by role name)
   const requestSiteIds = [request?.site_id, request?.transit_site_id, request?.controlled_site_id].filter(Boolean)
-  const isRequestSiteStaff = sites.some(s => requestSiteIds.includes(s.site_id) && ['site_admin', 'site_member'].includes(s.role))
-  const isRequestSiteTech = sites.some(s => requestSiteIds.includes(s.site_id) && s.role === 'repair_technician')
+  // #3613: 按站点成员的有效角色集合判定（roles 优先，回退主 role）。
+  const effectiveSiteRoles = (s) => {
+    const list = Array.isArray(s?.roles) && s.roles.length > 0 ? s.roles : [s?.role]
+    return list.map(r => String(r || '').trim().toLowerCase())
+  }
+  const isRequestSiteStaff = sites.some(s => requestSiteIds.includes(s.site_id)
+    && effectiveSiteRoles(s).some(r => ['site_admin', 'site_member'].includes(r)))
+  // #3613: 覆盖该站点的商户级技师（无 site_members 行）也可报价/写记录；
+  // request 已由 GET /repair-requests/:id 服务端鉴权通过后才会设置，后端仍二次校验。
+  const isRequestSiteTech = sites.some(s => requestSiteIds.includes(s.site_id)
+    && effectiveSiteRoles(s).includes('repair_technician'))
+    || (isMerchantLevelTechnician(token) && !!request)
 
   const fetchData = async () => {
     if (!requestId) return

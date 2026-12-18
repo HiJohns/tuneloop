@@ -1078,7 +1078,7 @@ API 来源：
 - 顶部说明：平台员工可见全量用户（非 org 隔离）；商户数据仍 tenant 隔离
 - 支持 URL 参数 `?user_id=<id>` 按用户筛选（从用户详情「去审核队列」链接带入），显示筛选 Tag 可清除
 - 列表：待审核批次（pending_review）→ 用户姓名 + 证件照片（按批次 `kind` 分组：注册核身/身份证复审仅身份证正面/反面；`second_doc` 仅第二证件照）+ 自拍图/视频（可播放）+ 提交时间
-- **认证对象（#3560）**：队列最左侧新增「认证对象」纯文本列（`<Text data-testid="queue-review-target">`，不使用 Tag/不加多余标签）——`second_doc` →「第二证件」，`registration` / `identity` / 空或未知 →「身份证」；每行只展示本审核对象的信息与素材（身份证行无第二证件信息/素材，第二证件行仅第二证件照且自拍列「不适用」）；移除旧版实名采集状态标签、第二证件认证状态标签以及原「审核类型」Tag 列；队列不展示无有效素材的空待审行（空素材 pending 由后端过滤并在启动/删除清空时撤回）
+- **认证对象（#3560）**（#3603 合并列口径）：队列最左侧唯一「认证对象」纯文本列（`<Text data-testid="queue-review-target">`，不使用 Tag/不加多余标签）——`second_doc` → 用户所选第二证件类型中文（`student` →「学生证」、`teacher` →「教职工证」、`work` →「工作证」、`other` →「其他」，历史未知值回退原串）；`id_photo_other_type` 为空/null/仅空白的历史第二证件行显示「第二证件（未指定类型）」（不空白、不显示 `-`、不误显「身份证」）；`registration` / `identity` / 空或未知 →「身份证」（历史 #3560 曾以「第二证件」作为第二证件行取值，自 #3603 起由所选类型/兼容文案取代）；不再展示独立「第二证件类型」列及 `第二证件类型：` 前缀（不再注册 `queue-second-doc-type`；弹窗/历史只读类型展示保留，见下）；每行只展示本审核对象的信息与素材（身份证行无第二证件信息/素材，第二证件行仅第二证件照且自拍列「不适用」）；移除旧版实名采集状态标签、第二证件认证状态标签以及原「审核类型」Tag 列；队列不展示无有效素材的空待审行（空素材 pending 由后端过滤并在启动/删除清空时撤回）
 - **审核类型（#3548）**（弹窗/类型词表保留；队列列已由 #3560「认证对象」纯文本列取代）：弹窗标题/类型标签与行级完整词表仍保留——`registration` →「实名核身审核（身份证+人脸）」、`second_doc` →「第二证件复审（仅第二证件照）」、`identity` →「身份证复审（身份证正反面）」；同用户 `registration` 与 `second_doc` 两条 pending 时两行可一眼区分（队列展示见上条 #3560）
 - **照片分组（#3548）**：`GET /api/admin/face-review/queue` 的 `id_photos` 按 `kind` 分组返回（`registration` / `identity` 仅身份证正面/反面 + 自拍素材，`second_doc` 仅第二证件照）；证件照片列与弹窗 `IDPhotoCompare` 直接消费分组结果——非 `second_doc` 标签为「证件照正面」「证件照反面」，`second_doc` 仅「第二证件照」
 - **弹窗标题（#3548）**：通过/驳回弹窗标题随批次类型变化——`second_doc` 为「通过第二证件复审」/「驳回第二证件复审」，注册核身为「通过实名核身审核」/「驳回实名核身审核」，`identity` 为「通过身份证复审」/「驳回身份证复审」；弹窗内容顶部展示审核类型标签（`faceReviewQueueLabel`），不再使用旧通用标题；`second_doc` 自拍照片/自拍视频列显示「不适用」
@@ -1094,7 +1094,7 @@ API 来源：
 - 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 结构化文案，顾客端显示重新采集
 - **隐私边界**: 不展示身份证号明文（仅姓名 + 证件照，审核用）；顾客端仅展示掩码身份证
 - **历史留存（#2242 / #3298）**: 页面分「待审核 / 审核历史」两个 Tab——
-  - 审核队列在「认证对象」列后新增「第二证件类型」列：`kind==='second_doc'` 渲染 `data-testid="queue-second-doc-type"`（中文标签，空值显示「未指定（历史数据）」）；其他 `kind` 显示 `-`（#3562）
+  - 队列不再有独立「第二证件类型」列：`kind==='second_doc'` 在合并后的最左「认证对象」列（`data-testid="queue-review-target"`）只读显示用户所选类型（学生证/教职工证/工作证/其他，历史空类型显示「第二证件（未指定类型）」）；`registration` / `identity` 等显示「身份证」，无 `第二证件类型：` 前缀；弹窗与审核历史仍保留只读类型展示（`second-doc-history-type` / `second-doc-type-unset` / `history-second-doc-type` / `history-second-doc-type-unset`，空值「未指定（历史数据）」）（#3603）
   - 历史列：审核时间 / 实名姓名（含用户）/ 批次类型 / 结果 / 姓名一致性 / 确认时间 / 驳回类型 / 驳回原因 / 审核人 / 查看详情
   - 支持**按实名姓名搜索**（服务端 `real_name`）+ 结果筛选（通过/驳回）+ **驳回类型筛选**（`reject_code`）+ 服务端分页
   - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 姓名一致性 / 确认时间 / 驳回类型 / 第二证件类型（#3562：非空显示中文标签，空值显示「未指定（历史数据）」）/ 驳回原因 / 审核时间 / 审核人）
@@ -1349,7 +1349,7 @@ API 来源：
 |------|:---:|:---:|:---:|
 | `/my-repairs` | 我的维修工单列表 + 创建入口 | 本网点维修工单列表 + 待发回填物流 | 我的维修 + 待维修列表 |
 | `/repair` | ❌ 不可达 | **验收面板**（已修复 · 本站点 · 非本单维修人） | 维修面板（开始/记录/完成/接手） |
-| `/repair-request` | 维修工单详情 + 接受/拒绝报价 + 支付 + 评价/申诉 | 本单站点：收发货/过程记录 | 本单站点：报价/维修/过程记录 |
+| `/repair-request` | 维修工单详情 + 接受/拒绝报价 + 支付 + 评价/申诉 | 本单站点：收发货/过程记录 | 本单站点 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）：报价/维修/过程记录 |
 | `/create-repair` | **已删除（#2055）** | — | — |
 | `/receiving-repair-scan` | ❌ | 收货识别 | — |
 | `/staff/repair-scan` | ❌ | 转出中转处理 | — |
@@ -1363,7 +1363,7 @@ API 来源：
 - **R4** 接手仅限同站点（操作员站点 ∩ 乐器 current_site_id）
 - **R5** 改派负责人仅 `site_admin`
 - **R6** 遗留维保（maintenance）模块废弃（前端 4 页/路由移除，表数据保留）
-- **R7** 报价可见性：顾客本人 / 报价所属站点成员；无归属返回空集
+- **R7** 报价可见性：顾客本人 / 该单所属站点成员 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）；无归属返回空集
 
 **通用要求**：错误反馈一律 `dialog.alert`（weapp 无全局 alert）；时间按 §1.6；照片经 `photoSrc` 补 origin + 点击 `previewImage`；异步按钮须 loading/disabled 防重；跨端控件用 Taro 组件（禁原生 `<textarea>/<input>`）。
 
@@ -1372,7 +1372,7 @@ API 来源：
 **角色视图**（顶部 tab 由角色生成）：
 - 顾客：我的维修服务（`user/repair-services`）+ 只读「历史维修工单」区（本人 `repair_requests`，仅查看/跟进，**无创建**——创建已废弃 #2055）
 - 网点员工：本网点维修工单列表 + 「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）
-- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）
+- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；商户级技师按本商户全部网点可见（`sites.tenant_id = tid`）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -1404,14 +1404,14 @@ API 来源：
 
 #### 2.9.3 维修工单详情 `/repair-request`
 
-**可见性**：顾客本人 / 该单站点（`site_id`、`transit_site_id`、`controlled_site_id`）成员；其余 404（防探测）。受控情形对站点成员脱敏顾客联系信息（§双向脱敏）。**#2229 注**：受控商户维修**当前不支持**，故 PC 商户/网点管理员服务单列表所见顾客信息为**完整值**（不脱敏）；维修师信息对用户、用户信息对商户**双向可见**。
+**可见性**：顾客本人 / 该单站点（`site_id`、`transit_site_id`、`controlled_site_id`）成员 / 覆盖该站点的商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid，覆盖本商户所属网点）；其余 404（防探测）。受控情形对站点成员脱敏顾客联系信息（§双向脱敏）。**#2229 注**：受控商户维修**当前不支持**，故 PC 商户/网点管理员服务单列表所见顾客信息为**完整值**（不脱敏）；维修师信息对用户、用户信息对商户**双向可见**。
 
 **阶段面板**（按状态 + 站点归属）：
-- 待估价：报价列表（R7 隔离）+ 维修师报价表单（技师，本单受控网点）
+- 待估价：报价列表（R7 隔离）+ 维修师报价表单（技师：本单站点有效角色含 `repair_technician`，或覆盖该站点的商户级技师；报价归属工单站点）
 - 待付款：支付入口（顾客）；价格明细（分 → /100）
 - 待发送：填物流（顾客）
 - 已发货/转入中：网点/中转网点收货（含拆箱拍照）
-- 维修中：维修师过程记录（**技师/员工可见输入表单**）+ 完成维修；重新报价（仅一次）
+- 维修中：维修师过程记录（**技师/员工可见输入表单**，含覆盖该站点的商户级技师）+ 完成维修；重新报价（仅一次）
 - 待发回：员工填发回物流
 - 已发回：顾客确认收货 → 评价/申诉
 
@@ -1489,6 +1489,8 @@ API 来源：
 - 日期口径（#1847）：`end_date` 列存租期末日（start + rent_days − 1）；「预计到期日 / 预期归还日」展示 = start + rent_days（归还截止日，LeaseInfo 计算口径）。租期展示一律走计算口径，裸读 end_date 会比预期归还早一天
 - 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费
 - 结算明细（已完成订单）：原始租金、实收租金、实际天数、可退现金、退款方式/状态
+- 退款区（#3584）按行分列「现金退款」（`settlement.cash_refundable`，实际现金净退款，`>0` 时显示）、「退回预付点」（`settlement.prepaid_refunded`，`>0` 时显示）、「乐币退还」（`settlement.gift_points_refunded`，`>0` 时显示）、「退款合计」（只读后端 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；退款区显示条件与结算状态「已退款/无需退款」判定均用 `Number(settlement.total_refund) > 0`
+- 收支记录（#3584）：逐条渲染后端拆分的 `refund_records`，按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -1754,7 +1756,7 @@ API 来源：
  1. **租金计算** — 实际租期 × 日租金
 2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`。归还结算预览口径（毛额）；订单详情 `settlement.total_refund` 为实际退还合计（`settlements.cash_refundable` + `prepaid_refunded` + `gift_points_refunded`），见 §2.11（不改本节预览 `total_refund` 公式）
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -1962,10 +1964,10 @@ API 来源：
 ### 2.21.2 PC 审核页：注册核身与第二证件复审分离（#2313）
 
 > PC「实名审核队列」按 `kind` 分开展示与操作：
-> - `kind=registration`：只展示/提交实名 5 项与通过/驳回；第二证件类型列显示 `-`，不展示类型选择控件，不要求 `second_doc_type`。
-> - `kind=second_doc`：独立条目，展示第二证件照片与用户所选类型（队列「第二证件类型」列 + 通过/驳回弹窗只读行；空值「未指定（历史数据）」）；**无类型选择控件**（#3562），历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）；审核快照记录用户当前类型（空类型省略键）。
+> - `kind=registration`：只展示/提交实名 5 项与通过/驳回；队列「认证对象」列显示「身份证」，无独立「第二证件类型」列/前缀，不展示类型选择控件，不要求 `second_doc_type`（#3603）。
+> - `kind=second_doc`：独立条目，展示第二证件照片与用户所选类型（队列合并后的最左「认证对象」列显示所选类型：学生证/教职工证/工作证/其他，历史空类型「第二证件（未指定类型）」；通过/驳回弹窗只读行空值「未指定（历史数据）」）；**无类型选择控件**（#3562），历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）；审核快照记录用户当前类型（空类型省略键）。
 > - 两批次的通过/驳回互不影响；删除第二证件后待审 second_doc 批次自动 rejected（后端 #2311）。
-> - **#3548 类型区分与照片分组（弹窗/照片分组保留）**：`id_photos` 按 `kind` 分组（`second_doc` 仅第二证件照，注册核身仅身份证正反面）；弹窗标题随类型变为「通过第二证件复审」/「驳回第二证件复审」/「通过实名核身审核」/「驳回实名核身审核」，弹窗内展示审核类型标签（口径见 §2.6.2c）。**#3560 认证对象列**：队列最左改为「认证对象」纯文本列（`second_doc` →「第二证件」，`registration` / `identity` →「身份证」，不用 Tag/不加多余标签），移除旧版实名采集状态标签、第二证件认证状态标签与原「审核类型」Tag 列；同名 pending 两行首列不同可一眼区分；队列不展示无有效素材的空待审行（口径见 §2.6.2c）。
+> - **#3548 类型区分与照片分组（弹窗/照片分组保留）**：`id_photos` 按 `kind` 分组（`second_doc` 仅第二证件照，注册核身仅身份证正反面）；弹窗标题随类型变为「通过第二证件复审」/「驳回第二证件复审」/「通过实名核身审核」/「驳回实名核身审核」，弹窗内展示审核类型标签（口径见 §2.6.2c）。**#3560/#3603 认证对象列**：队列最左为唯一「认证对象」纯文本列（`second_doc` → 用户所选类型（学生证/教职工证/工作证/其他，历史空类型「第二证件（未指定类型）」；历史 #3560 曾显示「第二证件」），`registration` / `identity` →「身份证」，不用 Tag/不加多余标签），不再有独立「第二证件类型」列及 `第二证件类型：` 前缀；移除旧版实名采集状态标签、第二证件认证状态标签与原「审核类型」Tag 列；同名 pending 两行首列不同可一眼区分；队列不展示无有效素材的空待审行（口径见 §2.6.2c）。
 > - **#3518/#3562 第二证件展示与重提**：`second_doc` 通过/驳回弹窗展示用户姓名、第二证件照、第二证件类型只读（有值中文/空值「未指定（历史数据）」）与最近核身/注册核身批次自拍照片/视频（来源批次+时间，照片可放大、视频可播放，无则「无」），不展示 front/back，无类型选择；用户侧编辑资料在第二证件驳回后显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」（`data-testid="second-doc-resubmit"`），重提前必须选择类型，重新提交不重做人脸、不影响 `face_verified`/五态。
 
 ### 2.22.1 注册页证件审核提示（#2044）
@@ -3191,6 +3193,7 @@ const handleSyncUsersFromIAM = async () => {
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
 - 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
+- 退款区（#3584）按行分列「现金退款」「退回预付点」「乐币退还」「退款合计」（同顾客订单详情 §2.11：退款合计只读 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；收支记录逐条渲染拆分的 `refund_records` 并按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -3209,6 +3212,8 @@ const handleSyncUsersFromIAM = async () => {
 | `transferred` | 无 | 已过户 | — |
 
 > 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
+
+> 员工退款成功（#3619）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面提示「退款成功」并刷新订单详情（`GET /api/orders/:id`，失败时本地收口为 `completed`）为「该订单已完成」，退款按钮消失；**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
 
 #### 发货界面 (`/staff/shipping`)
 
@@ -3599,10 +3604,11 @@ const handleSyncUsersFromIAM = async () => {
 ### 3.25 维修服务页组（weapp + PC 后台）（#1942）
 
 > 完整流程见 `docs/cases/repair-service.md`（RS-01~RS-10）。页面组：
-> - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应（继续补差价/停止）| 评价（评分/留言/拍照）
+> - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应 | 评价（评分/留言/拍照）
+> - **#3622 加价类型（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价（新总价+到此为止修理费；料钱不参与补差）| 完成修理
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、新修理费总价、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；料钱不参与补差）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
+import { formatRefundMethodLabel } from '../utils/refundDisplay'
 import Taro from '@tarojs/taro'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { View, Text, Image, Button, ScrollView } from '@tarojs/components'
@@ -270,12 +271,10 @@ export default function OrderDetail() {
   }
 
   // Staff-triggered refund for deposit_refunding orders (L-04 path 2/3).
-  // Executes the differential settlement on the backend and jumps to the
-  // refund receipt page.
-  // Staff-triggered refund for deposit_refunding orders (L-04 path 2/3).
-  // Executes the differential settlement on the backend and jumps to the
-  // refund receipt page.
+  // Executes the differential settlement on the backend, then refreshes the
+  // order as completed instead of jumping to the customer payment page (#3619).
   const handleStaffRefund = async () => {
+    if (refunding) return
     const ok = await dialog.confirm('确认执行退款？将按结算差额退回现金与赠点。')
     if (!ok) return
     setRefunding(true)
@@ -285,7 +284,19 @@ export default function OrderDetail() {
       })
       const result = await resp.json()
       if (result.code === 20000) {
-        navigate(`/payment?type=refund&id=${orderId}`, { replace: true })
+        dialog.toast('退款成功')
+        let refreshed = false
+        try {
+          const reload = await apiFetch(`${baseUrl}/orders/${orderId}`)
+          const reloadData = await reload.json()
+          if (reloadData.code === 20000 && reloadData.data) {
+            setOrder(reloadData.data)
+            refreshed = true
+          }
+        } catch { /* fall back to local completed state below */ }
+        if (!refreshed) {
+          setOrder(prev => (prev ? { ...prev, status: 'completed' } : prev))
+        }
       } else {
         dialog.alert('退款失败: ' + (resolveErrorMessage(result, '请重试')))
       }
@@ -758,30 +769,30 @@ export default function OrderDetail() {
           )}
 
           {/* ③ 退款 */}
-          {settlement && (settlement.cash_refundable > 0 || settlement.prepaid_refunded > 0 || settlement.gift_points_refunded > 0) && (
+          {settlement && Number(settlement.total_refund) > 0 && (
             <>
               <Text className="text-xs font-bold text-zinc-400 mt-2">退款</Text>
-              {settlement.cash_refundable > 0 && (
+              {Number(settlement.cash_refundable) > 0 && (
                 <View className="flex justify-between text-sm">
                   <Text className="text-zinc-500 font-medium">现金退款</Text>
                   <Text className="text-blue-600 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents((settlement.cash_refundable || 0))}</Text>
                 </View>
               )}
-              {settlement.prepaid_refunded > 0 && (
+              {Number(settlement.prepaid_refunded) > 0 && (
                 <View className="flex justify-between text-sm">
                   <Text className="text-zinc-500 font-medium">退回预付点</Text>
                   <Text className="text-blue-600 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents((settlement.prepaid_refunded || 0))}</Text>
                 </View>
               )}
-              {settlement.gift_points_refunded > 0 && (
+              {Number(settlement.gift_points_refunded) > 0 && (
                 <View className="flex justify-between text-sm">
-                  <Text className="text-zinc-500 font-medium">赠送乐币退还</Text>
+                  <Text className="text-zinc-500 font-medium">乐币退还</Text>
                   <Text className="text-blue-600 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents((settlement.gift_points_refunded || 0))}</Text>
                 </View>
               )}
               <View className="flex justify-between text-sm border-t border-zinc-100 pt-1">
                 <Text className="text-zinc-500 font-medium">退款合计</Text>
-                <Text className="text-green-600 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents((Number(settlement.cash_refundable) + Number(settlement.prepaid_refunded) + Number(settlement.gift_points_refunded)))}</Text>
+                <Text className="text-green-600 font-black flex-shrink-0 ml-auto whitespace-nowrap">¥{formatCents(Number(settlement.total_refund))}</Text>
               </View>
             </>
           )}
@@ -969,7 +980,7 @@ export default function OrderDetail() {
              <Text className="text-zinc-500 font-medium">退款状态</Text>
              <Text className={`font-black flex-shrink-0 ml-auto whitespace-nowrap ${settlement.refund_status === 'completed' ? 'text-green-600' : 'text-orange-500'}`}>
                {settlement.refund_status === 'completed'
-                 ? (((Number(settlement.cash_refundable) || 0) + (Number(settlement.prepaid_refunded) || 0) + (Number(settlement.gift_points_refunded) || 0)) > 0 ? '已退款' : '无需退款')
+                 ? (Number(settlement.total_refund) > 0 ? '已退款' : '无需退款')
                  // #1785: show "待补缴" when shortfall is pending (not generic "处理中")
                  : settlement.refund_status === 'pending' && settlement.payable_shortfall > 0 ? '待补缴'
                  : settlement.refund_status === 'pending' ? '处理中' : settlement.refund_status}
@@ -1037,7 +1048,7 @@ export default function OrderDetail() {
                 <Text className="text-xs font-bold text-zinc-400 mt-2">退款记录</Text>
                 {order.refund_records.filter(rf => Number(rf.amount) > 0).map(rf => (
                   <View key={rf.id} className="flex justify-between text-sm">
-                    <Text className="text-zinc-500 font-medium">{rf.method === 'prepaid' ? '退回预付点' : rf.method === 'cash_withdrawal' ? '退回现金' : '退款'}</Text>
+                    <Text className="text-zinc-500 font-medium">{formatRefundMethodLabel(rf.method)}</Text>
                     <Text className="text-zinc-400 text-xs flex-shrink-0 ml-auto mr-2">{rf.created_at ? String(rf.created_at).slice(5, 16) : ''}</Text>
                     <Text className="text-green-600 font-black flex-shrink-0 whitespace-nowrap">-¥{formatCents(Number(rf.amount))}</Text>
                   </View>
@@ -1239,7 +1250,7 @@ export default function OrderDetail() {
                 </View>
               )}
               {showStaffRefund && (
-                <View onClick={handleStaffRefund}
+                <View data-testid="staff-refund-btn" onClick={refunding ? undefined : handleStaffRefund}
                   className="w-full py-3 bg-amber-600 text-white rounded-2xl font-black flex items-center justify-center gap-2 cursor-pointer">
                   <Banknote size={20} /><Text>{refunding ? '退款处理中...' : '退款'}</Text>
                 </View>

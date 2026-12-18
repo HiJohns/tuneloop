@@ -352,7 +352,7 @@ func bind2881BusinessCases() []bind2881BizCase {
 		// 8. AddLegFee — negative leg count (`required` rejects 0 first)
 		{key: "REPAIR_ADD_LEG_FEE", name: "repair_service.AddLegFee", method: http.MethodPost, route: "/api/rs/:id/legs", path: path("/api/rs", "/legs"), body: `{"leg":-1}`, wantCode: 40002, wantMsg: "上门费金额不正确", actor: bind2881FixtureData.staff, handle: repair.AddLegFee},
 		// 9. Adjust — negative amounts
-		{key: "REPAIR_ADJUST", name: "repair_service.Adjust", method: http.MethodPost, route: "/api/rs/:id/adjust", path: path("/api/rs", "/adjust"), body: `{"new_quote_cents":-1,"incurred_cents":-1}`, wantCode: 40002, wantMsg: "新报价与实际发生费用不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
+		{key: "REPAIR_ADJUST", name: "repair_service.Adjust", method: http.MethodPost, route: "/api/rs/:id/adjust", path: path("/api/rs", "/adjust"), body: `{"new_quote_cents":-1,"incurred_cents":-1,"adjust_type":"mandatory","adjust_note":"x"}`, wantCode: 40002, wantMsg: "新报价与实际发生费用不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
 		// 11. Review — rating out of range
 		{key: "REPAIR_REVIEW", name: "repair_service.Review", method: http.MethodPost, route: "/api/rs/:id/review", path: path("/api/rs", "/review"), body: `{"rating":9}`, wantCode: 40002, wantMsg: "评分必须在 1 到 5 之间", actor: bind2881FixtureData.customer, handle: repair.Review},
 		// 16./17. transit_order.go — business branch keeps 40001 (D5)

@@ -8,6 +8,7 @@ import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi }
 import { parseJWT } from '../platform/init'
 import { formatBeijingDate } from '../utils/format'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
+import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc } from '../utils/media'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
@@ -88,9 +89,6 @@ export default function RepairServiceDetail() {
   const [retNumber, setRetNumber] = useState('')
   const [retFeeYuan, setRetFeeYuan] = useState('')
   const [retFeeEditing, setRetFeeEditing] = useState(false)
-  const [adjYuan, setAdjYuan] = useState('')
-  const [adjIncurredYuan, setAdjIncurredYuan] = useState('')
-  const [adjBusy, setAdjBusy] = useState(false)
   const [technicians, setTechnicians] = useState([])
   const [techLoaded, setTechLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -202,34 +200,6 @@ export default function RepairServiceDetail() {
       else { dialog.alert(resolveErrorMessage(result)) }
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setActBusy(false)
-  }
-
-  // #2119: 加价提交（收货后维修中；服务端守卫权威）
-  const submitAdjust = async () => {
-    const toC = (v) => { const n = parseFloat(v); return isNaN(n) || n < 0 ? -1 : Math.round(n * 100) }
-    const newQ = toC(adjYuan)
-    const incurred = adjIncurredYuan === '' ? 0 : toC(adjIncurredYuan)
-    if (newQ <= 0) { dialog.alert('请填写正确的新修理费总价'); return }
-    if (incurred < 0) { dialog.alert('请填写正确的到此为止修理费'); return }
-    setAdjBusy(true)
-    try {
-      const res = await apiFetch(`${baseUrl}/repair-services/${orderId}/adjust`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ new_quote_cents: newQ, incurred_cents: incurred }),
-      })
-      const result = await res.json()
-      if (result.code === 20000) {
-        dialog.alert('加价申请已提交，等待用户确认')
-        setShowAdj(false)
-        loadDetail()
-      } else {
-        dialog.alert(resolveErrorMessage(result))
-      }
-    } catch (e) {
-      dialog.alert(resolveErrorMessage(e))
-    }
-    setAdjBusy(false)
   }
 
   useEffect(() => { loadDetail() }, [])
@@ -426,7 +396,10 @@ export default function RepairServiceDetail() {
       })
       const result = await res.json()
       if (result.code === 20000) {
-        dialog.alert('已选择不继续，乐器将安排发回并按已发生费用结算')
+        const isOptional = (detail?.repair?.adjust_type || '') === 'optional'
+        dialog.alert(isOptional
+          ? '已拒绝可选增项，维修师将继续按原报价完成基础维修'
+          : '已拒绝必选加价，维修将终止并安排发回，结算时扣除已产生工时费')
         loadDetail()
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
@@ -564,9 +537,27 @@ export default function RepairServiceDetail() {
               <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
             </View>
           )}
-          {rr.incurred_repair_cents != null && rr.quote_status === 'declined' && (
+          {rr.adjust_type ? (
+            <>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价类型</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>
+                  {rr.adjust_type === 'mandatory' ? '必选加价' : (rr.adjust_type === 'optional' ? '可选增项' : rr.adjust_type)}
+                </Text>
+              </View>
+              {rr.adjust_note ? (
+                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text style={labelStyle}>加价说明</Text>
+                  <Text style={{ fontSize: 12, color: '#18181B' }}>{rr.adjust_note}</Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+          {rr.incurred_repair_cents != null && rr.quote_status === 'declined' && rr.adjust_type !== 'optional' && (
             <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={labelStyle}>到此为止修理费（按停止时结算）</Text>
+              <Text style={labelStyle}>
+                {rr.adjust_type === 'mandatory' ? '已产生检测/前置工时费（停修结算按此扣除）' : '到此为止修理费（按停止时结算）'}
+              </Text>
               <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.incurred_repair_cents)}</Text>
             </View>
           )}
@@ -712,30 +703,53 @@ export default function RepairServiceDetail() {
           </View>
         )}
 
-        {/* RS-06 加价响应 */}
-        {rr.status === 'adjust_pending' && (
-          <View style={cardStyle}>
-            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>维修师发起加价</Text>
-            <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={labelStyle}>新修理费总价</Text>
-              <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+        {/* RS-06 加价响应（#3622：按类型展示与拒绝后果） */}
+        {rr.status === 'adjust_pending' && (() => {
+          const adjType = rr.adjust_type === 'mandatory' ? 'mandatory' : (rr.adjust_type === 'optional' ? 'optional' : '')
+          const adjTypeLabel = adjType === 'mandatory' ? '必选加价' : (adjType === 'optional' ? '可选增项' : '加价')
+          return (
+            <View style={cardStyle}>
+              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>维修师发起加价</Text>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价类型</Text>
+                <Text style={{ fontSize: 12, color: '#18181B', fontWeight: 'bold' }}>{adjTypeLabel}</Text>
+              </View>
+              {rr.adjust_note ? (
+                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text style={labelStyle}>加价说明</Text>
+                  <Text style={{ fontSize: 12, color: '#18181B' }}>{rr.adjust_note}</Text>
+                </View>
+              ) : null}
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>新修理费总价</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+              </View>
+              {adjType !== 'optional' && (
+                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text style={labelStyle}>
+                    {adjType === 'mandatory' ? '已产生检测/前置工时费' : '到此为止修理费（不继续时按此结算）'}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.incurred_repair_cents)}</Text>
+                </View>
+              )}
+              <Text style={labelStyle}>
+                {adjType === 'optional'
+                  ? '拒绝不会终止维修，维修师将继续按原报价完成基础维修'
+                  : '拒绝将终止维修，发回结算时扣除已产生工时费并退还剩余款项'}
+              </Text>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>继续需补差价</Text>
+                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#D97706' }}>{yuan(adjustDiff)}</Text>
+              </View>
+              <Button disabled={busy} onClick={adjustAccept} style={btnPrimaryStyle}>
+                继续修理并补差价 {yuan(adjustDiff)}
+              </Button>
+              <Button disabled={busy} onClick={adjustDecline} style={btnWarnStyle}>
+                {adjType === 'optional' ? '不继续增项，继续原报价维修' : '拒绝加价，终止维修并安排发回'}
+              </Button>
             </View>
-            <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={labelStyle}>到此为止修理费（不继续时按此结算）</Text>
-              <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.incurred_repair_cents)}</Text>
-            </View>
-            <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>继续需补差价</Text>
-              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#D97706' }}>{yuan(adjustDiff)}</Text>
-            </View>
-            <Button disabled={busy} onClick={adjustAccept} style={btnPrimaryStyle}>
-              继续修理并补差价 {yuan(adjustDiff)}
-            </Button>
-            <Button disabled={busy} onClick={adjustDecline} style={btnWarnStyle}>
-              不继续，安排发回
-            </Button>
-          </View>
-        )}
+          )
+        })()}
 
         {/* 进行中提示 */}
         {(rr.status === 'shipping' || rr.status === 'repairing') && (
@@ -937,18 +951,11 @@ export default function RepairServiceDetail() {
                   <Text style={{ fontSize: 12, color: '#71717A' }}>{showAdj ? '收起' : '展开'}</Text>
                 </View>
                 {showAdj && (
-                  <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
-                    <Text style={labelStyle}>新修理费总价（元）</Text>
-                    <Input style={inputStyle} type="digit" value={adjYuan}
-                      onInput={e => setAdjYuan(getInputValue(e))} placeholder="如 300" />
-                    <Text style={labelStyle}>到此为止修理费（元，用户不继续时按此结算）</Text>
-                    <Input style={inputStyle} type="digit" value={adjIncurredYuan}
-                      onInput={e => setAdjIncurredYuan(getInputValue(e))} placeholder="如 50" />
-                    <Button disabled={adjBusy} onClick={submitAdjust}
-                      style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#171717', color: '#FFFFFF', borderRadius: 10, fontSize: 14, fontWeight: 'bold', opacity: adjBusy ? 0.5 : 1 }}>
-                      {adjBusy ? '处理中...' : '提交加价申请'}
-                    </Button>
-                  </View>
+                  <RepairServiceAdjustForm
+                    serviceId={orderId}
+                    onSubmitted={() => { setShowAdj(false); loadDetail() }}
+                    onCancel={() => setShowAdj(false)}
+                  />
                 )}
               </>
             )}

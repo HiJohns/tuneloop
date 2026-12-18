@@ -1,6 +1,6 @@
 package handlers
 
-// #3028 (follow-up of #2883): the 12 `binding:"required"` binding sites of the
+// #3028 (follow-up of #2883; #3622 adjust 13 sites): the 13 `binding:"required"` binding sites of the
 // 11 fields that still surfaced their ASCII JSON name, plus the wrong-type face
 // of the same 11 fields.
 //
@@ -14,7 +14,8 @@ package handlers
 //	参数不合法：加密向量不能为空    (iv, POST /api/wx/phone)
 //	参数不合法：物流段数不能为空    (leg, POST /api/repair-services/:id/legs)
 //	参数不合法：新报价金额不能为空  (new_quote_cents, .../adjust)
-//	参数不合法：已发生金额不能为空  (incurred_cents, .../adjust)
+//	参数不合法：加价类型不能为空    (adjust_type, .../adjust, #3622)
+//	参数不合法：加价说明不能为空    (adjust_note, .../adjust, #3622)
 //	参数不合法：评分不能为空        (rating, .../review)
 //	参数不合法：租赁天数不能为空    (days, POST /api/rental/calculate)
 //	参数不合法：刷新令牌不能为空    (refresh_token, POST /api/auth/refresh)
@@ -72,7 +73,7 @@ func bind3028Cases() []bind3028Case {
 	idPath := func(prefix, suffix string) string { return prefix + "/" + uuid.New().String() + suffix }
 
 	return []bind3028Case{
-		// --- required face: 12 sites (technician_id has two) ---
+		// --- required face: 13 sites (technician_id has two; #3622 adjust_type/adjust_note) ---
 		{key: "CATEGORY_ID_REQUIRED", name: "instrument.CreateInstrument", method: http.MethodPost,
 			route: "/api/instruments", path: "/api/instruments", body: `{}`,
 			field: "CategoryID", suffix: "不能为空", actor: bind2881FixtureData.staff, handle: CreateInstrument},
@@ -94,9 +95,12 @@ func bind3028Cases() []bind3028Case {
 		{key: "NEW_QUOTE_CENTS_REQUIRED", name: "repair_service.Adjust", method: http.MethodPost,
 			route: "/api/rs/:id/adjust", path: idPath("/api/rs", "/adjust"), body: `{}`,
 			field: "NewQuoteCents", suffix: "不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
-		{key: "INCURRED_CENTS_REQUIRED", name: "repair_service.Adjust", method: http.MethodPost,
+		{key: "ADJUST_TYPE_REQUIRED", name: "repair_service.Adjust", method: http.MethodPost,
 			route: "/api/rs/:id/adjust", path: idPath("/api/rs", "/adjust"), body: `{"new_quote_cents":100}`,
-			field: "IncurredCents", suffix: "不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
+			field: "AdjustType", suffix: "不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
+		{key: "ADJUST_NOTE_REQUIRED", name: "repair_service.Adjust", method: http.MethodPost,
+			route: "/api/rs/:id/adjust", path: idPath("/api/rs", "/adjust"), body: `{"new_quote_cents":100,"adjust_type":"mandatory"}`,
+			field: "AdjustNote", suffix: "不能为空", actor: bind2881FixtureData.staff, handle: repair.Adjust},
 		{key: "RATING_REQUIRED", name: "repair_service.Review", method: http.MethodPost,
 			route: "/api/rs/:id/review", path: idPath("/api/rs", "/review"), body: `{}`,
 			field: "Rating", suffix: "不能为空", actor: bind2881FixtureData.customer, handle: repair.Review},
@@ -168,14 +172,14 @@ func bind3028ShowsLegacyName(msg string) bool {
 	return false
 }
 
-// TestBindLabels3028 is the R2 row of the Evidence Contract: 23 production-entry
+// TestBindLabels3028 is the R2 row of the Evidence Contract: 24 production-entry
 // cases must answer HTTP 400 + code 40002 with the §2.1 称呼, and must never
 // echo an ASCII field name.
 func TestBindLabels3028(t *testing.T) {
 	fx := bind2881Fixture(t)
 
 	list := bind3028Cases()
-	require.Len(t, list, 23, "12 required sites + 11 wrong-type sites (#3028 §6)")
+	require.Len(t, list, 24, "13 required sites + 11 wrong-type sites (#3028 §6 + #3622)")
 
 	total, got400, got40002, exact, asciiLeak, asciiNegative, failures := 0, 0, 0, 0, 0, 0, 0
 
@@ -240,7 +244,7 @@ func TestBindLabels3028(t *testing.T) {
 	t.Logf("HANDLER_ASCII_NEGATIVE=%d", asciiNegative)
 	t.Logf("HANDLER_SUBTESTS_FAIL=%d", failures)
 
-	if total != 23 || failures != 0 {
+	if total != 24 || failures != 0 {
 		t.Fatalf("HANDLER_CASES=%d HANDLER_SUBTESTS_FAIL=%d", total, failures)
 	}
 }

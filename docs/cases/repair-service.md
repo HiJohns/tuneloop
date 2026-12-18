@@ -144,16 +144,27 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 ## RS-06 加价（维修师报价修正，weapp 工作台）
 
-- 维修师发现与描述不符需加钱：提交**加价申请**（新修理费**总价** + **到此为止修理费**，二者同填且语义不同）
-  - 例：报价 200（4h×50/h）+ 物流预估 50 → 用户已付 250；干了 1h（到此为止 = 50）后发现需加物料 100 → 新总价 = 300，到此为止 = 50
-- 用户选择：
-  - **继续** → **立即补差价** = `新总价 − 原报价修理费`（= 100；**料钱与物流费不参与补差**，按各段实填结算）→ 虚拟商品支付 → 维修师继续修理
-  - **不继续** → 维修师停止修理 → 乐器进入**待发回**（结算修理费基准 = **到此为止修理费**）
-- 加价记录留痕（原报价/新报价/用户决定）
+> #3622 定稿：加价区分两类，发起时必须选择类型并填写说明，用户侧按类型决定拒绝后果。
+
+- **必选加价（`adjust_type=mandatory`）**：不加价则原工单完全无法继续维修。
+  - 维修师除新修理费**总价**与**加价说明**外，必须同步填写**已产生检测/前置工时费（`incurred_cents`）**（>0 且 ≤ 新总价）。
+  - 用户拒绝 → 终止维修进入 `done_repair`（待发回），发回结算时扣除已产生检测/前置工时费（**不允全额退款**），并与回程实际物流费一并结清。
+- **可选增项（`adjust_type=optional`）**：发现额外问题，不加价仍可按原定已付费范围继续完成基础维修。
+  - 不填写 `incurred_cents`（须省略或 0）；须填写加价说明。
+  - 用户拒绝 → 不执行增项，维修师**继续按原报价 `repairing` 维修**，完工后正常发回并按原报价结算。
+- **加价说明（`adjust_note`）必填**（trim 后 1–200 字）；请求字段 `{new_quote_cents, adjust_type, adjust_note, incurred_cents?}`。
+  - 例：报价 200（4h×50/h）+ 物流预估 50 → 用户已付 250；干了 1h 后发现需加物料 100 → 必选加价：新总价 300、已产生检测/前置工时费 50；或可选增项：新总价 300、不填工时费。
+- 用户选择（两类通用接受）：
+  - **继续（接受）** → **立即补差价** = `新总价 − 原报价修理费`（= 100；**料钱与物流费不参与补差**，按各段实填结算）→ 虚拟商品支付 → 维修师继续修理（`repairing`，结算基准 = 新总价）。
+  - **拒绝**：
+    - 可选增项 → **可选拒绝继续**：状态保持/回到 `repairing`，按原报价继续基础维修，结算基准 = **原报价修理费**；
+    - 必选加价 → 维修师停止修理 → `done_repair`（待发回），结算修理费基准 = **已产生检测/前置工时费（`incurred_cents`）**。
+- 加价记录留痕（原报价/新报价/加价类型/说明/用户决定），时间线与通知含类型、说明与拒绝后果。
 - **调用 / 获取**
-  - 维修师：`POST /api/repair-services/:id/adjust {new_quote_cents, incurred_cents}` → `{id, status, payable_cents(差价), incurred_cents}`
-  - 用户：`POST /api/user/repair-services/:id/adjust/accept` → `{payable_cents(差价)}`，随后 `POST /api/pay/prepay {order_type:"repair", order_id}`
-  - 用户：`POST /api/user/repair-services/:id/adjust/decline` → 状态 `done_repair`（待发回）
+  - 维修师：`POST /api/repair-services/:id/adjust {new_quote_cents, adjust_type, adjust_note, incurred_cents?}` → `{id, status, payable_cents(差价), adjust_type, adjust_note, incurred_cents}`
+  - 用户接受：`POST /api/user/repair-services/:id/adjust/accept` → `{payable_cents(差价)}`，随后 `POST /api/pay/prepay {order_type:"repair", order_id}` → 回调 `repairing`
+  - 用户拒绝：`POST /api/user/repair-services/:id/adjust/decline` → `{status, action}`：可选增项 `{status:"repairing", action:"continue"}`；必选加价 `{status:"done_repair", action:"stopped"}`
+  - 校验（40002）：缺类型、缺说明、说明超 200 字、必选缺已产生工时费/为 0/超过新报价、可选携带非零工时费。
 
 ## RS-07 完成修理（维修师，weapp 工作台）
 
@@ -164,7 +175,12 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 ## RS-08 结算（系统，末段发回时触发）
 
 - 结算口径：**预付 vs 实际（修理费基准 + 料钱 + 各段实际物流费合计）**
-  - 修理费基准：用户**继续**加价 → **新总价**；用户**不继续** → **到此为止修理费**；未加价 → 原报价修理费
+  - 修理费基准（#3622 四支路）：
+    - 用户**接受**加价（必选/可选通用，`quote_status=accepted`）→ **新总价**；
+    - 用户拒绝**可选增项**（`adjust_type=optional` 且 `quote_status=declined`）→ **原报价修理费**（可选拒绝继续基础维修，不得用新总价或工时费）；
+    - 用户拒绝**必选加价**（`adjust_type=mandatory` 或历史空类型且 `quote_status=declined`）→ **已产生检测/前置工时费（`incurred_repair_cents`）**（>0，不允全额退款）；
+    - 未加价 → 原报价修理费。
+  - 发回（`Dispatch`）时末段回程**实际物流费**与已产生工时费**一并结清**：实际 < 预付 → 退款（微信原路 + 系统通知）；实际 > 预付 → 补缴。
   - 实际 < 预付 → **退款**（微信原路 + 系统通知）
   - 实际 > 预付 → **补缴**（`order_payment_records(order_type='repair', status='pending')` + 系统通知；**未支付 → 阻止会员升级**，见 membership.md M-08）
 - 争议：寄回后线下解决，不进系统
@@ -188,7 +204,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 |------|--------|------|-------------|-------------|
 | 创建维修单（`POST /user/repair-services`） | **锁定的维修师**（`rr.TechnicianID`＝本地 users.id） | 有新维修单待报价 | `repair_svc_quote` | 进入维修工作台（`/my-repairs?tab=service`） |
 | 提交报价（`POST /repair-services/:id/quote`） | **顾客**（`localUserIDBySub(rr.UserID)`） | 您的维修单已报价 | `repair_svc_review` | 查看报价（`/repair-service-detail?order_id=…`） |
-| 加价申请（`POST /repair-services/:id/adjust`） | **顾客** | 维修单有新的加价申请 | `repair_svc_adjust` | 查看加价并确认（同详情页） |
+| 加价申请（`POST /repair-services/:id/adjust`） | **顾客** | 维修单有新的加价申请 | `repair_svc_adjust` | 查看加价并确认（同详情页）；通知正文含加价类型（必选加价/可选增项）、说明与拒绝后果 |
 | 拒绝报价（`POST /user/repair-services/:id/quote/decline`） | **师傅** | 报价被拒绝 | `repair_svc_declined` | 查看维修单（详情页，已取消态） |
 | 顾客已寄出（`POST /user/repair-services/:id/ship`） | **维修师** / **商户管理员** | 顾客已寄出 | `repair_svc_receive` / `info` | 「查看维修单」→ `/repair-service-detail?order_id=…`（`ref_id` 或 `action_data.repair_id`） |
 
@@ -214,9 +230,10 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | 4 | `pending_payment` | 接受报价 | 用户 | `quote_status=pending` → `accepted` | `pending_payment`（不变） |
 | 5 | `pending_payment` | 支付（初付，服务端重算） | 用户+系统回调 | prepay 仅允许 `pending_payment`/`adjust_pending` | `paid` |
 | 6 | `paid` | 寄出（运单号） | 用户 | 详情须展示寄件网点地址 | `shipping` |
-| 7 | `repairing` | 发起加价（新总价 + 到此为止） | 维修师/员工 | **收货之后维修中才可加价**（#2116 修订：原 shipping 可加价系收货环节缺失时期的过渡口径）；`incurred ≤ new_quote`；`quote_status=pending` | `adjust_pending` |
-| 8 | `adjust_pending` | 继续并补差价 | 用户+系统回调 | 补差 = `new_quote − quote_repair`；回调置 `quote_status=accepted` | `repairing` |
-| 9 | `adjust_pending` | 不继续 | 用户 | `quote_status=declined` | `done_repair` |
+| 7 | `repairing` | 发起加价（必选加价/可选增项 + 说明 + 新总价；必选必填已产生检测/前置工时费） | 维修师/员工 | **收货之后维修中才可加价**（#2116 修订）；必须提交 `adjust_type`（`mandatory\|optional`）与 `adjust_note`（≤200 字）；必选 `incurred_cents > 0` 且 ≤ 新总价；可选 `incurred_cents` 省略或 0；`quote_status=pending` | `adjust_pending` |
+| 8 | `adjust_pending` | 继续并补差价（必选/可选通用） | 用户+系统回调 | 补差 = `new_quote − quote_repair`；回调置 `quote_status=accepted` | `repairing` |
+| 9a | `adjust_pending` | 拒绝可选增项 | 用户 | `adjust_type=optional`；`quote_status=declined`；不执行增项，按原报价继续基础维修 | `repairing` |
+| 9b | `adjust_pending` | 拒绝必选加价（或历史空类型） | 用户 | `adjust_type=mandatory`（含历史空类型）；`quote_status=declined`；停修待发回，结算扣除已产生检测/前置工时费 | `done_repair` |
 | 6a | `shipping` | 确认收货（拍照留档） | **维修师本人** | 照片≥1；`TechnicianID==caller` | `repairing` |
 | 6b | `shipping` | 代收货（拍照留档） | 商户直属员工 | 照片≥1；归属匹配且非师傅本人 | `pending_repair` |
 | 6c | `pending_repair` | 开始维修 | **维修师本人** | `TechnicianID==caller` | `repairing` |
@@ -231,9 +248,9 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 ### 详情页（须对齐订单详情的"信息完整度"）
 1. **状态时间线**：按时间展示全部状态迁移（含操作者/动作/备注），数据来源 = 维修单时间线记录（**当前缺失，需后端补**）
-2. **费用明细**：报价（修理费/物流预估）→ 加价（新总价/到此为止/实际补差）→ 分段物流费逐段（段号/金额/经手人/时间）→ **已付合计** → 结算结果（退款/补缴额）→ 待补缴（若有）
+2. **费用明细**：报价（修理费/物流预估）→ 加价（**加价类型** `必选加价`/`可选增项`、**加价说明**、新总价、必选时的已产生检测/前置工时费、实际补差；可选拒绝不展示工时费扣减行）→ 分段物流费逐段（段号/金额/经手人/时间）→ **已付合计** → 结算结果（退款/补缴额）→ 待补缴（若有）
 3. **物流明细**：用户寄出（公司/单号）→ 各段实填（含中转段）→ 发回（公司/单号/时间）
-4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）
+4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）；用户 `adjust_pending` 响应卡展示加价类型（必选加价/可选增项）、说明、金额/必选已产生工时费与拒绝后果，按钮文案按类型区分（可选 `不继续增项，继续原报价维修`；必选 `拒绝加价，终止维修并安排发回`；接受 `继续修理并补差价 ¥X`）；维修师 `repairing` 卡片可展开「发起加价」共享表单，`adjust_pending` 提示类型
 5. 编码/描述/照片/**视频（试奏，可播放，#2060）**/寄件网点地址
 
 ### 分状态列表（不再扁平）
@@ -281,8 +298,9 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | #2116 | `POST /api/repair-services/:id/receive {photos[]}` | 维修师本人 / 商户直属员工（有 oid） | authRequired | 收货确认（拍照留档写时间线）：师傅→`repairing`；员工→`pending_repair` |
 | #2116 | `POST /api/repair-services/:id/start` | 维修师本人 | authRequired | `pending_repair`→`repairing` |
 | — | `POST /api/repair-services/:id/legs` | 员工（有 oid） | authRequired | 分段实填物流费 |
-| — | `POST /api/repair-services/:id/adjust` | 维修师（有 oid） | authRequired | 加价申请（双字段） |
-| — | `POST /api/user/repair-services/:id/adjust/accept\|decline` | 顾客（无 oid） | userOptionalAuth | 加价响应 |
+| — | `POST /api/repair-services/:id/adjust` | 维修师（有 oid） | authRequired | 加价申请：`{new_quote_cents, adjust_type, adjust_note, incurred_cents?}`（必选必填已产生检测/前置工时费；可选不填；响应含类型/说明/工时费） |
+| — | `POST /api/user/repair-services/:id/adjust/accept` | 顾客（无 oid） | userOptionalAuth | 同意加价（两类通用补差价 → 回调 `repairing`，结算按新总价） |
+| — | `POST /api/user/repair-services/:id/adjust/decline` | 顾客（无 oid） | userOptionalAuth | 拒绝加价：可选增项→`repairing` 继续原报价；必选加价→`done_repair` 扣除已产生工时费后结算 |
 
 **通知链（#2116 补齐）**：寄出→师傅+网点员工「待收货」；员工代收→师傅「请开始维修」；完成修理→顾客「维修完成，待发回」；发回结算→顾客「已发回+运单号+结算结果」。（原有：报价→师傅 / 已报价→顾客 / 拒单→师傅 / 加价→顾客）
 | — | `POST /api/repair-services/:id/complete` | 维修师（有 oid） | authRequired | 完成修理 |
