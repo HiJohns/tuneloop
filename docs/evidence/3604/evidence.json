@@ -6,10 +6,10 @@
   "dirty": false,
   "plan_sha256": "811302a83135678066cbe96168208fbb887f1360bd7dbe0b52ca3d5d9cc6a623",
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness",
-    "enum-validation"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
   ],
   "rows": [
     {
