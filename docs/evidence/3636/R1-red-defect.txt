@@ -1,0 +1,54 @@
+# #3636 red baseline evidence (baseline commit a31dfe7aa; product code reverted to origin/develop)
+# capture: go test ./handlers -run 'TestSettlementConfig_3636|...' -count=1 -v ; node --test tests/merchantDeleteFailure-3636.test.mjs
+
+## R1 baseline (billing.go unfixed)
+R1_BASELINE_EXIT=1
+    billing_settlement_scope_3636_test.go:94: R1_ADMIN_GET_PLATFORM=200
+    billing_settlement_scope_3636_test.go:98: R1_ADMIN_GET_TARGET=404
+    billing_settlement_scope_3636_test.go:110: R1_ADMIN_PUT_TARGET=404
+    billing_settlement_scope_3636_test.go:121: R1_ADMIN_CROSS_TENANT=404
+    billing_settlement_scope_3636_test.go:132: R1_MERCHANT_ADMIN_OWN=200
+    billing_settlement_scope_3636_test.go:136: R1_MERCHANT_ADMIN_CROSS=404
+    billing_settlement_scope_3636_test.go:155: R1_SITE_ADMIN_DENIED=200
+    billing_settlement_scope_3636_test.go:164: R1_EMPTY_TID_ADMIN=200
+--- FAIL: TestSettlementConfig_3636 (0.69s)
+--- PASS: TestSettlementConfig_ExplicitMerchantScope_2261 (0.55s)
+--- PASS: TestSettlementConfig_AnchoredToMerchantOrg_2260 (0.55s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.397s
+FAIL
+
+## R1 baseline assertion failure detail
+--- FAIL: TestSettlementConfig_3636 (0.69s)
+=== RUN   TestSettlementConfig_ExplicitMerchantScope_2261
+
+2026/12/18 22:37:29 [32m/tmp/opencode/tuneloop/wt-3636/backend/handlers/testfixtures/db.go:407 [33mSLOW SQL >= 200ms
+[0m[31;1m[485.679ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+
+2026/12/18 22:37:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:281 [35;1mrecord not found
+[0m[33m[0.302ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '8f119f0c-3242-4bbb-9775-a5b8aba3ea1c' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+
+2026/12/18 22:37:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:328 [35;1mrecord not found
+[0m[33m[0.295ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '8f119f0c-3242-4bbb-9775-a5b8aba3ea1c' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/18 22:37:29 [SettlementConfig] created merchant=5ece7f1a-e857-4675-b19e-67e9b0e11209 receiver=bank/6222 ratio=0.50 enabled=true
+
+2026/12/18 22:37:29 [31;1m/tmp/opencode/tuneloop/wt-3636/backend/handlers/billing.go:281 [35;1mrecord not found
+[0m[33m[0.312ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'db62b580-fafa-4691-9afd-d2e2dcf8f3bc' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+--- PASS: TestSettlementConfig_ExplicitMerchantScope_2261 (0.55s)
+
+## R2 baseline (MerchantManagement.jsx unfixed)
+R2_BASELINE_EXIT=1
+R2_SOURCE_GUARDED=0
+R2_DELETE_FAILURE_TEXT_ZH=0
+R2_NO_ASCII_LEAK=0
+R2_UNKNOWN_ALERT_ABSENT=1
+R2_APIERROR_PASSTHROUGH=1
+R2_NAIVE_BASELINE_RED=1
+
+not ok 1 - handleDelete catch uses userFacingErrorMessage and keeps delegation
+not ok 2 - network TypeError falls back to Chinese delete failure text without unknown alert
+ok 3 - ApiError Chinese message still passes through
+ok 4 - negative baseline: naive error?.message leaks Failed to fetch (falsifiable)
+# tests 4
+# pass 2
+# fail 2
