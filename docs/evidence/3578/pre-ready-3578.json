@@ -5,8 +5,8 @@
   "plan_sha256": "7cfce04d76ab76c13c0f2b8a7d7e1c39eb6f6d8f19792014e742e5701dd09218",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.35fb9e51baab",
-    "commit": "35fb9e51baab7b981271cf73c589a2846f40ce24",
+    "build": "1.0.ce5e64c2686f",
+    "commit": "ce5e64c2686f7fb91283d2a4f59abe34f85a620b",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3578.md",
-  "timestamp": "20261218-071832",
+  "timestamp": "20261218-072925",
   "checks": [
     {
       "id": "P1",
