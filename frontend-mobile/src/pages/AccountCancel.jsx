@@ -336,16 +336,25 @@ export default function AccountCancel() {
               {accountDisplay}
             </Text>
           </View>
-          <Text
-            className="text-sm text-zinc-500 mt-2"
-            data-testid="account-cancel-confirm-hint"
-          >
-            {confirmHint}
-          </Text>
+          <View className="mt-2">
+            <Text
+              className="text-sm text-zinc-500"
+              data-testid="account-cancel-confirm-hint"
+            >
+              {confirmHint}
+            </Text>
+          </View>
 
           {!env.isMiniProgram ? (
             <>
-              <Text className="text-base font-bold text-zinc-800 mt-4">登录密码</Text>
+              <View className="mt-4">
+                <Text
+                  className="text-base font-bold text-zinc-800"
+                  data-testid="account-cancel-password-label"
+                >
+                  登录密码
+                </Text>
+              </View>
               <View className="mt-3 border border-zinc-200 rounded-xl p-3">
                 <Input
                   className="text-sm text-zinc-800"
@@ -357,9 +366,11 @@ export default function AccountCancel() {
                 />
               </View>
               {passwordError ? (
-                <Text className="text-sm mt-2" style={{ color: '#ef4444' }} data-testid="account-cancel-password-error">
-                  {passwordError}
-                </Text>
+                <View className="mt-2" data-testid="account-cancel-password-error-block">
+                  <Text className="text-sm" style={{ color: '#ef4444' }} data-testid="account-cancel-password-error">
+                    {passwordError}
+                  </Text>
+                </View>
               ) : null}
             </>
           ) : null}
