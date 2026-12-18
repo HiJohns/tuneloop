@@ -3178,7 +3178,7 @@ const handleSyncUsersFromIAM = async () => {
   - **净额段**：应退款 / 应补缴（无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
-- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额 + 「去补缴」按钮
+- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
