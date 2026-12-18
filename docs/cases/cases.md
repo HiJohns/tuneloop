@@ -781,7 +781,7 @@ flowchart TD
 5. **退款执行**（refund/deposit-refund）
    - 退款金额在进入支付页**之前**已由后端处理（`CancelOrderByCustomer` 或 `ConfirmSettlement` 内部创建 `OrderRefundRecord`）
    - 支付页仅展示退款明细，不执行实际退款
-    - **退款口径**：正常返还只退押金（押金不含乐币，不涉及退乐币）；提前归还按券后租金×下单快照重算超额退乐币，现金退款单列；取消订单全额退还实际使用乐币为独立合法路径；展示分列现金退款/乐币退还/退款合计
+    - **退款口径**：正常返还只退押金（押金不含乐币，不涉及退乐币）；提前归还按实际租期券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例重算超额退乐币，现金退款单列；取消订单全额退还实际使用乐币为独立合法路径；展示分列现金退款/乐币退还/退款合计
    - 点击"确认退款"按钮 → toast 提示 → 导航回上一页
 
 6. **进入入口**
@@ -1782,7 +1782,7 @@ checkRule() - 权限位过滤
 │  续期费用          ¥{renewal_total}       │
 │  ────────────────────────────             │
 │  应付合计          ¥{total_charged}        │
-│  其中：乐币抵扣     {gift_used} 点         │
+│  其中：乐币抵扣     {gift_consumed} 点     │
 │       现金应付     ¥{cash_payable}        │
 │  ────────────────────────────             │
 │  已收（含押金）     ¥{total_paid}          │
@@ -1802,11 +1802,11 @@ checkRule() - 权限位过滤
 - **损坏赔偿**：damaged 验收时 `req.DamageAmount`（申诉终审后为 adjust 金额），good 时为 0
 - **续期费用**：续期支付记录的 SUM(amount)，无续期为 0
 - **已收**：所有支付记录 SUM（租金+押金+物流费预收+续期）
-- **乐币抵扣**：仅 `rent`/`renewal`；以券后租金 `R_after_coupon` × 下单快照 `points_policy_snapshot` 比例计算 `p_consumed = min(p_used, p_cap)`（整点）
-- **现金应付**：`C1（租金现金应付）= R_after_coupon − PointsToCashCents(p_consumed)`；押金/物流/逾期/定损等现金项单独列示，收据「现金应付」为各现金项合计
-- **退回乐币**：仅提前归还超额时 `p_refund = p_used − min(p_used, p_cap)`（整点），退回原批次（保留原到期日）；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；取消订单全额退还实际使用乐币为独立合法路径
-- **退回现金**：现金净退款（`cash_refundable`），按分账户走微信原路退款；不得把乐币退还混入微信退款
-- **退款合计**：现金退款 + 乐币退还面值（分列展示）；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
+- **乐币抵扣**：仅 `rent`/`renewal`；以实际租期券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例计算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`（整点）；收据「乐币抵扣」行展示 `p_consumed`
+- **现金应付**：`C1（租金现金应付）= R_after_coupon_actual_cents − PointsToCashCents(p_consumed)`（现金一律分、乐币一律点）；押金/物流/逾期/定损等现金项单独列示，收据「现金应付」为各现金项合计
+- **退回乐币**：仅提前归还超额时 `p_refund = p_used − p_consumed`（整点），退回原批次（保留原到期日）；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；取消订单全额退还实际使用乐币为独立合法路径
+- **退回现金**：实际现金净退款（执行口径 `net_cash > 0` 部分；落库 `settlements.cash_refundable` = 实际现金净退款；API `cash_refundable` = 现金退款毛额），按分账户走微信原路退款；不得把乐币退还混入微信退款
+- **退款合计**：收据展示 = 退回现金（实际现金净退款）+ 乐币退还面值；API/breakdown `total_refund` = API `cash_refundable`（现金退款毛额，即 breakdown `cash_refundable_gross`）+ `gift_points_refunded`（乐币退还面值），分列展示不得混加；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio` 字段废弃）
 
 ### 关键规则
@@ -1841,7 +1841,7 @@ checkRule() - 权限位过滤
   - 提前归还 `p_refund > 0`：乐币退回原批次（保留原到期日）；现金按分账户退（租金退款 + 押金退款）
   - 取消订单：全额退还该订单实际使用乐币（整点）为独立合法路径，不套用提前归还差额法
   - 守恒校验：`退乐币价值 + 退现金 = 实收 − 实付`；`现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
-  - 展示/账本：`cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`；前端分列现金退款/乐币退还/退款合计
+  - 展示/账本：API `cash_refundable` = 现金退款毛额（租金可退 + 押金可退，不含乐币）；API `payable_shortfall` = 毛额缺口；`net_cash` = 执行口径（>0 退款、<0 补缴、=0 直接 completed）；落库 `settlements.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`；前端分列现金退款/乐币退还/退款合计
 - 支付回调若用了乐币，必须同步扣减 `cash_paid`（防结算双计）
 
 #### 退款后动作

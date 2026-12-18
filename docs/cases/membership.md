@@ -86,7 +86,7 @@ source: 平台会员规则与权益手册（9.14.docx，2026-09-01 起执行）
 - **正常返还只退押金**：押金不含乐币，正常返还退还场景不涉及退乐币（`gift_points_refunded = 0`）
 - **取消订单**全额退还该订单实际使用的乐币（整点）是独立合法路径，不套用提前归还的上限差额法
 - 现金、押金、额外费用分别核算；守恒关系 `退乐币价值 + 退现金 = 实收 − 实付` 必须成立；成功结算须满足 `现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
-- 展示/账本口径：`settlement.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
+- 展示/账本口径：API `cash_refundable` = 现金退款毛额、API `payable_shortfall` = 毛额缺口、`net_cash` = 执行口径（>0 退款、<0 补缴、=0 直接 completed）；落库 `settlements.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
 - **手册无"退款返点给自己"福利 → 已移除**（`refund_rebate`/`SelfSpendRatio` 分支废除）
 
 ## 乐币规则配置（M-07，数值可调）

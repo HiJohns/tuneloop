@@ -970,7 +970,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **`40922` 未结清账单来源**（不设时限，两源合并计数）：
 - `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
-- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = `cash_refundable`，单位分）。
+- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = 落库列 `settlements.cash_refundable`（实际现金净退款），单位分）。
 
 `count = len(items)`。
 
@@ -3922,8 +3922,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "actual_rent_amount": 100,          // 分
       "original_rent_amount": 200,        // 分
       "gift_points_refunded": 0,          // 乐币退还面值（分）；正常返还只退押金且押金不含乐币，不涉及退乐币 => 0
-      "cash_refundable": 0,               // 实际现金净退款（分；不含乐币退还）
-      "total_refund": 0,                  // 退款合计（分）= 现金退款 + 乐币退还面值；展示必须分列
+      "cash_refundable": 0,               // DB 列 settlements.cash_refundable = 实际现金净退款（分；不含乐币退还；API 结算预览/确认的 cash_refundable 为现金退款毛额；执行口径 breakdown.net_cash）
+      "total_refund": 0,                  // 退款合计（分）= API cash_refundable（现金退款毛额）+ 乐币退还面值；展示必须分列
       "prepaid_refunded": 0,
       "refund_method": "wechat",
       "refund_status": "pending",         // pending=处理中 / completed=已退回 / failed=失败
@@ -5650,7 +5650,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
 | wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。**仅 `rent`/`renewal` 可使用乐币**：`max_gift_amount = floor(券后租金 R_after_coupon 分 × max_gift_ratio × 100) / 100`，基数为券后租金（不含押金/物流/其他费用；`rent` 取券后租金，`renewal` 取续期租金），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**；非 `rent`/`renewal` 类型 `max_gift_amount = 0`（前端据此隐藏乐币入口）。 |
-| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等） |
+| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
 
 ### 8.11.2a 优惠码校验（预览，#2291）
 
@@ -6403,8 +6403,8 @@ JWT claims，不读该列）。
     "gift_cap": 7500,
     "gift_points_refunded": 12500,    // 乐币退还面值（分；= 12500 分 = 125 乐币）
     "cash_paid": 100000,
-    "total_refund": 57500,            // 分 = cash_refundable(45000) + gift_points_refunded(12500)
-    "cash_refundable": 45000,         // 实际现金净退款（分；不含乐币退还）
+    "total_refund": 57500,            // 分 = API cash_refundable（现金退款毛额 45000）+ gift_points_refunded（乐币退还面值 12500）
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；租金可退 + 押金可退，不含乐币退还；执行口径见 breakdown.net_cash；落库 settlements.cash_refundable 为实际现金净退款）
     "payable_shortfall": 0,      // #1743 补缴金额（分；应付 > 已付时 > 0）
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
@@ -6451,7 +6451,7 @@ JWT claims，不读该列）。
   "code": 20000,
   "data": {
     "settlement_id": "uuid",
-    "cash_refundable": 45000,         // 实际现金净退款（分）
+    "cash_refundable": 45000,         // API cash_refundable = 现金退款毛额（分；与预览同口径；落库 settlements.cash_refundable 为实际现金净退款，执行口径 net_cash）
     "gift_points_refunded": 12500     // 乐币退还面值（分；= 125 乐币）
   }
 }

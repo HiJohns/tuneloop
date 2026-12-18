@@ -127,6 +127,18 @@ FORBIDDEN=(
   'p_used_points * 100'
   'rent_cash_paid_cents - rent_cash_due_cents'
   'rent_cash_due_cents - rent_cash_paid_cents'
+  'R_after_coupon − PointsToCashCents'
+  'R_after_coupon - PointsToCashCents'
+  'R_after_coupon−PointsToCashCents'
+  'R_after_coupon − p_consumed'
+  'R_after_coupon - p_consumed'
+  '以券后租金 `R_after_coupon` × 下单快照'
+  '`cash_refundable` = 实际现金净退款'
+  '`settlement.cash_refundable` = 实际现金净退款'
+  '现金净退款（`cash_refundable`）'
+  '实际现金净退款（租金可退'
+  '// 实际现金净退款（分'
+  '= 现金退款 + 乐币退还面值'
 )
 
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&2; exit 2; }

@@ -1751,7 +1751,7 @@ API 来源：
  1. **租金计算** — 实际租期 × 日租金
 2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；`cash_refundable` = 实际现金净退款、`gift_points_refunded` = 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 

@@ -886,7 +886,7 @@ steps:
      `rent_refund_cents = max(0, rent_cash_paid_cents − rent_cash_due_cents)`；`rent_shortfall_cents = max(0, rent_cash_due_cents − rent_cash_paid_cents)`
    - **押金账户**：`deposit_deductions_cents = min(deposit_held_cents, deductions_cents)`（deductions = 逾期 + 定损 + 物流）；
      `deposit_refund_cents = deposit_held_cents − deposit_deductions_cents`；`other_fee_shortfall_cents = max(0, deductions_cents − deposit_held_cents)`
-   - **汇总**：`cash_refundable_cents = rent_refund_cents + deposit_refund_cents`；`cash_payable_cents = rent_shortfall_cents + other_fee_shortfall_cents`；
+   - **汇总**：`cash_refundable_cents`（毛额；API `cash_refundable` / breakdown `cash_refundable_gross`）`= rent_refund_cents + deposit_refund_cents`；`cash_payable_cents`（毛额）`= rent_shortfall_cents + other_fee_shortfall_cents`；
      `net_cash_cents = cash_refundable_cents − cash_payable_cents`（**执行层按净额一次收/付**；渠道/资金来源/协议不允许时按原交易分笔执行，账务合计仍等于 net_cash_cents；账本保留分账户分录）
    - 校验（守恒）：`net_cash_cents + PointsToCashCents(p_refund) = cash_paid_cents + PointsToCashCents(p_used) − R_after_coupon_actual_cents − deductions_cents`；`现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
    - **押金不得抵扣租金缺口**；**争议金额不抵扣**（申诉中原额挂起，仅结清无争议部分）
@@ -898,7 +898,7 @@ steps:
 - **乐币比例取下单快照**（`points_policy_snapshot`），政策变更不溯既往；缺快照老单 fallback 最新并标 `legacy_policy`
 - **新单必须足额收款**：`cash_paid = R_after_coupon_cents − PointsToCashCents(p_used) + deposit_cents`（券在前，Q16）；历史少收单标 `legacy_underpaid`，不追溯
 - **净额结清的三条硬约束**：协议授权（押金可扣项须在《租用服务协议》明示）/ 争议不抵扣（申诉挂起）/ 账本分账户（净额只作用于现金动作）
-- **对外毛额 / 执行净额（#2424）**：API `cash_refundable` / `payable_shortfall` 为**毛额**；`net_cash` 为**执行口径**（>0 退款、<0 补缴、=0 直接 completed）；`settlements.cash_refundable` 存**实际现金净退款**；`gift_points_refunded` = 乐币退还面值；`total_refund` = 现金退款 + 乐币退还面值，前端必须分列现金退款/乐币退还/退款合计；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，禁止混加为「退款·微信」
+- **对外毛额 / 执行净额（#2424）**：API `cash_refundable` / `payable_shortfall` 为**毛额**；`net_cash` 为**执行口径**（>0 退款、<0 补缴、=0 直接 completed）；`settlements.cash_refundable`（DB 列）存**实际现金净退款**；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值，前端必须分列现金退款/乐币退还/退款合计；`refund_records` 中 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，禁止混加为「退款·微信」
 - **优惠券权威（#2424 Rev.6）**：逐笔 `order_payment_records.coupon_discount` 为权威（`orders.coupon_discount` 仅 legacy 按段原价占比兜底）；`R_after_coupon = rentPayable − usedCoupon`，`usedCoupon = Σ Usage[i]/Days[i] × segmentCoupon[i]`，乐币只走 `p_used`
 - **累计花销口径 = 实付现金租金（`rent_cash_due_cents`，不含押金、不含乐币面值）**：防止乐币循环放大（行业惯例：按实付现金计）
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio`/`refund_rebate` 已移除）

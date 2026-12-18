@@ -210,7 +210,7 @@
 - 仅 `rent`/`renewal` 可使用乐币；比例取下单快照 `points_policy_snapshot` 的 `ratio_snapshot`，1 乐币 = 1 元、整点使用；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止
 - **正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；**提前归还**：`p_cap = floor(R_after_coupon_actual × ratio_snapshot)`，`p_consumed = min(p_used, p_cap)`，`p_refund = p_used − p_consumed`（整点），超额乐币退回原批次（按消费逆序恢复，保留原到期日），现金按分账户核算
 - **取消订单**全额退还实际使用乐币（整点）为独立合法路径，不套用提前归还差额法
-- 展示/账本：`settlement.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
+- 展示/账本：API `cash_refundable` = 现金退款毛额、API `payable_shortfall` = 毛额缺口、`net_cash` = 执行口径（>0 退款、<0 补缴、=0 直接 completed）；落库 `settlements.cash_refundable` = 实际现金净退款；`gift_points_refunded` = 乐币退还面值；`total_refund` = API `cash_refundable`（现金退款毛额）+ 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅包含实际微信现金退款，乐币退还单列 `method=gift_points`，前端分列现金退款/乐币退还/退款合计，禁止混加为「退款·微信」
 - 累计花销 `total_spending` 按 **C1（实付现金）** 累计，不含乐币面值（行业惯例：航司里程/信用卡积分均按实付；防乐币循环放大）
 - **不再发放"退款返点给自己"**（`refund_ratio` 随 #1945 移除；旧 `points_policies.max_pay_ratio` 与 `membership_gift_ratios` 并入本策略）
 
