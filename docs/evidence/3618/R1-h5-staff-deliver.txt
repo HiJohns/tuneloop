@@ -1,0 +1,26 @@
+# build=1.0.033e3b9d28dd # commit=033e3b9d28ddb53a689506b717398d6f12e93db7 # dirty=false
+H5_ORDER_NAV_DELIVER=1
+H5_ORDER_NAV_OLD_ROUTE=0
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-H5 员工代收货 > R1-1 订单详情「代收货」跳转 /staff/deliver 且 query 完整 536ms
+H5_ORDER_DELIVER_PAGE_TITLE=1
+H5_DELIVERY_API_CALLED=1
+H5_DELIVERY_BODY_OK=1
+H5_RETURN_INSPECT_CALLS=0
+H5_PHOTO_GATE_DISABLED=1
+H5_SUCCESS_ALERT=1
+H5_NEGATIVE_RED=1
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-H5 员工代收货 > R1-2 代收货页：标题/照片门禁/delivery 提交/0 次 return-inspect/成功提示
+ ✓ scripts/page-smoke/staff-deliver-confirm-3618.test.jsx > SDC3618-H5 员工代收货 > R1-3 可证伪负例：NaiveReturnInspect 确实命中 return-inspect
+ Test Files  1 passed (1)
+      Tests  3 passed | 3 skipped (6)
+H5_ORDER_NAV_DELIVER=1
+H5_ORDER_NAV_OLD_ROUTE=0
+H5_ORDER_DELIVER_PAGE_TITLE=1
+H5_DELIVERY_API_CALLED=1
+H5_DELIVERY_BODY_OK=1
+H5_RETURN_INSPECT_CALLS=0
+H5_PHOTO_GATE_DISABLED=1
+H5_SUCCESS_ALERT=1
+H5_NEGATIVE_RED=1
+H5_VITEST_EXIT=0
+RESULT: PASS
