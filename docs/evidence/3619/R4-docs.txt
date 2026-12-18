@@ -1,0 +1,10 @@
+# build=1.0.bbcd99d23376 # commit=bbcd99d23376b05df2ed772f3c80b306d654fff1 # dirty=false
+# r4 has_staff_refund=1 has_refresh=1 has_no_jump=1 has_blocked=1
+DOC_UI_3619=1
+# CHECK:DOC_UI_3619=OK
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

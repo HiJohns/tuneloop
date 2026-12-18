@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3619,
+  "build": "1.0.bbcd99d23376",
+  "commit": "bbcd99d23376b05df2ed772f3c80b306d654fff1",
+  "dirty": false,
+  "plan_sha256": "db7af31f0fe630ebfd71ccfe05c2cb4080a5a4e520cf3713c7d1dd91c6ec4c8b",
+  "environment": "heavy node worktree /home/coder/opencode-worktrees/tuneloop/wt-3619 (branch issue-3619, base origin/develop 116383b87)；vitest jsdom + Node 22 + fresh build:h5/build:weapp；重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3619.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3619/R1-h5-staff-refund.txt"
+      ],
+      "assert": "`H5_REFUND_POST=1` `H5_TOAST=1` `H5_NO_PAYMENT_NAV=1` `H5_RELOADED_COMPLETED=1` `H5_NO_BLOCKED_TEXT=1` `H5_NEGATIVE_RED=1` `H5_VITEST_EXIT=0`",
+      "actual": "PASS：H5_REFUND_POST=1 H5_TOAST=1 H5_NO_PAYMENT_NAV=1 H5_RELOADED_COMPLETED=1 H5_NO_BLOCKED_TEXT=1 H5_NEGATIVE_RED=1 H5_VITEST_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工退款成功仍跳 `/payment` 或出现「员工账户不支持支付」「暂无权限」任一 = 0；未刷新为「该订单已完成」或退款按钮仍在 = 0；无「退款成功」toast = 0；POST 非 1 次 = 0；Naive 负例未命中阻断文案 = 0；vitest 失败 `H5_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "已执行负例检测：NaiveH5StaffRefund 修前形态 navigate('/payment?type=refund&id=order-3619') 落到真实 H5 Payment 员工态并命中「员工账户不支持支付」（H5_NEGATIVE_RED=1），证明不跳转/无阻断文案断言不是恒真；正向断言同时校验 POST=1 次、toast 含「退款成功」、路由仍为 /staff/orders/order-3619 且从未进入 /payment、退款后新增 GET 且 body 含「该订单已完成」、[data-testid=staff-refund-btn] 消失。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3619.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3619/R2-weapp-staff-refund.txt"
+      ],
+      "assert": "`WEAPP_REFUND_POST=1` `WEAPP_TOAST=1` `WEAPP_NO_PAYMENT_REDIRECT=1` `WEAPP_RELOADED_COMPLETED=1` `WEAPP_NO_BLOCKED_TEXT=1` `WEAPP_NEGATIVE_RED=1` `WEAPP_VITEST_EXIT=0`",
+      "actual": "PASS：WEAPP_REFUND_POST=1 WEAPP_TOAST=1 WEAPP_NO_PAYMENT_REDIRECT=1 WEAPP_RELOADED_COMPLETED=1 WEAPP_NO_BLOCKED_TEXT=1 WEAPP_NEGATIVE_RED=1 WEAPP_VITEST_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工退款成功调用 `Taro.redirectTo` 至支付页或出现阻断文案 = 0；未刷新为「该订单已完成」或退款按钮仍在 = 0；无「退款成功」toast = 0；POST 非 1 次 = 0；Naive 负例未触发 redirectTo 支付页 = 0；vitest 失败 `WEAPP_VITEST_EXIT!=0` 即 FAIL",
+      "negative_result": "已执行负例检测：NaiveWeappStaffRefund 修前形态触发 Taro.redirectTo('/pages-weapp/payment/index?type=refund&id=order-3619') 并被 spy 捕获（WEAPP_NEGATIVE_RED=1）；正向断言校验 POST=1 次、toast 含「退款成功」、redirectTo 从未被调用、退款后新增 GET 且 body 含「该订单已完成」、[data-testid=staff-refund-btn] 消失。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3619.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3619/R3-regression-build.txt"
+      ],
+      "assert": "`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_VITEST_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "vitest 失败 `MOBILE_VITEST_EXIT!=0` 或 ESLint 失败 `MOBILE_ESLINT_EXIT!=0` 或 `no-undef>0` 或 H5/weapp 构建失败 `MOBILE_*_BUILD_EXIT!=0` 或 wxml 命中原生 HTML 标签 `WEAPP_RAW_HTML_COUNT>0` 即 FAIL",
+      "negative_result": "已执行负例检测：ESLint 变更源文件 exit 0 且 no-undef=0；定向 vitest 集合（新测试 + order-detail-shortfall-staff-3609 + agreement-download-3427/weapp + agreement-sign-3428 + verify-warning-bar-pending-3105 + damage-receipt-3602 + shortfall-payment-param-3399）exit 0；fresh build:h5 / build:weapp exit 0；dist-weapp wxml 原生 HTML 探针 0 命中。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3619.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3619/R4-docs.txt"
+      ],
+      "assert": "`DOC_UI_3619=1`",
+      "actual": "PASS：DOC_UI_3619=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "ui.md 未写入员工退款成功后刷新订单详情为已完成且不跳转顾客支付页口径 `DOC_UI_3619=0` 即 FAIL",
+      "negative_result": "已执行负例检测：静态断言要求 ui.md 同时含「员工退款成功」「刷新订单详情」「不跳转顾客支付页」「员工账户不支持支付」；缺失任一则 DOC_UI_3619=0。",
+      "pass": true
+    }
+  ]
+}
