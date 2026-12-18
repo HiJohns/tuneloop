@@ -339,7 +339,7 @@ steps:
   - `instruments.deposit_reduced` 非空即已配置，`0` 为**显式零差额档**（差额档资格：实名 + 第二证件已审核 + ≥2 担保人 + 支付差额，#3161）；`NULL` 才是未配置；
   - 零押金档仍仅由「全额押金=0」触发，不得凭信用免掉全额押金；确认页（pricing-v2）与下单校验（`resolveDepositTier`）必须同源。
 - 结算：**分账户**（租金 / 押金 / 额外费用）分别核算，执行层按净额一次收付 —— 公式见 **L-06 v2**
-- **乐币抵扣（仅 rent/renewal 通用）**：仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币；`A0 ≤ floor(R_after_coupon_actual × ratio_snapshot)`（**券在前、不含押金**；比例取**下单快照** `points_policy_snapshot` 的 `ratio_snapshot`，不溯既往；1 乐币 = 1 元、整点使用）；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止；现金 `C0 = 券后租金 − A0`，押金 `De` 单列
+- **乐币抵扣（仅 rent/renewal 通用）**：仅 `rent`（初次付款）与 `renewal`（续期/续租）可使用乐币；`A0 ≤ floor(R_after_coupon × ratio_snapshot)`（**券在前、不含押金**；比例取**下单快照** `points_policy_snapshot` 的 `ratio_snapshot`，不溯既往；1 乐币 = 1 元、整点使用）；押金、物流费、补缴、维修、定损、丢失赔偿、会员费、罚金等一律禁止；现金 `C0 = 券后租金 − A0`，押金 `De` 单列
 - **退款差额**：提前归还按实际租期券后租金 `R_after_coupon_actual` 重算 `cap_actual = floor(R_after_coupon_actual × ratio_snapshot)`；`p_consumed = min(p_used, cap_actual)`、`p_refund = p_used − p_consumed`（整点，超额才退，少用不折现、不补发）；**正常返还只退押金**（押金不含乐币，不涉及退乐币）；租金现金差额与押金退款分账户核算（详见 **L-06 v2**）
 - **累计花销口径**：`total_spending` 按 `C1`（实付现金）累计，不含乐币面值——避免乐币循环放大（详见 L-06）
 
@@ -791,7 +791,7 @@ steps:
 
 ## 流程
 1. 系统管理 → 乐币规则 → 列表展示各会员级别配置：
-   - `pay_ratio`（抵扣比例）：仅 `rent`/`renewal` 可使用乐币，抵扣 ≤ floor(R_after_coupon_actual × ratio_snapshot)（券在前、不含押金；比例取订单快照 `points_policy_snapshot`，整点使用，不溯既往）
+   - `pay_ratio`（抵扣比例）：仅 `rent`/`renewal` 可使用乐币，抵扣 ≤ floor(R_after_coupon × ratio_snapshot)（券在前、不含押金；比例取订单快照 `points_policy_snapshot`，整点使用，不溯既往）
    - `referral_ratio`（裂变比例）：被推荐人产生租金时，推荐人返佣 = floor(租金 × referral_ratio)
    - `referral_reg_points`（邀请奖）：被推荐人注册成功后发放给推荐人的乐币数
 2. 全局参数卡片：抵扣上限 `pay_ratio_max`、乐币有效期 `point_batch_validity_months`、到期提醒提前量 `point_expiry_reminder_days` → 保存 → PUT /admin/point-settings（即时生效）

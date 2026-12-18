@@ -96,6 +96,10 @@ FORBIDDEN=(
   '赠点分账'
   '赠点到账'
   '赠点/现金分账'
+  '实际标价租金'
+  'Q1 乐币基数=实际标价租金'
+  'A0 ≤ floor(R_after_coupon_actual'
+  '抵扣 ≤ floor(R_after_coupon_actual'
 )
 
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&2; exit 2; }
