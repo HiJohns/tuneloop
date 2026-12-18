@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { formatCents } from '../../utils/money'
+import { formatRefundMethodLabel } from '../../utils/refundDisplay'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView, Image, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError, downloadOrderAgreement } from '../../services/api'
@@ -681,19 +682,19 @@ export default function OrderDetail() {
           )}
 
           {/* ③ 退款 */}
-          {order.settlement && (order.settlement.cash_refundable > 0 || order.settlement.prepaid_refunded > 0 || order.settlement.gift_points_refunded > 0) && (
+          {order.settlement && Number(order.settlement.total_refund) > 0 && (
             <>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>退款</Text>
-              {order.settlement.cash_refundable > 0 && (
+              {Number(order.settlement.cash_refundable) > 0 && (
                 <Row label="现金退款" value={`¥${formatCents((order.settlement.cash_refundable || 0))}`} color="#3b82f6" />
               )}
-              {order.settlement.prepaid_refunded > 0 && (
+              {Number(order.settlement.prepaid_refunded) > 0 && (
                 <Row label="退回预付点" value={`¥${formatCents((order.settlement.prepaid_refunded || 0))}`} color="#3b82f6" />
               )}
-              {order.settlement.gift_points_refunded > 0 && (
-                <Row label="赠送乐币退还" value={`¥${formatCents((order.settlement.gift_points_refunded || 0))}`} color="#3b82f6" />
+              {Number(order.settlement.gift_points_refunded) > 0 && (
+                <Row label="乐币退还" value={`¥${formatCents((order.settlement.gift_points_refunded || 0))}`} color="#3b82f6" />
               )}
-              <Row label="退款合计" value={`¥${formatCents((Number(order.settlement.cash_refundable) + Number(order.settlement.prepaid_refunded) + Number(order.settlement.gift_points_refunded)))}`} color="#16a34a" />
+              <Row label="退款合计" value={`¥${formatCents(Number(order.settlement.total_refund))}`} color="#16a34a" />
             </>
           )}
 
@@ -708,7 +709,7 @@ export default function OrderDetail() {
                 <Row
                   label="退款状态"
                   value={order.settlement.refund_status === 'completed'
-                    ? (((Number(order.settlement.cash_refundable) || 0) + (Number(order.settlement.prepaid_refunded) || 0) + (Number(order.settlement.gift_points_refunded) || 0)) > 0 ? '已退款' : '无需退款')
+                    ? (Number(order.settlement.total_refund) > 0 ? '已退款' : '无需退款')
                     // #1785: show "待补缴" when shortfall is pending (not generic "处理中")
                     : order.settlement.refund_status === 'pending' && Number(order.settlement.payable_shortfall) > 0 ? '待补缴'
                     : order.settlement.refund_status === 'pending' ? '处理中' : order.settlement.refund_status}
@@ -751,7 +752,7 @@ export default function OrderDetail() {
                 return <Row key={pr.id} label={`支付 · ${formatPayMethod(pr.method)}`.trim()} value={`¥${formatCents(Number(pr.amount))}`} />
               })}
               {(order.refund_records || []).filter(rf => Number(rf.amount) > 0).map(rf => (
-                <Row key={rf.id} label={`退款 · ${rf.method === 'prepaid' ? '预付点' : rf.method === 'cash_withdrawal' ? '现金' : '微信'}`} value={`-¥${formatCents(Number(rf.amount))}`} color="#16a34a" />
+                <Row key={rf.id} label={formatRefundMethodLabel(rf.method)} value={`-¥${formatCents(Number(rf.amount))}`} color="#16a34a" />
               ))}
               {(() => {
                 const paid = (order.payment_records || []).filter(p => p.method !== 'waived').reduce((s, p) => s + Number(p.amount || 0), 0)

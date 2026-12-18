@@ -1488,6 +1488,8 @@ API 来源：
 - 日期口径（#1847）：`end_date` 列存租期末日（start + rent_days − 1）；「预计到期日 / 预期归还日」展示 = start + rent_days（归还截止日，LeaseInfo 计算口径）。租期展示一律走计算口径，裸读 end_date 会比预期归还早一天
 - 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费
 - 结算明细（已完成订单）：原始租金、实收租金、实际天数、可退现金、退款方式/状态
+- 退款区（#3584）按行分列「现金退款」（`settlement.cash_refundable`，实际现金净退款，`>0` 时显示）、「退回预付点」（`settlement.prepaid_refunded`，`>0` 时显示）、「乐币退还」（`settlement.gift_points_refunded`，`>0` 时显示）、「退款合计」（只读后端 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；退款区显示条件与结算状态「已退款/无需退款」判定均用 `Number(settlement.total_refund) > 0`
+- 收支记录（#3584）：逐条渲染后端拆分的 `refund_records`，按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -1753,7 +1755,7 @@ API 来源：
  1. **租金计算** — 实际租期 × 日租金
 2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
+4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`。归还结算预览口径（毛额）；订单详情 `settlement.total_refund` 为实际退还合计（`settlements.cash_refundable` + `prepaid_refunded` + `gift_points_refunded`），见 §2.11（不改本节预览 `total_refund` 公式）
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -3190,6 +3192,7 @@ const handleSyncUsersFromIAM = async () => {
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
 - 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
+- 退款区（#3584）按行分列「现金退款」「退回预付点」「乐币退还」「退款合计」（同顾客订单详情 §2.11：退款合计只读 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；收支记录逐条渲染拆分的 `refund_records` 并按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
