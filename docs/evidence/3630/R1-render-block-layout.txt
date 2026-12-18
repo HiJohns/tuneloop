@@ -8,7 +8,7 @@ CANCEL3630_H5_LABEL_MT4=1
 CANCEL3630_H5_HINT_LABEL_SEPARATE_BLOCKS=1
 CANCEL3630_H5_PASSWORD_ERROR_BLOCK=1
 CANCEL3630_H5_LEGACY_INLINE_RED=1
- ✓ scripts/page-smoke/account-cancel-3630.test.jsx > AC3630 注销页提示/标签/错误行块级排版 > H5: hint and password label live in separate block containers and 40923 error is block-owned 388ms
+ ✓ scripts/page-smoke/account-cancel-3630.test.jsx > AC3630 注销页提示/标签/错误行块级排版 > H5: hint and password label live in separate block containers and 40923 error is block-owned 359ms
  ✓ scripts/page-smoke/account-cancel-3630.test.jsx > AC3630 注销页提示/标签/错误行块级排版 > H5 negative control: legacy inline layout is rejected by blockOwned
 CANCEL3630_WEAPP_RENDER_ERRORS=0
 CANCEL3630_WEAPP_HINT_BLOCK=1
