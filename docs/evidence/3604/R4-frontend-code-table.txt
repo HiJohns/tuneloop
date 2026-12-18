@@ -1,0 +1,44 @@
+# build=1.0.a5a782b4e690 # commit=a5a782b4e690aab000d24d9bea8a97a93df43839 # dirty=false
+# #3604 R4：前端纯函数/码表一致性（含 2 条注入负例）+ 既有前端测试 4 文件 + 定向 ESLint + PC 构建
+# --- node --test frontend-pc/tests/faceReviewSecondDoc-3604.test.mjs (exit=0) ---
+# tests 3
+# pass 3
+# fail 0
+# --- node --test frontend-pc/tests/faceReviewCheck-3298.test.mjs (exit=0) ---
+# tests 8
+# pass 8
+# fail 0
+# --- node --test frontend-pc/tests/faceReviewCheck-3547.test.mjs (exit=0) ---
+# tests 5
+# pass 5
+# fail 0
+# --- node --test frontend-pc/tests/faceReviewWiring-3298.test.mjs (exit=0) ---
+# tests 3
+# pass 3
+# fail 0
+S3604_FE_NODE_TEST_FILES_PASSED=4
+S3604_FE_SD_OPTIONS_TWO=1
+S3604_FE_SD_NO_ID_CARD_LABEL=1
+S3604_FE_SD_LABELS_MATCH_BACKEND=1
+S3604_FE_REG_OPTIONS_FIVE=1
+S3604_FE_REG_COPY_UNCHANGED=1
+S3604_FE_NEG_KIND_TABLE_RED=1
+S3604_FE_NEG_LABEL_PARITY_RED=1
+# eslint files=3 no-undef=0
+S3604_FE_ESLINT_NO_UNDEF=0
+# --- cd frontend-pc && vite build (exit=0) ---
+# build: dist/assets/index-DrwVyAWJ.js   2,706.40 kB │ gzip: 836.52 kB
+# build: 
+# build: (!) Some chunks are larger than 500 kB after minification. Consider:
+# build: - Using dynamic import() to code-split the application
+# build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+# build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+# build: ✓ built in 28.56s
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797553854806 hold_ms=30057
+S3604_FE_PC_BUILD_EXIT=0
+VERIFY_HIT=39
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
