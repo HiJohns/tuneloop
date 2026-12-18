@@ -3927,7 +3927,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "original_rent_amount": 200,        // 分
       "gift_points_refunded": 0,          // 乐币退还面值（分）；正常返还只退押金且押金不含乐币，不涉及退乐币 => 0
       "cash_refundable": 0,               // DB 列 settlements.cash_refundable = 实际现金净退款（分；不含乐币退还；API 结算预览/确认的 cash_refundable 为现金退款毛额；执行口径 breakdown.net_cash）
-      "total_refund": 0,                  // 退款合计（分）= API cash_refundable（现金退款毛额）+ 乐币退还面值；展示必须分列
+      "total_refund": 0,                  // #3584 订单详情实际退还合计（分）= settlements.cash_refundable（实际现金净退款）+ prepaid_refunded + gift_points_refunded；区别于归还结算预览/确认接口的毛额 total_refund 与 breakdown.total_refund（v2.3 记账毛额口径）
       "prepaid_refunded": 0,
       "refund_method": "wechat",
       "refund_status": "pending",         // pending=处理中 / completed=已退回 / failed=失败
@@ -3972,17 +3972,17 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "created_at": "2026-09-09T12:57:08Z"
       }
     ],
-    "refund_records": [ // #1856 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分；现金/乐币分账，每行仅承载单一方式
+    "refund_records": [ // #1856/#3584 收支记录数据源：来自 settlements，仅含实际发生退款的结算（零退款已滤除）；金额分；现金/预付点/乐币分账，每行仅承载单一方式
       {
-        "id": "uuid",
+        "id": "settlement-uuid",  // #3584 现金行沿用 settlement.id（兼容既有单现金行）
         "amount": 5000,           // 实际微信现金退款（分）
         "breakdown": { "cash": 5000, "prepaid": 0, "gift": 0 },
-        "method": "wechat_pay",   // 仅实际微信现金退款（不得混入乐币退还）
+        "method": "wechat_pay",   // 仅实际微信现金退款（不得混入乐币/预付点）
         "status": "completed",
         "created_at": "2026-09-09T12:57:08Z"
       },
       {
-        "id": "uuid",
+        "id": "settlement-uuid:gift", // #3584 乐币行 id = "<settlement_id>:gift"
         "amount": 1500,           // 乐币退还面值（分）；不进入微信退款
         "breakdown": { "cash": 0, "prepaid": 0, "gift": 1500 },
         "method": "gift_points",  // 乐币退还单列
@@ -3993,6 +3993,10 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   }
 }
 ```
+
+**`refund_records` 分账规则（#3584）**：每个 settlement 按实际分项拆成最多 3 行——现金分项（`settlement.CashRefundable > 0`，`method` 沿用 `settlement.RefundMethod`，正常为 `wechat_pay`，`id = settlement.id`）、预付点分项（`PrepaidRefunded > 0`，`method = "prepaid"`，`id = "<settlement_id>:prepaid"`）、乐币分项（`GiftPointsRefunded > 0`，`method = "gift_points"`，`id = "<settlement_id>:gift"`）；`breakdown` 固定三键 `cash/prepaid/gift` 零填充且每行仅本行分项非零；零分项不生成行（仅乐币 settlement 不生成 `wechat_pay` 零金额行），全零 settlement 整条滤除；`method=wechat_pay` 仅承载实际微信现金退款，不得包含乐币或预付点。
+
+**口径区分（#3584）**：订单详情 `settlement.total_refund` = 结算记录实际退还合计（DB 净现金 + 预付点 + 乐币），与归还结算预览/确认接口的 `cash_refundable`/`total_refund` 毛额口径以及 `settlement.breakdown.total_refund`（v2.3 记账毛额）不同；前端退款区「退款合计」只读订单详情 `settlement.total_refund`，不得客户端相加。
 
 ---
 
