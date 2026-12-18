@@ -210,6 +210,8 @@ const SiteMemberManagement = ({
               <Popconfirm
                 title="提交转出申请？"
                 description="审批前不会解除该成员身份；审批通过后由商户管理员按当前身份处理：仅解除本网点身份或商户级开除。"
+                okText="确认转出"
+                cancelText="取消"
                 onConfirm={() => handleTransferRequest(record.user_id)}
               >
                 <Button type="link">申请转出</Button>

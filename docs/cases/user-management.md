@@ -199,7 +199,7 @@ pending_approval → pending（已发邀请） → accepted
 |---|---|---|---|
 | **申请转出**（#3623） | 网点管理员仅提交转出申请（`site_member_transfer_requests`，同网点+用户唯一 pending）；审批前零 IAM/零删除 | **网点管理员**（本网点 active site_admin） | 等待商户管理员审批；成员列表显示「转出审批中 / 转出被拒绝」 |
 | **审批转出（多身份）** | 审批时点重判：存在其它网点/商户直属/维修师身份 → 仅解绑申请网点 IAM 关系 + 删除该网点 `site_members` 行 | **商户管理员**（本商户，`member:invite`） | 其它身份与权限保留；审计 `SITE_MEMBER_TRANSFER_APPROVED` |
-| **审批转出（单身份）** | 审批时点仅申请网点一个身份 → **商户级开除**：解绑商户 org + 全部网点 org + 回收技师能力 + 删除 `merchant_members`/`site_members` + 技师 `inactive` + `reconcileUserCache` | **商户管理员** | `users` 记录保留、`status=active`、角色回落 `USER`，账号可继续以**顾客**身份登录与下单、可重新加入；审计 `OFFBOARD_MEMBER` |
+| **审批转出（单身份）** | 审批时点仅申请网点一个身份 → **商户级开除**：解绑商户 org + 全部网点 org + 回收技师能力 + 删除 `merchant_members`/`site_members` + 技师 `inactive` + `reconcileUserCache` | **商户管理员** | 保留 `users` 记录（`status=active`、角色回落 `USER`），账号可继续以**顾客**身份登录与下单、可重新加入；审计 `OFFBOARD_MEMBER` |
 | **商户管理员直接移除** | `DELETE /api/admin/merchants/:id/members/:uid` 与单身份开除同源级联（全部网点 + 技师回收 + 保留 users） | **商户管理员**（本商户） | 与上同；审计 `OFFBOARD_MEMBER`（`source=merchant_member_remove`） |
 | **拒绝转出** | 仅记录 `status=rejected` + 原因 + 通知，不调 IAM、不解绑、不删成员 | **商户管理员** | 成员身份不变；审计 `SITE_MEMBER_TRANSFER_REJECTED` |
 | **删除账号** | IAM 全局 `status=deleted`（账号消失） | **仅命名空间管理员（系统管理员）** | 全局不可登录；商户侧入口已移除（`merchant_admin` 模板移除 `sys_perm` bit19） |
