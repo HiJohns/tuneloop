@@ -3,7 +3,7 @@
 // 用户详情 optional/mandatory 响应卡与拒绝流转；可证伪旧双字段负例。
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, waitFor, screen } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import RepairServiceAdjustForm from '../../src/components/RepairServiceAdjustForm'
 import TechRepairSections from '../../src/components/TechRepairSections'
 import RepairServiceDetail from '../../src/pages/RepairServiceDetail'
@@ -145,13 +145,22 @@ describe('WORKBENCH 工作台加价入口与类型提示', () => {
 
 describe('USER 详情页加价响应卡', () => {
   const REPAIR_ID = 'repair-3622-user'
+  const landing = { path: '' }
+
+  const LocationProbe = () => {
+    const loc = useLocation()
+    landing.path = loc.pathname
+    return null
+  }
 
   const renderDetail = () => {
+    landing.path = '/repair-service-detail'
     window.history.replaceState({}, '', `/repair-service-detail?order_id=${REPAIR_ID}`)
     return render(
       <MemoryRouter initialEntries={[`/repair-service-detail?order_id=${REPAIR_ID}`]}>
         <Routes>
-          <Route path="/repair-service-detail" element={<RepairServiceDetail />} />
+          <Route path="/repair-service-detail" element={<><LocationProbe /><RepairServiceDetail /></>} />
+          <Route path="/my-repairs" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
     )
@@ -228,7 +237,7 @@ describe('USER 详情页加价响应卡', () => {
       ...baseRepair, status: 'adjust_pending', adjust_type: 'mandatory',
       adjust_note: '主板损坏', incurred_repair_cents: 5000,
     })
-    vi.spyOn(dialog, 'alert').mockImplementation(() => {})
+    vi.spyOn(dialog, 'alert').mockResolvedValue(undefined)
     renderDetail()
     await screen.findByText('维修师发起加价', {}, { timeout: 5000 })
     const text = document.body.textContent || ''
@@ -245,9 +254,9 @@ describe('USER 详情页加价响应卡', () => {
     fireEvent.click(screen.getByText(declineLabel))
     await waitFor(() => {
       expect(state.declinePosts.length).toBe(1)
-      expect((document.body.textContent || '').includes('维修完成')).toBe(true)
+      expect(landing.path).toBe('/my-repairs')
     }, { timeout: 5000 })
-    const doneOk = state.repair.status === 'done_repair' && state.gets >= 2
+    const doneOk = state.repair.status === 'done_repair' && landing.path === '/my-repairs'
     emit(`USER_MANDATORY_DECLINE_DONE_REPAIR=${bit(doneOk)}`)
     expect(doneOk).toBe(true)
   })

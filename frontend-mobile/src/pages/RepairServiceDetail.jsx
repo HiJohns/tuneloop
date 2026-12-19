@@ -341,8 +341,10 @@ export default function RepairServiceDetail() {
       const result = await res.json()
       if (result.code === 20000) {
         setShowDecline(false)
-        dialog.alert('已拒绝报价，维修服务已关闭')
-        loadDetail()
+        await dialog.alert('已拒绝报价，维修服务已关闭')
+        setDeclining(false)
+        nav('/my-repairs')
+        return
       } else {
         dialog.alert(resolveErrorMessage(result))
       }
@@ -361,8 +363,10 @@ export default function RepairServiceDetail() {
       })
       const result = await res.json()
       if (result.code === 20000) {
-        dialog.alert('寄出成功，等待维修师收货')
-        loadDetail()
+        await dialog.alert('寄出成功，等待维修师收货')
+        setBusy(false)
+        nav('/my-repairs')
+        return
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -397,10 +401,15 @@ export default function RepairServiceDetail() {
       const result = await res.json()
       if (result.code === 20000) {
         const isOptional = (detail?.repair?.adjust_type || '') === 'optional'
-        dialog.alert(isOptional
-          ? '已拒绝可选增项，维修师将继续按原报价完成基础维修'
-          : '已拒绝必选加价，维修将终止并安排发回，结算时扣除已产生工时费')
-        loadDetail()
+        if (isOptional) {
+          await dialog.alert('已拒绝可选增项，维修师将继续按原报价完成基础维修')
+          loadDetail()
+        } else {
+          await dialog.alert('已拒绝必选加价，维修将终止并安排发回，结算时扣除已产生工时费')
+          setBusy(false)
+          nav('/my-repairs')
+          return
+        }
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -429,8 +438,10 @@ export default function RepairServiceDetail() {
       })
       const result = await res.json()
       if (result.code === 20000) {
-        dialog.alert('评价成功，感谢反馈')
-        loadDetail()
+        await dialog.alert('评价成功，感谢反馈')
+        setBusy(false)
+        nav('/my-repairs')
+        return
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -513,6 +524,13 @@ export default function RepairServiceDetail() {
             创建于 {rr.created_at ? formatBeijingDate(rr.created_at) : '-'}
           </Text>
         </View>
+
+        {/* #3661 顾客返回维修列表入口（全状态可见；员工视角不渲染） */}
+        {!isStaffView && (
+          <Button onClick={() => nav('/my-repairs')} style={{ ...btnSecondaryStyle, marginBottom: 12 }}>
+            返回维修列表
+          </Button>
+        )}
 
         {/* RS-12 费用明细 */}
         <View style={cardStyle}>
