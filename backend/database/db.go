@@ -519,6 +519,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	// #3622：维修服务加价类型/说明列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	{20261218001, "repair_requests", "adjust_type", "维修服务加价类型列（#3622）"},
 	{20261218001, "repair_requests", "adjust_note", "维修服务加价说明列（#3622）"},
+	// #3662：维修服务加价拆分（新工时费/新物料费）。缺登记会让快照库缺列却启动通过（#1986）。
+	{20261219001, "repair_requests", "adjust_labor_cents", "维修服务加价后新工时费列（#3662）"},
+	{20261219001, "repair_requests", "adjust_material_cents", "维修服务加价后新物料费列（#3662）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
