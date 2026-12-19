@@ -126,7 +126,7 @@
 | `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
 
 **回收副作用（#3275）**：三条停用/移除入口 —— `PUT /technician-profiles/:id/status`（`inactive`）、
-`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
+`DELETE /api/sites/:id/members/:uid`（#3623：site_admin 收口为 `403/40301`，仅 `merchant_admin`/`system_admin` 受控路径）、`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
 在改状态/解绑/停用之前先回收 IAM 功能角色 `repair_technician`（**只删该码**，`merchant_staff` 等保留）；
 回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」且**零本地变更**（档案仍 `active`、成员行保留、
 账号不停用）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
@@ -547,6 +547,41 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
   - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
 - **负责人保护（#3255）**：目标成员若是本组织 OWNER → `403` + code `40303` + 「该成员是本组织负责人，请先完成负责人移交」，且**不调用** IAM 写接口、**不写**本地行。守卫按 `owner ⇒ admin` 短路：目标本地角色不是 `site_admin` 时直接放行（零 IAM 关系查询）；IAM 关系查询失败 → `502` + code `50200`（fail-closed）。`DELETE /api/sites/:id/members/:uid` 同口径。
+- **网点管理员直接移除收口（#3623）**：`DELETE /api/sites/:id/members/:uid` 对 `business_role=site_admin` 返回 `403` + code `40301` + 「网点管理员不能直接移除成员，请提交转出申请」（零 IAM、零删除、零缓存写）；`merchant_admin`/`system_admin` 保留受控直接路径（仅解绑该网点 org + 删该网点行）。
+
+#### 网点成员转出申请（#3623）
+
+> 独立实体 `site_member_transfer_requests`（`id/tenant_id/merchant_id/merchant_org_id/site_id/site_org_id/user_id/role/roles/status/requested_by/requested_by_name/request_note/requested_at/decided_by/decided_at/decision_scope/identity_result/identity_snapshot/unbind_scope/reject_reason/created_at/updated_at`），不复用 `staff_invites`；`status ∈ pending|approved|rejected`，`decision_scope ∈ site_only|merchant_dismiss`，`identity_result ∈ single|multi`；部分唯一索引 `(site_id, user_id) WHERE status='pending'`。
+
+**提交转出申请**：`POST /api/sites/:id/members/:uid/transfer-requests`
+- **权限**：`siteRequired` 组 + `ExplicitTenantScope` + `RequireRole("ADMIN","OWNER","NAMESPACE_ADMIN")`，handler 业务门控 `business_role=site_admin` 且为目标网点 active `site_admin`；仅可对本网点 active 成员提交。
+- **请求 Body**：`{ "note": "可选备注" }`（空 body 合法）。
+- **成功**：`201` + code `20100`，`data = {request_id,status:"pending",site_id,user_id,created_at}`；同 `(site_id,user_id)` 已有 pending → `409/40900`「该成员已有待审批的转出申请」；非本网点管理员 → `403/40303`；非 site_admin → `403/40301`；非成员 → `404/40400`；非法 UUID → `400/40001`；商户解析失败 → `400/40002`。
+- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知商户管理员（`member_transfer_application`，`action_type=invite_manage` 直达 `/staff/invites`）与目标用户（`member_transfer_requested`）。
+
+**网点侧查看转出申请**：`GET /api/sites/:id/transfer-requests`
+- 权限同网点组；本网点 site_admin 仅见本网点，商户管理员校验本商户、系统管理员放行；分页 `page/page_size/status`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,requested_by_name,requested_at,status,reject_reason,decided_at,decision_scope,identity_result`）与 `total/page/page_size`。
+- `GET /api/sites/:id/members` 每行追加 `transfer_status`（`pending|rejected|approved|""`，取该用户在本网点最新一条申请）、`transfer_request_id`、`transfer_reject_reason`、`transfer_requested_at`。
+
+**商户管理员待办列表**：`GET /api/admin/member-transfer-requests`
+- **权限**：`authRequired` + `RequireCusPerm("member:invite")`；handler 校验 `business_role=merchant_admin` 并按操作者商户 `merchant_org_id + merchant_id` 严格过滤（跨商户不可见）。
+- **Query**：`status`、`site_id`、`page`、`page_size`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,user_phone,user_email,requested_by,requested_by_name,requested_at,status,decision_scope,identity_result,reject_reason`）按 `requested_at DESC`。
+
+**商户管理员待办数**：`GET /api/admin/member-transfer-requests/pending-count`（权限同上）→ `200/20000 {data:{count}}`。
+
+**转出申请详情**：`GET /api/admin/member-transfer-requests/:id`（权限同上；不存在 `404/40404`，跨商户 `403/40303`）
+- **响应**：申请字段 + 实时身份：`identities[]`（`kind=site_member|merchant_member|technician`，含 `site_id/site_name/role/roles/org_id/label` 中文标签）、`identity_count`、`predicted_action`（`site_only|merchant_dismiss|stale`）、`predicted_outcome_text`（multi：「审批通过后仅解除「{网点名}」身份，保留其余 {N} 个身份与权限」；single：「审批通过后将执行商户级开除：解除商户及该商户下全部网点关系，保留账号为顾客」；stale：「该成员已不在本网点，无法执行转出」）、`stale`。
+
+**审批同意**：`POST /api/admin/member-transfer-requests/:id/approve`
+- **权限**：商户管理员（本商户；`business_role=merchant_admin`）；禁止自批（操作者本地 users.id == `requested_by` → `403/40303`「不能审批本人提交的转出申请」）；非 pending → `409/40910`「该申请已被处理」；目标已不在申请网点 → `409/40910`「该成员已不在本网点，无法执行转出」（零 IAM、请求保持 pending）。
+- **审批时点身份重判**（基于当前 active `site_members` + `DirectMerchantRole` 的 `merchant_members` + active `technician_profiles`）：
+  - 多身份 → 仅解绑申请网点 org、删除该网点 `site_members` 行，保留其它身份/权限/技师；`decision_scope=site_only`，`identity_result=multi`，审计 `SITE_MEMBER_TRANSFER_APPROVED`。
+  - 单身份 → 商户级开除：先回收技师能力（失败 `500/50000`「解除维修师能力失败，请稍后重试」），再解绑商户 org + 全部网点 org（失败 `502/50000`「解除成员关系失败，请稍后重试」，无本地半态），单事务清理 `site_members`/`merchant_members`、`technician_profiles` 置 `inactive`、`reconcileUserCache`、保留 `users` active/不软删、更新申请 `decision_scope=merchant_dismiss/identity_result=single`、写审计 `OFFBOARD_MEMBER`（`source=site_transfer_request`、`request_id`、`operator_id`、`identity_result`、`identities`、`unbind_scope`、`local_removed`）。
+  - IAM 解绑 404（已解绑/关系不存在）按幂等成功支持重试；其它 IAM 错误显式非 2xx，禁止静默吞错。
+- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`。
+
+**拒绝**：`POST /api/admin/member-transfer-requests/:id/reject`
+- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
 
 #### 中转网点成员改角色（#2815）
 
@@ -4951,8 +4986,11 @@ POST /api/warehouse/orders/:id/assess-damage
 #### 7.12.2 维修工单列表
 **接口**: `GET /api/repair-requests`
 **Query**: `status`（可选，逗号分隔多状态）
-**说明**: USER → 本人维修工单；员工 → 本网点（目标契约 #1881：无站点归属返回空集，不回退全量；merchant_admin 按商户范围）；商户级技师（JWT fn_roles 含 repair_technician 且 oid==tid）按其商户所属网点集合（sites.tenant_id = tid）查看本商户维修工单，跨商户/跨站点不可见；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段
-**错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）
+**说明**: USER → 本人维修工单（`user_id = sub`，仅 v3 legacy）；员工/维修师 → **统一可见性**（`backend/handlers/repair_visibility.go::applyWorkOrderVisibility`，唯一判定）：
+- 店员（`site_member`/`site_admin`，含 JWT `fn_roles` 并集本地 `site_members.roles`）→ 本人成员站点（`site_id IN MemberSiteIDs`）；`merchant_admin`/`merchant_staff`/OWNER → 本商户范围（`tenant_id IN MerchantScopes OR site_id IN MerchantSiteIDs`）；
+- 维修师（JWT `fn_roles` 含 `repair_technician`）→ 本商户范围内 `worker_id` 本人（双键 Sub/本地 users.id）或 **`worker_id 空`**（NULL/空串）且非终态（`status NOT IN ('closed','cancelled')`）的未认领工单；不含他人已指派工单、不含跨商户/他商户站点误归属行；
+- 跨商户严格隔离；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段（商户级技师旧口径 `sites.tenant_id = tid` 的网点范围已由统一谓词收敛）；`GET /api/merchant/repair-requests` 门控改为 authRequired + handler 内统一谓词（店员/OWNER/维修师可读，无能力返回 403/40300），查询固定 `type <> 'service'` 并沿用同一谓词
+**错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）；`GET /api/merchant/repair-requests` 无能力 → HTTP 403 / `{code:40300,message:"暂无权限执行此操作"}`
 
 #### 7.12.3 维修工单详情
 **接口**: `GET /api/repair-requests/:id`
@@ -5092,17 +5130,20 @@ POST /api/warehouse/orders/:id/assess-damage
 #### 7.15.2b 维修服务单任务列表（技师/员工）
 **接口**: `GET /api/repair-services`
 **参数**: `scope=mine|site`、`status=<csv>`、**`start`/`end`**（ISO8601，可选；`updated_at ∈ [start,end)`）
-**说明**: 技师（scope=mine 指派给我）/员工（scope=site **仅商户层级**，#2122 商户组织闸门，网点账号返回空）任务列表；**时间范围由前端传入**（当前默认近 30 天，#2128）
+**门控**: authRequired；入口 capability = 店员/OWNER/维修师（`resolveRepairCallerScope`），无能力 403/40300
+**说明**: 统一可见性（`applyServiceOrderVisibility`）：`scope=mine` → 指派给本人（`technician_id` 双键匹配 Sub/本地 users.id）+ 本商户范围；`scope=site` → 店员/OWNER 返回**本商户服务单**（`tenant_id IN MerchantScopes`，网点店员不再恒空，翻转 #2122 旧规则）；**纯维修师 `scope=site` 返回本人服务单**（与 mine 同口径，不泄漏商户全量）；**时间范围由前端传入**（店员/OWNER 默认近 30 天，#2128；纯维修师不传 start/end）
 **租户口径（#2248，取代 #2134）**: 维修服务单归属统一锚定**商户 org**——写入（创建/选师）与读取（列表/详情/操作）均使用 `repair_requests.tenant_id = 商户 org`；多商户共享的 `merchants.tenant_id` **不进入** staff 可见范围，也不作为写入锚（共享 tenant 歧义时写入显式拒绝）。历史行先经 `site/technician` 推导回填为商户 org，无法推导的遗留行对任何商户不可见（安全方向）。
 **目标契约（#1942）**: 维修师/员工本人
+**PC 技师列表（#3656 Rev2）**: PC `/repair/requests` 服务单 Tab 统一调用 `GET /api/admin/repair-services`（店员/OWNER/维修师同一端点，后端统一谓词过滤；纯维修师不传 start/end，仅见指派给本人的服务单）。
 
-#### 7.15.2c 商户维修服务单列表（PC 后台，#2129 / #2229）
+#### 7.15.2c 商户维修服务单列表（PC 后台，#2129 / #2229 / #3656）
 **接口**: `GET /api/admin/repair-services`
-**门控**: `authRequired` + cus_perm `repair:read`
-**授权范围**: **商户组织**（`oid`→`merchants.org_id`）；**#2229：本商户网点管理员**（`site_admin`，站点归属该商户）亦可见；其余（如网点普通员工/他商户）→ 空列表
-**参数**: `start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`，前端默认近 30 天）、`page`/`page_size`（默认 1/20，≤100）、`status`（csv，可选）
-**返回**: `{list:[{id, repair_code, status, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
+**门控**: `authRequired` + `ExplicitTenantScope()`；handler 内统一谓词门控（无 staff/owner/technician 能力返回 HTTP 403 / `{code:40305,message:"当前账号无权执行此操作"}`；不再挂 cus_perm `repair:read`）
+**授权范围**: **统一可见性**：店员/OWNER → `tenant_id IN MerchantScopes`（含 membership 站点商户锚、`JWT fn_roles` ∪ 本地 `site_members.roles` 有效角色，覆盖 163 stale role）；纯维修师 → 本商户范围且 `technician_id` 本人；跨商户/共享 tenant 严格隔离
+**参数**: `start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`，店员/OWNER 默认近 30 天）、`page`/`page_size`（默认 1/20，≤100）、`status`（csv，可选）
+**返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
+**维修师（#3656 Rev2）**: 纯维修师可调用本端点，仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一 Go 谓词 `canViewServiceOrder`）；无能力返回 `403/40305`。
 
 #### 7.15.2d 转派维修服务单（网点管理员，#2229）
 **接口**: `POST /api/repair-services/:id/reassign`
@@ -5120,7 +5161,8 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`、`quote_status`
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新总价 = 新工时费 + 新物料费；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`quote_status`
+**可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
@@ -5131,7 +5173,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.5 报价（维修师）
 **接口**: `POST /api/repair-services/:id/quote`
-**请求**: 修理费 + 料钱 + 物流费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0，不参与加价补差）
+**请求**: 修理费 + 料钱 + 物流费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0；初始报价物料费计入原总价并参与拆分加价补差基数（`quote_repair_cents + quote_material_cents`））
 **说明**: 直连 1 段受管物流；受控组合 3 段受管物流
 **副作用（#2090）**: 通知顾客（`action_type=repair_svc_review`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
@@ -5155,24 +5197,28 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.9 加价申请（维修师）
 **接口**: `POST /api/repair-services/:id/adjust`
-**请求**: `{new_quote_cents, adjust_type, adjust_note, incurred_cents?}`
-- `new_quote_cents`：新修理费总价（必填，≥0）
+**请求**: `{new_quote_cents, adjust_labor_cents?, adjust_material_cents?, adjust_type, adjust_note, incurred_cents?}`
+- `new_quote_cents`：新修理费总价（必填，≥0）；拆分请求必须等于 `adjust_labor_cents + adjust_material_cents`
+- `adjust_labor_cents`：新工时费（拆分请求成对必填，> 0；绝对新值，分）
+- `adjust_material_cents`：新物料费（拆分请求成对必填，≥ 0；绝对新值，分）
+- 拆分字段**成对提供**（`adjust_labor_cents` 与 `adjust_material_cents` 同时提供）；两者均省略 = 旧 payload 兼容形状（保持 #3622 旧语义，`adjusted_quote_cents = new_quote_cents`，两新列落 NULL）
 - `adjust_type`：加价类型，**必填** ∈ `mandatory`（必选加价，不加价无法继续维修）/ `optional`（可选增项，不接受仍按原报价继续基础维修）
 - `adjust_note`：加价说明/费用依据，**必填**，trim 后 1–200 字
 - `incurred_cents`：已产生检测/前置工时费；**必选加价必填且 > 0 且 ≤ `new_quote_cents`**；**可选增项须省略或 0**
-**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）
-**响应**: `{id, status, payable_cents, adjust_type, adjust_note, incurred_cents}`
-**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费；40900：非 `repairing` 或缺少报价
-**副作用（#2090/#3622）**: 写入 `adjust_requested` 时间线（类型/说明/金额与工时费）；通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID），正文含类型、说明与拒绝后果（必选：拒绝将终止维修并按已产生检测/前置工时费结算退款；可选：拒绝仍按原报价继续基础维修）
+**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）。拆分请求落库 `adjust_labor_cents` / `adjust_material_cents` / `adjusted_quote_cents = 工时费 + 物料费`；旧 payload 落库两新列为 NULL 且 `adjusted_quote_cents = new_quote_cents`
+**响应**: `{id, status, payable_cents, adjust_type, adjust_note, incurred_cents, new_quote_cents, adjust_labor_cents, adjust_material_cents}`（后两项仅拆分请求返回真实值）
+**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费/拆分字段只填其一（`请同时填写工时费与物料费`）/工时费或物料费为负（`工时费与物料费不能为负`）/工时费 ≤ 0（`请填写正确的工时费`）/`new_quote_cents` ≠ 工时费+物料费（`新总价与工时费、物料费之和不一致`）；40900：非 `repairing` 或缺少报价
+**副作用（#2090/#3622/#3662）**: 写入 `adjust_requested` 时间线，拆分请求含构成（必选：`发起必选加价：新工时费 X 元，新物料费 Y 元，新总价 Z 元，已产生检测/前置工时费 W 元，说明：<note>`；可选：`发起可选增项：新工时费 X 元，新物料费 Y 元，新总价 Z 元，说明：<note>`），旧 payload 保留旧模板；通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID），拆分请求正文含类型、工时费、物料费、新总价、说明与拒绝后果（必选：拒绝将终止维修并按已产生检测/前置工时费结算退款；可选：拒绝仍按原报价继续基础维修）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
 #### 7.15.10 加价响应（用户）
 **接口（接受）**: `POST /api/user/repair-services/:id/adjust/accept`
 **接口（拒绝）**: `POST /api/user/repair-services/:id/adjust/decline`
-**接受说明**: 必选加价/可选增项通用；返回 `{payable_cents}`（补差 = 新总价 − 原报价修理费），用户随后 `POST /api/pay/prepay` 支付差价，回调置 `quote_status=accepted` 且状态回到 `repairing`，结算按新总价。
+**接受说明**: 必选加价/可选增项通用；返回 `{payable_cents}`。补差口径：拆分请求（`adjust_labor_cents`/`adjust_material_cents` 均非空）= `max(0, (adjust_labor_cents + adjust_material_cents) − (quote_repair_cents + quote_material_cents))`；旧 payload/历史记录保持旧公式 `max(0, adjusted_quote_cents − quote_repair_cents)`。用户随后 `POST /api/pay/prepay` 支付差价，回调置 `quote_status=accepted` 且状态回到 `repairing`。
+**结算说明**: 拆分 accepted 记录结算基准 = `adjust_labor_cents + adjust_material_cents + Σ物流段实填`（新总价已含新物料费，**不重复加原 `quote_material_cents`**）；旧 payload/历史 accepted 记录保持 `adjusted_quote_cents + quote_material_cents + Σ物流段实填`；未加价/可选拒绝 = `quote_repair_cents + quote_material_cents + Σ物流段实填`；必选拒绝（含历史空类型）= `incurred_repair_cents + quote_material_cents + Σ物流段实填`。
 **拒绝说明**: 仅 `adjust_pending` 可响应，按 `adjust_type` 分流：
 - `optional` 可选增项 → `quote_status=declined`，状态回到 `repairing`（继续按原报价维修），响应 `{status:"repairing", action:"continue"}`；
-- `mandatory` 必选加价（及历史空类型）→ `quote_status=declined`，状态置 `done_repair`（待发回），响应 `{status:"done_repair", action:"stopped"}`，发回结算扣除已产生检测/前置工时费（不得全额退款），与回程实际物流费一并结清。
+- `mandatory` 必选加价（及历史空类型）→ `quote_status=declined`，状态置 `done_repair`（待发回），响应 `{status:"done_repair", action:"stopped"}`，发回结算扣除已产生检测/前置工时费（不得全额退款），与回程实际物流费一并结清（不采用加价中的新物料费）。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.11 完成修理（维修师）
@@ -8941,6 +8987,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ##### 12.3.5.4 移除商户成员
 
 **接口**: `DELETE /api/admin/merchants/:id/members/:uid`
+
+**级联口径（#3623）**：与单身份转出审批共用 `dismissMerchantMember` —— 解绑商户 org + 该商户下全部 active 网点 org（去重）→ 删除 `site_members`/`merchant_members` → `technician_profiles` 置 `inactive` → `reconcileUserCache`（无残余身份时回落 `USER`）→ **保留 `users` 记录**（不软删、`status=active`，可继续以顾客登录/可重新加入）→ 审计 `OFFBOARD_MEMBER`（`source=merchant_member_remove`、`request_id=""`、`identity_result`、`identities`、`unbind_scope` 含商户 org+全部网点 org、`local_removed`、`technician_revoked`）；不调用 IAM 全局删除。
 
 **回收副作用（#3275）**：解绑商户关系**之前**先回收该用户在本商户 org 的 `repair_technician` 功能角色
 （业务开关 `technician_profiles.status` 置 `inactive`，`merchant_staff` 等其它能力保留）；回收失败 →

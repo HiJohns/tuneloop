@@ -1371,8 +1371,8 @@ API 来源：
 
 **角色视图**（顶部 tab 由角色生成）：
 - 顾客：我的维修服务（`user/repair-services`）+ 只读「历史维修工单」区（本人 `repair_requests`，仅查看/跟进，**无创建**——创建已废弃 #2055）
-- 网点员工：本网点维修工单列表 + 「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）
-- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；商户级技师按本商户全部网点可见（`sites.tenant_id = tid`）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab
+- 网点员工/商户直属员工（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）：双 Tab「维修工单」「维修服务」（#3656 Rev2）：工单 Tab 展示本网点/本商户维修工单（`GET /api/repair-requests`，后端统一谓词过滤）；服务单 Tab 展示本商户服务单（`GET /api/repair-services?scope=site`）；保留「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）；接口 403/异常显示中文错误文案与重试，不显示误导性空态
+- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；维修工单 Tab 展示本人负责（`worker_id` 本人）与未认领（`worker_id` 空且非终态）工单（`GET /api/repair-requests` 后端过滤，不再传固定 status 白名单）；服务单 Tab 展示维修师工作台（`scope=mine`，仅本人服务单）；商户级技师（JWT `fn_roles` 含 repair_technician）的可见性同样由后端统一谓词限定（本商户范围内本人/未认领工单）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab；组合身份（含店员+维修师）同时显示员工列表与维修师工作台
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -2061,7 +2061,10 @@ API 来源：
 
 | 场景 | 文案 |
 |------|------|
-| 网点移除成员 | 「将移除其 {网点名} 员工身份，账户保留」 |
+| 网点管理员申请转出（#3623，网点成员管理 site_admin） | 按钮「申请转出」；确认 title「提交转出申请？」；description「审批前不会解除该成员身份；审批通过后由商户管理员按当前身份处理：仅解除本网点身份或商户级开除。」 |
+| 商户管理员审批结果预告（#3623） | 多身份：「审批通过后仅解除「{网点名}」身份，保留其余 {N} 个身份与权限」；单身份：「审批通过后将执行商户级开除：解除商户及该商户下全部网点关系，保留账号为顾客」；stale：「该成员已不在本网点，无法执行转出」 |
+| 网点成员列表状态（#3623） | 橙色 Tag「转出审批中」（pending 行不再显示重复申请按钮）；红色 Tag「转出被拒绝」+ 拒绝原因 |
+| 网点移除成员（仅 merchant_admin/system_admin 受控直接路径） | 「将移除其 {网点名} 员工身份，账户保留」（site_admin 不再有此直接移除入口） |
 | 商户移除成员 | 「将移除其 {商户名} 及下属网点全部身份，账户保留」 |
 | 系统管理员标记删除 | 「将解除全部关联并标记删除，账户可重新加回」 |
 | 删除证件照（#3561，按状态分档；组件内不得自造第二份） | ① 用户有未归还乐器（`GET /api/users/me` 的 `has_unreturned_rental=true`，后端订单状态 `in_lease` / `returning` / `expired`）→ 提示「您有乐器未归还，不允许删除」（不弹确认、不发 `DELETE`、保留预览）；② 身份证已认证（`face_verified=true` 或 `id_verify_status=verified`）/**第二证件已认证**（`id_photo_other_verified=true` 或 `id_photo_other_status=approved`）→ 确认「删除后您将无法租赁乐器，确认吧？」；③ 身份证未认证/上传/待审/驳回 → 确认「删除后您提交的身份证认证申请将自动作废，是否确认？」；④ 第二证件非 approved（pending 等）→ 确认「删除后您提交的第二证件认证申请将自动作废，是否确认？」 |
@@ -3605,10 +3608,10 @@ const handleSyncUsersFromIAM = async () => {
 
 > 完整流程见 `docs/cases/repair-service.md`（RS-01~RS-10）。页面组：
 > - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应 | 评价（评分/留言/拍照）
-> - **#3622 加价类型（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
+> - **#3622/#3662 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`新总价`（历史记录保留 `新修理费总价`），补差按 `新总价 −（原修理费 + 原物料费）`；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、新修理费总价、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；料钱不参与补差）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「工时费（元）」「物料费（元；材料/配件费，可空）」+ 实时只读「新总价（工时费+物料费）」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
@@ -4322,7 +4325,7 @@ components/
 | 逾期告警 | `/overdue-alerts` | `instrument:read` |
 | 定价策略 | `/pricing/config` | `instrument:price_config` |
 | 租金设定 | `/inventory/rent-setting` | `instrument:price` |
-| 维修管理-服务单 Tab | `/repair/requests` | `repair:read`（商户管理员/商户直属员工；网点员工 Tab 隐藏，#2129） |
+| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: site_member|site_admin|merchant_staff|merchant_admin|repair_technician` / `businessRoles: merchant_admin|site_admin`）；站点/商户/维修师双 Tab「维修工单」「服务单」；纯维修师默认服务单且服务单走 `GET /api/admin/repair-services`（不传 `start`/`end`）；店员/OWNER 默认维修工单；无能力显示权限提示（#3656 Rev2） |
 
 ---
 
@@ -4343,7 +4346,7 @@ components/
   「创建员工」「批量导入」「创建维修师」「申请/邀请管理」「直属成员管理」（`POST /api/users` 对平台管理员恒 `40310`，是死路）。
 - 卡片右上两个管理入口由 `resolveSiteMemberEntries(effectiveBusinessRole).canManageInvites` 与
   `canManageInvitesOnStaffPage(effectiveBusinessRole)` 合取门控（仅 `merchant_admin` 显示；平台管理员只读不下发）：
-  - **申请/邀请管理**（文案唯一源 `INVITE_MANAGE_LABEL`）：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
+  - **申请/邀请管理**（文案唯一源 `INVITE_MANAGE_LABEL`）：带**待审批徽标**（`GET /api/admin/invites/pending-count` + #3623 `GET /api/admin/member-transfer-requests/pending-count` 合计），点击进入 `/staff/invites`（含「加入申请 / 转出申请」Tabs）
   - **直属成员管理**：点击进入 `/staff/direct`
 - 入口的显示判断以 `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定）为权威来源：页面 `effectiveBusinessRole = meContext.businessRole || readCachedBusinessRole()`，`localStorage.user_business_role` 仅作请求返回前的兜底，不得只靠缓存 state 决定审批入口（#2686 / #3492）。前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色。
 - **Tab 策略（唯一判定 `frontend-pc/src/utils/staffMembersView.js::resolveStaffScopePolicy`）**：
@@ -4357,6 +4360,11 @@ components/
 
 #### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
+- **#3623 Tabs**：卡片内分「加入申请」「转出申请」两个 Tab（默认「加入申请」，其默认筛选仍为 `pending_approval`，不破坏既有邀请流程）；「转出申请」Tab 承载 `MemberTransferApproval.jsx`：
+  - 列表列：提交网点 / 对象（姓名 + 手机/邮箱）/ 申请人 / 申请时间 / 状态（待审批橙、已通过绿、已拒绝红）/ 操作；默认筛选 `pending`，可按状态筛选、刷新、分页；
+  - 行「审批」→ `GET /api/admin/member-transfer-requests/:id` 打开详情 Modal：展示申请网点、目标成员、**当前全部关联身份列表**（各网点角色/商户直属身份/维修师中文标签）与**批准前结果预告**（仅解除本网点 vs 商户级开除），`stale=true` 时显示「该成员已不在本网点，无法执行转出」并禁用同意；
+  - Modal 操作「同意转出」（二次确认后 `POST .../approve`，不调用成员 DELETE）与「拒绝」（填写原因后 `POST .../reject`，body 含 `reason`）；
+  - 人员管理「申请/邀请管理」待审批徽标合计 `invites pending-count + member-transfer-requests pending-count`（并发请求，任一失败不阻塞另一项）。
 - **列表列**：提交网点（`site_name`，商户级显示「商户直属」，平台级显示「平台」）/ 对象（姓名 + 手机/邮箱；create 申请必须显示申请时填写的姓名，不得因 `invitee_name` 丢失显示 `-`）/ 类型·职位 / 时间 / 状态 / 操作
 - **状态**：`pending_approval` 待审批（橙）/ `pending_activation` 待激活（新建模式：已创建、已批准但尚未登录；子态：**邀请邮件已发** / **待扫码绑定**）/ `pending` 待接受（邀请模式，蓝）/ `accepted` 已完成（绿）/ `abandoned` 已放弃（商户拒绝）/ `rejected` 已拒绝（用户拒绝，红）/ `expired` 已过期 / `cancelled` 已取消
 - **操作**：`pending_approval` → 「同意 / 拒绝」；`pending_activation`：有邮箱子态 → 「重发邀请邮件 / 查看激活状态」；无邮箱子态 → 「生成绑定二维码」（展示小程序码 + 有效期 + 刷新，可重新生成；提示用户用已有个人账户微信扫码合并；不得显示绑定/激活成功，直到合并确认完成）；`pending` 等待对方接受。同意 → `POST /api/admin/invites/:id/approve`：create 模式按 `password_mode`/邮箱分支建号（见 §3.28.4），invite 模式转 `pending`；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
@@ -4389,16 +4397,30 @@ components/
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
-- **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
+- **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
+- **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。
 - 复用既有 `notifications` 表与端点，未引入新表。
 
 
-### 3.29 维修管理「服务单」Tab（#2129）
+### 3.29 维修管理「维修工单 / 服务单」Tab（#2129 / #3656）
 
-- **路由**：`/repair/requests` → Tab「服务单」（仅 cus_perm `repair:read` 者可见；**网点员工隐藏**）
-- **数据源**：`GET /api/admin/repair-services`（**授权范围=商户组织**，网点账号后端返回空）
-- **交互**：状态筛选 + 起止时间（默认近 30 天，前端控制）+ 分页；列：编码/状态/顾客(脱敏)/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情
+- **路由**：`/repair/requests`；菜单项与路由守卫统一使用 `REPAIR_LIST_PERMISSION`（`cusPermCodes: ['repair:read', 'instrument:price_config']`、`functionalRoles: ['repair_technician', 'site_member', 'site_admin', 'merchant_staff', 'merchant_admin']`、`businessRoles: ['merchant_admin', 'site_admin']`，OR 语义）；`site_member` 通过 JWT 功能角色可见；无任何能力（如顾客）菜单隐藏、直输 URL 显示「权限不足」。
+- **Tab 能力分流**（唯一判据 `frontend-pc/src/utils/repairAccess.js::resolveRepairListAccess`）——**站点/商户/维修师双 Tab**：
+
+| 角色/能力 | 可见 Tab | 数据源 | 默认 Tab |
+|------|----------|--------|----------|
+| 店员（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）或 JWT `role=OWNER` | 「维修工单」「服务单」 | `GET /api/merchant/repair-requests` / `GET /api/admin/repair-services`（后端统一谓词：店员本商户/本网点、OWNER 本商户；纯维修师仅本人服务单） | 「维修工单」 |
+| `cus_perm` `repair:read` / `instrument:price_config` 持有者或系统级角色 | 「维修工单」「服务单」 | 同上 | 「维修工单」 |
+| 维修师（`fn_roles` 含 `repair_technician`，无店员能力） | 「维修工单」「服务单」（双 Tab，只读） | 工单 `GET /api/merchant/repair-requests`（后端过滤本人 `worker_id` 与未认领工单）；服务单 `GET /api/admin/repair-services`（后端过滤 `technician_id` 本人，不传 `start`/`end`） | 「服务单」 |
+| 其他（如顾客） | 无 Tab | — | — |
+
+- **默认激活**：`tab` 合法优先；存在 `order_id` 且服务单可用时落服务单；否则默认 Tab（店员/OWNER 维修工单，纯维修师服务单）。无任何可用 Tab 时显示权限提示 Alert，不得静默显示空表。
+- **错误显式化**：「维修工单」与「服务单」非 `20000` 或网络/权限异常（含 403/40300/40305）必须显示显式错误 Alert（如「当前账号无权执行此操作」/「加载维修工单失败」），不得把 403 当空表（不得静默显示空表）。
+- **深链**：支持 `/repair/requests?tab=service&order_id=<id>`，自动切「服务单」并直接请求 `GET /api/user/repair-services/:id` 打开详情 Modal（不依赖列表命中）；消息中心维修服务通知使用该 URL。
+- **列**：统一为 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情（site_admin 询价阶段可转派）；纯维修师只读，不在 PC 新增报价/加价/完成表单。
+- **交互**：状态筛选 + 起止时间（店员/OWNER 默认近 30 天，纯维修师不传 `start`/`end`）+ 分页；详情统一复用 `GET /api/user/repair-services/:id`。
+- **移动端 `/my-repairs`**：店员双 Tab（工单 `GET /api/repair-requests` + 服务单 `GET /api/repair-services?scope=site`）；纯维修师默认服务单工作台 + 工单 Tab 本人/未认领；接口 403/异常显示中文错误文案与重试，不显示误导性空态。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
 
@@ -4432,7 +4454,8 @@ components/
 
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canAddSiteMember, canManageInvites}`（单一出口，`node --test` 覆盖；旧 `canApplyJoin` 字段已移除）。`site_admin` → `{false, true, true, false}`；`merchant_admin`/`system_admin` → `{true, false, false, true}`；`platform_staff` → `{true, false, false, false}`；`site_member` → 全 `false`；未知/空 → `{canCreateStaff:true, 其余 false}`。页面层再与 `frontend-pc/src/utils/staffMembersView.js::canManageInvitesOnStaffPage(businessRole)` 合取，`system_admin` / `platform_staff` 在本页只读、不下发「申请/邀请管理」「直属成员管理」入口（#2391 D4/D8）。
 - 网点管理员入口「网点成员管理」「添加成员」位于 **`/staff` 卡片操作区右上**（与商户「申请/邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。页面上不再渲染外层「申请加入」入口。
-- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）；**内嵌时传 `showAddButton={false}`**，不渲染内层「添加成员」按钮/弹窗（成员列表、角色更新、移除保留）。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）；**内嵌时传 `showAddButton={false}`**，不渲染内层「添加成员」按钮/弹窗（成员列表、角色更新保留）。
+  - **#3623 角色分支**：`membersBase=/sites` 且 `business_role=site_admin` 时，操作列显示「申请转出」（Popconfirm 确认，提交 `POST /api/sites/:id/members/:uid/transfer-requests`）与状态 Tag「转出审批中 / 转出被拒绝（+原因）」，**不显示直接「移除」按钮**；`merchant_admin` / `system_admin` / 中转中心（`membersBase=/admin/transit-sites`）保留既有「移除」直接路径，不出现「申请转出」。
 - 「添加成员」= `components/SiteMemberApplyModal.jsx`（唯一弹窗，#3492）：直接添加本商户成员/新用户走 `POST /api/sites/:id/members`，成功提示「成员已添加，立即生效」；未注册/非本商户成员返回 `40311`（`need_apply`，HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定）或 `40911`（HTTP 409 结果对象响应分支）→ 确认框「需要商户管理员同意」→ `POST /api/sites/:id/members/apply`；提交成功显示审批角色「商户管理员」与审批入口「人员管理 → 申请/邀请管理（待审批列表）」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」。详见 §3.28.4。
 - 商户管理员「申请/邀请管理」入口文案为 `INVITE_MANAGE_LABEL`，带待审批徽标，落页 `/staff/invites` 默认筛选 `pending_approval`（待审批），可清空看全部；状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
 - 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批（v2 目标口径，见 §3.28.4）。

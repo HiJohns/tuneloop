@@ -194,14 +194,24 @@ func TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask(t *testing
 	assert.Contains(t, w.Body.String(), "张三")
 	assert.Contains(t, w.Body.String(), phone)
 
-	// 2) 网点普通成员（非 site_admin）→ 仍不可见（授权范围隔离）
+	// 2) #3656 语义翻转：指派维修师（非 site_admin）可读自己的服务单；非本人且非店员的维修师仍不可见
 	req2 := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
 	memberCtx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: f.techID, Role: "repair_technician"}.InjectContext(req2.Context())
 	memberCtx = database.SetTenantID(memberCtx, f.tenantID)
 	w2 := httptest.NewRecorder()
 	f.router.ServeHTTP(w2, req2.WithContext(memberCtx))
 	require.Equal(t, http.StatusOK, w2.Code)
-	assert.NotContains(t, w2.Body.String(), rrID, "非网点管理员不应看到")
+	assert.Contains(t, w2.Body.String(), rrID, "#3656：作为指派维修师应可见自己的服务单")
+
+	// 负例：非本人且非店员的维修师 → 不可见（他人指派/跨人隔离）
+	tech2Sub, _, _, _ := rsFixture2229(t, f)
+	req2b := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
+	otherCtx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: tech2Sub, Role: "repair_technician"}.InjectContext(req2b.Context())
+	otherCtx = database.SetTenantID(otherCtx, f.tenantID)
+	w2b := httptest.NewRecorder()
+	f.router.ServeHTTP(w2b, req2b.WithContext(otherCtx))
+	require.Equal(t, http.StatusOK, w2b.Code)
+	assert.NotContains(t, w2b.Body.String(), rrID, "#3656：非本人且非店员不可见")
 
 	// 3) 商户管理员（oid=商户组织）→ 可见（#2129 既有行为回归）
 	req3 := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)

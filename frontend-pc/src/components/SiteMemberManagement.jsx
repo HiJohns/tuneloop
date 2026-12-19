@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Table, Button, Space, message, Popconfirm, Select, Input } from 'antd';
+import { Table, Button, Space, message, Popconfirm, Select, Input, Tag, Typography } from 'antd';
 import { PlusOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons';
-import api, { adminApi } from '../services/api';
+import api, { adminApi, transferApi } from '../services/api';
+import { userFacingErrorMessage } from '../services/apiError';
 import { formatBeijingDate } from '../utils/date';
 import SiteMemberApplyModal from './SiteMemberApplyModal';
 import { ADD_MEMBER_LABEL } from '../utils/siteMemberEntry';
+import { readCachedBusinessRole } from '../utils/businessRole';
 
 const SITE_ROLES = ['site_admin', 'site_member']; // #2122：维修师直属商户，网点不再创建/管理维修师
 
@@ -103,6 +105,25 @@ const SiteMemberManagement = ({
     }
   };
 
+  // #3623：网点管理员不再直接移除成员，只能提交转出申请，由商户管理员审批。
+  const businessRole = readCachedBusinessRole();
+  const canRequestTransfer = membersBase === '/sites' && businessRole === 'site_admin';
+
+  const handleTransferRequest = async (userId) => {
+    try {
+      const response = await transferApi.create(siteId, userId, {});
+      if (response && (response.code === 20100 || response.code === 20000)) {
+        message.success('转出申请已提交，等待商户管理员审批');
+        fetchMembers();
+        onRefresh && onRefresh();
+      } else {
+        message.error(response?.message || '提交转出申请失败');
+      }
+    } catch (error) {
+      message.error(userFacingErrorMessage(error, '提交转出申请失败'));
+    }
+  };
+
   const filteredMembers = searchKeyword
     ? members.filter(m =>
         (m.user_name || '').toLowerCase().includes(searchKeyword.toLowerCase()) ||
@@ -156,17 +177,49 @@ const SiteMemberManagement = ({
     {
       title: '操作',
       key: 'actions',
-      render: (_, record) => (
-        <Space>
-          <Popconfirm
-            title="移除该成员的本网点员工身份？"
-            description="仅解除其本网点的员工身份，账户保留，可重新加入。"
-            onConfirm={() => handleRemoveMember(record.user_id)}
-          >
-            <Button type="link" danger icon={<DeleteOutlined />}>移除</Button>
-          </Popconfirm>
-        </Space>
-      ),
+      render: (_, record) => {
+        if (!canRequestTransfer) {
+          return (
+            <Space>
+              <Popconfirm
+                title="移除该成员的本网点员工身份？"
+                description="仅解除其本网点的员工身份，账户保留，可重新加入。"
+                onConfirm={() => handleRemoveMember(record.user_id)}
+              >
+                <Button type="link" danger icon={<DeleteOutlined />}>移除</Button>
+              </Popconfirm>
+            </Space>
+          );
+        }
+        const pending = record.transfer_status === 'pending';
+        const rejected = record.transfer_status === 'rejected';
+        return (
+          <Space direction="vertical" size={4}>
+            {pending && <Tag color="orange">转出审批中</Tag>}
+            {rejected && (
+              <>
+                <Tag color="red">转出被拒绝</Tag>
+                {record.transfer_reject_reason && (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {record.transfer_reject_reason}
+                  </Typography.Text>
+                )}
+              </>
+            )}
+            {!pending && (
+              <Popconfirm
+                title="提交转出申请？"
+                description="审批前不会解除该成员身份；审批通过后由商户管理员按当前身份处理：仅解除本网点身份或商户级开除。"
+                okText="确认转出"
+                cancelText="取消"
+                onConfirm={() => handleTransferRequest(record.user_id)}
+              >
+                <Button type="link">申请转出</Button>
+              </Popconfirm>
+            )}
+          </Space>
+        );
+      },
     },
   ];
 

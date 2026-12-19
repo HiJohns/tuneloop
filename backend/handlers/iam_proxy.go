@@ -1336,15 +1336,22 @@ func ensureSiteMember(db *gorm.DB, userID string, iamOrgID string, iamRole strin
 	if err := db.Where("org_id = ? AND status = 'active'", iamOrgID).First(&site).Error; err != nil {
 		return false
 	}
-	var existingRole string
-	db.Model(&models.SiteMember{}).Where("user_id = ? AND site_id = ?", userID, site.ID).Select("role").Scan(&existingRole)
-	if existingRole != "" {
+	var existing models.SiteMember
+	foundExisting := false
+	if err := db.Model(&models.SiteMember{}).Where("user_id = ? AND site_id = ?", userID, site.ID).First(&existing).Error; err == nil && existing.ID != "" {
+		foundExisting = true
+	}
+	if foundExisting {
+		existingRole := existing.Role
 		siteRole := mapIAMRoleToSiteRole(iamRole)
 		if existingRole != siteRole {
+			// #3656：改主角色时用 mergeSiteMemberRoles 保留多角色（site_admin /
+			// repair_technician 等）不降级，写回 role + roles 全量 jsonb。
 			// #2475：roles 是 jsonb，map Update 不走 serializer；序列化失败时
 			// 跳过 roles 修正但仍更新主列 role（D2），只记录日志，不让整批同步失败。
+			merged := mergeSiteMemberRoles(existing.EffectiveRoles(), existingRole, siteRole)
 			updates := map[string]interface{}{"role": siteRole}
-			if rolesExpr, rolesErr := siteMemberRolesExpr([]string{siteRole}); rolesErr != nil {
+			if rolesExpr, rolesErr := siteMemberRolesExpr(merged); rolesErr != nil {
 				log.Printf("[IAMProxy] SyncUsers: failed to encode site_members roles for user %s site %s: %v", userID, site.ID, rolesErr)
 			} else {
 				updates["roles"] = rolesExpr
@@ -1354,7 +1361,7 @@ func ensureSiteMember(db *gorm.DB, userID string, iamOrgID string, iamRole strin
 				log.Printf("[IAMProxy] SyncUsers: failed to correct site_member role for user %s site %s: %v", userID, site.ID, err)
 				return false
 			}
-			log.Printf("[IAMProxy] SyncUsers: corrected site_member role for user %s site %s: %s -> %s", userID, site.ID, existingRole, siteRole)
+			log.Printf("[IAMProxy] SyncUsers: corrected site_member role for user %s site %s: %s -> %s (roles=%v)", userID, site.ID, existingRole, siteRole, merged)
 			return true
 		}
 		return false

@@ -3,26 +3,21 @@ import { Badge, Button, Empty, List, Popover, Spin, Tag, Typography } from 'antd
 import { BellOutlined, CheckOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { notificationsApi } from '../services/api'
+import { resolveNotificationRoute } from '../utils/notificationRoute'
 
 // #2114 PC 消息中心：顶栏铃铛 + 未读徽标 + 下拉列表 + 按 action_type 动作直达。
 // 复用既有 /notifications 端点（notifications 表）。
-const ACTION_ROUTES = {
-  invite_manage: '/staff/invites',
-}
+// #3656：维修服务通知（repair_svc_* / ref_type=repair_service）统一由
+// resolveNotificationRoute 解析并直达 /repair/requests?tab=service&order_id=...
 
 const TYPE_TAG = {
   invite_application: { color: 'orange', text: '邀请申请' },
   invite_rejected: { color: 'red', text: '申请被拒' },
   staff_invite: { color: 'blue', text: '加入邀请' },
-}
-
-function parseActionData(raw) {
-  if (!raw) return null
-  try {
-    return typeof raw === 'string' ? JSON.parse(raw) : raw
-  } catch {
-    return null
-  }
+  member_transfer_application: { color: 'orange', text: '转出申请' },
+  member_transfer_requested: { color: 'blue', text: '转出申请已提交' },
+  member_transfer_approved: { color: 'green', text: '转出通过' },
+  member_transfer_rejected: { color: 'red', text: '转出被拒' },
 }
 
 export default function NotificationCenter() {
@@ -78,7 +73,7 @@ export default function NotificationCenter() {
         /* non-critical */
       }
     }
-    const route = ACTION_ROUTES[item.action_type]
+    const route = resolveNotificationRoute(item)
     if (route) {
       setOpen(false)
       navigate(route)
@@ -114,7 +109,7 @@ export default function NotificationCenter() {
           dataSource={list}
           renderItem={(item) => {
             const tag = TYPE_TAG[item.type] || { color: 'default', text: '' }
-            const route = ACTION_ROUTES[item.action_type]
+            const route = resolveNotificationRoute(item)
             return (
               <List.Item
                 key={item.id}

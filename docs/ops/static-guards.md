@@ -23,7 +23,7 @@ Registered guards (exactly two in this change):
 | Guard | Purpose |
 |-------|---------|
 | `scripts/tests/test_verify_heavy_lock_dir.sh` | `scripts/verify-*.sh` must pass a lock-dir variable (`$LOCK_DIR` / `$HEAVY_LOCK_DIR` / `$OPENCODE_LOCK_DIR`) to `heavy-run.sh`/`heavy-lock.sh` `--dir` |
-| `scripts/tests/test_verify_runners_use_lib.sh` | Evidence runners (`scripts/verify-*.sh`) must source `scripts/verify-lib.sh` (frozen allowlist may only shrink); `scripts/verify-request.sh` is exempt by exact path as the #3357 production CLI |
+| `scripts/tests/test_verify_runners_use_lib.sh` | Evidence runners (`scripts/verify-*.sh`) must source `scripts/verify-lib.sh` (frozen allowlist may only shrink); `scripts/verify-request.sh` is exempt by exact path as the #3357 production CLI; must pass `scripts/check-evidence-pins.sh` (no history-derived fix commit) |
 
 ## Three call points
 

@@ -64,6 +64,10 @@ var ErrIAMForbidden = errors.New("iam forbidden")
 // ErrIAMOrgNotFound（#2457）：IAM 返回 404（组织已不存在 / org_id 失效）。
 var ErrIAMOrgNotFound = errors.New("iam organization not found")
 
+// ErrIAMUnbindNotFound（#3623）：解绑时 IAM 返回 404（用户/组织/关系已不存在），
+// 供审批重试路径识别「已解绑」的幂等状态。
+var ErrIAMUnbindNotFound = errors.New("iam unbind relation not found")
+
 // ErrOrganizationNameConflict（#2552）：CreateOrganization 返回 409（同命名空间组织名冲突）。
 //
 // 与 UpdateOrganization 的 ErrIAMOrgNameConflict 是**同一个错误值**——两者语义完全相同
@@ -2243,7 +2247,7 @@ func (c *IAMClient) UnbindUserFromOrganizationWithToken(token, userID, orgID, op
 		return fmt.Errorf("permission denied: %s", string(respBody))
 	}
 	if statusCode == http.StatusNotFound {
-		return fmt.Errorf("user or organization not found: user=%s org=%s", userID, orgID)
+		return fmt.Errorf("%w: user=%s org=%s", ErrIAMUnbindNotFound, userID, orgID)
 	}
 	if statusCode != http.StatusOK {
 		return fmt.Errorf("UnbindUserWithToken returned status %d: %s", statusCode, string(respBody))

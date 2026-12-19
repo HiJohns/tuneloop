@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "issue": 3657,
+  "build": "1.0.f7cde519327b",
+  "commit": "f7cde519327b00020785a98bc787a301db26998c",
+  "dirty": false,
+  "plan_sha256": "e9aef27530a6a4f00a7afe92985d20b6b5b62454f4f156b7c90c7906c9d6103c",
+  "environment": "heavy node worktree (branch issue-3657, base origin/develop); Node 22 vitest jsdom + fresh build:h5/build:weapp; 重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3657.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3657/R1-repair-detail-role-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DETAIL_TEST_EXIT=0` `STAFF_PENDING_PAYMENT_NO_CTA=1` `STAFF_PENDING_PAYMENT_HINT=1` `STAFF_ACCEPTED_PAYMENT_NO_CTA=1` `CUSTOMER_PENDING_PAYMENT_CTA=1` `CUSTOMER_ACCEPT_POST=1` `STAFF_PENDING_QUOTE_NO_SELECTOR=1` `CUSTOMER_SELECT_TECH_VISIBLE=1` `STAFF_PAID_NO_SHIP=1` `CUSTOMER_SHIP_FORM=1` `STAFF_ADJUST_NO_DECISION=1` `CUSTOMER_ADJUST_DECISION=1` `STAFF_SHORTFALL_NO_PAY=1` `CUSTOMER_SHORTFALL_PAY=1` `LEGACY_STAFF_GATE=1` `NEGATIVE_UNGATED_RED=1`",
+      "actual": "PASS：DETAIL_TEST_EXIT=0，STAFF_PENDING_PAYMENT_NO_CTA=1，STAFF_PENDING_PAYMENT_HINT=1，STAFF_ACCEPTED_PAYMENT_NO_CTA=1，CUSTOMER_PENDING_PAYMENT_CTA=1，CUSTOMER_ACCEPT_POST=1，STAFF_PENDING_QUOTE_NO_SELECTOR=1，CUSTOMER_SELECT_TECH_VISIBLE=1，STAFF_PAID_NO_SHIP=1，CUSTOMER_SHIP_FORM=1，STAFF_ADJUST_NO_DECISION=1，CUSTOMER_ADJUST_DECISION=1，STAFF_SHORTFALL_NO_PAY=1，CUSTOMER_SHORTFALL_PAY=1，LEGACY_STAFF_GATE=1，NEGATIVE_UNGATED_RED=1；VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "员工 `pending_payment` 仍出现「接受报价并支付」/「拒绝报价」/「去支付」；员工 `pending_quote`/`paid`/`adjust_pending`/`closed` 仍显示顾客控件；顾客 CTA 被误隐藏或接受报价未发 POST；遗留员工 token 仍显示顾客按钮；Naive 负例不红；vitest 非 0 → 对应 token 反向",
+      "negative_result": "已执行员工/顾客/遗留员工正负例与 Naive 未门控负例，全部为期望值（未门控负例判红、真实员工 DOM 无顾客 CTA），未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3657.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3657/R2-mobile-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0，MOBILE_ESLINT_UNDEF=0，MOBILE_REGRESSION_EXIT=0，MOBILE_H5_BUILD_EXIT=0，MOBILE_WEAPP_BUILD_EXIT=0，WEAPP_RAW_HTML_COUNT=0；VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；ESLint `no-undef>0`；`dist-weapp` 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 作为行级命令 → 不允许（由批次 gate 承担）",
+      "negative_result": "ESLint 变更文件无 no-undef；定向 vitest 回归（新测试+#3622+#3405）exit 0；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml wxml 原生 HTML 标签计数为 0，未出现反向结果；末行 RESULT: PASS",
+      "pass": true
+    }
+  ]
+}

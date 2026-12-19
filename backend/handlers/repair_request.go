@@ -31,10 +31,12 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	userID := middleware.GetUserID(ctx)
-	role := middleware.GetRole(c.Request.Context())
+	role := middleware.GetRole(ctx)
 
 	var requests []models.RepairRequest
-	query := db.Model(&models.RepairRequest{})
+	// #3656：显式范围已由统一谓词给出，关闭 GORM 自动租户范围（防与商户 org 锚求交）。
+	scopeDB := database.GetDB().WithContext(database.IdentityCtx(ctx))
+	query := scopeDB.Model(&models.RepairRequest{})
 	// #2098：历史维修工单 = v3 legacy（type != 'service'）——service 单属新服务流，
 	// 不得漏入 v3 列表（曾致 service 单出现在「历史维修工单」并被点开 v3 详情）
 	query = query.Where("type <> ?", repairServiceTypeVal)
@@ -45,39 +47,11 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 		query = query.Where("status IN ?", statuses)
 	}
 
-	if role == "USER" {
+	if strings.EqualFold(role, "USER") {
 		query = query.Where("user_id = ?", userID)
 	} else {
-		// #1881: staff scope to their sites; no memberships → empty result
-		// (never fall back to a tenant-wide listing).
-		siteIDs := []string{}
-		seen := map[string]struct{}{}
-		for _, m := range resolveOperatorSiteMemberships(db, userID) {
-			if _, ok := seen[m.SiteID]; ok {
-				continue
-			}
-			seen[m.SiteID] = struct{}{}
-			siteIDs = append(siteIDs, m.SiteID)
-		}
-		// #3613: 商户级技师（无 site_members 行）可见本商户所属全部网点；
-		// 查询失败 fail-closed（不得降级为全量）。
-		merchantSiteIDs, err := merchantSiteIDsForTechnician(ctx, db)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
-			return
-		}
-		for _, sid := range merchantSiteIDs {
-			if _, ok := seen[sid]; ok {
-				continue
-			}
-			seen[sid] = struct{}{}
-			siteIDs = append(siteIDs, sid)
-		}
-		if len(siteIDs) == 0 {
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}}})
-			return
-		}
-		query = query.Where("site_id IN ?", siteIDs)
+		scope := resolveRepairCallerScope(ctx, db)
+		query = applyWorkOrderVisibility(query, scope)
 	}
 
 	query.Order("created_at DESC").Find(&requests)
@@ -281,7 +255,8 @@ func (h *RepairRequestHandler) Get(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	db := database.GetDB().WithContext(ctx)
+	// #3656：显式范围已由 repairServiceTenantScope + canViewWorkOrder 给出，关闭自动租户范围。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 
 	var req models.RepairRequest
 	if err := db.Where("id = ? AND tenant_id IN ?", id, repairServiceTenantScope(ctx)).First(&req).Error; err != nil {
@@ -1368,14 +1343,9 @@ func canViewRepairRequest(ctx context.Context, db *gorm.DB, req models.RepairReq
 	if isRepairRequestOwner(req, callerSub) {
 		return true
 	}
-	memberships := resolveOperatorSiteMemberships(db, callerSub)
-	for _, sid := range repairRequestSiteIDs(req) {
-		if hasSiteRole(memberships, sid, "site_admin", "site_member", "repair_technician") {
-			return true
-		}
-		if merchantTechnicianCoversSite(ctx, db, sid) {
-			return true
-		}
+	scope := resolveRepairCallerScope(ctx, db)
+	if scope.Sub == "" && callerSub != "" {
+		scope.Sub = callerSub
 	}
-	return false
+	return scope.allowsWorkOrder(req)
 }

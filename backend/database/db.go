@@ -441,6 +441,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261105001, "order_payment_records", "side_effect_attempts", "支付 side effect 尝试次数（#2308）"},
 	{20261215001, "order_payment_records", "gift_points_used", "支付记录乐币抵扣列（#3521）"},
 	{20261217001, "order_logs", "detail", "订单日志结构化明细列（#3516）"},
+	{20261218002, "site_member_transfer_requests", "", "网点成员转出申请表（#3623）"},
+	{20261218002, "site_member_transfer_requests", "status", "转出申请状态列（#3623）"},
+	{20261218002, "site_member_transfer_requests", "merchant_org_id", "转出申请商户组织锚列（#3623）"},
 	{20260924002, "users", "intro_letter_url", "介绍信列（#2057 裁定3）"},
 	{20260925001, "users", "bio", "全员富文本简介列（#2073）"},
 	{20260927001, "repair_requests", "quote_material_cents", "维修报价料钱列（#2085）"},
@@ -516,6 +519,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	// #3622：维修服务加价类型/说明列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	{20261218001, "repair_requests", "adjust_type", "维修服务加价类型列（#3622）"},
 	{20261218001, "repair_requests", "adjust_note", "维修服务加价说明列（#3622）"},
+	// #3662：维修服务加价拆分（新工时费/新物料费）。缺登记会让快照库缺列却启动通过（#1986）。
+	{20261219001, "repair_requests", "adjust_labor_cents", "维修服务加价后新工时费列（#3662）"},
+	{20261219001, "repair_requests", "adjust_material_cents", "维修服务加价后新物料费列（#3662）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -750,6 +756,7 @@ var modelsToValidate = []interface{}{
 	&models.InstrumentPhotoBatch{},
 	&models.Merchant{},
 	&models.SiteMember{},
+	&models.SiteMemberTransferRequest{}, // #3623: 网点成员转出申请
 	&models.StaffInvite{},
 	&models.PendingOrder{},
 	&models.MerchantMember{},

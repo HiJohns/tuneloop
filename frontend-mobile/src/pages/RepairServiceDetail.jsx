@@ -5,11 +5,12 @@ import Taro from '@tarojs/taro'
 import { View, Text, Textarea, Image, Video, Button, Input } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
-import { parseJWT } from '../platform/init'
 import { formatBeijingDate } from '../utils/format'
+import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc } from '../utils/media'
+import { adjustPendingDiff } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
 
@@ -105,8 +106,8 @@ export default function RepairServiceDetail() {
   const [reviewMsg, setReviewMsg] = useState('')
   const [reviewPhotos, setReviewPhotos] = useState([])
   const baseUrl = env.apiBaseUrl
-  // #2119: 员工/技师视图判定（JWT role 非 USER）
-  const isStaffView = (() => { try { const token = getToken(); return !!token && (parseJWT(token)?.role || '') !== 'USER' && (parseJWT(token)?.role || '') !== '' } catch { return false } })()
+  // #3657: 员工/技师视图判定统一复用 utils/role.js::isStaffRole（#2050/#2962 口径）
+  const isStaffView = isStaffRole(getToken())
 
 
   useEffect(() => {
@@ -341,8 +342,10 @@ export default function RepairServiceDetail() {
       const result = await res.json()
       if (result.code === 20000) {
         setShowDecline(false)
-        dialog.alert('已拒绝报价，维修服务已关闭')
-        loadDetail()
+        await dialog.alert('已拒绝报价，维修服务已关闭')
+        setDeclining(false)
+        nav('/my-repairs')
+        return
       } else {
         dialog.alert(resolveErrorMessage(result))
       }
@@ -361,8 +364,10 @@ export default function RepairServiceDetail() {
       })
       const result = await res.json()
       if (result.code === 20000) {
-        dialog.alert('寄出成功，等待维修师收货')
-        loadDetail()
+        await dialog.alert('寄出成功，等待维修师收货')
+        setBusy(false)
+        nav('/my-repairs')
+        return
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -397,10 +402,15 @@ export default function RepairServiceDetail() {
       const result = await res.json()
       if (result.code === 20000) {
         const isOptional = (detail?.repair?.adjust_type || '') === 'optional'
-        dialog.alert(isOptional
-          ? '已拒绝可选增项，维修师将继续按原报价完成基础维修'
-          : '已拒绝必选加价，维修将终止并安排发回，结算时扣除已产生工时费')
-        loadDetail()
+        if (isOptional) {
+          await dialog.alert('已拒绝可选增项，维修师将继续按原报价完成基础维修')
+          loadDetail()
+        } else {
+          await dialog.alert('已拒绝必选加价，维修将终止并安排发回，结算时扣除已产生工时费')
+          setBusy(false)
+          nav('/my-repairs')
+          return
+        }
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -429,8 +439,10 @@ export default function RepairServiceDetail() {
       })
       const result = await res.json()
       if (result.code === 20000) {
-        dialog.alert('评价成功，感谢反馈')
-        loadDetail()
+        await dialog.alert('评价成功，感谢反馈')
+        setBusy(false)
+        nav('/my-repairs')
+        return
       } else dialog.alert(resolveErrorMessage(result))
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
@@ -468,8 +480,9 @@ export default function RepairServiceDetail() {
     ? (Array.isArray(detail.review.photos) ? detail.review.photos : (() => { try { return JSON.parse(detail.review.photos || '[]') } catch { return [] } })())
     : []
   const quoteTotal = (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
-  const adjustDiff = rr.adjusted_quote_cents != null && rr.quote_repair_cents != null
-    ? Math.max(0, rr.adjusted_quote_cents - rr.quote_repair_cents) : null
+  // #3662：拆分加价（新工时费/新物料费） vs 历史/旧 payload 记录
+  const splitAdjust = rr.adjust_labor_cents != null && rr.adjust_material_cents != null
+  const adjustDiff = adjustPendingDiff(rr)
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
@@ -514,6 +527,13 @@ export default function RepairServiceDetail() {
           </Text>
         </View>
 
+        {/* #3661 顾客返回维修列表入口（全状态可见；员工视角不渲染） */}
+        {!isStaffView && (
+          <Button onClick={() => nav('/my-repairs')} style={{ ...btnSecondaryStyle, marginBottom: 12 }}>
+            返回维修列表
+          </Button>
+        )}
+
         {/* RS-12 费用明细 */}
         <View style={cardStyle}>
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>费用明细</Text>
@@ -531,12 +551,23 @@ export default function RepairServiceDetail() {
             <Text style={labelStyle}>物流费预估</Text>
             <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_logistics_cents)}</Text>
           </View>
-          {rr.adjusted_quote_cents != null && (
+          {rr.adjusted_quote_cents != null && (splitAdjust ? (
+            <>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后工时费</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_labor_cents)}</Text>
+              </View>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后物料费</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
+              </View>
+            </>
+          ) : (
             <View style={{ display: 'flex', justifyContent: 'space-between' }}>
               <Text style={labelStyle}>加价后修理费</Text>
               <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
             </View>
-          )}
+          ))}
           {rr.adjust_type ? (
             <>
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -609,8 +640,8 @@ export default function RepairServiceDetail() {
           })()}
         </View>
 
-        {/* RS-02 选维修师 */}
-        {rr.status === 'pending_quote' && !rr.technician_id && (
+        {/* RS-02 选维修师（顾客动作；员工视角只读提示） */}
+        {rr.status === 'pending_quote' && !rr.technician_id && !isStaffView && (
           <View style={cardStyle}>
             <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>选择维修师</Text>
             {!techLoaded ? (
@@ -631,6 +662,12 @@ export default function RepairServiceDetail() {
             ))}
           </View>
         )}
+        {rr.status === 'pending_quote' && !rr.technician_id && isStaffView && (
+          <View style={cardStyle}>
+            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>等待顾客选择维修师</Text>
+            <Text style={labelStyle}>顾客尚未选择维修师，暂无可执行操作。</Text>
+          </View>
+        )}
 
         {/* #2293 维修师报价（已指派 + 待报价 + 员工视角；后端再鉴权） */}
         {isStaffView && rr.status === 'pending_quote' && rr.technician_id && (
@@ -649,7 +686,7 @@ export default function RepairServiceDetail() {
               <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>合计应付</Text>
               <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#D97706' }}>{yuan(quoteTotal)}</Text>
             </View>
-            {rr.quote_status === 'accepted' && (
+            {!isStaffView && rr.quote_status === 'accepted' && (
               <>
                 {/* #2113: 已接受未支付——恢复支付入口（此前该状态无任何按钮，死路） */}
                 <Button disabled={busy} onClick={() => {
@@ -663,7 +700,7 @@ export default function RepairServiceDetail() {
                 </Button>
               </>
             )}
-            {rr.quote_status === 'pending' && (
+            {!isStaffView && rr.quote_status === 'pending' && (
               <>
                 <Button disabled={busy} onClick={acceptQuote} style={btnPrimaryStyle}>
                   接受报价并支付 {yuan(quoteTotal)}
@@ -674,11 +711,17 @@ export default function RepairServiceDetail() {
                 </Button>
               </>
             )}
+            {isStaffView && rr.quote_status === 'pending' && (
+              <Text style={labelStyle}>已报价，等待顾客确认报价并支付</Text>
+            )}
+            {isStaffView && rr.quote_status === 'accepted' && (
+              <Text style={labelStyle}>顾客已接受报价，等待顾客支付</Text>
+            )}
           </View>
         )}
 
-        {/* RS-04 寄出 */}
-        {rr.status === 'paid' && (
+        {/* RS-04 寄出（顾客动作；员工视角只读提示） */}
+        {rr.status === 'paid' && !isStaffView && (
           <View style={cardStyle}>
             <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>寄出乐器</Text>
             {/* #2122：维修师直属商户 → 收件信息 = 商户地址/电话 + 指派维修师名 */}
@@ -702,6 +745,12 @@ export default function RepairServiceDetail() {
             <Button disabled={busy} onClick={submitShip} style={btnPrimaryStyle}>确认寄出</Button>
           </View>
         )}
+        {rr.status === 'paid' && isStaffView && (
+          <View style={cardStyle}>
+            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>等待顾客寄出</Text>
+            <Text style={labelStyle}>顾客已支付，等待顾客填写物流信息并寄出乐器。</Text>
+          </View>
+        )}
 
         {/* RS-06 加价响应（#3622：按类型展示与拒绝后果） */}
         {rr.status === 'adjust_pending' && (() => {
@@ -720,10 +769,27 @@ export default function RepairServiceDetail() {
                   <Text style={{ fontSize: 12, color: '#18181B' }}>{rr.adjust_note}</Text>
                 </View>
               ) : null}
-              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={labelStyle}>新修理费总价</Text>
-                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
-              </View>
+              {splitAdjust ? (
+                <>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后工时费</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_labor_cents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后物料费</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>新总价</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text style={labelStyle}>新修理费总价</Text>
+                  <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                </View>
+              )}
               {adjType !== 'optional' && (
                 <View style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <Text style={labelStyle}>
@@ -741,12 +807,19 @@ export default function RepairServiceDetail() {
                 <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>继续需补差价</Text>
                 <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#D97706' }}>{yuan(adjustDiff)}</Text>
               </View>
-              <Button disabled={busy} onClick={adjustAccept} style={btnPrimaryStyle}>
-                继续修理并补差价 {yuan(adjustDiff)}
-              </Button>
-              <Button disabled={busy} onClick={adjustDecline} style={btnWarnStyle}>
-                {adjType === 'optional' ? '不继续增项，继续原报价维修' : '拒绝加价，终止维修并安排发回'}
-              </Button>
+              {!isStaffView && (
+                <>
+                  <Button disabled={busy} onClick={adjustAccept} style={btnPrimaryStyle}>
+                    继续修理并补差价 {yuan(adjustDiff)}
+                  </Button>
+                  <Button disabled={busy} onClick={adjustDecline} style={btnWarnStyle}>
+                    {adjType === 'optional' ? '不继续增项，继续原报价维修' : '拒绝加价，终止维修并安排发回'}
+                  </Button>
+                </>
+              )}
+              {isStaffView && (
+                <Text style={labelStyle}>等待顾客确认加价</Text>
+              )}
             </View>
           )
         })()}
@@ -786,10 +859,15 @@ export default function RepairServiceDetail() {
             </View>
             <Text style={labelStyle}>实际费用超出预付部分，未支付将影响会员升级</Text>
             {/* #2124：进支付确认页（明细=物流费补缴），不直接拉起支付 */}
-            <Button disabled={busy} onClick={() => nav('/payment?type=repair_service&id=' + orderId)}
-              style={btnPrimaryStyle}>
-              去补缴 {yuan(detail.payments.pending_shortfall_cents)}
-            </Button>
+            {!isStaffView && (
+              <Button disabled={busy} onClick={() => nav('/payment?type=repair_service&id=' + orderId)}
+                style={btnPrimaryStyle}>
+                去补缴 {yuan(detail.payments.pending_shortfall_cents)}
+              </Button>
+            )}
+            {isStaffView && (
+              <Text style={labelStyle}>等待顾客补缴</Text>
+            )}
           </View>
         )}
 
@@ -985,7 +1063,7 @@ export default function RepairServiceDetail() {
       </View>
 
       {/* #2093 拒绝报价弹层（自绘；weapp 安全：View/Text/Textarea） */}
-      {showDecline && (
+      {!isStaffView && showDecline && (
         <View style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 24px', boxSizing: 'border-box' }}>
           <View style={{ width: '100%', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#18181B' }}>拒绝报价</Text>

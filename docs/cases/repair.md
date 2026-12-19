@@ -2,7 +2,7 @@
 id: R-01
 domain: repair
 flow: 维修工单（v3 legacy，创建已废弃 #2055）
-visibility: 仅员工可见（创建入口已废弃，由接收/归还定损「有损坏」自动置乐器 repair_status=repair_pending 驱动，维修师工作台处理）；顾客侧**保留只读历史/在途单**（#2050）
+visibility: 仅员工/维修师可见（创建入口已废弃，由接收/归还定损「有损坏」自动置乐器 repair_status=repair_pending 驱动，维修师工作台处理）；顾客侧**保留只读历史/在途单**（#2050）；#3656 Rev2 统一可见性：店员（含 `site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）见本网点/本商户工单；维修师见 `worker_id` 本人 + 未认领（`worker_id` 空且非终态）工单；跨商户隔离（PC `/repair/requests`、移动端 `/my-repairs`）
 ---
 steps:
   - seq: 1

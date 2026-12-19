@@ -19,7 +19,7 @@ import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, d
 import { startActivityTracking } from './utils/pcSession'
 import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { buildTopbarIdentity } from './utils/identity'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION, REPAIR_LIST_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -426,7 +426,7 @@ function MainLayout() {
       { key: '/orders', label: '订单管理', permission: { cusPermCodes: ['order:read'] } },
       { key: '/lease/ledger', label: '租赁台账', permission: { cusPermCodes: ['instrument:read'] } },
       { key: '/admin/billing', label: '账单报表', permission: { cusPermCodes: ['order:read'] } },
-      { key: '/repair/requests', label: '维修工单列表', permission: { cusPermCodes: ['instrument:price_config', 'instrument:read'] } },
+      { key: '/repair/requests', label: '维修工单列表', permission: REPAIR_LIST_PERMISSION },
       { key: '/warehouse', label: '库管工作台', permission: { cusPermCodes: ['instrument:read', 'instrument:update'] } },
       { key: '/transit-center', label: '中转中心', permission: { sysPermBits: [5] } },
       { key: '/overdue-alerts', label: '逾期告警', permission: { cusPermCodes: ['instrument:read'] } },
@@ -772,7 +772,7 @@ function onMenuClick(e) {
             <Route path="/appeals" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['appeal:read'] }}><AppealManagement /></ProtectedRoute>} />
             <Route path="/workorders" element={<ProtectedRoute><WorkOrderList /></ProtectedRoute>} />
             <Route path="/repair/settings" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price_config'] }}><RepairConfigPage /></ProtectedRoute>} />
-            <Route path="/repair/requests" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price_config', 'instrument:read'] }}><MerchantRepairList /></ProtectedRoute>} />
+            <Route path="/repair/requests" element={<ProtectedRoute requiredPermission={REPAIR_LIST_PERMISSION}><MerchantRepairList /></ProtectedRoute>} />
             <Route path="/technician-profiles" element={<ProtectedRoute requiredPermission={TECHNICIAN_PROFILES_PERMISSION}><TechnicianProfiles /></ProtectedRoute>} /> {/* #3123 与菜单共用同一常量 */}
             <Route path="/agreement/reviews" element={<ProtectedRoute requiredPermission={AGREEMENT_REVIEW_PERMISSION}><AgreementReview /></ProtectedRoute>} /> {/* #3428 与菜单共用同一常量 */}
             <Route path="/maintenance/suppliers" element={<ProtectedRoute><SupplierDB /></ProtectedRoute>} />

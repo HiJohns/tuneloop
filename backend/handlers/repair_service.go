@@ -71,6 +71,17 @@ func repairServicePaymentAmount(rr *models.RepairRequest) (models.Cents, string)
 		if rr.AdjustedQuoteCents == nil {
 			return 0, "缺少调整后的金额，请让维修师傅重新提交费用调整"
 		}
+		// #3662：拆分加价按「新总价 −（原修理费 + 原物料费）」补差；
+		// 旧 payload/历史记录保持 #3622 旧公式「新修理费总价 − 原修理费」。
+		if rr.AdjustLaborCents != nil && rr.AdjustMaterialCents != nil {
+			newTotal := *rr.AdjustLaborCents + *rr.AdjustMaterialCents
+			originalTotal := *rr.QuoteRepairCents + repairServiceMaterialCents(rr)
+			diff := newTotal - originalTotal
+			if diff < 0 {
+				diff = 0
+			}
+			return diff, ""
+		}
 		diff := *rr.AdjustedQuoteCents - *rr.QuoteRepairCents
 		if diff < 0 {
 			diff = 0
@@ -94,7 +105,12 @@ func repairServiceMaterialCents(rr *models.RepairRequest) models.Cents {
 }
 
 // repairServiceActualCents 结算实际应付 = 修理费基准 + 料钱 + Σ物流段实填（#2085）
+// #3662：拆分加价（新工时费/新物料费非空且未被拒绝）的新总价已含新物料费，
+// 直接按 新工时费 + 新物料费 + 物流段结算，避免重复加原 quote_material_cents。
 func repairServiceActualCents(rr *models.RepairRequest, legsTotal models.Cents) models.Cents {
+	if rr.QuoteStatus != "declined" && rr.AdjustLaborCents != nil && rr.AdjustMaterialCents != nil {
+		return *rr.AdjustLaborCents + *rr.AdjustMaterialCents + legsTotal
+	}
 	return repairServiceRepairOnly(rr) + repairServiceMaterialCents(rr) + legsTotal
 }
 
@@ -654,11 +670,11 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 		return
 	}
 	userID := middleware.GetUserID(ctx)
-	role := middleware.GetRole(ctx)
-	// 双上下文可见性（RS-API-3）：顾客按本人归属（JWT 无 tid/oid）；
-	// 员工按 JWT 归属（有 tid/oid，repairServiceStaffAllowed），不得跨租户读。
+	// 双上下文可见性（RS-API-3 / #3656）：顾客按本人归属；
+	// 员工/OWNER 按本商户范围；纯维修师仅可读指派给本人的服务单（同一 Go 谓词）。
 	if rr.UserID != userID {
-		if !isRepairStaffRole(role) || !repairServiceStaffAllowed(rr, ctx) {
+		scope := resolveRepairCallerScope(ctx, database.GetDB().WithContext(ctx))
+		if !canViewServiceOrder(rr, scope, db) {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 			return
 		}
@@ -1431,10 +1447,12 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 // adjust_note（加价说明，≤200 字）, incurred_cents（必选必填：已产生检测/前置工时费；可选须省略或 0）}
 func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	var body struct {
-		NewQuoteCents int64  `json:"new_quote_cents" binding:"required"`
-		IncurredCents *int64 `json:"incurred_cents"`
-		AdjustType    string `json:"adjust_type" binding:"required"`
-		AdjustNote    string `json:"adjust_note" binding:"required"`
+		NewQuoteCents       int64  `json:"new_quote_cents" binding:"required"`
+		AdjustLaborCents    *int64 `json:"adjust_labor_cents"`
+		AdjustMaterialCents *int64 `json:"adjust_material_cents"`
+		IncurredCents       *int64 `json:"incurred_cents"`
+		AdjustType          string `json:"adjust_type" binding:"required"`
+		AdjustNote          string `json:"adjust_note" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg；金额关系是业务校验（下一分支）
@@ -1445,6 +1463,26 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	if body.NewQuoteCents < 0 || (body.IncurredCents != nil && *body.IncurredCents < 0) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新报价与实际发生费用不能为空"})
 		return
+	}
+	// #3662：拆分加价校验（工时费/物料费成对提供；旧 payload 两者皆缺则保持 #3622 旧语义）。
+	splitPresent := body.AdjustLaborCents != nil || body.AdjustMaterialCents != nil
+	if splitPresent {
+		if body.AdjustLaborCents == nil || body.AdjustMaterialCents == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请同时填写工时费与物料费"})
+			return
+		}
+		if *body.AdjustLaborCents < 0 || *body.AdjustMaterialCents < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "工时费与物料费不能为负"})
+			return
+		}
+		if *body.AdjustLaborCents <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写正确的工时费"})
+			return
+		}
+		if body.NewQuoteCents != *body.AdjustLaborCents+*body.AdjustMaterialCents {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新总价与工时费、物料费之和不一致"})
+			return
+		}
 	}
 	if body.AdjustType != models.RepairAdjustTypeMandatory && body.AdjustType != models.RepairAdjustTypeOptional {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择加价类型（必选加价或可选增项）"})
@@ -1511,6 +1549,14 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		"status":               models.RepairReqStatusAdjustPending,
 		"updated_at":           time.Now(),
 	}
+	if splitPresent {
+		updates["adjust_labor_cents"] = models.Cents(*body.AdjustLaborCents)
+		updates["adjust_material_cents"] = models.Cents(*body.AdjustMaterialCents)
+	} else {
+		// 旧 payload：两拆分列保持 NULL，结算/展示走历史口径。
+		updates["adjust_labor_cents"] = nil
+		updates["adjust_material_cents"] = nil
+	}
 	var incurredResp int64
 	if body.AdjustType == models.RepairAdjustTypeMandatory {
 		updates["incurred_repair_cents"] = models.Cents(*body.IncurredCents)
@@ -1524,8 +1570,15 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交费用调整失败"})
 		return
 	}
-	// 用户继续时应付**差价**（新总价 − 原报价修理费），非全额
-	diff := body.NewQuoteCents - int64(*rr.QuoteRepairCents)
+	// 用户继续时应付**差价**，非全额：
+	// 拆分请求 = 新总价 −（原修理费 + 原物料费）；旧 payload = 新修理费总价 − 原修理费。
+	var diff int64
+	if splitPresent {
+		diff = (*body.AdjustLaborCents + *body.AdjustMaterialCents) -
+			(int64(*rr.QuoteRepairCents) + int64(repairServiceMaterialCents(rr)))
+	} else {
+		diff = body.NewQuoteCents - int64(*rr.QuoteRepairCents)
+	}
 	if diff < 0 {
 		diff = 0
 	}
@@ -1534,37 +1587,68 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		codeStr = *rr.RepairCode
 	}
 	if body.AdjustType == models.RepairAdjustTypeMandatory {
-		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
-			fmt.Sprintf("发起必选加价：新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
-				yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		if splitPresent {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起必选加价：新工时费 %s 元，新物料费 %s 元，新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
+					yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
+					yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		} else {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起必选加价：新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
+					yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		}
 		if rr.TenantID != "" {
 			customerID := localUserIDBySub(db, rr.UserID)
 			if customerID == "" {
 				customerID = rr.UserID
 			}
+			notifyContent := fmt.Sprintf("维修单（%s）有新的必选加价申请：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。", codeStr, note)
+			if splitPresent {
+				notifyContent = fmt.Sprintf("维修单（%s）有新的必选加价申请：工时费 %s 元、物料费 %s 元、新总价 %s 元，说明：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。",
+					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents), yuanCents(body.NewQuoteCents), note)
+			}
 			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
-				fmt.Sprintf("维修单（%s）有新的必选加价申请：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。", codeStr, note),
-				rr.ID, "repair_service", "repair_svc_adjust")
+				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	} else {
-		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
-			fmt.Sprintf("发起可选增项：新总价 %s 元，说明：%s", yuanCents(body.NewQuoteCents), note))
+		if splitPresent {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起可选增项：新工时费 %s 元，新物料费 %s 元，新总价 %s 元，说明：%s",
+					yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
+					yuanCents(body.NewQuoteCents), note))
+		} else {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起可选增项：新总价 %s 元，说明：%s", yuanCents(body.NewQuoteCents), note))
+		}
 		// #2090：通知顾客（加价待确认）
 		if rr.TenantID != "" {
 			customerID := localUserIDBySub(db, rr.UserID)
 			if customerID == "" {
 				customerID = rr.UserID
 			}
+			notifyContent := fmt.Sprintf("维修单（%s）有新的可选增项申请：%s。同意需补差价，拒绝仍按原报价继续基础维修。", codeStr, note)
+			if splitPresent {
+				notifyContent = fmt.Sprintf("维修单（%s）有新的可选增项申请：工时费 %s 元、物料费 %s 元、新总价 %s 元，说明：%s。同意需补差价，拒绝仍按原报价继续基础维修。",
+					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents), yuanCents(body.NewQuoteCents), note)
+			}
 			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
-				fmt.Sprintf("维修单（%s）有新的可选增项申请：%s。同意需补差价，拒绝仍按原报价继续基础维修。", codeStr, note),
-				rr.ID, "repair_service", "repair_svc_adjust")
+				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+	respData := gin.H{
 		"id": rr.ID, "status": models.RepairReqStatusAdjustPending,
 		"payable_cents": diff, "incurred_cents": incurredResp,
 		"adjust_type": body.AdjustType, "adjust_note": note,
-	}})
+		"new_quote_cents": body.NewQuoteCents,
+	}
+	if splitPresent {
+		respData["adjust_labor_cents"] = *body.AdjustLaborCents
+		respData["adjust_material_cents"] = *body.AdjustMaterialCents
+	} else {
+		respData["adjust_labor_cents"] = nil
+		respData["adjust_material_cents"] = nil
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": respData})
 }
 
 // AdjustAccept POST /api/user/repair-services/:id/adjust/accept
@@ -1995,44 +2079,37 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 // 作用域：scope=mine → 指派给我（本地用户 id）；scope=site → 本网点（oid，回退 tid）。
 func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 	ctx := c.Request.Context()
-	if !isRepairStaffRole(middleware.GetRole(ctx)) {
+	authDB := database.GetDB().WithContext(ctx)
+	caller := resolveRepairCallerScope(ctx, authDB)
+	if !caller.hasCapability() {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
-	db := database.GetDB().WithContext(ctx)
+	// #2134/#3656：显式按统一谓词范围过滤，关闭 GORM 自动租户范围（防求交空集）
+	db := authDB.WithContext(database.IdentityCtx(ctx))
 	scope := c.DefaultQuery("scope", "site")
 
-	// #2134：staff 上下文免除自动租户范围，显式按商户范围 {tid, oid} 过滤
-	scopes := repairServiceTenantScope(ctx)
-	query := db
-	if len(scopes) > 0 {
-		query = db.WithContext(database.IdentityCtx(ctx)).Where("tenant_id IN ?", scopes)
-	}
-	query = query.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
-	me := ""
+	query := db.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
 	switch scope {
 	case "mine":
-		// 指派给我的（technician_id 存本地 users.id；兼容直接存 IAM sub 的历史行）
-		me = localUserIDBySub(db, middleware.GetUserID(ctx))
-		if me == "" {
-			me = middleware.GetUserID(ctx)
+		// 指派给我的（technician_id 双键匹配本地 users.id 与 IAM sub）
+		ids := scopeIdentityIDs(caller)
+		if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
+			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
+			return
 		}
-		query = query.Where("technician_id = ?", me)
+		query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
 	case "site":
-		// #2122：维修服务仅商户层级可见——网点账号（oid 非任何商户组织）不涉及维修服务
-		// #2513：闸门抽为 repairServiceMerchantLevel（唯一判定，与 pending-dispatch 复用）
-		if !repairServiceMerchantLevel(db, ctx) {
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-			return
-		}
-		// #1974 T1 / #2513：服务单无 site 维度 → 只按归属集合过滤，历史带 site_id 的行
-		// 不再被旧谓词的「site 相等 / site 为空」分支静默漏掉（NULL 行照旧命中）。
-		if len(scopes) > 0 {
-			query = query.Where("tenant_id IN ?", scopes)
+		// #3656：店员/OWNER → 本商户服务单；纯维修师 → 仅本人服务单（不泄漏商户全量）。
+		if caller.IsStaff || caller.IsOwner {
+			query = applyServiceOrderVisibility(query, caller)
 		} else {
-			// 员工上下文缺组织信息 → 不泄露任何数据（#688）
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-			return
+			ids := scopeIdentityIDs(caller)
+			if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
+				c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
+				return
+			}
+			query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
 		}
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "查询范围只能是本人或本网点"})
@@ -2070,8 +2147,8 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 		return
 	}
 	// TEMP-DIAG #2134：定位「工作台全 0」——输出上下文与命中行数（确认后移除）
-	log.Printf("[RepairService.ListTasks][diag] scope=%s role=%q tid=%q oid=%q me=%q scopes=%v rows=%d",
-		scope, middleware.GetRole(ctx), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), me, scopes, len(list))
+	log.Printf("[RepairService.ListTasks][diag] scope=%s role=%q tid=%q oid=%q scopes=%v rows=%d",
+		scope, middleware.GetRole(ctx), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), caller.MerchantScopes, len(list))
 	// #2116 修订：工作台瘦身行需要「提交人」——批量回填 user_name（additive 字段）
 	userIDs := make([]string, 0, len(list))
 	for _, rr := range list {

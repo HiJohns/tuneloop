@@ -36,9 +36,10 @@ cleanup_old_releases() {
 
 
 # ---------------------------------------------------------------------------
-# 运行期目录属主保障（#2105 tmp / #3288 debug）
+# 运行期目录属主保障（#2105 tmp / #3288 debug / #3635 uploads_private）
 # 部署以 root 执行、服务以 deploy 运行：不显式指定 -o/-g 时目录会落 root:root，
-# 服务侧 MkdirAll / 写文件被拒并静默丢数据（#2105 人脸视频 / beaconiam#489 确认邮件）。
+# 服务侧 MkdirAll / 写文件被拒并静默丢数据（#2105 人脸视频 / beaconiam#489 确认邮件 /
+# #3635 协议模板私有存储 500）。
 # 非递归：$TARGET_DIR 下 www/service/database 是指向 release 快照的 symlink，
 # `chown -R` 会改到 release 目录属主（禁止）。
 # 契约见 docs/ops/cadenza-deploy-runtime-dirs.md。
@@ -53,9 +54,22 @@ ensure_runtime_dirs() { # <target-dir> <service>
         echo "ERROR: runtime dir target is not a plain directory: $target"
         return 1
     fi
+    # #3635：uploads_private 若已是 symlink，fail-closed（不跟随、不做任何写入）
+    case "$service" in
+        tuneloop|tuneloop-pre)
+            if [ -L "$target/uploads_private" ]; then
+                echo "ERROR: runtime dir is a symlink: $target/uploads_private"
+                return 1
+            fi
+            ;;
+    esac
     # 所有服务（既有 #2105 行为）
     install -d -o deploy -g deploy -m 755 -- "$target/tmp"
     case "$service" in
+        tuneloop|tuneloop-pre)
+            # #3635：协议模板/实例私有存储缺省目录（#3427），服务以 deploy 运行
+            install -d -o deploy -g deploy -m 755 -- "$target/uploads_private"
+            ;;
         beaconiam|beaconiam-pre)
             # #3288：应用目录本体 + 邮件调试落盘目录（beaconiam#489）
             install -d -o deploy -g deploy -m 755 -- "$target"

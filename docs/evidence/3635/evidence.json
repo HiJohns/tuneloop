@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3635,
+  "build": "1.0.b0a203520310",
+  "commit": "b0a2035203105c7c1d2d3e80d7f9c4a6f347b126",
+  "dirty": false,
+  "plan_sha256": "36cde1bcf358d8cedeb0d7c6b3507309ef049acdc0df34c80d125d7722a95593",
+  "fix_commits": [
+    "b0a2035203105c7c1d2d3e80d7f9c4a6f347b126"
+  ],
+  "environment": "isolated worktree /home/coder/tmp/opencode/tuneloop/wt-3635 (branch issue-3635, base origin/develop 2ecb9e69c). 全部证据为无 root 沙箱：scripts/tests/test_cadenza_deploy_runtime_dirs.sh 在仓库 tmp/ 下建临时 apps 树，并用 PATH 前置的 install shim 记录原始 -o deploy -g deploy 参数后把属主替换为当前用户执行，不写任何主机目录、不接触 cadenza。R1/R4 为静态断言（bash -n + grep/awk），R2/R3 来自沙箱测试的 #3288 token 行。本单 diff 无 Go 源文件（仅部署 shell 脚本 + 文档 + 测试/runner）。",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3635.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3635/R1-script-static.txt"
+      ],
+      "assert": "runner exit 0；R1_SYNTAX_RC=0 R1_FN_PRESENT=1 R1_CALL_BEFORE_START=1 R1_UPLOADS_PRIVATE_UNDER_TUNELOOP=1 R1_UPLOADS_PRIVATE_SYMLINK_GUARD=1 R1_RECURSIVE_TARGET_CHOWN=0 R1_OWNER_LITERAL_DEPLOY=1",
+      "actual": "`R1_SYNTAX_RC=0`（`bash -n scripts/cadenza/deploy.sh` 通过）、`R1_FN_PRESENT=1`（`ensure_runtime_dirs()` 定义存在）、`R1_CALL_BEFORE_START=1`（主流程调用早于 `sudo systemctl start`）、`R1_UPLOADS_PRIVATE_UNDER_TUNELOOP=1`（`uploads_private` 的 install 位于 `tuneloop|tuneloop-pre)` 分支）、`R1_UPLOADS_PRIVATE_SYMLINK_GUARD=1`（函数内含 `uploads_private` symlink fail-closed 守卫）、`R1_RECURSIVE_TARGET_CHOWN=0`（无递归 chown 到 TARGET_DIR/$target）、`R1_OWNER_LITERAL_DEPLOY=1`（`install -d -o deploy -g deploy` 命中 3 处）。",
+      "expected": "语法 exit 0；函数存在；调用早于 systemctl start；uploads_private 在 tuneloop 分支且有 symlink 守卫；递归 chown 0；deploy 字面量存在",
+      "negative": "出现 chown -R 到 TARGET_DIR、uploads_private 落在 beaconiam 分支或无 symlink 守卫 → 判红",
+      "negative_result": "静态断言观测 `R1_RECURSIVE_TARGET_CHOWN=0` 与 `R1_UPLOADS_PRIVATE_SYMLINK_GUARD=1`；R3 沙箱负例（uploads_private symlink）实测调用 0 次、不跟随写入并返回 1。若出现 `chown -R` 到 TARGET_DIR 或缺失 symlink 守卫，R1 对应 token 变为 1/0 → contract-tokens VALUE_MISMATCH → RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3635.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3635/R2-sandbox-tuneloop.txt"
+      ],
+      "assert": "沙箱真实 --runtime-dirs-only：R2_TL_RC=0 R2_TL_INSTALL_CALLS=2 R2_TL_UPLOADS_PRIVATE_MODE=755 R2_TL_DEBUG_DIRS=0 R2_TL_OWNER_ALL=1 R2_TL_PRE_RC=0 R2_TL_PRE_UPLOADS_PRIVATE_MODE=755 R2_TL_PRE_DEBUG_DIRS=0 R2_BEACONIAM_UPLOADS_PRIVATE_DIRS=0",
+      "actual": "`R2_TL_RC=0`、`R2_TL_INSTALL_CALLS=2`（tmp + uploads_private）、`R2_TL_UPLOADS_PRIVATE_MODE=755`、`R2_TL_DEBUG_DIRS=0`、`R2_TL_OWNER_ALL=1`（所有 install 原始参数含 `-o deploy -g deploy`）、`R2_TL_PRE_RC=0`、`R2_TL_PRE_UPLOADS_PRIVATE_MODE=755`、`R2_TL_PRE_DEBUG_DIRS=0`、`R2_BEACONIAM_UPLOADS_PRIVATE_DIRS=0`；同一沙箱测试脚本末行 `RESULT: PASS`。",
+      "expected": "tuneloop/tuneloop-pre 各 2 次 install 且 owner 全 deploy、uploads_private 755、无 debug；beaconiam 无 uploads_private",
+      "negative": "install 参数缺 -o deploy/-g deploy、beaconiam 建出 uploads_private、tuneloop-pre 未建 → 判红",
+      "negative_result": "负例观测 `R2_BEACONIAM_UPLOADS_PRIVATE_DIRS=0`（beaconiam 不建私有目录）、`R2_TL_DEBUG_DIRS=0`/`R2_TL_PRE_DEBUG_DIRS=0`（tuneloop 不建 debug）；install 次数与 owner 均按期望断言。缺 `-o deploy`/`-g deploy` 或 tuneloop-pre 未建目录会使对应 token 为 0/MISSING → 判红。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3635.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3635/R3-negative-symlink.txt"
+      ],
+      "assert": "负例：R3_BAD_SYMLINK_RC=1 R3_BAD_SYMLINK_CALLS=0 R3_BAD_SYMLINK_LINK_INTACT=1 R3_BAD_SYMLINK_TARGET_UNCHANGED=1 R3_MISSING_TARGET_RC=1 R3_TARGET_IS_SYMLINK_RC=1",
+      "actual": "`R3_BAD_SYMLINK_RC=1`、`R3_BAD_SYMLINK_CALLS=0`、`R3_BAD_SYMLINK_LINK_INTACT=1`、`R3_BAD_SYMLINK_TARGET_UNCHANGED=1`（tmp 未创建、target 属主模式不变）、`R3_MISSING_TARGET_RC=1`、`R3_TARGET_IS_SYMLINK_RC=1`；同一沙箱测试脚本 `S9_LINK_TARGET_UNCHANGED=1` 且末行 `RESULT: PASS`。",
+      "expected": "uploads_private 是 symlink → exit1 且 0 次 install、link 保持、link 目标属主模式不变；缺失/target 是 symlink → exit1",
+      "negative": "跟随 symlink 写入、静默创建目录或返回 0 → 判红",
+      "negative_result": "沙箱负例实测：uploads_private 为 symlink 时 `S9_RC=1`、`S9_INSTALL_CALLS=0`、`S9_SYMLINK_INTACT=1`、`S9_TARGET_UNCHANGED=1`、`S9_LINK_TARGET_UNCHANGED=1`；目标缺失 `S3_RC=1`、目标本身是 symlink `S4_RC=1` 且 release 目录未变。若跟随 symlink 写入或静默返回 0，对应 token 不满足期望 → 判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3635.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3635/R4-docs-contract.txt"
+      ],
+      "assert": "静态文档断言：R4_DOC_SECTIONS=5 R4_DOC_UPLOADS_PRIVATE=1 R4_DOC_REPAIR_TUNELOOP=1 R4_DOC_HOST_SYNC=1 R4_DOC_OWNER_CONTRACT=1 R4_DOC_AGREEMENT_DIR_GUARD=1 R4_AGENTS_POINTER=1",
+      "actual": "`R4_DOC_SECTIONS=5`、`R4_DOC_UPLOADS_PRIVATE=1`、`R4_DOC_REPAIR_TUNELOOP=1`（含 `--runtime-dirs-only /opt/tuneloop-pre/apps/tuneloop-pre tuneloop-pre`）、`R4_DOC_HOST_SYNC=1`（`/opt/flow/deploy.sh` 同步说明）、`R4_DOC_OWNER_CONTRACT=1`、`R4_DOC_AGREEMENT_DIR_GUARD=1`（`AGREEMENT_SIGNED_DIR` 静态根边界）、`R4_AGENTS_POINTER=1`（AGENTS.md 含 `uploads_private` 与文档指针）。",
+      "expected": "文档 5 节；含 uploads_private、tuneloop-pre 纠偏、host 副本同步、deploy:deploy、AGREEMENT_SIGNED_DIR 边界；AGENTS 指针含 uploads_private",
+      "negative": "缺主机副本同步、节数≠5、AGENTS 无 uploads_private 指针或文档缺 AGREEMENT_SIGNED_DIR 边界 → 判红",
+      "negative_result": "负例观测：文档二级标题恰 5 节（`R4_DOC_SECTIONS=5`，新增/重排标题会使 PLAN-LINT/断言失配）；文档缺 `uploads_private`/`AGREEMENT_SIGNED_DIR`//opt/flow/deploy.sh 同步或 AGENTS.md 无 `uploads_private` 指针时对应 token=0 → 判红。",
+      "pass": true
+    }
+  ]
+}

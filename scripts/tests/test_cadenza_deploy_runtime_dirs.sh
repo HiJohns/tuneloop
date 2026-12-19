@@ -4,8 +4,9 @@
 #
 # 在生产入口 `scripts/cadenza/deploy.sh` 上验证运行期目录属主保障：
 #   * beaconiam / beaconiam-pre → `$TARGET_DIR` 本体 + `tmp` + `debug`，全部 755
-#   * 其它服务（tuneloop…）→ 只有 `tmp`（既有 #2105 行为，debug 不建）
+#   * tuneloop / tuneloop-pre → `tmp` + `uploads_private`，全部 755（不建 debug）
 #   * 目标是缺失目录 / symlink / 缺参 → exit 1（不静默创建、不跟随 symlink）
+#   * `uploads_private` 是 symlink → exit 1 且零写入（#3635）
 #   * 连跑幂等；路径含空格安全
 #
 # 用法：bash scripts/tests/test_cadenza_deploy_runtime_dirs.sh
@@ -102,14 +103,14 @@ all_calls_use_deploy() { # <state-dir> → 1/0
   echo 1
 }
 
-# fixture: <dir> → apps/beaconiam + release snapshot + service symlink
-make_tree() { # <root>
-  local root="$1"
-  mkdir -p "$root/apps/beaconiam" "$root/flow/rel/beaconiam/service" || return 1
-  chmod 755 "$root/apps/beaconiam" || return 1
-  printf '#!/bin/sh\ntrue\n' > "$root/flow/rel/beaconiam/service/beaconiam" || return 1
-  chmod 755 "$root/flow/rel/beaconiam/service/beaconiam" || return 1
-  ln -sfn "$root/flow/rel/beaconiam/service" "$root/apps/beaconiam/service" || return 1
+# fixture: <dir> [service] → apps/<service> + release snapshot + service symlink
+make_tree() { # <root> [service]
+  local root="$1" service="${2:-beaconiam}"
+  mkdir -p "$root/apps/$service" "$root/flow/rel/$service/service" || return 1
+  chmod 755 "$root/apps/$service" || return 1
+  printf '#!/bin/sh\ntrue\n' > "$root/flow/rel/$service/service/$service" || return 1
+  chmod 755 "$root/flow/rel/$service/service/$service" || return 1
+  ln -sfn "$root/flow/rel/$service/service" "$root/apps/$service/service" || return 1
   return 0
 }
 
@@ -137,6 +138,7 @@ s1() {
   expect S1_TARGET_MODE 755 "$(mode_of "$root/apps/beaconiam")"
   expect S1_TMP_MODE 755 "$(mode_of "$root/apps/beaconiam/tmp")"
   expect S1_DEBUG_MODE 755 "$(mode_of "$root/apps/beaconiam/debug")"
+  expect S1_UPLOADS_PRIVATE_DIRS 0 "$(find "$root/apps/beaconiam" -maxdepth 1 -type d -name uploads_private 2>/dev/null | wc -l | tr -d ' ')"
   if [ "$(owner_of "$root/apps/beaconiam")" = "$SELF_USER:$SELF_GROUP" ]; then
     expect S1_TARGET_OWNER_OK 1 1
   else
@@ -161,7 +163,7 @@ s1() {
 }
 
 # ---------------------------------------------------------------------------
-# s2 — service=tuneloop：只建 tmp，不建 debug（不越界到 tuneloop 目录契约）
+# s2 — service=tuneloop：建 tmp + uploads_private，不建 debug（#3635）
 # ---------------------------------------------------------------------------
 s2() {
   local root="$TMP/s2" state="$TMP/s2-state" log="$TMP/s2.log"
@@ -174,8 +176,10 @@ s2() {
   debug_total="$(find "$root" -type d -name debug 2>/dev/null | wc -l | tr -d ' ')"
 
   expect S2_RC 0 "$rc"
-  expect S2_INSTALL_CALLS 1 "$(calls_of "$state")"
+  expect S2_INSTALL_CALLS 2 "$(calls_of "$state")"
   expect S2_TMP_MODE 755 "$(mode_of "$root/apps/beaconiam/tmp")"
+  expect S2_UPLOADS_PRIVATE_MODE 755 "$(mode_of "$root/apps/beaconiam/uploads_private")"
+  expect S2_OWNER_ALL 1 "$(all_calls_use_deploy "$state")"
   expect S2_DEBUG_DIRS 0 "$debug_total"
 }
 
@@ -281,6 +285,61 @@ s7() {
   expect S7_INSTALL_CALLS 0 "$(calls_of "$state")"
 }
 
+# ---------------------------------------------------------------------------
+# s8 — service=tuneloop-pre：建 tmp + uploads_private，不建 debug（#3635）
+# ---------------------------------------------------------------------------
+s8() {
+  local root="$TMP/s8" state="$TMP/s8-state" log="$TMP/s8.log"
+  mkdir -p "$state" || return 2
+  make_tree "$root" tuneloop-pre || { fail "s8 fixture build failed"; return 2; }
+
+  local rc debug_total
+  run_deploy "$state" "$log" --runtime-dirs-only "$root/apps/tuneloop-pre" tuneloop-pre
+  rc=$?
+  debug_total="$(find "$root" -type d -name debug 2>/dev/null | wc -l | tr -d ' ')"
+
+  expect S8_RC 0 "$rc"
+  expect S8_INSTALL_CALLS 2 "$(calls_of "$state")"
+  expect S8_OWNER_ALL 1 "$(all_calls_use_deploy "$state")"
+  expect S8_UPLOADS_PRIVATE_MODE 755 "$(mode_of "$root/apps/tuneloop-pre/uploads_private")"
+  expect S8_DEBUG_DIRS 0 "$debug_total"
+}
+
+# ---------------------------------------------------------------------------
+# s9 — 负例：uploads_private 是 symlink → exit 1、零写入、不跟随（#3635）
+# ---------------------------------------------------------------------------
+s9() {
+  local root="$TMP/s9" state="$TMP/s9-state" log="$TMP/s9.log"
+  mkdir -p "$state" "$root/apps/tuneloop" "$root/flow" || return 2
+  chmod 755 "$root/apps/tuneloop" || return 2
+  mkdir -p "$root/flow/secret" || return 2
+  chmod 750 "$root/flow/secret" || return 2
+  ln -sfn "$root/flow/secret" "$root/apps/tuneloop/uploads_private" || return 2
+
+  local target_before secret_before target_after secret_after rc link_intact target_unchanged secret_unchanged
+  target_before="$(owner_of "$root/apps/tuneloop") $(mode_of "$root/apps/tuneloop")"
+  secret_before="$(owner_of "$root/flow/secret") $(mode_of "$root/flow/secret")"
+
+  run_deploy "$state" "$log" --runtime-dirs-only "$root/apps/tuneloop" tuneloop
+  rc=$?
+
+  target_after="$(owner_of "$root/apps/tuneloop") $(mode_of "$root/apps/tuneloop")"
+  secret_after="$(owner_of "$root/flow/secret") $(mode_of "$root/flow/secret")"
+  [ -L "$root/apps/tuneloop/uploads_private" ] && link_intact=1 || link_intact=0
+  if [ "$target_before" = "$target_after" ] && [ ! -e "$root/apps/tuneloop/tmp" ]; then
+    target_unchanged=1
+  else
+    target_unchanged=0
+  fi
+  [ "$secret_before" = "$secret_after" ] && secret_unchanged=1 || secret_unchanged=0
+
+  expect S9_RC 1 "$rc"
+  expect S9_INSTALL_CALLS 0 "$(calls_of "$state")"
+  expect S9_SYMLINK_INTACT 1 "$link_intact"
+  expect S9_TARGET_UNCHANGED 1 "$target_unchanged"
+  expect S9_LINK_TARGET_UNCHANGED 1 "$secret_unchanged"
+}
+
 s1 || true
 s2 || true
 s3 || true
@@ -288,6 +347,8 @@ s4 || true
 s5 || true
 s6 || true
 s7 || true
+s8 || true
+s9 || true
 
 if [ "$FAILED" = "0" ]; then
   echo "RESULT: PASS"

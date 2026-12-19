@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Card, Table, Button, Space, Tag, message, Modal, Input, Select, Typography } from 'antd'
+import { Card, Table, Button, Space, Tag, message, Modal, Input, Select, Typography, Tabs } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { invitesApi } from '../services/api'
 import { formatBeijingDate } from '../utils/date'
 import { userFacingErrorMessage } from '../services/apiError';
 import { INVITE_MANAGE_LABEL } from '../utils/siteMemberEntry';
+import MemberTransferApproval from '../components/MemberTransferApproval'
 
 // #2114 邀请/申请管理（子页）：网点管理员的加入申请 → 商户管理员审批。
 // #3492：标题统一「申请/邀请管理」，默认筛选待审批（pending_approval），可清空看全部。
@@ -40,6 +41,8 @@ export default function InviteManagement() {
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
   const [status, setStatus] = useState('pending_approval')
+  const [activeTab, setActiveTab] = useState('invites')
+  const [transferRefreshKey, setTransferRefreshKey] = useState(0)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -182,7 +185,7 @@ export default function InviteManagement() {
     <div className="p-6">
       <Card
         title={INVITE_MANAGE_LABEL}
-        extra={
+        extra={activeTab === 'invites' ? (
           <Space>
             <Select
               placeholder="全部状态"
@@ -199,19 +202,40 @@ export default function InviteManagement() {
             />
             <Button icon={<ReloadOutlined />} onClick={fetchList}>刷新</Button>
           </Space>
-        }
+        ) : (
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={() => setTransferRefreshKey((k) => k + 1)}>刷新</Button>
+          </Space>
+        )}
       >
-        <Table
-          columns={columns}
-          dataSource={list}
-          loading={loading}
-          rowKey="id"
-          pagination={{
-            current: page, pageSize, total, showSizeChanger: true,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p, ps) => { setPage(p); setPageSize(ps); },
-          }}
-          locale={{ emptyText: '暂无邀请记录' }}
+        <Tabs
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key)}
+          items={[
+            {
+              key: 'invites',
+              label: '加入申请',
+              children: (
+                <Table
+                  columns={columns}
+                  dataSource={list}
+                  loading={loading}
+                  rowKey="id"
+                  pagination={{
+                    current: page, pageSize, total, showSizeChanger: true,
+                    showTotal: (t) => `共 ${t} 条`,
+                    onChange: (p, ps) => { setPage(p); setPageSize(ps); },
+                  }}
+                  locale={{ emptyText: '暂无邀请记录' }}
+                />
+              ),
+            },
+            {
+              key: 'transfer',
+              label: '转出申请',
+              children: <MemberTransferApproval key={transferRefreshKey} />,
+            },
+          ]}
         />
       </Card>
 

@@ -149,7 +149,7 @@ steps:
 1. 人员列表 → 搜索/新建用户
 2. 添加成员（IAM 三步绑定，初始 site_member）
 3. 切换角色（site_admin↔site_member，IAM 同步）
-4. 移除成员（最后一名管理员保护）
+4. 移除成员（#3623）：网点管理员仅有「申请转出」动作 → 商户管理员在「申请/邀请管理 → 转出申请」审批；审批通过后按审批时点身份分流，最后一名管理员保护保持
 
 ## 关键规则
 - 角色名映射：site_admin→ADMIN, site_member→STAFF, worker→WORKER
@@ -158,8 +158,16 @@ steps:
   - 目标是**本系统既有用户**（已在 users/relations 中）→ 绑定即时生效，无需确认
   - 目标是**手机号已注册但未在本组织**的人 → **不得由管理员挂接**（一人一号）：返回 40902「请让本人登录后自助加入」；身份追加仅限本人自助
 - **角色（#2035）**：成员可具**多个角色**（一店多角色，如 员工 + 维修师傅）；`PUT /sites/:id/members/:uid` 接受 `roles[]`（`role` 为主角色，兼容单角色旧调用）；IAM `functional_roles` 承载全集
-- **移除成员 = 离职解绑（#2025 D4 + Owner 2026-11-26）**：只解除与组织的 IAM 关系（`unbind`）+ 删除本地成员行，**users 记录保留**、账号可继续以顾客身份登录、可重新加回；确认文案「将移除其 XX 身份，账户保留」。
-  - 只有**姓名空间管理员（系统管理员）**可真正删除用户；商户管理员的入口文案与 API 一律是「移除成员（离职）」，**不得**调用 IAM 全局删除。
+- **移除成员 = 转出申请 → 商户管理员审批（#3623，取代旧「网点直接移除」口径）**：
+  - **网点管理员只有「申请转出」一个动作**：不再直接调用 `DELETE /api/sites/:id/members/:uid`（该端点对 site_admin 返回 `403/40301`「网点管理员不能直接移除成员，请提交转出申请」，零 IAM、零删除）；只能对本网点 active 成员提交转出申请（`POST /api/sites/:id/members/:uid/transfer-requests`，同网点+同用户唯一 pending，禁止自批，审批前不产生任何解绑/删除副作用）。
+  - **商户管理员审批**（`GET/POST /api/admin/member-transfer-requests*`，`member:invite`，本商户隔离）：审批时点**重新判定**目标当前全部 active 身份（全部网点 `site_members` + 直属 `merchant_members` + 技师 `technician_profiles`），不以提交时快照替代；目标已不在申请网点 → `409/40910` 零写入。
+    - **多身份**（存在其它网点/商户直属/维修师任一身份）→ 仅解绑申请网点的 IAM 组织关系、删除该网点 `site_members` 行，保留其它网点/商户直属/维修师身份与权限；申请 `decision_scope=site_only`、`identity_result=multi`，审计 `SITE_MEMBER_TRANSFER_APPROVED`。
+    - **单身份**（仅申请网点一个身份）→ **商户级开除**：解绑商户 org + 该商户下全部网点 org、先回收维修师能力、删除 `merchant_members`/`site_members`、技师档案置 `inactive`，保留 `users` 账户 active 可继续以顾客登录/可重新加入；申请 `decision_scope=merchant_dismiss`、`identity_result=single`，审计 `OFFBOARD_MEMBER`（含 `source=site_transfer_request`、`request_id`、`unbind_scope`、`local_removed`）。
+    - **拒绝**：仅记录 `rejected` + `reject_reason` + 通知申请人/目标，不调 IAM、不解绑、不删成员。
+    - IAM 失败必须显式返回（禁止静默吞错/半态）；已解绑 org 的 404 按幂等成功支持重试。
+  - **商户管理员直接移除**（`DELETE /api/admin/merchants/:id/members/:uid`）与单身份开除同源级联：解绑商户 org + 全部网点 org + 回收技师能力 + 三表清理 + 保留 `users` 为顾客 + `OFFBOARD_MEMBER` 审计（`source=merchant_member_remove`）。
+  - 审计记录完整（操作者、申请 id、身份判定结果、身份快照、解绑范围、本地清理计数）；通知类型 `member_transfer_application` / `member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected`。
+  - 只有**系统管理员（namespace_admin）**可真正删除用户；商户管理员与网点转出流程**不得**调用 IAM 全局删除。
   - 离职时其在办维修单（`inspecting/quoted/repairing/return_pending`）**挂空**（`worker_id=NULL` + 记录原因），调度显示「待接手」；完整转派手续见 #2568 设计稿。
 - **加入网点门禁（#2114，各级管各级）**：网点管理员**只能直接添加/邀请「已是本商户成员」的用户**（P1）；对**非商户成员**（P2 已注册 / P3 未注册）→ 弹「您没有权限邀请该用户，需商户管理员同意，是否提出申请？」→「是」则提交**邀请申请**（`POST /sites/:id/members/apply`），由商户管理员在「邀请管理」审批
 - **各级管各级（#2114）**：网点解绑**只解除本网点关系**（IAM 不再上溯删除商户根 member）；商户「开除」= 解绑**商户级**关系并**级联解绑该商户全部网点**；**删除用户仅系统管理员**（namespace_admin）；用户不跨 namespace
@@ -307,6 +315,7 @@ steps:
 - 申请去重：同商户+网点+目标处于 `pending_approval/pending` 唯一
 - **网点管理员不得直接建号（#2934，O-06）**：网点管理员不能经 `/staff`「创建员工」、「批量导入」或「直发邀请」建立/邀请账户——这些端点（`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`）对其返回 `403/40301` + 固定文案「仅商户管理员可创建/邀请，请提交申请」，且在任何 IAM 建号之前拦截。网点管理员**唯一**可用路径 = 「申请加入」（`POST /api/sites/:id/members/apply` → `pending_approval`）→ 商户管理员审批发邀请。
 - **P1 保持**：`POST /api/sites/:id/members` 的 `user_ids`（已是本商户成员）对网点管理员**仍然允许**直接绑定；`new_users`（P3 建号）返回 `40311 + need_apply`（既有 #2114 口径不变）。
+- **转出申请不属于邀请申请（#3623）**：网点成员「转出」使用独立请求实体 `site_member_transfer_requests` 与独立端点/审批入口（`申请/邀请管理 → 转出申请`），不复用 `staff_invites` 状态机；通知动作 `invite_manage` 可直达 `/staff/invites` 的转出申请 Tab。
 
 ---
 

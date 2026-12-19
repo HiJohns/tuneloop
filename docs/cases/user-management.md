@@ -197,13 +197,18 @@ pending_approval → pending（已发邀请） → accepted
 
 | 动作 | 语义 | 谁能做 | 结果 |
 |---|---|---|---|
-| **移除成员（离职）** | IAM `unbind` + 删除本地成员行（`merchant_members`/`site_members`/`technician_profiles`）+ `reconcileUserCache` + 审计 | **商户管理员**（本商户范围内） | `users` 记录保留、`status=active`；账号可继续以**顾客**身份登录与下单；可重新加入 |
+| **申请转出**（#3623） | 网点管理员仅提交转出申请（`site_member_transfer_requests`，同网点+用户唯一 pending）；审批前零 IAM/零删除 | **网点管理员**（本网点 active site_admin） | 等待商户管理员审批；成员列表显示「转出审批中 / 转出被拒绝」 |
+| **审批转出（多身份）** | 审批时点重判：存在其它网点/商户直属/维修师身份 → 仅解绑申请网点 IAM 关系 + 删除该网点 `site_members` 行 | **商户管理员**（本商户，`member:invite`） | 其它身份与权限保留；审计 `SITE_MEMBER_TRANSFER_APPROVED` |
+| **审批转出（单身份）** | 审批时点仅申请网点一个身份 → **商户级开除**：解绑商户 org + 全部网点 org + 回收技师能力 + 删除 `merchant_members`/`site_members` + 技师 `inactive` + `reconcileUserCache` | **商户管理员** | 保留 `users` 记录（`status=active`、角色回落 `USER`），账号可继续以**顾客**身份登录与下单、可重新加入；审计 `OFFBOARD_MEMBER` |
+| **商户管理员直接移除** | `DELETE /api/admin/merchants/:id/members/:uid` 与单身份开除同源级联（全部网点 + 技师回收 + 保留 users） | **商户管理员**（本商户） | 与上同；审计 `OFFBOARD_MEMBER`（`source=merchant_member_remove`） |
+| **拒绝转出** | 仅记录 `status=rejected` + 原因 + 通知，不调 IAM、不解绑、不删成员 | **商户管理员** | 成员身份不变；审计 `SITE_MEMBER_TRANSFER_REJECTED` |
 | **删除账号** | IAM 全局 `status=deleted`（账号消失） | **仅命名空间管理员（系统管理员）** | 全局不可登录；商户侧入口已移除（`merchant_admin` 模板移除 `sys_perm` bit19） |
 
+- **网点管理员不能直接移除**：`DELETE /api/sites/:id/members/:uid` 对 site_admin 返回 `403/40301`（零 IAM/零删除），只能走「申请转出」→ 商户管理员审批；禁止自批、跨商户审批 `403/40303`；提交后身份变化以审批时点重判为准。
 - 事实来源：用户/组织/权限/角色一律以 **IAM** 为准，本地表只是缓存。
 - **在办资产**：离职时其在办维修单（`inspecting/quoted/repairing/return_pending`）`worker_id` **挂空** + 记录原因（`record_type=worker_unassigned`），调度列表显示「待接手」；完整转派手续见 #2568 设计稿。
 - 直属员工/维修师同样必须有「移除成员（离职）」入口（此前只有「前往人员管理」，导致运营只能点「删除员工」→ 误删账号）。
-- 审计：`OFFBOARD_MEMBER`（单）/`OFFBOARD_MEMBERS`（批），含 `org_id`、移除行数、挂空工单数、操作者。
+- 审计：`OFFBOARD_MEMBER`（单）/`OFFBOARD_MEMBERS`（批），含 `org_id`、移除行数、挂空工单数、操作者；转出申请另记 `SITE_MEMBER_TRANSFER_REQUESTED/APPROVED/REJECTED`（含 `operator_id`、`request_id`、`identity_result`、`identities`、`unbind_scope`、`local_removed`）。
 
 ### 无邮箱密码重置
 
@@ -221,4 +226,5 @@ pending_approval → pending（已发邀请） → accepted
 - 仅在组织（org）变化时重绑 IAM：`unbind(旧 org)` → `bind(新 org, toIAMRole(主行角色))`（`site_admin→ADMIN`、`site_member/merchant_staff→STAFF`）→ 按角色模板设置客户权限 → 按主行 `roles` 集合重建 `functional_roles`。
 - 失败语义（禁止半态）：任一 IAM 步骤失败 → HTTP 502 +「切换网点失败：…」，本地 `users.org_id` 与 `site_members` 均不变；已完成的 IAM 步骤尽力补偿，补偿失败 → HTTP 500 +「请联系管理员人工核对 IAM 组织关系」+ CRITICAL 日志。
 - 审计日志：`user.site_transfer`（`from_site`/`to_site`/`from_org`/`to_org`/`iam_role`）。
+- #3623 说明：`PUT /api/users/:id` 主动调岗流程本身不变，不与网点转出申请自动合并/去重；转出审批在审批时点按最新身份重判。
 - 目标网点不存在/跨租户/非 active → `400/40001`。

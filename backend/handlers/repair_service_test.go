@@ -443,10 +443,10 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 		return w.Code, resp.Data.List
 	}
 
-	// #2122（8033f0c68）：维修服务仅商户层级可见——网点账号（oid 非商户 org）看不到。
+	// #3656 语义翻转：店员/技师 scope=site 可见本人（本商户）服务单；#2122 旧口径「恒空」已取代。
 	code, list := getList(staff, "?scope=site")
 	require.Equal(t, http.StatusOK, code)
-	assert.Len(t, list, 0, "#2122：网点账号不可见维修服务")
+	assert.Len(t, list, 2, "#3656：店员/技师 scope=site 应见本人/本商户服务单")
 
 	// 商户层级（oid=商户 org）→ 本商户已选师单 + 无 site 单均可见
 	merchantActor := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "merchant_admin"}

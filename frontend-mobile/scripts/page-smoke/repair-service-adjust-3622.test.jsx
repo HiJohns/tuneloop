@@ -3,7 +3,7 @@
 // 用户详情 optional/mandatory 响应卡与拒绝流转；可证伪旧双字段负例。
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, waitFor, screen } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import RepairServiceAdjustForm from '../../src/components/RepairServiceAdjustForm'
 import TechRepairSections from '../../src/components/TechRepairSections'
 import RepairServiceDetail from '../../src/pages/RepairServiceDetail'
@@ -60,7 +60,7 @@ describe('TECH 共享加价表单', () => {
 
     const noteInput = screen.getByPlaceholderText('请说明加价理由/费用依据')
     fireEvent.input(noteInput, { target: { value: '更换琴桥' } })
-    fireEvent.input(screen.getByPlaceholderText('如 300'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(calls.length).toBeGreaterThanOrEqual(1) }, { timeout: 5000 })
     const optBody = JSON.parse(calls[0].body)
@@ -68,6 +68,8 @@ describe('TECH 共享加价表单', () => {
       optBody.adjust_type === 'optional' &&
       optBody.adjust_note === '更换琴桥' &&
       optBody.new_quote_cents === 30000 &&
+      optBody.adjust_labor_cents === 30000 &&
+      optBody.adjust_material_cents === 0 &&
       (optBody.incurred_cents === undefined || optBody.incurred_cents === 0)
     emit(`TECH_OPTIONAL_PAYLOAD_OK=${bit(optPayloadOk)}`)
     expect(optPayloadOk).toBe(true)
@@ -80,7 +82,7 @@ describe('TECH 共享加价表单', () => {
     fireEvent.click(screen.getByText('必选加价'))
     await waitFor(() => { expect(!!screen.queryByPlaceholderText('如 50')).toBe(true) }, { timeout: 5000 })
     fireEvent.input(screen.getByPlaceholderText('请说明加价理由/费用依据'), { target: { value: '主板损坏' } })
-    fireEvent.input(screen.getByPlaceholderText('如 300'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(alertSpy).toHaveBeenCalled() }, { timeout: 5000 })
     const blocked = calls.length === 0 &&
@@ -97,6 +99,8 @@ describe('TECH 共享加价表单', () => {
       manBody.adjust_type === 'mandatory' &&
       manBody.adjust_note === '主板损坏' &&
       manBody.new_quote_cents === 30000 &&
+      manBody.adjust_labor_cents === 30000 &&
+      manBody.adjust_material_cents === 0 &&
       manBody.incurred_cents === 5000
     emit(`TECH_MANDATORY_PAYLOAD_OK=${bit(manPayloadOk)}`)
     expect(manPayloadOk).toBe(true)
@@ -145,13 +149,22 @@ describe('WORKBENCH 工作台加价入口与类型提示', () => {
 
 describe('USER 详情页加价响应卡', () => {
   const REPAIR_ID = 'repair-3622-user'
+  const landing = { path: '' }
+
+  const LocationProbe = () => {
+    const loc = useLocation()
+    landing.path = loc.pathname
+    return null
+  }
 
   const renderDetail = () => {
+    landing.path = '/repair-service-detail'
     window.history.replaceState({}, '', `/repair-service-detail?order_id=${REPAIR_ID}`)
     return render(
       <MemoryRouter initialEntries={[`/repair-service-detail?order_id=${REPAIR_ID}`]}>
         <Routes>
-          <Route path="/repair-service-detail" element={<RepairServiceDetail />} />
+          <Route path="/repair-service-detail" element={<><LocationProbe /><RepairServiceDetail /></>} />
+          <Route path="/my-repairs" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
     )
@@ -228,7 +241,7 @@ describe('USER 详情页加价响应卡', () => {
       ...baseRepair, status: 'adjust_pending', adjust_type: 'mandatory',
       adjust_note: '主板损坏', incurred_repair_cents: 5000,
     })
-    vi.spyOn(dialog, 'alert').mockImplementation(() => {})
+    vi.spyOn(dialog, 'alert').mockResolvedValue(undefined)
     renderDetail()
     await screen.findByText('维修师发起加价', {}, { timeout: 5000 })
     const text = document.body.textContent || ''
@@ -245,9 +258,9 @@ describe('USER 详情页加价响应卡', () => {
     fireEvent.click(screen.getByText(declineLabel))
     await waitFor(() => {
       expect(state.declinePosts.length).toBe(1)
-      expect((document.body.textContent || '').includes('维修完成')).toBe(true)
+      expect(landing.path).toBe('/my-repairs')
     }, { timeout: 5000 })
-    const doneOk = state.repair.status === 'done_repair' && state.gets >= 2
+    const doneOk = state.repair.status === 'done_repair' && landing.path === '/my-repairs'
     emit(`USER_MANDATORY_DECLINE_DONE_REPAIR=${bit(doneOk)}`)
     expect(doneOk).toBe(true)
   })

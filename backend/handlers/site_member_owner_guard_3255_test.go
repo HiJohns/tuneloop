@@ -329,8 +329,21 @@ func TestSitePlainMemberUnaffected3255(t *testing.T) {
 	wRemove := doSiteOwnerRequest3255(t, r, http.MethodDelete,
 		"/sites/"+f.plainSiteID+"/members/"+f.plainUserID, "")
 
+	// #3623 目标语义翻转：site_admin 不得直接移除成员，必须走转出申请审批。
+	var removeResp struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(wRemove.Body.Bytes(), &removeResp), wRemove.Body.String())
+	var localRowAfter int64
+	database.GetDB().Model(&models.SiteMember{}).
+		Where("site_id = ? AND user_id = ?", f.plainSiteID, f.plainUserID).Count(&localRowAfter)
+
 	require.Equal(t, http.StatusOK, wUpdate.Code, wUpdate.Body.String())
-	require.Equal(t, http.StatusOK, wRemove.Code, wRemove.Body.String())
+	require.Equal(t, http.StatusForbidden, wRemove.Code, wRemove.Body.String())
+	require.Equal(t, 40301, removeResp.Code)
+	require.EqualValues(t, 1, localRowAfter, "site_admin 直接删除被拒后成员行必须保留")
+	require.Equal(t, 0, mock.unbindCalls, "site_admin 直接删除不得产生 IAM 解绑")
 
 	t.Logf("SITE_PLAIN_UPDATE_STATUS=%d", wUpdate.Code)
 	t.Logf("SITE_PLAIN_REMOVE_STATUS=%d", wRemove.Code)

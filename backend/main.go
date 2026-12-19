@@ -491,12 +491,18 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 
 		// #2114 邀请与成员管理层级：申请 / 审批 / 直接邀请（member:invite）
 		authRequired.GET("/admin/my-merchant", middleware.RequireCusPerm("member:invite"), handlers.GetMyMerchant)
-		authRequired.GET("/admin/repair-services", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), handlers.ListMerchantRepairServices) // #2129 PC 服务单列表
+		authRequired.GET("/admin/repair-services", middleware.ExplicitTenantScope(), handlers.ListMerchantRepairServices) // #2129/#3656 PC 服务单列表（handler 内统一谓词门控）
 		authRequired.GET("/admin/invites", middleware.RequireCusPerm("member:invite"), handlers.ListMerchantInvites)
 		authRequired.GET("/admin/invites/pending-count", middleware.RequireCusPerm("member:invite"), handlers.MerchantInvitesPendingCount)
 		authRequired.POST("/admin/invites/:id/approve", middleware.RequireCusPerm("member:invite"), handlers.ApproveInvite)
 		authRequired.POST("/admin/invites/:id/reject", middleware.RequireCusPerm("member:invite"), handlers.RejectInvite)
 		authRequired.POST("/admin/merchants/:id/invites", middleware.RequireCusPerm("member:invite"), handlers.InviteToMerchant)
+		// #3623 网点成员转出申请（商户管理员审批）
+		authRequired.GET("/admin/member-transfer-requests", middleware.RequireCusPerm("member:invite"), handlers.ListMerchantTransferRequests)
+		authRequired.GET("/admin/member-transfer-requests/pending-count", middleware.RequireCusPerm("member:invite"), handlers.MerchantTransferPendingCount)
+		authRequired.GET("/admin/member-transfer-requests/:id", middleware.RequireCusPerm("member:invite"), handlers.GetMerchantTransferRequest)
+		authRequired.POST("/admin/member-transfer-requests/:id/approve", middleware.RequireCusPerm("member:invite"), handlers.ApproveTransferRequest)
+		authRequired.POST("/admin/member-transfer-requests/:id/reject", middleware.RequireCusPerm("member:invite"), handlers.RejectTransferRequest)
 
 		// Platform user management (#1545): list/detail/edit/export users
 		authRequired.POST("/admin/users/:id/avatar", middleware.RequireSysPerm(middleware.SysPermUserUpdate), handlers.AdminUploadUserAvatar) // #2073 管理员为用户上传头像
@@ -530,6 +536,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 			siteRequired.POST("/sites/:id/invites/send", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.SendStaffInvite)
 			siteRequired.PUT("/sites/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), siteMemberHandler.UpdateMemberRole)
 			siteRequired.DELETE("/sites/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), siteMemberHandler.RemoveMember)
+			// #3623 网点管理员提交/查看转出申请（仅本网点，商户管理员审批）
+			siteRequired.POST("/sites/:id/members/:uid/transfer-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.CreateSiteTransferRequest)
+			siteRequired.GET("/sites/:id/transfer-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.ListSiteTransferRequests)
 			// Staff/User management routes (Issue #333)
 			authRequired.GET("/staff", middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), staffHandler.ListStaff)
 			authRequired.POST("/users/me/resend-email-confirmation", staffHandler.ResendEmailConfirmation)
@@ -899,8 +908,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.POST("/users/me/wechat-unbind", bindHandler.Unbind)
 			}
 
-			// #1879: merchant owner repair-request list (PC admin)
-			authRequired.GET("/merchant/repair-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("OWNER"), handlers.ListMerchantRepairRequests)
+			// #1879/#3656: merchant repair-request list (PC admin; handler-level unified visibility predicate)
+			authRequired.GET("/merchant/repair-requests", middleware.ExplicitTenantScope(), handlers.ListMerchantRepairRequests)
 
 			// Permission Management (merchant admin only, sys_perm bit 26)
 			permRequired := authRequired.Group("")

@@ -34,17 +34,30 @@ const ADJUST_TYPES = [
 export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCancel }) {
   const [adjustType, setAdjustType] = useState('')
   const [adjustNote, setAdjustNote] = useState('')
-  const [newQuoteYuan, setNewQuoteYuan] = useState('')
+  const [laborYuan, setLaborYuan] = useState('')
+  const [materialYuan, setMaterialYuan] = useState('')
   const [incurredYuan, setIncurredYuan] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const safeCents = (v) => {
+    const c = yuanToCents(v)
+    return Number.isFinite(c) ? c : 0
+  }
+  const laborCents = safeCents(laborYuan)
+  const materialCents = safeCents(materialYuan)
+  const totalCents = laborCents + materialCents
 
   const submit = async () => {
     const note = adjustNote.trim()
     if (!adjustType) { dialog.alert('请选择加价类型（必选加价或可选增项）'); return }
     if (!note) { dialog.alert('请填写加价说明'); return }
     if (Array.from(note).length > 200) { dialog.alert('加价说明最多 200 字'); return }
-    const newQuoteCents = yuanToCents(newQuoteYuan)
-    if (newQuoteCents <= 0) { dialog.alert('请填写正确的新修理费总价'); return }
+    const labor = yuanToCents(laborYuan)
+    if (!Number.isFinite(labor) || labor <= 0) { dialog.alert('请填写正确的工时费'); return }
+    const materialRaw = String(materialYuan || '').trim()
+    const material = materialRaw === '' ? 0 : yuanToCents(materialRaw)
+    if (!Number.isFinite(material) || material < 0) { dialog.alert('请填写正确的物料费'); return }
+    const newQuoteCents = labor + material
     let incurredCents = 0
     if (adjustType === 'mandatory') {
       if (String(incurredYuan).trim() === '') {
@@ -59,7 +72,13 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       incurredCents = Math.round(n * 100)
       if (incurredCents > newQuoteCents) { dialog.alert('已产生工时费不能超过新报价'); return }
     }
-    const payload = { new_quote_cents: newQuoteCents, adjust_type: adjustType, adjust_note: note }
+    const payload = {
+      new_quote_cents: newQuoteCents,
+      adjust_labor_cents: labor,
+      adjust_material_cents: material,
+      adjust_type: adjustType,
+      adjust_note: note,
+    }
     if (adjustType === 'mandatory') payload.incurred_cents = incurredCents
     setSubmitting(true)
     try {
@@ -102,9 +121,16 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       <Text style={labelStyle}>加价说明（必填，≤200 字）</Text>
       <Textarea value={adjustNote} maxlength={200} onInput={e => setAdjustNote(getInputValue(e))}
         placeholder="请说明加价理由/费用依据" style={textareaStyle} />
-      <Text style={labelStyle}>新修理费总价（元）</Text>
-      <Input style={inputStyle} type="digit" value={newQuoteYuan}
-        onInput={e => setNewQuoteYuan(getInputValue(e))} placeholder="如 300" />
+      <Text style={labelStyle}>工时费（元）</Text>
+      <Input style={inputStyle} type="digit" value={laborYuan}
+        onInput={e => setLaborYuan(getInputValue(e))} placeholder="如 200" />
+      <Text style={labelStyle}>物料费（元；材料/配件费，可空）</Text>
+      <Input style={inputStyle} type="digit" value={materialYuan}
+        onInput={e => setMaterialYuan(getInputValue(e))} placeholder="如 30" />
+      <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={labelStyle}>新总价（工时费+物料费）</Text>
+        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>¥{formatCents(totalCents)}</Text>
+      </View>
       {adjustType === 'mandatory' && (
         <>
           <Text style={labelStyle}>已产生检测/前置工时费（元，必填；用户拒绝时从退款扣除）</Text>

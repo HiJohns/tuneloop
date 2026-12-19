@@ -1,0 +1,17 @@
+# build=1.0.b0a203520310 # commit=b0a2035203105c7c1d2d3e80d7f9c4a6f347b126 # dirty=false
+# #3635 R1 — 部署脚本结构与语法（scripts/cadenza/deploy.sh）
+# call_line=211 start_line=221（调用必须早于 systemctl start）
+# uploads_private install 必须位于 tuneloop|tuneloop-pre) 分支内且有 symlink 守卫
+R1_SYNTAX_RC=0
+R1_FN_PRESENT=1
+R1_CALL_BEFORE_START=1
+R1_UPLOADS_PRIVATE_UNDER_TUNELOOP=1
+R1_UPLOADS_PRIVATE_SYMLINK_GUARD=1
+R1_RECURSIVE_TARGET_CHOWN=0
+R1_OWNER_LITERAL_DEPLOY=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
