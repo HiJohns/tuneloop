@@ -311,18 +311,35 @@ func applyWorkOrderVisibility(q *gorm.DB, scope repairCallerScope) *gorm.DB {
 	return q.Where("("+strings.Join(conds, " OR ")+")", args...)
 }
 
-func (s repairCallerScope) workOrderRangeAllows(req models.RepairRequest) bool {
-	if len(scopeIdentityIDs(s)) == 0 && !s.IsStaff && !s.IsOwner {
+// workOrderSiteAllowed 是 SQL 中 `site_id IN <allowed>` 的单条等价判定。
+// 注意：只比较工单主站点 site_id（与 applyWorkOrderVisibility 的 SQL 谓词逐字对齐），
+// 不使用 transit_site_id/controlled_site_id，避免列表与详情结论分叉。
+func (s repairCallerScope) workOrderSiteAllowed(siteID string, allowed []string) bool {
+	if siteID == "" {
 		return false
 	}
-	siteIDs := repairRequestSiteIDs(req)
-	if len(siteIDs) > 0 {
-		for _, sid := range siteIDs {
-			if repairStringInList(s.MerchantSiteIDs, sid) {
-				return true
-			}
-		}
-		return false
+	return repairStringInList(allowed, siteID)
+}
+
+// wideStaffWorkOrderRangeAllows 对应 SQL：tenant_id IN MerchantScopes OR site_id IN MerchantSiteIDs。
+func (s repairCallerScope) wideStaffWorkOrderRangeAllows(req models.RepairRequest) bool {
+	if req.TenantID != "" && repairStringInList(s.MerchantScopes, req.TenantID) {
+		return true
+	}
+	return s.workOrderSiteAllowed(req.SiteID, s.MerchantSiteIDs)
+}
+
+// siteStaffWorkOrderAllows 对应 SQL：site_id IN MemberSiteIDs。
+func (s repairCallerScope) siteStaffWorkOrderAllows(req models.RepairRequest) bool {
+	return s.workOrderSiteAllowed(req.SiteID, s.MemberSiteIDs)
+}
+
+// technicianWorkOrderRangeAllows 对应 SQL：
+// site_id IN MerchantSiteIDs OR ((site_id IS NULL OR site_id = ”) AND tenant_id IN MerchantScopes)。
+// 保持 #3613 负例：他商户站点 + 本商户 tenant 的误归属行不可被维修师看到。
+func (s repairCallerScope) technicianWorkOrderRangeAllows(req models.RepairRequest) bool {
+	if req.SiteID != "" {
+		return s.workOrderSiteAllowed(req.SiteID, s.MerchantSiteIDs)
 	}
 	return req.TenantID != "" && repairStringInList(s.MerchantScopes, req.TenantID)
 }
@@ -337,15 +354,11 @@ func (s repairCallerScope) allowsWorkOrder(req models.RepairRequest) bool {
 
 	if staffBranch {
 		if s.MerchantWideStaff {
-			if s.workOrderRangeAllows(req) {
+			if s.wideStaffWorkOrderRangeAllows(req) {
 				return true
 			}
-		} else {
-			for _, sid := range repairRequestSiteIDs(req) {
-				if repairStringInList(s.MemberSiteIDs, sid) {
-					return true
-				}
-			}
+		} else if s.siteStaffWorkOrderAllows(req) {
+			return true
 		}
 	}
 
@@ -358,7 +371,7 @@ func (s repairCallerScope) allowsWorkOrder(req models.RepairRequest) bool {
 		own := worker != "" && repairStringInList(ids, worker)
 		terminal := req.Status == "closed" || req.Status == "cancelled"
 		unclaimed := worker == "" && !terminal
-		if (own || unclaimed) && s.workOrderRangeAllows(req) {
+		if (own || unclaimed) && s.technicianWorkOrderRangeAllows(req) {
 			return true
 		}
 	}

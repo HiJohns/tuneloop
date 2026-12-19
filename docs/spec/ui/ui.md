@@ -4325,7 +4325,7 @@ components/
 | 逾期告警 | `/overdue-alerts` | `instrument:read` |
 | 定价策略 | `/pricing/config` | `instrument:price_config` |
 | 租金设定 | `/inventory/rent-setting` | `instrument:price` |
-| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: site_member|site_admin|merchant_staff|merchant_admin|repair_technician` / `businessRoles: merchant_admin|site_admin`）；站点/商户/维修师双 Tab「维修工单」「服务单」；纯维修师默认服务单且服务单走 `scope=mine`（不传 start/end）；店员/OWNER 默认维修工单；无能力显示权限提示（#3656 Rev2） |
+| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: site_member|site_admin|merchant_staff|merchant_admin|repair_technician` / `businessRoles: merchant_admin|site_admin`）；站点/商户/维修师双 Tab「维修工单」「服务单」；纯维修师默认服务单且服务单走 `GET /api/admin/repair-services`（不传 `start`/`end`）；店员/OWNER 默认维修工单；无能力显示权限提示（#3656 Rev2） |
 
 ---
 

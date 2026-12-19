@@ -172,7 +172,7 @@ run_r1() {
     heavy go build ./...
   ) > "$WORK/r1-build.log" 2>&1 || build_rc=$?
   ( cd "$REPO/backend" || exit 2
-    heavy go test ./handlers -run '^TestRepairVisibility3656_' -count=1 -v -timeout 15m
+    heavy go test ./handlers -run '^(TestRepairVisibility3656_.*|TestListTasks2122_SiteStaffInvisible|TestListMerchantRepairServices2129|TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask|TestRepairService2513_.*|TestRepairService_TaskListScopes)$' -count=1 -v -timeout 15m
   ) > "$WORK/r1-test.log" 2>&1 || test_rc=$?
   strip_ansi "$WORK/r1-test.log" > "$WORK/r1-test.clean.log"
   info "backend_build_rc=$build_rc backend_test_rc=$test_rc"
@@ -326,11 +326,17 @@ doc_has_all() {
   return 0
 }
 
+doc_lacks_line() { # doc_lacks_line <file> <ERE>
+  local file="$1" re="$2"
+  ! grep -nE "$re" "$file" >/dev/null 2>&1
+}
+
 run_r8() {
   local ok=1 pass=0
   : > "$BODY"; MODE_FAIL=0
   if doc_has_all docs/spec/ui/ui.md \
-      '站点/商户/维修师双 Tab' 'scope=site' '未认领' 'REPAIR_LIST_PERMISSION' 'site_member'; then
+      '站点/商户/维修师双 Tab' 'scope=site' '未认领' 'REPAIR_LIST_PERMISSION' 'site_member' \
+      && doc_lacks_line docs/spec/ui/ui.md '/repair/requests.*scope=mine|scope=mine.*/repair/requests'; then
     pass=1
   else
     pass=0; ok=0
@@ -351,7 +357,8 @@ run_r8() {
   fi
   emit_check T3656_DOC_PERMS "$pass" 1
   if doc_has_all docs/cases/repair-service.md \
-      '店员' '维修师' 'scope=site' 'PC 消息中心直达'; then
+      '店员' '维修师' 'scope=site' 'PC 消息中心直达' \
+      && doc_lacks_line docs/cases/repair-service.md '网点账号返回空|仅商户层级'; then
     pass=1
   else
     pass=0; ok=0

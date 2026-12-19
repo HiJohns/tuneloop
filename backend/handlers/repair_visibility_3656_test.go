@@ -404,3 +404,76 @@ func TestRepairVisibility3656_Matrix(t *testing.T) {
 	assert.True(t, customerOwnWork && routeCustomerDenied, "customer isolation and internal route denial")
 	assert.True(t, filterAndPaging, "status filter and paging")
 }
+
+// TestRepairVisibility3656_ListDetailParity 锁定统一谓词的「列表 SQL ↔ 详情 Go」同义性（Bug 3）：
+//  1. wide staff：tenant_id ∈ MerchantScopes 但 site_id 属他商户的误归属行，列表与详情必须一致（visible）；
+//  2. transit_site_id/controlled_site_id 不参与 range 判定（只比 site_id），与 SQL 逐字对齐；
+//  3. 维保师对同一误归属行保持 #3613 负例（列表/详情均不可见）。
+func TestRepairVisibility3656_ListDetailParity(t *testing.T) {
+	f := setupVisFixture3656(t)
+	db := f.db
+
+	// 他商户站点 + 本商户 tenant 的误归属工单（#3613 形态）
+	dirtyA := seedWorkOrder3656(t, db, f.orgA, f.siteB1, f.otherCustomerSub, models.RepairReqStatusPendingAssessment, nil, "dirty-siteB-tenantA")
+
+	// site_id 属 A、transit/controlled 属 B：B 侧 wide staff/维修师不得仅凭 transit/controlled 站点放行。
+	transitB := f.siteB1
+	controlledB := f.siteB1
+	crossRow := models.RepairRequest{
+		ID:               uuid.NewString(),
+		TenantID:         f.orgA,
+		SiteID:           f.siteA1,
+		TransitSiteID:    &transitB,
+		ControlledSiteID: &controlledB,
+		UserID:           f.otherCustomerSub,
+		UserInstrumentID: uuid.NewString(),
+		Status:           models.RepairReqStatusPendingAssessment,
+		Type:             "warranty",
+		Description:      "siteA-transitB",
+		MerchantType:     "full",
+		Photos:           "[]",
+		ReceivePhotos:    "[]",
+	}
+	require.NoError(t, db.Create(&crossRow).Error)
+	var dirtyRow models.RepairRequest
+	require.NoError(t, db.Where("id = ?", dirtyA).First(&dirtyRow).Error)
+
+	_, wideBSub := makeUser3656(t, db, f.tenantB, f.orgB, "merchant-staff-b")
+	wideB := testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: wideBSub, Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}
+	techB := testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: f.techBSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+	wideA := actorMerchantStaffA(f)
+	techA := actorPureTechA(f)
+	staffA := actorStaffA(f)
+
+	scopeFor := func(actor testutil.TestActor) repairCallerScope {
+		req := httptest.NewRequest(http.MethodGet, "/repair-requests", nil)
+		ctx := actor.InjectContext(req.Context())
+		return resolveRepairCallerScope(ctx, f.db)
+	}
+
+	checkParity := func(name string, actor testutil.TestActor, req models.RepairRequest, wantVisible bool) {
+		t.Helper()
+		_, resp := callVis3656(t, f, http.MethodGet, "/repair-requests", actor)
+		inList := repairStringInList(listIDsVis3656(resp), req.ID)
+		scope := scopeFor(actor)
+		inDetailPredicate := scope.allowsWorkOrder(req)
+		assert.Equal(t, inList, inDetailPredicate, "%s: list (%v) and allowsWorkOrder (%v) must agree", name, inList, inDetailPredicate)
+		assert.Equal(t, wantVisible, inList, "%s: list visibility", name)
+		assert.Equal(t, wantVisible, inDetailPredicate, "%s: detail predicate visibility", name)
+	}
+
+	checkParity("wideA-dirty-row", wideA, dirtyRow, true)
+	checkParity("techA-dirty-row", techA, dirtyRow, false)
+	checkParity("staffA-dirty-row", staffA, dirtyRow, false)
+	checkParity("wideB-cross-transit", wideB, crossRow, false)
+	checkParity("techB-cross-transit", techB, crossRow, false)
+	checkParity("staffA-cross-own-site", staffA, crossRow, true)
+
+	// 详情端到端：wide staff A 对误归属行列表可见 → 详情也必须 200（修复前 Go range 只查站点会 404）。
+	wideDetailHTTP, wideDetailResp := callVis3656(t, f, http.MethodGet, "/repair-requests/"+dirtyRow.ID, wideA)
+	assert.Equal(t, http.StatusOK, wideDetailHTTP, "wide staff A detail must be 200 for tenant-in-scope row: %v", wideDetailResp)
+	assert.Equal(t, 20000, codeValVis3656(wideDetailResp))
+	// 维修师 A 对同一行列表/详情均不可见。
+	techDetailHTTP, _ := callVis3656(t, f, http.MethodGet, "/repair-requests/"+dirtyRow.ID, techA)
+	assert.Equal(t, http.StatusNotFound, techDetailHTTP, "tech A detail must stay 404 for misassigned foreign-site row (#3613)")
+}
