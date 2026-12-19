@@ -468,8 +468,12 @@ export default function RepairServiceDetail() {
     ? (Array.isArray(detail.review.photos) ? detail.review.photos : (() => { try { return JSON.parse(detail.review.photos || '[]') } catch { return [] } })())
     : []
   const quoteTotal = (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
-  const adjustDiff = rr.adjusted_quote_cents != null && rr.quote_repair_cents != null
-    ? Math.max(0, rr.adjusted_quote_cents - rr.quote_repair_cents) : null
+  // #3662：拆分加价（新工时费/新物料费） vs 历史/旧 payload 记录
+  const splitAdjust = rr.adjust_labor_cents != null && rr.adjust_material_cents != null
+  const adjustDiff = splitAdjust
+    ? Math.max(0, (rr.adjust_labor_cents + rr.adjust_material_cents) - ((rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0)))
+    : (rr.adjusted_quote_cents != null && rr.quote_repair_cents != null
+      ? Math.max(0, rr.adjusted_quote_cents - rr.quote_repair_cents) : null)
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
@@ -531,12 +535,23 @@ export default function RepairServiceDetail() {
             <Text style={labelStyle}>物流费预估</Text>
             <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_logistics_cents)}</Text>
           </View>
-          {rr.adjusted_quote_cents != null && (
+          {rr.adjusted_quote_cents != null && (splitAdjust ? (
+            <>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后工时费</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_labor_cents)}</Text>
+              </View>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后物料费</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
+              </View>
+            </>
+          ) : (
             <View style={{ display: 'flex', justifyContent: 'space-between' }}>
               <Text style={labelStyle}>加价后修理费</Text>
               <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
             </View>
-          )}
+          ))}
           {rr.adjust_type ? (
             <>
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -738,10 +753,27 @@ export default function RepairServiceDetail() {
                   <Text style={{ fontSize: 12, color: '#18181B' }}>{rr.adjust_note}</Text>
                 </View>
               ) : null}
-              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={labelStyle}>新修理费总价</Text>
-                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
-              </View>
+              {splitAdjust ? (
+                <>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后工时费</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_labor_cents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后物料费</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>新总价</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Text style={labelStyle}>新修理费总价</Text>
+                  <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                </View>
+              )}
               {adjType !== 'optional' && (
                 <View style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <Text style={labelStyle}>
