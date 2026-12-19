@@ -491,7 +491,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 
 		// #2114 邀请与成员管理层级：申请 / 审批 / 直接邀请（member:invite）
 		authRequired.GET("/admin/my-merchant", middleware.RequireCusPerm("member:invite"), handlers.GetMyMerchant)
-		authRequired.GET("/admin/repair-services", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), handlers.ListMerchantRepairServices) // #2129 PC 服务单列表
+		authRequired.GET("/admin/repair-services", middleware.ExplicitTenantScope(), handlers.ListMerchantRepairServices) // #2129/#3656 PC 服务单列表（handler 内统一谓词门控）
 		authRequired.GET("/admin/invites", middleware.RequireCusPerm("member:invite"), handlers.ListMerchantInvites)
 		authRequired.GET("/admin/invites/pending-count", middleware.RequireCusPerm("member:invite"), handlers.MerchantInvitesPendingCount)
 		authRequired.POST("/admin/invites/:id/approve", middleware.RequireCusPerm("member:invite"), handlers.ApproveInvite)
@@ -908,8 +908,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.POST("/users/me/wechat-unbind", bindHandler.Unbind)
 			}
 
-			// #1879: merchant owner repair-request list (PC admin)
-			authRequired.GET("/merchant/repair-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("OWNER"), handlers.ListMerchantRepairRequests)
+			// #1879/#3656: merchant repair-request list (PC admin; handler-level unified visibility predicate)
+			authRequired.GET("/merchant/repair-requests", middleware.ExplicitTenantScope(), handlers.ListMerchantRepairRequests)
 
 			// Permission Management (merchant admin only, sys_perm bit 26)
 			permRequired := authRequired.Group("")

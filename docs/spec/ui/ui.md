@@ -1371,8 +1371,8 @@ API 来源：
 
 **角色视图**（顶部 tab 由角色生成）：
 - 顾客：我的维修服务（`user/repair-services`）+ 只读「历史维修工单」区（本人 `repair_requests`，仅查看/跟进，**无创建**——创建已废弃 #2055）
-- 网点员工：本网点维修工单列表 + 「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）
-- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；商户级技师按本商户全部网点可见（`sites.tenant_id = tid`）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab
+- 网点员工/商户直属员工（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）：双 Tab「维修工单」「维修服务」（#3656 Rev2）：工单 Tab 展示本网点/本商户维修工单（`GET /api/repair-requests`，后端统一谓词过滤）；服务单 Tab 展示本商户服务单（`GET /api/repair-services?scope=site`）；保留「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）；接口 403/异常显示中文错误文案与重试，不显示误导性空态
+- 维修师：我的维修（`repair/mine`）+ 待维修列表（`repair/pending`，按站点过滤）；维修工单 Tab 展示本人负责（`worker_id` 本人）与未认领（`worker_id` 空且非终态）工单（`GET /api/repair-requests` 后端过滤，不再传固定 status 白名单）；服务单 Tab 展示维修师工作台（`scope=mine`，仅本人服务单）；商户级技师（JWT `fn_roles` 含 repair_technician）的可见性同样由后端统一谓词限定（本商户范围内本人/未认领工单）；纯维修师未指定 tab 时默认展示「维修服务」Tab（维修师工作台，含待报价），显式 `?tab=legacy` 保留维修工单 Tab；组合身份（含店员+维修师）同时显示员工列表与维修师工作台
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -4325,7 +4325,7 @@ components/
 | 逾期告警 | `/overdue-alerts` | `instrument:read` |
 | 定价策略 | `/pricing/config` | `instrument:price_config` |
 | 租金设定 | `/inventory/rent-setting` | `instrument:price` |
-| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: repair_technician`）；`维修工单` Tab 仅 JWT `OWNER`；纯维修师服务单走 `scope=mine`；`site_member` 隐藏（#3656） |
+| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: site_member|site_admin|merchant_staff|merchant_admin|repair_technician` / `businessRoles: merchant_admin|site_admin`）；站点/商户/维修师双 Tab「维修工单」「服务单」；纯维修师默认服务单且服务单走 `scope=mine`（不传 start/end）；店员/OWNER 默认维修工单；无能力显示权限提示（#3656 Rev2） |
 
 ---
 
@@ -4405,21 +4405,22 @@ components/
 
 ### 3.29 维修管理「维修工单 / 服务单」Tab（#2129 / #3656）
 
-- **路由**：`/repair/requests`；菜单项与路由守卫统一使用 `REPAIR_LIST_PERMISSION`（`cusPermCodes: ['repair:read', 'instrument:price_config']` 或 `functionalRoles: ['repair_technician']`，OR 语义）；`site_member`（仅 `instrument:read`）菜单隐藏，直输 URL 显示「权限不足」。
-- **Tab 能力分流**（唯一判据 `frontend-pc/src/utils/repairAccess.js::resolveRepairListAccess`）：
+- **路由**：`/repair/requests`；菜单项与路由守卫统一使用 `REPAIR_LIST_PERMISSION`（`cusPermCodes: ['repair:read', 'instrument:price_config']`、`functionalRoles: ['repair_technician', 'site_member', 'site_admin', 'merchant_staff', 'merchant_admin']`、`businessRoles: ['merchant_admin', 'site_admin']`，OR 语义）；`site_member` 通过 JWT 功能角色可见；无任何能力（如顾客）菜单隐藏、直输 URL 显示「权限不足」。
+- **Tab 能力分流**（唯一判据 `frontend-pc/src/utils/repairAccess.js::resolveRepairListAccess`）——**站点/商户/维修师双 Tab**：
 
-| 能力 | 可见 Tab | 数据源 | 默认 Tab |
+| 角色/能力 | 可见 Tab | 数据源 | 默认 Tab |
 |------|----------|--------|----------|
-| JWT `role=OWNER` | 「维修工单」（仅 owner 可见） | `GET /api/merchant/repair-requests` | 有维修工单时为默认 |
-| cus_perm `repair:read`（商户管理员/直属员工/网点管理员/系统级角色） | 「服务单」（admin 模式） | `GET /api/admin/repair-services` | 无维修工单时默认 |
-| 纯维修师（`fn_roles` 含 `repair_technician` 且无 `repair:read`） | 「服务单」（mine 模式，只读） | `GET /api/repair-services?scope=mine`（不传 `start`/`end`） | 唯一 Tab |
-| 其他（如 `site_member`） | 无 Tab | — | — |
+| 店员（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）或 JWT `role=OWNER` | 「维修工单」「服务单」 | `GET /api/merchant/repair-requests` / `GET /api/admin/repair-services`（后端统一谓词：店员本商户/本网点、OWNER 本商户；纯维修师仅本人服务单） | 「维修工单」 |
+| `cus_perm` `repair:read` / `instrument:price_config` 持有者或系统级角色 | 「维修工单」「服务单」 | 同上 | 「维修工单」 |
+| 维修师（`fn_roles` 含 `repair_technician`，无店员能力） | 「维修工单」「服务单」（双 Tab，只读） | 工单 `GET /api/merchant/repair-requests`（后端过滤本人 `worker_id` 与未认领工单）；服务单 `GET /api/admin/repair-services`（后端过滤 `technician_id` 本人，不传 `start`/`end`） | 「服务单」 |
+| 其他（如顾客） | 无 Tab | — | — |
 
-- **默认激活首个可用 Tab**：非 owner 不渲染「维修工单」Tab，也不请求 `/api/merchant/repair-requests`；无任何可用 Tab 时显示权限提示 Alert，不得静默显示空表。
-- **错误显式化**：「维修工单」与「服务单」非 `20000` 或网络/权限异常（含 403）必须显示显式错误 Alert（如「暂无权限执行此操作」/「当前账号无权执行此操作」），不得把 403 当空表。
+- **默认激活**：`tab` 合法优先；存在 `order_id` 且服务单可用时落服务单；否则默认 Tab（店员/OWNER 维修工单，纯维修师服务单）。无任何可用 Tab 时显示权限提示 Alert，不得静默显示空表。
+- **错误显式化**：「维修工单」与「服务单」非 `20000` 或网络/权限异常（含 403/40300/40305）必须显示显式错误 Alert（如「当前账号无权执行此操作」/「加载维修工单失败」），不得把 403 当空表（不得静默显示空表）。
 - **深链**：支持 `/repair/requests?tab=service&order_id=<id>`，自动切「服务单」并直接请求 `GET /api/user/repair-services/:id` 打开详情 Modal（不依赖列表命中）；消息中心维修服务通知使用该 URL。
-- **列**：admin 模式为 编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情（site_admin 询价阶段可转派）；mine 模式为 维修编码/状态/描述/顾客/报价合计/创建时间/更新时间/详情（只读，不在 PC 新增报价/加价/完成表单）。
-- **交互**：状态筛选 + 起止时间（admin 模式默认近 30 天，前端控制）+ 分页；详情统一复用 `GET /api/user/repair-services/:id`。
+- **列**：统一为 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情（site_admin 询价阶段可转派）；纯维修师只读，不在 PC 新增报价/加价/完成表单。
+- **交互**：状态筛选 + 起止时间（店员/OWNER 默认近 30 天，纯维修师不传 `start`/`end`）+ 分页；详情统一复用 `GET /api/user/repair-services/:id`。
+- **移动端 `/my-repairs`**：店员双 Tab（工单 `GET /api/repair-requests` + 服务单 `GET /api/repair-services?scope=site`）；纯维修师默认服务单工作台 + 工单 Tab 本人/未认领；接口 403/异常显示中文错误文案与重试，不显示误导性空态。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
 

@@ -654,11 +654,11 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 		return
 	}
 	userID := middleware.GetUserID(ctx)
-	role := middleware.GetRole(ctx)
-	// 双上下文可见性（RS-API-3）：顾客按本人归属（JWT 无 tid/oid）；
-	// 员工按 JWT 归属（有 tid/oid，repairServiceStaffAllowed），不得跨租户读。
+	// 双上下文可见性（RS-API-3 / #3656）：顾客按本人归属；
+	// 员工/OWNER 按本商户范围；纯维修师仅可读指派给本人的服务单（同一 Go 谓词）。
 	if rr.UserID != userID {
-		if !isRepairStaffRole(role) || !repairServiceStaffAllowed(rr, ctx) {
+		scope := resolveRepairCallerScope(ctx, database.GetDB().WithContext(ctx))
+		if !canViewServiceOrder(rr, scope, db) {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 			return
 		}
@@ -1995,44 +1995,37 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 // 作用域：scope=mine → 指派给我（本地用户 id）；scope=site → 本网点（oid，回退 tid）。
 func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 	ctx := c.Request.Context()
-	if !isRepairStaffRole(middleware.GetRole(ctx)) {
+	authDB := database.GetDB().WithContext(ctx)
+	caller := resolveRepairCallerScope(ctx, authDB)
+	if !caller.hasCapability() {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
-	db := database.GetDB().WithContext(ctx)
+	// #2134/#3656：显式按统一谓词范围过滤，关闭 GORM 自动租户范围（防求交空集）
+	db := authDB.WithContext(database.IdentityCtx(ctx))
 	scope := c.DefaultQuery("scope", "site")
 
-	// #2134：staff 上下文免除自动租户范围，显式按商户范围 {tid, oid} 过滤
-	scopes := repairServiceTenantScope(ctx)
-	query := db
-	if len(scopes) > 0 {
-		query = db.WithContext(database.IdentityCtx(ctx)).Where("tenant_id IN ?", scopes)
-	}
-	query = query.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
-	me := ""
+	query := db.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
 	switch scope {
 	case "mine":
-		// 指派给我的（technician_id 存本地 users.id；兼容直接存 IAM sub 的历史行）
-		me = localUserIDBySub(db, middleware.GetUserID(ctx))
-		if me == "" {
-			me = middleware.GetUserID(ctx)
+		// 指派给我的（technician_id 双键匹配本地 users.id 与 IAM sub）
+		ids := scopeIdentityIDs(caller)
+		if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
+			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
+			return
 		}
-		query = query.Where("technician_id = ?", me)
+		query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
 	case "site":
-		// #2122：维修服务仅商户层级可见——网点账号（oid 非任何商户组织）不涉及维修服务
-		// #2513：闸门抽为 repairServiceMerchantLevel（唯一判定，与 pending-dispatch 复用）
-		if !repairServiceMerchantLevel(db, ctx) {
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-			return
-		}
-		// #1974 T1 / #2513：服务单无 site 维度 → 只按归属集合过滤，历史带 site_id 的行
-		// 不再被旧谓词的「site 相等 / site 为空」分支静默漏掉（NULL 行照旧命中）。
-		if len(scopes) > 0 {
-			query = query.Where("tenant_id IN ?", scopes)
+		// #3656：店员/OWNER → 本商户服务单；纯维修师 → 仅本人服务单（不泄漏商户全量）。
+		if caller.IsStaff || caller.IsOwner {
+			query = applyServiceOrderVisibility(query, caller)
 		} else {
-			// 员工上下文缺组织信息 → 不泄露任何数据（#688）
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-			return
+			ids := scopeIdentityIDs(caller)
+			if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
+				c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
+				return
+			}
+			query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
 		}
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "查询范围只能是本人或本网点"})
@@ -2070,8 +2063,8 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 		return
 	}
 	// TEMP-DIAG #2134：定位「工作台全 0」——输出上下文与命中行数（确认后移除）
-	log.Printf("[RepairService.ListTasks][diag] scope=%s role=%q tid=%q oid=%q me=%q scopes=%v rows=%d",
-		scope, middleware.GetRole(ctx), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), me, scopes, len(list))
+	log.Printf("[RepairService.ListTasks][diag] scope=%s role=%q tid=%q oid=%q scopes=%v rows=%d",
+		scope, middleware.GetRole(ctx), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), caller.MerchantScopes, len(list))
 	// #2116 修订：工作台瘦身行需要「提交人」——批量回填 user_name（additive 字段）
 	userIDs := make([]string, 0, len(list))
 	for _, rr := range list {

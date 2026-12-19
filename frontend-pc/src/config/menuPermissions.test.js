@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkPermission } from './menuPermissions.js';
+import { checkPermission, REPAIR_LIST_PERMISSION } from './menuPermissions.js';
 
 const MERCHANT_ADMIN_SYS_PERM = 1073740800; // bit 10-29
 const PLATFORM_SYS_PERM = 0b11 | (1 << 5) | (1 << 6) | (1 << 8); // namespace_admin 位图
@@ -103,5 +103,38 @@ test('CHECKPERM_FUNCTIONAL_ROLES：功能角色命中放行，未命中拒绝（
       { roles: ['merchant_staff'] },
     ),
     false,
+  );
+});
+
+// #3656 Rev2：REPAIR_LIST_PERMISSION 对店员功能角色放行（site_member 不再隐藏），无能力 fail-closed。
+test('CHECKPERM_REPAIR_LIST_PERMISSION：店员/技术员功能角色放行，未命中拒绝，requireAll 不误放行', () => {
+  for (const role of ['site_member', 'site_admin', 'merchant_staff', 'merchant_admin', 'repair_technician']) {
+    assert.equal(
+      checkPermission(REPAIR_LIST_PERMISSION, 0, 1 << 0, { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2 }, {
+        roles: [role],
+        businessRole: 'site_member',
+        role: 'STAFF',
+      }),
+      true,
+      `expected ${role} visible`,
+    );
+  }
+  assert.equal(
+    checkPermission(REPAIR_LIST_PERMISSION, 0, 1 << 0, { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2 }, {
+      roles: [],
+      role: 'USER',
+      businessRole: 'customer',
+    }),
+    false,
+  );
+  assert.equal(
+    checkPermission(
+      { ...REPAIR_LIST_PERMISSION, requireAll: true },
+      0,
+      0,
+      { 'repair:read': 1, 'instrument:price_config': 2 },
+      { roles: ['site_member'], role: 'STAFF' },
+    ),
+    true,
   );
 });

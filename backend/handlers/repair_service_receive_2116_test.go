@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -328,7 +329,8 @@ func TestSelectTechnician2122_NoSiteMerchantOnly(t *testing.T) {
 	assert.Empty(t, rr.SiteID, "不应再挂靠网点（site_id 空）")
 }
 
-// TestListTasks2122_SiteStaffInvisible：网点账号 scope=site 看不到维修服务；商户层级可见（#2122）。
+// TestListTasks2122_SiteStaffInvisible：#3656 语义翻转——店员/技师 scope=site 可见本人服务单（≥1）；
+// 商户层级可见本商户服务单（#2122 旧口径「网点账号恒空」由 Owner 2026-12-19 口径取代）。
 func TestListTasks2122_SiteStaffInvisible(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
@@ -347,9 +349,9 @@ func TestListTasks2122_SiteStaffInvisible(t *testing.T) {
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
 		return out.Data.Total
 	}
-	// 网点账号（oid=网点组织）→ 0
+	// 网点/维修师账号（oid=网点组织，指派给本人的服务单）→ 翻转后 ≥1（#3656）
 	siteStaff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
-	assert.Equal(t, 0, list(siteStaff), "网点账号不应看到维修服务")
+	assert.GreaterOrEqual(t, list(siteStaff), 1, "#3656：店员/维修师 scope=site 应可见本人服务单")
 	// 商户层级（oid=商户组织）→ 可见
 	merchant := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF"}
 	assert.GreaterOrEqual(t, list(merchant), 1, "商户层级应可见")
@@ -461,9 +463,11 @@ func TestListMerchantRepairServices2129(t *testing.T) {
 	assert.Equal(t, "顾客", row["customer_name"], "#2229：顾客姓名完整可见（不脱敏）")
 	assert.Equal(t, "用户", row["technician_name"], "维修师名可见（fixture 用户名）")
 
-	// 网点账号（oid=网点组织）→ 授权范围外，空
+	// #3656 语义翻转：指派维修师/店员经统一谓词可见（本人或本商户），不再返回 0
 	site := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
-	_, resp2 := call(site)
+	siteCode, resp2 := call(site)
+	require.Equal(t, http.StatusOK, siteCode)
 	data2 := resp2["data"].(map[string]interface{})
-	assert.Equal(t, float64(0), data2["total"], "网点账号不应看到商户服务单（授权范围）")
+	assert.GreaterOrEqual(t, int(data2["total"].(float64)), 1, "#3656：店员/维修师应可见本人/本商户服务单")
+	assert.Contains(t, fmt.Sprintf("%v", data2["list"]), rr.ID)
 }

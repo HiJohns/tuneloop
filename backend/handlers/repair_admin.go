@@ -14,15 +14,23 @@ import (
 	"github.com/google/uuid"
 )
 
-// ListMerchantRepairRequests returns all repair requests for the merchant's sites.
+// ListMerchantRepairRequests returns repair work orders visible to the caller
+// (#3656: unified visibility predicate — staff/owner/technician; non-capable → 403).
 func ListMerchantRepairRequests(c *gin.Context) {
 	ctx := c.Request.Context()
-	db := database.GetDB().WithContext(ctx)
-	tenantID := middleware.GetTenantID(ctx)
+	authDB := database.GetDB().WithContext(ctx)
+	db := authDB.WithContext(database.IdentityCtx(ctx))
 	status := c.Query("status")
 	siteID := c.Query("site_id")
 
-	query := db.Model(&models.RepairRequest{}).Where("tenant_id = ?", tenantID)
+	scope := resolveRepairCallerScope(ctx, authDB)
+	if !scope.hasCapability() {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "insufficient permissions"})
+		return
+	}
+
+	query := db.Model(&models.RepairRequest{}).Where("type <> ?", repairServiceTypeVal)
+	query = applyWorkOrderVisibility(query, scope)
 	if status != "" {
 		query = query.Where("status = ?", status)
 	}

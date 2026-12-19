@@ -209,7 +209,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | 顾客已寄出（`POST /user/repair-services/:id/ship`） | **维修师** / **商户管理员** | 顾客已寄出 | `repair_svc_receive` / `info` | 「查看维修单」→ `/repair-service-detail?order_id=…`（`ref_id` 或 `action_data.repair_id`） |
 
 - **「顾客已寄出」双收件人**：维修师 `repair_svc_receive`；商户管理员 `info` + `ref_type='repair_service'`（`action_data.repair_id`）。两端都必须有「查看维修单」入口；空 ID 不渲染按钮。
-- **PC 消息中心直达（#3656）**：点击 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign` 或 `ref_type=repair_service`（含 `info`）的通知先 `POST /api/notifications/:id/read`，再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则跳 `/repair/requests?tab=service`；不得仅标已读无导航）。
+- **PC 消息中心直达（#3656）**：点击 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign` 或 `ref_type=repair_service`（含 `info`）的通知先 `POST /api/notifications/:id/read`，再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则跳 `/repair/requests?tab=service`；不得仅标已读无导航）。PC/移动端均不得对 403/40305 静默显示空表。
 - 通知经 `services.Notify` 创建（`type='repair'`、`ref_type='repair_service'`、`ref_id`＝维修单 ID）；`tenant_id` 为空时跳过不发（not null uuid）
 - 前端 `MessageDetail.jsx` 按 `action_type` 渲染按钮；两端导航（weapp `Taro.navigateTo` 完整路由 / H5 `navigate`）
 - 通知失败不阻断主流程（`Notify` 内部 log）
@@ -317,6 +317,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 - 入口区分：小程序「维修」Tab → 「维修工单」（v3 存量，仅员工）/「维修服务」（本文件）
 - **#2084 门禁**：「网点维修服务工作台」卡片仅 **site 角色**（`roles` 含 `site_admin`/`site_member`）可见；纯维修师仅见内联的维修师工作台区块
+- **#3656 Rev2 角色可见性**：店员（含 `site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）双 Tab「维修工单」「维修服务」（工单 `GET /api/repair-requests`，服务单 `GET /api/repair-services?scope=site` 本商户）；纯维修师默认服务单 + 工单 Tab 本人/未认领（后端统一谓词过滤）；维修师 PC 服务单 Tab 只读查看指派给本人的维修服务单（`technician_id` 本人）与详情；跨商户隔离；403/异常显示中文错误文案不静默空表
 - 存量 v3 pending 单：继续走 v3 流程至完结，不迁移
 - 状态机独立：`repair_requests(type='service')` 或新表（实现阶段定，倾向扩展 type）
 
@@ -326,9 +327,9 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 |------|------|
 | 用户（weapp） | 浏览维修师列表/详情 → 创建（维修师锁定）/寄出/支付/加价响应/评价 |
 | 维修师（weapp，**直属商户**） | 报价 / 加价 / 完成修理；**『我的维修』**（活跃会话计数） |
-| 维修师（PC 服务单 Tab，#3656） | 只读查看指派给本人的维修服务单（`GET /api/repair-services?scope=mine`）与详情（`GET /api/user/repair-services/:id`）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
-| 网点员工（weapp + PC） | 分段发运/实填运费 / 触发结算（物流段仍由网点/中转执行）；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）** |
-| 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，#2129）；「维修工单列表」`/repair/requests`；**顾客信息可见**（⚠️ 现 #2129 实现为脱敏——该脱敏属"**受控商户**"设计，**暂不支持受控商户**，需评估移除） |
+| 维修师（PC/移动，#3656 Rev2） | PC `/repair/requests` 双 Tab（「维修工单」本人 `worker_id` + 未认领非终态；「服务单」默认 Tab，`GET /api/admin/repair-services` 仅返回指派给本人的服务单，不传 start/end）与详情（`GET /api/user/repair-services/:id`，仅本人单）；移动端 `/my-repairs` 默认「维修服务」Tab 工作台（`scope=mine`）+ 工单 Tab 本人/未认领（`GET /api/repair-requests` 后端过滤）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
+| 网点员工/店员（weapp + PC，#3656 Rev2） | PC `/repair/requests` 双 Tab（默认「维修工单」本网点/本商户；「服务单」本商户 `GET /api/admin/repair-services`）；移动端 `/my-repairs` 双 Tab（工单 `GET /api/repair-requests`、服务单 `GET /api/repair-services?scope=site` 本商户）；403/异常显示中文错误文案与重试，不得静默空表；分段发运/实填运费 / 触发结算；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）**；163 形态（JWT `fn_roles` 含 site_admin 且本地 roles 仅 site_member）经权威并集识别可见 |
+| 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，handler 统一谓词门控，非 `repair:read` 单一门控）；「维修工单列表」`/repair/requests` 双 Tab；**顾客信息可见**（不脱敏） |
 | 平台管理员（PC） | 全量查看 + 评价审核视角 |
 
 ## RS-13 维修师档案与归属（2026-09-18 设计变更）

@@ -1,9 +1,8 @@
-// #3656 R4：维修工单列表权限/能力判据（纯函数）与源码接线断言（node --test，无 DOM）。
+// #3656 Rev2 R4：维修工单列表权限/能力判据（纯函数）与源码接线断言（node --test，无 DOM）。
 // 输出合同 token（供 scripts/verify-3656.sh r4 断言）：
-//   T3656_PERM_FUNCTIONAL_ROLE=1 T3656_REPAIR_MENU_TECH_VISIBLE=1
-//   T3656_REPAIR_MENU_SITE_MEMBER_HIDDEN=1 T3656_ACCESS_TECH_MINE=1
-//   T3656_ACCESS_ADMIN_SERVICE=1 T3656_ACCESS_MERCHANT_ADMIN_BOTH=1
-//   T3656_ACCESS_SITE_ADMIN_SERVICE_ONLY=1
+//   T3656_PERM_FUNCTIONAL_ROLE=1 T3656_REPAIR_MENU_STAFF_VISIBLE=1
+//   T3656_ACCESS_STAFF_BOTH=1 T3656_ACCESS_TECH_BOTH=1
+//   T3656_ACCESS_OWNER_BOTH=1 T3656_ACCESS_CUSTOMER_NONE=1
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,11 +10,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { checkPermission, REPAIR_LIST_PERMISSION } from '../src/config/menuPermissions.js'
-import { REPAIR_TECHNICIAN_ROLE } from '../src/utils/businessRole.js'
+import { REPAIR_TECHNICIAN_ROLE, REPAIR_STAFF_ROLE_CODES } from '../src/utils/businessRole.js'
 import {
-  canReadMerchantRepairServices,
   getUserRoleCodes,
   hasRepairTechnicianRole,
+  hasRepairStaffRole,
   isWarrantyRepairViewer,
   resolveRepairActiveTab,
   resolveRepairListAccess,
@@ -25,7 +24,6 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url))
 const srcDir = path.join(here, '..', 'src')
 
-// 测试用权限位映射（各权限码独立位）
 const MAPPING = {
   'instrument:read': 0,
   'repair:read': 1,
@@ -34,153 +32,131 @@ const MAPPING = {
 }
 const bit = (code) => 1 << MAPPING[code]
 const CUS_INSTRUMENT_READ = bit('instrument:read')
-const CUS_REPAIR_READ = bit('repair:read')
-const CUS_PRICE_CONFIG = bit('instrument:price_config')
-const CUS_REPAIR_AND_PRICE = CUS_REPAIR_READ | CUS_PRICE_CONFIG
+const CUS_REPAIR_AND_PRICE = bit('repair:read') | bit('instrument:price_config')
 
 const techUser = { roles: ['repair_technician'], role: 'staff', businessRole: 'site_member' }
-const siteMemberUser = { roles: [], role: 'staff', businessRole: 'site_member' }
-const siteAdminUser = { roles: [], role: 'admin', businessRole: 'site_admin' }
-const merchantStaffUser = { roles: [], role: 'staff', businessRole: 'merchant_staff' }
-const merchantAdminUser = { roles: [], role: 'owner', businessRole: 'merchant_admin' }
-const adminRoleMerchantUser = { roles: [], role: 'ADMIN', businessRole: 'merchant_admin' }
-const techPlusStaffUser = { roles: ['repair_technician'], role: 'staff', businessRole: 'merchant_staff' }
+const siteMemberUser = { roles: ['site_member'], role: 'staff', businessRole: 'site_member' }
+const siteAdminUser = { roles: ['site_admin'], role: 'admin', businessRole: 'site_admin' }
+const merchantStaffUser = { roles: ['merchant_staff'], role: 'staff', businessRole: 'merchant_staff' }
+const combined163User = {
+  roles: ['site_member', 'repair_technician', 'site_admin'],
+  role: 'staff',
+  businessRole: 'site_admin',
+}
+const merchantAdminUser = { roles: ['merchant_admin'], role: 'owner', businessRole: 'merchant_admin' }
+const customerUser = { roles: [], role: 'USER', businessRole: 'customer' }
 
 test('checkPermission functionalRoles：命中放行、未命中 fail-closed、requireAll 组合不误放行', () => {
   assert.equal(checkPermission({ functionalRoles: ['repair_technician'] }, 0, 0, MAPPING, techUser), true)
-  // 负例：仅 functionalRoles 且未命中 → false（不得因新增字段放行所有人）
   assert.equal(checkPermission({ functionalRoles: ['repair_technician'] }, 0, 0, MAPPING, siteMemberUser), false)
   assert.equal(checkPermission({ functionalRoles: ['repair_technician'] }, 0, 0, MAPPING, {}), false)
-  // requireAll 与 functionalRoles 组合：functionalRoles 命中即 OR 放行
   assert.equal(
     checkPermission(
-      { sysPermBits: [10], cusPermCodes: ['repair:read'], requireAll: true, functionalRoles: ['repair_technician'] },
+      { sysPermBits: [10], cusPermCodes: ['repair:read'], requireAll: true, functionalRoles: ['site_member'] },
       0,
       0,
       MAPPING,
-      techUser,
+      siteMemberUser,
     ),
     true,
   )
-  // 既有语义不回归：businessRoles / cusPermCodes / sysPermBits
+  // 既有语义不回归
   assert.equal(checkPermission({ businessRoles: ['merchant_admin'] }, 0, 0, MAPPING, merchantAdminUser), true)
-  assert.equal(checkPermission({ cusPermCodes: ['repair:read'] }, 0, CUS_REPAIR_READ, MAPPING, siteAdminUser), true)
+  assert.equal(checkPermission({ cusPermCodes: ['repair:read'] }, 0, CUS_REPAIR_AND_PRICE, MAPPING, siteAdminUser), true)
   assert.equal(checkPermission({ cusPermCodes: ['repair:read'] }, 0, CUS_INSTRUMENT_READ, MAPPING, siteMemberUser), false)
-  assert.equal(checkPermission({ sysPermBits: [10] }, 1 << 10, 0, MAPPING, {}), true)
   console.log('T3656_PERM_FUNCTIONAL_ROLE=1')
 })
 
-test('REPAIR_LIST_PERMISSION 常量与菜单可见性（维修师可见 / site_member 隐藏）', () => {
+test('REPAIR_LIST_PERMISSION：staff/技术员功能角色均可见（site_member 不再隐藏）', () => {
   assert.equal(REPAIR_TECHNICIAN_ROLE, 'repair_technician')
-  assert.deepEqual(REPAIR_LIST_PERMISSION, {
-    cusPermCodes: ['repair:read', 'instrument:price_config'],
-    functionalRoles: [REPAIR_TECHNICIAN_ROLE],
-  })
-  const techVisible = checkPermission(REPAIR_LIST_PERMISSION, 0, CUS_INSTRUMENT_READ, MAPPING, techUser)
-  const siteMemberVisible = checkPermission(REPAIR_LIST_PERMISSION, 0, CUS_INSTRUMENT_READ, MAPPING, siteMemberUser)
-  assert.equal(techVisible, true)
-  assert.equal(siteMemberVisible, false)
-  if (techVisible) console.log('T3656_REPAIR_MENU_TECH_VISIBLE=1')
-  if (!siteMemberVisible) console.log('T3656_REPAIR_MENU_SITE_MEMBER_HIDDEN=1')
+  assert.deepEqual([...REPAIR_STAFF_ROLE_CODES], ['site_member', 'site_admin', 'merchant_staff', 'merchant_admin'])
+  assert.deepEqual(REPAIR_LIST_PERMISSION.cusPermCodes, ['repair:read', 'instrument:price_config'])
+  assert.deepEqual(REPAIR_LIST_PERMISSION.functionalRoles, [
+    REPAIR_TECHNICIAN_ROLE,
+    ...REPAIR_STAFF_ROLE_CODES,
+  ])
+  assert.deepEqual(REPAIR_LIST_PERMISSION.businessRoles, ['merchant_admin', 'site_admin'])
+  for (const userInfo of [techUser, siteMemberUser, siteAdminUser, merchantStaffUser, combined163User]) {
+    const visible = checkPermission(REPAIR_LIST_PERMISSION, 0, CUS_INSTRUMENT_READ, MAPPING, userInfo)
+    assert.equal(visible, true, `expected menu visible for ${JSON.stringify(userInfo)}`)
+  }
+  // 负例：仅 functionalRoles 未命中且无 cus/business → fail-closed
+  assert.equal(checkPermission(REPAIR_LIST_PERMISSION, 0, CUS_INSTRUMENT_READ, MAPPING, customerUser), false)
+  assert.equal(checkPermission(REPAIR_LIST_PERMISSION, 0, 0, MAPPING, {}), false)
+  console.log('T3656_REPAIR_MENU_STAFF_VISIBLE=1')
 })
 
-test('resolveRepairListAccess：纯维修师 → 仅服务单 mine，默认服务单', () => {
+test('resolveRepairListAccess：店员（site_member/site_admin/merchant_staff/163）→ 双 Tab 默认维修工单', () => {
+  for (const userInfo of [siteMemberUser, siteAdminUser, merchantStaffUser, combined163User, merchantAdminUser]) {
+    const access = resolveRepairListAccess({
+      userInfo,
+      sysPerm: 0,
+      cusPerm: CUS_INSTRUMENT_READ,
+      mapping: MAPPING,
+    })
+    assert.deepEqual(access.tabs, ['warranty', 'service'], `tabs for ${JSON.stringify(userInfo)}`)
+    assert.equal(access.defaultTab, 'warranty')
+    assert.equal(access.serviceRangeMode, 'recent')
+  }
+  console.log('T3656_ACCESS_STAFF_BOTH=1')
+  console.log('T3656_ACCESS_OWNER_BOTH=1')
+})
+
+test('resolveRepairListAccess：纯维修师 → 双 Tab 默认服务单（不传 start/end）', () => {
   const access = resolveRepairListAccess({
     userInfo: techUser,
     sysPerm: 0,
     cusPerm: CUS_INSTRUMENT_READ,
     mapping: MAPPING,
   })
-  assert.deepEqual(access.tabs, ['service'])
-  assert.equal(access.serviceMode, 'mine')
+  assert.deepEqual(access.tabs, ['warranty', 'service'])
   assert.equal(access.defaultTab, 'service')
-  console.log('T3656_ACCESS_TECH_MINE=1')
+  assert.equal(access.serviceRangeMode, 'all')
+  console.log('T3656_ACCESS_TECH_BOTH=1')
 })
 
-test('resolveRepairListAccess：site_admin / merchant_staff（repair:read）→ 仅服务单 admin', () => {
-  for (const userInfo of [siteAdminUser, merchantStaffUser]) {
+test('resolveRepairListAccess 负例：顾客/未知/空输入无 Tab 且默认空', () => {
+  for (const userInfo of [customerUser, null, undefined, {}]) {
     const access = resolveRepairListAccess({
       userInfo,
       sysPerm: 0,
-      cusPerm: CUS_REPAIR_READ | CUS_INSTRUMENT_READ,
-      mapping: MAPPING,
+      cusPerm: 0,
+      mapping: {},
     })
-    assert.deepEqual(access.tabs, ['service'])
-    assert.equal(access.serviceMode, 'admin')
-    assert.equal(access.defaultTab, 'service')
+    assert.deepEqual(access.tabs, [])
+    assert.equal(access.defaultTab, '')
+    assert.equal(access.serviceRangeMode, null)
   }
-  console.log('T3656_ACCESS_ADMIN_SERVICE=1')
-  console.log('T3656_ACCESS_SITE_ADMIN_SERVICE_ONLY=1')
+  console.log('T3656_ACCESS_CUSTOMER_NONE=1')
 })
 
-test('resolveRepairListAccess：merchant_admin（role=owner + repair:read）→ 双 Tab 默认维修工单', () => {
-  const access = resolveRepairListAccess({
-    userInfo: merchantAdminUser,
-    sysPerm: 0,
-    cusPerm: CUS_REPAIR_AND_PRICE,
-    mapping: MAPPING,
-  })
-  assert.deepEqual(access.tabs, ['warranty', 'service'])
-  assert.equal(access.serviceMode, 'admin')
-  assert.equal(access.defaultTab, 'warranty')
-  console.log('T3656_ACCESS_MERCHANT_ADMIN_BOTH=1')
-  // role=ADMIN 的商户管理员不误显「维修工单」（后端 RequireRole("OWNER") 对偶）
-  const adminOnly = resolveRepairListAccess({
-    userInfo: adminRoleMerchantUser,
-    sysPerm: 0,
-    cusPerm: CUS_REPAIR_AND_PRICE,
-    mapping: MAPPING,
-  })
-  assert.deepEqual(adminOnly.tabs, ['service'])
-  assert.equal(adminOnly.serviceMode, 'admin')
-})
-
-test('resolveRepairListAccess 负例：site_member 无 Tab；维修师兼 merchant_staff 优先 admin', () => {
-  const none = resolveRepairListAccess({
-    userInfo: siteMemberUser,
-    sysPerm: 0,
-    cusPerm: CUS_INSTRUMENT_READ,
-    mapping: MAPPING,
-  })
-  assert.deepEqual(none.tabs, [])
-  assert.equal(none.serviceMode, null)
-  assert.equal(none.defaultTab, '')
-
-  const dual = resolveRepairListAccess({
-    userInfo: techPlusStaffUser,
-    sysPerm: 0,
-    cusPerm: CUS_REPAIR_READ | CUS_INSTRUMENT_READ,
-    mapping: MAPPING,
-  })
-  assert.deepEqual(dual.tabs, ['service'])
-  assert.equal(dual.serviceMode, 'admin')
-  // 未知/空 userInfo fail-closed
-  const empty = resolveRepairListAccess({ userInfo: null, sysPerm: 0, cusPerm: 0, mapping: {} })
-  assert.deepEqual(empty.tabs, [])
-})
-
-test('角色/判据辅助函数：getUserRoleCodes / hasRepairTechnicianRole / isWarrantyRepairViewer / canReadMerchantRepairServices', () => {
+test('角色/判据辅助函数：getUserRoleCodes / hasRepairTechnicianRole / hasRepairStaffRole / isWarrantyRepairViewer', () => {
   assert.deepEqual(getUserRoleCodes({ roles: [' Repair_Technician ', 'REPAIR_TECHNICIAN'], role: 'Staff' }), [
     'repair_technician',
     'staff',
   ])
+  assert.deepEqual(getUserRoleCodes({ fn_roles: ['site_member'], role: 'STAFF' }), ['site_member', 'staff'])
   assert.deepEqual(getUserRoleCodes(null), [])
   assert.equal(hasRepairTechnicianRole(techUser), true)
+  assert.equal(hasRepairTechnicianRole(combined163User), true)
   assert.equal(hasRepairTechnicianRole({ roles: ['merchant_staff'], role: 'staff' }), false)
+  assert.equal(hasRepairStaffRole(siteMemberUser), true)
+  assert.equal(hasRepairStaffRole(merchantStaffUser), true)
+  assert.equal(hasRepairStaffRole(techUser), false)
+  assert.equal(hasRepairStaffRole(combined163User), true)
   assert.equal(isWarrantyRepairViewer({ role: 'owner' }), true)
   assert.equal(isWarrantyRepairViewer({ role: ' OWNER ' }), true)
   assert.equal(isWarrantyRepairViewer({ role: 'admin' }), false)
-  assert.equal(canReadMerchantRepairServices(0, CUS_REPAIR_READ, MAPPING, siteAdminUser), true)
-  assert.equal(canReadMerchantRepairServices(0, CUS_INSTRUMENT_READ, MAPPING, techUser), false)
 })
 
 test('resolveRepairActiveTab：tab 合法优先、order_id 落服务单、非法 tab 回退默认', () => {
   const tabs = ['warranty', 'service']
   assert.equal(resolveRepairActiveTab(tabs, 'warranty', new URLSearchParams('tab=service')), 'service')
   assert.equal(resolveRepairActiveTab(tabs, 'warranty', new URLSearchParams('order_id=abc')), 'service')
-  assert.equal(resolveRepairActiveTab(['service'], 'service', new URLSearchParams('order_id=abc')), 'service')
+  assert.equal(resolveRepairActiveTab(tabs, 'service', new URLSearchParams('order_id=abc')), 'service')
   assert.equal(resolveRepairActiveTab(tabs, 'warranty', new URLSearchParams('tab=bogus')), 'warranty')
   assert.equal(resolveRepairActiveTab(tabs, 'warranty', new URLSearchParams('')), 'warranty')
+  assert.equal(resolveRepairActiveTab(tabs, 'service', new URLSearchParams('')), 'service')
   assert.equal(resolveRepairActiveTab([], '', new URLSearchParams('tab=service')), '')
 })
 
@@ -198,7 +174,7 @@ test('sumRepairServiceQuoteCents：quote_total_cents 优先；否则三项合计
   )
 })
 
-test('源码接线：App.jsx 菜单/路由共用 REPAIR_LIST_PERMISSION；MerchantRepairList 消费判据；NotificationCenter 无 ACTION_ROUTES', () => {
+test('源码接线：App.jsx 共用 REPAIR_LIST_PERMISSION；MerchantRepairList 统一端点；NotificationCenter 无 ACTION_ROUTES', () => {
   const appSrc = fs.readFileSync(path.join(srcDir, 'App.jsx'), 'utf8')
   const menuPermSrc = fs.readFileSync(path.join(srcDir, 'config', 'menuPermissions.js'), 'utf8')
   const listSrc = fs.readFileSync(path.join(srcDir, 'pages', 'admin', 'repair', 'MerchantRepairList.jsx'), 'utf8')
@@ -212,13 +188,15 @@ test('源码接线：App.jsx 菜单/路由共用 REPAIR_LIST_PERMISSION；Mercha
   assert.equal(legacy.length, 0, `legacy instrument:read gate on /repair/requests must be gone: ${legacy.join(' | ')}`)
 
   assert.match(menuPermSrc, /const REPAIR_LIST_PERMISSION = \{/)
-  assert.match(menuPermSrc, /functionalRoles: \[REPAIR_TECHNICIAN_ROLE\]/)
+  assert.match(menuPermSrc, /functionalRoles: \[REPAIR_TECHNICIAN_ROLE, \.\.\.REPAIR_STAFF_ROLE_CODES\]/)
   assert.match(menuPermSrc, /REPAIR_LIST_PERMISSION,/)
 
   assert.match(listSrc, /resolveRepairListAccess/)
   assert.match(listSrc, /useSearchParams/)
-  assert.match(listSrc, /\/repair-services/)
-  assert.match(listSrc, /scope=mine/)
+  assert.match(listSrc, /\/merchant\/repair-requests/)
+  assert.match(listSrc, /\/admin\/repair-services/)
+  assert.doesNotMatch(listSrc, /mode === 'mine'/)
+  assert.doesNotMatch(listSrc, /scope=mine/)
 
   assert.match(notifSrc, /resolveNotificationRoute/)
   assert.doesNotMatch(notifSrc, /ACTION_ROUTES/)

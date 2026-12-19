@@ -7,7 +7,7 @@ import { api, technicianApi } from '../../../services/api'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../../utils/date'
 import { resolveErrorMessage } from '../../../services/errorMessages'
 import { userFacingErrorMessage } from '../../../services/apiError'
-import { resolveRepairListAccess, resolveRepairActiveTab, sumRepairServiceQuoteCents } from '../../../utils/repairAccess'
+import { resolveRepairListAccess, resolveRepairActiveTab } from '../../../utils/repairAccess'
 
 const statusLabels = {
   pending_assessment: '待估价', transit_processing: '中转处理中',
@@ -57,10 +57,10 @@ function readLocalJSON(key, fallback) {
 }
 
 // #3656：单一能力判据 resolveRepairListAccess — 按角色/权限生成 Tab 与默认 Tab：
-// - 商户管理员（JWT role=OWNER）有「维修工单」；非 owner 不渲染、不请求 merchant 端点
-// - 「服务单」admin 模式（repair:read / 系统级）走 /admin/repair-services；
-//   纯维修师（functionalRoles=repair_technician）mine 模式走 /api/repair-services?scope=mine
-// - 无任何能力（如仅 instrument:read 的 site_member）→ 无 Tab，显式提示（不静默空表）
+// - 店员/OWNER/维修师均双 Tab（维修工单 / 服务单）；纯维修师默认服务单，其余默认维修工单
+// - 统一端点：维修工单 `GET /api/merchant/repair-requests`；服务单 `GET /api/admin/repair-services`
+//   （后端统一可见性谓词过滤；纯维修师不传 start/end 展示其全部本人服务单）
+// - 无任何能力（如顾客 / 未知身份）→ 无 Tab，显式提示（不静默空表）
 export default function MerchantRepairList() {
   const [searchParams] = useSearchParams()
   const searchKey = searchParams.toString()
@@ -73,10 +73,10 @@ export default function MerchantRepairList() {
       const mapping = readLocalJSON('permission_mapping', {})
       return resolveRepairListAccess({ userInfo, sysPerm, cusPerm, mapping })
     } catch {
-      return { tabs: [], serviceMode: null, defaultTab: '' }
+      return { tabs: [], defaultTab: '', serviceRangeMode: null }
     }
   }, [])
-  const { tabs, serviceMode, defaultTab } = access
+  const { tabs, defaultTab, serviceRangeMode } = access
   const [activeTab, setActiveTab] = useState(() => resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
   useEffect(() => {
     setActiveTab(resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
@@ -95,7 +95,7 @@ export default function MerchantRepairList() {
     items.push({ key: 'warranty', label: '维修工单', children: <WarrantyList /> })
   }
   if (tabs.includes('service')) {
-    items.push({ key: 'service', label: '服务单', children: <ServiceList mode={serviceMode} activeOrderId={orderId} /> })
+    items.push({ key: 'service', label: '服务单', children: <ServiceList allTime={serviceRangeMode === 'all'} activeOrderId={orderId} /> })
   }
   return (
     <Card title="维修管理">
@@ -158,9 +158,9 @@ function WarrantyList() {
 }
 
 // #1952：维修服务（type='service'）列表 + 详情（报价/加价/分段物流/结算/评价）
-// #3656：mode='admin'（repair:read）走 /api/admin/repair-services；mode='mine'（纯维修师）
-// 走 /api/repair-services?scope=mine；详情统一 /api/user/repair-services/:id。
-function ServiceList({ mode = 'admin', activeOrderId = '' }) {
+// #3656：统一调用 GET /api/admin/repair-services（后端统一谓词过滤）；纯维修师
+// （allTime=true）不传 start/end 以展示全部本人服务单；详情统一 /api/user/repair-services/:id。
+function ServiceList({ allTime = false, activeOrderId = '' }) {
   const [list, setList] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -219,21 +219,15 @@ function ServiceList({ mode = 'admin', activeOrderId = '' }) {
   useEffect(() => {
     setLoading(true)
     setLoadError('')
-    let req
-    if (mode === 'mine') {
-      // #3656：纯维修师任务列表（scope=mine 按 technician_id 匹配本人），不传 start/end
-      const params = { scope: 'mine' }
-      if (statusFilter) params.status = statusFilter
-      req = api.get('/repair-services', { params })
-    } else {
-      // #2129：PC 服务单列表——授权范围=商户组织（网点账号后端自然为空）+ start/end + 分页
-      const params = { page, page_size: pageSize }
-      if (statusFilter) params.status = statusFilter
+    // #3656：所有店员/OWNER/维修师统一调用 /admin/repair-services（后端统一谓词过滤）；
+    // 纯维修师（allTime）不传 start/end，展示全部指派给本人的服务单。
+    const params = { page, page_size: pageSize }
+    if (statusFilter) params.status = statusFilter
+    if (!allTime) {
       if (range && range[0]) params.start = range[0].toISOString()
       if (range && range[1]) params.end = range[1].toISOString()
-      req = api.get('/admin/repair-services', { params })
     }
-    req.then(r => {
+    api.get('/admin/repair-services', { params }).then(r => {
       if (r.code === 20000) {
         setList(r.data?.list || [])
         setTotal(r.data?.total || 0)
@@ -243,7 +237,7 @@ function ServiceList({ mode = 'admin', activeOrderId = '' }) {
     }).catch(e => {
       setLoadError(userFacingErrorMessage(e, '加载维修服务单失败'))
     }).finally(() => setLoading(false))
-  }, [mode, statusFilter, page, pageSize, range, refreshKey])
+  }, [allTime, statusFilter, page, pageSize, range, refreshKey])
 
   function openDetail(id) {
     if (!id) return
@@ -285,22 +279,7 @@ function ServiceList({ mode = 'admin', activeOrderId = '' }) {
     ) },
   ]
 
-  const mineColumns = [
-    { title: '维修编码', dataIndex: 'repair_code', key: 'repair_code', render: v => v || '-' },
-    { title: '状态', dataIndex: 'status', key: 'status', render: s => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
-    { title: '描述', dataIndex: 'description', key: 'description', render: v => v || '-' },
-    { title: '顾客', dataIndex: 'user_name', key: 'user_name', render: v => v || '-' },
-    { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(sumRepairServiceQuoteCents(r)) },
-    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
-    { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
-    { title: '操作', key: 'action', render: (_, r) => (
-      <Space size={8}>
-        <a onClick={() => openDetail(r.id)}>详情</a>
-      </Space>
-    ) },
-  ]
-
-  const columns = mode === 'mine' ? mineColumns : adminColumns
+  const columns = adminColumns
 
   // 详情：评价展示（评分/留言/照片预览）—— #1952 验收项
   // #白屏修复：JSX 在渲染期即求值（即使 Modal 未打开），detail 初值 null——一律安全解引用
@@ -317,8 +296,8 @@ function ServiceList({ mode = 'admin', activeOrderId = '' }) {
           <Select.Option value="">全部</Select.Option>
           {Object.entries(svcStatusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
         </Select>
-        {/* #2129：默认近 30 天；未来扩展筛选只改前端 */}
-        {mode === 'mine' ? null : (
+        {/* #2129/#3656：店员/OWNER 默认近 30 天；纯维修师不传 start/end（隐藏时间范围） */}
+        {allTime ? null : (
           <DatePicker.RangePicker
             value={range}
             onChange={(v) => { setPage(1); setRange(v) }}
