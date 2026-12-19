@@ -71,6 +71,17 @@ func repairServicePaymentAmount(rr *models.RepairRequest) (models.Cents, string)
 		if rr.AdjustedQuoteCents == nil {
 			return 0, "缺少调整后的金额，请让维修师傅重新提交费用调整"
 		}
+		// #3662：拆分加价按「新总价 −（原修理费 + 原物料费）」补差；
+		// 旧 payload/历史记录保持 #3622 旧公式「新修理费总价 − 原修理费」。
+		if rr.AdjustLaborCents != nil && rr.AdjustMaterialCents != nil {
+			newTotal := *rr.AdjustLaborCents + *rr.AdjustMaterialCents
+			originalTotal := *rr.QuoteRepairCents + repairServiceMaterialCents(rr)
+			diff := newTotal - originalTotal
+			if diff < 0 {
+				diff = 0
+			}
+			return diff, ""
+		}
 		diff := *rr.AdjustedQuoteCents - *rr.QuoteRepairCents
 		if diff < 0 {
 			diff = 0
@@ -94,7 +105,12 @@ func repairServiceMaterialCents(rr *models.RepairRequest) models.Cents {
 }
 
 // repairServiceActualCents 结算实际应付 = 修理费基准 + 料钱 + Σ物流段实填（#2085）
+// #3662：拆分加价（新工时费/新物料费非空且未被拒绝）的新总价已含新物料费，
+// 直接按 新工时费 + 新物料费 + 物流段结算，避免重复加原 quote_material_cents。
 func repairServiceActualCents(rr *models.RepairRequest, legsTotal models.Cents) models.Cents {
+	if rr.QuoteStatus != "declined" && rr.AdjustLaborCents != nil && rr.AdjustMaterialCents != nil {
+		return *rr.AdjustLaborCents + *rr.AdjustMaterialCents + legsTotal
+	}
 	return repairServiceRepairOnly(rr) + repairServiceMaterialCents(rr) + legsTotal
 }
 
@@ -1431,10 +1447,12 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 // adjust_note（加价说明，≤200 字）, incurred_cents（必选必填：已产生检测/前置工时费；可选须省略或 0）}
 func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	var body struct {
-		NewQuoteCents int64  `json:"new_quote_cents" binding:"required"`
-		IncurredCents *int64 `json:"incurred_cents"`
-		AdjustType    string `json:"adjust_type" binding:"required"`
-		AdjustNote    string `json:"adjust_note" binding:"required"`
+		NewQuoteCents       int64  `json:"new_quote_cents" binding:"required"`
+		AdjustLaborCents    *int64 `json:"adjust_labor_cents"`
+		AdjustMaterialCents *int64 `json:"adjust_material_cents"`
+		IncurredCents       *int64 `json:"incurred_cents"`
+		AdjustType          string `json:"adjust_type" binding:"required"`
+		AdjustNote          string `json:"adjust_note" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg；金额关系是业务校验（下一分支）
@@ -1445,6 +1463,26 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	if body.NewQuoteCents < 0 || (body.IncurredCents != nil && *body.IncurredCents < 0) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新报价与实际发生费用不能为空"})
 		return
+	}
+	// #3662：拆分加价校验（工时费/物料费成对提供；旧 payload 两者皆缺则保持 #3622 旧语义）。
+	splitPresent := body.AdjustLaborCents != nil || body.AdjustMaterialCents != nil
+	if splitPresent {
+		if body.AdjustLaborCents == nil || body.AdjustMaterialCents == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请同时填写工时费与物料费"})
+			return
+		}
+		if *body.AdjustLaborCents < 0 || *body.AdjustMaterialCents < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "工时费与物料费不能为负"})
+			return
+		}
+		if *body.AdjustLaborCents <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写正确的工时费"})
+			return
+		}
+		if body.NewQuoteCents != *body.AdjustLaborCents+*body.AdjustMaterialCents {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新总价与工时费、物料费之和不一致"})
+			return
+		}
 	}
 	if body.AdjustType != models.RepairAdjustTypeMandatory && body.AdjustType != models.RepairAdjustTypeOptional {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择加价类型（必选加价或可选增项）"})
@@ -1511,6 +1549,14 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		"status":               models.RepairReqStatusAdjustPending,
 		"updated_at":           time.Now(),
 	}
+	if splitPresent {
+		updates["adjust_labor_cents"] = models.Cents(*body.AdjustLaborCents)
+		updates["adjust_material_cents"] = models.Cents(*body.AdjustMaterialCents)
+	} else {
+		// 旧 payload：两拆分列保持 NULL，结算/展示走历史口径。
+		updates["adjust_labor_cents"] = nil
+		updates["adjust_material_cents"] = nil
+	}
 	var incurredResp int64
 	if body.AdjustType == models.RepairAdjustTypeMandatory {
 		updates["incurred_repair_cents"] = models.Cents(*body.IncurredCents)
@@ -1524,8 +1570,15 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交费用调整失败"})
 		return
 	}
-	// 用户继续时应付**差价**（新总价 − 原报价修理费），非全额
-	diff := body.NewQuoteCents - int64(*rr.QuoteRepairCents)
+	// 用户继续时应付**差价**，非全额：
+	// 拆分请求 = 新总价 −（原修理费 + 原物料费）；旧 payload = 新修理费总价 − 原修理费。
+	var diff int64
+	if splitPresent {
+		diff = (*body.AdjustLaborCents + *body.AdjustMaterialCents) -
+			(int64(*rr.QuoteRepairCents) + int64(repairServiceMaterialCents(rr)))
+	} else {
+		diff = body.NewQuoteCents - int64(*rr.QuoteRepairCents)
+	}
 	if diff < 0 {
 		diff = 0
 	}
@@ -1534,37 +1587,68 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		codeStr = *rr.RepairCode
 	}
 	if body.AdjustType == models.RepairAdjustTypeMandatory {
-		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
-			fmt.Sprintf("发起必选加价：新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
-				yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		if splitPresent {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起必选加价：新工时费 %s 元，新物料费 %s 元，新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
+					yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
+					yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		} else {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起必选加价：新总价 %s 元，已产生检测/前置工时费 %s 元，说明：%s",
+					yuanCents(body.NewQuoteCents), yuanCents(incurredResp), note))
+		}
 		if rr.TenantID != "" {
 			customerID := localUserIDBySub(db, rr.UserID)
 			if customerID == "" {
 				customerID = rr.UserID
 			}
+			notifyContent := fmt.Sprintf("维修单（%s）有新的必选加价申请：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。", codeStr, note)
+			if splitPresent {
+				notifyContent = fmt.Sprintf("维修单（%s）有新的必选加价申请：工时费 %s 元、物料费 %s 元、新总价 %s 元，说明：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。",
+					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents), yuanCents(body.NewQuoteCents), note)
+			}
 			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
-				fmt.Sprintf("维修单（%s）有新的必选加价申请：%s。同意需补差价，拒绝将终止维修并按已产生检测/前置工时费结算退款。", codeStr, note),
-				rr.ID, "repair_service", "repair_svc_adjust")
+				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	} else {
-		appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
-			fmt.Sprintf("发起可选增项：新总价 %s 元，说明：%s", yuanCents(body.NewQuoteCents), note))
+		if splitPresent {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起可选增项：新工时费 %s 元，新物料费 %s 元，新总价 %s 元，说明：%s",
+					yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
+					yuanCents(body.NewQuoteCents), note))
+		} else {
+			appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_requested",
+				fmt.Sprintf("发起可选增项：新总价 %s 元，说明：%s", yuanCents(body.NewQuoteCents), note))
+		}
 		// #2090：通知顾客（加价待确认）
 		if rr.TenantID != "" {
 			customerID := localUserIDBySub(db, rr.UserID)
 			if customerID == "" {
 				customerID = rr.UserID
 			}
+			notifyContent := fmt.Sprintf("维修单（%s）有新的可选增项申请：%s。同意需补差价，拒绝仍按原报价继续基础维修。", codeStr, note)
+			if splitPresent {
+				notifyContent = fmt.Sprintf("维修单（%s）有新的可选增项申请：工时费 %s 元、物料费 %s 元、新总价 %s 元，说明：%s。同意需补差价，拒绝仍按原报价继续基础维修。",
+					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents), yuanCents(body.NewQuoteCents), note)
+			}
 			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
-				fmt.Sprintf("维修单（%s）有新的可选增项申请：%s。同意需补差价，拒绝仍按原报价继续基础维修。", codeStr, note),
-				rr.ID, "repair_service", "repair_svc_adjust")
+				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+	respData := gin.H{
 		"id": rr.ID, "status": models.RepairReqStatusAdjustPending,
 		"payable_cents": diff, "incurred_cents": incurredResp,
 		"adjust_type": body.AdjustType, "adjust_note": note,
-	}})
+		"new_quote_cents": body.NewQuoteCents,
+	}
+	if splitPresent {
+		respData["adjust_labor_cents"] = *body.AdjustLaborCents
+		respData["adjust_material_cents"] = *body.AdjustMaterialCents
+	} else {
+		respData["adjust_labor_cents"] = nil
+		respData["adjust_material_cents"] = nil
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": respData})
 }
 
 // AdjustAccept POST /api/user/repair-services/:id/adjust/accept

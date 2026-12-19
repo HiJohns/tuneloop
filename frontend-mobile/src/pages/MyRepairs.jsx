@@ -12,6 +12,7 @@ import SegmentedTabs from '../components/SegmentedTabs' // #2150 统一分段控
 import BottomNavWeapp from '../components-weapp/BottomNav'
 import { formatBeijingDate, repairStatusLabel } from '../utils/format'
 import { t } from '../i18n'
+import { adjustPendingDiff } from '../utils/repairService'
 
 
 const statusLabels = {
@@ -249,7 +250,7 @@ export default function MyRepairs() {
     if (s.status === 'pending_quote') return s.technician_id ? '等待维修师报价' : '待选择维修师'
     if (s.status === 'pending_payment') return '待接受报价并支付'
     if (s.status === 'adjust_pending') {
-      const diff = (s.adjusted_quote_cents || 0) - (s.quote_repair_cents || 0)
+      const diff = adjustPendingDiff(s) || 0
       return `待决定：继续需补差价 ¥${formatCents(Math.max(0, diff))}`
     }
     if (s.status === 'closed') {

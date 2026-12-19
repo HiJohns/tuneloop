@@ -60,7 +60,7 @@ describe('TECH 共享加价表单', () => {
 
     const noteInput = screen.getByPlaceholderText('请说明加价理由/费用依据')
     fireEvent.input(noteInput, { target: { value: '更换琴桥' } })
-    fireEvent.input(screen.getByPlaceholderText('如 300'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(calls.length).toBeGreaterThanOrEqual(1) }, { timeout: 5000 })
     const optBody = JSON.parse(calls[0].body)
@@ -68,6 +68,8 @@ describe('TECH 共享加价表单', () => {
       optBody.adjust_type === 'optional' &&
       optBody.adjust_note === '更换琴桥' &&
       optBody.new_quote_cents === 30000 &&
+      optBody.adjust_labor_cents === 30000 &&
+      optBody.adjust_material_cents === 0 &&
       (optBody.incurred_cents === undefined || optBody.incurred_cents === 0)
     emit(`TECH_OPTIONAL_PAYLOAD_OK=${bit(optPayloadOk)}`)
     expect(optPayloadOk).toBe(true)
@@ -80,7 +82,7 @@ describe('TECH 共享加价表单', () => {
     fireEvent.click(screen.getByText('必选加价'))
     await waitFor(() => { expect(!!screen.queryByPlaceholderText('如 50')).toBe(true) }, { timeout: 5000 })
     fireEvent.input(screen.getByPlaceholderText('请说明加价理由/费用依据'), { target: { value: '主板损坏' } })
-    fireEvent.input(screen.getByPlaceholderText('如 300'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(alertSpy).toHaveBeenCalled() }, { timeout: 5000 })
     const blocked = calls.length === 0 &&
@@ -97,6 +99,8 @@ describe('TECH 共享加价表单', () => {
       manBody.adjust_type === 'mandatory' &&
       manBody.adjust_note === '主板损坏' &&
       manBody.new_quote_cents === 30000 &&
+      manBody.adjust_labor_cents === 30000 &&
+      manBody.adjust_material_cents === 0 &&
       manBody.incurred_cents === 5000
     emit(`TECH_MANDATORY_PAYLOAD_OK=${bit(manPayloadOk)}`)
     expect(manPayloadOk).toBe(true)
