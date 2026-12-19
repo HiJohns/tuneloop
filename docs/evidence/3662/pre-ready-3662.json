@@ -1,12 +1,12 @@
 {
   "issue": 3662,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3662/tmp/pre-ready-3662.RdO88h/plan.md",
-  "plan_sha256": "32fabfed5524bd90aae4bd0f9211a99e99d11fb7307e12d64ba7ac6cb1d19ac6",
+  "plan": "/tmp/opencode/tuneloop/wt-3662/tmp/pre-ready-3662.pI7Tq9/plan.md",
+  "plan_sha256": "322f769dac34836eace028b95870a6907f5edb7da50df2fde0d071ac48947de9",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.7b52d8765674",
-    "commit": "7b52d87656749745a14e12ad7e3ad16707649d74",
+    "build": "1.0.194fdee4ce38",
+    "commit": "194fdee4ce3862b952aba03a82a5ff6d1d3ab923",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3662.md",
-  "timestamp": "20261219-124151",
+  "timestamp": "20261219-142927",
   "checks": [
     {
       "id": "P1",
@@ -44,7 +44,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 3 affected command(s) passed"
+      "detail": "all 4 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 3ff8c19 is an ancestor of HEAD"
+      "detail": "claim-time base fb80d0e is an ancestor of HEAD"
     },
     {
       "id": "P20",
