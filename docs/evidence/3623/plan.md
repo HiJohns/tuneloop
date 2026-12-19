@@ -1,15 +1,16 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3623 — [Enhancement][组织/人员] 网点成员移除收敛为转出申请→商户管理员审批：网点单动作，单/多身份由商户管理员处理
 Checks-Index: v1
 
 Tags: enhancement, code:go, code:js, api-contract, doc, migration, ui
 
-> selector（唯一权威）：`bash ~/.config/opencode/scripts/select-checks.sh --tags "enhancement,code:go,code:js,api-contract,doc,migration,ui" --files "backend/handlers/site_member.go,backend/handlers/merchant_member.go,backend/handlers/site_member_transfer.go,backend/models/models.go,backend/database/db.go,backend/database/migrations/20261218001_site_member_transfer_requests_3623.up.sql,frontend-pc/src/components/SiteMemberManagement.jsx,frontend-pc/src/pages/InviteManagement.jsx,docs/cases/organization.md,docs/cases/user-management.md,docs/spec/api/api.md,docs/spec/ui/ui.md,docs/spec/permissions.md" --list`
+> selector（唯一权威）：`bash ~/.config/opencode/scripts/select-checks.sh --tags "enhancement,code:go,code:js,api-contract,doc,migration,ui" --files "backend/handlers/site_member.go,backend/handlers/merchant_member.go,backend/handlers/site_member_transfer.go,backend/models/models.go,backend/database/db.go,backend/database/migrations/20261218002_site_member_transfer_requests_3623.up.sql,frontend-pc/src/components/SiteMemberManagement.jsx,frontend-pc/src/pages/InviteManagement.jsx,docs/cases/organization.md,docs/cases/user-management.md,docs/spec/api/api.md,docs/spec/ui/ui.md,docs/spec/permissions.md" --list`
 > → `light-heavy` / `verification-matrix` / `plan-completeness` / `api-path-check` / `contract-check`。
 > `WARN:CHECK_UNKNOWN_TAG enhancement`（Issue 宽泛标签，非任务特征，登记于 Decision Lock D10）；`WARN:CHECK_CAP dropped=external-api-check.md,enum-validation.md,import-removal.md,reachability.md,silent-error-check.md,test-and-audit-card.md,diag-feasibility.md,fn-contract-check.md,core-doc-check.md,core-update-audit.md,design-doc-coverage.md,db-migration-check.md,migration-audit.md,frontend-ui-interaction-check.md,i18n-scan.md,presentation-contract.md,render-smoke-check.md,rich-content-check.md,ux-walkthrough.md,frontend-diag.md`。未选模块不打开，按内联最小步骤承担并记录：`SKIP:CHECK_NOT_SELECTED db-migration-check` 由 §1.1 迁移/模型/工件登记与 R5 fresh 测试库运行覆盖；`SKIP:CHECK_NOT_SELECTED migration-audit` 无替代迁移/旧调用方；`SKIP:CHECK_NOT_SELECTED enum-validation` 仅新增状态固定取值 `pending/approved/rejected` 与 `single/multi`、`site_only/merchant_dismiss`，全部在模型注释/迁移 CHECK/文档登记；`SKIP:CHECK_NOT_SELECTED reachability` 内联核对生产入口（本单新增路由将在 `backend/main.go` 注册，既有入口 `DELETE /api/sites/:id/members/:uid` / `DELETE /api/admin/merchants/:id/members/:uid` 保留）；`SKIP:CHECK_NOT_SELECTED silent-error-check` 由 R1–R5 的 IAM 失败显式断言覆盖；`SKIP:CHECK_NOT_SELECTED test-and-audit-card` 由 R1–R5 定向测试与 Work Summary 审计卡覆盖；`SKIP:CHECK_NOT_SELECTED frontend-ui-interaction-check` 由 R6/R7 真实 DOM 渲染与角色×状态表覆盖；`SKIP:CHECK_NOT_SELECTED i18n-scan` 新增文案为中文且只经组件/唯一标签表；`SKIP:CHECK_NOT_SELECTED render-smoke-check` R6/R7 为 headless Chromium 真实 DOM 渲染；`SKIP:CHECK_NOT_SELECTED ux-walkthrough` 由 §1.5 角色×状态走查覆盖；`SKIP:CHECK_NOT_SELECTED core-doc-check` 已在下方核心文档一致性扫描覆盖；`SKIP:CHECK_NOT_SELECTED core-update-audit` 由 R9 与 Work Summary core-update 核对覆盖；其余未选模块不涉及。
 > **light 边界**：本轮 `/analyze` 只读 `gh` / `git` / `grep` / `sed` / selector / `scripts/api-endpoint-check.sh --check` / `plan-lint`；未运行 `go build/test`、`npm`、`make`、全量 pre-ready，未创建 worktree、未连数据库。运行期/渲染/构建证据均由 `/work` 在 heavy 结点生成。
 > **端点写法**：本计划中本单新增的端点一律写作「方法 X；路径 `/api/...`」形态（注册前不在 `backend/main.go` 路由表；不写 `METHOD /api/...` 触发 plan-lint 端点门禁的先验误报）；既有端点写完整 `METHOD /api/...`。实现时先在 `backend/main.go` 注册新路由，再在 `docs/spec/api/api.md` 写完整端点。
+> **Rev 2 修订（plan_gap，2026-12-18）**：开工期间 `origin/develop` 合并 #3622（commit `8daf91b33`）占用迁移版本 `20261218001`（`20261218001_repair_service_adjust_type_3622.up/down.sql`），本单迁移版本由 `20261218001` 调整为 `20261218002`（Files/§1.1/D1/D8/selector `--files` 同步，文件名保持 `site_member_transfer_requests_3623`）；同批登记 `notifications.type` 宽度由 `VARCHAR(20)` 扩至 `VARCHAR(64)`（`member_transfer_application` 等新通知 type 长度 26 超旧列宽）与 down 回退，详见 §1.1/§1.4/D8。
 
 > 核心文档一致性：已读 `AGENTS.md` `## Core Documents` 与 `docs/spec/features.md`、`docs/spec/api/api.md`、`docs/spec/ui/ui.md`、`docs/spec/permissions.md`、`docs/ops/account-lifecycle.md`、`docs/cases/organization.md`、`docs/cases/user-management.md`。Issue 正文已提供完整 `## 核心修改`（目标文档/修改内容/原因），与既有文档的「站点直接移除」「各级管各级」存在语义变更，本计划标记 `[Core Update Required]`，先按 `## Core Update` 修订文档，再改代码与测试。`docs/topics/iam/iam.md` 是外部 symlink 不改；H5/weapp 本单不改，`docs/cases/h5-weapp-differences.md` 无新增差异。
 
@@ -41,8 +42,9 @@ Tags: enhancement, code:go, code:js, api-contract, doc, migration, ui
 新增模型 `SiteMemberTransferRequest`（`backend/models/models.go`，表名 `site_member_transfer_requests`）：
 
 - 字段：`ID uuid PK`、`TenantID uuid not null`（申请时 JWT tenant）、`MerchantID uuid not null`、`MerchantOrgID uuid not null`、`SiteID uuid not null`、`SiteOrgID uuid not null`、`UserID uuid not null`、`Role varchar(20)`、`Roles jsonb not null default '[]'`（申请时网点角色快照）、`Status varchar(20) not null default 'pending'`（`pending|approved|rejected`）、`RequestedBy uuid`（本地 users.id）、`RequestedByName varchar(255)`、`RequestNote text`、`RequestedAt timestamptz not null default now()`、`DecidedBy uuid`、`DecidedAt timestamptz`、`DecisionScope varchar(20)`（`site_only|merchant_dismiss`，仅 approved 写入）、`IdentityResult varchar(20)`（`single|multi`，仅 approved 写入）、`IdentitySnapshot jsonb not null default '[]'`（审批时点身份快照）、`UnbindScope jsonb not null default '[]'`（审批时点解绑 org 集合快照）、`RejectReason text`、`CreatedAt/UpdatedAt timestamptz`。
-- 迁移：`backend/database/migrations/20261218001_site_member_transfer_requests_3623.up.sql` / `.down.sql`（up: `CREATE TABLE IF NOT EXISTS` + 索引 + 部分唯一索引 `uniq_site_member_transfer_pending_3623 ON site_member_transfer_requests(site_id, user_id) WHERE status='pending'`；down: `DROP TABLE IF EXISTS site_member_transfer_requests`；索引随表删除；不修改/回填历史表）。
-- 启动/落库登记：`backend/database/db.go` 的 `defaultMigrationArtifacts` 增加 `{20261218001, "site_member_transfer_requests", "", ...}`（及可选 `status`/`merchant_org_id` 列断言，至少表登记）；`modelsToValidate` 加入 `&models.SiteMemberTransferRequest{}`；`backend/handlers/testfixtures/db.go` 的 `allTables` 加入该模型（测试库 CreateTable 建表；部分唯一索引由迁移在正式库提供，handler 仍需应用层查重防并发）。
+- 迁移：`backend/database/migrations/20261218002_site_member_transfer_requests_3623.up.sql` / `.down.sql`（版本号取 `20261218002`：`20261218001` 已被并发合入的 #3622 占用，避免 golang-migrate `duplicate migration version`；up: `CREATE TABLE IF NOT EXISTS site_member_transfer_requests` + 索引 + 部分唯一索引 `uniq_site_member_transfer_pending_3623 ON site_member_transfer_requests(site_id, user_id) WHERE status='pending'` + `ALTER TABLE notifications ALTER COLUMN type TYPE VARCHAR(64)`；down: `DROP TABLE IF EXISTS site_member_transfer_requests` + `ALTER TABLE notifications ALTER COLUMN type TYPE VARCHAR(20) USING LEFT(type, 20)`；索引随表删除；不修改/回填历史表数据）。
+- 通知类型宽度：`notifications.type` 历史列宽 `VARCHAR(20)` 装不下新通知 type（`member_transfer_application` 长度 26；另有 `member_transfer_requested`/`member_transfer_approved`/`member_transfer_rejected`），同批在迁移中扩为 `VARCHAR(64)`，并同步 `backend/models/models.go` 的 `Notification.Type` gorm tag `varchar(20)` → `varchar(64)`；down 回退 `VARCHAR(20)` 并用 `USING LEFT(type, 20)` 截断，避免回滚失败。
+- 启动/落库登记：`backend/database/db.go` 的 `defaultMigrationArtifacts` 增加 `{20261218002, "site_member_transfer_requests", "", ...}`（及 `status`/`merchant_org_id` 列断言，共 3 条登记）；`modelsToValidate` 加入 `&models.SiteMemberTransferRequest{}`；`backend/handlers/testfixtures/db.go` 的 `allTables` 加入该模型（测试库 CreateTable 建表；部分唯一索引由迁移在正式库提供，handler 仍需应用层查重防并发）。
 - 约束：同 `(site_id, user_id)` 仅允许 1 条 `pending`（handler 先查重返回 `409/40900`；并发唯一冲突同样映射 `409/40900`，不返回 500）。
 
 ### 1.2 后端 API、权限与路由
@@ -95,7 +97,7 @@ Tags: enhancement, code:go, code:js, api-contract, doc, migration, ui
 
 ### 1.4 通知与审计
 
-- 通知 type：`member_transfer_application`（给商户管理员，action_type=`invite_manage`，actionData `{"request_id":"..."}`）、`member_transfer_requested`（给目标用户：申请已提交待审批）、`member_transfer_approved`（给申请人+目标：审批通过结果）、`member_transfer_rejected`（给申请人+目标：拒绝原因）。沿用 `services.Notify` / `NotifyMerchantAdmins`（`tenantID` 用申请的 JWT tenant；失败仅日志，不阻主流程；R1–R4 断言通知行存在）。
+- 通知 type：`member_transfer_application`（给商户管理员，action_type=`invite_manage`，actionData `{"request_id":"..."}`）、`member_transfer_requested`（给目标用户：申请已提交待审批）、`member_transfer_approved`（给申请人+目标：审批通过结果）、`member_transfer_rejected`（给申请人+目标：拒绝原因）。沿用 `services.Notify` / `NotifyMerchantAdmins`（`tenantID` 用申请的 JWT tenant；失败仅日志，不阻主流程；R1–R4 断言通知行存在）。上述 type 长度超过旧 `notifications.type VARCHAR(20)`，依赖 §1.1 迁移将 `notifications.type` 扩为 `VARCHAR(64)`（`models.Notification.Type` 同步 `varchar(64)`；down 回退 `VARCHAR(20)` + `USING LEFT(type, 20)`）。
 - 审计 action 常量：`SITE_MEMBER_TRANSFER_REQUESTED`、`SITE_MEMBER_TRANSFER_APPROVED`、`SITE_MEMBER_TRANSFER_REJECTED`、`OFFBOARD_MEMBER`（单身份开除/商户直接移除）；`resource_type` 分别 `site_member_transfer_request` / `site_member`，`resource_id` 为请求 id 或目标用户。审计详情必须包含操作者、审批申请 id、身份判定结果（single/multi）、身份快照、解绑范围（unbind_scope 数组）、本地删除/回收计数。
 
 ### 1.5 前端（PC only，无 H5/weapp）
@@ -253,14 +255,14 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 
 | ID | 决策项 | 责任人 | 锁定条件 | 未锁定时的处理 |
 |---|---|---|---|---|
-| D1 | 实体选型：新建专用表 `site_member_transfer_requests` 与模型，不复用 `staff_invites`（避免邀请唯一索引/状态机/审批动作混用） | Architect | 已锁定：迁移 `20261218001` + model + 校验登记 + 测试夹具表；R1–R5 走新表 | 若 Owner 要求并入 staff_invites → 回 Architect 重写计划 |
+| D1 | 实体选型：新建专用表 `site_member_transfer_requests` 与模型，不复用 `staff_invites`（避免邀请唯一索引/状态机/审批动作混用） | Architect | 已锁定：迁移 `20261218002`（含 `notifications.type` 扩至 `VARCHAR(64)`）+ model + 校验登记 + 测试夹具表；R1–R5 走新表 | 若 Owner 要求并入 staff_invites → 回 Architect 重写计划 |
 | D2 | 身份判定口径：审批时点实时查询本商户 active 身份（site_members 全部网点 + DirectMerchantRole 的 merchant_members + active technician_profiles）；排除申请网点后无其它身份=single→商户级开除，有任一其它身份=multi→仅解绑申请网点；shadow merchant_members 不计身份但开除时清理 | Architect | 已锁定：R2 multi（S2/直属/技师保留）、R3 single（全开除）、R4 提交后身份变化重判；请求快照只作展示/审计 | 若产品要求 shadow/直属/技师不计多身份 → 回 Architect 改判定与测试 |
 | D3 | IAM 失败/重试语义：技师回收先于解绑；unbind 404 sentinel 视为幂等已解绑，其余错误显式 500/502；本地成员/请求/审计单事务；重试跳过已解绑 org 并补齐本地；禁止静默吞错 | Architect | 已锁定：R4 ⑥⑦ 断言显式失败无半态 + 404 幂等重试；R2 确认 multi 不回收技师 | 若要求自动补偿日志/外部队列 → 另立 Follow-up，不扩大本单 |
 | D4 | 既有直接移除端点：site_admin 调 `DELETE /api/sites/:id/members/:uid` → `403/40301` 零写（owner 目标仍保留 #3255 403/40303 前置）；merchant_admin/system_admin 直接路径保留受控；`DELETE /api/admin/merchants/:id/members/:uid` 改为共享 helper 级联全部网点+技师回收+保留 users；中转端点不变 | Architect | 已锁定：R1 直接移除被拒、R5 商户级联与既有回归、R6 中转保留移除；既有 `TestSitePlainMemberUnaffected3255` 断言翻转在本节声明 | 若要求所有直接路径删除 → 回 Architect 重定范围 |
 | D5 | API/权限：新增 7 个端点（见 §1.2；严格写作「方法 X；路径」）；site_admin 申请人须为目标网点 active site_admin；商户管理员审批须同商户且 `business_role=merchant_admin`、禁止自批；不新增 cus_perm 位（审批沿用 `member:invite`）；跨商户/跨网点 `403/40303` | Architect | 已锁定：R1/R4 权限负例；`docs/spec/api/api.md` 与 `permissions.md` 按此写；现有 `member:invite` bit 30 不变 | 若需 system_admin 代批/新权限位 → 另立 Issue，按 Owner 决策 |
 | D6 | 前端分支：`SiteMemberManagement` 仅在 `membersBase=/sites` 且 `business_role=site_admin` 显示「申请转出」/待审批/被拒状态；merchant_admin/system_admin/中转保留既有直接移除；`InviteManagement` 新增转出申请 Tab 且默认加入申请 `pending_approval` 不变；通知中心新增 4 类标签；StaffManagement 徽标合计两类待审批 | Architect | 已锁定：R6/R7 真实 DOM 断言 + R8 既有静态回归 | 若要求 merchant_admin 也从 SiteMemberManagement 提交申请（禁止自批冲突）→ 回 Architect |
 | D7 | 文档先行：`[Core Update Required]` 按 `## Core Update` 五篇文档先改；`docs/spec/features.md`/IAM symlink/H5-weapp 差异文档不动；`api.md` 新端点完整写法在路由注册后同步 | Architect | 已锁定：R9 静态断言五篇；Work Summary 需列 core-update 核对 | 文档口径冲突 → 回 Architect 更新计划 |
-| D8 | 迁移/启动登记：`20261218001` up/down、`defaultMigrationArtifacts`、`modelsToValidate`、`testfixtures.allTables` 全登记；不回填历史行、不改历史表结构；迁移版本号大于当前最大 `20261217001` | Architect | 已锁定：R5 fresh 测试库建表/构建；Files 列迁移与 db.go/testfixtures | 需要历史数据回填 → 另立 ops Issue 且需 Owner 授权 |
+| D8 | 迁移/启动登记：`20261218002` up/down（`20261218001` 已被并发合入的 #3622 `20261218001_repair_service_adjust_type_3622` 占用，本单使用 `20261218002`，大于当前最大 `20261218001`；不修改 #3622 迁移文件）、`defaultMigrationArtifacts`（3 条）、`modelsToValidate`、`testfixtures.allTables` 全登记；同批 `notifications.type` `VARCHAR(20)`→`VARCHAR(64)`（`models.Notification.Type` 同步，down 回退 `VARCHAR(20)` + `USING LEFT(type, 20)`）；不回填历史行、不改其它历史表结构 | Architect | 已锁定：R5 fresh 测试库建表/构建；Files 列迁移与 db.go/testfixtures | 需要历史数据回填 → 另立 ops Issue 且需 Owner 授权 |
 | D9 | `target_semantics` 权威：本单以「网点管理员只能申请转出→商户管理员审批按审批时点身份分流」为目标口径；当前「网点直接移除/仅解除本网点」为 `historical_baseline`，仅作旧状态对照，不作为验收期望 | Architect | 已锁定：矩阵/合同全部写目标期望；`TestSitePlainMemberUnaffected3255` 显式翻转 | 若需保留旧行为分支 → 回 Architect 重新裁定 |
 | D10 | `WARN:CHECK_UNKNOWN_TAG enhancement` 属 Issue 流程标签（非 code/api/doc 特征），无额外检查模块；`WARN:CHECK_CAP` 未选模块按头部 `SKIP:CHECK_NOT_SELECTED` 内联步骤承担；不修改 `~/.config/opencode` 脚本 | Architect | 已锁定：头部 selector 记录 + 无新检查模块 | 若需新增检查模块 → 另立 opencode Issue |
 
@@ -280,8 +282,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 
 - `backend/models/models.go`
 - `backend/database/db.go`
-- `backend/database/migrations/20261218001_site_member_transfer_requests_3623.up.sql`
-- `backend/database/migrations/20261218001_site_member_transfer_requests_3623.down.sql`
+- `backend/database/migrations/20261218002_site_member_transfer_requests_3623.up.sql`
+- `backend/database/migrations/20261218002_site_member_transfer_requests_3623.down.sql`
 - `backend/main.go`
 - `backend/services/iam_client.go`
 - `backend/handlers/site_member_transfer.go`
@@ -325,8 +327,9 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: L
-- Basis: 新增 1 模型 + 1 迁移（up/down）+ 1 新后端 handler 文件 + 修改 4 个既有后端文件/测试夹具 + 既有测试翻转 + 5 个前端文件（1 新组件）+ 1 个 UI harness + 1 个证据 runner + 5 篇文档 + 9 条证据产物（含 PG 测试库/fake IAM/headless Chromium 渲染/构建）
+- Basis: 新增 1 模型 + 1 迁移（`20261218002` up/down，含 `notifications.type` VARCHAR(20)→VARCHAR(64) 宽度扩展）+ 1 新后端 handler 文件 + 修改 4 个既有后端文件/测试夹具 + 既有测试翻转 + 5 个前端文件（1 新组件）+ 1 个 UI harness + 1 个证据 runner + 5 篇文档 + 9 条证据产物（含 PG 测试库/fake IAM/headless Chromium 渲染/构建）
 - Confidence: high
 
 *Model: DeepSeek V4.1 Flash 1214*
+
 

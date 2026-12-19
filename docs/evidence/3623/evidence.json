@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 3623,
-  "build": "1.0.bcf71c8500cc",
-  "commit": "bcf71c8500ccc1278fe17ce5567cd25ee10b825b",
+  "build": "1.0.75c361abea99",
+  "commit": "75c361abea9951918f35729977f5f22ff4f821a0",
   "dirty": false,
-  "plan_sha256": "6ba3d9579bb4f972a41ff4a68376df9b37743a997490cc6dbf1bccdec47f0676",
-  "environment": "isolated worktree /home/coder/opencode-worktrees/tuneloop/wt-3623 (branch issue-3623 @ bcf71c8500cc); every heavy command (go test/build, eslint, node --test, npm run build, headless Chromium) wrapped by heavy-run.sh host lock.",
+  "plan_sha256": "38cac9a1eb5f6a2a141782f47c2795e0a037248784c84e1c0957dd32f7a26ab8",
+  "environment": "isolated worktree /home/coder/opencode-worktrees/tuneloop/wt-3623 (branch issue-3623 @ 75c361abea99); every heavy command (go test/build, eslint, node --test, npm run build, headless Chromium) wrapped by heavy-run.sh host lock.",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
