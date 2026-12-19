@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3662,
+  "build": "1.0.7b52d8765674",
+  "commit": "7b52d87656749745a14e12ad7e3ad16707649d74",
+  "dirty": false,
+  "plan_sha256": "32fabfed5524bd90aae4bd0f9211a99e99d11fb7307e12d64ba7ac6cb1d19ac6",
+  "environment": "heavy node worktree (branch issue-3662, base origin/develop); Node 22 vitest jsdom + fresh build:h5/build:weapp; Go httptest + database artifact tests; 重命令经 heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3662.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R1-backend-adjust-split.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_ADJ_SPLIT_TEST_EXIT=0` `ADJ_SPLIT_PAIR_REQUIRED=1` `ADJ_SPLIT_LABOR_REQUIRED=1` `ADJ_SPLIT_NEGATIVE_REJECTED=1` `ADJ_SPLIT_SUM_MISMATCH=1` `ADJ_SPLIT_DIFF_FROM_TOTAL=1` `ADJ_SPLIT_OPTIONAL_ACCEPT_SETTLE=1` `ADJ_SPLIT_OPTIONAL_DECLINE_ORIGINAL=1` `ADJ_SPLIT_MANDATORY_ACCEPT_SETTLE=1` `ADJ_SPLIT_MANDATORY_DECLINE_BASE=1` `ADJ_SPLIT_DETAIL_FIELDS=1` `ADJ_SPLIT_TIMELINE_NOTIFY=1` `LEGACY_QUOTE_MATERIAL_COMPAT=1` `SPLIT_NEGATIVE_RED=1`",
+      "actual": "PASS：BACKEND_ADJ_SPLIT_TEST_EXIT=0 ADJ_SPLIT_PAIR_REQUIRED=1 ADJ_SPLIT_LABOR_REQUIRED=1 ADJ_SPLIT_NEGATIVE_REJECTED=1 ADJ_SPLIT_SUM_MISMATCH=1 ADJ_SPLIT_DIFF_FROM_TOTAL=1 ADJ_SPLIT_OPTIONAL_ACCEPT_SETTLE=1 ADJ_SPLIT_OPTIONAL_DECLINE_ORIGINAL=1 ADJ_SPLIT_MANDATORY_ACCEPT_SETTLE=1 ADJ_SPLIT_MANDATORY_DECLINE_BASE=1 ADJ_SPLIT_DETAIL_FIELDS=1 ADJ_SPLIT_TIMELINE_NOTIFY=1 LEGACY_QUOTE_MATERIAL_COMPAT=1 SPLIT_NEGATIVE_RED=1；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一校验未 40002/错误落库、补差误用旧公式、accepted 结算双计原物料、optional 拒绝误用加价、mandatory 拒绝误用新物料或全额退款、legacy payload 被拒或拆分列非 NULL、详情/时间线/通知缺构成、负例不判红、测试非 0 → 对应 token 反向",
+      "negative_result": "已执行 split 校验负例（缺成对字段/工时费 0/负物料费/总价与拆分和不一致）、可选/必选接受与拒绝结算、legacy payload 兼容、详情/时间线/通知构成与 naiveActual 双计物料负例（naive=44000 vs real=39000），全部符合期望，未出现反向结果",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3662.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R2-migration-artifacts.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MIGRATION_TEST_EXIT=0` `MIGRATION_ARTIFACT_LABOR=1` `MIGRATION_ARTIFACT_MATERIAL=1` `MIGRATION_PAIRED=1`",
+      "actual": "PASS：MIGRATION_TEST_EXIT=0 MIGRATION_ARTIFACT_LABOR=1 MIGRATION_ARTIFACT_MATERIAL=1 MIGRATION_PAIRED=1；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "工件登记缺失/版本错/合成列误登记、up/down 不成对或列名不对称、迁移测试非 0 → 对应 token 反向",
+      "negative_result": "合成列 adjust_labor_cents_bogus 未被登记入 defaultMigrationArtifacts，迁移 up/down add/drop column 两列对称，测试 exit 0；未出现缺失/错位",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3662.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R3-adjust-split-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`SPLIT_UI_TEST_EXIT=0` `TECH_SPLIT_FIELDS_VISIBLE=1` `TECH_SPLIT_TOTAL_DISPLAY=1` `TECH_SPLIT_OPTIONAL_PAYLOAD=1` `TECH_SPLIT_MANDATORY_VALIDATION=1` `TECH_SPLIT_MANDATORY_PAYLOAD=1` `USER_SPLIT_BREAKDOWN_VISIBLE=1` `USER_SPLIT_DIFF_FROM_TOTAL=1` `USER_SPLIT_LEGACY_COMPAT=1` `SPLIT_UI_NEGATIVE_RED=1`",
+      "actual": "PASS：SPLIT_UI_TEST_EXIT=0 TECH_SPLIT_FIELDS_VISIBLE=1 TECH_SPLIT_TOTAL_DISPLAY=1 TECH_SPLIT_OPTIONAL_PAYLOAD=1 TECH_SPLIT_MANDATORY_VALIDATION=1 TECH_SPLIT_MANDATORY_PAYLOAD=1 USER_SPLIT_BREAKDOWN_VISIBLE=1 USER_SPLIT_DIFF_FROM_TOTAL=1 USER_SPLIT_LEGACY_COMPAT=1 SPLIT_UI_NEGATIVE_RED=1；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "表单仍单输入/缺物料费、总价或 payload 错、必选缺 incurred 仍提交、详情缺拆分行或补差按旧公式、历史夹具回归失败、NaiveSplitForm 负例不红、vitest 非 0 → 对应 token 反向",
+      "negative_result": "已执行表单缺工时费阻塞、拆分 payload 断言、详情拆分与历史兼容断言，以及 NaiveSplitForm 旧 payload 负例（缺少 adjust_labor_cents/adjust_material_cents 被新断言判红）；vitest 两文件 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3662.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R4-mobile-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；ESLint no-undef 非 0；`dist-weapp` 非 `base.wxml` 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 作为行级命令 → 不允许",
+      "negative_result": "ESLint 两源文件 no-undef=0 且 exit 0；定向三测试回归 exit 0；fresh build:h5/build:weapp exit 0；dist-weapp 原生 HTML 探针计数 0（排除 base.wxml）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3662.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R5-backend-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BUILD_EXIT=0` `BACKEND_REGRESSION_EXIT=0` `BINDMSG_REGRESSION_EXIT=0`",
+      "actual": "PASS：BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0 BINDMSG_REGRESSION_EXIT=0；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "编译失败、既有旧 payload 加价/2116/通知/时间线/bind 回归失败、3662 新测试失败 → 对应 token 反向",
+      "negative_result": "go build ./... exit 0；handlers 定向回归（含既有 #3622 旧 payload 测试与 #3662 新测试）exit 0；bindmsg 定向回归 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3662.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3662/R6-docs-version-check.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOCS_VERSION_CHECK_EXIT=0` `DOCS_CASES_SPLIT_LABOR_MATERIAL=1` `DOCS_API_SPLIT_FIELDS=1` `DOCS_UI_SPLIT_FORM=1` `DOCS_OLD_MATERIAL_EXCLUDED_REMOVED=1` `VERSION_139_HAS_ADJUST_TYPE=1`",
+      "actual": "PASS：DOCS_VERSION_CHECK_EXIT=0 DOCS_CASES_SPLIT_LABOR_MATERIAL=1 DOCS_API_SPLIT_FIELDS=1 DOCS_UI_SPLIT_FORM=1 DOCS_OLD_MATERIAL_EXCLUDED_REMOVED=1 VERSION_139_HAS_ADJUST_TYPE=1；VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档缺新字段/标签文案或仍含旧句 `不参与加价补差`；1.0.139 `VERSION` 不匹配或表单缺 `adjust_type` → 对应 token 反向",
+      "negative_result": "三份核心文档新拆分字段/文案齐全且 api.md 已移除旧句「不参与加价补差」；002ef21c3 VERSION=1.0.139 且该 commit 表单含 adjust_type/new_quote_cents",
+      "pass": true
+    }
+  ]
+}
