@@ -25,7 +25,7 @@ func ListMerchantRepairRequests(c *gin.Context) {
 
 	scope := resolveRepairCallerScope(ctx, authDB)
 	if !scope.hasCapability() {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "insufficient permissions"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "暂无权限执行此操作"})
 		return
 	}
 

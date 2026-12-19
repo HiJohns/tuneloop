@@ -4990,7 +4990,7 @@ POST /api/warehouse/orders/:id/assess-damage
 - 店员（`site_member`/`site_admin`，含 JWT `fn_roles` 并集本地 `site_members.roles`）→ 本人成员站点（`site_id IN MemberSiteIDs`）；`merchant_admin`/`merchant_staff`/OWNER → 本商户范围（`tenant_id IN MerchantScopes OR site_id IN MerchantSiteIDs`）；
 - 维修师（JWT `fn_roles` 含 `repair_technician`）→ 本商户范围内 `worker_id` 本人（双键 Sub/本地 users.id）或 **`worker_id 空`**（NULL/空串）且非终态（`status NOT IN ('closed','cancelled')`）的未认领工单；不含他人已指派工单、不含跨商户/他商户站点误归属行；
 - 跨商户严格隔离；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段（商户级技师旧口径 `sites.tenant_id = tid` 的网点范围已由统一谓词收敛）；`GET /api/merchant/repair-requests` 门控改为 authRequired + handler 内统一谓词（店员/OWNER/维修师可读，无能力返回 403/40300），查询固定 `type <> 'service'` 并沿用同一谓词
-**错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）；`GET /api/merchant/repair-requests` 无能力 → HTTP 403 / `{code:40300,message:"insufficient permissions"}`
+**错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）；`GET /api/merchant/repair-requests` 无能力 → HTTP 403 / `{code:40300,message:"暂无权限执行此操作"}`
 
 #### 7.12.3 维修工单详情
 **接口**: `GET /api/repair-requests/:id`
