@@ -11,6 +11,9 @@
 /** localStorage key（与历史实现保持同一 key，避免升级后徽标闪断）。 */
 export const BUSINESS_ROLE_STORAGE_KEY = 'user_business_role'
 
+/** #3656：维修师功能角色码（JWT `fn_roles` / `user_info.roles` 中的值）。 */
+export const REPAIR_TECHNICIAN_ROLE = 'repair_technician'
+
 /** 后端可能返回的业务角色全集（`middleware` 常量 + 派生角色）。 */
 export const BUSINESS_ROLES = Object.freeze([
   'system_admin',
@@ -18,7 +21,7 @@ export const BUSINESS_ROLES = Object.freeze([
   'site_admin',
   'site_member',
   'platform_staff',
-  'repair_technician',
+  REPAIR_TECHNICIAN_ROLE,
   'customer',
 ])
 

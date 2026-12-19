@@ -5130,6 +5130,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **说明**: 技师（scope=mine 指派给我）/员工（scope=site **仅商户层级**，#2122 商户组织闸门，网点账号返回空）任务列表；**时间范围由前端传入**（当前默认近 30 天，#2128）
 **租户口径（#2248，取代 #2134）**: 维修服务单归属统一锚定**商户 org**——写入（创建/选师）与读取（列表/详情/操作）均使用 `repair_requests.tenant_id = 商户 org`；多商户共享的 `merchants.tenant_id` **不进入** staff 可见范围，也不作为写入锚（共享 tenant 歧义时写入显式拒绝）。历史行先经 `site/technician` 推导回填为商户 org，无法推导的遗留行对任何商户不可见（安全方向）。
 **目标契约（#1942）**: 维修师/员工本人
+**PC 技师列表（#3656）**: PC `/repair/requests` 服务单 Tab 对无 `repair:read` 的维修师使用 `GET /api/repair-services?scope=mine`（只读查看指派给本人的服务单与详情；不调用 `/api/admin/repair-services`）。
 
 #### 7.15.2c 商户维修服务单列表（PC 后台，#2129 / #2229）
 **接口**: `GET /api/admin/repair-services`
@@ -5138,6 +5139,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **参数**: `start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`，前端默认近 30 天）、`page`/`page_size`（默认 1/20，≤100）、`status`（csv，可选）
 **返回**: `{list:[{id, repair_code, status, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
+**维修师不调用本端点（#3656）**: 纯维修师（`fn_roles` 含 `repair_technician` 且无 `repair:read`）调用本端点返回 `403/40305`，PC 前端改用 7.15.2b 的 `scope=mine` 技师列表。
 
 #### 7.15.2d 转派维修服务单（网点管理员，#2229）
 **接口**: `POST /api/repair-services/:id/reassign`
