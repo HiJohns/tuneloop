@@ -1,0 +1,17 @@
+# build=1.0.b0a203520310 # commit=b0a2035203105c7c1d2d3e80d7f9c4a6f347b126 # dirty=false
+# #3635 R4 — 文档契约（docs/ops/cadenza-deploy-runtime-dirs.md，二级标题必须恰好 5 节）+ AGENTS.md 指针
+# 必须包含 uploads_private、tuneloop-pre 纠偏、主机副本 /opt/flow/deploy.sh、
+# deploy:deploy、AGREEMENT_SIGNED_DIR 静态根边界
+R4_DOC_SECTIONS=5
+R4_DOC_UPLOADS_PRIVATE=1
+R4_DOC_REPAIR_TUNELOOP=1
+R4_DOC_HOST_SYNC=1
+R4_DOC_OWNER_CONTRACT=1
+R4_DOC_AGREEMENT_DIR_GUARD=1
+R4_AGENTS_POINTER=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
