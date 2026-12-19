@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3642,
+  "build": "1.0.01be3e5cee2a",
+  "commit": "01be3e5cee2a0af56ca6095c1c5459eb97b9c59b",
+  "dirty": false,
+  "plan_sha256": "3a536d4ce3f92c3730859628fd72ec0b1faa2a63e183d3e8547dc11bf55f8b71",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3642.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3642/R1-pins-guard.txt"
+      ],
+      "assert": "GUARD_EXIT=0 GUARD_RESULT_PASS=1 GUARD_DERIVE_VIOLATIONS=0 GUARD_ALLOWLISTED=0 GUARD_ALLOWLIST_BASELINE=0 GUARD_ALLOWLIST_STALE=0 GUARD_ALLOWLIST_GROWTH=0 GUARD_BASELINE_MISMATCH=0 GUARD_PIN_UNRESOLVED=0 PIN_MATCH_TOTAL=5 PIN_REF_WIRING_TOTAL=5 PIN_SELFCHECK_TOTAL=5 BASH_N_PASS=5 DERIVE_GREP_FILES=1 DERIVE_GREP_ONLY_EXEMPT=1",
+      "actual": "GUARD_EXIT=0; GUARD_RESULT_PASS=1; GUARD_DERIVE_VIOLATIONS=0; GUARD_ALLOWLISTED=0; GUARD_ALLOWLIST_BASELINE=0; GUARD_ALLOWLIST_STALE=0; GUARD_ALLOWLIST_GROWTH=0; GUARD_BASELINE_MISMATCH=0; GUARD_PIN_UNRESOLVED=0; PIN_MATCH_TOTAL=5; PIN_REF_WIRING_TOTAL=5; PIN_SELFCHECK_TOTAL=5; BASH_N_PASS=5; DERIVE_GREP_FILES=1; DERIVE_GREP_ONLY_EXEMPT=1",
+      "expected": "同左",
+      "negative": "任一 runner 仍含 git log 反推 → guard 非 0 / GUARD_DERIVE_VIOLATIONS 非 0；pin 与 provenance 不符 → GUARD_BASELINE_MISMATCH 非 0；pin 不可解析 → GUARD_PIN_UNRESOLVED 非 0；缺 export FIX_REF=\"${FIX_REF:-$FIX_COMMIT_PIN}\"/自检/语法错误 → 对应 total 小于 5；反推文件数非 1 或唯一文件非 verify-3433.sh → 对应 token 偏离；allowlist 增长 → GUARD_ALLOWLISTED 或 GUARD_ALLOWLIST_GROWTH 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3642.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3642/R2-guard-selftest.txt"
+      ],
+      "assert": "STATIC_GUARD_WIRED=1 CHECK_PINS_SELFTEST_EXIT=0 FIXTURE_UNPINNED_RED=1 FIXTURE_PIN_AND_DERIVE_RED=1 FIXTURE_BASELINE_RED=1 RUNNERS_GUARD_EXIT=0 EVIDENCE_PINS_PASS=1 RUNNERS_NONCOMPLIANT=0 STATIC_GUARDS_EXIT=0 STATIC_GUARDS_RUN=2 STATIC_GUARDS_FAILED=0 STATIC_GUARDS_MISSING=0",
+      "actual": "STATIC_GUARD_WIRED=1; CHECK_PINS_SELFTEST_EXIT=0; FIXTURE_UNPINNED_RED=1; FIXTURE_PIN_AND_DERIVE_RED=1; FIXTURE_BASELINE_RED=1; RUNNERS_GUARD_EXIT=0; EVIDENCE_PINS_PASS=1; RUNNERS_NONCOMPLIANT=0; STATIC_GUARDS_EXIT=0; STATIC_GUARDS_RUN=2; STATIC_GUARDS_FAILED=0; STATIC_GUARDS_MISSING=0",
+      "expected": "同左",
+      "negative": "未接入 check-evidence-pins.sh 调用 → STATIC_GUARD_WIRED 为 0 / EVIDENCE_PINS_PASS 缺失；guard 自测 fixture 不再判红 → 对应 FIXTURE_*_RED 为 0；存在未 pin 反推 runner → RUNNERS_GUARD_EXIT 非 0 且 STATIC_GUARDS_FAILED 非 0；守卫失败/缺失 → STATIC_GUARDS_EXIT 非 0 或 STATIC_GUARDS_FAILED / STATIC_GUARDS_MISSING 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    }
+  ]
+}
