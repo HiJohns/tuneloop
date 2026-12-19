@@ -441,7 +441,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 	}
 
 	operatorID := actor.ID
-	writeAuditLog(idb, tenantID, operatorID, transferAuditRequested, transferResourceRequest, req.ID, map[string]interface{}{
+	writeAuditLog(idb, tenantID, auditOperatorUUID(operatorID), transferAuditRequested, transferResourceRequest, req.ID, map[string]interface{}{
 		"operator_id":     operatorID,
 		"request_id":      req.ID,
 		"merchant_id":     req.MerchantID,
@@ -862,7 +862,7 @@ func ApproveTransferRequest(c *gin.Context) {
 		if err := reconcileUserCache(tx, req.UserID); err != nil {
 			return fmt.Errorf("reconcile user cache: %w", err)
 		}
-		writeAuditLog(tx, req.MerchantOrgID, operatorID, transferAuditApproved, transferResourceMember, req.UserID, map[string]interface{}{
+		writeAuditLog(tx, req.MerchantOrgID, auditOperatorUUID(operatorID), transferAuditApproved, transferResourceMember, req.UserID, map[string]interface{}{
 			"operator_id":     operatorID,
 			"request_id":      req.ID,
 			"merchant_id":     req.MerchantID,
@@ -1003,7 +1003,7 @@ func RejectTransferRequest(c *gin.Context) {
 		if upd.RowsAffected != 1 {
 			return errDismissAlreadyDecided
 		}
-		writeAuditLog(tx, req.MerchantOrgID, operatorID, transferAuditRejected, transferResourceRequest, req.ID, map[string]interface{}{
+		writeAuditLog(tx, req.MerchantOrgID, auditOperatorUUID(operatorID), transferAuditRejected, transferResourceRequest, req.ID, map[string]interface{}{
 			"operator_id":     operatorID,
 			"request_id":      req.ID,
 			"merchant_id":     req.MerchantID,
@@ -1184,7 +1184,7 @@ func dismissMerchantMember(ctx context.Context, db *gorm.DB, merchant models.Mer
 		if opts.Request != nil {
 			requestID = opts.Request.ID
 		}
-		writeAuditLog(tx, merchantOrgID, opts.OperatorID, transferAuditOffboard, transferResourceMember, userID, map[string]interface{}{
+		writeAuditLog(tx, merchantOrgID, auditOperatorUUID(opts.OperatorID), transferAuditOffboard, transferResourceMember, userID, map[string]interface{}{
 			"source":             opts.Source,
 			"request_id":         requestID,
 			"merchant_id":        merchant.ID,
@@ -1205,6 +1205,17 @@ func dismissMerchantMember(ctx context.Context, db *gorm.DB, merchant models.Mer
 	}
 	result.LocalRemoved = localRemoved
 	return result, nil
+}
+
+// auditOperatorUUID keeps audit_logs.user_id valid for synthetic/legacy actor
+// identifiers used by tests and some middleware paths; the original operator
+// identifier is still preserved in details.operator_id.
+func auditOperatorUUID(operatorID string) string {
+	id := strings.TrimSpace(operatorID)
+	if _, err := uuid.Parse(id); err == nil {
+		return id
+	}
+	return uuid.Nil.String()
 }
 
 func firstNonEmpty(values ...string) string {
