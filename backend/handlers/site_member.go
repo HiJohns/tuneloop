@@ -36,12 +36,16 @@ func (h *SiteMemberHandler) ListMembers(c *gin.Context) {
 
 	// Get members with user details
 	var members []struct {
-		UserID    string    `json:"user_id"`
-		UserName  string    `json:"user_name"`
-		UserEmail string    `json:"user_email"`
-		Role      string    `json:"role"`
-		Roles     []string  `gorm:"serializer:json" json:"roles"` // #2034 多重角色
-		CreatedAt time.Time `json:"created_at"`
+		UserID               string     `json:"user_id"`
+		UserName             string     `json:"user_name"`
+		UserEmail            string     `json:"user_email"`
+		Role                 string     `json:"role"`
+		Roles                []string   `gorm:"serializer:json" json:"roles"` // #2034 多重角色
+		CreatedAt            time.Time  `json:"created_at"`
+		TransferStatus       string     `json:"transfer_status"`
+		TransferRequestID    string     `json:"transfer_request_id"`
+		TransferRejectReason string     `json:"transfer_reject_reason"`
+		TransferRequestedAt  *time.Time `json:"transfer_requested_at"`
 	}
 
 	// #2165: 服务端分页 + total
@@ -61,6 +65,33 @@ func (h *SiteMemberHandler) ListMembers(c *gin.Context) {
 		Order("site_members.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Scan(&members)
+
+	// #3623：成员列表附带该用户在本网点最新一条转出申请状态（审批中/被拒/已通过）。
+	if len(members) > 0 {
+		userIDs := make([]string, 0, len(members))
+		for _, m := range members {
+			userIDs = append(userIDs, m.UserID)
+		}
+		var transferRows []models.SiteMemberTransferRequest
+		db.WithContext(database.IdentityCtx(c.Request.Context())).
+			Where("site_id = ? AND user_id IN ?", siteID, userIDs).
+			Order("requested_at DESC, created_at DESC").Find(&transferRows)
+		latest := make(map[string]models.SiteMemberTransferRequest, len(transferRows))
+		for _, row := range transferRows {
+			if _, exists := latest[row.UserID]; !exists {
+				latest[row.UserID] = row
+			}
+		}
+		for i := range members {
+			if row, ok := latest[members[i].UserID]; ok {
+				members[i].TransferStatus = row.Status
+				members[i].TransferRequestID = row.ID
+				members[i].TransferRejectReason = row.RejectReason
+				t := row.RequestedAt
+				members[i].TransferRequestedAt = &t
+			}
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
@@ -378,6 +409,12 @@ func (h *SiteMemberHandler) RemoveMember(c *gin.Context) {
 		return
 	}
 	if !guardSiteOwnerTarget(c, db, site, userID) {
+		return
+	}
+
+	// #3623：网点管理员不得直接移除成员，必须走转出申请审批；零 IAM、零删除。
+	if middleware.GetBusinessRole(c.Request.Context()) == middleware.BusinessRoleSiteAdmin {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "网点管理员不能直接移除成员，请提交转出申请"})
 		return
 	}
 

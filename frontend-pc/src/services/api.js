@@ -758,6 +758,20 @@ export const invitesApi = {
   applySiteMembership: (siteId, data) => api.post(`/sites/${siteId}/members/apply`, data),
 }
 
+// #3623 网点成员转出申请（网点管理员提交 → 商户管理员审批）
+export const transferApi = {
+  // 网点管理员提交转出申请
+  create: (siteId, userId, data = {}) => api.post(`/sites/${siteId}/members/${userId}/transfer-requests`, data),
+  // 网点侧查看本网点转出申请
+  listSite: (siteId, params = {}) => api.get(`/sites/${siteId}/transfer-requests`, { params }),
+  // 商户管理员待办列表 / 待办数 / 详情 / 审批 / 拒绝
+  list: (params = {}) => api.get('/admin/member-transfer-requests', { params }),
+  pendingCount: () => api.get('/admin/member-transfer-requests/pending-count'),
+  detail: (id) => api.get(`/admin/member-transfer-requests/${id}`),
+  approve: (id) => api.post(`/admin/member-transfer-requests/${id}/approve`, {}),
+  reject: (id, reason) => api.post(`/admin/member-transfer-requests/${id}/reject`, { reason }),
+}
+
 // #2114 PC 消息中心（复用既有 notifications 端点）
 export const notificationsApi = {
   list: () => api.get('/notifications'),

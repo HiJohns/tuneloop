@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "issue": 3623,
+  "build": "1.0.df13a63368dc",
+  "commit": "df13a63368dcf451c60ddf9b7c679fa23677f81e",
+  "dirty": false,
+  "plan_sha256": "38cac9a1eb5f6a2a141782f47c2795e0a037248784c84e1c0957dd32f7a26ab8",
+  "environment": "isolated worktree /home/coder/opencode-worktrees/tuneloop/wt-3623 (branch issue-3623 @ df13a63368dc); every heavy command (go test/build, eslint, node --test, npm run build, headless Chromium) wrapped by heavy-run.sh host lock.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3623.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R1-transfer-request.txt"
+      ],
+      "assert": "`T3623_CREATE_OK=1` `T3623_CREATE_NO_SIDE_EFFECT=1` `T3623_CREATE_DUPLICATE_409=1` `T3623_CREATE_CROSS_SITE_403=1` `T3623_CREATE_NONMEMBER_404=1` `T3623_CREATE_NON_SITE_ADMIN_403=1` `T3623_DIRECT_REMOVE_BLOCKED=1` `R1_GO_TEST_EXIT=0`",
+      "actual": "docs/evidence/3623/R1-transfer-request.txt 末行 RESULT: PASS；提交 201/pending、重复 409、跨网点 403、非成员 404、非 site_admin 403、直接 DELETE 403 且零副作用，全部 token=1，R1_GO_TEST_EXIT=0",
+      "expected": "同左",
+      "negative": "提交后解绑/删成员/软删 users 或 IAM 写 >0；重复/跨网点/非成员/非 site_admin 任一 2xx 或新增行；site_admin 直接 DELETE 返回 200 或成员被删；测试 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3623.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R2-approve-multi-reject.txt"
+      ],
+      "assert": "`T3623_MULTI_APPROVE_OK=1` `T3623_MULTI_ONLY_SITE_UNBOUND=1` `T3623_MULTI_OTHER_IDENTITIES_KEPT=1` `T3623_MULTI_NO_TECH_REVOKE=1` `T3623_MULTI_AUDIT_COMPLETE=1` `T3623_MULTI_NOTIFY=1` `T3623_REJECT_NO_SIDE_EFFECT=1` `T3623_REJECT_AUDIT_NOTIFY=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "docs/evidence/3623/R2-approve-multi-reject.txt 末行 RESULT: PASS；多身份批准仅解绑 S1 org、保留 S2/直属/技师、审计与通知齐全；拒绝无副作用并审计通知，全部 token=1，R2_GO_TEST_EXIT=0",
+      "expected": "同左",
+      "negative": "解绑商户/S2 org 或技师回收调用>0；S2/merchant_members/technician 被删或停用；审计缺 request/operator/identity_result/identities/unbind_scope；拒绝产生 IAM 写或成员变化；测试 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3623.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R3-approve-single.txt"
+      ],
+      "assert": "`T3623_SINGLE_APPROVE_OK=1` `T3623_SINGLE_UNBIND_SCOPE=1` `T3623_SINGLE_LOCAL_CLEANED=1` `T3623_SINGLE_USER_PRESERVED=1` `T3623_SINGLE_AUDIT_COMPLETE=1` `T3623_SINGLE_REQUEST_APPROVED=1` `R3_GO_TEST_EXIT=0`",
+      "actual": "docs/evidence/3623/R3-approve-single.txt 末行 RESULT: PASS；单身份批准解绑商户+S1、清理成员行、users 保留 active/USER、审计 OFFBOARD_MEMBER 完整，全部 token=1，R3_GO_TEST_EXIT=0",
+      "expected": "同左",
+      "negative": "解绑范围不覆盖商户 org+S1 org；成员行残留或直属/技师未清；users 被软删或非 active/USER 或调 IAM DeleteUser；审计非 OFFBOARD_MEMBER 或缺 source/request_id/operator/identity_result/unbind_scope；申请状态或 scope/result 错；测试 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3623.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R4-identity-race-failures.txt"
+      ],
+      "assert": "`T3623_REEVAL_TO_MULTI=1` `T3623_REEVAL_TO_SINGLE=1` `T3623_STALE_MEMBER_409=1` `T3623_SELF_APPROVAL_403=1` `T3623_CROSS_MERCHANT_403=1` `T3623_IAM_FAIL_500=1` `T3623_IAM_FAIL_NO_HALF_STATE=1` `T3623_UNBIND_404_IDEMPOTENT=1` `R4_GO_TEST_EXIT=0`",
+      "actual": "docs/evidence/3623/R4-identity-race-failures.txt 末行 RESULT: PASS；审批时点重判、过期/自批/跨商户拒绝、IAM 失败显式无半态、404 幂等重试，全部 token=1，R4_GO_TEST_EXIT=0",
+      "expected": "同左",
+      "negative": "用提交时快照替代审批时重判；过期成员被放行或产 IAM 写；自批/跨商户放行或产生写；IAM 500 被吞为 200 或本地已删/请求已 approved；IAM 404 重试失败；测试 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3623.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R5-merchant-cascade-regression.txt"
+      ],
+      "assert": "`T3623_MERCHANT_REMOVE_CASCADE=1` `T3623_MERCHANT_REMOVE_TECH=1` `T3623_MERCHANT_REMOVE_USER_PRESERVED=1` `T3623_GO_BUILD_EXIT=0` `T3623_REGRESSION_EXIT=0`",
+      "actual": "docs/evidence/3623/R5-merchant-cascade-regression.txt 末行 RESULT: PASS；商户直接移除级联网点+技师先回收+users 保留；go build ./... 与既有定向回归 exit 0",
+      "expected": "同左",
+      "negative": "商户移除未级联全部网点；技师未先回收或 RemoveFunctionalRole 顺序错；users 被软删或 role 非 USER；`go build ./...` 或既有定向回归（含 `TestSitePlainMemberUnaffected3255` 翻转后）任一失败即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3623.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R6-site-member-ui.txt"
+      ],
+      "assert": "`UI3623_SITE_ADMIN_TRANSFER_BTN=1` `UI3623_SITE_ADMIN_NO_DIRECT_DELETE=1` `UI3623_SITE_ADMIN_PENDING_TAG=1` `UI3623_SITE_ADMIN_REJECTED_TAG=1` `UI3623_TRANSIT_KEEPS_REMOVE=1` `R6_UI_EXIT=0`",
+      "actual": "docs/evidence/3623/R6-site-member-ui.txt 末行 RESULT: PASS；headless Chromium DOM：site_admin 仅申请转出/状态 Tag、转场保留移除，全部 token=1，R6_UI_EXIT=0",
+      "expected": "同左",
+      "negative": "渲染后 site_admin 仍有直接移除按钮或点击触发既有 DELETE；无申请转出按钮；提交后不显示转出审批中或 pending 行可重复提交；被拒行不显示原因；中转场景丢失移除或出现申请转出；Chromium 缺失/页面错误/非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3623.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R7-merchant-approval-ui.txt"
+      ],
+      "assert": "`UI3623_TRANSFER_TAB=1` `UI3623_TRANSFER_DETAIL_IDENTITIES=1` `UI3623_TRANSFER_PREDICTED_MULTI=1` `UI3623_TRANSFER_PREDICTED_SINGLE=1` `UI3623_TRANSFER_APPROVE_CALL=1` `UI3623_TRANSFER_REJECT_CALL=1` `UI3623_INVITE_DEFAULT_PENDING=1` `R7_UI_EXIT=0`",
+      "actual": "docs/evidence/3623/R7-merchant-approval-ui.txt 末行 RESULT: PASS；headless Chromium DOM：邀请默认待审批、转出 Tab 列表、multi/single 身份与预告、approve/reject 调用正确，全部 token=1，R7_UI_EXIT=0",
+      "expected": "同左",
+      "negative": "默认邀请不再请求 pending_approval 或标题不符；无转出 Tab/列表；详情未显示全部身份或结果预告错误（multi/single）；同意未调 approve POST 或调用 DELETE 成员；拒绝未带 reason 调 reject；Chromium 错误/非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3623.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R8-frontend-lint-build.txt"
+      ],
+      "assert": "`T3623_PC_ESLINT_EXIT=0` `T3623_PC_ESLINT_UNDEF=0` `T3623_PC_NODE_TEST_EXIT=0` `T3623_PC_BUILD_EXIT=0`",
+      "actual": "docs/evidence/3623/R8-frontend-lint-build.txt 末行 RESULT: PASS；ESLint exit 0/no-undef=0、4 个既有 node tests exit 0、fresh PC build exit 0",
+      "expected": "同左",
+      "negative": "ESLint 失败或 no-undef>0；任一既有 node test 失败；`npm run build` 失败；命令 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3623.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3623/R9-docs-sync.txt"
+      ],
+      "assert": "`DOC3623_ORG=1` `DOC3623_USER_MGMT=1` `DOC3623_API=1` `DOC3623_UI=1` `DOC3623_PERM=1` `R9_CMD_EXIT=0`",
+      "actual": "docs/evidence/3623/R9-docs-sync.txt 末行 RESULT: PASS；五篇文档同步静态断言全部命中（DOC3623_*=1），R9_CMD_EXIT=0",
+      "expected": "同左",
+      "negative": "任一文档缺新口径规则句（申请转出/单多身份分流/审批/保留 users/审计/权限/UI 控件/通知标签/新端点契约）→ 对应 DOC token 为 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应测试断言与 G0 negative 列均以失败即判红方式校验，实测全部正向 token=1 且 RESULT: PASS。",
+      "pass": true
+    }
+  ]
+}
