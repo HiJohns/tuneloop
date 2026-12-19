@@ -313,7 +313,13 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | member:invite | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 > **#2129 角色模板新增**：`merchant_staff`（**商户直属员工**，不挂靠网点）——cus_perm = 乐器 create/read/update/maintain + repair read/start/complete/accept + 媒体 upload/delete + 订单 create/read/update + audit_log（共 14 码；不含 `instrument:delete` / `instrument:price` / `order:amount_edit`）；用于区分商户直属与网点员工（前端据此对 `site_staff` 隐藏维修服务入口）。
-> **授权范围原则**：维修服务单**关联商户组织**——可见性由组织范围决定（网点员工 oid=网点组织，天然不可见）；`repair:read` 仅作操作谓词。
+> **维修域可见性口径（#3656 Rev2，Owner 2026-12-19 裁定，取代旧「网点员工天然不可见」口径）**：
+> - **角色权威**：能力以 IAM **JWT fn_roles 权威并集**本地 active `site_members.EffectiveRoles()`（读侧 `resolveOperatorSiteMemberships` / `repairCallerScope` 并集，写侧 `ensureSiteMember` 使用 `mergeSiteMemberRoles` 保留多角色不降级；`users.roles` 派生镜像语义不变）。
+> - **店员**（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）：可见本商户维修服务单（`tenant_id IN MerchantScopes`）与本网点/本商户维修工单（`applyWorkOrderVisibility`；`merchant_*`/OWNER 为商户级 `MerchantWideStaff`）。
+> - **维修师**（`fn_roles` 含 `repair_technician`）：可见指派给本人的服务单（`technician_id` 双键 Sub/本地 users.id）与详情；工单可见 `worker_id` 本人（双键）+ `worker_id` 空且非终态的未认领工单，且限定本商户范围；不可见他人已指派工单或跨商户单据。
+> - **顾客**：保持按本人 `user_id`；不得读取内部工单/服务单。
+> - **无权限模板位变更**：不修改 `backend/services/role_templates.go`，不给 `repair_technician` 授予 `repair:read`；`GET /api/admin/repair-services` 与 `GET /api/merchant/repair-requests` 的门控为 handler 内统一谓词（无能力 403/40300 或 40305）。
+> - 旧「`repair:read` 仅作操作谓词 / 网点员工 oid=网点组织，天然不可见」已由本节统一口径取代。
 
 > **#2462 / #2626 `users.role` 与 `users.roles` 的写入语义（强制）**：两列都是 IAM 的派生镜像（`DeriveRoles` 产出），创建时按用户类型写入并与域表保持一致——
 > - `merchant_direct`（商户直属员工）→ 功能角色 `merchant_staff`（`users.roles` 含该码，`users.role` 为其派生主角色），且 `merchant_members.role = merchant_staff`；

@@ -12,57 +12,27 @@ import (
 	"strings"
 
 	"tuneloop-backend/database"
-	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
 	"github.com/gin-gonic/gin"
 )
 
-// ListMerchantRepairServices GET /api/admin/repair-services（#2129 / #2229）
+// ListMerchantRepairServices GET /api/admin/repair-services（#2129 / #2229 / #3656）
+// #3656：路由不再挂 RequireCusPerm("repair:read")；改为 handler 内统一可见性谓词门控：
+// 店员/OWNER 见本商户服务单；纯维修师仅见指派给本人的服务单；无能力 → 403/40305。
 func ListMerchantRepairServices(c *gin.Context) {
 	ctx := c.Request.Context()
-	db := database.GetDB().WithContext(ctx)
-	oid := middleware.GetOrgID(ctx)
-	tid := middleware.GetTenantID(ctx)
-
-	// 授权范围（#2129/#2229）：先按商户组织（oid）解析；解析不到且调用者为**本商户网点
-	// 管理员**时，按站点归属解析其商户。**不得**盲目回退按 tid 匹配——否则任意同租户
-	// 员工都能看到全商户（破坏 #2129 授权范围隔离）。
-	var merchant models.Merchant
-	found := false
-	if oid != "" {
-		if err := db.WithContext(database.IdentityCtx(ctx)).
-			Where("org_id = ?", oid).First(&merchant).Error; err == nil {
-			found = true
-		}
-	}
-	if !found && tid != "" {
-		adminTenants := siteAdminMerchantTenants(db, middleware.GetUserID(ctx))
-		if len(adminTenants) > 0 {
-			var m models.Merchant
-			if err := db.WithContext(database.IdentityCtx(ctx)).
-				Where("tenant_id = ? OR org_id = ?", tid, tid).First(&m).Error; err == nil {
-				if adminTenants[normalizeRepairTenant(db, m.TenantID)] ||
-					adminTenants[normalizeRepairTenant(db, m.OrgID)] {
-					merchant = m
-					found = true
-				}
-			}
-		}
-	}
-	if !found {
-		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
+	authDB := database.GetDB().WithContext(ctx)
+	db := authDB.WithContext(database.IdentityCtx(ctx))
+	scope := resolveRepairCallerScope(ctx, authDB)
+	if !scope.hasCapability() {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40305, "message": "当前账号无权执行此操作"})
 		return
 	}
-	// #2248：商户范围锚定 org；tenant 仅在未被多商户共享时兼容（防跨商户重叠）
-	scopeIDs := merchantScopeIDs2247(db, merchant)
 
-	// #2237：显式 scope 已限定为本商户 tenant/org 双值，必须用 IdentityCtx 关闭
-	// GORM 自动租户范围——否则当 JWT tid=商户**组织**时会叠加 tenant_id=<org>，
-	// 与显式 IN (tenant, org) 求交 → 列表恒空（生产实测：服务单存于商户 tenant）。
-	q := db.WithContext(database.IdentityCtx(ctx)).Model(&models.RepairRequest{}).
-		Where("type = ?", repairServiceTypeVal).
-		Where("tenant_id IN ?", scopeIDs)
+	// #2237/#3656：显式 scope 已由统一谓词限定，必须用 IdentityCtx 关闭 GORM 自动租户范围。
+	q := db.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
+	q = applyServiceOrderVisibility(q, scope)
 	if s := c.Query("status"); s != "" {
 		q = q.Where("status IN ?", strings.Split(s, ","))
 	}
@@ -167,6 +137,7 @@ func ListMerchantRepairServices(c *gin.Context) {
 			"id":                rr.ID,
 			"repair_code":       rr.RepairCode,
 			"status":            rr.Status,
+			"description":       rr.Description,
 			"customer_name":     names[rr.UserID],
 			"customer_phone":    phones[rr.UserID],
 			"technician_name":   techName,

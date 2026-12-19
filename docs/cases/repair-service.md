@@ -214,7 +214,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | 顾客已寄出（`POST /user/repair-services/:id/ship`） | **维修师** / **商户管理员** | 顾客已寄出 | `repair_svc_receive` / `info` | 「查看维修单」→ `/repair-service-detail?order_id=…`（`ref_id` 或 `action_data.repair_id`） |
 
 - **「顾客已寄出」双收件人**：维修师 `repair_svc_receive`；商户管理员 `info` + `ref_type='repair_service'`（`action_data.repair_id`）。两端都必须有「查看维修单」入口；空 ID 不渲染按钮。
-- **PC 消息中心直达（#3656）**：点击 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign` 或 `ref_type=repair_service`（含 `info`）的通知先 `POST /api/notifications/:id/read`，再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则跳 `/repair/requests?tab=service`；不得仅标已读无导航）。
+- **PC 消息中心直达（#3656）**：点击 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign` 或 `ref_type=repair_service`（含 `info`）的通知先 `POST /api/notifications/:id/read`，再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则跳 `/repair/requests?tab=service`；不得仅标已读无导航）。PC/移动端均不得对 403/40305 静默显示空表。
 - 通知经 `services.Notify` 创建（`type='repair'`、`ref_type='repair_service'`、`ref_id`＝维修单 ID）；`tenant_id` 为空时跳过不发（not null uuid）
 - 前端 `MessageDetail.jsx` 按 `action_type` 渲染按钮；两端导航（weapp `Taro.navigateTo` 完整路由 / H5 `navigate`）
 - 通知失败不阻断主流程（`Notify` 内部 log）
@@ -263,7 +263,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 > **#2128 角色×面板矩阵与时间窗**：
 > - **顾客**「我的维修服务」= **顾客专属**（数据源 `/user/repair-services` 按本人 user_id；员工/技师**不显示**该面板）
-> - **技师/员工**任务列表（`scope=mine|site`）**默认近 30 天**：由前端传 `start = now-30d`（`end` 省略=至今）；后端仅做通用区间过滤——扩展筛选只改前端
+> - **技师/员工**任务列表（`scope=mine|site`）**默认近 30 天**：执行端前端传 `start = now-30d`（`end` 省略=至今）；纯维修师 PC `/repair/requests` 服务单列表不传 `start`/`end`（展示本人全部服务单）；后端仅做通用区间过滤——扩展筛选只改前端
 > - 技师工作台分组：待报价 / 已报价·待付款 / 已寄出·待收货 / 维修中（含 adjust_pending）/ 待发回 / **已完成（已结算）**——各分组同一时间窗
 - **用户**「我的维修服务」：按状态分组（进行中 / 待我处理 / 已完成）+ 状态筛选；每项含编码、状态、关键金额、待办提示（如「待补差价 ¥100」/「待支付」/「待评价」）；拒绝报价后为「**已取消**」（终态，#2093）。列表待补差与详情/后端同口径（`adjust_pending` 拆分记录 = 新总价 −（原修理费 + 原物料费）；历史记录 = 新修理费总价 − 原修理费），不允许列表沿用旧公式
 - **维修师**工作台：待报价 / **已报价·待付款**（`pending_payment`，#2088）/ 维修中（含 `adjust_pending`）/ **待发回**（`done_repair`，#2091，只读「待网点发回结算」）/ 已完成（自己相关）
@@ -294,7 +294,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | — | `POST /api/user/repair-services` | 顾客（无 oid） | userOptionalAuth | 创建 → `{id, repair_code}` |
 | RS-API-1 | `GET /api/common/repair-technicians`　**新增** | 顾客（无 oid） | userOptionalAuth | 可选维修师列表 → `{list:[{technician_id,name,avatar,avatar_thumb,bio,experience,tenant_id}]}`（**维修师直属商户，无 site 维度**；**不得**依赖 JWT 租户；按公共口径） |
 | — | `POST /api/user/repair-services/:id/select-technician` | 顾客（无 oid） | userOptionalAuth | 选师 → `{id}`（**维修师直属商户，不再挂载网点**；归属校验按 `repair.user_id`） |
-| RS-API-2 | `GET /api/repair-services?scope=mine\|site&status=<csv>&start=&end=`　**新增** | 维修师/员工（**有 oid**） | authRequired | 任务列表（scope=mine 指派给我；scope=site **仅商户层级**——`#2122` 商户组织闸门，网点账号返回空）；**`site_id` 不是可见性维度**（服务单归属=维修师直属商户，历史带 `site_id` 行照常可见，不按 site 过滤，#2513）；`#2128` 增可选时间区间 `start`/`end`（ISO8601，`updated_at ∈ [start,end)`，**由前端控制显示范围**，当前默认近 30 天） |
+| RS-API-2 | `GET /api/repair-services?scope=mine\|site&status=<csv>&start=&end=`　**新增** | 维修师/员工（**有 oid**） | authRequired | 任务列表（`scope=mine` 指派给我；`scope=site` 走统一可见性谓词：店员/OWNER 返回本商户服务单，纯维修师返回本人服务单；无能力 403/40300）；**`site_id` 不是可见性维度**（服务单归属=维修师直属商户，历史带 `site_id` 行照常可见，不按 site 过滤，#2513）；`#2128` 增可选时间区间 `start`/`end`（ISO8601，`updated_at ∈ [start,end)`，**由前端控制显示范围**，当前默认近 30 天） |
 | — | `POST /api/repair-services/:id/quote` | 维修师（有 oid） | authRequired | 报价（归属校验 `repairServiceStaffAllowed`） |
 | #2229 | `POST /api/repair-services/:id/reassign {technician_id, reason}`　**新增** | **网点管理员**（有 oid） | authRequired | 询价阶段转派（仅 `pending_quote`；**原因必填**；写时间线 `reassigned` + `audit_logs(reassign_repair_service)`；通知原/新师傅；**主状态不变**，仅归属变更；见 RS-15） |
 | — | `POST /api/user/repair-services/:id/accept` | 顾客（无 oid） | userOptionalAuth | 接受报价 → `{payable_cents}` |
@@ -322,6 +322,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 - 入口区分：小程序「维修」Tab → 「维修工单」（v3 存量，仅员工）/「维修服务」（本文件）
 - **#2084 门禁**：「网点维修服务工作台」卡片仅 **site 角色**（`roles` 含 `site_admin`/`site_member`）可见；纯维修师仅见内联的维修师工作台区块
+- **#3656 Rev2 角色可见性**：店员（含 `site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）双 Tab「维修工单」「维修服务」（工单 `GET /api/repair-requests`，服务单 `GET /api/repair-services?scope=site` 本商户）；纯维修师默认服务单 + 工单 Tab 本人/未认领（后端统一谓词过滤）；维修师 PC 服务单 Tab 只读查看指派给本人的维修服务单（`technician_id` 本人）与详情；跨商户隔离；403/异常显示中文错误文案不静默空表
 - 存量 v3 pending 单：继续走 v3 流程至完结，不迁移
 - 状态机独立：`repair_requests(type='service')` 或新表（实现阶段定，倾向扩展 type）
 
@@ -331,9 +332,9 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 |------|------|
 | 用户（weapp） | 浏览维修师列表/详情 → 创建（维修师锁定）/寄出/支付/加价响应/评价 |
 | 维修师（weapp，**直属商户**） | 报价 / 加价 / 完成修理；**『我的维修』**（活跃会话计数） |
-| 维修师（PC 服务单 Tab，#3656） | 只读查看指派给本人的维修服务单（`GET /api/repair-services?scope=mine`）与详情（`GET /api/user/repair-services/:id`）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
-| 网点员工（weapp + PC） | 分段发运/实填运费 / 触发结算（物流段仍由网点/中转执行）；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）** |
-| 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，#2129）；「维修工单列表」`/repair/requests`；**顾客信息可见**（⚠️ 现 #2129 实现为脱敏——该脱敏属"**受控商户**"设计，**暂不支持受控商户**，需评估移除） |
+| 维修师（PC/移动，#3656 Rev2） | PC `/repair/requests` 双 Tab（「维修工单」本人 `worker_id` + 未认领非终态；「服务单」默认 Tab，`GET /api/admin/repair-services` 仅返回指派给本人的服务单，不传 start/end）与详情（`GET /api/user/repair-services/:id`，仅本人单）；移动端 `/my-repairs` 默认「维修服务」Tab 工作台（`scope=mine`）+ 工单 Tab 本人/未认领（`GET /api/repair-requests` 后端过滤）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
+| 网点员工/店员（weapp + PC，#3656 Rev2） | PC `/repair/requests` 双 Tab（默认「维修工单」本网点/本商户；「服务单」本商户 `GET /api/admin/repair-services`）；移动端 `/my-repairs` 双 Tab（工单 `GET /api/repair-requests`、服务单 `GET /api/repair-services?scope=site` 本商户）；403/异常显示中文错误文案与重试，不得静默空表；分段发运/实填运费 / 触发结算；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）**；163 形态（JWT `fn_roles` 含 site_admin 且本地 roles 仅 site_member）经权威并集识别可见 |
+| 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，handler 统一谓词门控，非 `repair:read` 单一门控）；「维修工单列表」`/repair/requests` 双 Tab；**顾客信息可见**（不脱敏） |
 | 平台管理员（PC） | 全量查看 + 评价审核视角 |
 
 ## RS-13 维修师档案与归属（2026-09-18 设计变更）

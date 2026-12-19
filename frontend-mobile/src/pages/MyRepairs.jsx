@@ -47,6 +47,12 @@ export default function MyRepairs() {
   const [repairRequests, setRepairRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [roles, setRoles] = useState([])
+  const [workLoading, setWorkLoading] = useState(true)
+  const [workError, setWorkError] = useState('')
+  const [staffServices, setStaffServices] = useState([])
+  const [staffServicesLoaded, setStaffServicesLoaded] = useState(false)
+  const [staffServicesLoading, setStaffServicesLoading] = useState(false)
+  const [serviceError, setServiceError] = useState('')
   const [shippingBack, setShippingBack] = useState(false)
   const [showSiteRepairs, setShowSiteRepairs] = useState(true)
   const [showPending, setShowPending] = useState(true)
@@ -64,6 +70,49 @@ export default function MyRepairs() {
   const [sortDir, setSortDir] = useState('desc')
   const baseUrl = env.apiBaseUrl
 
+  // #3656：工单列表加载（员工/维修师统一端点，后端统一可见性谓词过滤；错误显式化）。
+  const loadWorkOrders = async () => {
+    setWorkLoading(true)
+    setWorkError('')
+    try {
+      const res = await apiFetch(`${baseUrl}/repair-requests`)
+      const result = await res.json()
+      if (result.code === 20000) {
+        setRepairRequests(result.data?.list || [])
+      } else {
+        setRepairRequests([])
+        setWorkError(resolveErrorMessage(result, '加载维修工单失败'))
+      }
+    } catch (e) {
+      setRepairRequests([])
+      setWorkError('加载维修工单失败')
+    } finally {
+      setWorkLoading(false)
+    }
+  }
+
+  // #3656：员工服务单列表（本商户；GET /api/repair-services?scope=site，错误显式化）。
+  const fetchStaffServices = async () => {
+    setStaffServicesLoading(true)
+    setServiceError('')
+    try {
+      const res = await apiFetch(`${baseUrl}/repair-services?scope=site&page=1&page_size=20`)
+      const result = await res.json()
+      if (result.code === 20000) {
+        setStaffServices(result.data?.list || [])
+      } else {
+        setStaffServices([])
+        setServiceError(resolveErrorMessage(result, '加载维修服务单失败'))
+      }
+    } catch (e) {
+      setStaffServices([])
+      setServiceError('加载维修服务单失败')
+    } finally {
+      setStaffServicesLoaded(true)
+      setStaffServicesLoading(false)
+    }
+  }
+
   const fetchRepairs = async () => {
     setLoading(true)
     try {
@@ -74,41 +123,34 @@ export default function MyRepairs() {
       const fetchedRoles = role.code === 20000 ? (role.data?.roles || []) : []
       setRoles(fetchedRoles)
 
-      const hasSiteRole = fetchedRoles.some(r => ['site_admin', 'site_member'].includes(r))
-      const isPureTech = fetchedRoles.includes('repair_technician') && !hasSiteRole
+      const staffRole = fetchedRoles.some(r => ['site_admin', 'site_member', 'merchant_staff', 'merchant_admin'].includes(r))
+      const siteRole = fetchedRoles.some(r => ['site_admin', 'site_member'].includes(r))
+      const isPureTech = fetchedRoles.includes('repair_technician') && !staffRole
       // #3613: 纯维修师在未显式指定 tab、也未手动点选时默认落「维修服务」Tab
       // （维修师工作台内联，待报价立即可见）；显式 ?tab=legacy/service 保持。
       if (isPureTech && !userPickedTabRef.current && !searchParams.get('tab')) {
         setSvcTab('service')
       }
 
-      const fetches = []
+      // Staff/tech: fetch my repairs + pending (既有面板，失败保持空态)
+      const [myList, pendingList, acceptanceList] = await Promise.all([
+        apiFetch(`${baseUrl}/repair/mine`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] }),
+        apiFetch(`${baseUrl}/repair/pending`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] }),
+        siteRole
+          ? apiFetch(`${baseUrl}/repair/acceptance`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] })
+          : Promise.resolve([]),
+      ])
+      setMyRepairs(myList)
+      setPendingRepairs(pendingList)
+      if (siteRole) setAcceptanceRepairs(acceptanceList)
 
-      // Staff/tech: fetch my repairs + pending
-      fetches.push(apiFetch(`${baseUrl}/repair/mine`).then(r => r.json()).then(r => {
-        if (r.code === 20000) setMyRepairs(r.data?.list || [])
-      }))
-      fetches.push(apiFetch(`${baseUrl}/repair/pending`).then(r => r.json()).then(r => {
-        if (r.code === 20000) setPendingRepairs(r.data?.list || [])
-      }))
-
-      // Staff: also fetch site repair requests
-      if (hasSiteRole || isPureTech) {
-        const statusFilter = isPureTech ? '?status=pending_assessment,repairing,return_pending' : '?status=pending_assessment,shipping,transit_in,repairing,return_pending,transit_out,returned,appealing'
-        fetches.push(apiFetch(`${baseUrl}/repair-requests${statusFilter}`).then(r => r.json()).then(r => {
-          if (r.code === 20000) setRepairRequests(r.data?.list || [])
-        }))
-      }
-
-      // Staff: instruments awaiting acceptance at their sites (#1892)
-      if (hasSiteRole) {
-        fetches.push(apiFetch(`${baseUrl}/repair/acceptance`).then(r => r.json()).then(r => {
-          if (r.code === 20000) setAcceptanceRepairs(r.data?.list || [])
-        }))
-      }
-
-      await Promise.all(fetches)
-    } catch {}
+      // #3656：任何员工/维修师均拉取工单（不再传角色固定 status 白名单）
+      await loadWorkOrders()
+      // #3656：员工（含 merchant_staff/merchant_admin）拉取本商户服务单列表
+      if (staffRole) await fetchStaffServices()
+    } catch (e) {
+      setRoles([])
+    }
     setLoading(false)
   }
 
@@ -151,7 +193,9 @@ export default function MyRepairs() {
   useEffect(() => { if (svcPage > 1) fetchMyServices(svcPage, true) }, [svcPage])
 
   const hasSiteRole = roles.some(r => ['site_admin', 'site_member'].includes(r))
-  const isPureTech = roles.includes('repair_technician') && !hasSiteRole
+  const hasStaffRole = roles.some(r => ['site_admin', 'site_member', 'merchant_staff', 'merchant_admin'].includes(r))
+  const hasTechRole = roles.includes('repair_technician')
+  const isPureTech = hasTechRole && !hasStaffRole
 
   const handleSearch = () => {
     if (!snInput.trim()) return
@@ -225,15 +269,50 @@ export default function MyRepairs() {
     setSvcTab('service')
     // #2128：「我的维修服务」为顾客专属数据源——员工/技师不得拉取
     if (isCustomer && !servicesLoaded) fetchMyServices()
+    // #3656：员工服务单列表（本商户）
+    if (!isCustomer && hasStaffRole && !staffServicesLoaded) fetchStaffServices()
   }
 
   const serviceSection = (
     <View style={{ display: 'flex', flexDirection: 'column' }}>
-      {!isCustomer && roles.includes('repair_technician') && (
+      {!isCustomer && hasTechRole && (
         <View className="bg-white rounded-2xl shadow-sm p-4 mt-4">
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B', marginBottom: 8, display: 'block' }}>维修师工作台</Text>
           {/* #2084：工作台内容内联（省一跳）；独立页 /tech-repair-workbench 保留（RS-02 深链） */}
           <TechRepairSections />
+        </View>
+      )}
+      {/* #3656：员工服务单列表（本商户，GET /api/repair-services?scope=site；错误显式化） */}
+      {!isCustomer && hasStaffRole && (
+        <View className="bg-white rounded-2xl shadow-sm p-4 mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>服务单（本商户）({staffServices.length})</Text>
+          {staffServicesLoading ? (
+            <Text style={{ fontSize: 12, color: '#A1A1AA' }}>加载中...</Text>
+          ) : serviceError ? (
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Text style={{ fontSize: 12, color: '#DC2626' }}>{serviceError}</Text>
+              <Button onClick={fetchStaffServices}
+                style={{ height: 40, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                className="bg-black text-white rounded-lg text-xs font-bold">重试</Button>
+            </View>
+          ) : staffServices.length === 0 ? (
+            <Text style={{ fontSize: 12, color: '#A1A1AA' }}>暂无维修服务单</Text>
+          ) : (
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {staffServices.map(s => (
+                <View key={s.id} className="border border-zinc-100 rounded-xl p-3" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                  onClick={() => nav(`/repair-service-detail?order_id=${s.id}`)}>
+                  <View className="flex justify-between items-center">
+                    <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>编码 {s.repair_code || '-'}</Text>
+                    <Text style={{ fontSize: 12, color: '#A1A1AA' }}>{svcStatusLabels[s.status || s.repair_status] || s.status || s.repair_status || '-'}</Text>
+                  </View>
+                  <Text style={{ fontSize: 12, color: '#52525B' }}>{s.description || '（无描述）'}</Text>
+                  <Text style={{ fontSize: 11, color: '#A1A1AA' }}>顾客 {s.user_name || '-'}</Text>
+                  <Text style={{ fontSize: 11, color: '#A1A1AA' }}>{s.created_at ? formatBeijingDate(s.created_at) : '-'}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       )}
       {/* #2128：「我的维修服务」= 顾客专属面板（员工/技师不显示，避免空列表误导） */}
@@ -390,15 +469,24 @@ export default function MyRepairs() {
             )}
           </View>
           <View className="bg-white rounded-2xl shadow-sm p-4 mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <View><Text className="text-sm font-bold text-black">质检/维修中乐器 ({repairRequests.length})</Text></View>
-            {repairRequests.length === 0 ? (
+            <View><Text className="text-sm font-bold text-black">维修工单（本人/未认领）({repairRequests.length})</Text></View>
+            {workError ? (
+              <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Text className="text-xs text-red-600">{workError}</Text>
+                <Button onClick={loadWorkOrders}
+                  style={{ height: 36, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  className="bg-black text-white rounded-lg text-xs font-bold">重试</Button>
+              </View>
+            ) : workLoading ? (
+              <View><Text className="text-xs text-zinc-400">加载中...</Text></View>
+            ) : repairRequests.length === 0 ? (
               <View><Text className="text-xs text-zinc-400">暂无</Text></View>
             ) : (
               <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {repairRequests.map(r => (
                   <View key={r.id} className="border border-zinc-100 rounded-xl p-3"
                     onClick={() => nav(`/repair-request?request_id=${r.id}`)}>
-                    <Text className="text-sm font-bold text-black">#{r.id?.slice(0, 8)}</Text>
+                    <Text className="text-sm font-bold text-black">{r.instrument_sn || '#' + (r.id || '').slice(0, 8)}</Text>
                     <Text className="text-xs text-zinc-400">{statusLabels[r.status] || r.status}</Text>
                   </View>
                 ))}
@@ -430,6 +518,38 @@ export default function MyRepairs() {
           </>
         )}
 
+        {/* #3656：商户直属员工（merchant_staff/merchant_admin，无 site 挂靠）工单列表 */}
+        {hasStaffRole && !hasSiteRole && (
+          <View className="bg-white rounded-2xl shadow-sm p-4 mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <View><Text className="text-sm font-bold text-black">维修工单（本商户）({repairRequests.length})</Text></View>
+            {workError ? (
+              <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Text className="text-xs text-red-600">{workError}</Text>
+                <Button onClick={loadWorkOrders}
+                  style={{ height: 36, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  className="bg-black text-white rounded-lg text-xs font-bold">重试</Button>
+              </View>
+            ) : workLoading ? (
+              <View><Text className="text-xs text-zinc-400">加载中...</Text></View>
+            ) : repairRequests.length === 0 ? (
+              <View><Text className="text-xs text-zinc-400">暂无维修工单</Text></View>
+            ) : (
+              <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {repairRequests.map(r => (
+                  <View key={r.id} className="border border-zinc-100 rounded-xl p-3" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                    onClick={() => nav(`/repair-request?request_id=${r.id}`)}>
+                    <View className="flex justify-between items-center">
+                      <Text className="text-sm font-bold text-black">{r.instrument_sn || '#' + (r.id || '').slice(0, 8)}</Text>
+                      <Text className="text-xs text-zinc-400">{statusLabels[r.status] || r.status}</Text>
+                    </View>
+                    <Text className="text-xs text-zinc-400">顾客 {r.reporter_name || '-'}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
         {/* Staff: Site repair requests + return-pending logistics */}
         {hasSiteRole && (
           <>
@@ -438,7 +558,14 @@ export default function MyRepairs() {
               <Text className="text-sm font-bold text-black">维修工单（本网点全部）({repairRequests.length})</Text>
               <Text className="text-xs text-zinc-400">{showSiteRepairs ? '▾' : '▸'}</Text>
             </View>
-            {showSiteRepairs && (loading ? (
+            {showSiteRepairs && (workError ? (
+              <View style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Text className="text-xs text-red-600">{workError}</Text>
+                <Button onClick={loadWorkOrders}
+                  style={{ height: 36, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  className="bg-black text-white rounded-lg text-xs font-bold">重试</Button>
+              </View>
+            ) : workLoading ? (
               <View><Text className="text-xs text-zinc-400">加载中...</Text></View>
             ) : repairRequests.length === 0 ? (
               <View><Text className="text-xs text-zinc-400">暂无维修工单</Text></View>

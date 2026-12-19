@@ -315,8 +315,10 @@ func TestRepairService2513_Negative(t *testing.T) {
 
 	assert.Equal(t, 0, otherRows, "他租户商户不得看到本商户服务单")
 	assert.Equal(t, 0, otherAllowed, "他租户商户不得操作本商户服务单")
-	assert.Equal(t, 0, siteStaffRows, "#2122：网点账号 scope=site 返回空")
-	assert.Equal(t, 0, sitePendingRows, "#2122 + RS-05：网点账号 pending-dispatch 返回空")
+	// #3656 语义翻转：店员 scope=site 可见本商户服务单（2 行 done_repair）
+	assert.Equal(t, 2, siteStaffRows, "#3656：店员 scope=site 可见本商户服务单")
+	// pending-dispatch 不在本单扩面（#2122 保持 0）
+	assert.Equal(t, 0, sitePendingRows, "#2122 + RS-05：网点账号 pending-dispatch 保持返回空")
 }
 
 func boolToInt(b bool) int {

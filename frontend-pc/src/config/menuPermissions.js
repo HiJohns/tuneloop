@@ -1,7 +1,7 @@
 // MenuPermission: standardized menu visibility rules
 // sys_perm bits (0-24) defined by BeaconIAM, see backend/middleware/permissions.go
 // cus_perm codes registered by TuneLoop with IAM
-import { INVENTORY_MANAGER_ROLES, REPAIR_TECHNICIAN_ROLE } from '../utils/businessRole.js'
+import { INVENTORY_MANAGER_ROLES, REPAIR_TECHNICIAN_ROLE, REPAIR_STAFF_ROLE_CODES } from '../utils/businessRole.js'
 
 const SysPermBits = {
   Admin: 0,	// namespace_admin super-admin bit
@@ -126,12 +126,13 @@ const INVENTORY_STOCK_PERMISSION = { businessRoles: [...INVENTORY_MANAGER_ROLES]
 const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
 
 // #3656 维修工单列表 `/repair/requests`：菜单项与路由守卫共用同一常量。
-// 维修师（functionalRoles）走 `GET /api/repair-services?scope=mine`；
-// `repair:read` / `instrument:price_config` 持有者走既有管理路径。
-// `site_member`（仅 instrument:read）不再可见/可进（菜单可见但页面必 403 空表收口）。
+// Owner 2026-12-19 口径：所有店员/OWNER/维修师均可见（双 Tab），能力集合来自
+// JWT 功能角色（site_member/site_admin/merchant_staff/merchant_admin/
+// repair_technician）、`repair:read` / `instrument:price_config` 或业务角色。
 const REPAIR_LIST_PERMISSION = {
   cusPermCodes: ['repair:read', 'instrument:price_config'],
-  functionalRoles: [REPAIR_TECHNICIAN_ROLE],
+  functionalRoles: [REPAIR_TECHNICIAN_ROLE, ...REPAIR_STAFF_ROLE_CODES],
+  businessRoles: ['merchant_admin', 'site_admin'],
 }
 
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——

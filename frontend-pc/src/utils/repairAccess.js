@@ -1,28 +1,40 @@
 // #3656：PC 维修工单列表 `/repair/requests` 的单一权限/能力判据（纯函数，无 React/DOM）。
 // - 菜单/路由权限常量见 config/menuPermissions.js::REPAIR_LIST_PERMISSION
-// - Tab 有序生成与默认 Tab：warranty（仅 JWT role=OWNER）→ service（admin/mine 双模式）
-// - 维修师（functionalRoles=repair_technician）无 repair:read 时走 `GET /api/repair-services?scope=mine`
+// - Owner 2026-12-19 口径：所有店员/OWNER/维修师双 Tab「维修工单」「服务单」；
+//   仅维修师默认「服务单」，其余默认「维修工单」；无能力显示权限提示（不静默空表）。
 import { checkPermission, isSystemLevelRole } from '../config/menuPermissions.js'
-import { REPAIR_TECHNICIAN_ROLE } from './businessRole.js'
+import { REPAIR_TECHNICIAN_ROLE, REPAIR_STAFF_ROLE_CODES } from './businessRole.js'
 
 const norm = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '')
 
 export function getUserRoleCodes(userInfo) {
   if (!userInfo || typeof userInfo !== 'object') return []
   const codes = []
-  if (Array.isArray(userInfo.roles)) {
-    for (const item of userInfo.roles) {
-      const code = norm(item)
-      if (code && !codes.includes(code)) codes.push(code)
-    }
+  const add = (raw) => {
+    const code = norm(raw)
+    if (code && !codes.includes(code)) codes.push(code)
   }
-  const single = norm(userInfo.role)
-  if (single && !codes.includes(single)) codes.push(single)
+  if (Array.isArray(userInfo.roles)) {
+    for (const item of userInfo.roles) add(item)
+  }
+  if (Array.isArray(userInfo.fn_roles)) {
+    for (const item of userInfo.fn_roles) add(item)
+  }
+  add(userInfo.role)
   return codes
 }
 
 export function hasRepairTechnicianRole(userInfo) {
   return getUserRoleCodes(userInfo).includes(REPAIR_TECHNICIAN_ROLE)
+}
+
+export function hasRepairStaffRole(userInfo) {
+  const codes = getUserRoleCodes(userInfo)
+  if (codes.some((code) => REPAIR_STAFF_ROLE_CODES.includes(code))) return true
+  const role = norm(userInfo && userInfo.role)
+  const businessRole = norm(userInfo && userInfo.businessRole)
+  return ['owner', 'admin', 'worker'].includes(role) ||
+    ['merchant_admin', 'site_admin'].includes(businessRole)
 }
 
 export function canReadMerchantRepairServices(sysPerm, cusPerm, mapping, userInfo) {
@@ -38,22 +50,27 @@ export function isWarrantyRepairViewer(userInfo) {
 
 export function resolveRepairListAccess({ userInfo, sysPerm, cusPerm, mapping } = {}) {
   const info = userInfo && typeof userInfo === 'object' ? userInfo : {}
-  const canAdmin = canReadMerchantRepairServices(sysPerm, cusPerm, mapping, info)
-  const technician = hasRepairTechnicianRole(info)
-  const warranty = isWarrantyRepairViewer(info)
+  const permMapping = mapping && typeof mapping === 'object' ? mapping : {}
+  const canReadPerm = isSystemLevelRole(info) || checkPermission(
+    { cusPermCodes: ['repair:read', 'instrument:price_config'] },
+    sysPerm,
+    cusPerm,
+    permMapping,
+    info,
+  )
+  const isStaff = hasRepairStaffRole(info) || canReadPerm
+  const isTechnician = hasRepairTechnicianRole(info)
+  const canAccess = isStaff || isTechnician || isSystemLevelRole(info)
 
-  const tabs = []
-  if (warranty) tabs.push('warranty')
-  let serviceMode = null
-  if (canAdmin) serviceMode = 'admin'
-  else if (technician) serviceMode = 'mine'
-  if (serviceMode) tabs.push('service')
+  if (!canAccess) {
+    return { tabs: [], defaultTab: '', serviceRangeMode: null }
+  }
 
-  let defaultTab = ''
-  if (tabs.includes('warranty')) defaultTab = 'warranty'
-  else if (tabs.includes('service')) defaultTab = 'service'
-
-  return { tabs, serviceMode, defaultTab }
+  const tabs = ['warranty', 'service']
+  const pureTechnician = isTechnician && !isStaff
+  const defaultTab = pureTechnician ? 'service' : 'warranty'
+  const serviceRangeMode = pureTechnician ? 'all' : 'recent'
+  return { tabs, defaultTab, serviceRangeMode }
 }
 
 export function sumRepairServiceQuoteCents(row) {

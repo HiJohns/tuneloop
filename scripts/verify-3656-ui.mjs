@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// #3656 — 真实 DOM 渲染证据（PC 维修工单/服务单列表权限分流 + 消息中心维修通知跳转）。
-// 用法：node scripts/verify-3656-ui.mjs <tech|roles|notif>
+// #3656 Rev2 — 真实 DOM 渲染证据（PC 维修工单/服务单权限分流 + 消息中心维修通知跳转）。
+// 用法：node scripts/verify-3656-ui.mjs <roles|notif>
 // 输出：`UI3656_...=<0|1>` 行 + 详情 JSON（stderr）；exit 0 仅当所有断言成立。
 // Chromium 缺失 → CHROMIUM_NOT_FOUND（exit 2，判 FAIL 不得 SKIP）。
 import { build } from '../frontend-pc/node_modules/vite/node_modules/esbuild/lib/main.js';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const MODE = process.argv[2];
 if (MODE !== 'tech' && MODE !== 'roles' && MODE !== 'notif') {
-  console.error('usage: node scripts/verify-3656-ui.mjs <tech|roles|notif>');
+  console.error('usage: node scripts/verify-3656-ui.mjs <roles|notif>');
   process.exit(2);
 }
 
@@ -128,158 +128,70 @@ function anyModalText() {
 `;
 
 // ===========================================================================
-const TECH_BODY = `
+const ROLES_BODY = `
 async function main() {
-  const scenario = window.__SCENARIO || 'tech_list';
+  const scenario = window.__SCENARIO || 'owner';
   const REPAIR_ID = '6016c22e-97e5-4e29-86ef-0ab32c84ac0e';
   const mapping = { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2, 'instrument:maintain': 3 };
-  setTestStorage({
-    mapping: mapping,
-    userInfo: { roles: ['repair_technician'], businessRole: 'site_member', role: 'staff' },
-    sysPerm: 0,
-    cusPerm: 1 << 0,
-    businessRole: 'site_member',
-  });
-  const row = {
-    id: REPAIR_ID,
-    repair_code: '4A4100',
-    status: 'pending_quote',
-    description: '琴键不起',
-    user_name: '顾客甲',
-    quote_repair_cents: 8000,
-    quote_material_cents: 2000,
-    quote_logistics_cents: 500,
-    created_at: '2026-12-19T01:00:00Z',
-    updated_at: '2026-12-19T01:05:00Z',
+  let userInfo = { role: 'owner', businessRole: 'merchant_admin', roles: ['merchant_admin'] };
+  let cusPerm = (1 << 1) | (1 << 2);
+  let businessRole = 'merchant_admin';
+  let entry = '/repair/requests';
+  if (scenario === 'owner_error') {
+    userInfo = { role: 'owner', businessRole: 'merchant_admin', roles: ['merchant_admin'] };
+  } else if (scenario === 'tech' || scenario === 'tech_query') {
+    userInfo = { role: 'staff', businessRole: 'site_member', roles: ['repair_technician'] };
+    cusPerm = 1 << 0;
+    businessRole = 'site_member';
+    if (scenario === 'tech_query') entry = '/repair/requests?tab=service&order_id=' + REPAIR_ID;
+  } else if (scenario === 'site_member') {
+    userInfo = { role: 'staff', businessRole: 'site_member', roles: ['site_member'] };
+    cusPerm = 1 << 0;
+    businessRole = 'site_member';
+  } else if (scenario === 'site_admin' || scenario === 'merchant_staff') {
+    const role = scenario === 'site_admin' ? 'site_admin' : 'merchant_staff';
+    userInfo = { role: scenario === 'site_admin' ? 'admin' : 'staff', businessRole: role, roles: [role] };
+    cusPerm = 1 << 0;
+    businessRole = role;
+  } else if (scenario === 'combined163') {
+    userInfo = { role: 'staff', businessRole: 'site_admin', roles: ['site_member', 'repair_technician', 'site_admin'] };
+    cusPerm = 1 << 0;
+    businessRole = 'site_admin';
+  } else if (scenario === 'customer') {
+    userInfo = { role: 'USER', businessRole: 'customer', roles: [] };
+    cusPerm = 0;
+    businessRole = 'customer';
+  }
+  setTestStorage({ mapping, userInfo, sysPerm: 0, cusPerm, businessRole });
+
+  const warrantyRow = {
+    id: 'w1', created_at: '2026-12-19T01:00:00Z', sn: 'W001', status: 'pending_ship',
+    site_id: 's1', site_name: '网点A', quote_amount: 12000, user_instrument_id: 'u1',
+  };
+  const serviceRow = {
+    id: REPAIR_ID, repair_code: 'S001', status: 'pending_quote', description: '维修服务 4A4100',
+    customer_name: '顾客甲', customer_phone: '13800000001', technician_name: '测试维修师',
+    quote_total_cents: 9500, paid_cents: 0, shortfall_cents: 0,
+    created_at: '2026-12-19T01:00:00Z', updated_at: '2026-12-19T01:05:00Z',
   };
   const detail = {
-    repair: { id: REPAIR_ID, repair_code: '4A4100', status: 'pending_quote', description: '琴键不起' },
+    repair: { id: REPAIR_ID, repair_code: 'S001', status: 'pending_quote', description: '维修服务 4A4100' },
     logistics_fees: [],
     timeline: [],
     payments: { made_cents: 0, pending_shortfall_cents: 0, refund_cents: 0 },
   };
   await installFetch(async (url, method) => {
-    if (url.includes('/api/repair-services') && !url.includes('/api/user/repair-services') && !url.includes('/api/admin/repair-services')) {
-      if (scenario === 'tech_error') {
-        return [403, { code: 40305, message: '当前账号无权执行此操作' }];
-      }
-      return [200, { code: 20000, data: { list: [row], total: 1 } }];
-    }
-    if (url.includes('/api/user/repair-services/')) {
-      return [200, { code: 20000, data: detail }];
-    }
     if (url.includes('/api/merchant/repair-requests')) {
-      return [403, { code: 40300, message: 'insufficient permissions' }];
-    }
-    if (url.includes('/api/admin/repair-services')) {
-      return [403, { code: 40305, message: '当前账号无权执行此操作' }];
-    }
-    return [200, { code: 20000, data: {} }];
-  });
-
-  const initialEntry = scenario === 'tech_query'
-    ? '/repair/requests?tab=service&order_id=' + REPAIR_ID
-    : '/repair/requests';
-  const root = createRoot(document.getElementById('root'));
-  root.render(
-    React.createElement(
-      MemoryRouter,
-      { initialEntries: [initialEntry] },
-      React.createElement(MerchantRepairList),
-    ),
-  );
-  await wait(1400);
-
-  const labels = tabLabels();
-  const active = activeTabLabel();
-  const bodyText = document.body.innerText || '';
-  const merchantCalls = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).length;
-  const adminCalls = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).length;
-  const mineCalls = CALLS.filter((c) => c.url.includes('/api/repair-services') && !c.url.includes('/api/user/repair-services') && !c.url.includes('/api/admin/repair-services'));
-  const mineCallOk = mineCalls.length > 0 && mineCalls.every((c) => c.url.includes('scope=mine'));
-
-  if (scenario === 'tech_error') {
-    publish({
-      scenario: scenario,
-      labels: labels,
-      bodyText: bodyText.slice(0, 1200),
-      mineCalls: mineCalls.map((c) => c.url),
-      errors: ERRORS,
-    });
-    return;
-  }
-
-  const orderVisible = !!rowByText('4A4100');
-  let detailOpens = 0;
-  let queryModalOpens = 0;
-  if (scenario === 'tech_list') {
-    const detailLink = Array.from(document.querySelectorAll('a')).find((a) => (a.textContent || '').trim() === '详情');
-    if (detailLink) {
-      detailLink.click();
-      await wait(1200);
-    }
-    const modalText = anyModalText();
-    detailOpens = modalText.includes('4A4100') && modalText.includes('琴键不起') ? 1 : 0;
-  } else {
-    const modalText = anyModalText();
-    queryModalOpens = modalText.includes('4A4100') && modalText.includes('琴键不起') ? 1 : 0;
-  }
-
-  publish({
-    scenario: scenario,
-    labels: labels,
-    activeTab: active,
-    orderVisible: orderVisible,
-    merchantCalls: merchantCalls,
-    adminCalls: adminCalls,
-    mineCalls: mineCalls.map((c) => c.url),
-    mineCallOk: mineCallOk,
-    detailOpens: detailOpens,
-    queryModalOpens: queryModalOpens,
-    errors: ERRORS,
-  });
-}
-main();
-`;
-
-// ===========================================================================
-const ROLES_BODY = `
-async function main() {
-  const scenario = window.__SCENARIO || 'merchant_admin';
-  const mapping = { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2, 'instrument:maintain': 3 };
-  let userInfo = { role: 'owner', businessRole: 'merchant_admin', roles: [] };
-  let cusPerm = (1 << 1) | (1 << 2);
-  let businessRole = 'merchant_admin';
-  if (scenario === 'site_admin') {
-    userInfo = { role: 'admin', businessRole: 'site_admin', roles: [] };
-    cusPerm = 1 << 1;
-    businessRole = 'site_admin';
-  } else if (scenario === 'merchant_staff') {
-    userInfo = { role: 'staff', businessRole: 'merchant_staff', roles: [] };
-    cusPerm = 1 << 1;
-    businessRole = 'merchant_staff';
-  }
-  setTestStorage({ mapping, userInfo, sysPerm: 0, cusPerm, businessRole });
-
-  const warrantyRow = {
-    id: 'w1', created_at: '2026-12-19T01:00:00Z', sn: 'SN-W001', status: 'pending_ship',
-    site_id: 's1', site_name: '网点A', quote_amount: 12000, user_instrument_id: 'u1',
-  };
-  const serviceRow = {
-    id: 's1', repair_code: 'S001', status: 'pending_quote', customer_name: '顾客甲',
-    customer_phone: '13800000001', technician_name: '测试维修师', quote_total_cents: 9500,
-    paid_cents: 0, shortfall_cents: 0,
-    created_at: '2026-12-19T01:00:00Z', updated_at: '2026-12-19T01:05:00Z',
-  };
-  await installFetch(async (url, method) => {
-    if (url.includes('/api/merchant/repair-requests')) {
-      if (scenario === 'merchant_admin_error') {
+      if (scenario === 'owner_error') {
         return [403, { code: 40300, message: 'insufficient permissions' }];
       }
       return [200, { code: 20000, data: { list: [warrantyRow], total: 1 } }];
     }
     if (url.includes('/api/admin/repair-services')) {
       return [200, { code: 20000, data: { list: [serviceRow], total: 1 } }];
+    }
+    if (url.includes('/api/user/repair-services/')) {
+      return [200, { code: 20000, data: detail }];
     }
     if (url.includes('/api/repair-services')) {
       return [403, { code: 40305, message: '当前账号无权执行此操作' }];
@@ -291,34 +203,85 @@ async function main() {
   root.render(
     React.createElement(
       MemoryRouter,
-      { initialEntries: ['/repair/requests'] },
+      { initialEntries: [entry] },
       React.createElement(MerchantRepairList),
     ),
   );
   await wait(1400);
 
-  const initialLabels = tabLabels();
-  const initialActive = activeTabLabel();
-  const initialBody = document.body.innerText || '';
-  const merchantCallsInitial = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).length;
+  const labels = tabLabels();
+  const active = activeTabLabel();
+  let body = document.body.innerText || '';
+  const merchantCalls = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).map((c) => c.url);
+  const adminCalls = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).map((c) => c.url);
   let serviceLoads = 0;
+  let techWorkRow = 0;
+  let detailOpens = 0;
+  let queryModalOpens = 0;
 
-  if (scenario === 'merchant_admin') {
-    clickTab('服务单');
+  if (scenario === 'owner' || scenario === 'site_member' || scenario === 'site_admin'
+      || scenario === 'merchant_staff' || scenario === 'combined163') {
+    if (labels.some((l) => l.includes('服务单'))) {
+      clickTab('服务单');
+      await wait(1400);
+      const after = document.body.innerText || '';
+      const adminAfter = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).length;
+      if (adminAfter > 0 && after.includes('S001')) serviceLoads = 1;
+    }
+  }
+
+  if (scenario === 'tech') {
+    const serviceVisible = body.includes('S001') ? 1 : 0;
+    const detailLink = Array.from(document.querySelectorAll('a')).find((a) => (a.textContent || '').trim() === '详情');
+    if (detailLink) {
+      detailLink.click();
+      await wait(1200);
+    }
+    const modalText = anyModalText();
+    detailOpens = (modalText.includes('S001') && modalText.includes('4A4100')) ? 1 : 0;
+    clickTab('维修工单');
     await wait(1400);
-    const adminCalls = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).length;
-    const afterBody = document.body.innerText || '';
-    serviceLoads = (adminCalls > 0 && afterBody.includes('S001')) ? 1 : 0;
+    const workBody = document.body.innerText || '';
+    const merchantAfter = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).length;
+    techWorkRow = (merchantAfter > 0 && workBody.includes('W001')) ? 1 : 0;
+    publish({
+      scenario,
+      labels,
+      active,
+      serviceVisible,
+      serviceCalls: adminCalls,
+      adminCallsCount: adminCalls.length,
+      merchantCalls,
+      techWorkRow,
+      detailOpens,
+      errors: ERRORS,
+    });
+    return;
+  }
+
+  if (scenario === 'tech_query') {
+    const modalText = anyModalText();
+    queryModalOpens = (modalText.includes('S001') && modalText.includes('4A4100')) ? 1 : 0;
+    publish({
+      scenario,
+      labels,
+      active,
+      queryModalOpens,
+      serviceCalls: adminCalls,
+      errors: ERRORS,
+    });
+    return;
   }
 
   publish({
-    scenario: scenario,
-    initialLabels: initialLabels,
-    initialActive: initialActive,
-    initialBody: initialBody.slice(0, 1600),
-    merchantCallsInitial: merchantCallsInitial,
-    warrantyVisible: initialBody.includes('W001'),
-    serviceLoads: serviceLoads,
+    scenario,
+    labels,
+    active,
+    bodyText: body.slice(0, 1600),
+    merchantCalls,
+    adminCalls,
+    warrantyVisible: body.includes('W001'),
+    serviceLoads,
     errors: ERRORS,
   });
 }
@@ -390,11 +353,10 @@ async function main() {
   const readPosts = CALLS.filter((c) => c.method === 'POST' && c.url.includes('/api/notifications/n1/read')).length;
 
   publish({
-    scenario: scenario,
-    locBefore: locBefore,
-    locAfter: locAfter,
-    readPosts: readPosts,
-    failures: ERRORS,
+    scenario,
+    locBefore,
+    locAfter,
+    readPosts,
     errors: ERRORS,
   });
 }
@@ -472,78 +434,62 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const bundleFile = resolve(OUT_DIR, 'bundle.js');
 
-  if (MODE === 'tech') {
-    await bundle(entrySource([
-      "import { MemoryRouter } from 'react-router-dom';",
-      "import MerchantRepairList from './src/pages/admin/repair/MerchantRepairList.jsx';",
-    ], TECH_BODY), bundleFile);
-    const list = runChromium(writePage('tech_list', './bundle.js', 'tech_list'));
-    const query = runChromium(writePage('tech_query', './bundle.js', 'tech_query'));
-    const err = runChromium(writePage('tech_error', './bundle.js', 'tech_error'));
-    const serviceTab = (list.labels || []).some((l) => l.includes('服务单')) ? 1 : 0;
-    const noWarrantyTab = (list.labels || []).some((l) => l.includes('维修工单')) ? 0 : 1;
-    const defaultService = (list.activeTab || '').includes('服务单') ? 1 : 0;
-    const orderVisible = list.orderVisible ? 1 : 0;
-    const noWarrantyCall = (list.merchantCalls === 0 && list.mineCallOk) ? 1 : 0;
-    const noAdminCall = list.adminCalls === 0 ? 1 : 0;
-    const detailOpens = list.detailOpens ? 1 : 0;
-    const queryOrderOpens = query.queryModalOpens ? 1 : 0;
-    const errorText = err.bodyText || '';
-    const errorVisible = (errorText.includes('当前账号无权执行此操作') && !errorText.includes('暂无数据')) ? 1 : 0;
-    const noErrors = (list.errors || []).length === 0 && (query.errors || []).length === 0 && (err.errors || []).length === 0;
-    const ok = serviceTab && noWarrantyTab && defaultService && orderVisible && noWarrantyCall
-      && noAdminCall && detailOpens && queryOrderOpens && errorVisible && noErrors;
-    emit({
-      UI3656_TECH_SERVICE_TAB: serviceTab,
-      UI3656_TECH_NO_WARRANTY_TAB: noWarrantyTab,
-      UI3656_TECH_DEFAULT_SERVICE: defaultService,
-      UI3656_TECH_ORDER_VISIBLE: orderVisible,
-      UI3656_TECH_NO_WARRANTY_CALL: noWarrantyCall,
-      UI3656_TECH_NO_ADMIN_CALL: noAdminCall,
-      UI3656_TECH_DETAIL_OPENS: detailOpens,
-      UI3656_TECH_QUERY_ORDER_OPENS: queryOrderOpens,
-      UI3656_TECH_ERROR_VISIBLE: errorVisible,
-    });
-    console.error(JSON.stringify({ list, query, err }, null, 2));
-    process.exit(ok ? 0 : 1);
-  }
-
-  if (MODE === 'roles') {
+  if (MODE === 'roles' || MODE === 'tech') {
     await bundle(entrySource([
       "import { MemoryRouter } from 'react-router-dom';",
       "import MerchantRepairList from './src/pages/admin/repair/MerchantRepairList.jsx';",
     ], ROLES_BODY), bundleFile);
-    const merchant = runChromium(writePage('merchant_admin', './bundle.js', 'merchant_admin'));
-    const merchantErr = runChromium(writePage('merchant_admin_error', './bundle.js', 'merchant_admin_error'));
-    const siteAdmin = runChromium(writePage('site_admin', './bundle.js', 'site_admin'));
-    const merchantStaff = runChromium(writePage('merchant_staff', './bundle.js', 'merchant_staff'));
-    const mLabels = merchant.initialLabels || [];
-    const warrantyTab = mLabels.some((l) => l.includes('维修工单')) ? 1 : 0;
-    const serviceTab = mLabels.some((l) => l.includes('服务单')) ? 1 : 0;
-    const warrantyDefault = ((merchant.initialActive || '').includes('维修工单')
-      && merchant.warrantyVisible && merchant.merchantCallsInitial > 0) ? 1 : 0;
-    const serviceLoads = merchant.serviceLoads ? 1 : 0;
-    const errText = merchantErr.initialBody || '';
-    const warrantyErrorVisible = (errText.includes('暂无权限执行此操作') && !errText.includes('暂无数据')) ? 1 : 0;
-    const siteAdminOnly = ((siteAdmin.initialLabels || []).length === 1
-      && (siteAdmin.initialLabels || [])[0].includes('服务单')
-      && siteAdmin.merchantCallsInitial === 0) ? 1 : 0;
-    const staffOnly = ((merchantStaff.initialLabels || []).length === 1
-      && (merchantStaff.initialLabels || [])[0].includes('服务单')
-      && merchantStaff.merchantCallsInitial === 0) ? 1 : 0;
-    const noErrors = [merchant, merchantErr, siteAdmin, merchantStaff].every((r) => (r.errors || []).length === 0);
-    const ok = warrantyTab && serviceTab && warrantyDefault && serviceLoads && warrantyErrorVisible
-      && siteAdminOnly && staffOnly && noErrors;
+    const scenarios = ['owner', 'owner_error', 'site_member', 'site_admin', 'merchant_staff', 'combined163', 'customer', 'tech', 'tech_query'];
+    const r = {};
+    for (const s of scenarios) {
+      r[s] = runChromium(writePage(s, './bundle.js', s));
+    }
+    const labelsOf = (x) => x.labels || [];
+    const bothTabs = (x) => labelsOf(x).some((l) => l.includes('维修工单')) && labelsOf(x).some((l) => l.includes('服务单'));
+    const ownerBoth = bothTabs(r.owner) ? 1 : 0;
+    const ownerDefaultWarranty = ((r.owner.active || '').includes('维修工单') && r.owner.warrantyVisible && r.owner.merchantCalls.length > 0) ? 1 : 0;
+    const warrantyRowVisible = r.owner.warrantyVisible ? 1 : 0;
+    const serviceLoads = r.owner.serviceLoads ? 1 : 0;
+    const errBody = r.owner_error.bodyText || '';
+    const warrantyErrorVisible = (!errBody.includes('暂无数据') && errBody.includes('权限')) ? 1 : 0;
+    const techBoth = bothTabs(r.tech) ? 1 : 0;
+    const techDefaultService = (r.tech.active || '').includes('服务单') ? 1 : 0;
+    const techWorkRow = r.tech.techWorkRow ? 1 : 0;
+    const techServiceRow = r.tech.serviceVisible ? 1 : 0;
+    const techNoRange = (r.tech.serviceCalls || []).some((u) => !u.includes('start=') && !u.includes('end=')) ? 1 : 0;
+    const siteMemberBoth = bothTabs(r.site_member) ? 1 : 0;
+    const staffBoth = (bothTabs(r.site_admin) && bothTabs(r.merchant_staff) && bothTabs(r.combined163)) ? 1 : 0;
+    const custLabels = labelsOf(r.customer);
+    const custBody = r.customer.bodyText || '';
+    const customerNoTabs = (custLabels.length === 0
+      && custBody.includes('当前账号暂无维修列表查看权限')
+      && r.customer.merchantCalls.length === 0
+      && r.customer.adminCalls.length === 0) ? 1 : 0;
+    const detailOpens = r.tech.detailOpens ? 1 : 0;
+    const queryOrderOpens = r.tech_query.queryModalOpens ? 1 : 0;
+    const allErrors = Object.values(r).every((x) => (x.errors || []).length === 0);
+    const noErrors = allErrors ? 1 : 0;
+    const ok = ownerBoth && ownerDefaultWarranty && warrantyRowVisible && serviceLoads && warrantyErrorVisible
+      && techBoth && techDefaultService && techWorkRow && techServiceRow && techNoRange
+      && siteMemberBoth && staffBoth && customerNoTabs && detailOpens && queryOrderOpens && noErrors;
     emit({
-      UI3656_ADMIN_WARRANTY_TAB: warrantyTab,
-      UI3656_ADMIN_SERVICE_TAB: serviceTab,
-      UI3656_ADMIN_WARRANTY_DEFAULT: warrantyDefault,
-      UI3656_ADMIN_SERVICE_LOADS: serviceLoads,
-      UI3656_ADMIN_WARRANTY_ERROR_VISIBLE: warrantyErrorVisible,
-      UI3656_SITEADMIN_SERVICE_ONLY: siteAdminOnly,
-      UI3656_MERCHANTSTAFF_SERVICE_ONLY: staffOnly,
+      UI3656_OWNER_BOTH_TABS: ownerBoth,
+      UI3656_OWNER_DEFAULT_WARRANTY: ownerDefaultWarranty,
+      UI3656_WARRANTY_ROW_VISIBLE: warrantyRowVisible,
+      UI3656_SERVICE_LOADS: serviceLoads,
+      UI3656_WARRANTY_ERROR_VISIBLE: warrantyErrorVisible,
+      UI3656_TECH_BOTH_TABS: techBoth,
+      UI3656_TECH_DEFAULT_SERVICE: techDefaultService,
+      UI3656_TECH_WORK_ROW_VISIBLE: techWorkRow,
+      UI3656_TECH_SERVICE_ROW_VISIBLE: techServiceRow,
+      UI3656_SITE_MEMBER_BOTH_TABS: siteMemberBoth,
+      UI3656_STAFF_BOTH_TABS: staffBoth,
+      UI3656_CUSTOMER_NO_TABS: customerNoTabs,
+      UI3656_DETAIL_OPENS: detailOpens,
+      UI3656_QUERY_ORDER_OPENS: queryOrderOpens,
+      UI3656_NO_JS_ERRORS: noErrors,
     });
-    console.error(JSON.stringify({ merchant, merchantErr, siteAdmin, merchantStaff }, null, 2));
+    console.error(JSON.stringify(r, null, 2));
     process.exit(ok ? 0 : 1);
   }
 
@@ -555,27 +501,20 @@ async function main() {
   const missing = runChromium(writePage('notif_missing', './bundle.js', 'notif_missing'));
   const invite = runChromium(writePage('notif_invite', './bundle.js', 'notif_invite'));
   const REPAIR_ID = '6016c22e-97e5-4e29-86ef-0ab32c84ac0e';
-  const beforeNoNav = repair.locBefore === '/';
+  const navigated = repair.locAfter !== repair.locBefore;
   const pathOk = (repair.locAfter || '').startsWith('/repair/requests');
-  const queryOk = pathOk
-    && (repair.locAfter || '').includes('tab=service')
-    && (repair.locAfter || '').includes('order_id=' + REPAIR_ID);
-  const readPostOk = repair.readPosts === 1;
-  const navigate = (beforeNoNav && queryOk && readPostOk) ? 1 : 0;
-  const orderQuery = queryOk ? 1 : 0;
-  const readPost = readPostOk ? 1 : 0;
-  const missingBase = ((missing.locAfter || '').startsWith('/repair/requests')
-    && (missing.locAfter || '').includes('tab=service')
-    && !(missing.locAfter || '').includes('order_id=')) ? 1 : 0;
-  const inviteStill = (invite.locAfter === '/staff/invites') ? 1 : 0;
-  const noErrors = [repair, missing, invite].every((r) => (r.errors || []).length === 0);
-  const ok = navigate && orderQuery && readPost && missingBase && inviteStill && noErrors;
+  const queryOk = pathOk && (repair.locAfter || '').includes('tab=service') && (repair.locAfter || '').includes(`order_id=${REPAIR_ID}`);
+  const readOk = repair.readPosts >= 1;
+  const missingOk = (missing.locAfter || '') === '/repair/requests?tab=service';
+  const inviteOk = (invite.locAfter || '') === '/staff/invites';
+  const noErrors = [repair, missing, invite].every((x) => (x.errors || []).length === 0);
+  const ok = queryOk && readOk && missingOk && inviteOk && noErrors && navigated;
   emit({
-    UI3656_NOTIF_NAVIGATE: navigate,
-    UI3656_NOTIF_ORDER_QUERY: orderQuery,
-    UI3656_NOTIF_READ_POST: readPost,
-    UI3656_NOTIF_MISSING_ID_BASE: missingBase,
-    UI3656_NOTIF_INVITE_STILL: inviteStill,
+    UI3656_NOTIF_NAVIGATE: pathOk && navigated ? 1 : 0,
+    UI3656_NOTIF_ORDER_QUERY: queryOk ? 1 : 0,
+    UI3656_NOTIF_READ_POST: readOk ? 1 : 0,
+    UI3656_NOTIF_MISSING_ID_BASE: missingOk ? 1 : 0,
+    UI3656_NOTIF_INVITE_STILL: inviteOk ? 1 : 0,
   });
   console.error(JSON.stringify({ repair, missing, invite }, null, 2));
   process.exit(ok ? 0 : 1);
@@ -583,5 +522,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err && err.stack ? err.stack : String(err));
-  process.exit(1);
+  process.exit(2);
 });

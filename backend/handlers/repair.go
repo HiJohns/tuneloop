@@ -642,9 +642,21 @@ func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership
 		return nil
 	}
 	out := make([]siteMembership, 0, len(members))
+	fnRoles := normalizeRepairRoleList(middleware.GetFunctionalRoles(dbContext(db)))
 	for _, m := range members {
 		// #2034: 承载多重角色（Roles 优先，回退主 Role）
-		out = append(out, siteMembership{SiteID: m.SiteID, Role: m.Role, Roles: m.EffectiveRoles()})
+		roles := make([]string, 0, len(m.EffectiveRoles())+len(fnRoles)+1)
+		for _, r := range m.EffectiveRoles() {
+			roles = appendUniqueStrings(roles, normRoleCode(r))
+		}
+		if m.Role != "" {
+			roles = appendUniqueStrings(roles, normRoleCode(m.Role))
+		}
+		// #3656：IAM JWT fn_roles 为权威，与本地 site_members.roles 取并集（不降级）。
+		for _, r := range fnRoles {
+			roles = appendUniqueStrings(roles, r)
+		}
+		out = append(out, siteMembership{SiteID: m.SiteID, Role: m.Role, Roles: roles})
 	}
 	return out
 }
