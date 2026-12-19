@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3656,
+  "build": "1.0.75bc699c4029",
+  "commit": "75bc699c40291e99e7d7bf1f3b41ab5155c72bb0",
+  "dirty": false,
+  "plan_sha256": "d564cf5c1e1b9338133b067c506c0cf7ec281c6e9c4f1cce0ad3cc495edfc004",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3656 (branch issue-3656 @ 75bc699c4029); every heavy command (node --test / eslint / npm run build / headless Chromium) wrapped by heavy-run.sh host lock.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3656.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R1-tech-repair-list-ui.txt"
+      ],
+      "assert": "`UI3656_TECH_SERVICE_TAB=1` `UI3656_TECH_NO_WARRANTY_TAB=1` `UI3656_TECH_DEFAULT_SERVICE=1` `UI3656_TECH_ORDER_VISIBLE=1` `UI3656_TECH_NO_WARRANTY_CALL=1` `UI3656_TECH_NO_ADMIN_CALL=1` `UI3656_TECH_DETAIL_OPENS=1` `UI3656_TECH_QUERY_ORDER_OPENS=1` `UI3656_TECH_ERROR_VISIBLE=1` `R1_UI_EXIT=0`",
+      "actual": "docs/evidence/3656/R1-tech-repair-list-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_TECH_SERVICE_TAB=1 UI3656_TECH_NO_WARRANTY_TAB=1 UI3656_TECH_DEFAULT_SERVICE=1 UI3656_TECH_ORDER_VISIBLE=1 UI3656_TECH_NO_WARRANTY_CALL=1 UI3656_TECH_NO_ADMIN_CALL=1 UI3656_TECH_DETAIL_OPENS=1 UI3656_TECH_QUERY_ORDER_OPENS=1 UI3656_TECH_ERROR_VISIBLE=1 R1_UI_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "维修师出现维修工单 Tab 或默认非服务单，或列表不含 4A4100，或请求 `/api/merchant/repair-requests` / `/api/admin/repair-services` 次数 >0，或详情/深链不弹 Modal，或 403 静默空表，或 Chromium 异常/exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3656.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R2-role-tabs-ui.txt"
+      ],
+      "assert": "`UI3656_ADMIN_WARRANTY_TAB=1` `UI3656_ADMIN_SERVICE_TAB=1` `UI3656_ADMIN_WARRANTY_DEFAULT=1` `UI3656_ADMIN_SERVICE_LOADS=1` `UI3656_ADMIN_WARRANTY_ERROR_VISIBLE=1` `UI3656_SITEADMIN_SERVICE_ONLY=1` `UI3656_MERCHANTSTAFF_SERVICE_ONLY=1` `R2_UI_EXIT=0`",
+      "actual": "docs/evidence/3656/R2-role-tabs-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_ADMIN_WARRANTY_TAB=1 UI3656_ADMIN_SERVICE_TAB=1 UI3656_ADMIN_WARRANTY_DEFAULT=1 UI3656_ADMIN_SERVICE_LOADS=1 UI3656_ADMIN_WARRANTY_ERROR_VISIBLE=1 UI3656_SITEADMIN_SERVICE_ONLY=1 UI3656_MERCHANTSTAFF_SERVICE_ONLY=1 R2_UI_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "merchant_admin 缺 Tab/默认非维修工单/服务单未加载；site_admin 或 merchant_staff 出现维修工单 Tab 或请求 warranty 端点；warranty 403 未显示显式错误；exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3656.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R3-notification-route-ui.txt"
+      ],
+      "assert": "`UI3656_NOTIF_NAVIGATE=1` `UI3656_NOTIF_ORDER_QUERY=1` `UI3656_NOTIF_READ_POST=1` `UI3656_NOTIF_MISSING_ID_BASE=1` `UI3656_NOTIF_INVITE_STILL=1` `R3_UI_EXIT=0`",
+      "actual": "docs/evidence/3656/R3-notification-route-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_NOTIF_NAVIGATE=1 UI3656_NOTIF_ORDER_QUERY=1 UI3656_NOTIF_READ_POST=1 UI3656_NOTIF_MISSING_ID_BASE=1 UI3656_NOTIF_INVITE_STILL=1 R3_UI_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "点击只标已读不导航或未 POST read；location 缺 `order_id` 或值错；缺 ref_id 不跳服务单列表；invite_manage 不再跳 `/staff/invites`；JS 异常/exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3656.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R4-node-tests.txt"
+      ],
+      "assert": "`T3656_PERM_FUNCTIONAL_ROLE=1` `T3656_REPAIR_MENU_TECH_VISIBLE=1` `T3656_REPAIR_MENU_SITE_MEMBER_HIDDEN=1` `T3656_ACCESS_TECH_MINE=1` `T3656_ACCESS_ADMIN_SERVICE=1` `T3656_ACCESS_MERCHANT_ADMIN_BOTH=1` `T3656_ACCESS_SITE_ADMIN_SERVICE_ONLY=1` `T3656_NOTIF_ROUTE_REPAIR=1` `T3656_NOTIF_ROUTE_MISSING_ID=1` `T3656_NOTIF_ROUTE_INVITE=1` `T3656_NOTIF_ROUTE_UNKNOWN=1` `R4_NODE_TEST_EXIT=0`",
+      "actual": "docs/evidence/3656/R4-node-tests.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_PERM_FUNCTIONAL_ROLE=1 T3656_REPAIR_MENU_TECH_VISIBLE=1 T3656_REPAIR_MENU_SITE_MEMBER_HIDDEN=1 T3656_ACCESS_TECH_MINE=1 T3656_ACCESS_ADMIN_SERVICE=1 T3656_ACCESS_MERCHANT_ADMIN_BOTH=1 T3656_ACCESS_SITE_ADMIN_SERVICE_ONLY=1 T3656_NOTIF_ROUTE_REPAIR=1 T3656_NOTIF_ROUTE_MISSING_ID=1 T3656_NOTIF_ROUTE_INVITE=1 T3656_NOTIF_ROUTE_UNKNOWN=1 R4_NODE_TEST_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "functionalRoles 未命中被放行；维修师菜单不可见或 site_member 可见；访问矩阵任一角错误；通知路由任一分支错；既有 menuPermissions 测试失败或退出码非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3656.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R5-pc-lint-build.txt"
+      ],
+      "assert": "`T3656_PC_ESLINT_EXIT=0` `T3656_PC_ESLINT_UNDEF=0` `T3656_PC_EXISTING_TESTS_EXIT=0` `T3656_PC_BUILD_EXIT=0`",
+      "actual": "docs/evidence/3656/R5-pc-lint-build.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_PC_ESLINT_EXIT=0 T3656_PC_ESLINT_UNDEF=0 T3656_PC_EXISTING_TESTS_EXIT=0 T3656_PC_BUILD_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "ESLint 失败或 no-undef>0；既有 node tests 失败；npm run build 失败；任一 exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3656.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R6-docs-sync.txt"
+      ],
+      "assert": "`T3656_DOC_UI=1` `T3656_DOC_API=1` `T3656_DOC_CASES=1` `R6_CMD_EXIT=0`",
+      "actual": "docs/evidence/3656/R6-docs-sync.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_DOC_UI=1 T3656_DOC_API=1 T3656_DOC_CASES=1 R6_CMD_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "ui.md 缺 `REPAIR_LIST_PERMISSION` 或 `scope=mine` 或 `tab=service&order_id=`；api.md 缺 `PC 技师列表（#3656）` 或 `403/40305`；cases 缺 PC 消息中心直达或维修师 PC 只读查看说明；exit 非 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    }
+  ]
+}

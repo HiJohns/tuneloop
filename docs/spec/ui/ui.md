@@ -4325,7 +4325,7 @@ components/
 | 逾期告警 | `/overdue-alerts` | `instrument:read` |
 | 定价策略 | `/pricing/config` | `instrument:price_config` |
 | 租金设定 | `/inventory/rent-setting` | `instrument:price` |
-| 维修管理-服务单 Tab | `/repair/requests` | `repair:read`（商户管理员/商户直属员工；网点员工 Tab 隐藏，#2129） |
+| 维修管理-维修工单/服务单 Tab | `/repair/requests` | `REPAIR_LIST_PERMISSION`（`repair:read` / `instrument:price_config` / `functionalRoles: repair_technician`）；`维修工单` Tab 仅 JWT `OWNER`；纯维修师服务单走 `scope=mine`；`site_member` 隐藏（#3656） |
 
 ---
 
@@ -4399,14 +4399,27 @@ components/
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
 - **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
+- **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。
 - 复用既有 `notifications` 表与端点，未引入新表。
 
 
-### 3.29 维修管理「服务单」Tab（#2129）
+### 3.29 维修管理「维修工单 / 服务单」Tab（#2129 / #3656）
 
-- **路由**：`/repair/requests` → Tab「服务单」（仅 cus_perm `repair:read` 者可见；**网点员工隐藏**）
-- **数据源**：`GET /api/admin/repair-services`（**授权范围=商户组织**，网点账号后端返回空）
-- **交互**：状态筛选 + 起止时间（默认近 30 天，前端控制）+ 分页；列：编码/状态/顾客(脱敏)/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情
+- **路由**：`/repair/requests`；菜单项与路由守卫统一使用 `REPAIR_LIST_PERMISSION`（`cusPermCodes: ['repair:read', 'instrument:price_config']` 或 `functionalRoles: ['repair_technician']`，OR 语义）；`site_member`（仅 `instrument:read`）菜单隐藏，直输 URL 显示「权限不足」。
+- **Tab 能力分流**（唯一判据 `frontend-pc/src/utils/repairAccess.js::resolveRepairListAccess`）：
+
+| 能力 | 可见 Tab | 数据源 | 默认 Tab |
+|------|----------|--------|----------|
+| JWT `role=OWNER` | 「维修工单」（仅 owner 可见） | `GET /api/merchant/repair-requests` | 有维修工单时为默认 |
+| cus_perm `repair:read`（商户管理员/直属员工/网点管理员/系统级角色） | 「服务单」（admin 模式） | `GET /api/admin/repair-services` | 无维修工单时默认 |
+| 纯维修师（`fn_roles` 含 `repair_technician` 且无 `repair:read`） | 「服务单」（mine 模式，只读） | `GET /api/repair-services?scope=mine`（不传 `start`/`end`） | 唯一 Tab |
+| 其他（如 `site_member`） | 无 Tab | — | — |
+
+- **默认激活首个可用 Tab**：非 owner 不渲染「维修工单」Tab，也不请求 `/api/merchant/repair-requests`；无任何可用 Tab 时显示权限提示 Alert，不得静默显示空表。
+- **错误显式化**：「维修工单」与「服务单」非 `20000` 或网络/权限异常（含 403）必须显示显式错误 Alert（如「暂无权限执行此操作」/「当前账号无权执行此操作」），不得把 403 当空表。
+- **深链**：支持 `/repair/requests?tab=service&order_id=<id>`，自动切「服务单」并直接请求 `GET /api/user/repair-services/:id` 打开详情 Modal（不依赖列表命中）；消息中心维修服务通知使用该 URL。
+- **列**：admin 模式为 编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情（site_admin 询价阶段可转派）；mine 模式为 维修编码/状态/描述/顾客/报价合计/创建时间/更新时间/详情（只读，不在 PC 新增报价/加价/完成表单）。
+- **交互**：状态筛选 + 起止时间（admin 模式默认近 30 天，前端控制）+ 分页；详情统一复用 `GET /api/user/repair-services/:id`。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
 

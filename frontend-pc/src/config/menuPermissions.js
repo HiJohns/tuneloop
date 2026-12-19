@@ -1,7 +1,7 @@
 // MenuPermission: standardized menu visibility rules
 // sys_perm bits (0-24) defined by BeaconIAM, see backend/middleware/permissions.go
 // cus_perm codes registered by TuneLoop with IAM
-import { INVENTORY_MANAGER_ROLES } from '../utils/businessRole.js'
+import { INVENTORY_MANAGER_ROLES, REPAIR_TECHNICIAN_ROLE } from '../utils/businessRole.js'
 
 const SysPermBits = {
   Admin: 0,	// namespace_admin super-admin bit
@@ -49,11 +49,12 @@ function hasPermissionBit(permValue, bit) {
 
 function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   if (!perm) return true
-  const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles } = perm
+  const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles, functionalRoles } = perm
   const hasSysBits = Array.isArray(sysPermBits) && sysPermBits.length > 0
   const hasCusCodes = Array.isArray(cusPermCodes) && cusPermCodes.length > 0
   const hasBusinessRoles = Array.isArray(businessRoles) && businessRoles.length > 0
-  if (!hasSysBits && !hasCusCodes && !hasBusinessRoles) return true
+  const hasFunctionalRoles = Array.isArray(functionalRoles) && functionalRoles.length > 0
+  if (!hasSysBits && !hasCusCodes && !hasBusinessRoles && !hasFunctionalRoles) return true
 
   let sysMatch = false
   let cusMatch = false
@@ -77,7 +78,21 @@ function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
     if (businessRole && businessRoles.includes(businessRole)) return true
   }
 
-  if (!hasSysBits && !hasCusCodes) return false // 只有 businessRoles，且未命中
+  // #3656：JWT 功能角色（user_info.roles，后端 fn_roles）命中即放行，OR 语义；
+  // 仅写 functionalRoles 且未命中仍 fail-closed。
+  if (hasFunctionalRoles) {
+    const rawRoles = userInfo && Array.isArray(userInfo.roles)
+      ? userInfo.roles
+      : (userInfo && Array.isArray(userInfo.fn_roles) ? userInfo.fn_roles : [])
+    const roleCodes = rawRoles
+      .filter(item => typeof item === 'string')
+      .map(item => item.trim().toLowerCase())
+    if (roleCodes.some(code => functionalRoles.map(r => String(r).trim().toLowerCase()).includes(code))) {
+      return true
+    }
+  }
+
+  if (!hasSysBits && !hasCusCodes) return false // 只有 businessRoles/functionalRoles，且未命中
   if (requireAll || requireAllGroups) return sysMatch && cusMatch
   if (hasSysBits && hasCusCodes) return sysMatch || cusMatch
   if (hasSysBits) return sysMatch
@@ -110,6 +125,15 @@ const INVENTORY_STOCK_PERMISSION = { businessRoles: [...INVENTORY_MANAGER_ROLES]
 // RequireCusPermStrict("order:amount_edit") 一致）。组件不得散写字面量。
 const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
 
+// #3656 维修工单列表 `/repair/requests`：菜单项与路由守卫共用同一常量。
+// 维修师（functionalRoles）走 `GET /api/repair-services?scope=mine`；
+// `repair:read` / `instrument:price_config` 持有者走既有管理路径。
+// `site_member`（仅 instrument:read）不再可见/可进（菜单可见但页面必 403 空表收口）。
+const REPAIR_LIST_PERMISSION = {
+  cusPermCodes: ['repair:read', 'instrument:price_config'],
+  functionalRoles: [REPAIR_TECHNICIAN_ROLE],
+}
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -131,6 +155,7 @@ export {
   AGREEMENT_TEMPLATE_PERMISSION,
   INVENTORY_STOCK_PERMISSION,
   ORDER_AMOUNT_EDIT_PERMISSION,
+  REPAIR_LIST_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,
