@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import dayjs from 'dayjs'
+import { useSearchParams } from 'react-router-dom'
 import { formatCents } from '../../../utils/money'
-import { Card, Table, Tag, Spin, Select, Tabs, Modal, Descriptions, Image, Rate, Empty, DatePicker, Space, Input, message } from 'antd'
+import { Alert, Card, Table, Tag, Spin, Select, Tabs, Modal, Descriptions, Image, Rate, Empty, DatePicker, Space, Input, message } from 'antd'
 import { api, technicianApi } from '../../../services/api'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../../utils/date'
-import { checkPermission, isSystemLevelRole } from '../../../config/menuPermissions'
+import { resolveErrorMessage } from '../../../services/errorMessages'
+import { userFacingErrorMessage } from '../../../services/apiError'
+import { resolveRepairListAccess, resolveRepairActiveTab, sumRepairServiceQuoteCents } from '../../../utils/repairAccess'
 
 const statusLabels = {
   pending_assessment: '待估价', transit_processing: '中转处理中',
@@ -44,28 +47,59 @@ const svcStatusColors = {
 }
 const yuan = (cents) => (cents == null ? '-' : `¥${formatCents(cents)}`)
 
-// #2129：服务单 Tab 需 `repair:read`（商户管理员/直属员工；#2229 起网点管理员同有该权限）；其余网点员工无 → Tab 隐藏
-function canReadRepairServices() {
+function readLocalJSON(key, fallback) {
   try {
-    const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
-    if (isSystemLevelRole(userInfo)) return true
-    const sysPerm = parseInt(localStorage.getItem('user_sys_perm') || '0')
-    const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0')
-    const mapping = JSON.parse(localStorage.getItem('permission_mapping') || '{}')
-    return checkPermission({ cusPermCodes: ['repair:read'] }, sysPerm, cusPerm, mapping)
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
   } catch {
-    return false
+    return fallback
   }
 }
 
+// #3656：单一能力判据 resolveRepairListAccess — 按角色/权限生成 Tab 与默认 Tab：
+// - 商户管理员（JWT role=OWNER）有「维修工单」；非 owner 不渲染、不请求 merchant 端点
+// - 「服务单」admin 模式（repair:read / 系统级）走 /admin/repair-services；
+//   纯维修师（functionalRoles=repair_technician）mine 模式走 /api/repair-services?scope=mine
+// - 无任何能力（如仅 instrument:read 的 site_member）→ 无 Tab，显式提示（不静默空表）
 export default function MerchantRepairList() {
-  const items = [{ key: 'warranty', label: '维修工单', children: <WarrantyList /> }]
-  if (canReadRepairServices()) {
-    items.push({ key: 'service', label: '服务单', children: <ServiceList /> })
+  const [searchParams] = useSearchParams()
+  const searchKey = searchParams.toString()
+  const orderId = searchParams.get('order_id') || ''
+  const access = useMemo(() => {
+    try {
+      const userInfo = readLocalJSON('user_info', {})
+      const sysPerm = parseInt(localStorage.getItem('user_sys_perm') || '0', 10) || 0
+      const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0', 10) || 0
+      const mapping = readLocalJSON('permission_mapping', {})
+      return resolveRepairListAccess({ userInfo, sysPerm, cusPerm, mapping })
+    } catch {
+      return { tabs: [], serviceMode: null, defaultTab: '' }
+    }
+  }, [])
+  const { tabs, serviceMode, defaultTab } = access
+  const [activeTab, setActiveTab] = useState(() => resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
+  useEffect(() => {
+    setActiveTab(resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
+  }, [searchKey, tabs, defaultTab])
+
+  if (tabs.length === 0) {
+    return (
+      <Card title="维修管理">
+        <Alert type="warning" showIcon message="当前账号暂无维修列表查看权限" />
+      </Card>
+    )
+  }
+
+  const items = []
+  if (tabs.includes('warranty')) {
+    items.push({ key: 'warranty', label: '维修工单', children: <WarrantyList /> })
+  }
+  if (tabs.includes('service')) {
+    items.push({ key: 'service', label: '服务单', children: <ServiceList mode={serviceMode} activeOrderId={orderId} /> })
   }
   return (
     <Card title="维修管理">
-      <Tabs defaultActiveKey="warranty" items={items} />
+      <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />
     </Card>
   )
 }
@@ -77,8 +111,11 @@ function WarrantyList() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
+    setLoading(true)
+    setLoadError('')
     const q = new URLSearchParams()
     if (statusFilter) q.set('status', statusFilter)
     q.set('page', page)
@@ -87,7 +124,11 @@ function WarrantyList() {
       if (r.code === 20000) {
         setRequests(r.data?.list || [])
         setTotal(r.data?.total || 0)
+      } else {
+        setLoadError(resolveErrorMessage(r, '加载维修工单失败'))
       }
+    }).catch(e => {
+      setLoadError(userFacingErrorMessage(e, '加载维修工单失败'))
     }).finally(() => setLoading(false))
   }, [statusFilter, page, pageSize])
 
@@ -105,7 +146,7 @@ function WarrantyList() {
         <Select.Option value="">全部</Select.Option>
         {Object.entries(statusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
       </Select>
-      {loading ? <Spin /> : <Table rowKey="id" dataSource={requests} columns={columns}
+      {loadError ? <Alert type="error" showIcon message={loadError} /> : loading ? <Spin /> : <Table rowKey="id" dataSource={requests} columns={columns}
         pagination={{
           current: page, pageSize, total, showSizeChanger: true,
           showTotal: (t) => `共 ${t} 条`,
@@ -117,10 +158,13 @@ function WarrantyList() {
 }
 
 // #1952：维修服务（type='service'）列表 + 详情（报价/加价/分段物流/结算/评价）
-function ServiceList() {
+// #3656：mode='admin'（repair:read）走 /api/admin/repair-services；mode='mine'（纯维修师）
+// 走 /api/repair-services?scope=mine；详情统一 /api/user/repair-services/:id。
+function ServiceList({ mode = 'admin', activeOrderId = '' }) {
   const [list, setList] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
@@ -174,28 +218,56 @@ function ServiceList() {
 
   useEffect(() => {
     setLoading(true)
-    // #2129：PC 服务单列表——授权范围=商户组织（网点账号后端自然为空）+ start/end + 分页
-    const params = { page, page_size: pageSize }
-    if (statusFilter) params.status = statusFilter
-    if (range && range[0]) params.start = range[0].toISOString()
-    if (range && range[1]) params.end = range[1].toISOString()
-    api.get('/admin/repair-services', { params }).then(r => {
+    setLoadError('')
+    let req
+    if (mode === 'mine') {
+      // #3656：纯维修师任务列表（scope=mine 按 technician_id 匹配本人），不传 start/end
+      const params = { scope: 'mine' }
+      if (statusFilter) params.status = statusFilter
+      req = api.get('/repair-services', { params })
+    } else {
+      // #2129：PC 服务单列表——授权范围=商户组织（网点账号后端自然为空）+ start/end + 分页
+      const params = { page, page_size: pageSize }
+      if (statusFilter) params.status = statusFilter
+      if (range && range[0]) params.start = range[0].toISOString()
+      if (range && range[1]) params.end = range[1].toISOString()
+      req = api.get('/admin/repair-services', { params })
+    }
+    req.then(r => {
       if (r.code === 20000) {
         setList(r.data?.list || [])
         setTotal(r.data?.total || 0)
+      } else {
+        setLoadError(resolveErrorMessage(r, '加载维修服务单失败'))
       }
+    }).catch(e => {
+      setLoadError(userFacingErrorMessage(e, '加载维修服务单失败'))
     }).finally(() => setLoading(false))
-  }, [statusFilter, page, pageSize, range, refreshKey])
+  }, [mode, statusFilter, page, pageSize, range, refreshKey])
 
-  const openDetail = (id) => {
+  function openDetail(id) {
+    if (!id) return
     setDetailLoading(true)
     // RS-API-3：详情含 site（寄件地址）/ logistics_fees（分段物流）/ review（评价）
     api.get(`/user/repair-services/${id}`).then(r => {
-      if (r.code === 20000) setDetail(r.data || {})
+      if (r.code === 20000) {
+        setDetail(r.data || {})
+      } else {
+        setDetail(null)
+        message.error(resolveErrorMessage(r, '加载维修服务详情失败'))
+      }
+    }).catch(e => {
+      setDetail(null)
+      message.error(userFacingErrorMessage(e, '加载维修服务详情失败'))
     }).finally(() => setDetailLoading(false))
   }
 
-  const columns = [
+  useEffect(() => {
+    if (activeOrderId) openDetail(activeOrderId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeOrderId])
+
+  const adminColumns = [
     { title: '维修编码', dataIndex: 'repair_code', key: 'repair_code', render: v => v || '-' },
     { title: '状态', dataIndex: 'status', key: 'status', render: s => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
     { title: '顾客', dataIndex: 'customer_name', key: 'customer_name', render: (v, r) => `${v || '-'}${r.customer_phone ? ` ${r.customer_phone}` : ''}` }, // #2229：完整可见（受控商户口径不适用）
@@ -213,6 +285,23 @@ function ServiceList() {
     ) },
   ]
 
+  const mineColumns = [
+    { title: '维修编码', dataIndex: 'repair_code', key: 'repair_code', render: v => v || '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', render: s => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
+    { title: '描述', dataIndex: 'description', key: 'description', render: v => v || '-' },
+    { title: '顾客', dataIndex: 'user_name', key: 'user_name', render: v => v || '-' },
+    { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(sumRepairServiceQuoteCents(r)) },
+    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
+    { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
+    { title: '操作', key: 'action', render: (_, r) => (
+      <Space size={8}>
+        <a onClick={() => openDetail(r.id)}>详情</a>
+      </Space>
+    ) },
+  ]
+
+  const columns = mode === 'mine' ? mineColumns : adminColumns
+
   // 详情：评价展示（评分/留言/照片预览）—— #1952 验收项
   // #白屏修复：JSX 在渲染期即求值（即使 Modal 未打开），detail 初值 null——一律安全解引用
   const review = detail?.review
@@ -229,15 +318,17 @@ function ServiceList() {
           {Object.entries(svcStatusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
         </Select>
         {/* #2129：默认近 30 天；未来扩展筛选只改前端 */}
-        <DatePicker.RangePicker
-          value={range}
-          onChange={(v) => { setPage(1); setRange(v) }}
-          showTime={{ format: 'HH:mm' }}
-          format="YYYY-MM-DD HH:mm"
-          allowClear={false}
-        />
+        {mode === 'mine' ? null : (
+          <DatePicker.RangePicker
+            value={range}
+            onChange={(v) => { setPage(1); setRange(v) }}
+            showTime={{ format: 'HH:mm' }}
+            format="YYYY-MM-DD HH:mm"
+            allowClear={false}
+          />
+        )}
       </Space>
-      {loading ? <Spin /> : (
+      {loadError ? <Alert type="error" showIcon message={loadError} /> : loading ? <Spin /> : (
         <Table
           rowKey="id"
           dataSource={list}

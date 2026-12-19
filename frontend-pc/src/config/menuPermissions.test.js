@@ -75,3 +75,33 @@ test('requireAll 与 businessRoles 并存时，businessRoles 命中即放行（O
     true,
   );
 });
+
+// #3656：functionalRoles（JWT fn_roles）为 OR 判据；未命中 fail-closed。
+test('CHECKPERM_FUNCTIONAL_ROLES：功能角色命中放行，未命中拒绝（不因新增字段放行所有人）', () => {
+  const perm = { functionalRoles: ['repair_technician'] };
+  assert.equal(checkPermission(perm, 0, 0, {}, { roles: ['repair_technician'] }), true);
+  assert.equal(checkPermission(perm, 0, 0, {}, { roles: ['merchant_staff'] }), false);
+  assert.equal(checkPermission(perm, 0, 0, {}, {}), false);
+  // requireAll 与 functionalRoles 组合：功能角色命中即 OR 放行
+  assert.equal(
+    checkPermission(
+      { sysPermBits: [10], cusPermCodes: ['repair:read'], requireAll: true, functionalRoles: ['repair_technician'] },
+      0,
+      0,
+      { 'repair:read': 1 },
+      { roles: ['repair_technician'] },
+    ),
+    true,
+  );
+  // 未命中时仍需按 sys/cus 语义判定（不回退为无条件放行）
+  assert.equal(
+    checkPermission(
+      { sysPermBits: [10], cusPermCodes: ['repair:read'], requireAll: true, functionalRoles: ['repair_technician'] },
+      0,
+      0,
+      { 'repair:read': 1 },
+      { roles: ['merchant_staff'] },
+    ),
+    false,
+  );
+});

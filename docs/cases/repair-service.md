@@ -209,6 +209,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | 顾客已寄出（`POST /user/repair-services/:id/ship`） | **维修师** / **商户管理员** | 顾客已寄出 | `repair_svc_receive` / `info` | 「查看维修单」→ `/repair-service-detail?order_id=…`（`ref_id` 或 `action_data.repair_id`） |
 
 - **「顾客已寄出」双收件人**：维修师 `repair_svc_receive`；商户管理员 `info` + `ref_type='repair_service'`（`action_data.repair_id`）。两端都必须有「查看维修单」入口；空 ID 不渲染按钮。
+- **PC 消息中心直达（#3656）**：点击 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign` 或 `ref_type=repair_service`（含 `info`）的通知先 `POST /api/notifications/:id/read`，再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则跳 `/repair/requests?tab=service`；不得仅标已读无导航）。
 - 通知经 `services.Notify` 创建（`type='repair'`、`ref_type='repair_service'`、`ref_id`＝维修单 ID）；`tenant_id` 为空时跳过不发（not null uuid）
 - 前端 `MessageDetail.jsx` 按 `action_type` 渲染按钮；两端导航（weapp `Taro.navigateTo` 完整路由 / H5 `navigate`）
 - 通知失败不阻断主流程（`Notify` 内部 log）
@@ -325,6 +326,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 |------|------|
 | 用户（weapp） | 浏览维修师列表/详情 → 创建（维修师锁定）/寄出/支付/加价响应/评价 |
 | 维修师（weapp，**直属商户**） | 报价 / 加价 / 完成修理；**『我的维修』**（活跃会话计数） |
+| 维修师（PC 服务单 Tab，#3656） | 只读查看指派给本人的维修服务单（`GET /api/repair-services?scope=mine`）与详情（`GET /api/user/repair-services/:id`）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
 | 网点员工（weapp + PC） | 分段发运/实填运费 / 触发结算（物流段仍由网点/中转执行）；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）** |
 | 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，#2129）；「维修工单列表」`/repair/requests`；**顾客信息可见**（⚠️ 现 #2129 实现为脱敏——该脱敏属"**受控商户**"设计，**暂不支持受控商户**，需评估移除） |
 | 平台管理员（PC） | 全量查看 + 评价审核视角 |
