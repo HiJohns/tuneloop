@@ -208,7 +208,7 @@ type Notification struct {
 	TenantID   string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
 	OrgID      string    `gorm:"type:uuid;index" json:"org_id"`
 	UserID     string    `gorm:"type:uuid;not null;index" json:"user_id"`
-	Type       string    `gorm:"type:varchar(20);not null;index" json:"type"`
+	Type       string    `gorm:"type:varchar(64);not null;index" json:"type"`
 	Title      string    `gorm:"type:varchar(255);not null" json:"title"`
 	Content    string    `gorm:"type:text" json:"content"`
 	RefID      string    `gorm:"type:uuid;index" json:"ref_id"`
@@ -1122,6 +1122,49 @@ func (s SiteMember) EffectiveRoles() []string {
 	}
 	return nil
 }
+
+// MemberIdentity is the live identity snapshot used by site member transfer
+// approval (#3623). It is stored as JSONB on SiteMemberTransferRequest.
+type MemberIdentity struct {
+	Kind      string   `json:"kind"` // site_member | merchant_member | technician
+	SiteID    string   `json:"site_id,omitempty"`
+	SiteName  string   `json:"site_name,omitempty"`
+	SiteOrgID string   `json:"site_org_id,omitempty"`
+	OrgID     string   `json:"org_id,omitempty"`
+	Role      string   `json:"role,omitempty"`
+	Roles     []string `json:"roles,omitempty"`
+	Label     string   `json:"label"`
+}
+
+// SiteMemberTransferRequest records a site admin's request to transfer a member
+// out of their site. The merchant admin approves/rejects it (#3623).
+type SiteMemberTransferRequest struct {
+	ID               string           `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	TenantID         string           `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	MerchantID       string           `gorm:"type:uuid;index;not null" json:"merchant_id"`
+	MerchantOrgID    string           `gorm:"type:uuid;index;not null" json:"merchant_org_id"`
+	SiteID           string           `gorm:"type:uuid;index;not null" json:"site_id"`
+	SiteOrgID        string           `gorm:"type:uuid" json:"site_org_id"`
+	UserID           string           `gorm:"type:uuid;index;not null" json:"user_id"`
+	Role             string           `gorm:"type:varchar(20)" json:"role"`
+	Roles            []string         `gorm:"type:jsonb;serializer:json;not null;default:'[]'" json:"roles"`
+	Status           string           `gorm:"type:varchar(20);not null;default:'pending';index" json:"status"` // pending|approved|rejected
+	RequestedBy      string           `gorm:"type:uuid;index" json:"requested_by"`
+	RequestedByName  string           `gorm:"type:varchar(255)" json:"requested_by_name"`
+	RequestNote      string           `gorm:"type:text" json:"request_note"`
+	RequestedAt      time.Time        `gorm:"not null;default:now()" json:"requested_at"`
+	DecidedBy        *string          `gorm:"type:uuid" json:"decided_by"`
+	DecidedAt        *time.Time       `json:"decided_at"`
+	DecisionScope    *string          `gorm:"type:varchar(20)" json:"decision_scope"`  // site_only|merchant_dismiss
+	IdentityResult   *string          `gorm:"type:varchar(20)" json:"identity_result"` // single|multi
+	IdentitySnapshot []MemberIdentity `gorm:"type:jsonb;serializer:json;not null;default:'[]'" json:"identity_snapshot"`
+	UnbindScope      []string         `gorm:"type:jsonb;serializer:json;not null;default:'[]'" json:"unbind_scope"`
+	RejectReason     string           `gorm:"type:text" json:"reject_reason"`
+	CreatedAt        time.Time        `json:"created_at"`
+	UpdatedAt        time.Time        `json:"updated_at"`
+}
+
+func (SiteMemberTransferRequest) TableName() string { return "site_member_transfer_requests" }
 
 // StaffInvite is a single-use invite code that lets a person join an org as
 // staff under their OWN account (#2031 邀请制自助加入). The admin only issues

@@ -32,7 +32,7 @@ import SiteMemberApplyModal from '../components/SiteMemberApplyModal'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import { usePermission } from '../hooks/usePermission'
 import 'react-quill/dist/quill.snow.css'
-import { staffApi, sitesApi, invitesApi, staffMembersApi } from '../services/api'
+import { staffApi, sitesApi, invitesApi, staffMembersApi, transferApi } from '../services/api'
 import { resolveErrorMessage } from '../services/errorMessages'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { userFacingErrorMessage } from '../services/apiError';
@@ -92,6 +92,7 @@ export default function StaffManagement() {
   const [userRole, setUserRole] = useState('')
   const [isMerchantAdmin, setIsMerchantAdmin] = useState(false)
   const [invitePending, setInvitePending] = useState(0) // #2114 待审批徽标
+  const [transferPending, setTransferPending] = useState(0) // #3623 转出待审批徽标
   const [selectedRowKeys, setSelectedRowKeys] = useState([])
   const [batchLoading, setBatchLoading] = useState(false)
   const location = useLocation()
@@ -142,6 +143,10 @@ export default function StaffManagement() {
     // #2114: 待审批徽标（无权限时静默忽略）
     invitesApi.pendingCount().then(res => {
       if (res.code === 20000) setInvitePending(res.data?.count || 0)
+    }).catch(() => {})
+    // #3623: 转出申请待审批徽标（与邀请待审批并发；失败不影响邀请徽标）
+    transferApi.pendingCount().then(res => {
+      if (res.code === 20000) setTransferPending(res.data?.count || 0)
     }).catch(() => {})
   }, [location])
 
@@ -773,7 +778,7 @@ export default function StaffManagement() {
             {/* #2114 / #3492 / #2391 D4: 申请/邀请管理 + 直属成员管理入口（商户管理员；平台管理员只读不下发） */}
             {canManageInvites && (
               <>
-                <Badge count={invitePending} size="small">
+                <Badge count={invitePending + transferPending} size="small">
                   <Button icon={<TeamOutlined />} onClick={() => navigate('/staff/invites')}>
                     {INVITE_MANAGE_LABEL}
                   </Button>

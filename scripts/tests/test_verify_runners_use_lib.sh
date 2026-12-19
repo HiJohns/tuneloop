@@ -79,6 +79,19 @@ if [ -n "$NONCOMPLIANT" ]; then
 fi
 echo "RUNNERS_NONCOMPLIANT=$RUNNERS_NONCOMPLIANT"
 
+# --- evidence runner fix-commit pin guard (#3642) -------------------------
+# Any new runner that derives its fix commit from git history must be blocked
+# here, so it cannot regress the pinned-fix-commit baseline (#3434/#3436).
+EVIDENCE_PINS_PASS=0
+PINS_OUT="$(bash "$ROOT/scripts/check-evidence-pins.sh" 2>&1)"
+PINS_RC=$?
+if [ "$PINS_RC" = "0" ] && printf '%s\n' "$PINS_OUT" | grep -q '^RESULT: PASS$'; then
+  EVIDENCE_PINS_PASS=1
+else
+  fail "check-evidence-pins.sh failed (rc=$PINS_RC): $(printf '%s\n' "$PINS_OUT" | tail -n 3 | paste -sd' ' -)"
+fi
+echo "EVIDENCE_PINS_PASS=$EVIDENCE_PINS_PASS"
+
 # --- allowlist freeze (may only shrink) ----------------------------------
 [ -n "$BASELINE" ] || BASELINE=0
 echo "ALLOWLIST_BASELINE=$BASELINE"

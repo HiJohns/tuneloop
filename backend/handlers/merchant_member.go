@@ -772,60 +772,36 @@ func (h *MerchantMemberHandler) RemoveMember(c *gin.Context) {
 		}
 	}
 
-	// #3275 D-2：**先回收维修师能力、后解绑**。
-	// 顺序理由：IAM 逐码移除要求目标在该 org 仍有 active 关系（beaconiam
-	// permission_handler 先按 is_active=true 找关系），反过来会被 404 掩盖成「无能力」。
-	// 回收失败 → 500 且未解绑、未删成员行（fail-closed，禁止「本地已移除、IAM 仍有能力」）。
-	if _, err := revokeTechnicianCapability(c.Request.Context(), db, technicianRevoke{
-		TenantID: anchor,
-		UserID:   userID,
-		Source:   techRevokeSourceMemberRemove,
-	}); err != nil {
-		log.Printf("[MerchantMemberRemove] revoke technician capability failed merchant=%s user=%s: %v",
-			merchant.ID, userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
-		return
-	}
-
-	// #2114：解绑商户关系用 merchant.OrgID（≠ tenant_id，实测二者不同），
-	// 传 IAM sub（非本地 id），失败显式返回（不静默）。绑定侧同样用 merchant.OrgID。
-	iamClient := services.NewIAMClient()
-	operatorID := middleware.GetUserID(c.Request.Context())
+	// #3623：商户开除统一走 dismissMerchantMember（级联全部网点 org + 技师回收 +
+	// 保留 users 为顾客 + OFFBOARD_MEMBER 审计），与单身份转出审批同源。
+	ctx := c.Request.Context()
+	idb := db.WithContext(database.IdentityCtx(ctx))
+	identities, _ := loadMerchantMemberIdentities(idb, anchor, merchant.ID, "", userID)
+	operatorID := middleware.GetUserID(ctx)
 	memberToken := services.ExtractUserToken(c)
-	iamSub := resolveIAMSub(db, userID)
-	if err := iamClient.UnbindUserFromOrganizationWithToken(memberToken, iamSub, anchor, operatorID); err != nil {
-		log.Printf("[MerchantMemberRemove] IAM unbind failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除成员失败，请稍后再试"})
-		return
-	}
-
-	result := db.Where("tenant_id = ? AND merchant_id = ? AND user_id = ?", anchor, merchantID, userID).
-		Delete(&models.MerchantMember{})
-
-	if result.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "Failed to remove member: " + result.Error.Error(),
-		})
-		return
-	}
-
-	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{
-			"code":    40400,
-			"message": "Member not found",
-		})
-		return
-	}
-
-	// #2114：仅当该用户在本商户「无任何成员身份」（网点/商户/师傅）时才软删缓存 users 行。
-	if !hasLocalTenantMembership(db, anchor, userID) {
-		now := time.Now()
-		if err := db.Model(&models.User{}).
-			Where("id = ? AND tenant_id = ?", userID, anchor).
-			Update("deleted_at", now).Error; err != nil {
-			log.Printf("[MerchantRemoveMember] Failed to soft-delete cached user %s: %v", userID, err)
+	iamSub := resolveIAMSub(idb, userID)
+	if _, err := dismissMerchantMember(ctx, db, merchant, userID, dismissMerchantMemberOptions{
+		Source:         transferSourceMerchantRemove,
+		OperatorID:     operatorID,
+		IAMSub:         iamSub,
+		Token:          memberToken,
+		Identities:     identities,
+		IdentityResult: transferIdentityResult(identities),
+	}); err != nil {
+		if errors.Is(err, errDismissRevokeFailed) {
+			log.Printf("[MerchantMemberRemove] revoke technician capability failed merchant=%s user=%s: %v",
+				merchant.ID, userID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
+			return
 		}
+		if errors.Is(err, errDismissUnbindFailed) {
+			log.Printf("[MerchantMemberRemove] IAM unbind failed merchant=%s user=%s: %v", merchant.ID, userID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除成员失败，请稍后再试"})
+			return
+		}
+		log.Printf("[MerchantMemberRemove] dismiss failed merchant=%s user=%s: %v", merchant.ID, userID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除成员失败，请稍后重试"})
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{

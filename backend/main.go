@@ -497,6 +497,12 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.POST("/admin/invites/:id/approve", middleware.RequireCusPerm("member:invite"), handlers.ApproveInvite)
 		authRequired.POST("/admin/invites/:id/reject", middleware.RequireCusPerm("member:invite"), handlers.RejectInvite)
 		authRequired.POST("/admin/merchants/:id/invites", middleware.RequireCusPerm("member:invite"), handlers.InviteToMerchant)
+		// #3623 网点成员转出申请（商户管理员审批）
+		authRequired.GET("/admin/member-transfer-requests", middleware.RequireCusPerm("member:invite"), handlers.ListMerchantTransferRequests)
+		authRequired.GET("/admin/member-transfer-requests/pending-count", middleware.RequireCusPerm("member:invite"), handlers.MerchantTransferPendingCount)
+		authRequired.GET("/admin/member-transfer-requests/:id", middleware.RequireCusPerm("member:invite"), handlers.GetMerchantTransferRequest)
+		authRequired.POST("/admin/member-transfer-requests/:id/approve", middleware.RequireCusPerm("member:invite"), handlers.ApproveTransferRequest)
+		authRequired.POST("/admin/member-transfer-requests/:id/reject", middleware.RequireCusPerm("member:invite"), handlers.RejectTransferRequest)
 
 		// Platform user management (#1545): list/detail/edit/export users
 		authRequired.POST("/admin/users/:id/avatar", middleware.RequireSysPerm(middleware.SysPermUserUpdate), handlers.AdminUploadUserAvatar) // #2073 管理员为用户上传头像
@@ -530,6 +536,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 			siteRequired.POST("/sites/:id/invites/send", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.SendStaffInvite)
 			siteRequired.PUT("/sites/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), siteMemberHandler.UpdateMemberRole)
 			siteRequired.DELETE("/sites/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), siteMemberHandler.RemoveMember)
+			// #3623 网点管理员提交/查看转出申请（仅本网点，商户管理员审批）
+			siteRequired.POST("/sites/:id/members/:uid/transfer-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.CreateSiteTransferRequest)
+			siteRequired.GET("/sites/:id/transfer-requests", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), handlers.ListSiteTransferRequests)
 			// Staff/User management routes (Issue #333)
 			authRequired.GET("/staff", middleware.RequireRole("ADMIN", "OWNER", "NAMESPACE_ADMIN"), staffHandler.ListStaff)
 			authRequired.POST("/users/me/resend-email-confirmation", staffHandler.ResendEmailConfirmation)
