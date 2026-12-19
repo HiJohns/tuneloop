@@ -52,7 +52,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`SPLIT_UI_TEST_EXIT=0` `TECH_SPLIT_FIELDS_VISIBLE=1` `TECH_SPLIT_TOTAL_DISPLAY=1` `TECH_SPLIT_OPTIONAL_PAYLOAD=1` `TECH_SPLIT_MANDATORY_VALIDATION=1` `TECH_SPLIT_MANDATORY_PAYLOAD=1` `USER_SPLIT_BREAKDOWN_VISIBLE=1` `USER_SPLIT_DIFF_FROM_TOTAL=1` `USER_SPLIT_LEGACY_COMPAT=1` `MYREPAIRS_SPLIT_DIFF_FROM_TOTAL=1` `MYREPAIRS_LEGACY_COMPAT=1` `MYREPAIRS_SPLIT_NEGATIVE_RED=1` `SPLIT_UI_NEGATIVE_RED=1`",
       "actual": "PASS：SPLIT_UI_TEST_EXIT=0 TECH_SPLIT_FIELDS_VISIBLE=1 TECH_SPLIT_TOTAL_DISPLAY=1 TECH_SPLIT_OPTIONAL_PAYLOAD=1 TECH_SPLIT_MANDATORY_VALIDATION=1 TECH_SPLIT_MANDATORY_PAYLOAD=1 USER_SPLIT_BREAKDOWN_VISIBLE=1 USER_SPLIT_DIFF_FROM_TOTAL=1 USER_SPLIT_LEGACY_COMPAT=1 MYREPAIRS_SPLIT_DIFF_FROM_TOTAL=1 MYREPAIRS_LEGACY_COMPAT=1 MYREPAIRS_SPLIT_NEGATIVE_RED=1 SPLIT_UI_NEGATIVE_RED=1；VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
       "expected": "同左",
-      "negative": "表单仍单输入/缺物料费、总价或 payload 错、必选缺 incurred 仍提交、详情缺拆分行或补差按旧公式、MyRepairs 拆分待补差仍按旧公式显示 `¥150.00` 而非 `¥100.00`、MyRepairs 历史夹具回归失败/被要求 split 字段、NaiveSplitForm 或旧公式负例不红、vitest 非 0 → 对应 token 反向",
+      "negative": "表单仍单输入/缺物料费、总价或 payload 错、必选缺 incurred 仍提交、详情缺拆分行或补差按旧公式、MyRepairs 拆分待补差仍按旧公式显示 ¥150.00 而非 ¥100.00、MyRepairs 历史夹具回归失败/被要求 split 字段、NaiveSplitForm 或旧公式负例不红、vitest 非 0 → 对应 token 反向",
       "negative_result": "已执行表单缺工时费阻塞、拆分 payload 断言、详情拆分与历史兼容断言、MyRepairs 拆分夹具显示待决定：继续需补差价 ¥100.00 且不出现旧公式 ¥150.00（负例判红）、MyRepairs 历史夹具显示 ¥100.00，以及 NaiveSplitForm 旧 payload 负例判红；vitest 两文件 exit 0",
       "pass": true
     },
@@ -66,7 +66,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `MYREPAIRS_ESLINT_INCLUDED=1` `MYREPAIRS_REGRESSION_INCLUDED=1`",
       "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 MYREPAIRS_ESLINT_INCLUDED=1 MYREPAIRS_REGRESSION_INCLUDED=1；VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
       "expected": "同左",
-      "negative": "任一 ESLint/vitest/构建非 0；ESLint no-undef 非 0；ESLint 文件列表未包含 `MyRepairs.jsx`/`utils/repairService.js`；定向回归未执行 `repair-service-adjust-split-3662.test.jsx` 的 MyRepairs 用例或 `repair-merchant-tech-3613.test.jsx`；`dist-weapp` 非 `base.wxml` 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 作为行级命令 → 不允许",
+      "negative": "任一 ESLint/vitest/构建非 0；ESLint no-undef 非 0；ESLint 文件列表未包含 MyRepairs.jsx/utils/repairService.js；定向回归未执行 repair-service-adjust-split-3662.test.jsx 的 MyRepairs 用例或 repair-merchant-tech-3613.test.jsx；`dist-weapp` 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 作为行级命令 → 不允许",
       "negative_result": "ESLint 四个源文件（含 MyRepairs.jsx 与 utils/repairService.js）no-undef=0 且 exit 0、eslint JSON 覆盖两文件输出 MYREPAIRS_ESLINT_INCLUDED=1；定向四测试回归（split-3662 含 MyRepairs 新用例 + 3622 + detail-3657 + merchant-tech-3613）exit 0 且输出 MYREPAIRS_REGRESSION_INCLUDED=1；fresh build:h5/build:weapp exit 0；dist-weapp 原生 HTML 探针计数 0（排除 base.wxml）",
       "pass": true
     },
