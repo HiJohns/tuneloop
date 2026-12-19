@@ -195,6 +195,12 @@ run_row() { # run_row <row> ; writes body to stdout
       emit MIGRATION_TEST_EXIT "$db_exit"
       expect MIGRATION_TEST_EXIT "$db_exit" 0 || failed=1
       [ "$rc" = "0" ] || failed=1
+      local r2_tokens="$WORK/r2-tokens.txt"
+      strip_ansi "$log" > "$r2_tokens" || true
+      local negative_missing=0
+      [ "$(tok "$r2_tokens" MIGRATION_NEGATIVE_MISSING_DETECTED)" = "1" ] && negative_missing=1
+      emit MIGRATION_NEGATIVE_MISSING_DETECTED "$negative_missing"
+      expect MIGRATION_NEGATIVE_MISSING_DETECTED "$negative_missing" 1 || failed=1
 
       local up="backend/database/migrations/20261219001_repair_service_adjust_split_3662.up.sql"
       local down="backend/database/migrations/20261219001_repair_service_adjust_split_3662.down.sql"
@@ -241,11 +247,12 @@ run_row() { # run_row <row> ; writes body to stdout
       ) > "$log" 2>&1 || rc=$?
       info "r3 vitest_exit=$rc"
       local tokens_file="$WORK/r3-tokens.txt"
-      strip_ansi "$log" | grep -oE '(TECH_SPLIT_[A-Z0-9_]+|USER_SPLIT_[A-Z0-9_]+|SPLIT_UI_NEGATIVE_RED)=[0-9-]+' > "$tokens_file" || true
+      strip_ansi "$log" | grep -oE '(TECH_SPLIT_[A-Z0-9_]+|USER_SPLIT_[A-Z0-9_]+|MYREPAIRS_[A-Z0-9_]+|SPLIT_UI_NEGATIVE_RED|MYREPAIRS_SPLIT_NEGATIVE_RED)=[0-9-]+' > "$tokens_file" || true
       local tokens=(
         TECH_SPLIT_FIELDS_VISIBLE TECH_SPLIT_TOTAL_DISPLAY TECH_SPLIT_OPTIONAL_PAYLOAD
         TECH_SPLIT_MANDATORY_VALIDATION TECH_SPLIT_MANDATORY_PAYLOAD
         USER_SPLIT_BREAKDOWN_VISIBLE USER_SPLIT_DIFF_FROM_TOTAL USER_SPLIT_LEGACY_COMPAT
+        MYREPAIRS_SPLIT_DIFF_FROM_TOTAL MYREPAIRS_LEGACY_COMPAT MYREPAIRS_SPLIT_NEGATIVE_RED
         SPLIT_UI_NEGATIVE_RED
       )
       for token in "${tokens[@]}"; do
@@ -272,6 +279,8 @@ run_row() { # run_row <row> ; writes body to stdout
       local files=(
         src/components/RepairServiceAdjustForm.jsx
         src/pages/RepairServiceDetail.jsx
+        src/pages/MyRepairs.jsx
+        src/utils/repairService.js
       )
       (
         cd "$MOBILE_DIR" || exit 2
@@ -297,6 +306,23 @@ run_row() { # run_row <row> ; writes body to stdout
       emit MOBILE_ESLINT_UNDEF "$no_undef"
       expect MOBILE_ESLINT_EXIT "$eslint_exit" 0 || failed=1
       expect MOBILE_ESLINT_UNDEF "$no_undef" 0 || failed=1
+      local myrepairs_eslint_included=0
+      if node22_env >/dev/null 2>&1; then
+        myrepairs_eslint_included="$(node -e '
+          const fs = require("fs");
+          let ok = 0;
+          try {
+            const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const paths = data.map((f) => String(f.filePath || ""));
+            const hasMyRepairs = paths.some((p) => p.endsWith("/src/pages/MyRepairs.jsx"));
+            const hasHelper = paths.some((p) => p.endsWith("/src/utils/repairService.js"));
+            ok = hasMyRepairs && hasHelper ? 1 : 0;
+          } catch (e) { ok = 0; }
+          console.log(ok);
+        ' "$eslint_json" 2>/dev/null || echo 0)"
+      fi
+      emit MYREPAIRS_ESLINT_INCLUDED "$myrepairs_eslint_included"
+      expect MYREPAIRS_ESLINT_INCLUDED "$myrepairs_eslint_included" 1 || failed=1
       if [ "$eslint_rc" -ne 0 ]; then
         echo "# eslint output tail:" >&2
         tail -n 30 "$eslint_log" >&2 || true
@@ -309,13 +335,21 @@ run_row() { # run_row <row> ; writes body to stdout
         heavy ./node_modules/.bin/vitest run --config vitest.config.js \
           scripts/page-smoke/repair-service-adjust-split-3662.test.jsx \
           scripts/page-smoke/repair-service-adjust-3622.test.jsx \
-          scripts/page-smoke/repair-service-detail-3657.test.jsx
+          scripts/page-smoke/repair-service-detail-3657.test.jsx \
+          scripts/page-smoke/repair-merchant-tech-3613.test.jsx
       ) > "$vitest_log" 2>&1 || vitest_rc=$?
       local vitest_exit=0
       [ "$vitest_rc" -eq 0 ] || vitest_exit=1
       info "r4 vitest_rc=$vitest_rc"
       emit MOBILE_REGRESSION_EXIT "$vitest_exit"
       expect MOBILE_REGRESSION_EXIT "$vitest_exit" 0 || failed=1
+      local myrepairs_regression_included=0
+      if grep -qE 'MYREPAIRS_SPLIT_DIFF_FROM_TOTAL=1' "$vitest_log" && \
+         grep -qE 'MYREPAIRS_LEGACY_COMPAT=1' "$vitest_log"; then
+        myrepairs_regression_included=1
+      fi
+      emit MYREPAIRS_REGRESSION_INCLUDED "$myrepairs_regression_included"
+      expect MYREPAIRS_REGRESSION_INCLUDED "$myrepairs_regression_included" 1 || failed=1
       if [ "$vitest_rc" -ne 0 ]; then
         echo "# regression vitest failure tail:" >&2
         strip_ansi "$vitest_log" | tail -n 80 >&2 || true
@@ -427,6 +461,10 @@ run_row() { # run_row <row> ; writes body to stdout
          grep -Fq '新工时费' "$cases" && grep -Fq '新物料费' "$cases"; then
         cases_ok=1
       fi
+      local cases_list_diff_ok=0
+      if grep -Fq '列表待补差与详情/后端同口径' "$cases"; then
+        cases_list_diff_ok=1
+      fi
       local api_ok=0
       if grep -Fq 'adjust_labor_cents' "$api" && grep -Fq 'adjust_material_cents' "$api"; then
         api_ok=1
@@ -451,11 +489,13 @@ run_row() { # run_row <row> ; writes body to stdout
         version_ok=1
       fi
       emit DOCS_CASES_SPLIT_LABOR_MATERIAL "$cases_ok"
+      emit DOCS_CASES_LIST_DIFF_SAME_SOURCE "$cases_list_diff_ok"
       emit DOCS_API_SPLIT_FIELDS "$api_ok"
       emit DOCS_UI_SPLIT_FORM "$ui_ok"
       emit DOCS_OLD_MATERIAL_EXCLUDED_REMOVED "$old_removed"
       emit VERSION_139_HAS_ADJUST_TYPE "$version_ok"
       expect DOCS_CASES_SPLIT_LABOR_MATERIAL "$cases_ok" 1 || failed=1
+      expect DOCS_CASES_LIST_DIFF_SAME_SOURCE "$cases_list_diff_ok" 1 || failed=1
       expect DOCS_API_SPLIT_FIELDS "$api_ok" 1 || failed=1
       expect DOCS_UI_SPLIT_FORM "$ui_ok" 1 || failed=1
       expect DOCS_OLD_MATERIAL_EXCLUDED_REMOVED "$old_removed" 1 || failed=1

@@ -10,6 +10,7 @@ import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc } from '../utils/media'
+import { adjustPendingDiff } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
 
@@ -481,10 +482,7 @@ export default function RepairServiceDetail() {
   const quoteTotal = (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
   // #3662：拆分加价（新工时费/新物料费） vs 历史/旧 payload 记录
   const splitAdjust = rr.adjust_labor_cents != null && rr.adjust_material_cents != null
-  const adjustDiff = splitAdjust
-    ? Math.max(0, (rr.adjust_labor_cents + rr.adjust_material_cents) - ((rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0)))
-    : (rr.adjusted_quote_cents != null && rr.quote_repair_cents != null
-      ? Math.max(0, rr.adjusted_quote_cents - rr.quote_repair_cents) : null)
+  const adjustDiff = adjustPendingDiff(rr)
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>

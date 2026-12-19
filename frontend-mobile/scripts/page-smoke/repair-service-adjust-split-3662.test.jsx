@@ -5,6 +5,7 @@ import { render, cleanup, fireEvent, waitFor, screen } from '@testing-library/re
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import RepairServiceAdjustForm from '../../src/components/RepairServiceAdjustForm'
 import RepairServiceDetail from '../../src/pages/RepairServiceDetail'
+import MyRepairs from '../../src/pages/MyRepairs'
 import { dialog } from '../../src/platform'
 import { customerToken } from './mock-platform'
 
@@ -187,6 +188,74 @@ describe('USER 详情页拆分加价展示与历史兼容', () => {
       !text.includes('加价后工时费') && !text.includes('加价后物料费') &&
       diffParentText.includes('¥100.00')
     emit(`USER_SPLIT_LEGACY_COMPAT=${bit(legacyOk)}`)
+    expect(legacyOk).toBe(true)
+  })
+})
+
+function formatYuan(cents) {
+  return (Number(cents || 0) / 100).toFixed(2)
+}
+
+describe('MYREPAIRS 我的维修服务列表待补差价（Rev 2 同源公式）', () => {
+  const mockMyRepairsFetch = (services) => {
+    const fetchMock = vi.fn(async (input) => {
+      const url = String(input)
+      if (url.includes('/user/repair-services')) return ok({ list: services, total: services.length })
+      if (url.includes('/repair-requests')) return ok({ list: [] })
+      return ok({ list: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  }
+
+  const renderMyRepairs = () => {
+    window.history.replaceState({}, '', '/my-repairs')
+    return render(
+      <MemoryRouter initialEntries={['/my-repairs']}>
+        <Routes>
+          <Route path="/my-repairs" element={<MyRepairs />} />
+        </Routes>
+      </MemoryRouter>
+    )
+  }
+
+  const splitService = {
+    id: 'rs-3662-list-split', repair_code: 'R3662LS', status: 'adjust_pending',
+    description: '钢琴维修', quote_repair_cents: 20000, quote_material_cents: 5000,
+    adjust_labor_cents: 25000, adjust_material_cents: 10000, adjusted_quote_cents: 35000,
+    incurred_repair_cents: 6000, adjust_type: 'mandatory',
+  }
+
+  const legacyService = {
+    id: 'rs-3662-list-legacy', repair_code: 'R3662LL', status: 'adjust_pending',
+    description: '钢琴维修', quote_repair_cents: 20000, quote_material_cents: 5000,
+    adjusted_quote_cents: 30000, incurred_repair_cents: 5000, adjust_type: 'mandatory',
+  }
+
+  it('拆分夹具显示待补差价 ¥100.00 且不出现旧公式 ¥150.00；历史夹具保持 ¥100.00', async () => {
+    setCustomerToken()
+    mockMyRepairsFetch([{ ...splitService }])
+    renderMyRepairs()
+    await waitFor(() => { expect(document.body.textContent || '').toContain('R3662LS') }, { timeout: 5000 })
+    const splitText = document.body.textContent || ''
+    const splitOk = splitText.includes('待决定：继续需补差价 ¥100.00') && !splitText.includes('¥150.00')
+    emit(`MYREPAIRS_SPLIT_DIFF_FROM_TOTAL=${bit(splitOk)}`)
+    expect(splitOk).toBe(true)
+
+    // 可证伪负例：旧公式对拆分夹具得 ¥150.00，与渲染结果不一致
+    const naiveDiff = (splitService.adjusted_quote_cents || 0) - (splitService.quote_repair_cents || 0)
+    const naiveText = `待决定：继续需补差价 ¥${formatYuan(naiveDiff)}`
+    const redOk = naiveText.includes('¥150.00') && !splitText.includes(naiveText)
+    emit(`MYREPAIRS_SPLIT_NEGATIVE_RED=${bit(redOk)}`)
+    expect(redOk).toBe(true)
+    cleanup()
+
+    setCustomerToken()
+    mockMyRepairsFetch([{ ...legacyService }])
+    renderMyRepairs()
+    await waitFor(() => { expect(document.body.textContent || '').toContain('R3662LL') }, { timeout: 5000 })
+    const legacyText = document.body.textContent || ''
+    const legacyOk = legacyText.includes('待决定：继续需补差价 ¥100.00')
+    emit(`MYREPAIRS_LEGACY_COMPAT=${bit(legacyOk)}`)
     expect(legacyOk).toBe(true)
   })
 })
