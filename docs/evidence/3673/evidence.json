@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3673,
+  "build": "1.0.7f7e42601df3",
+  "commit": "7f7e42601df3af37b9f180b3a67d1600a910ea95",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3673.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3673/R1-backend-complete-photos.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 COMPLETE_NO_BODY_REJECTED=1 COMPLETE_EMPTY_PHOTOS_REJECTED=1 COMPLETE_TOO_MANY_PHOTOS_REJECTED=1 COMPLETE_STATUS_UNCHANGED_ON_REJECT=1 COMPLETE_TIMELINE_PHOTOS_PERSISTED=1 COMPLETE_GET_TIMELINE_PHOTOS=1 COMPLETE_LEGACY_NO_PHOTO_READABLE=1",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 COMPLETE_NO_BODY_REJECTED=1 COMPLETE_EMPTY_PHOTOS_REJECTED=1 COMPLETE_TOO_MANY_PHOTOS_REJECTED=1 COMPLETE_STATUS_UNCHANGED_ON_REJECT=1 COMPLETE_TIMELINE_PHOTOS_PERSISTED=1 COMPLETE_GET_TIMELINE_PHOTOS=1 COMPLETE_LEGACY_NO_PHOTO_READABLE=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "无照片/空/超 9 张被接受；拒绝后状态翻转或写入时间线；成功完成无时间线照片或 GET 不返回照片；历史 [] 记录读取报错；既有 409/404 语义翻转；编译/测试非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: no-body/empty/over-9 rejected 40002 with status repairing and no repair_completed record; legacy photos=[] readable; shipping 409/cross-tenant 404 preserved.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3673.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3673/R2-mobile-complete-photo-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；COMPLETE_RENDER_TEST_EXIT=0 WORKBENCH_COMPLETE_REQUIRES_PHOTO=1 WORKBENCH_COMPLETE_UPLOADS_AND_POSTS_PHOTOS=1 DETAIL_COMPLETE_REQUIRES_PHOTO=1 DETAIL_COMPLETE_UPLOADS_AND_POSTS_PHOTOS=1 DETAIL_TIMELINE_PHOTOS_VISIBLE=1 LEGACY_TIMELINE_EMPTY_PHOTOS_OK=1 NEGATIVE_NO_PHOTO_NOT_SUBMITTED=1",
+      "actual": "exit 0; COMPLETE_RENDER_TEST_EXIT=0 WORKBENCH_COMPLETE_REQUIRES_PHOTO=1 WORKBENCH_COMPLETE_UPLOADS_AND_POSTS_PHOTOS=1 DETAIL_COMPLETE_REQUIRES_PHOTO=1 DETAIL_COMPLETE_UPLOADS_AND_POSTS_PHOTOS=1 DETAIL_TIMELINE_PHOTOS_VISIBLE=1 LEGACY_TIMELINE_EMPTY_PHOTOS_OK=1 NEGATIVE_NO_PHOTO_NOT_SUBMITTED=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "无照片可提交或直接发 /complete；POST body 缺 photos；未上传即提交；时间线不显示照片或历史空照片崩溃；Naive 负例不红；vitest 非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: zero-photo controls disabled and no /complete POST; NaiveOldSubmitComplete lacks photos; legacy empty-photo timeline readable; all tokens 1.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3673.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3673/R3-pc-detail-timeline-photos.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_DETAIL_RENDER_EXIT=0 PC_DETAIL_TIMELINE_PHOTOS_VISIBLE=1 PC_DETAIL_LEGACY_EMPTY_PHOTOS_OK=1 PC_DETAIL_EMPTY_NO_IMG=1 PC_RENDER_FATAL=0",
+      "actual": "exit 0; PC_DETAIL_RENDER_EXIT=0 PC_DETAIL_TIMELINE_PHOTOS_VISIBLE=1 PC_DETAIL_LEGACY_EMPTY_PHOTOS_OK=1 PC_DETAIL_EMPTY_NO_IMG=1 PC_RENDER_FATAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "Modal 不显示 img 或 src 错误；历史 [] 崩溃；空照片详情出现图片；Chromium 缺失当 SKIP；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: empty-photo detail renders zero /uploads/media/ imgs; no runtime errors; Chromium fatal=0.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3673.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3673/R4-regression-builds.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；no-undef>0；dist-weapp 含原生 HTML 交互/媒体标签；以全量 npm run smoke/全量后端测试作为行级命令 → 不允许（由批次 gate 承担）；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: any ESLint/vitest/build failure or wxml raw HTML >0 or no-undef >0 would emit nonzero token; all zero as expected.",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3673.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3673/R5-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_API_COMPLETE_PATH=1 DOC_API_COMPLETE_PHOTOS_REQUIRED=1 DOC_UI_COMPLETE_PHOTOS=1 DOC_CASE_RS07_PHOTOS=1 DOCS_CHECK_EXIT=0",
+      "actual": "exit 0; DOC_API_COMPLETE_PATH=1 DOC_API_COMPLETE_PHOTOS_REQUIRED=1 DOC_UI_COMPLETE_PHOTOS=1 DOC_CASE_RS07_PHOTOS=1 DOCS_CHECK_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "api.md 保留旧 /done-repair 或缺 photos/40002；ui.md/repair-service.md 缺完成拍照或历史可读说明；任一 token 0",
+      "negative_result": "Negative assertion red-verified: old done-repair endpoint absent from docs/spec/api/api.md; all doc contract tokens 1.",
+      "pass": true
+    }
+  ]
+}

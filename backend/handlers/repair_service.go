@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -330,16 +332,32 @@ func normalizeRepairTenant(db *gorm.DB, tenantOrOrg string) string {
 // `record_type` 承载迁移类型（created/quoted/paid/leg_fee/settled...），
 // `worker_id` 存操作者（IAM sub 或 "system"）。写失败仅记日志不阻断主流程。
 func appendRepairServiceTimeline(db *gorm.DB, repairID, operatorID, recordType, comment string) {
-	if err := db.Create(&models.RepairRequestRecord{
+	if err := appendRepairServiceTimelineWithPhotos(db, repairID, operatorID, recordType, comment, nil); err != nil {
+		log.Printf("[RepairService.Timeline] write failed for %s (%s): %v", repairID, recordType, err)
+	}
+}
+
+// appendRepairServiceTimelineWithPhotos writes a timeline record carrying a
+// photos JSON array (used by completion evidence, #3673). The caller owns
+// error handling (Complete wraps it in a transaction so status and record are
+// atomic). A nil slice is persisted as "[]" so jsonb stays valid.
+func appendRepairServiceTimelineWithPhotos(db *gorm.DB, repairID, operatorID, recordType, comment string, photos []string) error {
+	if photos == nil {
+		photos = []string{}
+	}
+	photosJSON, err := json.Marshal(photos)
+	if err != nil {
+		return err
+	}
+	return db.Create(&models.RepairRequestRecord{
 		ID:              uuid.New().String(),
 		RepairRequestID: repairID,
 		WorkerID:        operatorID,
 		RecordType:      recordType,
 		Comment:         comment,
+		Photos:          string(photosJSON),
 		CreatedAt:       time.Now(),
-	}).Error; err != nil {
-		log.Printf("[RepairService.Timeline] write failed for %s (%s): %v", repairID, recordType, err)
-	}
+	}).Error
 }
 
 // repairServiceStaffAllowed 员工/师傅操作目标服务单的归属校验（审计 F1，#688 清单）：
@@ -1759,12 +1777,35 @@ func (h *RepairServiceHandler) Complete(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "当前状态无法完成维修"})
 		return
 	}
-	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
-		Updates(map[string]interface{}{"status": models.RepairReqStatusDoneRepair, "updated_at": time.Now()}).Error; err != nil {
+	// #3673：完成修理必须拍照留痕（≥1、≤9）；照片校验在权限/租户/状态之后，
+	// 保持既有 403/404/409 语义。
+	var body struct {
+		Photos []string `json:"photos"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(body.Photos) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先拍照留档"})
+		return
+	}
+	if len(body.Photos) > 9 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "维修照片最多 9 张"})
+		return
+	}
+	uid := middleware.GetUserID(ctx)
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
+			Updates(map[string]interface{}{"status": models.RepairReqStatusDoneRepair, "updated_at": time.Now()}).Error; err != nil {
+			return err
+		}
+		return appendRepairServiceTimelineWithPhotos(tx, rr.ID, uid, "repair_completed", "师傅完成修理", body.Photos)
+	}); err != nil {
+		log.Printf("[RepairService.Complete] tx failed for %s: %v", rr.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "完成维修失败"})
 		return
 	}
-	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "repair_completed", "师傅完成修理")
 	code := ""
 	if rr.RepairCode != nil {
 		code = *rr.RepairCode

@@ -173,7 +173,7 @@ func TestRepairService3622_OptionalAcceptAndDecline(t *testing.T) {
 	assert.Equal(t, models.RepairReqStatusRepairing, stored.Status)
 	assert.Equal(t, "accepted", stored.QuoteStatus)
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF-OPT-A", "logistics_fee_cents": 4000,
@@ -209,7 +209,7 @@ func TestRepairService3622_OptionalAcceptAndDecline(t *testing.T) {
 	}
 	emit3622("ADJ_OPTIONAL_DECLINE_REPAIRING", declineOK)
 
-	_, resp = svcPost(t, f, staff2, "/repair-services/"+id2+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff2, id2)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	stored = models.RepairRequest{}
 	require.NoError(t, f.db.First(&stored, "id = ?", id2).Error)
@@ -252,7 +252,7 @@ func TestRepairService3622_MandatoryAcceptAndDecline(t *testing.T) {
 	require.NoError(t, f.db.First(&stored, "id = ?", id).Error)
 	assert.Equal(t, models.RepairReqStatusRepairing, stored.Status)
 	assert.Equal(t, "accepted", stored.QuoteStatus)
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF-MAN-A", "logistics_fee_cents": 4000,

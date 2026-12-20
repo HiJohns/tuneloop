@@ -200,7 +200,7 @@ func TestRepairService3662_SplitOptionalAcceptAndDecline(t *testing.T) {
 	assert.Equal(t, models.RepairReqStatusRepairing, stored.Status)
 	assert.Equal(t, "accepted", stored.QuoteStatus)
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF-OPT-SPLIT-A", "logistics_fee_cents": 4000,
@@ -231,7 +231,7 @@ func TestRepairService3662_SplitOptionalAcceptAndDecline(t *testing.T) {
 	declineOK := dd["status"] == "repairing" && dd["action"] == "continue" &&
 		stored.Status == models.RepairReqStatusRepairing && stored.QuoteStatus == "declined"
 
-	_, resp = svcPost(t, f, staff2, "/repair-services/"+id2+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff2, id2)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff2, "/repair-services/"+id2+"/dispatch", gin.H{
 		"tracking_number": "SF-OPT-SPLIT-D", "logistics_fee_cents": 4000,
@@ -290,7 +290,7 @@ func TestRepairService3662_SplitMandatoryAcceptDeclineAndDisplay(t *testing.T) {
 	}
 	emit3662("ADJ_SPLIT_TIMELINE_NOTIFY", timelineNotifyOK)
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF-MAN-SPLIT-A", "logistics_fee_cents": 4000,
@@ -347,7 +347,7 @@ func TestRepairService3662_LegacyCompatAndNegative(t *testing.T) {
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/adjust/accept", nil)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	svcPay(t, f, id, 10000)
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"], resp)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF-LEGACY-3662", "logistics_fee_cents": 4000,
