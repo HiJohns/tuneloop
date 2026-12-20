@@ -1,4 +1,4 @@
-# build=1.0.2596ebdd1ab6 # commit=2596ebdd1ab6ec11ce64cb9c1c42f1eb6518be26 # dirty=false
+# build=1.0.634da7272182 # commit=634da72721829bb007e70a755896908c709ea174 # dirty=false
 # legacy_fallback_hits=0
 # compute_settlement_callers_total=7 unexpected=0
 COMPUTE_SETTLEMENT_NO_LEGACY_FALLBACK=1

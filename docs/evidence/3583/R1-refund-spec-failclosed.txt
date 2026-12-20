@@ -1,7 +1,7 @@
-# build=1.0.2596ebdd1ab6 # commit=2596ebdd1ab6ec11ce64cb9c1c42f1eb6518be26 # dirty=false
+# build=1.0.634da7272182 # commit=634da72721829bb007e70a755896908c709ea174 # dirty=false
 # R1 --- PASS: TestComputeRefundSpecFailClosed3583 (0.00s)
 # R1 PASS
-# R1 ok  	tuneloop-backend/services	0.021s
+# R1 ok  	tuneloop-backend/services	0.018s
 REFUND_SPEC_INVALID_ZERO=1
 REFUND_SPEC_CONSERVATION_ZERO=1
 REFUND_SPEC_OVERFLOW_ZERO=1
