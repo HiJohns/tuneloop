@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3301,
+  "build": "1.0.e21abf81ce22",
+  "commit": "e21abf81ce22a263156c17d8b659ec5a49a69e14",
+  "dirty": false,
+  "plan_sha256": "a101c976f82e4745a9bff44b8f71cb15fefc4994ee3a04263bf9f12d80994534",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3301.sh r1 > docs/evidence/3301/R1-write-audit.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3301/R1-write-audit.txt"
+      ],
+      "assert": "R1_ORG_NICKNAME_SET=1、R1_ORG_NICKNAME_CLEARED=1、R1_AUDIT_FROM_TO=1、R1_AUDIT_IDEMPOTENT=1、R1_USERS_NAME_UNCHANGED=1、R1_USERS_NICKNAME_UNCHANGED=1、R1_OMITTED_KEEPS_ORG_NICKNAME=1、R1_CASES_PASSED=2",
+      "actual": "R1_ORG_NICKNAME_SET=1; R1_ORG_NICKNAME_CLEARED=1; R1_AUDIT_FROM_TO=1; R1_AUDIT_IDEMPOTENT=1; R1_USERS_NAME_UNCHANGED=1; R1_USERS_NICKNAME_UNCHANGED=1; R1_OMITTED_KEEPS_ORG_NICKNAME=1; R1_CASES_PASSED=2",
+      "expected": "全 1，R1_CASES_PASSED=2",
+      "negative": "写 users.name → R1_USERS_NAME_UNCHANGED 变 0；清空未删行 → R1_ORG_NICKNAME_CLEARED 变 0；重复同值产生第二条审计 → R1_AUDIT_IDEMPOTENT 变 0；缺字段被当空清除 → R1_OMITTED_KEEPS_ORG_NICKNAME 变 0",
+      "negative_result": "未触发：设置/清空分别写入与删除 tenant_user_profiles 行并记录两条 from→to 审计（含 tenant_id/target_user_id/操作人）；重复同值幂等无新增审计；users.name/users.nickname 前后不变；缺字段请求保持既有组织昵称且无新审计；两个顶层用例均 --- PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3301.sh r2 > docs/evidence/3301/R2-validation.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3301/R2-validation.txt"
+      ],
+      "assert": "R2_TOO_LONG_REJECTED=1、R2_BOUNDARY_64_ACCEPTED=1、R2_CONTROL_CHAR_REJECTED=1、R2_WHITESPACE_ONLY_REJECTED=1、R2_NOTHING_WRITTEN_ON_REJECT=1、R2_CASES_PASSED=1",
+      "actual": "R2_TOO_LONG_REJECTED=1; R2_BOUNDARY_64_ACCEPTED=1; R2_CONTROL_CHAR_REJECTED=1; R2_WHITESPACE_ONLY_REJECTED=1; R2_NOTHING_WRITTEN_ON_REJECT=1; R2_CASES_PASSED=1",
+      "expected": "全 1，R2_CASES_PASSED=1",
+      "negative": "静默截断 65 rune → R2_TOO_LONG_REJECTED 变 0；拒绝后仍写行 → R2_NOTHING_WRITTEN_ON_REJECT 变 0；64 rune 被误拒 → R2_BOUNDARY_64_ACCEPTED 变 0",
+      "negative_result": "未触发：65 rune 返回 400/40002/org_nickname_too_long，控制字符与纯空白返回 400/40002/org_nickname_invalid；三次拒绝后 profile 行、审计与 users 字段均无写入；64 rune 接受并落库；顶层用例 --- PASS。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3301.sh r3 > docs/evidence/3301/R3-isolation-permission.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3301/R3-isolation-permission.txt"
+      ],
+      "assert": "R3_TENANT_A_PREFILL=1、R3_TENANT_B_PREFILL=1、R3_TENANT_A_ROW_UNCHANGED=1、R3_TENANT_B_ROW_SEPARATE=1、R3_DETAIL_EMPTY_WHEN_UNSET=1、R3_NO_USER_UPDATE_PERM_403=1、R3_WITH_USER_UPDATE_PERM_OK=1、R3_CASES_PASSED=2",
+      "actual": "R3_TENANT_A_PREFILL=1; R3_TENANT_B_PREFILL=1; R3_TENANT_A_ROW_UNCHANGED=1; R3_TENANT_B_ROW_SEPARATE=1; R3_DETAIL_EMPTY_WHEN_UNSET=1; R3_NO_USER_UPDATE_PERM_403=1; R3_WITH_USER_UPDATE_PERM_OK=1; R3_CASES_PASSED=2",
+      "expected": "全 1，R3_CASES_PASSED=2",
+      "negative": "B 覆盖 A 行 → R3_TENANT_A_ROW_UNCHANGED 变 0；详情回显跨租户 → R3_TENANT_A_PREFILL 与 R3_TENANT_B_PREFILL 至少一个变 0；无 bit18 仍 200 → R3_NO_USER_UPDATE_PERM_403 变 0",
+      "negative_result": "未触发：A/B 商户各写各的 tenant_user_profiles 行（两行并存，A 行不被 B 覆盖），各自详情回显自己租户昵称，未设时返回空串；无 user:update(bit18) 返回 403/40303 且零写入，有 bit18 返回 200 并写入；两个顶层用例均 --- PASS。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3301.sh r4 > docs/evidence/3301/R4-pc-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3301/R4-pc-docs.txt"
+      ],
+      "assert": "R4_PAYLOAD_OMITS_UNCHANGED=1、R4_PAYLOAD_SENDS_CHANGED=1、R4_PAYLOAD_SENDS_CLEAR=1、R4_PREFILL_INITIAL_VALUE=1、R4_RENDER_ORG_FIELD_VISIBLE=1、R4_RENDER_PERSONAL_NAME_VISIBLE=1、R4_API_DOC_ANCHOR=1、R4_UI_DOC_ANCHOR=1、R4_ENDPOINT_UNKNOWN=0、R4_CASES_PASSED=6",
+      "actual": "R4_PAYLOAD_OMITS_UNCHANGED=1; R4_PAYLOAD_SENDS_CHANGED=1; R4_PAYLOAD_SENDS_CLEAR=1; R4_PREFILL_INITIAL_VALUE=1; R4_RENDER_ORG_FIELD_VISIBLE=1; R4_RENDER_PERSONAL_NAME_VISIBLE=1; R4_API_DOC_ANCHOR=1; R4_UI_DOC_ANCHOR=1; R4_ENDPOINT_UNKNOWN=0; R4_CASES_PASSED=6",
+      "expected": "全 1，R4_ENDPOINT_UNKNOWN=0，R4_CASES_PASSED=6",
+      "negative": "未改动也提交 → R4_PAYLOAD_OMITS_UNCHANGED 变 0；清空未提交 \"\" → R4_PAYLOAD_SENDS_CLEAR 变 0；删掉表单项 → R4_RENDER_ORG_FIELD_VISIBLE 变 0；文档无锚点 → R4_API_DOC_ANCHOR 或 R4_UI_DOC_ANCHOR 变 0",
+      "negative_result": "未触发：6 个 node --test 用例全部 pass——未改动/缺键省略 payload、改动提交 trim 值、显式清空提交空串、回显初值正确；Vite SSR renderToStaticMarkup 输出含「组织昵称（本商户）」与提示语及「姓名」字段；api/ui 文档锚点存在且 api-endpoint-check UNKNOWN=0。",
+      "pass": true
+    }
+  ]
+}
