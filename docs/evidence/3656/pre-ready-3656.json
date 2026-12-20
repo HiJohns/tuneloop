@@ -1,12 +1,12 @@
 {
   "issue": 3656,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3656/tmp/pre-ready-3656.ZOUQE6/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3656/tmp/pre-ready-3656.JuWtRQ/plan.md",
   "plan_sha256": "b44bc2dbaca955f7d66bf191f3a1e70f2338937038a2c8eb17d594f024051946",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.85220b8863b3",
-    "commit": "85220b8863b39d1cb6e75666722e67c1749b5c24",
+    "build": "1.0.78fdd395d433",
+    "commit": "78fdd395d4337fc115c4a3b7301ecc35c81b2434",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "/home/coder/tuneloop/tmp/work-summary-3656.md",
-  "timestamp": "20261220-045012",
+  "summary": "tmp/fix-summary-3656.md",
+  "timestamp": "20261220-053018",
   "checks": [
     {
       "id": "P1",
@@ -44,7 +44,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
