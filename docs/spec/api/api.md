@@ -450,11 +450,12 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
    冲突行去重并合并角色；读取权威失败 → 同步失败（`local_sync:false` + `warning` / 回调 500 重试），**不得降级为空关系集**；
 4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（**直属商户关系优先**：`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`，其次 `site_members`+`sites`；`member`/`site_member`/`site_admin` 影子行**不参与主角色派生**、仅保留归属，#2747），X 回落顾客态（`USER` + nil UUID）；
    **#2794 多值镜像**：`users.roles` 的**来源 = IAM `user_org_relations`**，经 `services.DeriveRoles` + `FilterKnownRoleCodes` 派生后**覆盖写**（空集合写 `[]`，陈旧码随 IAM 撤销而消失）；`reconcileUserCache` 仍不写该镜像（单一来源）；
+   **#3297 组织昵称承继**：组织昵称初值来自管理员建员工（`POST /api/users`，同一事务写 `tenant_user_profiles`）；合并时把 C 在该商户的组织昵称（缺失回退 C 的 `users.name`）upsert 给 A；触发条件 = C 的员工行真的跟随合并（`Migrated > 0`），纯顾客合并 / IAM 未授权不写；**姓名不再迁移**（不改 `users.name` / `users.nickname`、不镜像 IAM 账户名，新建 shadow 行不再复制姓名/昵称）；
 5. **#2567 本地待办关闭**：X 的 `staff_invites`（`status='pending'`）→ `rejected` + `reject_reason='account_merged'`；`confirmation_sessions`（`status='waiting'`）→ `cancelled`（表缺失时跳过并记日志）。**语义是「关闭」不是「转挂」**；IAM 侧 `user_task_queues` 属运维，tuneloop 不直连 IAM 库；
 6. **#2567 审计**：同一事务写 `audit_logs`（`action=ACCOUNT_MERGE`、`resource=user`、`resource_id`=X 本地 id、`details={from_local, from_iam_sub, to_local, to_iam_sub, org_id, source:"qr_bind", reconcile_source:"membership"}`）；写入失败**整笔回滚**（合并留痕不得丢失）。归属字段取**合并后已落库**的行（`reconcileUserCache` 只用 SQL 写回，内存结构体仍是合并前的空值 → 直接取会把 `org_id` 写成 nil UUID）；`from_iam_sub` 保留 X **合并前**的本地值（legacy 行为空，不拿回填值冒充历史）；
    **#2794 审计幂等**：X→`obsolete` 的迁移改为**状态 CAS**（`WHERE id=? AND status <> 'obsolete'`），只有 CAS 成功的那一次写 `ACCOUNT_MERGE`；
    同步调用与 `user.account_merged` 回调重放/并发时**只写 1 条**（重放仍执行迁移，可修复「已 obsolete 但行未迁」的半途失败，但不写第二条审计）。
-   `details` 追加 `staff_transfer`（`migrated` / `skipped_no_iam_grant`）、`staff_rows_skipped`、`iam_authority_orgs`；既有键保持不变；
+   `details` 追加 `staff_transfer`（`migrated` / `skipped_no_iam_grant`）、`staff_rows_skipped`、`iam_authority_orgs`、`org_nickname_transfer`（`migrated` / `none`）；既有键保持不变；
 7. token 状态置 `merged`，PC 轮询显示合并成功。
 
 > **#2794 单一权威（本地不得高于 IAM）**：合并路径的本地结果一律以 IAM 合并后的最终关系为准——IAM 授权到什么程度，本地就迁移/镜像到什么程度；
