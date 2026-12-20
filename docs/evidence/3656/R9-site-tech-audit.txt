@@ -1,0 +1,15 @@
+# build=1.0.761ee0957ef0 # commit=761ee0957ef0420b0f4bc0a587bd98ad281f319d # dirty=false
+SITE_TECH_ANOMALY_ROWS=1
+SITE_TECH_ANOMALY_HAS_163=1
+SITE_TECH_CLEAN_ROWS=0
+SITE_TECH_DB_WRITES=0
+SITE_TECH_RUNBOOK_READY=1
+R9_CMD_EXIT=0
+# audit: DETAIL site_id=site-xty site_org_id=org-xty user_id=3332ac1f-sim roles=site_member,repair_technician
+# audit: SITE_TECH_ROWS=1
+# audit: DB_WRITES=0
+# audit: RESULT: PASS
+# audit: SITE_TECH_ROWS=0
+# audit: DB_WRITES=0
+# audit: RESULT: PASS
+RESULT: PASS

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3656,
-  "build": "1.0.929a15658368",
-  "commit": "929a15658368a2ed96df82633d3d853b21ce9960",
+  "build": "1.0.761ee0957ef0",
+  "commit": "761ee0957ef0420b0f4bc0a587bd98ad281f319d",
   "dirty": false,
-  "plan_sha256": "c9f9517a08cdf9bb61cba65cf41df3b35c75c6fee6fbb264ec754f341eef0638",
+  "plan_sha256": "b44bc2dbaca955f7d66bf191f3a1e70f2338937038a2c8eb17d594f024051946",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3656 (branch issue-3656); heavy commands wrapped by heavy-run.sh host lock.",
   "checks_applied": [
     "light-heavy.md",
@@ -21,10 +21,10 @@
       "artifacts": [
         "docs/evidence/3656/R1-backend-visibility.txt"
       ],
-      "assert": "`B3656_BACKEND_BUILD_EXIT=0` `B3656_TEST_EXIT=0` `B3656_OWNER_WORK_ALL=1` `B3656_STAFF_SITE_WORK=1` `B3656_STAFF_SERVICE=1` `B3656_TECH_OWN_SERVICE=1` `B3656_TECH_OWN_WORK=1` `B3656_TECH_UNCLAIMED_WORK=1` `B3656_TECH_EXCLUDES_OTHER_ASSIGNED=1` `B3656_TECH_EXCLUDES_FOREIGN=1` `B3656_STAFF_EXCLUDES_FOREIGN=1` `B3656_STALE_SITE_ROLE_JWT_FN_RECOGNIZED=1` `B3656_ENSURE_SITE_MEMBER_NO_DOWNGRADE=1` `B3656_CUSTOMER_OWN_WORK=1` `B3656_DETAIL_TECH_OWN_ONLY=1` `B3656_ROUTE_CUSTOMER_DENIED=1`",
-      "actual": "docs/evidence/3656/R1-backend-visibility.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（B3656_BACKEND_BUILD_EXIT=0 B3656_TEST_EXIT=0 B3656_OWNER_WORK_ALL=1 B3656_STAFF_SITE_WORK=1 B3656_STAFF_SERVICE=1 B3656_TECH_OWN_SERVICE=1 B3656_TECH_OWN_WORK=1 B3656_TECH_UNCLAIMED_WORK=1 B3656_TECH_EXCLUDES_OTHER_ASSIGNED=1 B3656_TECH_EXCLUDES_FOREIGN=1 B3656_STAFF_EXCLUDES_FOREIGN=1 B3656_STALE_SITE_ROLE_JWT_FN_RECOGNIZED=1 B3656_ENSURE_SITE_MEMBER_NO_DOWNGRADE=1 B3656_CUSTOMER_OWN_WORK=1 B3656_DETAIL_TECH_OWN_ONLY=1 B3656_ROUTE_CUSTOMER_DENIED=1）；命令 exit 0",
+      "assert": "`B3656_BACKEND_BUILD_EXIT=0` `B3656_HANDLERS_TEST_EXIT=0` `B3656_DATABASE_TEST_EXIT=0` `B3656_EXISTING_TESTS_EXIT=0` `B3656_MERCHANT_STAFF_TABS=1` `B3656_PURE_TECH_TABS=1` `B3656_COMBINED_TABS=1` `B3656_SITE_TABS=1` `B3656_PLATFORM_DENIED=1` `B3656_CROSS_ORG_NO_AMPLIFY=1` `B3656_SITE_ORG_TECH_GUARD=1` `B3656_ENSURE_SITE_MEMBER_DROPS_TECH=1` `B3656_MERCHANT_ALL_SCOPE=1` `B3656_SITE_ALL_SCOPE=1` `B3656_SITE_MINE_CREATED_BY=1` `B3656_TECH_MINE_WORKER=1` `B3656_TECH_UNASSIGNED_NONTERMINAL=1` `B3656_COMBINED_MINE_TECH=1` `B3656_SERVICE_ALL_SCOPE=1` `B3656_SERVICE_TECH_MINE=1` `B3656_SERVICE_COMBINED=1` `B3656_SITE_SERVICE_DENIED=1` `B3656_SCOPE_FORBIDDEN_403=1` `B3656_INVALID_SCOPE_400=1` `B3656_PAGE_SIZE_WHITELIST=1` `B3656_ORDER_CREATED_DESC=1` `B3656_TIME_RANGE=1` `B3656_CLAIM_CONCURRENCY=1` `B3656_CLAIM_RULES=1` `B3656_WORK_DETAIL_PARITY=1` `B3656_SERVICE_DETAIL_PARITY=1` `B3656_CUSTOMER_PATH=1` `B3656_ME_REPAIR_ACCESS=1` `B3656_CREATED_BY_ARTIFACT=1` `B3656_CROSS_MERCHANT=1`",
+      "actual": "docs/evidence/3656/R1-backend-visibility.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（B3656_BACKEND_BUILD_EXIT=0 B3656_HANDLERS_TEST_EXIT=0 B3656_EXISTING_TESTS_EXIT=0 B3656_DATABASE_TEST_EXIT=0 B3656_MERCHANT_STAFF_TABS=1 B3656_PURE_TECH_TABS=1 B3656_COMBINED_TABS=1 B3656_SITE_TABS=1 B3656_PLATFORM_DENIED=1 B3656_CROSS_ORG_NO_AMPLIFY=1 B3656_SITE_ORG_TECH_GUARD=1 B3656_ENSURE_SITE_MEMBER_DROPS_TECH=1 B3656_MERCHANT_ALL_SCOPE=1 B3656_SITE_ALL_SCOPE=1 B3656_SITE_MINE_CREATED_BY=1 B3656_TECH_MINE_WORKER=1 B3656_TECH_UNASSIGNED_NONTERMINAL=1 B3656_COMBINED_MINE_TECH=1 B3656_SERVICE_ALL_SCOPE=1 B3656_SERVICE_TECH_MINE=1 B3656_SERVICE_COMBINED=1 B3656_SITE_SERVICE_DENIED=1 B3656_SCOPE_FORBIDDEN_403=1 B3656_INVALID_SCOPE_400=1 B3656_PAGE_SIZE_WHITELIST=1 B3656_ORDER_CREATED_DESC=1 B3656_TIME_RANGE=1 B3656_CLAIM_CONCURRENCY=1 B3656_CLAIM_RULES=1 B3656_WORK_DETAIL_PARITY=1 B3656_SERVICE_DETAIL_PARITY=1 B3656_CUSTOMER_PATH=1 B3656_ME_REPAIR_ACCESS=1 B3656_CREATED_BY_ARTIFACT=1 B3656_CROSS_MERCHANT=1）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "维修师看到他人已指派/跨商户工单或看不到本人/未认领工单；店员看不到本商户服务单/本网点工单；163 仍 403 空列表；ensureSiteMember 丢失多角色；顾客看到内部工单；维修师详情读他人服务单；build/test exit 非 0；任一为 0 即 FAIL",
+      "negative": "任一角色越权/漏权；scope 返回集合错误；历史 NULL 进入 mine；page_size 非 25/50 未 400；越权 scope 未 403；claim 双 200；site org 守卫失效；ensureSiteMember 仍保留 tech；详情/列表不一致；既有测试失败；exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -35,10 +35,10 @@
       "artifacts": [
         "docs/evidence/3656/R2-role-tabs-ui.txt"
       ],
-      "assert": "`UI3656_OWNER_BOTH_TABS=1` `UI3656_OWNER_DEFAULT_WARRANTY=1` `UI3656_WARRANTY_ROW_VISIBLE=1` `UI3656_SERVICE_LOADS=1` `UI3656_WARRANTY_ERROR_VISIBLE=1` `UI3656_TECH_BOTH_TABS=1` `UI3656_TECH_DEFAULT_SERVICE=1` `UI3656_TECH_WORK_ROW_VISIBLE=1` `UI3656_TECH_SERVICE_ROW_VISIBLE=1` `UI3656_SITE_MEMBER_BOTH_TABS=1` `UI3656_STAFF_BOTH_TABS=1` `UI3656_CUSTOMER_NO_TABS=1` `UI3656_DETAIL_OPENS=1` `UI3656_QUERY_ORDER_OPENS=1` `UI3656_NO_JS_ERRORS=1` `R2_UI_EXIT=0`",
-      "actual": "docs/evidence/3656/R2-role-tabs-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_OWNER_BOTH_TABS=1 UI3656_OWNER_DEFAULT_WARRANTY=1 UI3656_WARRANTY_ROW_VISIBLE=1 UI3656_SERVICE_LOADS=1 UI3656_WARRANTY_ERROR_VISIBLE=1 UI3656_TECH_BOTH_TABS=1 UI3656_TECH_DEFAULT_SERVICE=1 UI3656_TECH_WORK_ROW_VISIBLE=1 UI3656_TECH_SERVICE_ROW_VISIBLE=1 UI3656_SITE_MEMBER_BOTH_TABS=1 UI3656_STAFF_BOTH_TABS=1 UI3656_CUSTOMER_NO_TABS=1 UI3656_DETAIL_OPENS=1 UI3656_QUERY_ORDER_OPENS=1 UI3656_NO_JS_ERRORS=1 R2_UI_EXIT=0）；命令 exit 0",
+      "assert": "`UI3656_MERCHANT_DEFAULT_SERVICE=1` `UI3656_MERCHANT_WORK_BUTTONS=1` `UI3656_TECH_DEFAULT_SERVICE_MINE=1` `UI3656_TECH_WORK_BUTTONS=1` `UI3656_COMBINED_BUTTONS=1` `UI3656_SITE_ONLY_WORK=1` `UI3656_SITE_WORK_BUTTONS=1` `UI3656_SERVICE_NO_UNASSIGNED=1` `UI3656_SCOPE_SINGLE_SELECT=1` `UI3656_PAGE_SIZE_25_50=1` `UI3656_TIME_RANGE_TAG_REMOVABLE=1` `UI3656_STATUS_PLACEHOLDER=1` `UI3656_PAGE_NO_DUPLICATE_TITLE=1` `UI3656_CLAIM_BUTTON_FLOW=1` `UI3656_SCOPE_FORBIDDEN_ALERT=1` `UI3656_CUSTOMER_NO_ACCESS=1` `UI3656_PLATFORM_ADMIN_DENIED=1` `UI3656_DEEPLINK_OPENS_DETAIL=1` `UI3656_NO_JS_ERRORS=1` `R2_UI_EXIT=0`",
+      "actual": "docs/evidence/3656/R2-role-tabs-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_MERCHANT_DEFAULT_SERVICE=1 UI3656_MERCHANT_WORK_BUTTONS=1 UI3656_TECH_DEFAULT_SERVICE_MINE=1 UI3656_TECH_WORK_BUTTONS=1 UI3656_COMBINED_BUTTONS=1 UI3656_SITE_ONLY_WORK=1 UI3656_SITE_WORK_BUTTONS=1 UI3656_SERVICE_NO_UNASSIGNED=1 UI3656_SCOPE_SINGLE_SELECT=1 UI3656_PAGE_SIZE_25_50=1 UI3656_TIME_RANGE_TAG_REMOVABLE=1 UI3656_STATUS_PLACEHOLDER=1 UI3656_PAGE_NO_DUPLICATE_TITLE=1 UI3656_CLAIM_BUTTON_FLOW=1 UI3656_SCOPE_FORBIDDEN_ALERT=1 UI3656_CUSTOMER_NO_ACCESS=1 UI3656_PLATFORM_ADMIN_DENIED=1 UI3656_DEEPLINK_OPENS_DETAIL=1 UI3656_NO_JS_ERRORS=1 R2_UI_EXIT=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "任一店员/维修师缺双 Tab 或默认 Tab 错误；site_member 仍隐藏；customer 出现内部 Tab 或请求内部端点；403/40305 静默空表；深链不弹详情；Chromium 缺失/JS 异常/exit 非 0；任一 token 0 即 FAIL",
+      "negative": "任一角色 Tab/默认/按钮错；服务单显示未分配；按钮组可多选；page_size 非 25 或选项缺 25/50；时间标签不可移除或有常驻全部；状态下拉重复全部；重复总标题；认领/409 无反馈；403 显示空表；平台/顾客可见或请求内部接口；深链失效；JS 异常/exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -52,7 +52,7 @@
       "assert": "`UI3656_NOTIF_NAVIGATE=1` `UI3656_NOTIF_ORDER_QUERY=1` `UI3656_NOTIF_READ_POST=1` `UI3656_NOTIF_MISSING_ID_BASE=1` `UI3656_NOTIF_INVITE_STILL=1` `R3_UI_EXIT=0`",
       "actual": "docs/evidence/3656/R3-notification-route-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（UI3656_NOTIF_NAVIGATE=1 UI3656_NOTIF_ORDER_QUERY=1 UI3656_NOTIF_READ_POST=1 UI3656_NOTIF_MISSING_ID_BASE=1 UI3656_NOTIF_INVITE_STILL=1 R3_UI_EXIT=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "点击只标已读无导航或未 POST read；location 缺 `order_id` 或值错；缺 ref_id 不跳列表；invite_manage 不再跳 `/staff/invites`；JS 异常/exit 非 0；任一 token 0 即 FAIL",
+      "negative": "点击只标已读无导航或未 POST read；location 缺 order_id 或值错；缺 ref_id 不跳列表；invite 不再跳 `/staff/invites`；JS 异常/exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -63,10 +63,10 @@
       "artifacts": [
         "docs/evidence/3656/R4-node-tests.txt"
       ],
-      "assert": "`T3656_PERM_FUNCTIONAL_ROLE=1` `T3656_REPAIR_MENU_STAFF_VISIBLE=1` `T3656_ACCESS_STAFF_BOTH=1` `T3656_ACCESS_TECH_BOTH=1` `T3656_ACCESS_OWNER_BOTH=1` `T3656_ACCESS_CUSTOMER_NONE=1` `T3656_NOTIF_ROUTE_REPAIR=1` `T3656_NOTIF_ROUTE_MISSING_ID=1` `T3656_NOTIF_ROUTE_INVITE=1` `T3656_NOTIF_ROUTE_UNKNOWN=1` `R4_NODE_TEST_EXIT=0`",
-      "actual": "docs/evidence/3656/R4-node-tests.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_PERM_FUNCTIONAL_ROLE=1 T3656_REPAIR_MENU_STAFF_VISIBLE=1 T3656_ACCESS_STAFF_BOTH=1 T3656_ACCESS_TECH_BOTH=1 T3656_ACCESS_OWNER_BOTH=1 T3656_ACCESS_CUSTOMER_NONE=1 T3656_NOTIF_ROUTE_REPAIR=1 T3656_NOTIF_ROUTE_MISSING_ID=1 T3656_NOTIF_ROUTE_INVITE=1 T3656_NOTIF_ROUTE_UNKNOWN=1 R4_NODE_TEST_EXIT=0）；命令 exit 0",
+      "assert": "`T3656_ACCESS_NORMALIZE=1` `T3656_ACCESS_SCOPES=1` `T3656_ACCESS_INVALID_NONE=1` `T3656_MENU_ROLE_MATRIX=1` `T3656_MENU_EXCLUDES_PLATFORM=1` `T3656_MENU_CUSTOMER_DENIED=1` `T3656_SOURCE_MENU_LABEL=1` `T3656_SOURCE_BREADCRUMB_TITLE=1` `T3656_SOURCE_NO_CARD_TITLE=1` `T3656_SOURCE_SERVER_ACCESS=1` `T3656_SOURCE_PAGE_SIZE=1` `T3656_SOURCE_NO_DEFAULT_RANGE=1` `T3656_NOTIF_ROUTE=1` `R4_NODE_TEST_EXIT=0`",
+      "actual": "docs/evidence/3656/R4-node-tests.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_ACCESS_NORMALIZE=1 T3656_ACCESS_SCOPES=1 T3656_ACCESS_INVALID_NONE=1 T3656_MENU_ROLE_MATRIX=1 T3656_MENU_EXCLUDES_PLATFORM=1 T3656_MENU_CUSTOMER_DENIED=1 T3656_SOURCE_MENU_LABEL=1 T3656_SOURCE_BREADCRUMB_TITLE=1 T3656_SOURCE_NO_CARD_TITLE=1 T3656_SOURCE_SERVER_ACCESS=1 T3656_SOURCE_PAGE_SIZE=1 T3656_SOURCE_NO_DEFAULT_RANGE=1 T3656_NOTIF_ROUTE=1 R4_NODE_TEST_EXIT=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "仅 functionalRoles 未命中被放行；staff/site_member 菜单不可见；访问矩阵任一角错；通知路由任一分支错；既有 menuPermissions 测试失败或 node test exit 非 0；任一 token 0 即 FAIL",
+      "negative": "非法 payload 未 fail-closed；service 允许 unassigned；平台/顾客被放行；App 菜单/面包屑旧标题；页面仍有本地推导/默认范围/旧 mode 分支；通知回归；exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -91,10 +91,10 @@
       "artifacts": [
         "docs/evidence/3656/R6-mobile-ui.txt"
       ],
-      "assert": "`M3656_STAFF_BOTH_TABS=1` `M3656_STAFF_WORK_ROW=1` `M3656_STAFF_SERVICE_ROW=1` `M3656_STAFF_SERVICE_SCOPE_SITE=1` `M3656_STAFF_ERROR_VISIBLE=1` `M3656_TECH_DEFAULT_SERVICE=1` `M3656_TECH_WORK_OWN_UNCLAIMED=1` `M3656_TECH_SERVICE_MINE=1` `M3656_TECH_NO_ADMIN_CALL=1` `M3656_COMBINED_BOTH=1` `M3656_CUSTOMER_UNAFFECTED=1` `R6_VITEST_EXIT=0`",
-      "actual": "docs/evidence/3656/R6-mobile-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（M3656_STAFF_BOTH_TABS=1 M3656_STAFF_WORK_ROW=1 M3656_STAFF_SERVICE_ROW=1 M3656_STAFF_SERVICE_SCOPE_SITE=1 M3656_STAFF_ERROR_VISIBLE=1 M3656_TECH_DEFAULT_SERVICE=1 M3656_TECH_WORK_OWN_UNCLAIMED=1 M3656_TECH_SERVICE_MINE=1 M3656_TECH_NO_ADMIN_CALL=1 M3656_COMBINED_BOTH=1 M3656_CUSTOMER_UNAFFECTED=1 R6_VITEST_EXIT=0）；命令 exit 0",
+      "assert": "`M3656_MERCHANT_STAFF_SERVICE_DEFAULT=1` `M3656_MERCHANT_STAFF_WORK_SCOPE_ALL=1` `M3656_SITE_ONLY_WORK=1` `M3656_SITE_NO_SERVICE_CALL=1` `M3656_TECH_SERVICE_MINE=1` `M3656_TECH_WORK_MINE_AND_UNASSIGNED=1` `M3656_COMBINED_SERVICE_ALL=1` `M3656_SCOPE_403_EXPLICIT_ERROR=1` `M3656_CUSTOMER_UNCHANGED=1` `R6_VITEST_EXIT=0`",
+      "actual": "docs/evidence/3656/R6-mobile-ui.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（M3656_MERCHANT_STAFF_SERVICE_DEFAULT=1 M3656_MERCHANT_STAFF_WORK_SCOPE_ALL=1 M3656_SITE_ONLY_WORK=1 M3656_SITE_NO_SERVICE_CALL=1 M3656_TECH_SERVICE_MINE=1 M3656_TECH_WORK_MINE_AND_UNASSIGNED=1 M3656_COMBINED_SERVICE_ALL=1 M3656_SCOPE_403_EXPLICIT_ERROR=1 M3656_CUSTOMER_UNCHANGED=1 R6_VITEST_EXIT=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "staff 缺双 Tab 或服务单未用 scope=site；403 静默空列表；纯维修师默认非服务单或缺本人/未认领工单或请求管理端点；163 缺 Tab；customer 出现内部 Tab；vitest 失败/exit 非 0；任一 token 0 即 FAIL",
+      "negative": "merchant staff 默认非服务或服务未用 scope=all/page_size=25；site 出现服务 Tab 或调用服务接口；纯技师默认非服务或工单缺 mine/unassigned 或请求管理端点；组合缺列表或工作台；403 静默空列表；顾客视图变化；vitest 失败/exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -108,7 +108,7 @@
       "assert": "`M3656_ESLINT_EXIT=0` `M3656_ESLINT_UNDEF=0` `M3656_REGRESSION_VITEST_EXIT=0` `M3656_H5_BUILD_EXIT=0` `M3656_WEAPP_BUILD_EXIT=0` `M3656_WXML_RAW_HTML=0`",
       "actual": "docs/evidence/3656/R7-mobile-build.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（M3656_ESLINT_EXIT=0 M3656_ESLINT_UNDEF=0 M3656_REGRESSION_VITEST_EXIT=0 M3656_H5_BUILD_EXIT=0 M3656_WEAPP_BUILD_EXIT=0 M3656_WXML_RAW_HTML=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "ESLint no-undef>0；相关回归 vitest 失败；H5/weapp 构建失败；wxml 原生 HTML 探针 count>0；任一 exit/值非 0 即 FAIL",
+      "negative": "ESLint no-undef>0；相关回归 vitest 失败（含 3613）；H5/weapp 构建失败；wxml 原生 HTML 探针 count>0；任一 exit/值非 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     },
@@ -119,10 +119,24 @@
       "artifacts": [
         "docs/evidence/3656/R8-docs-sync.txt"
       ],
-      "assert": "`T3656_DOC_UI=1` `T3656_DOC_API=1` `T3656_DOC_PERMS=1` `T3656_DOC_CASES=1` `T3656_DOC_REPAIR=1` `R8_CMD_EXIT=0`",
-      "actual": "docs/evidence/3656/R8-docs-sync.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_DOC_UI=1 T3656_DOC_API=1 T3656_DOC_PERMS=1 T3656_DOC_CASES=1 T3656_DOC_REPAIR=1 R8_CMD_EXIT=0）；命令 exit 0",
+      "assert": "`T3656_DOC_UI_MENU=1` `T3656_DOC_UI_ROLE_MATRIX=1` `T3656_DOC_API_SCOPE=1` `T3656_DOC_API_CLAIM=1` `T3656_DOC_API_CREATED_BY=1` `T3656_DOC_PERMS_CURRENT_ORG=1` `T3656_DOC_CASES_SERVICE=1` `T3656_DOC_CASES_REPAIR=1` `T3656_ROUTE_CLAIM=1` `T3656_PLAN_ENDPOINT_UNKNOWN=0` `R8_CMD_EXIT=0`",
+      "actual": "docs/evidence/3656/R8-docs-sync.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（T3656_DOC_UI_MENU=1 T3656_DOC_UI_ROLE_MATRIX=1 T3656_DOC_API_SCOPE=1 T3656_DOC_API_CLAIM=1 T3656_DOC_API_CREATED_BY=1 T3656_DOC_PERMS_CURRENT_ORG=1 T3656_DOC_CASES_SERVICE=1 T3656_DOC_CASES_REPAIR=1 T3656_ROUTE_CLAIM=1 T3656_PLAN_ENDPOINT_UNKNOWN=0 R8_CMD_EXIT=0）；命令 exit 0",
       "expected": "同左，末行 `RESULT: PASS`",
-      "negative": "任一文档缺关键片段（ui 缺双 Tab/scope=site/REPAIR_LIST_PERMISSION、api 缺统一可见性/未认领/门控、permissions 缺 JWT fn_roles 权威并集、cases 缺店员/维修师口径或消息直达、repair.md 缺未认领）→ 对应 token 0 → FAIL",
+      "negative": "任一文档缺关键片段（ui 缺维修管理/角色矩阵/分配范围/25-50；api 缺 scope/claim/created_by/repair_access；permissions 缺当前组织上下文与网点禁 tech；cases 缺服务单优先/工单范围/认领/深链；runbook 缺 163 修正步骤）；claim 路由未注册；plan endpoint check UNKNOWN>0 或 TOTAL=0；exit 非 0；任一 token 0 即 FAIL",
+      "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3656.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3656/R9-site-tech-audit.txt"
+      ],
+      "assert": "`SITE_TECH_ANOMALY_ROWS=1` `SITE_TECH_ANOMALY_HAS_163=1` `SITE_TECH_CLEAN_ROWS=0` `SITE_TECH_DB_WRITES=0` `SITE_TECH_RUNBOOK_READY=1` `R9_CMD_EXIT=0`",
+      "actual": "docs/evidence/3656/R9-site-tech-audit.txt 首行 provenance（dirty=false）、末行 RESULT: PASS；合同 token 全部实测一致（SITE_TECH_ANOMALY_ROWS=1 SITE_TECH_ANOMALY_HAS_163=1 SITE_TECH_CLEAN_ROWS=0 SITE_TECH_DB_WRITES=0 SITE_TECH_RUNBOOK_READY=1 R9_CMD_EXIT=0）；命令 exit 0",
+      "expected": "同左，末行 `RESULT: PASS`",
+      "negative": "异常 fixture 未命中或计数错；干净 fixture 误报；`--expect-clean` 不判红；脚本写 SQL 或 DB_WRITES 非 0；runbook 缺步骤；exit 非 0；任一 token 0 即 FAIL",
       "negative_result": "负例已由脚本/测试断言覆盖：对应 G0 negative 列与测试负例断言任一触发即判红（exit 非 0 或断言失败），实测全部正向 token 符合期望且 RESULT: PASS。",
       "pass": true
     }
