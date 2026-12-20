@@ -1,0 +1,71 @@
+{
+  "issue": 3299,
+  "target": "preprod",
+  "title": "S1 组织昵称数据模型 + 展示名解析单一 owner（迁移工件 / 解析矩阵 / 文档口径）",
+  "cases": [
+    {
+      "id": "preprod-config-reachable",
+      "method": "GET",
+      "path": "/api/config",
+      "expect": { "http": 200, "code": 20000 }
+    }
+  ],
+  "db_checks": [
+    {
+      "id": "tenant-user-profiles-columns",
+      "db": "tuneloop",
+      "sql": "SELECT string_agg(column_name, ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema='public' AND table_name='tenant_user_profiles'",
+      "expect": "id,tenant_id,user_id,nickname,created_at,updated_at"
+    },
+    {
+      "id": "tenant-user-profiles-unique-index",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='tenant_user_profiles' AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND indexdef LIKE '%(tenant_id, user_id)%'",
+      "expect": "1"
+    },
+    {
+      "id": "tenant-user-profiles-columns-not-null",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='tenant_user_profiles' AND is_nullable='YES'",
+      "expect": "0"
+    },
+    {
+      "id": "tenant-user-profiles-nickname-length",
+      "db": "tuneloop",
+      "sql": "SELECT character_maximum_length FROM information_schema.columns WHERE table_schema='public' AND table_name='tenant_user_profiles' AND column_name='nickname'",
+      "expect": "64"
+    },
+    {
+      "id": "schema-migrations-current-not-dirty",
+      "db": "tuneloop",
+      "sql": "SELECT (max(version) >= 20261212001 AND bool_and(NOT dirty)) FROM schema_migrations",
+      "expect": "t"
+    }
+  ],
+  "log_checks": [
+    {
+      "id": "schema-validation-passed",
+      "since": "2 days ago",
+      "grep": "Database schema validation passed",
+      "expect": "present"
+    },
+    {
+      "id": "migration-artifact-verification-passed",
+      "since": "2 days ago",
+      "grep": "Migration artifact verification passed",
+      "expect": "present"
+    },
+    {
+      "id": "no-fatal",
+      "since": "2 days ago",
+      "grep": "FATAL",
+      "expect": "absent"
+    },
+    {
+      "id": "no-panic",
+      "since": "2 days ago",
+      "grep": "panic",
+      "expect": "absent"
+    }
+  ]
+}
