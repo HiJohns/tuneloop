@@ -224,13 +224,13 @@ func TestRepairService2513_ListTasksSiteIncludesLegacy(t *testing.T) {
 			repairServiceTypeVal, models.RepairReqStatusDoneRepair, f.merchantOrg).
 		Count(&oldRows)
 
-	code, list := f.get(t, actor, "/repair-services?scope=site&status="+models.RepairReqStatusDoneRepair)
+	code, list := f.get(t, actor, "/repair-services?scope=all&status="+models.RepairReqStatusDoneRepair)
 	require.Equal(t, http.StatusOK, code)
 
 	t.Logf("SITE_SCOPE_ROWS=%d", len(list))
 	t.Logf("OLD_FILTER_ROWS=%d", oldRows)
 
-	assert.Equal(t, 2, len(list), "scope=site 不得漏历史带 site_id 行")
+	assert.Equal(t, 2, len(list), "scope=all 不得漏历史带 site_id 行")
 	assert.Equal(t, int64(1), oldRows, "旧谓词只命中 NULL 行（红证据）")
 	assert.True(t, containsRRID(list, f.rrLegacy), "历史带 site_id 单必须在列")
 	assert.True(t, containsRRID(list, f.rrNull), "商户级无 site 单保持可见")
@@ -300,8 +300,8 @@ func TestRepairService2513_Negative(t *testing.T) {
 	}
 
 	siteActor := f.siteActor()
-	code, siteList := f.get(t, siteActor, "/repair-services?scope=site&status="+models.RepairReqStatusDoneRepair)
-	require.Equal(t, http.StatusOK, code)
+	code, siteList := f.get(t, siteActor, "/repair-services?scope=all&status="+models.RepairReqStatusDoneRepair)
+	require.Equal(t, http.StatusForbidden, code, "site 上下文服务单列表必须 403")
 	siteStaffRows := len(siteList)
 	// pending-dispatch 同口径（RS-05）
 	code, sitePending := f.get(t, siteActor, "/repair-services/pending-dispatch")
@@ -315,8 +315,8 @@ func TestRepairService2513_Negative(t *testing.T) {
 
 	assert.Equal(t, 0, otherRows, "他租户商户不得看到本商户服务单")
 	assert.Equal(t, 0, otherAllowed, "他租户商户不得操作本商户服务单")
-	// #3656 语义翻转：店员 scope=site 可见本商户服务单（2 行 done_repair）
-	assert.Equal(t, 2, siteStaffRows, "#3656：店员 scope=site 可见本商户服务单")
+	// #3656 Rev3 语义翻转：site 上下文服务单列表 403 40300
+	assert.Equal(t, 0, siteStaffRows, "site 上下文服务单列表拒绝且无数据")
 	// pending-dispatch 不在本单扩面（#2122 保持 0）
 	assert.Equal(t, 0, sitePendingRows, "#2122 + RS-05：网点账号 pending-dispatch 保持返回空")
 }

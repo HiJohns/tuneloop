@@ -4986,17 +4986,30 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.12.2 维修工单列表
 **接口**: `GET /api/repair-requests`
-**Query**: `status`（可选，逗号分隔多状态）
-**说明**: USER → 本人维修工单（`user_id = sub`，仅 v3 legacy）；员工/维修师 → **统一可见性**（`backend/handlers/repair_visibility.go::applyWorkOrderVisibility`，唯一判定）：
-- 店员（`site_member`/`site_admin`，含 JWT `fn_roles` 并集本地 `site_members.roles`）→ 本人成员站点（`site_id IN MemberSiteIDs`）；`merchant_admin`/`merchant_staff`/OWNER → 本商户范围（`tenant_id IN MerchantScopes OR site_id IN MerchantSiteIDs`）；
-- 维修师（JWT `fn_roles` 含 `repair_technician`）→ 本商户范围内 `worker_id` 本人（双键 Sub/本地 users.id）或 **`worker_id 空`**（NULL/空串）且非终态（`status NOT IN ('closed','cancelled')`）的未认领工单；不含他人已指派工单、不含跨商户/他商户站点误归属行；
-- 跨商户严格隔离；**仅 v3 legacy（`type <> 'service'`，#2098）**；每项含 `instrument_sn/instrument_type/brand/model/site_name/merchant_name/reporter_name` 等派生字段（商户级技师旧口径 `sites.tenant_id = tid` 的网点范围已由统一谓词收敛）；`GET /api/merchant/repair-requests` 门控改为 authRequired + handler 内统一谓词（店员/OWNER/维修师可读，无能力返回 403/40300），查询固定 `type <> 'service'` 并沿用同一谓词
-**错误**: 无显式错误码（查询错误当前被忽略，恒 20000 —— 待修 #1881 一并治理）；`GET /api/merchant/repair-requests` 无能力 → HTTP 403 / `{code:40300,message:"暂无权限执行此操作"}`
+**Query**: `scope=all|mine|unassigned`（可选，缺省为调用者默认 scope）、`status`（可选，逗号分隔多状态）
+**说明（#3656 Rev3，当前登录组织上下文）**: USER → 本人维修工单（`user_id = sub`，仅 v3 legacy）；员工/维修师 → 统一判定 `resolveRepairCallerScope` + `applyWorkOrderScope`（角色只按当前登录组织关系：当前 org 的 relation role + `fn_roles`，不合并且它组织/本地 `site_members`/`users.roles`）：
+- 商户员工（`merchant_admin`/`merchant_staff`）→ `scope=all` 本商户全部工单（`tenant_id IN merchantAnchors` 且站点属于本商户或空，排除他商户站点+本商户 tenant 误归属行）；`scope=unassigned` 未分配；`scope=mine` 越权 403。
+- 纯维修师（`repair_technician`）→ `scope=mine` 仅 `worker_id` 本人（双键 Sub/本地 users.id，**不含本人创建**）；`scope=unassigned` `worker_id` 空且 `status NOT IN ('closed','cancelled')`；`scope=all` 越权 403。
+- 组合身份（维修师 + 商户管理/员工）→ `all`/`mine`/`unassigned`，其中 `mine` 按维修师 `worker_id` 规则。
+- 网点上下文（`site_admin`/`site_member`）→ `scope=all` 严格 `site_id = 当前网点` 且 `tenant_id` 属该网点商户锚；`scope=mine` 本站点 `created_by` 匹配本人（历史 `created_by IS NULL` 不进入 mine）；无 `unassigned`（403）。
+- 平台/系统管理员 → 拒绝（403/40300）；跨商户严格隔离；**仅 v3 legacy（`type <> 'service'`，#2098）**；响应保留 `list` 形状并 `created_at DESC`。
+**错误**: 无能力/越权 scope → HTTP 403 `{code:40300}`；非法 scope → 400 `{code:40002}`；`GET /api/merchant/repair-requests` 无能力 → 403/40300；`page_size` 仅支持 25/50（非法 400/40002）。
+
+#### 7.12.2b 商户维修工单列表（PC）
+**接口**: `GET /api/merchant/repair-requests`
+**Query**: `scope=all|mine|unassigned`（按角色 allowed/default）、`status`、`start`/`end`（ISO8601，过滤 `created_at ∈ [start,end)`）、`page`、`page_size`（白名单 **25/50**，默认 25）
+**说明**: handler 内统一谓词；固定 `type <> 'service'`、`ORDER BY created_at DESC`；响应 `{list,total,page,page_size}`，行含 `sn`/`site_name` 与可空 `created_by`（IAM sub；历史不回填）。
+**错误**: 无能力/越权 scope 403/40300；非法 scope/page_size 400/40002。
+
+#### 7.12.2c 认领维修工单
+方法 `POST`，路径 `/api/repair-requests/:id/claim`（authRequired + ExplicitTenantScope）。
+**说明**: 仅当前商户上下文的维修师/组合身份（`can_claim=true`）可认领本商户范围内 `worker_id` 为空且非终态的工单；条件 UPDATE（`WHERE worker_id IS NULL OR worker_id='' AND status NOT IN ('closed','cancelled')`）保证并发安全；本人已认领幂等 200；他人已认领/已结束 409/40900（明确中文错误）；不存在/跨商户 404/40400；无权限 403/40300；成功返回 `{id, worker_id, status}`（不改变状态、不写时间线）。
+**错误**: 40001 / 40300 / 40400 / 40900。
 
 #### 7.12.3 维修工单详情
 **接口**: `GET /api/repair-requests/:id`
-**说明**: 返回维修工单 + 派生字段，并含 `reporter_phone/reporter_address/reporter_postal_code`（PII）、`transit_site_*`（受控）
-**目标契约（#1880）**: 顾客本人 / 该单站点成员可见，否则 404；受控情形对站点成员脱敏 PII
+**说明**: 返回维修工单 + 派生字段，并含 `reporter_phone/reporter_address/reporter_postal_code`（PII）、`transit_site_*`（受控）、`created_by`；先按 id 读取（IdentityCtx 关闭自动租户范围），顾客本人可见，否则 `scope.allowsWorkOrder`（商户员工=商户范围；维修师=商户范围内本人 `worker_id` 或未分配非终态；组合=并集；网点=本站点；平台/越权/跨商户 404）。
+**目标契约（#1880/#3656）**: 顾客本人 / 统一谓词可见，否则 404；受控情形对站点成员脱敏 PII
 **错误**: 40001 / 40400
 
 #### 7.12.4 添加维修工单记录
@@ -5130,21 +5143,26 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.2b 维修服务单任务列表（技师/员工）
 **接口**: `GET /api/repair-services`
-**参数**: `scope=mine|site`、`status=<csv>`、**`start`/`end`**（ISO8601，可选；`updated_at ∈ [start,end)`）
-**门控**: authRequired；入口 capability = 店员/OWNER/维修师（`resolveRepairCallerScope`），无能力 403/40300
-**说明**: 统一可见性（`applyServiceOrderVisibility`）：`scope=mine` → 指派给本人（`technician_id` 双键匹配 Sub/本地 users.id）+ 本商户范围；`scope=site` → 店员/OWNER 返回**本商户服务单**（`tenant_id IN MerchantScopes`，网点店员不再恒空，翻转 #2122 旧规则）；**纯维修师 `scope=site` 返回本人服务单**（与 mine 同口径，不泄漏商户全量）；**时间范围由前端传入**（店员/OWNER 默认近 30 天，#2128；纯维修师不传 start/end）
-**租户口径（#2248，取代 #2134）**: 维修服务单归属统一锚定**商户 org**——写入（创建/选师）与读取（列表/详情/操作）均使用 `repair_requests.tenant_id = 商户 org`；多商户共享的 `merchants.tenant_id` **不进入** staff 可见范围，也不作为写入锚（共享 tenant 歧义时写入显式拒绝）。历史行先经 `site/technician` 推导回填为商户 org，无法推导的遗留行对任何商户不可见（安全方向）。
-**目标契约（#1942）**: 维修师/员工本人
-**PC 技师列表（#3656 Rev2）**: PC `/repair/requests` 服务单 Tab 统一调用 `GET /api/admin/repair-services`（店员/OWNER/维修师同一端点，后端统一谓词过滤；纯维修师不传 start/end，仅见指派给本人的服务单）。
+**参数**: `scope=all|mine`（缺省为调用者默认；`unassigned` 越权 403/40305，旧 `scope=site` 与未知值 400/40002「scope 仅支持 all 或 mine」）、`status=<csv>`、`start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`）、`sort`
+**门控**: authRequired；仅商户上下文且具备服务单能力（`service_scopes` 非空）可调用；网点上下文/平台/顾客 → 403/40300
+**说明（#3656 Rev3）**: 统一谓词 `applyServiceOrderScope`：`scope=all` → 商户员工/组合按 `tenant_id IN merchantAnchors`（本商户全部服务单）；`scope=mine` → 维修师/组合按 `tenant_id IN merchantAnchors AND CAST(technician_id AS TEXT) IN (Sub,本地 users.id)`；纯维修师仅 `mine`；不新增/改变响应 `list/total` 形状与 `user_name` 补充。
+**租户口径（#2248）**: 服务单归属锚定**商户 org**；多商户共享的 `merchants.tenant_id` 不进入 staff 可见范围，也不作为写入锚。
 
 #### 7.15.2c 商户维修服务单列表（PC 后台，#2129 / #2229 / #3656）
 **接口**: `GET /api/admin/repair-services`
-**门控**: `authRequired` + `ExplicitTenantScope()`；handler 内统一谓词门控（无 staff/owner/technician 能力返回 HTTP 403 / `{code:40305,message:"当前账号无权执行此操作"}`；不再挂 cus_perm `repair:read`）
-**授权范围**: **统一可见性**：店员/OWNER → `tenant_id IN MerchantScopes`（含 membership 站点商户锚、`JWT fn_roles` ∪ 本地 `site_members.roles` 有效角色，覆盖 163 stale role）；纯维修师 → 本商户范围且 `technician_id` 本人；跨商户/共享 tenant 严格隔离
-**参数**: `start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`，店员/OWNER 默认近 30 天）、`page`/`page_size`（默认 1/20，≤100）、`status`（csv，可选）
+**门控**: `authRequired` + `ExplicitTenantScope()`；handler 内统一谓词门控（`service_scopes` 为空/网点/平台 → HTTP 403 / `{code:40305,message:"当前账号无权执行此操作"}`；不再挂 cus_perm `repair:read`）
+**参数**: `scope=all|mine`（商户员工仅 `all`；纯维修师仅 `mine`；组合 `all|mine`；越权 403/40305，非法值 400/40002）、`start`/`end`（ISO8601，可选；过滤 **`created_at ∈ [start,end)`**）、`page`、`page_size`（白名单 **25/50**，默认 25）、`status`（csv）
+**排序**: 固定 `created_at DESC`（不再按 `updated_at`）
 **返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
-**维修师（#3656 Rev2）**: 纯维修师可调用本端点，仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一 Go 谓词 `canViewServiceOrder`）；无能力返回 `403/40305`。
+**维修师（#3656 Rev3）**: 纯维修师 `scope=mine` 仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一谓词 `allowsServiceOrder`，双键 Sub/本地 users.id）；网点上下文访问服务单列表/详情 → 403/40305 或 403/40300。
+
+#### 7.15.2c2 当前用户维修域能力（`GET /api/site-members/me`）
+**说明**: `data` 保留 `roles`/`sites`，新增 `repair_access`：`{context, roles, tabs, default_tab, work_scopes, default_work_scope, service_scopes, default_service_scope, can_claim}`。值来自当前登录组织上下文矩阵（商户员工 / 纯维修师 / 组合 / 网点级 / 平台或顾客无能力）；PC 与移动端均只消费该字段做 UI 门控。
+
+#### 7.15.2c3 维修师工作台与详情（#3656 Rev3）
+`GET /api/user/repair-services/:id`：顾客本人可见；否则 `allowsServiceOrder`（商户员工/组合 = 商户范围；纯维修师 = 商户范围且 `technician_id` 双键本人；网点/平台/未知 → 403/40300；跨商户/非本人 403）。
+`repair_requests.created_by`（可空 varchar(255) index，迁移 `20261220001`）：新创建路径写创建人 IAM sub；历史不回填（NULL 仅出现在工单 `all` 范围，不进入网点 `mine`）。
 
 #### 7.15.2d 转派维修服务单（网点管理员，#2229）
 **接口**: `POST /api/repair-services/:id/reassign`

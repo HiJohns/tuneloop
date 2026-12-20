@@ -1,13 +1,21 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import dayjs from 'dayjs'
 import { useSearchParams } from 'react-router-dom'
 import { formatCents } from '../../../utils/money'
-import { Alert, Card, Table, Tag, Spin, Select, Tabs, Modal, Descriptions, Image, Rate, Empty, DatePicker, Space, Input, message } from 'antd'
+import { Alert, Card, Table, Tag, Spin, Select, Tabs, Modal, Descriptions, Image, Rate, Empty, DatePicker, Space, Input, message, Radio, Button } from 'antd'
 import { api, technicianApi } from '../../../services/api'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../../utils/date'
 import { resolveErrorMessage } from '../../../services/errorMessages'
 import { userFacingErrorMessage } from '../../../services/apiError'
-import { resolveRepairListAccess, resolveRepairActiveTab } from '../../../utils/repairAccess'
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  resolveRepairActiveTab,
+  resolveRepairListAccess,
+  resolveRepairListQuery,
+  resolveScopeLabel,
+  sumRepairServiceQuoteCents,
+} from '../../../utils/repairAccess'
 
 const statusLabels = {
   pending_assessment: '待估价', transit_processing: '中转处理中',
@@ -23,9 +31,6 @@ const statusColors = {
   pending_payment: 'cyan', repairing: 'geekblue', return_pending: 'lime',
   transit_out: 'blue', returned: 'green',
 }
-
-// #1952 阶段4：维修服务（type='service'）状态（RS-API 契约）
-// RS-API-4：时间线类型 → 展示文案（与后端 record_type 对应）
 const svcTimelineLabels = {
   created: '创建维修单', technician_selected: '选择维修师', reassigned: '转派', quoted: '维修师报价',
   quote_accepted: '接受报价', paid: '支付成功', shipped: '乐器寄出',
@@ -34,7 +39,6 @@ const svcTimelineLabels = {
   repair_completed: '完成修理', settled: '发回结算', reviewed: '提交评价',
   shortfall_paid: '补缴到账',
 }
-
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
   shipping: '寄送中', repairing: '维修中', adjust_pending: '加价待确认',
@@ -47,133 +51,261 @@ const svcStatusColors = {
 }
 const yuan = (cents) => (cents == null ? '-' : `¥${formatCents(cents)}`)
 
-function readLocalJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : fallback
-  } catch {
-    return fallback
-  }
+function formatRangeTag(range) {
+  if (!Array.isArray(range) || range.length === 0) return ''
+  const fmt = (v) => (v && typeof v.format === 'function' ? v.format('YYYY-MM-DD HH:mm') : String(v || ''))
+  return `${fmt(range[0])} ~ ${fmt(range[1])}`
 }
 
-// #3656：单一能力判据 resolveRepairListAccess — 按角色/权限生成 Tab 与默认 Tab：
-// - 店员/OWNER/维修师均双 Tab（维修工单 / 服务单）；纯维修师默认服务单，其余默认维修工单
-// - 统一端点：维修工单 `GET /api/merchant/repair-requests`；服务单 `GET /api/admin/repair-services`
-//   （后端统一可见性谓词过滤；纯维修师不传 start/end 展示其全部本人服务单）
-// - 无任何能力（如顾客 / 未知身份）→ 无 Tab，显式提示（不静默空表）
+function ScopeRadio({ scopes, value, onChange }) {
+  if (!Array.isArray(scopes) || scopes.length === 0) return null
+  return (
+    <Radio.Group
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      optionType="button"
+      buttonStyle="solid"
+    >
+      {scopes.map((scope) => (
+        <Radio.Button key={scope} value={scope}>{resolveScopeLabel(scope) || scope}</Radio.Button>
+      ))}
+    </Radio.Group>
+  )
+}
+
+const RANGE_PRESETS = [
+  { label: '今天', value: [dayjs().startOf('day'), dayjs().endOf('day')] },
+  { label: '最近7天', value: [dayjs().subtract(6, 'day').startOf('day'), dayjs().endOf('day')] },
+]
+
+function TimeRangeFilter({ range, onChange }) {
+  const setRange = (next) => onChange(next && next.length === 2 ? next : null)
+  return (
+    <Space size={8} wrap>
+      <DatePicker.RangePicker
+        value={range || null}
+        onChange={(v) => setRange(v)}
+        presets={RANGE_PRESETS}
+        showTime={{ format: 'HH:mm' }}
+        format="YYYY-MM-DD HH:mm"
+        allowClear={false}
+        placeholder={['开始时间', '结束时间']}
+      />
+      {range && range.length === 2 && (
+        <Tag
+          closable
+          onClose={(e) => { e?.preventDefault?.(); setRange(null) }}
+          data-testid="repair-time-range-tag"
+        >
+          {formatRangeTag(range)}
+        </Tag>
+      )}
+    </Space>
+  )
+}
+
+// #3656 Rev3：单一能力来源 = GET /api/site-members/me 的 repair_access；
+// 服务单优先默认 Tab、角色矩阵按钮组、created_at DESC、分页 25/50、时间可移除标签。
 export default function MerchantRepairList() {
   const [searchParams] = useSearchParams()
   const searchKey = searchParams.toString()
   const orderId = searchParams.get('order_id') || ''
-  const access = useMemo(() => {
-    try {
-      const userInfo = readLocalJSON('user_info', {})
-      const sysPerm = parseInt(localStorage.getItem('user_sys_perm') || '0', 10) || 0
-      const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0', 10) || 0
-      const mapping = readLocalJSON('permission_mapping', {})
-      return resolveRepairListAccess({ userInfo, sysPerm, cusPerm, mapping })
-    } catch {
-      return { tabs: [], defaultTab: '', serviceRangeMode: null }
-    }
-  }, [])
-  const { tabs, defaultTab, serviceRangeMode } = access
-  const [activeTab, setActiveTab] = useState(() => resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
+  const [accessLoading, setAccessLoading] = useState(true)
+  const [access, setAccess] = useState(() => resolveRepairListAccess({ repairAccess: null }))
+  const [activeTab, setActiveTab] = useState('')
+
   useEffect(() => {
+    let cancelled = false
+    setAccessLoading(true)
+    api.get('/site-members/me').then((r) => {
+      if (cancelled) return
+      if (r && r.code === 20000) {
+        setAccess(resolveRepairListAccess({ repairAccess: r.data?.repair_access }))
+      } else {
+        setAccess(resolveRepairListAccess({ repairAccess: null }))
+      }
+    }).catch(() => {
+      if (!cancelled) setAccess(resolveRepairListAccess({ repairAccess: null }))
+    }).finally(() => {
+      if (!cancelled) setAccessLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  const { tabs, defaultTab } = access
+  useEffect(() => {
+    if (tabs.length === 0) {
+      setActiveTab('')
+      return
+    }
     setActiveTab(resolveRepairActiveTab(tabs, defaultTab, new URLSearchParams(searchKey)))
   }, [searchKey, tabs, defaultTab])
 
+  if (accessLoading) {
+    return <div style={{ padding: 40, textAlign: 'center' }}><Spin /></div>
+  }
   if (tabs.length === 0) {
     return (
-      <Card title="维修管理">
+      <Card>
         <Alert type="warning" showIcon message="当前账号暂无维修列表查看权限" />
       </Card>
     )
   }
 
-  const items = []
-  if (tabs.includes('warranty')) {
-    items.push({ key: 'warranty', label: '维修工单', children: <WarrantyList /> })
-  }
-  if (tabs.includes('service')) {
-    items.push({ key: 'service', label: '服务单', children: <ServiceList allTime={serviceRangeMode === 'all'} activeOrderId={orderId} /> })
-  }
+  const items = tabs.map((tab) => {
+    if (tab === 'service') {
+      return {
+        key: 'service',
+        label: '服务单',
+        children: <ServiceList access={access} activeOrderId={orderId} />,
+      }
+    }
+    return {
+      key: 'warranty',
+      label: '维修工单',
+      children: <WarrantyList access={access} />,
+    }
+  })
+
   return (
-    <Card title="维修管理">
+    <div>
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />
-    </Card>
+    </div>
   )
 }
 
-function WarrantyList() {
+function WarrantyList({ access }) {
+  const { workScopes, defaultWorkScope, canClaim } = access
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
+  const [scope, setScope] = useState(defaultWorkScope || workScopes[0] || '')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [total, setTotal] = useState(0)
+  const [range, setRange] = useState(null)
   const [loadError, setLoadError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [claimingId, setClaimingId] = useState('')
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
     setLoadError('')
-    const q = new URLSearchParams()
-    if (statusFilter) q.set('status', statusFilter)
-    q.set('page', page)
-    q.set('page_size', pageSize)
-    api.get(`/merchant/repair-requests?${q}`).then(r => {
-      if (r.code === 20000) {
+    const params = resolveRepairListQuery({ tab: 'warranty', scope, page, pageSize, status: statusFilter, range })
+    api.get('/merchant/repair-requests', { params }).then((r) => {
+      if (cancelled) return
+      if (r && r.code === 20000) {
         setRequests(r.data?.list || [])
         setTotal(r.data?.total || 0)
       } else {
         setLoadError(resolveErrorMessage(r, '加载维修工单失败'))
       }
-    }).catch(e => {
-      setLoadError(userFacingErrorMessage(e, '加载维修工单失败'))
-    }).finally(() => setLoading(false))
-  }, [statusFilter, page, pageSize])
+    }).catch((e) => {
+      if (!cancelled) setLoadError(userFacingErrorMessage(e, '加载维修工单失败'))
+    }).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [scope, page, pageSize, statusFilter, range, refreshKey])
+
+  const claim = async (row) => {
+    if (!row || !row.id) return
+    setClaimingId(row.id)
+    try {
+      const r = await api.post(`/repair-requests/${row.id}/claim`)
+      if (r && r.code === 20000) {
+        message.success('认领成功')
+        setRefreshKey((k) => k + 1)
+      } else {
+        message.error(resolveErrorMessage(r, '认领失败'))
+      }
+    } catch (e) {
+      message.error(userFacingErrorMessage(e, '认领失败'))
+    } finally {
+      setClaimingId('')
+    }
+  }
 
   const columns = [
-    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: v => v ? formatBeijingDate(v) : '-' },
+    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: (v) => (v ? formatBeijingDate(v) : '-') },
     { title: '乐器', dataIndex: 'user_instrument_id', key: 'instrument', render: (_, r) => r.sn || '-' },
-    { title: '状态', dataIndex: 'status', key: 'status', render: s => <Tag color={statusColors[s]}>{statusLabels[s] || s}</Tag> },
+    { title: '状态', dataIndex: 'status', key: 'status', render: (s) => <Tag color={statusColors[s]}>{statusLabels[s] || s}</Tag> },
     { title: '网点', dataIndex: 'site_id', key: 'site', render: (_, r) => r.site_name || '-' },
-    { title: '报价', dataIndex: 'quote_amount', key: 'quote', render: v => v ? `¥${formatCents(v)}` : '-' },
+    { title: '维修师', dataIndex: 'worker_id', key: 'worker', render: (v) => v || '-' },
+    { title: '报价', dataIndex: 'quote_amount', key: 'quote', render: (v) => (v ? `¥${formatCents(v)}` : '-') },
   ]
+  if (canClaim) {
+    columns.push({
+      title: '操作',
+      key: 'action',
+      render: (_, r) => {
+        const unassigned = !r.worker_id
+        const terminal = r.status === 'closed' || r.status === 'cancelled'
+        if (!unassigned || terminal) return '-'
+        return (
+          <Button
+            size="small"
+            type="primary"
+            loading={claimingId === r.id}
+            onClick={() => claim(r)}
+          >认领</Button>
+        )
+      },
+    })
+  }
 
   return (
     <>
-      <Select value={statusFilter} onChange={v => { setStatusFilter(v); setPage(1) }} placeholder="全部" style={{ width: 140, marginBottom: 12 }}>
-        <Select.Option value="">全部</Select.Option>
-        {Object.entries(statusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
-      </Select>
-      {loadError ? <Alert type="error" showIcon message={loadError} /> : loading ? <Spin /> : <Table rowKey="id" dataSource={requests} columns={columns}
-        pagination={{
-          current: page, pageSize, total, showSizeChanger: true,
-          showTotal: (t) => `共 ${t} 条`,
-          onChange: (p, ps) => { setPage(p); setPageSize(ps) },
-        }}
-      />}
+      <Space size={8} wrap style={{ marginBottom: 12 }}>
+        <ScopeRadio scopes={workScopes} value={scope} onChange={(v) => { setScope(v); setPage(1) }} />
+        <Select
+          value={statusFilter || undefined}
+          onChange={(v) => { setStatusFilter(v || ''); setPage(1) }}
+          placeholder="全部状态"
+          allowClear
+          style={{ width: 140 }}
+        >
+          {Object.entries(statusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
+        </Select>
+        <TimeRangeFilter range={range} onChange={(v) => { setRange(v); setPage(1) }} />
+      </Space>
+      {loadError ? <Alert type="error" showIcon message={loadError} /> : loading ? <Spin /> : (
+        <Table
+          rowKey="id"
+          dataSource={requests}
+          columns={columns}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: PAGE_SIZE_OPTIONS.map(String),
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p, ps) => {
+              if (ps && ps !== pageSize) { setPageSize(ps); setPage(1) } else { setPage(p) }
+            },
+          }}
+        />
+      )}
     </>
   )
 }
 
-// #1952：维修服务（type='service'）列表 + 详情（报价/加价/分段物流/结算/评价）
-// #3656：统一调用 GET /api/admin/repair-services（后端统一谓词过滤）；纯维修师
-// （allTime=true）不传 start/end 以展示全部本人服务单；详情统一 /api/user/repair-services/:id。
-function ServiceList({ allTime = false, activeOrderId = '' }) {
+function ServiceList({ access, activeOrderId = '' }) {
+  const { serviceScopes, defaultServiceScope } = access
   const [list, setList] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [scope, setScope] = useState(defaultServiceScope || serviceScopes[0] || '')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
-  // #2129：时间范围由前端控制（当前默认近 30 天；后端仅接受 start/end 区间）
-  const [range, setRange] = useState([dayjs().subtract(30, 'day').startOf('day'), dayjs().endOf('day')])
-  const [detail, setDetail] = useState(null) // {repair, logistics_fees, review?, site?}
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [range, setRange] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  // #2229：网点管理员在询价阶段转派（原因必填；线下已与顾客沟通同意——系统不留痕）
   const businessRole = localStorage.getItem('user_business_role') || ''
   const isSiteAdmin = businessRole === 'site_admin'
   const [reassignRow, setReassignRow] = useState(null)
@@ -186,12 +318,9 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
     setReassignRow(row)
     setReassignTechID('')
     setReassignReason('')
-    // #3123：目标列表走**窄读选项**端点（`repair:read`，只返回 {id,name}）。
-    // 档案列表端点已收紧为商户级人员管理（`member:invite`），site_admin 无权调用 →
-    // 若继续复用它，网点管理员转派下拉会变空（RS-15 回归）。
-    technicianApi.options({ status: 'active' }).then(r => {
-      if (r.code === 20000) setReassignTechs(r.data?.list || [])
-    })
+    technicianApi.options({ status: 'active' }).then((r) => {
+      if (r && r.code === 20000) setReassignTechs(r.data?.list || [])
+    }).catch(() => {})
   }
 
   const submitReassign = async () => {
@@ -202,55 +331,52 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
       const r = await api.post(`/repair-services/${reassignRow.id}/reassign`, {
         technician_id: reassignTechID, reason: reassignReason.trim(),
       })
-      if (r.code === 20000) {
+      if (r && r.code === 20000) {
         message.success('已转派，等待新维修师报价')
         setReassignRow(null)
-        setRefreshKey(k => k + 1)
+        setRefreshKey((k) => k + 1)
       } else {
-        message.error(r.message || '转派失败')
+        message.error(resolveErrorMessage(r, '转派失败'))
       }
     } catch (e) {
-      message.error('转派失败')
+      message.error(userFacingErrorMessage(e, '转派失败'))
     } finally {
       setReassigning(false)
     }
   }
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
     setLoadError('')
-    // #3656：所有店员/OWNER/维修师统一调用 /admin/repair-services（后端统一谓词过滤）；
-    // 纯维修师（allTime）不传 start/end，展示全部指派给本人的服务单。
-    const params = { page, page_size: pageSize }
-    if (statusFilter) params.status = statusFilter
-    if (!allTime) {
-      if (range && range[0]) params.start = range[0].toISOString()
-      if (range && range[1]) params.end = range[1].toISOString()
-    }
-    api.get('/admin/repair-services', { params }).then(r => {
-      if (r.code === 20000) {
+    const params = resolveRepairListQuery({ tab: 'service', scope, page, pageSize, status: statusFilter, range })
+    api.get('/admin/repair-services', { params }).then((r) => {
+      if (cancelled) return
+      if (r && r.code === 20000) {
         setList(r.data?.list || [])
         setTotal(r.data?.total || 0)
       } else {
         setLoadError(resolveErrorMessage(r, '加载维修服务单失败'))
       }
-    }).catch(e => {
-      setLoadError(userFacingErrorMessage(e, '加载维修服务单失败'))
-    }).finally(() => setLoading(false))
-  }, [allTime, statusFilter, page, pageSize, range, refreshKey])
+    }).catch((e) => {
+      if (!cancelled) setLoadError(userFacingErrorMessage(e, '加载维修服务单失败'))
+    }).finally(() => {
+      if (!cancelled) setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [scope, statusFilter, page, pageSize, range, refreshKey])
 
   function openDetail(id) {
     if (!id) return
     setDetailLoading(true)
-    // RS-API-3：详情含 site（寄件地址）/ logistics_fees（分段物流）/ review（评价）
-    api.get(`/user/repair-services/${id}`).then(r => {
-      if (r.code === 20000) {
+    api.get(`/user/repair-services/${id}`).then((r) => {
+      if (r && r.code === 20000) {
         setDetail(r.data || {})
       } else {
         setDetail(null)
         message.error(resolveErrorMessage(r, '加载维修服务详情失败'))
       }
-    }).catch(e => {
+    }).catch((e) => {
       setDetail(null)
       message.error(userFacingErrorMessage(e, '加载维修服务详情失败'))
     }).finally(() => setDetailLoading(false))
@@ -261,16 +387,21 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeOrderId])
 
+  const quoteTotal = (row) => {
+    if (row && row.quote_total_cents != null) return row.quote_total_cents
+    return sumRepairServiceQuoteCents(row)
+  }
+
   const adminColumns = [
-    { title: '维修编码', dataIndex: 'repair_code', key: 'repair_code', render: v => v || '-' },
-    { title: '状态', dataIndex: 'status', key: 'status', render: s => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
-    { title: '顾客', dataIndex: 'customer_name', key: 'customer_name', render: (v, r) => `${v || '-'}${r.customer_phone ? ` ${r.customer_phone}` : ''}` }, // #2229：完整可见（受控商户口径不适用）
-    { title: '维修师', dataIndex: 'technician_name', key: 'technician_name', render: v => v || '-' },
-    { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: v => yuan(v) },
-    { title: '已付', dataIndex: 'paid_cents', key: 'paid_cents', render: v => yuan(v) },
-    { title: '待补缴', dataIndex: 'shortfall_cents', key: 'shortfall_cents', render: v => (v > 0 ? yuan(v) : '-') },
-    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
-    { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
+    { title: '维修编码', dataIndex: 'repair_code', key: 'repair_code', render: (v) => v || '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', render: (s) => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
+    { title: '顾客', dataIndex: 'customer_name', key: 'customer_name', render: (v, r) => `${v || '-'}${r.customer_phone ? ` ${r.customer_phone}` : ''}` },
+    { title: '维修师', dataIndex: 'technician_name', key: 'technician_name', render: (v) => v || '-' },
+    { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(quoteTotal(r)) },
+    { title: '已付', dataIndex: 'paid_cents', key: 'paid_cents', render: (v) => yuan(v) },
+    { title: '待补缴', dataIndex: 'shortfall_cents', key: 'shortfall_cents', render: (v) => (v > 0 ? yuan(v) : '-') },
+    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: (v) => (v ? formatBeijingDateTimeShort(v) : '-') },
+    { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: (v) => (v ? formatBeijingDateTimeShort(v) : '-') },
     { title: '操作', key: 'action', render: (_, r) => (
       <Space size={8}>
         <a onClick={() => openDetail(r.id)}>详情</a>
@@ -279,10 +410,6 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
     ) },
   ]
 
-  const columns = adminColumns
-
-  // 详情：评价展示（评分/留言/照片预览）—— #1952 验收项
-  // #白屏修复：JSX 在渲染期即求值（即使 Modal 未打开），detail 初值 null——一律安全解引用
   const review = detail?.review
   const fees = detail?.logistics_fees || []
   const rr = detail?.repair || {}
@@ -291,31 +418,34 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
 
   return (
     <>
-      <Space style={{ marginBottom: 12 }}>
-        <Select value={statusFilter} onChange={(v) => { setPage(1); setStatusFilter(v) }} placeholder="全部" style={{ width: 140 }}>
-          <Select.Option value="">全部</Select.Option>
+      <Space size={8} wrap style={{ marginBottom: 12 }}>
+        <ScopeRadio scopes={serviceScopes} value={scope} onChange={(v) => { setScope(v); setPage(1) }} />
+        <Select
+          value={statusFilter || undefined}
+          onChange={(v) => { setStatusFilter(v || ''); setPage(1) }}
+          placeholder="全部状态"
+          allowClear
+          style={{ width: 140 }}
+        >
           {Object.entries(svcStatusLabels).map(([k, v]) => <Select.Option key={k} value={k}>{v}</Select.Option>)}
         </Select>
-        {/* #2129/#3656：店员/OWNER 默认近 30 天；纯维修师不传 start/end（隐藏时间范围） */}
-        {allTime ? null : (
-          <DatePicker.RangePicker
-            value={range}
-            onChange={(v) => { setPage(1); setRange(v) }}
-            showTime={{ format: 'HH:mm' }}
-            format="YYYY-MM-DD HH:mm"
-            allowClear={false}
-          />
-        )}
+        <TimeRangeFilter range={range} onChange={(v) => { setRange(v); setPage(1) }} />
       </Space>
       {loadError ? <Alert type="error" showIcon message={loadError} /> : loading ? <Spin /> : (
         <Table
           rowKey="id"
           dataSource={list}
-          columns={columns}
+          columns={adminColumns}
           pagination={{
-            current: page, pageSize, total, showSizeChanger: true,
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: PAGE_SIZE_OPTIONS.map(String),
             showTotal: (t) => `共 ${t} 条`,
-            onChange: (p, s) => { setPage(p); setPageSize(s) },
+            onChange: (p, ps) => {
+              if (ps && ps !== pageSize) { setPageSize(ps); setPage(1) } else { setPage(p) }
+            },
           }}
         />
       )}
@@ -329,6 +459,7 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
         {detailLoading ? <Spin /> : (
           <>
             <Descriptions size="small" column={2} bordered>
+              <Descriptions.Item label="维修编码" span={2}>{rr.repair_code || '-'}</Descriptions.Item>
               <Descriptions.Item label="状态" span={2}>
                 <Tag color={svcStatusColors[rr.status]}>{svcStatusLabels[rr.status] || rr.status}</Tag>
               </Descriptions.Item>
@@ -354,13 +485,13 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
               items={[
                 {
                   key: 'legs', label: '分段物流费（实填）',
-                  children: fees.length === 0 ? '-' : fees.map(f => (
+                  children: fees.length === 0 ? '-' : fees.map((f) => (
                     <div key={f.id}>第 {f.leg} 段：{yuan(f.amount_cents)}（{f.filled_by ? f.filled_by.slice(0, 8) : '-'}）</div>
                   )),
                 },
                 {
                   key: 'timeline', label: '状态时间线',
-                  children: timeline.length === 0 ? '-' : timeline.map(t => (
+                  children: timeline.length === 0 ? '-' : timeline.map((t) => (
                     <div key={t.id}>
                       [{t.created_at ? formatBeijingDateTimeShort(t.created_at) : '-'}]{' '}
                       {svcTimelineLabels[t.record_type] || t.record_type}
@@ -402,7 +533,6 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
           </>
         )}
       </Modal>
-      {/* #2229：转派（网点管理员·询价阶段·原因必填留痕） */}
       <Modal
         title={`转派维修单${reassignRow?.repair_code ? ` · ${reassignRow.repair_code}` : ''}`}
         open={!!reassignRow}
@@ -418,11 +548,11 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
           onChange={setReassignTechID}
           placeholder="选择目标维修师（本商户在册）"
           style={{ width: '100%', marginBottom: 12 }}
-          options={reassignTechs.map(t => ({ value: t.id, label: t.name || t.id }))}
+          options={reassignTechs.map((t) => ({ value: t.id, label: t.name || t.id }))}
         />
         <Input.TextArea
           value={reassignReason}
-          onChange={e => setReassignReason(e.target.value)}
+          onChange={(e) => setReassignReason(e.target.value)}
           placeholder="转派原因（必填，将记入时间线与审计）"
           rows={3}
           maxLength={200}

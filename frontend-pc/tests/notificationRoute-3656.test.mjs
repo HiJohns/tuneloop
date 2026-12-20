@@ -49,6 +49,7 @@ test('6 个 repair_svc_* action 与 ref_type=repair_service 均直达服务单�
     resolveNotificationRoute({ action_type: 'repair_svc_quote', ref_id: 'a&b=c<d>' }),
     '/repair/requests?tab=service&order_id=a%26b%3Dc%3Cd%3E',
   )
+  console.log('T3656_NOTIF_ROUTE=1')
   console.log('T3656_NOTIF_ROUTE_REPAIR=1')
 })
 

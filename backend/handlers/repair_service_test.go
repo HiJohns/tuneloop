@@ -414,11 +414,11 @@ func TestRepairService_StatusGuardsAndTenantIsolation(t *testing.T) {
 	assert.Equal(t, float64(40900), resp["code"], "无 pending 加价 → 409")
 }
 
-// TestRepairService_TaskListScopes（RS-API-2）：员工上下文 scope 过滤 + 跨租户隔离。
+// TestRepairService_TaskListScopes（RS-API-2 / #3656 Rev3）：当前组织上下文 scope 过滤 + 隔离。
 func TestRepairService_TaskListScopes(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
-	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
+	siteStaff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 	otherStaff := testutil.TestActor{TenantID: f.otherTenantID, OrgID: f.otherSiteID, UserID: f.otherStaffSub, Role: "site_member"}
 
 	mkSvc := func(desc string) string {
@@ -443,14 +443,13 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 		return w.Code, resp.Data.List
 	}
 
-	// #3656 语义翻转：店员/技师 scope=site 可见本人（本商户）服务单；#2122 旧口径「恒空」已取代。
-	code, list := getList(staff, "?scope=site")
-	require.Equal(t, http.StatusOK, code)
-	assert.Len(t, list, 2, "#3656：店员/技师 scope=site 应见本人/本商户服务单")
+	// site 上下文员工：服务单接口拒绝（Owner 2026-12-20 矩阵：网点级无服务单能力）
+	code, _ := getList(siteStaff, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 商户层级（oid=商户 org）→ 本商户已选师单 + 无 site 单均可见
+	// 商户员工 scope=all → 本商户已选师单 + 无 site 单均可见
 	merchantActor := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "merchant_admin"}
-	code, list = getList(merchantActor, "?scope=site")
+	code, list := getList(merchantActor, "?scope=all")
 	require.Equal(t, http.StatusOK, code)
 	ids := map[string]bool{}
 	for _, rr := range list {
@@ -459,23 +458,29 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 	assert.True(t, ids[idA], "本商户已选师单在列")
 	assert.True(t, ids[idB], "无 site 单（本商户）对商户账号可见")
 
-	// scope=mine（师傅本人）→ 指派给我的
-	code, list = getList(staff, "?scope=mine&status=pending_quote")
+	// 旧 scope=site → 400 40002
+	code, _ = getList(merchantActor, "?scope=site")
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	// 纯维修师（merchant 上下文）scope=mine → 指派给我的
+	pureTech := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+	code, list = getList(pureTech, "?scope=mine&status=pending_quote")
 	require.Equal(t, http.StatusOK, code)
-	// #1974 T1：创建即锁定师傅 → 两单均指派给该师傅（pending_quote）
 	require.Len(t, list, 2)
 	for _, rr := range list {
 		assert.Equal(t, models.RepairReqStatusPendingQuote, rr.Status)
 		assert.Equal(t, f.techID, *rr.TechnicianID)
 	}
+	// 纯维修师请求 scope=all → 403
+	code, _ = getList(pureTech, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 跨租户员工 scope=site → 空（JWT oid=otherSite，#688）
-	code, list = getList(otherStaff, "?scope=site")
-	require.Equal(t, http.StatusOK, code)
-	assert.Len(t, list, 0)
+	// 跨租户 site 员工 → 403（无服务单能力）
+	code, _ = getList(otherStaff, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 非员工角色 → 403
-	code, _ = getList(customer, "?scope=site")
+	// 顾客 → 403
+	code, _ = getList(customer, "?scope=all")
 	assert.Equal(t, http.StatusForbidden, code)
 }
 

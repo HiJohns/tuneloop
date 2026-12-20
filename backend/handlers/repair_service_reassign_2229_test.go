@@ -13,7 +13,6 @@ import (
 	"testing"
 	"tuneloop-backend/handlers/testfixtures"
 
-	"tuneloop-backend/database"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 
@@ -168,7 +167,7 @@ func TestReassignRepairService_2229_Validation(t *testing.T) {
 
 func TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask(t *testing.T) {
 	f := setupRepairServiceFixture(t)
-	_, siteAdmin, _, _ := rsFixture2229(t, f)
+	tech2Sub, siteAdmin, _, _ := rsFixture2229(t, f)
 
 	// 专用顾客（带姓名/手机，验证不脱敏）
 	phone := "13800001111"
@@ -181,57 +180,43 @@ func TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask(t *testing
 	rrID := rsSeedOrder2229(t, f, models.RepairReqStatusPendingQuote, custID, "R229L1")
 
 	f.router.GET("/admin/repair-services", ListMerchantRepairServices)
+	call := func(actor testutil.TestActor, query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/admin/repair-services"+query, nil)
+		w := httptest.NewRecorder()
+		f.router.ServeHTTP(w, req.WithContext(actor.InjectContext(req.Context())))
+		return w
+	}
 
-	// 1) 网点管理员（site_admin）→ 可见本商户服务单，顾客信息完整（不脱敏）
-	req := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
-	ctx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: siteAdmin, Role: "site_admin"}.InjectContext(req.Context())
-	ctx = database.SetTenantID(ctx, f.tenantID)
-	ctx = database.SetOrgID(ctx, f.orgID)
-	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, req.WithContext(ctx))
-	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), rrID, "网点管理员应能看到本商户维修服务单")
-	assert.Contains(t, w.Body.String(), "张三")
-	assert.Contains(t, w.Body.String(), phone)
+	// 1) 网点上下文 site_admin → 服务单接口 403 40305（Owner 2026-12-20 角色矩阵）
+	wSite := call(testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: siteAdmin, Role: "site_admin", FunctionalRoles: []string{"site_admin"}}, "?scope=all&page=1&page_size=25")
+	assert.Equal(t, http.StatusForbidden, wSite.Code, "site 上下文服务单列表必须 403")
+	assert.Contains(t, wSite.Body.String(), "40305")
 
-	// 2) #3656 语义翻转：指派维修师（非 site_admin）可读自己的服务单；非本人且非店员的维修师仍不可见
-	req2 := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
-	memberCtx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: f.techID, Role: "repair_technician"}.InjectContext(req2.Context())
-	memberCtx = database.SetTenantID(memberCtx, f.tenantID)
-	w2 := httptest.NewRecorder()
-	f.router.ServeHTTP(w2, req2.WithContext(memberCtx))
-	require.Equal(t, http.StatusOK, w2.Code)
-	assert.Contains(t, w2.Body.String(), rrID, "#3656：作为指派维修师应可见自己的服务单")
+	// 2) 商户员工（context merchant）scope=all → 可见本商户服务单且顾客信息完整不脱敏
+	wStaff := call(testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}, "?scope=all&page=1&page_size=25")
+	require.Equal(t, http.StatusOK, wStaff.Code)
+	assert.Contains(t, wStaff.Body.String(), rrID, "merchant staff 应看到本商户服务单")
+	assert.Contains(t, wStaff.Body.String(), "张三")
+	assert.Contains(t, wStaff.Body.String(), phone)
 
-	// 负例：非本人且非店员的维修师 → 不可见（他人指派/跨人隔离）
-	tech2Sub, _, _, _ := rsFixture2229(t, f)
-	req2b := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
-	otherCtx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: tech2Sub, Role: "repair_technician"}.InjectContext(req2b.Context())
-	otherCtx = database.SetTenantID(otherCtx, f.tenantID)
-	w2b := httptest.NewRecorder()
-	f.router.ServeHTTP(w2b, req2b.WithContext(otherCtx))
-	require.Equal(t, http.StatusOK, w2b.Code)
-	assert.NotContains(t, w2b.Body.String(), rrID, "#3656：非本人且非店员不可见")
+	// 3) 商户上下文纯维修师：scope=mine 只见本人单；他人维修师不可见
+	wTech := call(testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}, "?scope=mine&page=1&page_size=25")
+	require.Equal(t, http.StatusOK, wTech.Code)
+	assert.Contains(t, wTech.Body.String(), rrID, "指派维修师应可见自己的服务单")
 
-	// 3) 商户管理员（oid=商户组织）→ 可见（#2129 既有行为回归）
-	req3 := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
-	adminCtx := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "merchant_admin"}.InjectContext(req3.Context())
-	adminCtx = database.SetTenantID(adminCtx, f.tenantID)
-	adminCtx = database.SetOrgID(adminCtx, f.orgID)
-	w3 := httptest.NewRecorder()
-	f.router.ServeHTTP(w3, req3.WithContext(adminCtx))
-	require.Equal(t, http.StatusOK, w3.Code)
-	assert.Contains(t, w3.Body.String(), rrID)
+	wOther := call(testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: tech2Sub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}, "?scope=mine&page=1&page_size=25")
+	require.Equal(t, http.StatusOK, wOther.Code)
+	assert.NotContains(t, wOther.Body.String(), rrID, "非本人维修师不可见")
 
-	// 4) #2237 回归（生产实测形态）：JWT tenant=商户**组织**（tid 可为商户 org），而服务单
-	//    数据存于商户 tenant → 自动租户范围不得叠加覆盖显式 tenant IN (tenant, org)。
-	//    缺陷版：自动范围 tenant=org 与显式范围求交 → 0 行（列表恒空）。
-	req4 := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
-	orgCtx := testutil.TestActor{TenantID: f.orgID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "merchant_admin"}.InjectContext(req4.Context())
-	orgCtx = database.SetTenantID(orgCtx, f.orgID)
-	orgCtx = database.SetOrgID(orgCtx, f.orgID)
-	w4 := httptest.NewRecorder()
-	f.router.ServeHTTP(w4, req4.WithContext(orgCtx))
-	require.Equal(t, http.StatusOK, w4.Code)
-	assert.Contains(t, w4.Body.String(), rrID, "tid=商户 org 时仍应可见（自动租户范围不得覆盖显式 scope）")
+	// 4) 商户管理员（oid=商户组织）scope=all → 可见；page_size=20 → 400
+	adminActor := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "OWNER", FunctionalRoles: []string{"merchant_admin"}}
+	wAdmin := call(adminActor, "?scope=all&page=1&page_size=25")
+	require.Equal(t, http.StatusOK, wAdmin.Code)
+	assert.Contains(t, wAdmin.Body.String(), rrID)
+	wBad := call(adminActor, "?scope=all&page=1&page_size=20")
+	assert.Equal(t, http.StatusBadRequest, wBad.Code, "page_size=20 必须 400")
+
+	// 5) 商户级 tech scope=all → 403 40305
+	wTechAll := call(testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}, "?scope=all&page=1&page_size=25")
+	assert.Equal(t, http.StatusForbidden, wTechAll.Code)
 }

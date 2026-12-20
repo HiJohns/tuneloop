@@ -18,32 +18,42 @@ import (
 )
 
 // ListMerchantRepairServices GET /api/admin/repair-services（#2129 / #2229 / #3656）
-// #3656：路由不再挂 RequireCusPerm("repair:read")；改为 handler 内统一可见性谓词门控：
-// 店员/OWNER 见本商户服务单；纯维修师仅见指派给本人的服务单；无能力 → 403/40305。
+// #3656 Rev3：当前登录组织上下文 + scope 参数 + created_at 排序/时间范围 + page_size 25/50。
 func ListMerchantRepairServices(c *gin.Context) {
 	ctx := c.Request.Context()
 	authDB := database.GetDB().WithContext(ctx)
 	db := authDB.WithContext(database.IdentityCtx(ctx))
 	scope := resolveRepairCallerScope(ctx, authDB)
-	if !scope.hasCapability() {
+	if len(scope.serviceScopes()) == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40305, "message": "当前账号无权执行此操作"})
+		return
+	}
+	scopeName, statusCode, errCode, errMsg := parseRepairScopeParam(
+		c.Query("scope"), scope.serviceScopes(), scope.defaultServiceScope(), "service", "")
+	if statusCode != 0 {
+		c.JSON(statusCode, gin.H{"code": errCode, "message": errMsg})
+		return
+	}
+	ps, statusCode, errMsg := parseRepairPageSizeParam(c.Query("page_size"))
+	if statusCode != 0 {
+		c.JSON(statusCode, gin.H{"code": 40002, "message": errMsg})
 		return
 	}
 
 	// #2237/#3656：显式 scope 已由统一谓词限定，必须用 IdentityCtx 关闭 GORM 自动租户范围。
 	q := db.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
-	q = applyServiceOrderVisibility(q, scope)
+	q = applyServiceOrderScope(q, scope, scopeName)
 	if s := c.Query("status"); s != "" {
 		q = q.Where("status IN ?", strings.Split(s, ","))
 	}
 	if sp := c.Query("start"); sp != "" {
 		if t, ok := parseTimeParam(sp); ok {
-			q = q.Where("updated_at >= ?", t)
+			q = q.Where("created_at >= ?", t)
 		}
 	}
 	if ep := c.Query("end"); ep != "" {
 		if t, ok := parseTimeParam(ep); ok {
-			q = q.Where("updated_at < ?", t)
+			q = q.Where("created_at < ?", t)
 		}
 	}
 
@@ -54,11 +64,9 @@ func ListMerchantRepairServices(c *gin.Context) {
 	if err != nil || page < 1 {
 		page = 1
 	}
-	ps, err := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	ps = clampPageSize(ps, 20, maxPageSize)
 
 	var list []models.RepairRequest
-	if err := q.Order("updated_at DESC").Offset((page - 1) * ps).Limit(ps).Find(&list).Error; err != nil {
+	if err := q.Order("created_at DESC").Offset((page - 1) * ps).Limit(ps).Find(&list).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询失败"})
 		return
 	}

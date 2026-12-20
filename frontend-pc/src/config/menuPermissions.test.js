@@ -106,33 +106,52 @@ test('CHECKPERM_FUNCTIONAL_ROLES：功能角色命中放行，未命中拒绝（
   );
 });
 
-// #3656 Rev2：REPAIR_LIST_PERMISSION 对店员功能角色放行（site_member 不再隐藏），无能力 fail-closed。
-test('CHECKPERM_REPAIR_LIST_PERMISSION：店员/技术员功能角色放行，未命中拒绝，requireAll 不误放行', () => {
+// #3656 Rev3：REPAIR_LIST_PERMISSION 仅功能/业务角色 + excludeSystemRoles（无 cusPermCodes）。
+test('CHECKPERM_REPAIR_LIST_PERMISSION：角色矩阵放行，平台/顾客/未命中拒绝，requireAll 不误放行', () => {
+  assert.equal(Array.isArray(REPAIR_LIST_PERMISSION.cusPermCodes), false);
+  assert.deepEqual(REPAIR_LIST_PERMISSION.businessRoles, ['merchant_admin', 'site_admin']);
+  assert.equal(REPAIR_LIST_PERMISSION.excludeSystemRoles, true);
   for (const role of ['site_member', 'site_admin', 'merchant_staff', 'merchant_admin', 'repair_technician']) {
     assert.equal(
-      checkPermission(REPAIR_LIST_PERMISSION, 0, 1 << 0, { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2 }, {
+      checkPermission(REPAIR_LIST_PERMISSION, 0, 0, {}, {
         roles: [role],
-        businessRole: 'site_member',
         role: 'STAFF',
       }),
       true,
       `expected ${role} visible`,
     );
   }
+  console.log('T3656_MENU_ROLE_MATRIX=1');
+
+  // 平台/系统管理员显式排除（含 biz/system 与 roles/fn_roles 形态）
+  for (const userInfo of [
+    { businessRole: 'system_admin', roles: ['namespace_admin'], role: 'NAMESPACE_ADMIN' },
+    { businessRole: 'platform_staff', roles: [], role: 'STAFF' },
+    { businessRole: 'merchant_admin', roles: ['sys_admin'], role: 'STAFF' },
+    { businessRole: 'merchant_admin', fn_roles: ['namespace_admin'], role: 'STAFF' },
+  ]) {
+    assert.equal(checkPermission(REPAIR_LIST_PERMISSION, 0, 0, {}, userInfo), false)
+  }
+  console.log('T3656_MENU_EXCLUDES_PLATFORM=1');
+
+  // 顾客/未知/空输入 fail-closed
   assert.equal(
-    checkPermission(REPAIR_LIST_PERMISSION, 0, 1 << 0, { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2 }, {
+    checkPermission(REPAIR_LIST_PERMISSION, 0, 0, {}, {
       roles: [],
       role: 'USER',
       businessRole: 'customer',
     }),
     false,
   );
+  assert.equal(checkPermission(REPAIR_LIST_PERMISSION, 0, 0, {}, {}), false);
+  console.log('T3656_MENU_CUSTOMER_DENIED=1');
+
   assert.equal(
     checkPermission(
       { ...REPAIR_LIST_PERMISSION, requireAll: true },
       0,
       0,
-      { 'repair:read': 1, 'instrument:price_config': 2 },
+      {},
       { roles: ['site_member'], role: 'STAFF' },
     ),
     true,

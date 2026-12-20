@@ -15,33 +15,52 @@ import (
 )
 
 // ListMerchantRepairRequests returns repair work orders visible to the caller
-// (#3656: unified visibility predicate — staff/owner/technician; non-capable → 403).
+// (#3656 Rev3: current-org context + scope param + page_size whitelist).
 func ListMerchantRepairRequests(c *gin.Context) {
 	ctx := c.Request.Context()
 	authDB := database.GetDB().WithContext(ctx)
 	db := authDB.WithContext(database.IdentityCtx(ctx))
 	status := c.Query("status")
-	siteID := c.Query("site_id")
 
 	scope := resolveRepairCallerScope(ctx, authDB)
-	if !scope.hasCapability() {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "暂无权限执行此操作"})
+	if len(scope.workScopes()) == 0 {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "当前账号无权执行此操作"})
+		return
+	}
+	scopeName, statusCode, errCode, errMsg := parseRepairScopeParam(
+		c.Query("scope"), scope.workScopes(), scope.defaultWorkScope(), "work", "")
+	if statusCode != 0 {
+		c.JSON(statusCode, gin.H{"code": errCode, "message": errMsg})
+		return
+	}
+	pageSize, statusCode, errMsg := parseRepairPageSizeParam(c.Query("page_size"))
+	if statusCode != 0 {
+		c.JSON(statusCode, gin.H{"code": 40002, "message": errMsg})
 		return
 	}
 
 	query := db.Model(&models.RepairRequest{}).Where("type <> ?", repairServiceTypeVal)
-	query = applyWorkOrderVisibility(query, scope)
+	query = applyWorkOrderScope(query, scope, scopeName)
 	if status != "" {
 		query = query.Where("status = ?", status)
 	}
-	if siteID != "" {
-		query = query.Where("site_id = ?", siteID)
+	if sp := c.Query("start"); sp != "" {
+		if t, ok := parseTimeParam(sp); ok {
+			query = query.Where("created_at >= ?", t)
+		}
+	}
+	if ep := c.Query("end"); ep != "" {
+		if t, ok := parseTimeParam(ep); ok {
+			query = query.Where("created_at < ?", t)
+		}
 	}
 	// #2168: 服务端分页 + total
 	var total int64
 	query.Count(&total)
 	page := parseInt(c.DefaultQuery("page", "1"), 1)
-	pageSize := clampPageSize(parseInt(c.DefaultQuery("page_size", "20"), 20), 20, maxPageSize)
+	if page < 1 {
+		page = 1
+	}
 
 	var requests []models.RepairRequest
 	query.Order("created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&requests)

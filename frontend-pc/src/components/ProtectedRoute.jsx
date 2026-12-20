@@ -139,7 +139,18 @@ export function ProtectedRoute({ children, requiredRoles = [], requiredPermissio
     // #2008: 系统级角色（system_admin / platform_staff）全放行，与后端 #1964 对齐
     // （原「namespace_admin 白名单路径」机制被此统一判定取代）。
     const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
+    const excludeSystemRoles = requiredPermission.excludeSystemRoles === true
+    // #3656 Rev3：带 excludeSystemRoles 的入口（维修管理）拒绝平台/系统管理员，
+    // 其余路由保持系统角色全放行既有语义。
     if (isSystemLevelRole(userInfo)) {
+      if (excludeSystemRoles) {
+        return (
+          <div style={{ padding: 40, textAlign: 'center' }}>
+            <h2>权限不足</h2>
+            <p>您没有权限访问此页面</p>
+          </div>
+        )
+      }
       return children
     }
 
@@ -147,8 +158,9 @@ export function ProtectedRoute({ children, requiredRoles = [], requiredPermissio
     const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0')
     const cusPermMapping = JSON.parse(localStorage.getItem('permission_mapping') || '{}')
     
-    // Backward compatibility: skip bitmap check if both are zero (legacy JWT)
-    if (sysPerm !== 0 || cusPerm !== 0) {
+    // Backward compatibility: skip bitmap check if both are zero (legacy JWT).
+    // excludeSystemRoles 入口只依赖功能/业务角色，必须始终校验（fail-closed）。
+    if (sysPerm !== 0 || cusPerm !== 0 || excludeSystemRoles) {
       const hasPermission = checkPermission(
         requiredPermission,
         sysPerm,
