@@ -40,6 +40,19 @@ const svcStatusLabels = {
   shipping: '寄送中', repairing: '维修中', adjust_pending: '加价待确认',
   done_repair: '待发回', closed: '已结算',
 }
+
+// #3673：服务单详情时间线照片解析（历史记录 photos='[]'/缺失 → []，不崩溃）。
+function parseTimelinePhotos(raw) {
+  let arr = raw
+  if (typeof raw === 'string') { try { arr = JSON.parse(raw || '[]') } catch { arr = [] } }
+  if (!Array.isArray(arr)) return []
+  return arr.filter(p => typeof p === 'string' && p)
+}
+function resolvePhotoUrl(p) {
+  if (!p) return ''
+  if (/^https?:\/\//.test(p) || p.startsWith('data:')) return p
+  return p.startsWith('/') ? p : `/uploads/media/${p}`
+}
 const svcStatusColors = {
   pending_quote: 'orange', pending_payment: 'cyan', paid: 'blue',
   shipping: 'geekblue', repairing: 'purple', adjust_pending: 'gold',
@@ -365,6 +378,16 @@ function ServiceList({ allTime = false, activeOrderId = '' }) {
                       [{t.created_at ? formatBeijingDateTimeShort(t.created_at) : '-'}]{' '}
                       {svcTimelineLabels[t.record_type] || t.record_type}
                       {t.comment ? ` — ${t.comment}` : ''}
+                      {parseTimelinePhotos(t.photos).length > 0 && (
+                        <Image.PreviewGroup>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                            {parseTimelinePhotos(t.photos).map((p, i) => (
+                              <Image key={i} src={resolvePhotoUrl(p)} width={64} height={64}
+                                style={{ objectFit: 'cover', borderRadius: 6 }} />
+                            ))}
+                          </div>
+                        </Image.PreviewGroup>
+                      )}
                     </div>
                   )),
                 },

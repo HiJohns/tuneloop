@@ -173,8 +173,9 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 ## RS-07 完成修理（维修师，weapp 工作台）
 
 - 维修师点「**完成修理**」→ 乐器进入**待发回**状态
+- **必须拍照留档（#3673）**：完成修理前必须上传 ≥1 张、最多 9 张维修留痕照片（走 `POST /api/upload` 取 `file_key`）；直接调接口无照片/空数组返回 40002「请先拍照留档」且状态保持 `repairing`；成功后照片写入 `repair_completed` 时间线记录，并在服务单详情与 PC 维修管理详情时间线可见；历史无照片记录保持可读
 - **网点员工接管**：联系物流、填单（填**本段实际物流费**）→ 发回 → **触发结算**
-- ops: `POST /repair-services/:id/complete`（维修师）；`POST /repair-services/:id/dispatch {tracking_company, tracking_number, logistics_fee_cents}`（员工，末段实填 + 触发结算）
+- ops: `POST /repair-services/:id/complete {photos[]}`（维修师，≥1 张且 ≤9 张）；`POST /repair-services/:id/dispatch {tracking_company, tracking_number, logistics_fee_cents}`（员工，末段实填 + 触发结算）
 
 ## RS-08 结算（系统，末段发回时触发）
 
@@ -309,7 +310,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | — | `POST /api/user/repair-services/:id/adjust/decline` | 顾客（无 oid） | userOptionalAuth | 拒绝加价：可选增项→`repairing` 继续原报价；必选加价→`done_repair` 扣除已产生工时费后结算 |
 
 **通知链（#2116 补齐）**：寄出→师傅+网点员工「待收货」；员工代收→师傅「请开始维修」；完成修理→顾客「维修完成，待发回」；发回结算→顾客「已发回+运单号+结算结果」。（原有：报价→师傅 / 已报价→顾客 / 拒单→师傅 / 加价→顾客）
-| — | `POST /api/repair-services/:id/complete` | 维修师（有 oid） | authRequired | 完成修理 |
+| — | `POST /api/repair-services/:id/complete` | 维修师（有 oid） | authRequired | 完成修理：`{photos[]}` 必填 ≥1 张（最多 9 张）；照片写入 `repair_completed` 时间线并在服务单详情/PC 维修管理详情可见；历史无照片记录保持可读 |
 | — | `POST /api/repair-services/:id/dispatch` | 员工（有 oid） | authRequired | 末段发回 + 结算 |
 | — | `POST /api/user/repair-services/:id/review` | 顾客（无 oid） | userOptionalAuth | 评价 |
 | — | `GET /api/user/repair-services` | 顾客（无 oid） | userOptionalAuth | 我的维修单列表（按 `user_id`） |

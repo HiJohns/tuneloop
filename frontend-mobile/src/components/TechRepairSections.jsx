@@ -60,6 +60,7 @@ export default function TechRepairSections() {
   const [pendingReturn, setPendingReturn] = useState([]) // #2091：待发回（done_repair）
   const [shipped, setShipped] = useState([]) // #2116 修订：已寄出·待收货（shipping 独立分组）
   const [receiveFiles, setReceiveFiles] = useState([]) // #2116 修订：收货照片（多张累计统一提交）
+  const [completeFiles, setCompleteFiles] = useState([]) // #3673：完成修理留痕照片（至少 1 张）
   const [fetchError, setFetchError] = useState(false) // #2130：列表拉取失败（区别于"无数据"）
   const [working, setWorking] = useState([])
   const [doneList, setDoneList] = useState([])
@@ -125,7 +126,7 @@ export default function TechRepairSections() {
 
   const toggle = (id, mode) => {
     if (expanded === `${id}:${mode}`) { setExpanded(''); return }
-    setReceiveFiles([])
+    setReceiveFiles([]); setCompleteFiles([])
     setExpanded(`${id}:${mode}`)
   }
 
@@ -192,15 +193,31 @@ export default function TechRepairSections() {
   }
 
   const submitComplete = async (id) => {
+    // #3673：完成修理必须拍照留痕（至少 1 张）；H5 与 weapp 共用同一上传/提交逻辑。
+    if (completeFiles.length === 0) {
+      dialog.alert('请先拍照留档')
+      return
+    }
     setSubmitting(true)
     try {
+      const keys = []
+      for (const f of completeFiles) {
+        const resp = await uploadFileApi(`${baseUrl}/upload`, f)
+        const r = env.isMiniProgram ? JSON.parse(resp.data || '{}') : await resp.json()
+        const authErr = resolveUploadError(resp, r)
+        if (authErr) throw new Error(authErr)
+        if (r.code !== 20000 || !r.data?.file_key) throw new Error(r.message || '上传失败')
+        keys.push(r.data.file_key)
+      }
       const res = await apiFetch(`${baseUrl}/repair-services/${id}/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: keys }),
       })
       const result = await res.json()
       if (result.code === 20000) {
         dialog.alert('已完工，等待网点发回')
+        setCompleteFiles([])
         setExpanded('')
         fetchLists()
       } else {
@@ -309,14 +326,27 @@ export default function TechRepairSections() {
       })
     }
     const isOpen = expanded === `${rr.id}:adjust`
+    const isCompleteOpen = expanded === `${rr.id}:complete`
     const adjustTypeText = rr.adjust_type === 'optional' ? '可选增项'
       : (rr.adjust_type === 'mandatory' ? '必选加价' : '加价')
     return renderRow(rr, {
       hint: rr.status === 'adjust_pending' ? `加价待用户确认（${adjustTypeText}），暂不能完工` : undefined,
       onInfoTap: () => openDetail(rr.id),
-      button: rr.status === 'repairing' ? { label: '完成修理', onClick: () => submitComplete(rr.id) } : null,
+      button: rr.status === 'repairing'
+        ? { label: isCompleteOpen ? '收起' : '完成修理（拍照留档）', onClick: () => toggle(rr.id, 'complete'), secondary: true }
+        : null,
       panel: rr.status === 'repairing' ? (
         <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid #f4f4f5' }}>
+          {isCompleteOpen && (
+            <>
+              <Text style={labelStyle}>完成修理拍照（可拍多张，至少 1 张后统一提交）</Text>
+              <ImageUploader maxImages={9} onChange={(files) => setCompleteFiles(files)} />
+              <Button disabled={submitting || completeFiles.length === 0} onClick={() => submitComplete(rr.id)}
+                style={{ ...btnPrimaryStyle, opacity: (submitting || completeFiles.length === 0) ? 0.5 : 1 }}>
+                {submitting ? '处理中...' : `提交完工（${completeFiles.length} 张）`}
+              </Button>
+            </>
+          )}
           <Button disabled={submitting} onClick={() => toggle(rr.id, 'adjust')}
             style={{ ...btnSecondaryStyle, opacity: submitting ? 0.5 : 1 }}>
             {isOpen ? '收起加价' : '发起加价'}

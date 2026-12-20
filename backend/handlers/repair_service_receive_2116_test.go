@@ -152,12 +152,17 @@ func TestComplete2116_FromRepairing(t *testing.T) {
 	rr := setup2116ShippingOrder(t, f, models.RepairReqStatusRepairing)
 	tech := testutil.TestActor{TenantID: f.tenantID, OrgID: f.siteID, UserID: f.techID, Role: "repair_technician"}
 
-	_, resp := svcPost(t, f, tech, "/repair-services/"+rr.ID+"/complete", nil)
+	_, resp := svcCompleteWithPhotos(t, f, tech, rr.ID)
 	require.Equal(t, 20000, bodyCode2116(t, resp), resp)
 
 	var got models.RepairRequest
 	require.NoError(t, f.db.Where("id = ?", rr.ID).First(&got).Error)
 	assert.Equal(t, models.RepairReqStatusDoneRepair, got.Status)
+
+	var completedRec models.RepairRequestRecord
+	require.NoError(t, f.db.Where("repair_request_id = ? AND record_type = ?", rr.ID, "repair_completed").
+		First(&completedRec).Error)
+	assert.Contains(t, completedRec.Photos, "done.jpg", "#3673：完成修理时间线应持久化照片")
 
 	var n int64
 	f.db.Model(&models.Notification{}).Where("user_id = ? AND title = ?", f.customerID, "维修完成").Count(&n)
@@ -302,7 +307,7 @@ func TestDispatch2122_ShortfallNotification(t *testing.T) {
 	svcPay(t, f, id, 1000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-2122"})
 	svcReceive2116(t, f, id)
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-2122B", "logistics_fee_cents": 12000})
 	require.Equal(t, float64(20000), resp["code"], resp)
 

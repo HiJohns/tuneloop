@@ -150,6 +150,12 @@ func svcReceive2116(t *testing.T, f svcFixture, id string) {
 	require.Equal(t, float64(20000), resp["code"], resp)
 }
 
+// svcCompleteWithPhotos 携带 ≥1 张照片调用完成修理（#3673 起 photos 必填）。
+func svcCompleteWithPhotos(t *testing.T, f svcFixture, actor testutil.TestActor, id string) (int, map[string]interface{}) {
+	t.Helper()
+	return svcPost(t, f, actor, "/repair-services/"+id+"/complete", gin.H{"photos": []string{"done.jpg"}})
+}
+
 // svcPay 模拟微信支付回调（applySideEffects），落一条 paid 支付记录。
 func svcPay(t *testing.T, f svcFixture, repairID string, amountCents int64) {
 	t.Helper()
@@ -242,7 +248,7 @@ func TestRepairService_HappyPathSettlementRefund(t *testing.T) {
 	svcReceive2116(t, f, id) // #2116: 收货后才能完工
 
 	// 契约：完工端点为 /complete
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 
 	// 分段物流费契约字段：logistics_fee_cents
@@ -299,7 +305,7 @@ func TestRepairService_AdjustAcceptPaysDifference(t *testing.T) {
 	require.NotNil(t, stored.AdjustedQuoteCents)
 	assert.Equal(t, models.Cents(30000), *stored.AdjustedQuoteCents, "加价后新总价保留，不被 incurred 覆盖")
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF2", "logistics_fee_cents": 4000,
@@ -362,7 +368,7 @@ func TestRepairService_SettlementShortfall(t *testing.T) {
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-S"}) // #2116
 	svcReceive2116(t, f, id)
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF4", "logistics_fee_cents": 12000,
@@ -558,7 +564,7 @@ func TestRepairService_Timeline(t *testing.T) {
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/adjust/accept", nil)
 	svcPay(t, f, id, 10000)
 	svcPost(t, f, staff, "/repair-services/"+id+"/legs", gin.H{"leg": 1, "logistics_fee_cents": 1000})
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-TL2", "logistics_fee_cents": 2000})
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/review", gin.H{"rating": 5, "message": "好评"})
 
@@ -607,7 +613,7 @@ func TestRepairService_PaymentsSummary(t *testing.T) {
 	svcPay(t, f, id, 1000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-PS"}) // #2116
 	svcReceive2116(t, f, id)
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	// 实际物流 12000 > 已付 1000 → 补缴 11000
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-PS", "logistics_fee_cents": 12000})
 
@@ -683,7 +689,7 @@ func TestRepairService_ShortfallPrepay(t *testing.T) {
 	svcPay(t, f, id, 1000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-SP"}) // #2116
 	svcReceive2116(t, f, id)
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-SP", "logistics_fee_cents": 12000})
 
 	// prepay（stub 客户端）：客户端传错误金额 0.01 → 服务端应按补缴记录额 11000 收单
@@ -826,7 +832,7 @@ func TestRepairService_CouponDispatchDeduction_2096(t *testing.T) {
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF2"})
 	require.Equal(t, float64(20000), resp["code"])
 	svcReceive2116(t, f, id) // #2116: 收货后才能完工
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF999", "logistics_fee_cents": 0})
 	require.Equal(t, float64(20000), resp["code"])

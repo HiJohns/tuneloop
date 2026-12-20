@@ -9,7 +9,7 @@ import { formatBeijingDate } from '../utils/format'
 import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
-import { photoSrc } from '../utils/media'
+import { photoSrc, parsePhotos } from '../utils/media'
 import { adjustPendingDiff } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
@@ -84,6 +84,7 @@ export default function RepairServiceDetail() {
   // #2119: 技师/员工加价（详情页入口）
   const [showAdj, setShowAdj] = useState(false)
   const [receiveFiles, setReceiveFiles] = useState([]) // #2121: 详情页收货拍照（多张）
+  const [completeFiles, setCompleteFiles] = useState([]) // #3673: 详情页完成修理留痕照片
   const [actBusy, setActBusy] = useState(false)
   // #2122: 寄回物流（done_repair）
   const [retCompany, setRetCompany] = useState('')
@@ -191,14 +192,22 @@ export default function RepairServiceDetail() {
   }
 
   const doComplete = async () => {
+    // #3673：完成修理必须拍照留痕（至少 1 张，最多 9 张）。
+    if (completeFiles.length === 0) { dialog.alert('请先拍照留档'); return }
     setActBusy(true)
     try {
+      const keys = []
+      for (const f of completeFiles) keys.push(await uploadOne(f))
       const res = await apiFetch(`${baseUrl}/repair-services/${orderId}/complete`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: keys }),
       })
       const result = await res.json()
-      if (result.code === 20000) { dialog.alert('已完工，等待网点发回'); loadDetail() }
-      else { dialog.alert(resolveErrorMessage(result)) }
+      if (result.code === 20000) {
+        dialog.alert('已完工，等待网点发回')
+        setCompleteFiles([])
+        loadDetail()
+      } else { dialog.alert(resolveErrorMessage(result)) }
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setActBusy(false)
   }
@@ -1020,9 +1029,11 @@ export default function RepairServiceDetail() {
             )}
             {rr.status === 'repairing' && (
               <>
-                <Button disabled={actBusy} onClick={doComplete}
-                  style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#171717', color: '#FFFFFF', borderRadius: 10, fontSize: 14, fontWeight: 'bold', opacity: actBusy ? 0.5 : 1 }}>
-                  {actBusy ? '处理中...' : '完成修理'}
+                <Text style={labelStyle}>完成修理拍照（至少 1 张后提交）</Text>
+                <ImageUploader maxImages={9} onChange={(files) => setCompleteFiles(files)} />
+                <Button disabled={actBusy || completeFiles.length === 0} onClick={doComplete}
+                  style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#171717', color: '#FFFFFF', borderRadius: 10, fontSize: 14, fontWeight: 'bold', opacity: (actBusy || completeFiles.length === 0) ? 0.5 : 1 }}>
+                  {actBusy ? '处理中...' : `完成修理（${completeFiles.length} 张）`}
                 </Button>
                 <View onClick={() => setShowAdj(!showAdj)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
                   <Text style={{ fontSize: 12, color: '#3F3F46', fontWeight: 'bold' }}>发起加价</Text>
@@ -1044,20 +1055,38 @@ export default function RepairServiceDetail() {
         {(detail.timeline || []).length > 0 && (
           <View style={cardStyle}>
             <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>进度记录</Text>
-            {detail.timeline.map((entry, i) => (
-              <View key={entry.id || i} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#3F3F46' }}>
-                    {timelineLabels[entry.record_type] || entry.record_type}
-                    {entry.operator ? ` · ${entry.operator}` : ''}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: '#A1A1AA' }}>
-                    {entry.created_at ? formatBeijingDate(entry.created_at) : '-'}
-                  </Text>
+            {detail.timeline.map((entry, i) => {
+              const rawPhotos = entry.photos
+              const entryPhotos = parsePhotos(
+                typeof rawPhotos === 'string' ? rawPhotos : JSON.stringify(rawPhotos || [])
+              )
+              return (
+                <View key={entry.id || i} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#3F3F46' }}>
+                      {timelineLabels[entry.record_type] || entry.record_type}
+                      {entry.operator ? ` · ${entry.operator}` : ''}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#A1A1AA' }}>
+                      {entry.created_at ? formatBeijingDate(entry.created_at) : '-'}
+                    </Text>
+                  </View>
+                  {entry.comment ? <Text style={{ fontSize: 11, color: '#71717A' }}>{entry.comment}</Text> : null}
+                  {entryPhotos.length > 0 && (
+                    <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {entryPhotos.map((p, idx) => (
+                        <Image key={idx} src={photoSrc(p)} mode="aspectFill"
+                          style={{ width: 64, height: 64, borderRadius: 8, backgroundColor: '#f4f4f5' }}
+                          onClick={() => Taro.previewImage({
+                            urls: entryPhotos.map(x => photoSrc(x)),
+                            current: photoSrc(p),
+                          })} />
+                      ))}
+                    </View>
+                  )}
                 </View>
-                {entry.comment ? <Text style={{ fontSize: 11, color: '#71717A' }}>{entry.comment}</Text> : null}
-              </View>
-            ))}
+              )
+            })}
           </View>
         )}
       </View>

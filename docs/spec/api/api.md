@@ -5223,8 +5223,11 @@ POST /api/warehouse/orders/:id/assess-damage
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.11 完成修理（维修师）
-**接口**: `POST /api/repair-services/:id/done-repair`
-**说明**: 维修师点完成 → 乐器待发回，状态 `done_repair`
+**接口**: `POST /api/repair-services/:id/complete`
+**请求**: `{photos: string[]}` —— **必填且 ≥1 张、≤9 张**（照片先经 `POST /api/upload` 上传并取返回 `file_key` 列表；与收货同口径）
+**说明**: 维修师点完成 → 乐器待发回，状态 `repairing` → `done_repair`；状态更新与时间线 `repair_request_records(record_type='repair_completed', comment='师傅完成修理', photos=[...])` 在同一事务写入；响应 `{id, status}`
+**错误**: 无 body 或 `photos` 缺失/为空 → HTTP 400 `40002`「请先拍照留档」；`photos` > 9 张 → HTTP 400 `40002`「维修照片最多 9 张」；非法 JSON → `40002`（`bindmsg` 中文消息）；非 `repairing` → HTTP 409 `40900`「当前状态无法完成维修」（权限/租户/状态检查先于照片校验）；无权限/跨商户 → `40300`/`40400`
+**历史兼容**: 既有 `repair_request_records.photos` 列默认 `'[]'`；历史无照片记录（`photos=[]`/缺省）继续可读，`GET /api/user/repair-services/:id` 照常返回时间线
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
 #### 7.15.12 网点发回（员工）
