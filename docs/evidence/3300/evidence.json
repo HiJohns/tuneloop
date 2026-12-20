@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3300,
+  "build": "1.0.b75360bfe008",
+  "commit": "b75360bfe008ff17ab1b171c2173dbb6cbb5dd9b",
+  "dirty": false,
+  "plan_sha256": "6ced03e3125a727d5e78104ecd611fda55fcb26417bf7e922318a4c3aac51927",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3300.sh r1 > docs/evidence/3300/R1-create-initial-nickname.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3300/R1-create-initial-nickname.txt"
+      ],
+      "assert": "R1_PROFILE_NICKNAME_IS_ADMIN=1、R1_PROFILE_TENANT_IS_USER_TENANT=1、R1_PROFILE_ROWS=1、R1_USERS_NICKNAME_NOT_WRITTEN=1、R1_LONG_NAME_TRUNCATED_64=1、R1_LONG_NAME_ACCOUNT_CREATED=1、R1_ROLLBACK_HTTP_500=1、R1_ROLLBACK_USER_ABSENT=1、R1_ROLLBACK_PROFILE_ABSENT=1、R1_CASES_PASSED=3",
+      "actual": "R1_PROFILE_NICKNAME_IS_ADMIN=1; R1_PROFILE_TENANT_IS_USER_TENANT=1; R1_PROFILE_ROWS=1; R1_USERS_NICKNAME_NOT_WRITTEN=1; R1_LONG_NAME_TRUNCATED_64=1; R1_LONG_NAME_ACCOUNT_CREATED=1; R1_ROLLBACK_HTTP_500=1; R1_ROLLBACK_USER_ABSENT=1; R1_ROLLBACK_PROFILE_ABSENT=1; R1_CASES_PASSED=3; TESTS_EXECUTED=3; TESTS_PASSED=3; TESTS_SKIPPED=0; ZERO_CASE_GUARD=PASS; GUARD_LOG_MODE=verbose; VERIFY_HIT=37; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS",
+      "expected": "全 1，R1_PROFILE_ROWS=1、R1_CASES_PASSED=3",
+      "negative": "profile 写入放到事务外/只 log → R1_ROLLBACK_USER_ABSENT 变 0；写 users.nickname → R1_USERS_NICKNAME_NOT_WRITTEN 变 0；按字节截断 → R1_LONG_NAME_TRUNCATED_64 变 0；不写初值 → R1_PROFILE_NICKNAME_IS_ADMIN 与 R1_PROFILE_ROWS 变 0",
+      "negative_result": "未触发：真实 PG 上 POST /api/users 在 tenant_user_profiles 写入 nickname=管理员设定名（且 tenant_id=users.tenant_id、users.nickname 仍为空）；65 rune 姓名账号仍创建成功且组织昵称截断为前 64 rune、users.name 保留全长；临时 BEFORE INSERT 触发器令 profile 写入失败时接口返回 500 且 users/tenant_user_profiles 均无残留行（证明同一事务回滚）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3300.sh r2 > docs/evidence/3300/R2-merge-transfer.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3300/R2-merge-transfer.txt"
+      ],
+      "assert": "R2_TARGET_NICKNAME_IS_ADMIN=1、R2_SOURCE_ROW_UNCHANGED=1、R2_SOURCE_OBSOLETE=1、R2_AUDIT_TRANSFER_MIGRATED=1、R2_AUDIT_ROWS_AFTER_FIRST=1、R2_AUDIT_ROWS_AFTER_REPLAY=1、R2_REPLAY_NICKNAME_STABLE=1、R2_FALLBACK_SOURCE_IS_USER_NAME=1、R2_OVERWRITES_EXISTING_TARGET=1、R2_NO_GRANT_TARGET_ROW_ABSENT=1、R2_NO_GRANT_AUDIT_NONE=1、R2_SHADOW_TARGET_NAME_EMPTY=1、R2_SHADOW_TARGET_NICKNAME_EMPTY=1、R2_TARGET_USERS_NAME_UNCHANGED=1、R2_TARGET_USERS_NICKNAME_UNCHANGED=1、R2_CASES_PASSED=5",
+      "actual": "R2_TARGET_NICKNAME_IS_ADMIN=1; R2_SOURCE_ROW_UNCHANGED=1; R2_SOURCE_OBSOLETE=1; R2_AUDIT_TRANSFER_MIGRATED=1; R2_AUDIT_ROWS_AFTER_FIRST=1; R2_AUDIT_ROWS_AFTER_REPLAY=1; R2_REPLAY_NICKNAME_STABLE=1; R2_FALLBACK_SOURCE_IS_USER_NAME=1; R2_OVERWRITES_EXISTING_TARGET=1; R2_NO_GRANT_TARGET_ROW_ABSENT=1; R2_NO_GRANT_AUDIT_NONE=1; R2_SHADOW_TARGET_NAME_EMPTY=1; R2_SHADOW_TARGET_NICKNAME_EMPTY=1; R2_TARGET_USERS_NAME_UNCHANGED=1; R2_TARGET_USERS_NICKNAME_UNCHANGED=1; R2_CASES_PASSED=5; TESTS_EXECUTED=5; TESTS_PASSED=5; TESTS_SKIPPED=0; ZERO_CASE_GUARD=PASS; GUARD_LOG_MODE=verbose; VERIFY_HIT=37; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS",
+      "expected": "全 1，R2_AUDIT_ROWS_AFTER_FIRST=1、R2_AUDIT_ROWS_AFTER_REPLAY=1、R2_CASES_PASSED=5",
+      "negative": "无条件转移（去掉授权门）→ R2_NO_GRANT_TARGET_ROW_ABSENT 与 R2_NO_GRANT_AUDIT_NONE 变 0；不做 upsert（只在无行时插入）→ R2_OVERWRITES_EXISTING_TARGET 变 0；恢复 shadow 姓名复制 → R2_SHADOW_TARGET_NAME_EMPTY 变 0；重放重复写审计 → R2_AUDIT_ROWS_AFTER_REPLAY 变 2",
+      "negative_result": "未触发：授权合并在唯一实现 migrateMergedAccountLocal 中把 X 的组织昵称转给 Y（X 行不变且 status=obsolete，Y 的 users.name/users.nickname 不变），审计恰 1 条且 details.org_nickname_transfer=migrated，重放后审计仍 1 条、昵称稳定；X 无 profile 行时回退 users.name；Y 已有昵称被 upsert 覆盖；authority=nil 时不写 Y 行且审计 org_nickname_transfer=none；shadow 分支新建 Y 的 users.name/users.nickname 均为空且审计 actor_name 非空。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3300.sh r3 > docs/evidence/3300/R3-end-to-end.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3300/R3-end-to-end.txt"
+      ],
+      "assert": "R3_STAFF_DISPLAY_IS_ADMIN=1、R3_CUSTOMER_DISPLAY_IS_PERSONAL=1、R3_SOURCE_ROW_KEPT=1、R3_AUDIT_SINGLE_MIGRATED=1、R3_USERS_NAME_UNCHANGED=1、R3_CASES_PASSED=1",
+      "actual": "R3_STAFF_DISPLAY_IS_ADMIN=1; R3_CUSTOMER_DISPLAY_IS_PERSONAL=1; R3_SOURCE_ROW_KEPT=1; R3_AUDIT_SINGLE_MIGRATED=1; R3_USERS_NAME_UNCHANGED=1; R3_CASES_PASSED=1; TESTS_EXECUTED=1; TESTS_PASSED=1; TESTS_SKIPPED=0; ZERO_CASE_GUARD=PASS; GUARD_LOG_MODE=verbose; VERIFY_HIT=37; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS",
+      "expected": "全 1，R3_CASES_PASSED=1",
+      "negative": "初值未写 → R3_STAFF_DISPLAY_IS_ADMIN 变 0；把管理员设定名写进 users.name → R3_CUSTOMER_DISPLAY_IS_PERSONAL 与 R3_USERS_NAME_UNCHANGED 变 0；删除 X 的 profile 行 → R3_SOURCE_ROW_KEPT 变 0",
+      "negative_result": "未触发：POST /api/users 建员工写组织昵称初值后，migrateMergedAccountLocal 合并到顾客 Y；S1 解析器 ResolveDisplayName(AudienceStaff)=管理员设定名、ResolveDisplayName(AudienceCustomer)=顾客A；X 的 profile 行保留；审计恰 1 条 migrated；Y 的 users.name 保持顾客A。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3300.sh r4 > docs/evidence/3300/R4-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3300/R4-docs.txt"
+      ],
+      "assert": "R4_API_ORG_NICKNAME_STEP=1、R4_API_NO_NAME_MIGRATION=1、R4_API_AUDIT_KEY=1、R4_CASE_TABLE_ORG_NICKNAME=1、R4_ENDPOINT_UNKNOWN=0",
+      "actual": "R4_API_ORG_NICKNAME_STEP=1; R4_API_NO_NAME_MIGRATION=1; R4_API_AUDIT_KEY=1; R4_CASE_TABLE_ORG_NICKNAME=1; R4_ENDPOINT_UNKNOWN=0; VERIFY_HIT=37; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS",
+      "expected": "全 1，R4_ENDPOINT_UNKNOWN=0",
+      "negative": "删掉 api.md 的 #3297 段 → R4_API_ORG_NICKNAME_STEP 变 0；不写「姓名不再迁移」→ R4_API_NO_NAME_MIGRATION 变 0；缺 org_nickname_transfer → R4_API_AUDIT_KEY 变 0；cases 未加行 → R4_CASE_TABLE_ORG_NICKNAME 变 0",
+      "negative_result": "未触发：api.md 的 POST /api/wechat-bind/merge 行为小节含 #3297 组织昵称承继段、姓名不再迁移声明与 details org_nickname_transfer 键；cases/account-select.md 的 #2567 语义表含组织昵称（#3297）行与 org_nickname_transfer；api-endpoint-check.sh --check 输出 UNKNOWN=0。",
+      "pass": true
+    }
+  ]
+}

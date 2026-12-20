@@ -573,6 +573,22 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		if err := tx.Create(&user).Error; err != nil {
 			return err
 		}
+		// #3297 S2: 组织昵称初值 = 管理员建员工时设定的名字。
+		// 与 users/成员行同一事务：写失败整笔回滚（调用方随后 purge IAM，不留半态）。
+		// 落点 = tenant_user_profiles(tenant_id,user_id)；不写 users.name / users.nickname。
+		if nickname := truncateRunes(strings.TrimSpace(user.Name), orgNicknameMaxRunes); nickname != "" {
+			profileTenant := strings.TrimSpace(user.TenantID)
+			if profileTenant == "" || profileTenant == zeroUUID {
+				return fmt.Errorf("create user %s: empty tenant for org nickname", user.ID)
+			}
+			if profileTenant != strings.TrimSpace(tenantID) {
+				log.Printf("[CreateUser] #3297 WARN: org nickname tenant differs from request tenant (user=%s user_tenant=%s request_tenant=%s)",
+					user.ID, profileTenant, tenantID)
+			}
+			if err := upsertTenantNickname(tx, profileTenant, user.ID, nickname); err != nil {
+				return fmt.Errorf("write initial org nickname for %s: %w", user.ID, err)
+			}
+		}
 		// 网点员工：建 site_members（既有语义；事务内错误即回滚，消除原先 warn-only 半态）
 		if userType == "site_staff" && req.SiteID != uuid.Nil {
 			siteMember := models.SiteMember{

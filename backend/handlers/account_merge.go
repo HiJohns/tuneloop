@@ -103,6 +103,7 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 		return fmt.Errorf("migrateMergedAccountLocal: cannot merge %s into itself", fromIAMSub)
 	}
 
+	outcome := mergeLocalOutcome{OrgNicknameTransfer: "none"}
 	return db.Transaction(func(tx *gorm.DB) error {
 		fromUser, err := findLocalUserByIAMSub(tx, fromIAMSub)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -122,8 +123,6 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 				IAMSub:   toIAMSub,
 				TenantID: fromUser.TenantID,
 				OrgID:    fromUser.OrgID,
-				Name:     fromUser.Name,
-				Nickname: fromUser.Nickname,
 				Phone:    fromUser.Phone,
 				Email:    fromUser.Email,
 				Role:     "USER",
@@ -183,6 +182,34 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 			return err
 		}
 		result.merge(techRes)
+
+		// #3297 S2: 组织昵称随员工身份转移 —— 唯一判定复用 result.Migrated > 0
+		// （IAM 授权该组织且 staff 行真的跟随）；纯顾客合并 / 未授权不写（fail-closed）。
+		// 只写 tenant_user_profiles，不碰 users.name / users.nickname，不调 IAM 改名。
+		if result.Migrated > 0 {
+			srcTenant := strings.TrimSpace(fromUser.TenantID)
+			if srcTenant == "" || srcTenant == zeroUUID {
+				log.Printf("[AccountMerge] #3297 WARN: source tenant missing; org nickname not transferred (from=%s)", fromUser.ID)
+			} else {
+				src, err := lookupTenantNickname(tx, srcTenant, fromUser.ID)
+				if err != nil {
+					return fmt.Errorf("read source organization nickname for %s: %w", fromUser.ID, err)
+				}
+				if strings.TrimSpace(src) == "" {
+					src = fromUser.Name // 存量员工没有该行 → 回退个人姓名
+				}
+				src = truncateRunes(strings.TrimSpace(src), orgNicknameMaxRunes)
+				if src != "" {
+					if err := upsertTenantNickname(tx, srcTenant, toUser.ID, src); err != nil {
+						return fmt.Errorf("transfer organization nickname to %s: %w", toUser.ID, err)
+					}
+					outcome.OrgNickname = src
+					outcome.OrgNicknameTransfer = "migrated"
+					log.Printf("[AccountMerge] #3297 organization nickname transferred: from=%s to=%s tenant=%s nickname=%q",
+						fromUser.ID, toUser.ID, srcTenant, src)
+				}
+			}
+		}
 
 		// Local cache mirrors IAM authority: X obsolete, Y active.
 		//
@@ -255,7 +282,7 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 					Migrated:      result.Migrated,
 					Skipped:       result.Skipped,
 					AuthorityOrgs: len(authority),
-				}); err != nil {
+				}, outcome); err != nil {
 				return err
 			}
 		}
@@ -309,6 +336,12 @@ type mergeStaffSummary struct {
 	AuthorityOrgs int
 }
 
+// mergeLocalOutcome is the audit view of the local-only outcomes (#3297 S2).
+type mergeLocalOutcome struct {
+	OrgNicknameTransfer string
+	OrgNickname         string
+}
+
 // transfer collapses the counters into the audited verdict: any row left behind
 // because IAM did not grant its organization is reported as such, so an operator
 // can tell "roles did not follow" apart from "there was nothing to move".
@@ -330,7 +363,7 @@ func (s mergeStaffSummary) transfer() string {
 // iam_sub (empty for legacy rows) so the audit records history instead of the
 // backfilled value. staff carries the #2794 counters; the caller only reaches
 // this function on the status-CAS winner, so the row is written exactly once.
-func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFromIAMSub string, invites, sessions int64, staff mergeStaffSummary) error {
+func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFromIAMSub string, invites, sessions int64, staff mergeStaffSummary, outcome mergeLocalOutcome) error {
 	// X's iam_sub as it was before the merge backfill: empty for legacy rows is
 	// the historical truth and must not be replaced by the backfilled value
 	// (traceability is preserved through from_local, which is always recorded).
@@ -347,9 +380,10 @@ func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFr
 		"invites_closed":          invites,
 		"confirm_sessions_closed": sessions,
 		// #2794：本地 staff 行是否真的跟随了 IAM 合并后的授权。
-		"staff_transfer":     staff.transfer(),
-		"staff_rows_skipped": staff.Skipped,
-		"iam_authority_orgs": staff.AuthorityOrgs,
+		"staff_transfer":        staff.transfer(),
+		"staff_rows_skipped":    staff.Skipped,
+		"iam_authority_orgs":    staff.AuthorityOrgs,
+		"org_nickname_transfer": outcome.OrgNicknameTransfer,
 	}
 	b, err := json.Marshal(details)
 	if err != nil {
@@ -363,11 +397,15 @@ func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFr
 	if tenant == "" {
 		tenant = zeroUUID
 	}
+	actor := strings.TrimSpace(toUser.Name)
+	if actor == "" {
+		actor = outcome.OrgNickname
+	}
 	row := models.AuditLog{
 		ID:           uuid.NewString(),
 		TenantID:     tenant,
 		UserID:       toUser.ID,
-		ActorName:    toUser.Name,
+		ActorName:    actor,
 		Action:       "ACCOUNT_MERGE",
 		ResourceType: "user",
 		ResourceID:   fromUser.ID,

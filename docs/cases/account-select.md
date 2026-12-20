@@ -339,7 +339,7 @@ steps:
 | 确认页 | 展示「将绑定到 **{组织名}**（原员工：**{C 姓名}**），原员工账户将被**废止**」→ **二次确认**（`dialog.confirm`）后才执行合并 |
 | C（被吸收方） | `status=obsolete`；不再出现在成员列表/人员管理；本地待办关闭（`staff_invites`→`rejected(account_merged)`、`confirmation_sessions`→`cancelled`）；IAM 用户保留，仅组织关系停用 |
 | A（保留方） | 继承 `merchant_members` / `site_members` / `technician_profiles`；`users.role/tenant_id/org_id` 经 `reconcileUserCache` 镜像为组织身份（→ 人员管理可见） |
-| 组织昵称（#3297/#3299/#3300） | C（管理员创建时指定姓名）作为本商户**组织昵称**保留：合并时 C 的组织昵称转移到 A 在本商户的 `tenant_user_profiles.nickname`；A 的个人姓名/个人昵称不变；工作场合按 #3299 解析器展示组织昵称。注意：#3300 落地前不得以旧 `users.name` 镜像作为最终口径 |
+| 组织昵称（#3297/#3299/#3300） | C（管理员创建时指定姓名）作为本商户**组织昵称**保留：建号（`POST /api/users`）同事务写 `tenant_user_profiles` 初值；合并时按 `Migrated > 0` 把 C 的组织昵称（缺失回退 C 的 `users.name`）upsert 到 A 在本商户的 `tenant_user_profiles.nickname`；A 的个人姓名/个人昵称不变；工作场景按 #3299 解析器展示组织昵称；审计 `details.org_nickname_transfer` = `migrated`/`none` |
 | 密码步骤 | 合并成功后，**A 无登录密码** → 进入「设置登录密码 + 确认密码」（`/pages-weapp/credentials`，复用 #2446 表单）；**A 已有密码** → 直接成功页 |
 | 审计 | `audit_logs` 写 `ACCOUNT_MERGE`（from/to `iam_sub`、组织、来源 `qr_bind`），事务内写入失败即回滚 |
 
