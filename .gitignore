@@ -131,6 +131,7 @@ scripts/check_unlabeled.sh
 scripts/check_agent_labels.sh
 scripts/prune_agent_labels.sh
 scripts/escalate_analysis.sh
+scripts/repo-scope.sh
 
 # prepare.sh 生成的博客「最近更新」窗口（#345 / #362）
 # 派生自 docs/blog.md + docs/en/blog.md，每次 prepare 重新渲染；普通项目按
