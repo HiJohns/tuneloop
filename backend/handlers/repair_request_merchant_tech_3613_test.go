@@ -34,6 +34,9 @@ type fixture3613 struct {
 	site1         string
 	site2         string
 	foreignSite   string
+	siteOrg1      string
+	siteOrg2      string
+	foreignSiteOrg string
 	techSub       string
 	techLocal     string
 	siteStaffSub  string
@@ -54,17 +57,20 @@ func setupFixture3613(t *testing.T) *fixture3613 {
 		db:            db,
 		merchantA:     uuid.NewString(),
 		foreignTenant: uuid.NewString(),
-		site1:         uuid.NewString(),
-		site2:         uuid.NewString(),
-		foreignSite:   uuid.NewString(),
+		site1:          uuid.NewString(),
+		site2:          uuid.NewString(),
+		foreignSite:    uuid.NewString(),
+		siteOrg1:       uuid.NewString(),
+		siteOrg2:       uuid.NewString(),
+		foreignSiteOrg: uuid.NewString(),
 	}
 	testfixtures.SeedTenantFK(t, db, f.merchantA, f.foreignTenant)
 
 	// sites S1/S2 belong to merchant A; FS belongs to the foreign tenant.
 	for _, s := range []models.Site{
-		{ID: f.site1, TenantID: f.merchantA, OrgID: uuid.NewString(), Name: "S1-3613", Type: "normal", Status: "active"},
-		{ID: f.site2, TenantID: f.merchantA, OrgID: uuid.NewString(), Name: "S2-3613", Type: "normal", Status: "active"},
-		{ID: f.foreignSite, TenantID: f.foreignTenant, OrgID: uuid.NewString(), Name: "FS-3613", Type: "normal", Status: "active"},
+		{ID: f.site1, TenantID: f.merchantA, OrgID: f.siteOrg1, Name: "S1-3613", Type: "normal", Status: "active"},
+		{ID: f.site2, TenantID: f.merchantA, OrgID: f.siteOrg2, Name: "S2-3613", Type: "normal", Status: "active"},
+		{ID: f.foreignSite, TenantID: f.foreignTenant, OrgID: f.foreignSiteOrg, Name: "FS-3613", Type: "normal", Status: "active"},
 	} {
 		require.NoError(t, db.Create(&s).Error)
 	}
@@ -89,10 +95,10 @@ func setupFixture3613(t *testing.T) *fixture3613 {
 	}
 
 	f.techSub, f.techLocal = mkUser(f.merchantA, f.merchantA, "merchant-tech")
-	f.siteStaffSub, _ = mkUser(f.merchantA, f.merchantA, "site-staff")
+	f.siteStaffSub, _ = mkUser(f.merchantA, f.siteOrg1, "site-staff")
 	f.noSiteSub, _ = mkUser(f.merchantA, f.merchantA, "no-site-staff")
-	f.multiRoleSub, _ = mkUser(f.merchantA, f.merchantA, "multi-role-tech")
-	f.siteTechSub, _ = mkUser(f.merchantA, f.merchantA, "site-tech")
+	f.multiRoleSub, _ = mkUser(f.merchantA, f.siteOrg1, "multi-role-tech")
+	f.siteTechSub, _ = mkUser(f.merchantA, f.siteOrg1, "site-tech")
 	f.foreignTechSub, _ = mkUser(f.foreignTenant, f.foreignTenant, "foreign-tech")
 	f.customerSub, f.customerLocal = mkUser(f.merchantA, f.merchantA, "customer")
 
@@ -120,6 +126,13 @@ func actorTech3613(f *fixture3613, sub string) testutil.TestActor {
 func actorStaff3613(f *fixture3613, sub string) testutil.TestActor {
 	return testutil.TestActor{
 		TenantID: f.merchantA, OrgID: f.merchantA, UserID: sub, Role: "STAFF",
+	}
+}
+
+func actorSiteStaff3613(f *fixture3613, sub string) testutil.TestActor {
+	return testutil.TestActor{
+		TenantID: f.merchantA, OrgID: f.siteOrg1, UserID: sub, Role: "STAFF",
+		FunctionalRoles: []string{"site_member"},
 	}
 }
 
@@ -250,27 +263,41 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	reqForeignTenant := seedRepairReq3613(t, db, f.foreignTenant, f.foreignSite, models.RepairReqStatusPendingAssessment)
 
 	tech := actorTech3613(f, f.techSub)
-	siteStaff := actorStaff3613(f, f.siteStaffSub)
+	siteStaff := actorSiteStaff3613(f, f.siteStaffSub)
 	noSiteStaff := actorStaff3613(f, f.noSiteSub)
 
 	rrHandler := NewRepairRequestHandler()
 
-	techList := call3613(t, http.MethodGet, "/repair-requests", "", tech, nil, rrHandler.List)
+	// #3656 Rev3：维修师未认领范围 = 显式 scope=unassigned；scope=mine 仅本人 worker_id。
+	techList := call3613(t, http.MethodGet, "/repair-requests?scope=unassigned", "", tech, nil, rrHandler.List)
 	techListIDs := listIDs3613(techList, "list")
 	hasS1 := contains3613(techListIDs, reqS1.ID)
 	hasS2 := contains3613(techListIDs, reqS2.ID)
 	excludesForeignSite := !contains3613(techListIDs, reqForeignSiteWithLocalTenant.ID)
 	excludesForeignTenant := !contains3613(techListIDs, reqForeignTenant.ID)
 
-	staffList := call3613(t, http.MethodGet, "/repair-requests", "", siteStaff, nil, rrHandler.List)
+	staffList := call3613(t, http.MethodGet, "/repair-requests?scope=all", "", siteStaff, nil, rrHandler.List)
 	staffListIDs := listIDs3613(staffList, "list")
 	staffUnchanged := contains3613(staffListIDs, reqS1.ID) &&
 		!contains3613(staffListIDs, reqS2.ID) &&
 		!contains3613(staffListIDs, reqForeignSiteWithLocalTenant.ID)
 
-	noSiteList := call3613(t, http.MethodGet, "/repair-requests", "", noSiteStaff, nil, rrHandler.List)
+	// #3656 Rev3：无 site 成员但当前 org=商户 STAFF → 按当前登录组织判断为 merchant_staff，见本商户全部
+	noSiteList := call3613(t, http.MethodGet, "/repair-requests?scope=all", "", noSiteStaff, nil, rrHandler.List)
 	noSiteIDs := listIDs3613(noSiteList, "list")
-	noSiteEmpty := len(noSiteIDs) == 0
+	noSiteSeesMerchantAll := contains3613(noSiteIDs, reqS1.ID) &&
+		contains3613(noSiteIDs, reqS2.ID) &&
+		!contains3613(noSiteIDs, reqForeignSiteWithLocalTenant.ID) &&
+		!contains3613(noSiteIDs, reqForeignTenant.ID)
+
+	// tech scope=mine 仅本人 worker_id（不含未分配 S1/S2）
+	reqMine := seedRepairReq3613(t, db, f.merchantA, f.site1, models.RepairReqStatusRepairing)
+	require.NoError(t, db.Model(&models.RepairRequest{}).Where("id = ?", reqMine.ID).Update("worker_id", f.techSub).Error)
+	techMine := call3613(t, http.MethodGet, "/repair-requests?scope=mine", "", tech, nil, rrHandler.List)
+	techMineIDs := listIDs3613(techMine, "list")
+	techMineOnlyOwn := contains3613(techMineIDs, reqMine.ID) &&
+		!contains3613(techMineIDs, reqS1.ID) && !contains3613(techMineIDs, reqS2.ID) &&
+		!contains3613(techMineIDs, reqForeignSiteWithLocalTenant.ID)
 
 	// Merchant-level technician quote submit: 200, attributed to the request site.
 	submit := call3613(t, http.MethodPost, "/repair-requests/"+reqS1.ID+"/quotes",
@@ -299,7 +326,7 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	}
 
 	// Legacy site technician at S1 sees only S1 quotes (no S2/FS leak).
-	siteTech := actorStaff3613(f, f.siteTechSub)
+	siteTech := actorSiteStaff3613(f, f.siteTechSub)
 	siteQuotes := call3613(t, http.MethodGet, "/repair-requests/"+reqS1.ID+"/quotes", "", siteTech, gin.Params{{Key: "id", Value: reqS1.ID}}, ListQuotes)
 	siteQuoteIDs := listIDs3613(siteQuotes, "list")
 	siteQuotesIsolated := contains3613(siteQuoteIDs, ownQuote.ID)
@@ -313,7 +340,7 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	}
 
 	// Composite-role site technician (site_member + repair_technician) may quote.
-	multiRole := actorStaff3613(f, f.multiRoleSub)
+	multiRole := actorSiteStaff3613(f, f.multiRoleSub)
 	multiSubmit := call3613(t, http.MethodPost, "/repair-requests/"+reqS1.ID+"/quotes",
 		`{"material_fee":10,"service_fee":20,"logistics_fee":0,"duration":"1天","comment":"multi-role"}`,
 		multiRole, gin.Params{{Key: "id", Value: reqS1.ID}}, SubmitQuote)
@@ -381,8 +408,9 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	emit("TECH_LIST_HAS_MERCHANT_SITE2", flag(hasS2))
 	emit("TECH_LIST_EXCLUDES_FOREIGN_SITE", flag(excludesForeignSite))
 	emit("TECH_LIST_EXCLUDES_FOREIGN_TENANT", flag(excludesForeignTenant))
+	emit("TECH_LIST_MINE_ONLY_OWN", flag(techMineOnlyOwn))
 	emit("SITE_STAFF_LIST_UNCHANGED", flag(staffUnchanged))
-	emit("NO_SITE_STAFF_LIST_EMPTY", flag(noSiteEmpty))
+	emit("NO_SITE_STAFF_SEES_MERCHANT_ALL", flag(noSiteSeesMerchantAll))
 	emit("TECH_QUOTE_SUBMIT_STATUS", submitStatus)
 	emit("TECH_QUOTE_ATTRIBUTED_REQUEST_SITE", attributed)
 	emit("TECH_QUOTES_LIST_HAS_OWN", flag(quotesHaveOwn))
@@ -405,7 +433,8 @@ func TestMerchantTechLegacyRepairVisibility3613(t *testing.T) {
 	require.True(t, excludesForeignSite, "foreign site request (even under merchant tenant) must be excluded")
 	require.True(t, excludesForeignTenant, "foreign tenant request must be excluded")
 	require.True(t, staffUnchanged, "site staff list must remain site-scoped")
-	require.True(t, noSiteEmpty, "staff with no membership must get empty list")
+	require.True(t, noSiteSeesMerchantAll, "merchant-context STAFF with no site membership sees merchant all (#3656 Rev3)")
+	require.True(t, techMineOnlyOwn, "tech scope=mine must only contain own worker_id rows")
 	require.Equal(t, http.StatusOK, submitStatus, "merchant tech quote body=%s", submit.Body.String())
 	require.Equal(t, 1, attributed, "merchant tech quote must be attributed to request site")
 	require.True(t, quotesHaveOwn, "merchant tech must see own quote")

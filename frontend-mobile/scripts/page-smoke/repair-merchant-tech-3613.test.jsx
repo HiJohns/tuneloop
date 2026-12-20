@@ -97,10 +97,35 @@ function renderRepairRequestDetail() {
   )
 }
 
+function accessForRoles(roles = []) {
+  const hasTech = roles.includes('repair_technician')
+  const hasSite = roles.some((r) => ['site_admin', 'site_member'].includes(r))
+  const hasMerchantStaff = roles.some((r) => ['merchant_admin', 'merchant_staff'].includes(r))
+  if (hasSite && !hasTech) {
+    return {
+      context: 'site', roles, tabs: ['warranty'], default_tab: 'warranty',
+      work_scopes: ['all', 'mine'], default_work_scope: 'all',
+      service_scopes: [], default_service_scope: '', can_claim: false,
+    }
+  }
+  if (hasTech && !hasMerchantStaff) {
+    return {
+      context: 'merchant', roles, tabs: ['service', 'warranty'], default_tab: 'service',
+      work_scopes: ['mine', 'unassigned'], default_work_scope: 'mine',
+      service_scopes: ['mine'], default_service_scope: 'mine', can_claim: true,
+    }
+  }
+  return {
+    context: 'merchant', roles, tabs: ['service', 'warranty'], default_tab: 'service',
+    work_scopes: ['all', 'mine', 'unassigned'], default_work_scope: 'all',
+    service_scopes: ['all', 'mine'], default_service_scope: 'all', can_claim: hasTech,
+  }
+}
+
 function installRepairDetailStub({ roles, sites }) {
   installStub((url) => {
     if (url.includes('/site-members/me')) {
-      return jsonResponse({ code: 20000, data: { roles, sites } })
+      return jsonResponse({ code: 20000, data: { roles, sites, repair_access: accessForRoles(roles) } })
     }
     if (url.includes('/repair-requests/rq-1/quotes')) {
       return jsonResponse({ code: 20000, data: { list: [quoteItem], accepted_quote: null } })
@@ -198,7 +223,7 @@ const serviceItem = {
 function installMyRepairsStub({ roles, sites, withService }) {
   installStub((url) => {
     if (url.includes('/site-members/me')) {
-      return jsonResponse({ code: 20000, data: { roles, sites } })
+      return jsonResponse({ code: 20000, data: { roles, sites, repair_access: accessForRoles(roles) } })
     }
     if (url.includes('/repair-services')) {
       const u = new URL(url, 'http://localhost')

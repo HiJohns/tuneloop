@@ -58,7 +58,7 @@ func TestRepairDomain_ExplicitScopeIsolation_2261(t *testing.T) {
 		}
 		r.GET("/admin/repair-services", ListMerchantRepairServices)
 
-		req := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=25", nil)
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())

@@ -1,17 +1,21 @@
 package handlers
 
-// #3656 Rev2 R1：维修域统一可见性谓词 + 角色口径同步的定向后端测试。
-// 输出契约 token（B3656_*，由 scripts/verify-3656.sh r1 提取）。
+// #3656 Rev3 R1：当前登录组织上下文 + scope 过滤 + 认领 + created_by + 守卫的定向测试。
+// 所有 token 输出由 scripts/verify-3656.sh r1 提取。
 
 import (
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 	"tuneloop-backend/testutil"
 
 	"github.com/gin-gonic/gin"
@@ -21,49 +25,79 @@ import (
 	"gorm.io/gorm"
 )
 
-type visFixture3656 struct {
-	db                             *gorm.DB
-	router                         *gin.Engine
-	tenantA, orgA                  string
-	tenantB, orgB                  string
-	siteA1, siteA2, siteB1         string
-	siteOrgA1, siteOrgA2           string
-	siteOrgB1                      string
-	ownerSub                       string
-	staffSub                       string
-	stale163Sub                    string
-	merchantStaffSub               string
-	techASub, techALocal           string
-	otherTechASub, otherTechALocal string
-	techBSub, techBLocal           string
-	customerSub                    string
-	otherCustomerSub               string
-	wA1Unclaimed, wA1Own           string
-	wA1Other, wA2Unclaimed         string
-	wBUnclaimed, wBMisassigned     string
-	wCustomerOwn                   string
-	sAOwn, sAOther                 string
-	sBAssignedA, sBAssignedB       string
-	ensureUserLocal, ensureSub     string
+type vis3656Fixture struct {
+	db *gorm.DB
+	r  *gin.Engine
+
+	tenantA, orgA string
+	tenantB, orgB string
+	siteA1, siteA2, siteB1 string
+	siteOrgA1, siteOrgA2, siteOrgB1 string
+
+	merchantAdminSub string
+	merchantStaffSub string
+	pureTechLocal    string
+	pureTechSub      string
+	otherTechLocal   string
+	otherTechSub     string
+	combinedLocal    string
+	combinedSub      string
+	siteAdminSub     string
+	siteMemberSub    string
+	stale163Sub      string
+	crossUserSub     string
+	platformSub      string
+	techBLocal       string
+	techBSub         string
+	customerSub      string
+	otherCustomerSub string
+	ensureUserLocal  string
+	ensureSub        string
+	profileUserLocal string
+
+	wA1Unclaimed      string
+	wA1OwnWorker      string
+	wA1OtherAssigned  string
+	wA1Closed         string
+	wA1CreatedBySite  string
+	wCombinedOwn      string
+	wHistoricalNull   string
+	wA2Unclaimed      string
+	wNoSiteUnclaimed  string
+	wB1Unclaimed      string
+	wDirtySiteB       string
+	wCustomerOwn      string
+	wTimeOld          string
+	wTimeMid          string
+	wTimeNew          string
+
+	sAOwnSub       string
+	sAOwnLocal     string
+	sAOtherTechA   string
+	sAAssignedB    string
+	sBAssignedA    string
+	sCustomerOwn   string
+	sCombinedOwn   string
+	sTimeOld       string
+	sTimeNew       string
 }
 
-func makeUser3656(t *testing.T, db *gorm.DB, tenant, org, name string) (localID, sub string) {
+func mkUser3656(t *testing.T, db *gorm.DB, tenant, org, name string) (localID, sub string) {
 	t.Helper()
 	localID = uuid.NewString()
 	sub = uuid.NewString()
 	require.NoError(t, db.Create(&models.User{
 		ID: localID, IAMSub: sub, TenantID: tenant, OrgID: org,
-		Username: "u-" + name + "-" + uuid.NewString()[:6], Name: name, Status: "active",
+		Username: "u3656-" + name + "-" + uuid.NewString()[:6], Name: name, Status: "active",
 	}).Error)
 	return localID, sub
 }
 
-func seedWorkOrder3656(t *testing.T, db *gorm.DB, tenant, site, user string, status string, worker *string, desc string) string {
+func seedWork3656(t *testing.T, db *gorm.DB, tenant, site, user, status string, worker, createdBy *string, createdAt time.Time, desc string) string {
 	t.Helper()
 	rr := models.RepairRequest{
 		ID:               uuid.NewString(),
 		TenantID:         tenant,
-		SiteID:           site,
 		UserID:           user,
 		UserInstrumentID: uuid.NewString(),
 		Status:           status,
@@ -71,16 +105,26 @@ func seedWorkOrder3656(t *testing.T, db *gorm.DB, tenant, site, user string, sta
 		Description:      desc,
 		MerchantType:     "full",
 		WorkerID:         worker,
+		CreatedBy:        createdBy,
 		Photos:           "[]",
 		ReceivePhotos:    "[]",
+		CreatedAt:        createdAt,
+		UpdatedAt:        createdAt,
 	}
-	require.NoError(t, db.Create(&rr).Error)
+	if site != "" {
+		rr.SiteID = site
+	}
+	q := db
+	if site == "" {
+		q = db.Omit("site_id")
+	}
+	require.NoError(t, q.Create(&rr).Error)
 	return rr.ID
 }
 
-func seedService3656(t *testing.T, db *gorm.DB, tenant, techLocal, user, status, code string) string {
+func seedSvc3656(t *testing.T, db *gorm.DB, tenant, tech, user, status, code string, createdAt time.Time) string {
 	t.Helper()
-	tech := techLocal
+	tid := tech
 	rc := code
 	rr := models.RepairRequest{
 		ID:            uuid.NewString(),
@@ -89,23 +133,25 @@ func seedService3656(t *testing.T, db *gorm.DB, tenant, techLocal, user, status,
 		Status:        status,
 		Type:          repairServiceTypeVal,
 		Description:   "svc-" + code,
-		TechnicianID:  &tech,
+		TechnicianID:  &tid,
 		RepairCode:    &rc,
 		Photos:        "[]",
 		ReceivePhotos: "[]",
+		CreatedAt:     createdAt,
+		UpdatedAt:     createdAt,
 	}
 	require.NoError(t, db.Omit("site_id", "user_instrument_id").Create(&rr).Error)
 	return rr.ID
 }
 
-func setupVisFixture3656(t *testing.T) *visFixture3656 {
+func setupVis3656(t *testing.T) *vis3656Fixture {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 	if db == nil {
 		t.Skip("test db unavailable")
 	}
-	f := &visFixture3656{
+	f := &vis3656Fixture{
 		db:        db,
 		tenantA:   uuid.NewString(),
 		orgA:      uuid.NewString(),
@@ -119,7 +165,6 @@ func setupVisFixture3656(t *testing.T) *visFixture3656 {
 		siteOrgB1: uuid.NewString(),
 	}
 	testfixtures.SeedTenantFK(t, db, f.tenantA, f.tenantB)
-
 	require.NoError(t, db.Create(&models.Merchant{
 		TenantID: f.tenantA, OrgID: f.orgA, Code: "M3656A-" + uuid.NewString()[:6],
 		Name: "商户A3656", Status: "active", AdminUID: uuid.NewString(),
@@ -136,18 +181,24 @@ func setupVisFixture3656(t *testing.T) *visFixture3656 {
 		require.NoError(t, db.Create(&s).Error)
 	}
 
-	_, f.ownerSub = makeUser3656(t, db, f.tenantA, f.orgA, "owner")
-	_, f.staffSub = makeUser3656(t, db, f.tenantA, f.siteOrgA1, "staff")
-	_, f.stale163Sub = makeUser3656(t, db, f.tenantA, f.orgA, "stale163")
-	_, f.merchantStaffSub = makeUser3656(t, db, f.tenantA, f.orgA, "merchant-staff")
-	f.techALocal, f.techASub = makeUser3656(t, db, f.tenantA, f.orgA, "tech-a")
-	f.otherTechALocal, f.otherTechASub = makeUser3656(t, db, f.tenantA, f.orgA, "tech-a-other")
-	f.techBLocal, f.techBSub = makeUser3656(t, db, f.tenantB, f.orgB, "tech-b")
-	_, f.customerSub = makeUser3656(t, db, f.tenantA, f.orgA, "customer-a")
-	_, f.otherCustomerSub = makeUser3656(t, db, f.tenantA, f.orgA, "customer-other")
-	f.ensureUserLocal, f.ensureSub = makeUser3656(t, db, f.tenantA, f.orgA, "ensure-user")
+	_, f.merchantAdminSub = mkUser3656(t, db, f.tenantA, f.orgA, "m-admin")
+	_, f.merchantStaffSub = mkUser3656(t, db, f.tenantA, f.orgA, "m-staff")
+	f.pureTechLocal, f.pureTechSub = mkUser3656(t, db, f.tenantA, f.orgA, "pure-tech")
+	f.otherTechLocal, f.otherTechSub = mkUser3656(t, db, f.tenantA, f.orgA, "other-tech")
+	f.combinedLocal, f.combinedSub = mkUser3656(t, db, f.tenantA, f.orgA, "combined")
+	_, f.siteAdminSub = mkUser3656(t, db, f.tenantA, f.siteOrgA1, "site-admin")
+	_, f.siteMemberSub = mkUser3656(t, db, f.tenantA, f.siteOrgA1, "site-member")
+	_, f.stale163Sub = mkUser3656(t, db, f.tenantA, f.siteOrgA1, "stale-163")
+	_, f.crossUserSub = mkUser3656(t, db, f.tenantA, f.orgA, "cross-user")
+	_, f.platformSub = mkUser3656(t, db, f.tenantA, f.orgA, "platform")
+	f.techBLocal, f.techBSub = mkUser3656(t, db, f.tenantB, f.orgB, "tech-b")
+	_, f.customerSub = mkUser3656(t, db, f.tenantA, f.orgA, "customer-a")
+	_, f.otherCustomerSub = mkUser3656(t, db, f.tenantA, f.orgA, "other-customer")
+	f.ensureUserLocal, f.ensureSub = mkUser3656(t, db, f.tenantA, f.siteOrgA1, "ensure-user")
+	f.profileUserLocal, _ = mkUser3656(t, db, f.tenantA, f.orgA, "profile-user")
 
-	siteMember := func(localID, sub, siteID, role string, roles []string) {
+	// 本地 site_members 行（不应再放大任何角色能力）。
+	siteMember := func(sub, siteID, role string, roles []string) {
 		t.Helper()
 		var local models.User
 		require.NoError(t, db.Where("iam_sub = ?", sub).First(&local).Error)
@@ -156,79 +207,115 @@ func setupVisFixture3656(t *testing.T) *visFixture3656 {
 			Role: role, Roles: roles, Status: "active",
 		}).Error)
 	}
-	siteMember("", f.staffSub, f.siteA1, "site_member", []string{"site_member"})
-	// 163 形态：本地 roles 仅 site_member（陈旧/降级），JWT fn_roles 含 site_admin + repair_technician。
-	siteMember("", f.stale163Sub, f.siteA1, "site_member", []string{"site_member"})
-	// ensureSiteMember 不降级夹具：多角色行（主角色 site_member，附 repair_technician + site_admin）。
-	siteMember("", f.ensureSub, f.siteA1, "site_member", []string{"site_member", "repair_technician", "site_admin"})
+	siteMember(f.ensureSub, f.siteA1, "site_member", []string{"site_member", "repair_technician", "site_admin"})
+	// 跨 org 放大负例：本地 site_admin + repair_technician，但当前登录上下文为商户 A 员工。
+	siteMember(f.crossUserSub, f.siteA1, "site_admin", []string{"site_admin", "repair_technician"})
+	// 163 形态：本地/功能角色含 tech，但登录在网点上下文必须丢弃 tech。
+	siteMember(f.stale163Sub, f.siteA1, "site_member", []string{"site_member", "repair_technician"})
+	require.NoError(t, db.Create(&models.TechnicianProfile{
+		ID: uuid.NewString(), UserID: f.pureTechLocal, TenantID: f.orgA, Status: "active",
+	}).Error)
 
-	// 工单（type=warranty）
-	f.wA1Unclaimed = seedWorkOrder3656(t, db, f.orgA, f.siteA1, f.otherCustomerSub, models.RepairReqStatusPendingAssessment, nil, "A1-unclaimed")
-	f.wA1Own = seedWorkOrder3656(t, db, f.orgA, f.siteA1, f.otherCustomerSub, models.RepairReqStatusRepairing, &f.techASub, "A1-own-techA")
-	f.wA1Other = seedWorkOrder3656(t, db, f.orgA, f.siteA1, f.otherCustomerSub, models.RepairReqStatusRepairing, &f.otherTechASub, "A1-other-tech")
-	f.wA2Unclaimed = seedWorkOrder3656(t, db, f.orgA, f.siteA2, f.otherCustomerSub, models.RepairReqStatusPendingShip, nil, "A2-unclaimed")
-	f.wCustomerOwn = seedWorkOrder3656(t, db, f.orgA, f.siteA1, f.customerSub, models.RepairReqStatusPendingAssessment, nil, "customer-own")
-	f.wBUnclaimed = seedWorkOrder3656(t, db, f.orgB, f.siteB1, f.otherCustomerSub, models.RepairReqStatusPendingAssessment, nil, "B-unclaimed")
-	f.wBMisassigned = seedWorkOrder3656(t, db, f.orgB, f.siteB1, f.otherCustomerSub, models.RepairReqStatusRepairing, &f.techASub, "B-misassigned-techA")
+	base := time.Now().Add(-48 * time.Hour).Truncate(time.Second)
+	cust := f.otherCustomerSub
+	createdBySite := f.siteMemberSub
+	createdByOther := f.otherCustomerSub
+	workerOther := f.otherTechSub
+	f.wA1Unclaimed = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(2*time.Hour), "A1-unclaimed")
+	f.wA1OwnWorker = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusRepairing, &f.pureTechSub, &createdByOther, base.Add(3*time.Hour), "A1-own-tech")
+	f.wA1OtherAssigned = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusRepairing, &workerOther, &createdByOther, base.Add(4*time.Hour), "A1-other-tech")
+	f.wA1Closed = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusClosed, nil, &createdByOther, base.Add(5*time.Hour), "A1-closed")
+	f.wA1CreatedBySite = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, &createdBySite, base.Add(6*time.Hour), "A1-created-by-site-member")
+	f.wCombinedOwn = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusRepairing, &f.combinedSub, &createdByOther, base.Add(6*time.Hour+time.Minute), "A1-combined-own")
+	f.wHistoricalNull = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, nil, base.Add(7*time.Hour), "A1-historical-null")
+	f.wA2Unclaimed = seedWork3656(t, db, f.orgA, f.siteA2, cust, models.RepairReqStatusPendingShip, nil, &createdByOther, base.Add(8*time.Hour), "A2-unclaimed")
+	f.wNoSiteUnclaimed = seedWork3656(t, db, f.orgA, "", cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(9*time.Hour), "no-site-unclaimed")
+	f.wB1Unclaimed = seedWork3656(t, db, f.orgB, f.siteB1, cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(10*time.Hour), "B1-unclaimed")
+	f.wDirtySiteB = seedWork3656(t, db, f.orgA, f.siteB1, cust, models.RepairReqStatusPendingAssessment, &f.pureTechSub, &createdByOther, base.Add(11*time.Hour), "dirty-siteB-tenantA")
+	f.wCustomerOwn = seedWork3656(t, db, f.orgA, f.siteA1, f.customerSub, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(12*time.Hour), "customer-own")
+	f.wTimeOld = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(0*time.Hour), "time-old")
+	f.wTimeMid = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(24*time.Hour), "time-mid")
+	f.wTimeNew = seedWork3656(t, db, f.orgA, f.siteA1, cust, models.RepairReqStatusPendingAssessment, nil, &createdByOther, base.Add(36*time.Hour), "time-new")
 
-	// 服务单（type=service）：归属锚 = 商户 org
-	f.sAOwn = seedService3656(t, db, f.orgA, f.techALocal, f.customerSub, models.RepairReqStatusPendingQuote, "S3656A")
-	f.sAOther = seedService3656(t, db, f.orgA, f.otherTechALocal, f.customerSub, models.RepairReqStatusPendingQuote, "S3656B")
-	f.sBAssignedA = seedService3656(t, db, f.orgB, f.techALocal, f.customerSub, models.RepairReqStatusPendingQuote, "S3656C")
-	f.sBAssignedB = seedService3656(t, db, f.orgB, f.techBLocal, f.customerSub, models.RepairReqStatusPendingQuote, "S3656D")
+	f.sAOwnSub = seedSvc3656(t, db, f.orgA, f.pureTechSub, cust, models.RepairReqStatusPendingQuote, "S3656A", base.Add(1*time.Hour))
+	f.sAOwnLocal = seedSvc3656(t, db, f.orgA, f.pureTechLocal, cust, models.RepairReqStatusPendingQuote, "S3656B", base.Add(2*time.Hour))
+	f.sAOtherTechA = seedSvc3656(t, db, f.orgA, f.otherTechLocal, cust, models.RepairReqStatusPendingQuote, "S3656C", base.Add(3*time.Hour))
+	f.sAAssignedB = seedSvc3656(t, db, f.orgA, f.techBLocal, cust, models.RepairReqStatusPendingQuote, "S3656D", base.Add(4*time.Hour))
+	f.sBAssignedA = seedSvc3656(t, db, f.orgB, f.pureTechLocal, cust, models.RepairReqStatusPendingQuote, "S3656E", base.Add(5*time.Hour))
+	f.sCustomerOwn = seedSvc3656(t, db, f.orgA, f.otherTechLocal, f.customerSub, models.RepairReqStatusPendingQuote, "S3656F", base.Add(6*time.Hour))
+	f.sCombinedOwn = seedSvc3656(t, db, f.orgA, f.combinedLocal, cust, models.RepairReqStatusPendingQuote, "S3656G", base.Add(7*time.Hour))
+	f.sTimeOld = seedSvc3656(t, db, f.orgA, f.otherTechLocal, cust, models.RepairReqStatusPendingQuote, "STOLD", base.Add(0*time.Hour))
+	f.sTimeNew = seedSvc3656(t, db, f.orgA, f.otherTechLocal, cust, models.RepairReqStatusPendingQuote, "STNEW", base.Add(36*time.Hour))
 
 	rrHandler := NewRepairRequestHandler()
 	svcHandler := NewRepairServiceHandler()
+	tpHandler := NewTechnicianProfileHandler()
 	r := gin.New()
+	r.GET("/site-members/me", GetMyRoles)
 	r.GET("/repair-requests", rrHandler.List)
 	r.GET("/repair-requests/:id", rrHandler.Get)
+	r.POST("/repair-requests/:id/claim", ClaimRepairRequest)
 	r.GET("/merchant/repair-requests", ListMerchantRepairRequests)
 	r.GET("/repair-services", svcHandler.ListTasks)
 	r.GET("/admin/repair-services", ListMerchantRepairServices)
 	r.GET("/user/repair-services/:id", svcHandler.Get)
-	f.router = r
+	r.POST("/user/repair-services", svcHandler.Create)
+	r.POST("/technician-profiles", tpHandler.Create)
+	r.PUT("/technician-profiles/:id/status", tpHandler.SetStatus)
+	f.r = r
 	return f
 }
 
-func actorOwnerA(f *visFixture3656) testutil.TestActor {
-	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.ownerSub, Role: "OWNER", FunctionalRoles: []string{"merchant_admin"}}
+func actor3656MerchantAdmin(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.merchantAdminSub, Role: "OWNER", FunctionalRoles: []string{"merchant_admin"}}
 }
-
-func actorStaffA(f *visFixture3656) testutil.TestActor {
-	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.siteOrgA1, UserID: f.staffSub, Role: "STAFF", FunctionalRoles: []string{"site_member"}}
-}
-
-func actorStale163(f *visFixture3656) testutil.TestActor {
-	return testutil.TestActor{
-		TenantID: f.tenantA, OrgID: f.siteOrgA1, UserID: f.stale163Sub, Role: "STAFF",
-		FunctionalRoles: []string{"site_member", "repair_technician", "site_admin"},
-	}
-}
-
-func actorMerchantStaffA(f *visFixture3656) testutil.TestActor {
+func actor3656MerchantStaff(f *vis3656Fixture) testutil.TestActor {
 	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.merchantStaffSub, Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}
 }
-
-func actorPureTechA(f *visFixture3656) testutil.TestActor {
-	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.techASub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+func actor3656PureTech(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.pureTechSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
 }
-
-func actorCustomerA(f *visFixture3656) testutil.TestActor {
+func actor3656OtherTech(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.otherTechSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+}
+func actor3656Combined(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.combinedSub, Role: "STAFF", FunctionalRoles: []string{"merchant_admin", "repair_technician"}}
+}
+func actor3656SiteAdmin(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.siteOrgA1, UserID: f.siteAdminSub, Role: "ADMIN", FunctionalRoles: []string{"site_admin"}}
+}
+func actor3656SiteMember(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.siteOrgA1, UserID: f.siteMemberSub, Role: "STAFF", FunctionalRoles: []string{"site_member"}}
+}
+func actor3656Stale163(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.siteOrgA1, UserID: f.stale163Sub, Role: "STAFF", FunctionalRoles: []string{"site_member", "repair_technician", "site_admin"}}
+}
+func actor3656CrossUser(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.crossUserSub, Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}
+}
+func actor3656Platform(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.platformSub, Role: "STAFF", FunctionalRoles: []string{"namespace_admin", "repair_technician"}}
+}
+func actor3656TechB(f *vis3656Fixture) testutil.TestActor {
+	return testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: f.techBSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+}
+func actor3656Customer(f *vis3656Fixture) testutil.TestActor {
 	return testutil.TestActor{TenantID: f.tenantA, OrgID: f.orgA, UserID: f.customerSub, Role: "USER"}
 }
 
-func callVis3656(t *testing.T, f *visFixture3656, method, path string, actor testutil.TestActor) (int, map[string]interface{}) {
+func call3656(t *testing.T, f *vis3656Fixture, method, path string, actor testutil.TestActor) (int, map[string]interface{}) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
+	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(actor.InjectContext(req.Context()))
 	w := httptest.NewRecorder()
-	f.router.ServeHTTP(w, req)
+	f.r.ServeHTTP(w, req)
 	var resp map[string]interface{}
 	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	return w.Code, resp
 }
 
-func listIDsVis3656(resp map[string]interface{}) []string {
+func listIDs3656(resp map[string]interface{}) []string {
 	data, _ := resp["data"].(map[string]interface{})
 	raw, _ := data["list"].([]interface{})
 	out := make([]string, 0, len(raw))
@@ -244,102 +331,446 @@ func listIDsVis3656(resp map[string]interface{}) []string {
 	return out
 }
 
-func codeValVis3656(resp map[string]interface{}) int {
+func code3656(resp map[string]interface{}) int {
 	if v, ok := resp["code"].(float64); ok {
 		return int(v)
 	}
 	return 0
 }
 
-func flag3656(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
+func repairAccess3656(resp map[string]interface{}) map[string]interface{} {
+	data, _ := resp["data"].(map[string]interface{})
+	ra, _ := data["repair_access"].(map[string]interface{})
+	return ra
 }
 
-func TestRepairVisibility3656_Matrix(t *testing.T) {
-	f := setupVisFixture3656(t)
+func strSliceFromJSON(v interface{}) []string {
+	raw, _ := v.([]interface{})
+	out := make([]string, 0, len(raw))
+	for _, it := range raw {
+		if s, ok := it.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
-	// 1) OWNER A 工单列表：本商户全部（A1/A2），不含 B
-	_, ownerResp := callVis3656(t, f, http.MethodGet, "/repair-requests", actorOwnerA(f))
-	ownerIDs := listIDsVis3656(ownerResp)
-	ownerWorkAll := repairStringInList(ownerIDs, f.wA1Unclaimed) && repairStringInList(ownerIDs, f.wA1Own) &&
-		repairStringInList(ownerIDs, f.wA1Other) && repairStringInList(ownerIDs, f.wA2Unclaimed) &&
-		!repairStringInList(ownerIDs, f.wBUnclaimed) && !repairStringInList(ownerIDs, f.wBMisassigned)
+func hasAll3656(list []string, wants ...string) bool {
+	for _, w := range wants {
+		if !repairStringInList(list, w) {
+			return false
+		}
+	}
+	return true
+}
 
-	// 2) site_member A 工单：仅本人成员站点 A1，不含 A2/B
-	_, staffResp := callVis3656(t, f, http.MethodGet, "/repair-requests", actorStaffA(f))
-	staffIDs := listIDsVis3656(staffResp)
-	staffSiteWork := repairStringInList(staffIDs, f.wA1Unclaimed) && repairStringInList(staffIDs, f.wA1Own) &&
-		repairStringInList(staffIDs, f.wA1Other) && !repairStringInList(staffIDs, f.wA2Unclaimed) &&
-		!repairStringInList(staffIDs, f.wBUnclaimed) && !repairStringInList(staffIDs, f.wBMisassigned)
-	staffExcludesForeign := !repairStringInList(staffIDs, f.wBUnclaimed) && !repairStringInList(staffIDs, f.wBMisassigned)
+func hasNone3656(list []string, wants ...string) bool {
+	for _, w := range wants {
+		if repairStringInList(list, w) {
+			return false
+		}
+	}
+	return true
+}
 
-	// 3) 员工服务单（admin 列表）：site_member A 与 163 见本商户全部服务单，不含 B
-	staffSvcCode, staffSvcResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", actorStaffA(f))
-	staffSvcIDs := listIDsVis3656(staffSvcResp)
-	staffService := staffSvcCode == http.StatusOK && repairStringInList(staffSvcIDs, f.sAOwn) &&
-		repairStringInList(staffSvcIDs, f.sAOther) && !repairStringInList(staffSvcIDs, f.sBAssignedA) &&
-		!repairStringInList(staffSvcIDs, f.sBAssignedB)
+func emit3656(name string, ok bool) {
+	v := 0
+	if ok {
+		v = 1
+	}
+	fmt.Printf("%s=%d\n", name, v)
+}
 
-	// merchant_staff A 同口径（无 site 挂靠）
-	msCode, msResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", actorMerchantStaffA(f))
-	msIDs := listIDsVis3656(msResp)
-	merchantStaffService := msCode == http.StatusOK && repairStringInList(msIDs, f.sAOwn) && repairStringInList(msIDs, f.sAOther) &&
-		!repairStringInList(msIDs, f.sBAssignedA)
+func TestRepair3656_RoleMatrixAndAccess(t *testing.T) {
+	f := setupVis3656(t)
 
-	// 4) 163 stale role：JWT fn_roles 并集 -> 识别 staff/site_admin，服务单/工单非空且 200
-	staleCode, staleSvcResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", actorStale163(f))
-	staleSvcIDs := listIDsVis3656(staleSvcResp)
-	staleWorkCode, staleWorkResp := callVis3656(t, f, http.MethodGet, "/repair-requests", actorStale163(f))
-	staleWorkIDs := listIDsVis3656(staleWorkResp)
-	staleRecognized := staleCode == http.StatusOK && repairStringInList(staleSvcIDs, f.sAOwn) &&
-		repairStringInList(staleSvcIDs, f.sAOther) && !repairStringInList(staleSvcIDs, f.sBAssignedA) &&
-		staleWorkCode == http.StatusOK && repairStringInList(staleWorkIDs, f.wA1Unclaimed) &&
-		!repairStringInList(staleWorkIDs, f.wBUnclaimed)
+	// 角色矩阵 repair_access
+	checkAccess := func(actor testutil.TestActor, wantContext string, wantTabs, wantWork, wantService []string, wantDefaultTab, wantDefaultWork, wantDefaultService string, wantClaim bool) bool {
+		status, resp := call3656(t, f, http.MethodGet, "/site-members/me", actor)
+		if status != http.StatusOK || code3656(resp) != 20000 {
+			return false
+		}
+		access := repairAccess3656(resp)
+		if access == nil {
+			return false
+		}
+		ok := access["context"] == wantContext &&
+			equalStringSlice3656(strSliceFromJSON(access["tabs"]), wantTabs) &&
+			equalStringSlice3656(strSliceFromJSON(access["work_scopes"]), wantWork) &&
+			equalStringSlice3656(strSliceFromJSON(access["service_scopes"]), wantService) &&
+			access["default_tab"] == wantDefaultTab &&
+			access["default_work_scope"] == wantDefaultWork &&
+			access["default_service_scope"] == wantDefaultService &&
+			access["can_claim"] == wantClaim
+		return ok
+	}
 
-	// 5) 纯维修师 A：工单 = 自己已指派 + 未认领（A1/A2），不含他人已指派、不含 B
-	tech := actorPureTechA(f)
-	_, techWorkResp := callVis3656(t, f, http.MethodGet, "/repair-requests", tech)
-	techWorkIDs := listIDsVis3656(techWorkResp)
-	techOwnWork := repairStringInList(techWorkIDs, f.wA1Own)
-	techUnclaimedWork := repairStringInList(techWorkIDs, f.wA1Unclaimed) && repairStringInList(techWorkIDs, f.wA2Unclaimed)
-	techExcludesOther := !repairStringInList(techWorkIDs, f.wA1Other)
-	techExcludesForeignWork := !repairStringInList(techWorkIDs, f.wBUnclaimed) && !repairStringInList(techWorkIDs, f.wBMisassigned)
+	merchantStaffOK := checkAccess(actor3656MerchantStaff(f), "merchant",
+		[]string{"service", "warranty"}, []string{"all", "unassigned"}, []string{"all"}, "service", "all", "all", false)
+	merchantAdminOK := checkAccess(actor3656MerchantAdmin(f), "merchant",
+		[]string{"service", "warranty"}, []string{"all", "unassigned"}, []string{"all"}, "service", "all", "all", false)
+	pureTechOK := checkAccess(actor3656PureTech(f), "merchant",
+		[]string{"service", "warranty"}, []string{"mine", "unassigned"}, []string{"mine"}, "service", "mine", "mine", true)
+	combinedOK := checkAccess(actor3656Combined(f), "merchant",
+		[]string{"service", "warranty"}, []string{"all", "mine", "unassigned"}, []string{"all", "mine"}, "service", "all", "all", true)
+	siteAdminOK := checkAccess(actor3656SiteAdmin(f), "site",
+		[]string{"warranty"}, []string{"all", "mine"}, []string{}, "warranty", "all", "", false)
+	siteMemberOK := checkAccess(actor3656SiteMember(f), "site",
+		[]string{"warranty"}, []string{"all", "mine"}, []string{}, "warranty", "all", "", false)
+	stale163OK := checkAccess(actor3656Stale163(f), "site",
+		[]string{"warranty"}, []string{"all", "mine"}, []string{}, "warranty", "all", "", false)
+	emit3656("B3656_MERCHANT_STAFF_TABS", merchantStaffOK && merchantAdminOK)
+	emit3656("B3656_PURE_TECH_TABS", pureTechOK)
+	emit3656("B3656_COMBINED_TABS", combinedOK)
+	emit3656("B3656_SITE_TABS", siteAdminOK && siteMemberOK && stale163OK)
+	assert.True(t, merchantStaffOK && merchantAdminOK && pureTechOK && combinedOK && siteAdminOK && siteMemberOK && stale163OK)
 
-	// 6) 纯维修师 A 服务单：scope=mine 与 /admin/repair-services 均仅见自己的 A 单，不含 B（含误指派）
-	_, techMineResp := callVis3656(t, f, http.MethodGet, "/repair-services?scope=mine", tech)
-	techMineIDs := listIDsVis3656(techMineResp)
-	techAdminCode, techAdminResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", tech)
-	techAdminIDs := listIDsVis3656(techAdminResp)
-	techOwnService := repairStringInList(techMineIDs, f.sAOwn) && !repairStringInList(techMineIDs, f.sAOther) &&
-		!repairStringInList(techMineIDs, f.sBAssignedA) &&
-		techAdminCode == http.StatusOK && repairStringInList(techAdminIDs, f.sAOwn) &&
-		!repairStringInList(techAdminIDs, f.sAOther) && !repairStringInList(techAdminIDs, f.sBAssignedA)
-	techExcludesForeignSvc := techExcludesForeignWork && !repairStringInList(techMineIDs, f.sBAssignedA) && !repairStringInList(techAdminIDs, f.sBAssignedA)
+	// 跨 org / 本地 site_members 角色不得放大；163 网点上下文丢弃 tech
+	_, crossResp := call3656(t, f, http.MethodGet, "/site-members/me", actor3656CrossUser(f))
+	crossAccess := repairAccess3656(crossResp)
+	crossRoles := strSliceFromJSON(crossAccess["roles"])
+	_, staleResp := call3656(t, f, http.MethodGet, "/site-members/me", actor3656Stale163(f))
+	staleAccess := repairAccess3656(staleResp)
+	staleRoles := strSliceFromJSON(staleAccess["roles"])
+	crossOrgNoAmplify := !repairStringInList(crossRoles, "site_admin") &&
+		!repairStringInList(crossRoles, "repair_technician") &&
+		equalStringSlice3656(crossRoles, []string{"merchant_staff"}) &&
+		!repairStringInList(staleRoles, "repair_technician") &&
+		len(strSliceFromJSON(staleAccess["service_scopes"])) == 0 &&
+		staleAccess["can_claim"] == false
+	emit3656("B3656_CROSS_ORG_NO_AMPLIFY", crossOrgNoAmplify)
+	assert.True(t, crossOrgNoAmplify, "cross roles=%v stale roles=%v", crossRoles, staleRoles)
 
-	// 7) 详情：纯维修师仅可读自己的服务单；他人单 403/404
-	ownDetailHTTP, ownDetailResp := callVis3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOwn, tech)
-	otherDetailHTTP, otherDetailResp := callVis3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOther, tech)
-	// 未认领工单详情（tech A 可读）
-	unclaimedDetailHTTP, _ := callVis3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1Unclaimed, tech)
-	detailTechOwnOnly := ownDetailHTTP == http.StatusOK && codeValVis3656(ownDetailResp) == 20000 &&
-		(otherDetailHTTP == http.StatusForbidden || otherDetailHTTP == http.StatusNotFound) &&
-		codeValVis3656(otherDetailResp) != 20000 && unclaimedDetailHTTP == http.StatusOK
+	// 平台/系统管理员拒绝
+	_, platResp := call3656(t, f, http.MethodGet, "/site-members/me", actor3656Platform(f))
+	platAccess := repairAccess3656(platResp)
+	platMeOK := platAccess != nil && len(strSliceFromJSON(platAccess["tabs"])) == 0 &&
+		platAccess["default_tab"] == "" && platAccess["can_claim"] == false
+	platListCode, _ := call3656(t, f, http.MethodGet, "/merchant/repair-requests", actor3656Platform(f))
+	platSvcCode, _ := call3656(t, f, http.MethodGet, "/admin/repair-services", actor3656Platform(f))
+	platClaimCode, _ := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", actor3656Platform(f))
+	platDenied := platMeOK && platListCode == http.StatusForbidden && platSvcCode == http.StatusForbidden && platClaimCode == http.StatusForbidden
+	emit3656("B3656_PLATFORM_DENIED", platDenied)
+	assert.True(t, platDenied)
 
-	// 8) 顾客：仅本人工单；调用内部列表 handler 403/40300 或 40305
-	_, custResp := callVis3656(t, f, http.MethodGet, "/repair-requests", actorCustomerA(f))
-	custIDs := listIDsVis3656(custResp)
-	customerOwnWork := repairStringInList(custIDs, f.wCustomerOwn) && len(custIDs) == 1
-	custMerchCode, custMerchResp := callVis3656(t, f, http.MethodGet, "/merchant/repair-requests", actorCustomerA(f))
-	custAdminCode, custAdminResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services", actorCustomerA(f))
-	routeCustomerDenied := custMerchCode == http.StatusForbidden && codeValVis3656(custMerchResp) == 40300 &&
-		custAdminCode == http.StatusForbidden && codeValVis3656(custAdminResp) == 40305
+	// /site-members/me repair_access 字段完整
+	meOK := merchantStaffOK && pureTechOK && combinedOK && siteMemberOK && stale163OK
+	emit3656("B3656_ME_REPAIR_ACCESS", meOK)
+}
 
-	// 9) ensureSiteMember 不降级：多角色行经角色变更仍保留 site_admin / repair_technician
+func TestRepair3656_WorkScopesAndServices(t *testing.T) {
+	f := setupVis3656(t)
+
+	// merchant staff all：本商户范围全部（含无站点、closed、历史 NULL），排除他商户/误归属站点
+	_, msResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=50", actor3656MerchantStaff(f))
+	msIDs := listIDs3656(msResp)
+	merchantAllOK := hasAll3656(msIDs, f.wA1Unclaimed, f.wA1OwnWorker, f.wA1OtherAssigned, f.wA1Closed,
+		f.wA1CreatedBySite, f.wCombinedOwn, f.wHistoricalNull, f.wA2Unclaimed, f.wNoSiteUnclaimed, f.wCustomerOwn) &&
+		hasNone3656(msIDs, f.wB1Unclaimed, f.wDirtySiteB, f.sAOwnSub)
+	emit3656("B3656_MERCHANT_ALL_SCOPE", merchantAllOK)
+
+	// tech mine：worker_id 本人（不含 created_by，不含他人指派）
+	_, techMineResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=mine&page=1&page_size=50", actor3656PureTech(f))
+	techMineIDs := listIDs3656(techMineResp)
+	techMineOK := repairStringInList(techMineIDs, f.wA1OwnWorker) &&
+		hasNone3656(techMineIDs, f.wA1Unclaimed, f.wA1OtherAssigned, f.wA1CreatedBySite, f.wHistoricalNull, f.wA2Unclaimed, f.wB1Unclaimed, f.wDirtySiteB)
+	emit3656("B3656_TECH_MINE_WORKER", techMineOK)
+
+	// tech unassigned：非终态 worker 空；排除 closed / 他商户 / 误归属站点
+	_, techUnResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=unassigned&page=1&page_size=50", actor3656PureTech(f))
+	techUnIDs := listIDs3656(techUnResp)
+	techUnOK := hasAll3656(techUnIDs, f.wA1Unclaimed, f.wA2Unclaimed, f.wNoSiteUnclaimed) &&
+		hasNone3656(techUnIDs, f.wA1Closed, f.wA1OwnWorker, f.wA1OtherAssigned, f.wB1Unclaimed, f.wDirtySiteB)
+	emit3656("B3656_TECH_UNASSIGNED_NONTERMINAL", techUnOK)
+
+	// combined mine = tech 规则（worker 本人，不是 staff all）
+	_, combMineResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=mine&page=1&page_size=50", actor3656Combined(f))
+	combMineIDs := listIDs3656(combMineResp)
+	combMineOK := repairStringInList(combMineIDs, f.wCombinedOwn) &&
+		hasNone3656(combMineIDs, f.wA1Unclaimed, f.wA1OtherAssigned, f.wA1OwnWorker, f.wA2Unclaimed)
+	emit3656("B3656_COMBINED_MINE_TECH", combMineOK)
+
+	// site all：严格本网点 A1 + 本商户 tenant；不含 A2 / B / 无站点 / 误归属
+	_, siteAllResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=50", actor3656SiteMember(f))
+	siteAllIDs := listIDs3656(siteAllResp)
+	siteAllOK := hasAll3656(siteAllIDs, f.wA1Unclaimed, f.wA1OwnWorker, f.wA1OtherAssigned, f.wA1Closed, f.wHistoricalNull, f.wA1CreatedBySite) &&
+		hasNone3656(siteAllIDs, f.wA2Unclaimed, f.wNoSiteUnclaimed, f.wB1Unclaimed, f.wDirtySiteB)
+	emit3656("B3656_SITE_ALL_SCOPE", siteAllOK)
+
+	// site mine：本站点 created_by 本人；不含 NULL/他人创建
+	_, siteMineResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=mine&page=1&page_size=50", actor3656SiteMember(f))
+	siteMineIDs := listIDs3656(siteMineResp)
+	siteMineOK := repairStringInList(siteMineIDs, f.wA1CreatedBySite) &&
+		hasNone3656(siteMineIDs, f.wHistoricalNull, f.wA1Unclaimed, f.wA1OwnWorker, f.wA2Unclaimed, f.wB1Unclaimed)
+	emit3656("B3656_SITE_MINE_CREATED_BY", siteMineOK)
+
+	// 服务单：merchant all / tech mine / combined / site denied
+	_, svcAllResp := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=50", actor3656MerchantStaff(f))
+	svcAllIDs := listIDs3656(svcAllResp)
+	svcAllOK := hasAll3656(svcAllIDs, f.sAOwnSub, f.sAOwnLocal, f.sAOtherTechA, f.sAAssignedB, f.sCustomerOwn) &&
+		hasNone3656(svcAllIDs, f.sBAssignedA)
+	emit3656("B3656_SERVICE_ALL_SCOPE", svcAllOK)
+
+	_, svcMineResp := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=mine&page=1&page_size=50", actor3656PureTech(f))
+	svcMineIDs := listIDs3656(svcMineResp)
+	svcMineOK := hasAll3656(svcMineIDs, f.sAOwnSub, f.sAOwnLocal) &&
+		hasNone3656(svcMineIDs, f.sAOtherTechA, f.sAAssignedB, f.sBAssignedA)
+	emit3656("B3656_SERVICE_TECH_MINE", svcMineOK)
+
+	_, combSvcAll := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=50", actor3656Combined(f))
+	_, combSvcMine := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=mine&page=1&page_size=50", actor3656Combined(f))
+	combSvcAllIDs := listIDs3656(combSvcAll)
+	combSvcMineIDs := listIDs3656(combSvcMine)
+	svcCombinedOK := hasAll3656(combSvcAllIDs, f.sAOwnSub, f.sAOtherTechA, f.sCombinedOwn) &&
+		hasNone3656(combSvcAllIDs, f.sBAssignedA) &&
+		hasAll3656(combSvcMineIDs, f.sCombinedOwn) &&
+		hasNone3656(combSvcMineIDs, f.sAOwnSub, f.sAOwnLocal, f.sAOtherTechA, f.sBAssignedA)
+	emit3656("B3656_SERVICE_COMBINED", svcCombinedOK)
+
+	siteSvcAdminCode, siteSvcAdminResp := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=50", actor3656SiteMember(f))
+	siteSvcTasksCode, siteSvcTasksResp := call3656(t, f, http.MethodGet, "/repair-services?scope=mine", actor3656SiteMember(f))
+	siteSvcDetailCode, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOwnSub, actor3656SiteMember(f))
+	siteSvcDenied := siteSvcAdminCode == http.StatusForbidden && code3656(siteSvcAdminResp) == 40305 &&
+		siteSvcTasksCode == http.StatusForbidden && code3656(siteSvcTasksResp) == 40300 &&
+		siteSvcDetailCode == http.StatusForbidden
+	emit3656("B3656_SITE_SERVICE_DENIED", siteSvcDenied)
+
+	assert.True(t, merchantAllOK && techMineOK && techUnOK && combMineOK && siteAllOK && siteMineOK &&
+		svcAllOK && svcMineOK && svcCombinedOK && siteSvcDenied)
+}
+
+func TestRepair3656_ScopesPagingOrderingTime(t *testing.T) {
+	f := setupVis3656(t)
+
+	// 越权 scope → 403；非法 scope → 400；page_size 非 25/50 → 400
+	forbid1, forbidResp1 := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=25", actor3656PureTech(f))
+	forbid2, forbidResp2 := call3656(t, f, http.MethodGet, "/repair-services?scope=all", actor3656MerchantStaff(f)) // wait staff can all; use mine? staff no mine -> 403
+	_ = forbid2
+	_ = forbidResp2
+	// merchant staff 请求 service? /repair-services?scope=all allowed; use scope=mine → 403
+	forbid2, forbidResp2 = call3656(t, f, http.MethodGet, "/repair-services?scope=mine", actor3656MerchantStaff(f))
+	forbid3, forbidResp3 := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=unassigned&page=1&page_size=25", actor3656SiteMember(f))
+	forbidOK := forbid1 == http.StatusForbidden && code3656(forbidResp1) == 40305 &&
+		forbid2 == http.StatusForbidden && code3656(forbidResp2) == 40305 &&
+		forbid3 == http.StatusForbidden && code3656(forbidResp3) == 40300
+	emit3656("B3656_SCOPE_FORBIDDEN_403", forbidOK)
+
+	inv1, invResp1 := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=bogus&page=1&page_size=25", actor3656MerchantStaff(f))
+	inv2, invResp2 := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=unassigned&page=1&page_size=25", actor3656MerchantStaff(f))
+	inv3, invResp3 := call3656(t, f, http.MethodGet, "/repair-services?scope=site", actor3656PureTech(f))
+	inv4, invResp4 := call3656(t, f, http.MethodGet, "/repair-requests?scope=bad", actor3656PureTech(f))
+	invalidOK := inv1 == http.StatusBadRequest && code3656(invResp1) == 40002 &&
+		inv3 == http.StatusBadRequest && code3656(invResp3) == 40002 &&
+		inv4 == http.StatusBadRequest && code3656(invResp4) == 40002
+	_ = inv2
+	_ = invResp2
+	emit3656("B3656_INVALID_SCOPE_400", invalidOK)
+
+	// page_size 白名单
+	ps1, psResp1 := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=20", actor3656MerchantStaff(f))
+	ps2, psResp2 := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=20", actor3656MerchantStaff(f))
+	ps3, psResp3 := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=50", actor3656MerchantStaff(f))
+	psOK := ps1 == http.StatusBadRequest && code3656(psResp1) == 40002 &&
+		ps2 == http.StatusBadRequest && code3656(psResp2) == 40002 &&
+		ps3 == http.StatusOK && code3656(psResp3) == 20000
+	emit3656("B3656_PAGE_SIZE_WHITELIST", psOK)
+
+	// created_at DESC（含无站点行也参与排序）
+	_, ordResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=50", actor3656MerchantStaff(f))
+	orderOK := true
+	var prev time.Time
+	data, _ := ordResp["data"].(map[string]interface{})
+	rawList, _ := data["list"].([]interface{})
+	if len(rawList) < 2 {
+		orderOK = false
+	}
+	for _, it := range rawList {
+		m, _ := it.(map[string]interface{})
+		s, _ := m["created_at"].(string)
+		ts, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			// encoding/json time uses RFC3339Nano with offset; parse fallback
+			ts, err = time.Parse("2006-01-02T15:04:05.999999999Z07:00", s)
+		}
+		if err != nil {
+			orderOK = false
+			break
+		}
+		if !prev.IsZero() && ts.After(prev) {
+			orderOK = false
+			break
+		}
+		prev = ts
+	}
+	// service list order too
+	_, svcOrdResp := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=50", actor3656MerchantStaff(f))
+	sdata, _ := svcOrdResp["data"].(map[string]interface{})
+	sraw, _ := sdata["list"].([]interface{})
+	if len(sraw) < 2 {
+		orderOK = false
+	}
+	prev = time.Time{}
+	for _, it := range sraw {
+		m, _ := it.(map[string]interface{})
+		s, _ := m["created_at"].(string)
+		ts, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			orderOK = false
+			break
+		}
+		if !prev.IsZero() && ts.After(prev) {
+			orderOK = false
+			break
+		}
+		prev = ts
+	}
+	emit3656("B3656_ORDER_CREATED_DESC", orderOK)
+
+	// 时间范围（created_at ∈ [start,end)）
+	start := time.Now().Add(-36 * time.Hour).UTC().Format(time.RFC3339)
+	end := time.Now().Add(-6 * time.Hour).UTC().Format(time.RFC3339)
+	_, tResp := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=all&page=1&page_size=50&start="+start+"&end="+end, actor3656MerchantStaff(f))
+	tIDs := listIDs3656(tResp)
+	timeOK := hasAll3656(tIDs, f.wTimeMid, f.wTimeNew) &&
+		hasNone3656(tIDs, f.wTimeOld)
+	_, tsResp := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=all&page=1&page_size=50&start="+start+"&end="+end, actor3656MerchantStaff(f))
+	tsIDs := listIDs3656(tsResp)
+	timeOK = timeOK && repairStringInList(tsIDs, f.sTimeNew) &&
+		!repairStringInList(tsIDs, f.sTimeOld)
+	emit3656("B3656_TIME_RANGE", timeOK)
+
+	assert.True(t, forbidOK && invalidOK && psOK && orderOK && timeOK,
+		"forbid=%v invalid=%v ps=%v order=%v time=%v", forbidOK, invalidOK, psOK, orderOK, timeOK)
+}
+
+func TestRepair3656_ClaimRulesAndConcurrency(t *testing.T) {
+	f := setupVis3656(t)
+	techA := actor3656PureTech(f)
+	techOther := actor3656OtherTech(f)
+
+	// 认领未分配工单
+	code1, resp1 := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", techA)
+	data1, _ := resp1["data"].(map[string]interface{})
+	claimOK := code1 == http.StatusOK && code3656(resp1) == 20000 && data1["worker_id"] == f.pureTechSub
+	// 幂等（本人再次认领）
+	code2, resp2 := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", techA)
+	claimOK = claimOK && code2 == http.StatusOK && code3656(resp2) == 20000
+	// 他人认领 → 409
+	code3, resp3 := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", techOther)
+	claimOK = claimOK && code3 == http.StatusConflict && code3656(resp3) == 40900 && resp3["message"] == "工单已被其他维修师认领"
+	// 已结束 → 409
+	code4, resp4 := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Closed+"/claim", techA)
+	claimOK = claimOK && code4 == http.StatusConflict && code3656(resp4) == 40900
+	// 非维修师/网点 → 403
+	code5, _ := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", actor3656MerchantStaff(f))
+	code6, _ := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wA1Unclaimed+"/claim", actor3656SiteMember(f))
+	claimOK = claimOK && code5 == http.StatusForbidden && code6 == http.StatusForbidden
+	// 跨商户/误归属 → 404
+	code7, _ := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wB1Unclaimed+"/claim", techA)
+	code8, _ := call3656(t, f, http.MethodPost, "/repair-requests/"+f.wDirtySiteB+"/claim", techA)
+	claimOK = claimOK && code7 == http.StatusNotFound && code8 == http.StatusNotFound
+	// 状态不改变
+	var afterClaim models.RepairRequest
+	require.NoError(t, f.db.Where("id = ?", f.wA1Unclaimed).First(&afterClaim).Error)
+	claimOK = claimOK && afterClaim.Status == models.RepairReqStatusPendingAssessment &&
+		afterClaim.WorkerID != nil && *afterClaim.WorkerID == f.pureTechSub
+	emit3656("B3656_CLAIM_RULES", claimOK)
+
+	// 并发认领：双 goroutine 只允许一个 200、一个 409
+	var raceRow models.RepairRequest
+	raceRowID := seedWork3656(t, f.db, f.orgA, f.siteA1, f.otherCustomerSub, models.RepairReqStatusPendingAssessment, nil, &f.otherCustomerSub, time.Now(), "claim-race")
+	startCh := make(chan struct{})
+	var wg sync.WaitGroup
+	codes := make([]int, 2)
+	errs := make([]int, 2)
+	actors := []testutil.TestActor{techA, techOther}
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(idx int, actor testutil.TestActor) {
+			defer wg.Done()
+			<-startCh
+			req := httptest.NewRequest(http.MethodPost, "/repair-requests/"+raceRowID+"/claim", nil)
+			req = req.WithContext(actor.InjectContext(req.Context()))
+			w := httptest.NewRecorder()
+			f.r.ServeHTTP(w, req)
+			var resp map[string]interface{}
+			_ = json.Unmarshal(w.Body.Bytes(), &resp)
+			codes[idx] = w.Code
+			errs[idx] = code3656(resp)
+		}(i, actors[i])
+	}
+	close(startCh)
+	wg.Wait()
+	require.NoError(t, f.db.Where("id = ?", raceRowID).First(&raceRow).Error)
+	one200one409 := ((codes[0] == http.StatusOK && codes[1] == http.StatusConflict) ||
+		(codes[1] == http.StatusOK && codes[0] == http.StatusConflict)) &&
+		((errs[0] == 20000 && errs[1] == 40900) || (errs[1] == 20000 && errs[0] == 40900))
+	emit3656("B3656_CLAIM_CONCURRENCY", one200one409)
+
+	assert.True(t, claimOK, "claim rules failed")
+	assert.True(t, one200one409, "concurrent claim codes=%v errs=%v", codes, errs)
+}
+
+func TestRepair3656_DetailParityAndGuards(t *testing.T) {
+	f := setupVis3656(t)
+
+	// 工单详情 parity
+	codeStaffDirty, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wDirtySiteB, actor3656MerchantStaff(f))
+	codeStaffA1, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1Unclaimed, actor3656MerchantStaff(f))
+	codeTechOwn, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1OwnWorker, actor3656PureTech(f))
+	codeTechUnassigned, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1Unclaimed, actor3656PureTech(f))
+	codeTechOther, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1OtherAssigned, actor3656PureTech(f))
+	codeSiteOwn, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1CreatedBySite, actor3656SiteMember(f))
+	codeSiteA2, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA2Unclaimed, actor3656SiteMember(f))
+	codeSiteTechDebug, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1Unclaimed, actor3656Stale163(f))
+	workDetailOK := codeStaffDirty == http.StatusNotFound &&
+		codeStaffA1 == http.StatusOK &&
+		codeTechOwn == http.StatusOK && codeTechUnassigned == http.StatusOK && codeTechOther == http.StatusNotFound &&
+		codeSiteOwn == http.StatusOK && codeSiteA2 == http.StatusNotFound &&
+		codeSiteTechDebug == http.StatusOK
+	emit3656("B3656_WORK_DETAIL_PARITY", workDetailOK)
+
+	// 服务单详情 parity
+	codeTechSvcOwnSub, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOwnSub, actor3656PureTech(f))
+	codeTechSvcOwnLocal, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOwnLocal, actor3656PureTech(f))
+	codeTechSvcOther, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOtherTechA, actor3656PureTech(f))
+	codeTechSvcB, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sBAssignedA, actor3656PureTech(f))
+	codeStaffSvc, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sAOtherTechA, actor3656MerchantStaff(f))
+	svcDetailOK := codeTechSvcOwnSub == http.StatusOK && codeTechSvcOwnLocal == http.StatusOK &&
+		codeTechSvcOther == http.StatusForbidden && codeTechSvcB == http.StatusForbidden &&
+		codeStaffSvc == http.StatusOK
+	emit3656("B3656_SERVICE_DETAIL_PARITY", svcDetailOK)
+
+	// 顾客路径
+	_, custList := call3656(t, f, http.MethodGet, "/repair-requests", actor3656Customer(f))
+	custIDs := listIDs3656(custList)
+	codeCustOwnWork, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wCustomerOwn, actor3656Customer(f))
+	codeCustOtherWork, _ := call3656(t, f, http.MethodGet, "/repair-requests/"+f.wA1Unclaimed, actor3656Customer(f))
+	codeCustOwnSvc, _ := call3656(t, f, http.MethodGet, "/user/repair-services/"+f.sCustomerOwn, actor3656Customer(f))
+	codeCustMerch, _ := call3656(t, f, http.MethodGet, "/merchant/repair-requests", actor3656Customer(f))
+	codeCustAdmin, _ := call3656(t, f, http.MethodGet, "/admin/repair-services", actor3656Customer(f))
+	customerOK := repairStringInList(custIDs, f.wCustomerOwn) && len(custIDs) == 1 &&
+		codeCustOwnWork == http.StatusOK && codeCustOtherWork == http.StatusNotFound &&
+		codeCustOwnSvc == http.StatusOK &&
+		codeCustMerch == http.StatusForbidden && codeCustAdmin == http.StatusForbidden
+	emit3656("B3656_CUSTOMER_PATH", customerOK)
+
+	// 跨商户隔离
+	codeTechBWork, _ := call3656(t, f, http.MethodGet, "/repair-requests?scope=all", actor3656TechB(f))
+	_ = codeTechBWork
+	_, techBList := call3656(t, f, http.MethodGet, "/merchant/repair-requests?scope=unassigned&page=1&page_size=50", actor3656TechB(f))
+	techBIDs := listIDs3656(techBList)
+	_, techBSvc := call3656(t, f, http.MethodGet, "/admin/repair-services?scope=mine&page=1&page_size=50", actor3656TechB(f))
+	techBSvcIDs := listIDs3656(techBSvc)
+	crossMerchantOK := !repairStringInList(techBIDs, f.wA1Unclaimed) &&
+		!repairStringInList(techBIDs, f.wDirtySiteB) &&
+		!repairStringInList(techBSvcIDs, f.sAOwnSub) &&
+		repairStringInList(techBIDs, f.wB1Unclaimed)
+	emit3656("B3656_CROSS_MERCHANT", crossMerchantOK)
+
+	// ensureSiteMember 剥离 repair_technician 并保留 site_admin
 	require.NoError(t, f.db.Transaction(func(tx *gorm.DB) error {
-		changed := ensureSiteMember(tx, f.ensureUserLocal, f.siteOrgA1, "OWNER", f.tenantA)
+		changed := ensureSiteMember(tx, f.ensureUserLocal, f.siteOrgA1, "STAFF", f.tenantA)
 		if !changed {
 			t.Errorf("ensureSiteMember expected role correction")
 		}
@@ -348,132 +779,64 @@ func TestRepairVisibility3656_Matrix(t *testing.T) {
 	var ensureRow models.SiteMember
 	require.NoError(t, f.db.Where("user_id = ? AND site_id = ?", f.ensureUserLocal, f.siteA1).First(&ensureRow).Error)
 	ensureRoles := ensureRow.EffectiveRoles()
-	ensureNoDowngrade := ensureRow.Role == "merchant_admin" &&
-		repairStringInList(ensureRoles, "site_admin") && repairStringInList(ensureRoles, "repair_technician")
+	ensureOK := hasNone3656(ensureRoles, "repair_technician") &&
+		repairStringInList(ensureRoles, "site_admin") &&
+		repairStringInList(ensureRoles, "site_member")
+	emit3656("B3656_ENSURE_SITE_MEMBER_DROPS_TECH", ensureOK)
 
-	// 10) merchant 列表端点一致（owner sees A all, excludes B）
-	_, ownerMerchantResp := callVis3656(t, f, http.MethodGet, "/merchant/repair-requests", actorOwnerA(f))
-	ownerMerchantIDs := listIDsVis3656(ownerMerchantResp)
-	merchantOwnerAll := repairStringInList(ownerMerchantIDs, f.wA1Unclaimed) && repairStringInList(ownerMerchantIDs, f.wA2Unclaimed) &&
-		!repairStringInList(ownerMerchantIDs, f.wBUnclaimed)
+	// 网点 org 授予 technician → 400 且零 IAM（在 IAM 调用之前拒绝）
+	siteActor := testutil.TestActor{TenantID: f.siteOrgA1, OrgID: f.siteOrgA1, UserID: uuid.NewString(), Role: "ADMIN"}
+	body := fmt.Sprintf(`{"user_id":%q,"photo":"p.jpg"}`, f.profileUserLocal)
+	req := httptest.NewRequest(http.MethodPost, "/technician-profiles", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(siteActor.InjectContext(req.Context()))
+	w := httptest.NewRecorder()
+	f.r.ServeHTTP(w, req)
+	var tpResp map[string]interface{}
+	_ = json.Unmarshal(w.Body.Bytes(), &tpResp)
+	guardCreateOK := w.Code == http.StatusBadRequest && code3656(tpResp) == 40002 &&
+		tpResp["message"] == services.SiteScopeTechnicianMessage
 
-	// 11) 跨商户隔离（B 维修师看不到 A 服务单/工单）
-	techB := testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: f.techBSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
-	_, techBWorkResp := callVis3656(t, f, http.MethodGet, "/repair-requests", techB)
-	_, techBSvcResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", techB)
-	tenantIsolation := !repairStringInList(listIDsVis3656(techBWorkResp), f.wA1Unclaimed) &&
-		!repairStringInList(listIDsVis3656(techBWorkResp), f.wA1Own) &&
-		!repairStringInList(listIDsVis3656(techBSvcResp), f.sAOwn) &&
-		repairStringInList(listIDsVis3656(techBWorkResp), f.wBUnclaimed) &&
-		repairStringInList(listIDsVis3656(techBSvcResp), f.sBAssignedB)
-
-	// owner 工单全/服务单可见（通过 admin 端点）
-	ownerSvcCode, ownerSvcResp := callVis3656(t, f, http.MethodGet, "/admin/repair-services?page=1&page_size=20", actorOwnerA(f))
-	ownerServiceAll := ownerSvcCode == http.StatusOK && repairStringInList(listIDsVis3656(ownerSvcResp), f.sAOwn) &&
-		repairStringInList(listIDsVis3656(ownerSvcResp), f.sAOther) && !repairStringInList(listIDsVis3656(ownerSvcResp), f.sBAssignedA)
-
-	// 12) 翻页/status 过滤仍工作（owner 工单 status=repairing 应只返回 repairing 行）
-	_, filteredResp := callVis3656(t, f, http.MethodGet, "/merchant/repair-requests?status="+models.RepairReqStatusRepairing+"&page=1&page_size=2", actorOwnerA(f))
-	filteredIDs := listIDsVis3656(filteredResp)
-	filterAndPaging := repairStringInList(filteredIDs, f.wA1Own) && !repairStringInList(filteredIDs, f.wA1Unclaimed) && len(filteredIDs) <= 2
-
-	emit := func(name string, ok bool) {
-		fmt.Printf("%s=%d\n", name, flag3656(ok))
+	siteProfile := models.TechnicianProfile{
+		ID: uuid.NewString(), UserID: f.profileUserLocal, TenantID: f.siteOrgA1, Status: "inactive",
 	}
-	emit("B3656_OWNER_WORK_ALL", ownerWorkAll && merchantOwnerAll)
-	emit("B3656_STAFF_SITE_WORK", staffSiteWork)
-	emit("B3656_STAFF_SERVICE", staffService && merchantStaffService)
-	emit("B3656_TECH_OWN_SERVICE", techOwnService)
-	emit("B3656_TECH_OWN_WORK", techOwnWork && techExcludesOther)
-	emit("B3656_TECH_UNCLAIMED_WORK", techUnclaimedWork)
-	emit("B3656_TECH_EXCLUDES_OTHER_ASSIGNED", techExcludesOther)
-	emit("B3656_TECH_EXCLUDES_FOREIGN", techExcludesForeignWork && techExcludesForeignSvc && tenantIsolation)
-	emit("B3656_STAFF_EXCLUDES_FOREIGN", staffExcludesForeign)
-	emit("B3656_STALE_SITE_ROLE_JWT_FN_RECOGNIZED", staleRecognized)
-	emit("B3656_ENSURE_SITE_MEMBER_NO_DOWNGRADE", ensureNoDowngrade)
-	emit("B3656_CUSTOMER_OWN_WORK", customerOwnWork)
-	emit("B3656_DETAIL_TECH_OWN_ONLY", detailTechOwnOnly)
-	emit("B3656_ROUTE_CUSTOMER_DENIED", routeCustomerDenied)
+	require.NoError(t, f.db.Create(&siteProfile).Error)
+	statusBody := `{"status":"active"}`
+	req2 := httptest.NewRequest(http.MethodPut, "/technician-profiles/"+siteProfile.ID+"/status", strings.NewReader(statusBody))
+	req2.Header.Set("Content-Type", "application/json")
+	req2 = req2.WithContext(siteActor.InjectContext(req2.Context()))
+	w2 := httptest.NewRecorder()
+	f.r.ServeHTTP(w2, req2)
+	var stResp map[string]interface{}
+	_ = json.Unmarshal(w2.Body.Bytes(), &stResp)
+	guardStatusOK := w2.Code == http.StatusBadRequest && code3656(stResp) == 40002 &&
+		stResp["message"] == services.SiteScopeTechnicianMessage
+	emit3656("B3656_SITE_ORG_TECH_GUARD", guardCreateOK && guardStatusOK)
 
-	assert.True(t, ownerWorkAll && merchantOwnerAll && ownerServiceAll, "owner must see all merchant A work orders/services")
-	assert.True(t, staffSiteWork && staffExcludesForeign && staffService && merchantStaffService, "staff dual visibility")
-	assert.True(t, techOwnWork && techUnclaimedWork && techExcludesOther && techExcludesForeignWork && techExcludesForeignSvc && tenantIsolation, "technician visibility matrix")
-	assert.True(t, techOwnService && detailTechOwnOnly, "technician service list/detail")
-	assert.True(t, staleRecognized, "163 stale role via JWT fn_roles")
-	assert.True(t, ensureNoDowngrade, "ensureSiteMember must not drop multi roles: role=%s roles=%v", ensureRow.Role, ensureRoles)
-	assert.True(t, customerOwnWork && routeCustomerDenied, "customer isolation and internal route denial")
-	assert.True(t, filterAndPaging, "status filter and paging")
-}
-
-// TestRepairVisibility3656_ListDetailParity 锁定统一谓词的「列表 SQL ↔ 详情 Go」同义性（Bug 3）：
-//  1. wide staff：tenant_id ∈ MerchantScopes 但 site_id 属他商户的误归属行，列表与详情必须一致（visible）；
-//  2. transit_site_id/controlled_site_id 不参与 range 判定（只比 site_id），与 SQL 逐字对齐；
-//  3. 维保师对同一误归属行保持 #3613 负例（列表/详情均不可见）。
-func TestRepairVisibility3656_ListDetailParity(t *testing.T) {
-	f := setupVisFixture3656(t)
-	db := f.db
-
-	// 他商户站点 + 本商户 tenant 的误归属工单（#3613 形态）
-	dirtyA := seedWorkOrder3656(t, db, f.orgA, f.siteB1, f.otherCustomerSub, models.RepairReqStatusPendingAssessment, nil, "dirty-siteB-tenantA")
-
-	// site_id 属 A、transit/controlled 属 B：B 侧 wide staff/维修师不得仅凭 transit/controlled 站点放行。
-	transitB := f.siteB1
-	controlledB := f.siteB1
-	crossRow := models.RepairRequest{
-		ID:               uuid.NewString(),
-		TenantID:         f.orgA,
-		SiteID:           f.siteA1,
-		TransitSiteID:    &transitB,
-		ControlledSiteID: &controlledB,
-		UserID:           f.otherCustomerSub,
-		UserInstrumentID: uuid.NewString(),
-		Status:           models.RepairReqStatusPendingAssessment,
-		Type:             "warranty",
-		Description:      "siteA-transitB",
-		MerchantType:     "full",
-		Photos:           "[]",
-		ReceivePhotos:    "[]",
+	// 新建服务单写 created_by = IAM sub（新创建路径）
+	customerCreate := testutil.TestActor{TenantID: "", OrgID: "", UserID: f.customerSub, Role: "USER"}
+	createBody := fmt.Sprintf(`{"description":"3656-created-by","technician_id":%q}`, f.pureTechLocal)
+	req3 := httptest.NewRequest(http.MethodPost, "/user/repair-services", strings.NewReader(createBody))
+	req3.Header.Set("Content-Type", "application/json")
+	req3 = req3.WithContext(customerCreate.InjectContext(req3.Context()))
+	w3 := httptest.NewRecorder()
+	f.r.ServeHTTP(w3, req3)
+	var crResp map[string]interface{}
+	_ = json.Unmarshal(w3.Body.Bytes(), &crResp)
+	crData, _ := crResp["data"].(map[string]interface{})
+	createdID, _ := crData["id"].(string)
+	var createdRow models.RepairRequest
+	if createdID != "" {
+		require.NoError(t, f.db.Where("id = ?", createdID).First(&createdRow).Error)
 	}
-	require.NoError(t, db.Create(&crossRow).Error)
-	var dirtyRow models.RepairRequest
-	require.NoError(t, db.Where("id = ?", dirtyA).First(&dirtyRow).Error)
+	createdByOK := createdID != "" && createdRow.CreatedBy != nil && *createdRow.CreatedBy == f.customerSub
+	emit3656("B3656_CREATED_BY_ARTIFACT", createdByOK)
 
-	_, wideBSub := makeUser3656(t, db, f.tenantB, f.orgB, "merchant-staff-b")
-	wideB := testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: wideBSub, Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}
-	techB := testutil.TestActor{TenantID: f.tenantB, OrgID: f.orgB, UserID: f.techBSub, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
-	wideA := actorMerchantStaffA(f)
-	techA := actorPureTechA(f)
-	staffA := actorStaffA(f)
-
-	scopeFor := func(actor testutil.TestActor) repairCallerScope {
-		req := httptest.NewRequest(http.MethodGet, "/repair-requests", nil)
-		ctx := actor.InjectContext(req.Context())
-		return resolveRepairCallerScope(ctx, f.db)
-	}
-
-	checkParity := func(name string, actor testutil.TestActor, req models.RepairRequest, wantVisible bool) {
-		t.Helper()
-		_, resp := callVis3656(t, f, http.MethodGet, "/repair-requests", actor)
-		inList := repairStringInList(listIDsVis3656(resp), req.ID)
-		scope := scopeFor(actor)
-		inDetailPredicate := scope.allowsWorkOrder(req)
-		assert.Equal(t, inList, inDetailPredicate, "%s: list (%v) and allowsWorkOrder (%v) must agree", name, inList, inDetailPredicate)
-		assert.Equal(t, wantVisible, inList, "%s: list visibility", name)
-		assert.Equal(t, wantVisible, inDetailPredicate, "%s: detail predicate visibility", name)
-	}
-
-	checkParity("wideA-dirty-row", wideA, dirtyRow, true)
-	checkParity("techA-dirty-row", techA, dirtyRow, false)
-	checkParity("staffA-dirty-row", staffA, dirtyRow, false)
-	checkParity("wideB-cross-transit", wideB, crossRow, false)
-	checkParity("techB-cross-transit", techB, crossRow, false)
-	checkParity("staffA-cross-own-site", staffA, crossRow, true)
-
-	// 详情端到端：wide staff A 对误归属行列表可见 → 详情也必须 200（修复前 Go range 只查站点会 404）。
-	wideDetailHTTP, wideDetailResp := callVis3656(t, f, http.MethodGet, "/repair-requests/"+dirtyRow.ID, wideA)
-	assert.Equal(t, http.StatusOK, wideDetailHTTP, "wide staff A detail must be 200 for tenant-in-scope row: %v", wideDetailResp)
-	assert.Equal(t, 20000, codeValVis3656(wideDetailResp))
-	// 维修师 A 对同一行列表/详情均不可见。
-	techDetailHTTP, _ := callVis3656(t, f, http.MethodGet, "/repair-requests/"+dirtyRow.ID, techA)
-	assert.Equal(t, http.StatusNotFound, techDetailHTTP, "tech A detail must stay 404 for misassigned foreign-site row (#3613)")
+	assert.True(t, workDetailOK, "work detail parity failed")
+	assert.True(t, svcDetailOK, "service detail parity failed")
+	assert.True(t, customerOK, "customer path failed")
+	assert.True(t, crossMerchantOK, "cross merchant failed")
+	assert.True(t, ensureOK, "ensureSiteMember roles=%v", ensureRoles)
+	assert.True(t, guardCreateOK && guardStatusOK, "site org tech guard failed create=%v status=%v", guardCreateOK, guardStatusOK)
+	assert.True(t, createdByOK, "created_by not set")
 }

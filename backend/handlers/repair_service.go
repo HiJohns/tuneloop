@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -330,16 +332,32 @@ func normalizeRepairTenant(db *gorm.DB, tenantOrOrg string) string {
 // `record_type` 承载迁移类型（created/quoted/paid/leg_fee/settled...），
 // `worker_id` 存操作者（IAM sub 或 "system"）。写失败仅记日志不阻断主流程。
 func appendRepairServiceTimeline(db *gorm.DB, repairID, operatorID, recordType, comment string) {
-	if err := db.Create(&models.RepairRequestRecord{
+	if err := appendRepairServiceTimelineWithPhotos(db, repairID, operatorID, recordType, comment, nil); err != nil {
+		log.Printf("[RepairService.Timeline] write failed for %s (%s): %v", repairID, recordType, err)
+	}
+}
+
+// appendRepairServiceTimelineWithPhotos writes a timeline record carrying a
+// photos JSON array (used by completion evidence, #3673). The caller owns
+// error handling (Complete wraps it in a transaction so status and record are
+// atomic). A nil slice is persisted as "[]" so jsonb stays valid.
+func appendRepairServiceTimelineWithPhotos(db *gorm.DB, repairID, operatorID, recordType, comment string, photos []string) error {
+	if photos == nil {
+		photos = []string{}
+	}
+	photosJSON, err := json.Marshal(photos)
+	if err != nil {
+		return err
+	}
+	return db.Create(&models.RepairRequestRecord{
 		ID:              uuid.New().String(),
 		RepairRequestID: repairID,
 		WorkerID:        operatorID,
 		RecordType:      recordType,
 		Comment:         comment,
+		Photos:          string(photosJSON),
 		CreatedAt:       time.Now(),
-	}).Error; err != nil {
-		log.Printf("[RepairService.Timeline] write failed for %s (%s): %v", repairID, recordType, err)
-	}
+	}).Error
 }
 
 // repairServiceStaffAllowed 员工/师傅操作目标服务单的归属校验（审计 F1，#688 清单）：
@@ -512,9 +530,11 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 
 	code := genRepairCode(db)
 	now := time.Now()
+	createdBy := userID
 	rr := models.RepairRequest{
 		ID:               uuid.New().String(),
 		UserID:           userID,
+		CreatedBy:        &createdBy,
 		UserInstrumentID: body.UserInstrumentID,
 		Status:           models.RepairReqStatusPendingQuote,
 		Type:             repairServiceTypeVal,
@@ -664,17 +684,19 @@ func (h *RepairServiceHandler) ListMine(c *gin.Context) {
 func (h *RepairServiceHandler) Get(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
-	rr, ok := loadRepairService(db, c.Param("id"))
-	if !ok {
+	var rr models.RepairRequest
+	if err := db.WithContext(database.IdentityCtx(ctx)).
+		Where("id = ? AND type = ?", c.Param("id"), repairServiceTypeVal).First(&rr).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	userID := middleware.GetUserID(ctx)
-	// 双上下文可见性（RS-API-3 / #3656）：顾客按本人归属；
-	// 员工/OWNER 按本商户范围；纯维修师仅可读指派给本人的服务单（同一 Go 谓词）。
+	// 双上下文可见性（RS-API-3 / #3656 Rev3）：顾客按本人归属；
+	// 商户员工/组合按本商户范围（all）；纯维修师仅可读指派给本人的服务单；
+	// 网点/平台/未知 → 403。
 	if rr.UserID != userID {
 		scope := resolveRepairCallerScope(ctx, database.GetDB().WithContext(ctx))
-		if !canViewServiceOrder(rr, scope, db) {
+		if !allowsServiceOrder(&rr, scope) {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 			return
 		}
@@ -1755,12 +1777,35 @@ func (h *RepairServiceHandler) Complete(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "当前状态无法完成维修"})
 		return
 	}
-	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
-		Updates(map[string]interface{}{"status": models.RepairReqStatusDoneRepair, "updated_at": time.Now()}).Error; err != nil {
+	// #3673：完成修理必须拍照留痕（≥1、≤9）；照片校验在权限/租户/状态之后，
+	// 保持既有 403/404/409 语义。
+	var body struct {
+		Photos []string `json:"photos"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(body.Photos) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先拍照留档"})
+		return
+	}
+	if len(body.Photos) > 9 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "维修照片最多 9 张"})
+		return
+	}
+	uid := middleware.GetUserID(ctx)
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
+			Updates(map[string]interface{}{"status": models.RepairReqStatusDoneRepair, "updated_at": time.Now()}).Error; err != nil {
+			return err
+		}
+		return appendRepairServiceTimelineWithPhotos(tx, rr.ID, uid, "repair_completed", "师傅完成修理", body.Photos)
+	}); err != nil {
+		log.Printf("[RepairService.Complete] tx failed for %s: %v", rr.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "完成维修失败"})
 		return
 	}
-	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "repair_completed", "师傅完成修理")
 	code := ""
 	if rr.RepairCode != nil {
 		code = *rr.RepairCode
@@ -2074,52 +2119,35 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
 }
 
-// ListTasks GET /api/repair-services?scope=mine|site&status=<csv>
-// RS-API-2：师傅/员工任务列表。**员工上下文（JWT 有 tid/oid）**——必须以 JWT
-// 作用域：scope=mine → 指派给我（本地用户 id）；scope=site → 本网点（oid，回退 tid）。
+// ListTasks GET /api/repair-services?scope=all|mine&status=<csv>
+// RS-API-2（#3656 Rev3）：维修师/商户员工任务列表。scope 仅接受 all|mine；
+// 无服务单能力（网点/平台/顾客）→ 403 40300；越权 scope → 403；非法值 → 400 40002。
 func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 	ctx := c.Request.Context()
 	authDB := database.GetDB().WithContext(ctx)
 	caller := resolveRepairCallerScope(ctx, authDB)
-	if !caller.hasCapability() {
+	if len(caller.serviceScopes()) == 0 {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
+		return
+	}
+	scopeName, statusCode, errCode, errMsg := parseRepairScopeParam(
+		c.Query("scope"), caller.serviceScopes(), caller.defaultServiceScope(), "service",
+		"scope 仅支持 all 或 mine")
+	if statusCode != 0 {
+		if statusCode == http.StatusBadRequest {
+			errCode = 40002
+		}
+		c.JSON(statusCode, gin.H{"code": errCode, "message": errMsg})
 		return
 	}
 	// #2134/#3656：显式按统一谓词范围过滤，关闭 GORM 自动租户范围（防求交空集）
 	db := authDB.WithContext(database.IdentityCtx(ctx))
-	scope := c.DefaultQuery("scope", "site")
-
 	query := db.Model(&models.RepairRequest{}).Where("type = ?", repairServiceTypeVal)
-	switch scope {
-	case "mine":
-		// 指派给我的（technician_id 双键匹配本地 users.id 与 IAM sub）
-		ids := scopeIdentityIDs(caller)
-		if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
-			c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-			return
-		}
-		query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
-	case "site":
-		// #3656：店员/OWNER → 本商户服务单；纯维修师 → 仅本人服务单（不泄漏商户全量）。
-		if caller.IsStaff || caller.IsOwner {
-			query = applyServiceOrderVisibility(query, caller)
-		} else {
-			ids := scopeIdentityIDs(caller)
-			if len(ids) == 0 || len(caller.MerchantScopes) == 0 {
-				c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}, "total": 0}})
-				return
-			}
-			query = query.Where("tenant_id IN ?", caller.MerchantScopes).Where("CAST(technician_id AS TEXT) IN ?", ids)
-		}
-	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "查询范围只能是本人或本网点"})
-		return
-	}
+	query = applyServiceOrderScope(query, caller, scopeName)
 	if statusParam := c.Query("status"); statusParam != "" {
 		query = query.Where("status IN ?", strings.Split(statusParam, ","))
 	}
-	// #2128：可选时间区间（ISO8601；由前端控制显示范围，默认近 30 天）——
-	// updated_at ∈ [start, end)（含 start、不含 end）
+	// #2128：可选时间区间（ISO8601；兼容移动工作台）—— updated_at ∈ [start, end)
 	if startParam := c.Query("start"); startParam != "" {
 		if t, ok := parseTimeParam(startParam); ok {
 			query = query.Where("updated_at >= ?", t)
@@ -2146,9 +2174,6 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询维修任务失败"})
 		return
 	}
-	// TEMP-DIAG #2134：定位「工作台全 0」——输出上下文与命中行数（确认后移除）
-	log.Printf("[RepairService.ListTasks][diag] scope=%s role=%q tid=%q oid=%q scopes=%v rows=%d",
-		scope, middleware.GetRole(ctx), middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), caller.MerchantScopes, len(list))
 	// #2116 修订：工作台瘦身行需要「提交人」——批量回填 user_name（additive 字段）
 	userIDs := make([]string, 0, len(list))
 	for _, rr := range list {

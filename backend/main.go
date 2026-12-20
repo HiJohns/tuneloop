@@ -910,6 +910,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 
 			// #1879/#3656: merchant repair-request list (PC admin; handler-level unified visibility predicate)
 			authRequired.GET("/merchant/repair-requests", middleware.ExplicitTenantScope(), handlers.ListMerchantRepairRequests)
+			// #3656 Rev3: technician claims an unassigned work order (concurrency-safe conditional UPDATE)
+			authRequired.POST("/repair-requests/:id/claim", middleware.ExplicitTenantScope(), handlers.ClaimRepairRequest)
 
 			// Permission Management (merchant admin only, sys_perm bit 26)
 			permRequired := authRequired.Group("")

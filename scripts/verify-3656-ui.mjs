@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// #3656 Rev2 — 真实 DOM 渲染证据（PC 维修工单/服务单权限分流 + 消息中心维修通知跳转）。
+// #3656 Rev3 — 真实 DOM 渲染证据（PC 维修管理角色矩阵 + 消息中心维修通知跳转）。
 // 用法：node scripts/verify-3656-ui.mjs <roles|notif>
 // 输出：`UI3656_...=<0|1>` 行 + 详情 JSON（stderr）；exit 0 仅当所有断言成立。
 // Chromium 缺失 → CHROMIUM_NOT_FOUND（exit 2，判 FAIL 不得 SKIP）。
@@ -10,7 +10,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MODE = process.argv[2];
-if (MODE !== 'tech' && MODE !== 'roles' && MODE !== 'notif') {
+if (MODE !== 'roles' && MODE !== 'notif') {
   console.error('usage: node scripts/verify-3656-ui.mjs <roles|notif>');
   process.exit(2);
 }
@@ -125,49 +125,181 @@ function modalTexts() {
 function anyModalText() {
   return modalTexts().join('\\n');
 }
+function activePane() {
+  return document.querySelector('.ant-tabs-tabpane-active') || document;
+}
+function scopeLabels() {
+  return Array.from(activePane().querySelectorAll('.ant-radio-group .ant-radio-button-wrapper'))
+    .map((el) => (el.textContent || '').trim());
+}
+function checkedScopeLabels() {
+  return Array.from(activePane().querySelectorAll('.ant-radio-button-wrapper-checked'))
+    .map((el) => (el.textContent || '').trim());
+}
+function clickScope(label) {
+  const el = Array.from(activePane().querySelectorAll('.ant-radio-group .ant-radio-button-wrapper'))
+    .find((node) => (node.textContent || '').trim() === label);
+  if (el) el.click();
+}
+function placeholderTexts() {
+  return Array.from(activePane().querySelectorAll('.ant-select-selection-placeholder'))
+    .map((el) => (el.textContent || '').trim());
+}
+async function trySelectRange() {
+  const input = activePane().querySelector('.ant-picker-range input') || document.querySelector('.ant-picker-range input');
+  if (!input) return { tagShown: false, removedOk: false };
+  input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  input.click();
+  input.focus();
+  await wait(600);
+  const visibleDropdown = () => {
+    const all = Array.from(document.querySelectorAll('.ant-picker-dropdown'));
+    return all.find((el) => !el.classList.contains('ant-picker-dropdown-hidden')
+      && getComputedStyle(el).display !== 'none') || all[0] || null;
+  };
+  const dd = visibleDropdown();
+  const preset = dd ? Array.from(dd.querySelectorAll('button, a, li, div'))
+    .find((el) => (el.textContent || '').trim() === '最近7天') : null;
+  if (preset) {
+    preset.click();
+    await wait(900);
+  }
+  const ddAfterPreset = visibleDropdown();
+  const d19 = preset ? null : (dd ? dd.querySelector('td[title="2026-12-19"]') : null);
+  const d20 = dd ? dd.querySelector('td[title="2026-12-20"]') : null;
+  window.__RANGE_DEBUG = {
+    presetClicked: !!preset,
+    dropdownCount: document.querySelectorAll('.ant-picker-dropdown').length,
+    dropdownClasses: Array.from(document.querySelectorAll('.ant-picker-dropdown')).map((el) => el.className),
+    panelCount: dd ? dd.querySelectorAll('.ant-picker-panel').length : 0,
+    hasDropdown: !!dd || !!ddAfterPreset,
+    tdTitles: dd ? Array.from(dd.querySelectorAll('td[title]')).slice(0, 8).map((el) => el.getAttribute('title')) : [],
+    has19: !!d19, has20: !!d20,
+    buttons: dd ? Array.from(dd.querySelectorAll('button')).map((b) => (b.textContent || '').trim()) : [],
+  };
+  if (d19 && d20) {
+    d19.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    d19.click();
+    await wait(500);
+    window.__RANGE_DEBUG.inputsAfterFirst = Array.from(document.querySelectorAll('.ant-picker-range input')).map((i) => i.value);
+    const inputsNow = Array.from(document.querySelectorAll('.ant-picker-range input'));
+    if (inputsNow[1]) {
+      inputsNow[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      inputsNow[1].click();
+      inputsNow[1].focus();
+      await wait(300);
+    }
+    const dd2 = visibleDropdown();
+    const d20Fresh = dd2 ? dd2.querySelector('td[title="2026-12-20"]') : null;
+    if (d20Fresh) {
+      d20Fresh.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      d20Fresh.click();
+    }
+    await wait(500);
+    window.__RANGE_DEBUG.inputsAfterCells = Array.from(document.querySelectorAll('.ant-picker-range input')).map((i) => i.value);
+  } else {
+    const cells = Array.from(document.querySelectorAll('.ant-picker-dropdown .ant-picker-cell-in-view'));
+    if (cells.length >= 2) {
+      cells[0].click();
+      await wait(300);
+      const cells2 = Array.from(document.querySelectorAll('.ant-picker-dropdown .ant-picker-cell-in-view'));
+      cells2[cells2.length - 1].click();
+      await wait(400);
+    }
+  }
+  const okBtn = Array.from(document.querySelectorAll('.ant-picker-dropdown button'))
+    .find((b) => /^(ok|确\s*定|确定)$/i.test((b.textContent || '').trim()));
+  if (okBtn) okBtn.click();
+  await wait(900);
+  let tag = document.querySelector('[data-testid="repair-time-range-tag"]');
+  if (!tag) {
+    const inputs = Array.from(document.querySelectorAll('.ant-picker-range input'));
+    if (inputs.length >= 2) {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inputs[0], '2026-12-19 00:00');
+      inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+      inputs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await wait(300);
+      setter.call(inputs[1], '2026-12-20 00:00');
+      inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+      inputs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await wait(700);
+      tag = document.querySelector('[data-testid="repair-time-range-tag"]');
+    }
+  }
+  if (!tag) {
+    window.__RANGE_DEBUG = Object.assign(window.__RANGE_DEBUG || {}, {
+      tagFound: false,
+      inputsAfter: Array.from(document.querySelectorAll('.ant-picker-range input')).map((i) => i.value),
+      dropdownStill: !!document.querySelector('.ant-picker-dropdown'),
+      buttonsAfter: Array.from(document.querySelectorAll('.ant-picker-dropdown button')).map((b) => (b.textContent || '').trim()),
+    });
+    return { tagShown: false, removedOk: false };
+  }
+  const tagText = (tag.textContent || '').trim();
+  const beforeCount = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).length;
+  const close = tag.querySelector('.ant-tag-close-icon') || tag.querySelector('.anticon-close');
+  if (close) close.click();
+  await wait(800);
+  const tagStill = !!document.querySelector('[data-testid="repair-time-range-tag"]');
+  const adminCalls = CALLS.filter((c) => c.url.includes('/api/admin/repair-services'));
+  const lastAdmin = adminCalls[adminCalls.length - 1];
+  const removedOk = !tagStill && adminCalls.length > beforeCount && lastAdmin
+    && !lastAdmin.url.includes('start=') && !lastAdmin.url.includes('end=');
+  window.__RANGE_DEBUG.inputs = Array.from(document.querySelectorAll('.ant-picker-range input')).map((i) => i.value);
+  window.__RANGE_DEBUG.tagFound = true;
+  return { tagShown: true, tagText, removedOk: !!removedOk };
+}
 `;
 
 // ===========================================================================
 const ROLES_BODY = `
 async function main() {
-  const scenario = window.__SCENARIO || 'owner';
+  const scenario = window.__SCENARIO || 'merchant';
   const REPAIR_ID = '6016c22e-97e5-4e29-86ef-0ab32c84ac0e';
   const mapping = { 'instrument:read': 0, 'repair:read': 1, 'instrument:price_config': 2, 'instrument:maintain': 3 };
-  let userInfo = { role: 'owner', businessRole: 'merchant_admin', roles: ['merchant_admin'] };
-  let cusPerm = (1 << 1) | (1 << 2);
-  let businessRole = 'merchant_admin';
-  let entry = '/repair/requests';
-  if (scenario === 'owner_error') {
-    userInfo = { role: 'owner', businessRole: 'merchant_admin', roles: ['merchant_admin'] };
-  } else if (scenario === 'tech' || scenario === 'tech_query') {
-    userInfo = { role: 'staff', businessRole: 'site_member', roles: ['repair_technician'] };
-    cusPerm = 1 << 0;
-    businessRole = 'site_member';
-    if (scenario === 'tech_query') entry = '/repair/requests?tab=service&order_id=' + REPAIR_ID;
-  } else if (scenario === 'site_member') {
-    userInfo = { role: 'staff', businessRole: 'site_member', roles: ['site_member'] };
-    cusPerm = 1 << 0;
-    businessRole = 'site_member';
-  } else if (scenario === 'site_admin' || scenario === 'merchant_staff') {
-    const role = scenario === 'site_admin' ? 'site_admin' : 'merchant_staff';
-    userInfo = { role: scenario === 'site_admin' ? 'admin' : 'staff', businessRole: role, roles: [role] };
-    cusPerm = 1 << 0;
-    businessRole = role;
-  } else if (scenario === 'combined163') {
-    userInfo = { role: 'staff', businessRole: 'site_admin', roles: ['site_member', 'repair_technician', 'site_admin'] };
-    cusPerm = 1 << 0;
-    businessRole = 'site_admin';
-  } else if (scenario === 'customer') {
-    userInfo = { role: 'USER', businessRole: 'customer', roles: [] };
-    cusPerm = 0;
-    businessRole = 'customer';
-  }
-  setTestStorage({ mapping, userInfo, sysPerm: 0, cusPerm, businessRole });
-
-  const warrantyRow = {
-    id: 'w1', created_at: '2026-12-19T01:00:00Z', sn: 'W001', status: 'pending_ship',
-    site_id: 's1', site_name: '网点A', quote_amount: 12000, user_instrument_id: 'u1',
+  const emptyAccess = {
+    context: 'none', roles: [], tabs: [], default_tab: '',
+    work_scopes: [], default_work_scope: '', service_scopes: [], default_service_scope: '', can_claim: false,
   };
+  const merchantAccess = {
+    context: 'merchant', roles: ['merchant_staff'], tabs: ['service', 'warranty'], default_tab: 'service',
+    work_scopes: ['all', 'unassigned'], default_work_scope: 'all',
+    service_scopes: ['all'], default_service_scope: 'all', can_claim: false,
+  };
+  const techAccess = {
+    context: 'merchant', roles: ['repair_technician'], tabs: ['service', 'warranty'], default_tab: 'service',
+    work_scopes: ['mine', 'unassigned'], default_work_scope: 'mine',
+    service_scopes: ['mine'], default_service_scope: 'mine', can_claim: true,
+  };
+  const combinedAccess = {
+    context: 'merchant', roles: ['merchant_admin', 'repair_technician'], tabs: ['service', 'warranty'], default_tab: 'service',
+    work_scopes: ['all', 'mine', 'unassigned'], default_work_scope: 'all',
+    service_scopes: ['all', 'mine'], default_service_scope: 'all', can_claim: true,
+  };
+  const siteAccess = {
+    context: 'site', roles: ['site_member'], tabs: ['warranty'], default_tab: 'warranty',
+    work_scopes: ['all', 'mine'], default_work_scope: 'all',
+    service_scopes: [], default_service_scope: '', can_claim: false,
+  };
+  const configs = {
+    merchant: { access: merchantAccess, roles: ['merchant_staff'], businessRole: 'merchant_staff', userRole: 'staff', entry: '/repair/requests' },
+    merchant_error: { access: merchantAccess, roles: ['merchant_staff'], businessRole: 'merchant_staff', userRole: 'staff', entry: '/repair/requests' },
+    tech: { access: techAccess, roles: ['repair_technician'], businessRole: 'site_member', userRole: 'staff', entry: '/repair/requests' },
+    tech_query: { access: techAccess, roles: ['repair_technician'], businessRole: 'site_member', userRole: 'staff', entry: '/repair/requests?tab=service&order_id=' + REPAIR_ID },
+    combined: { access: combinedAccess, roles: ['merchant_admin', 'repair_technician'], businessRole: 'merchant_admin', userRole: 'staff', entry: '/repair/requests' },
+    site: { access: siteAccess, roles: ['site_member'], businessRole: 'site_member', userRole: 'staff', entry: '/repair/requests' },
+    customer: { access: emptyAccess, roles: [], businessRole: 'customer', userRole: 'USER', entry: '/repair/requests' },
+    platform: { access: emptyAccess, roles: ['namespace_admin'], businessRole: 'system_admin', userRole: 'NAMESPACE_ADMIN', entry: '/repair/requests' },
+  };
+  const cfg = configs[scenario] || configs.merchant;
+  setTestStorage({ mapping, userInfo: { role: cfg.userRole, businessRole: cfg.businessRole, roles: cfg.roles }, sysPerm: 0, cusPerm: 0, businessRole: cfg.businessRole });
+
+  const warrantyRows = [
+    { id: 'W001', created_at: '2026-12-19T01:00:00Z', sn: 'W001', status: 'pending_ship', site_id: 's1', site_name: '网点A', quote_amount: 12000, user_instrument_id: 'u1', worker_id: 'tech-other' },
+    { id: 'W-CLAIM', created_at: '2026-12-19T02:00:00Z', sn: 'W-CLAIM', status: 'pending_assessment', site_id: 's1', site_name: '网点A', quote_amount: 0, user_instrument_id: 'u2', worker_id: null },
+    { id: 'W-TAKEN', created_at: '2026-12-19T03:00:00Z', sn: 'W-TAKEN', status: 'pending_assessment', site_id: 's1', site_name: '网点A', quote_amount: 0, user_instrument_id: 'u3', worker_id: null },
+  ];
   const serviceRow = {
     id: REPAIR_ID, repair_code: 'S001', status: 'pending_quote', description: '维修服务 4A4100',
     customer_name: '顾客甲', customer_phone: '13800000001', technician_name: '测试维修师',
@@ -181,109 +313,138 @@ async function main() {
     payments: { made_cents: 0, pending_shortfall_cents: 0, refund_cents: 0 },
   };
   await installFetch(async (url, method) => {
+    if (url.includes('/api/site-members/me')) {
+      return [200, { code: 20000, data: { roles: cfg.roles, sites: [], repair_access: cfg.access } }];
+    }
     if (url.includes('/api/merchant/repair-requests')) {
-      if (scenario === 'owner_error') {
-        return [403, { code: 40300, message: 'insufficient permissions' }];
+      if (scenario === 'merchant_error') {
+        return [403, { code: 40300, message: '当前账号无权查看该范围的维修工单' }];
       }
-      return [200, { code: 20000, data: { list: [warrantyRow], total: 1 } }];
+      return [200, { code: 20000, data: { list: warrantyRows, total: 60 } }];
     }
     if (url.includes('/api/admin/repair-services')) {
-      return [200, { code: 20000, data: { list: [serviceRow], total: 1 } }];
+      return [200, { code: 20000, data: { list: [serviceRow], total: 60 } }];
     }
     if (url.includes('/api/user/repair-services/')) {
       return [200, { code: 20000, data: detail }];
     }
-    if (url.includes('/api/repair-services')) {
-      return [403, { code: 40305, message: '当前账号无权执行此操作' }];
+    if (url.includes('/claim') && method === 'POST') {
+      if (url.includes('W-TAKEN')) {
+        return [409, { code: 40900, message: '工单已被其他维修师认领' }];
+      }
+      return [200, { code: 20000, data: { id: 'W-CLAIM', worker_id: 'tech-1', status: 'pending_assessment' } }];
     }
-    return [200, { code: 20000, data: {} }];
+    return [200, { code: 20000, data: { list: [], total: 0 } }];
   });
 
   const root = createRoot(document.getElementById('root'));
   root.render(
     React.createElement(
       MemoryRouter,
-      { initialEntries: [entry] },
+      { initialEntries: [cfg.entry] },
       React.createElement(MerchantRepairList),
     ),
   );
-  await wait(1400);
+  await wait(1500);
 
-  const labels = tabLabels();
-  const active = activeTabLabel();
-  let body = document.body.innerText || '';
-  const merchantCalls = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).map((c) => c.url);
-  const adminCalls = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).map((c) => c.url);
-  let serviceLoads = 0;
-  let techWorkRow = 0;
-  let detailOpens = 0;
-  let queryModalOpens = 0;
-
-  if (scenario === 'owner' || scenario === 'site_member' || scenario === 'site_admin'
-      || scenario === 'merchant_staff' || scenario === 'combined163') {
-    if (labels.some((l) => l.includes('服务单'))) {
-      clickTab('服务单');
-      await wait(1400);
-      const after = document.body.innerText || '';
-      const adminAfter = CALLS.filter((c) => c.url.includes('/api/admin/repair-services')).length;
-      if (adminAfter > 0 && after.includes('S001')) serviceLoads = 1;
-    }
-  }
-
-  if (scenario === 'tech') {
-    const serviceVisible = body.includes('S001') ? 1 : 0;
-    const detailLink = Array.from(document.querySelectorAll('a')).find((a) => (a.textContent || '').trim() === '详情');
-    if (detailLink) {
-      detailLink.click();
-      await wait(1200);
-    }
-    const modalText = anyModalText();
-    detailOpens = (modalText.includes('S001') && modalText.includes('4A4100')) ? 1 : 0;
-    clickTab('维修工单');
-    await wait(1400);
-    const workBody = document.body.innerText || '';
-    const merchantAfter = CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests')).length;
-    techWorkRow = (merchantAfter > 0 && workBody.includes('W001')) ? 1 : 0;
-    publish({
-      scenario,
-      labels,
-      active,
-      serviceVisible,
-      serviceCalls: adminCalls,
-      adminCallsCount: adminCalls.length,
-      merchantCalls,
-      techWorkRow,
-      detailOpens,
-      errors: ERRORS,
-    });
-    return;
-  }
-
-  if (scenario === 'tech_query') {
-    const modalText = anyModalText();
-    queryModalOpens = (modalText.includes('S001') && modalText.includes('4A4100')) ? 1 : 0;
-    publish({
-      scenario,
-      labels,
-      active,
-      queryModalOpens,
-      serviceCalls: adminCalls,
-      errors: ERRORS,
-    });
-    return;
-  }
-
-  publish({
+  const result = {
     scenario,
-    labels,
-    active,
-    bodyText: body.slice(0, 1600),
-    merchantCalls,
-    adminCalls,
-    warrantyVisible: body.includes('W001'),
-    serviceLoads,
+    labels: tabLabels(),
+    active: activeTabLabel(),
+    bodyText: (document.body.innerText || '').slice(0, 3000),
     errors: ERRORS,
-  });
+  };
+  const adminCalls = () => CALLS.filter((c) => c.url.includes('/api/admin/repair-services'));
+  const merchantCalls = () => CALLS.filter((c) => c.url.includes('/api/merchant/repair-requests'));
+  result.adminCalls = adminCalls().map((c) => c.url);
+  result.merchantCalls = merchantCalls().map((c) => c.url);
+
+  if (scenario === 'merchant') {
+    result.defaultService = result.active.includes('服务单') && (document.body.innerText || '').includes('S001')
+      && result.adminCalls.some((u) => u.includes('scope=all') && u.includes('page_size=25'));
+    result.placeholders = placeholderTexts();
+    const sizeSelect = activePane().querySelector('.ant-pagination-options .ant-select-selector')
+      || document.querySelector('.ant-pagination-options .ant-select-selector');
+    let sizeOptions = [];
+    if (sizeSelect) {
+      sizeSelect.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      sizeSelect.click();
+      await wait(500);
+      sizeOptions = Array.from(document.querySelectorAll('.ant-select-item-option-content'))
+        .map((el) => (el.textContent || '').trim());
+    }
+    result.sizeOptions = sizeOptions;
+    result.paginationHtml = (document.querySelector('.ant-pagination') || {}).outerHTML || '';
+    const rangeRes = await trySelectRange();
+    result.rangeTagShown = rangeRes.tagShown;
+    result.rangeTagText = rangeRes.tagText || '';
+    result.rangeRemovedOk = rangeRes.removedOk;
+    result.rangeDebug = window.__RANGE_DEBUG || null;
+    result.rangeBody = (document.body.innerText || '').slice(-1200);
+    clickTab('维修工单');
+    await wait(1300);
+    result.workButtons = scopeLabels();
+    result.workBody = (document.body.innerText || '').slice(0, 2000);
+    clickScope('未分配');
+    await wait(1000);
+    result.checkedAfter = checkedScopeLabels();
+    const lastMerchant = merchantCalls().slice(-1)[0];
+    result.lastMerchantUrl = lastMerchant ? lastMerchant.url : '';
+    result.scopeSingle = result.checkedAfter.length === 1 && result.checkedAfter[0] === '未分配'
+      && result.lastMerchantUrl.includes('scope=unassigned');
+  } else if (scenario === 'merchant_error') {
+    clickTab('维修工单');
+    await wait(1300);
+    const alertEls = Array.from(document.querySelectorAll('.ant-alert-error')).map((el) => (el.innerText || '').trim());
+    result.alertTexts = alertEls;
+    result.bodyText = (document.body.innerText || '').slice(0, 2000);
+    result.scopeForbiddenAlert = alertEls.some((t) => t.includes('当前账号无权查看该范围的维修工单'))
+      && !(document.body.innerText || '').includes('暂无数据');
+  } else if (scenario === 'tech') {
+    result.defaultServiceMine = result.active.includes('服务单')
+      && checkedScopeLabels().includes('我的')
+      && result.adminCalls.some((u) => u.includes('scope=mine'))
+      && (document.body.innerText || '').includes('S001');
+    result.serviceButtons = scopeLabels();
+    clickTab('维修工单');
+    await wait(1300);
+    result.workButtons = scopeLabels();
+    const claimBtnA = rowByText('W-CLAIM') ? rowByText('W-CLAIM').querySelector('button') : null;
+    if (claimBtnA) claimBtnA.click();
+    await wait(700);
+    const claimSuccessText = document.body.innerText || '';
+    const claimBtnB = rowByText('W-TAKEN') ? rowByText('W-TAKEN').querySelector('button') : null;
+    if (claimBtnB) claimBtnB.click();
+    await wait(700);
+    const claimErrorText = document.body.innerText || '';
+    const claimCalls = CALLS.filter((c) => c.method === 'POST' && c.url.includes('/claim'));
+    result.claimCalls = claimCalls.map((c) => c.url);
+    result.claimSuccess = claimCalls.some((c) => c.url.includes('W-CLAIM'))
+      && claimSuccessText.includes('认领成功');
+    result.claimError = claimCalls.some((c) => c.url.includes('W-TAKEN'))
+      && (claimErrorText.includes('工单已被其他维修师认领') || claimErrorText.includes('当前状态不允许') || claimErrorText.includes('数据冲突'));
+  } else if (scenario === 'combined') {
+    result.defaultService = result.active.includes('服务单') && result.adminCalls.some((u) => u.includes('scope=all'));
+    result.serviceButtons = scopeLabels();
+    clickTab('维修工单');
+    await wait(1200);
+    result.workButtons = scopeLabels();
+  } else if (scenario === 'site') {
+    result.siteOnlyWork = result.labels.length > 0 && !result.labels.some((l) => l.includes('服务单')) && result.labels.some((l) => l.includes('维修工单'));
+    result.siteWorkButtons = scopeLabels();
+    result.siteWorkRow = (document.body.innerText || '').includes('W001');
+    result.siteNoServiceCall = result.adminCalls.length === 0;
+  } else if (scenario === 'tech_query') {
+    const modalText = anyModalText();
+    result.deeplinkOpens = result.active.includes('服务单') && modalText.includes('维修编码')
+      && modalText.includes('S001') && modalText.includes('4A4100');
+  } else if (scenario === 'customer' || scenario === 'platform') {
+    result.noAccess = result.labels.length === 0
+      && (document.body.innerText || '').includes('当前账号暂无维修列表查看权限')
+      && result.adminCalls.length === 0 && result.merchantCalls.length === 0;
+  }
+
+  publish(result);
 }
 main();
 `;
@@ -410,7 +571,7 @@ function runChromium(pageFile) {
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
-      '--virtual-time-budget=25000',
+      '--virtual-time-budget=30000',
       '--dump-dom',
       `file://${pageFile}`,
     ],
@@ -429,65 +590,77 @@ function emit(map) {
   }
 }
 
+const arrEq = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+
 async function main() {
   rmSync(OUT_DIR, { recursive: true, force: true });
   mkdirSync(OUT_DIR, { recursive: true });
   const bundleFile = resolve(OUT_DIR, 'bundle.js');
 
-  if (MODE === 'roles' || MODE === 'tech') {
+  if (MODE === 'roles') {
     await bundle(entrySource([
       "import { MemoryRouter } from 'react-router-dom';",
       "import MerchantRepairList from './src/pages/admin/repair/MerchantRepairList.jsx';",
     ], ROLES_BODY), bundleFile);
-    const scenarios = ['owner', 'owner_error', 'site_member', 'site_admin', 'merchant_staff', 'combined163', 'customer', 'tech', 'tech_query'];
+    const scenarios = ['merchant', 'merchant_error', 'tech', 'tech_query', 'combined', 'site', 'customer', 'platform'];
     const r = {};
     for (const s of scenarios) {
       r[s] = runChromium(writePage(s, './bundle.js', s));
     }
-    const labelsOf = (x) => x.labels || [];
-    const bothTabs = (x) => labelsOf(x).some((l) => l.includes('维修工单')) && labelsOf(x).some((l) => l.includes('服务单'));
-    const ownerBoth = bothTabs(r.owner) ? 1 : 0;
-    const ownerDefaultWarranty = ((r.owner.active || '').includes('维修工单') && r.owner.warrantyVisible && r.owner.merchantCalls.length > 0) ? 1 : 0;
-    const warrantyRowVisible = r.owner.warrantyVisible ? 1 : 0;
-    const serviceLoads = r.owner.serviceLoads ? 1 : 0;
-    const errBody = r.owner_error.bodyText || '';
-    const warrantyErrorVisible = (!errBody.includes('暂无数据') && errBody.includes('权限')) ? 1 : 0;
-    const techBoth = bothTabs(r.tech) ? 1 : 0;
-    const techDefaultService = (r.tech.active || '').includes('服务单') ? 1 : 0;
-    const techWorkRow = r.tech.techWorkRow ? 1 : 0;
-    const techServiceRow = r.tech.serviceVisible ? 1 : 0;
-    const techNoRange = (r.tech.serviceCalls || []).some((u) => !u.includes('start=') && !u.includes('end=')) ? 1 : 0;
-    const siteMemberBoth = bothTabs(r.site_member) ? 1 : 0;
-    const staffBoth = (bothTabs(r.site_admin) && bothTabs(r.merchant_staff) && bothTabs(r.combined163)) ? 1 : 0;
-    const custLabels = labelsOf(r.customer);
-    const custBody = r.customer.bodyText || '';
-    const customerNoTabs = (custLabels.length === 0
-      && custBody.includes('当前账号暂无维修列表查看权限')
-      && r.customer.merchantCalls.length === 0
-      && r.customer.adminCalls.length === 0) ? 1 : 0;
-    const detailOpens = r.tech.detailOpens ? 1 : 0;
-    const queryOrderOpens = r.tech_query.queryModalOpens ? 1 : 0;
+    const merchantDefaultService = r.merchant.defaultService ? 1 : 0;
+    const merchantWorkButtons = arrEq(r.merchant.workButtons, ['全部', '未分配']) ? 1 : 0;
+    const techDefaultServiceMine = r.tech.defaultServiceMine ? 1 : 0;
+    const techWorkButtons = arrEq(r.tech.workButtons, ['我的', '未分配']) ? 1 : 0;
+    const combinedButtons = arrEq(r.combined.serviceButtons, ['全部', '我的'])
+      && arrEq(r.combined.workButtons, ['全部', '我的', '未分配']) ? 1 : 0;
+    const siteOnlyWork = r.site.siteOnlyWork && r.site.siteWorkRow ? 1 : 0;
+    const siteWorkButtons = arrEq(r.site.siteWorkButtons, ['全部', '我的']) ? 1 : 0;
+    const serviceNoUnassigned = !r.tech.serviceButtons.includes('未分配')
+      && !r.combined.serviceButtons.includes('未分配')
+      && !(r.merchant.serviceButtons || []).includes('未分配') ? 1 : 0;
+    const scopeSingleSelect = r.merchant.scopeSingle ? 1 : 0;
+    const sizeOpts = r.merchant.sizeOptions || [];
+    const has25 = sizeOpts.some((t) => /(^|\D)25(\D|$)/.test(t));
+    const has50 = sizeOpts.some((t) => /(^|\D)50(\D|$)/.test(t));
+    const pageSize2550 = has25 && has50
+      && r.merchant.adminCalls.some((u) => u.includes('page_size=25'))
+      && r.tech.adminCalls.some((u) => u.includes('page_size=25')) ? 1 : 0;
+    const timeRangeTagRemovable = r.merchant.rangeTagShown && r.merchant.rangeRemovedOk ? 1 : 0;
+    const statusPlaceholder = (r.merchant.placeholders || []).some((t) => t === '全部状态') ? 1 : 0;
+    const noDuplicateTitle = ['merchant', 'tech', 'combined', 'site'].every((k) =>
+      !(r[k].bodyText || '').includes('维修管理') && !(r[k].bodyText || '').includes('维修工单列表')) ? 1 : 0;
+    const claimButtonFlow = r.tech.claimSuccess && r.tech.claimError ? 1 : 0;
+    const scopeForbiddenAlert = r.merchant_error.scopeForbiddenAlert ? 1 : 0;
+    const customerNoAccess = r.customer.noAccess ? 1 : 0;
+    const platformDenied = r.platform.noAccess ? 1 : 0;
+    const deeplinkOpens = r.tech_query.deeplinkOpens ? 1 : 0;
     const allErrors = Object.values(r).every((x) => (x.errors || []).length === 0);
-    const noErrors = allErrors ? 1 : 0;
-    const ok = ownerBoth && ownerDefaultWarranty && warrantyRowVisible && serviceLoads && warrantyErrorVisible
-      && techBoth && techDefaultService && techWorkRow && techServiceRow && techNoRange
-      && siteMemberBoth && staffBoth && customerNoTabs && detailOpens && queryOrderOpens && noErrors;
+    const noJsErrors = allErrors ? 1 : 0;
+    const ok = merchantDefaultService && merchantWorkButtons && techDefaultServiceMine && techWorkButtons
+      && combinedButtons && siteOnlyWork && siteWorkButtons && serviceNoUnassigned && scopeSingleSelect
+      && pageSize2550 && timeRangeTagRemovable && statusPlaceholder && noDuplicateTitle
+      && claimButtonFlow && scopeForbiddenAlert && customerNoAccess && platformDenied
+      && deeplinkOpens && noJsErrors;
     emit({
-      UI3656_OWNER_BOTH_TABS: ownerBoth,
-      UI3656_OWNER_DEFAULT_WARRANTY: ownerDefaultWarranty,
-      UI3656_WARRANTY_ROW_VISIBLE: warrantyRowVisible,
-      UI3656_SERVICE_LOADS: serviceLoads,
-      UI3656_WARRANTY_ERROR_VISIBLE: warrantyErrorVisible,
-      UI3656_TECH_BOTH_TABS: techBoth,
-      UI3656_TECH_DEFAULT_SERVICE: techDefaultService,
-      UI3656_TECH_WORK_ROW_VISIBLE: techWorkRow,
-      UI3656_TECH_SERVICE_ROW_VISIBLE: techServiceRow,
-      UI3656_SITE_MEMBER_BOTH_TABS: siteMemberBoth,
-      UI3656_STAFF_BOTH_TABS: staffBoth,
-      UI3656_CUSTOMER_NO_TABS: customerNoTabs,
-      UI3656_DETAIL_OPENS: detailOpens,
-      UI3656_QUERY_ORDER_OPENS: queryOrderOpens,
-      UI3656_NO_JS_ERRORS: noErrors,
+      UI3656_MERCHANT_DEFAULT_SERVICE: merchantDefaultService,
+      UI3656_MERCHANT_WORK_BUTTONS: merchantWorkButtons,
+      UI3656_TECH_DEFAULT_SERVICE_MINE: techDefaultServiceMine,
+      UI3656_TECH_WORK_BUTTONS: techWorkButtons,
+      UI3656_COMBINED_BUTTONS: combinedButtons,
+      UI3656_SITE_ONLY_WORK: siteOnlyWork,
+      UI3656_SITE_WORK_BUTTONS: siteWorkButtons,
+      UI3656_SERVICE_NO_UNASSIGNED: serviceNoUnassigned,
+      UI3656_SCOPE_SINGLE_SELECT: scopeSingleSelect,
+      UI3656_PAGE_SIZE_25_50: pageSize2550,
+      UI3656_TIME_RANGE_TAG_REMOVABLE: timeRangeTagRemovable,
+      UI3656_STATUS_PLACEHOLDER: statusPlaceholder,
+      UI3656_PAGE_NO_DUPLICATE_TITLE: noDuplicateTitle,
+      UI3656_CLAIM_BUTTON_FLOW: claimButtonFlow,
+      UI3656_SCOPE_FORBIDDEN_ALERT: scopeForbiddenAlert,
+      UI3656_CUSTOMER_NO_ACCESS: customerNoAccess,
+      UI3656_PLATFORM_ADMIN_DENIED: platformDenied,
+      UI3656_DEEPLINK_OPENS_DETAIL: deeplinkOpens,
+      UI3656_NO_JS_ERRORS: noJsErrors,
     });
     console.error(JSON.stringify(r, null, 2));
     process.exit(ok ? 0 : 1);

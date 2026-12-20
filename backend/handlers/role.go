@@ -17,6 +17,8 @@ func GetMyRoles(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	userID := middleware.GetUserID(ctx)
+	// #3656 Rev3：维修域当前组织上下文能力（PC/移动端共用唯一 payload）。
+	repairAccess := repairAccessPayload(resolveRepairCallerScope(ctx, database.GetDB().WithContext(ctx)))
 
 	// #2082: JWT 职能角色（fn_roles）并入角色并集——直属商户维修师傅（#1974 T1）
 	// 没有 site_members 行，仅靠网点角色会让 roles 为空，前端师傅入口
@@ -38,7 +40,9 @@ func GetMyRoles(c *gin.Context) {
 
 	var localUser models.User
 	if err := db.WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
-		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"roles": uniqueStrings(roles), "sites": []interface{}{}}})
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+			"roles": uniqueStrings(roles), "sites": []interface{}{}, "repair_access": repairAccess,
+		}})
 		return
 	}
 
@@ -81,7 +85,9 @@ func GetMyRoles(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"roles": uniqueStrings(roles), "sites": sites}})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+		"roles": uniqueStrings(roles), "sites": sites, "repair_access": repairAccess,
+	}})
 }
 
 func uniqueStrings(s []string) []string {

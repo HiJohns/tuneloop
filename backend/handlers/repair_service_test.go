@@ -150,6 +150,12 @@ func svcReceive2116(t *testing.T, f svcFixture, id string) {
 	require.Equal(t, float64(20000), resp["code"], resp)
 }
 
+// svcCompleteWithPhotos 携带 ≥1 张照片调用完成修理（#3673 起 photos 必填）。
+func svcCompleteWithPhotos(t *testing.T, f svcFixture, actor testutil.TestActor, id string) (int, map[string]interface{}) {
+	t.Helper()
+	return svcPost(t, f, actor, "/repair-services/"+id+"/complete", gin.H{"photos": []string{"done.jpg"}})
+}
+
 // svcPay 模拟微信支付回调（applySideEffects），落一条 paid 支付记录。
 func svcPay(t *testing.T, f svcFixture, repairID string, amountCents int64) {
 	t.Helper()
@@ -242,7 +248,7 @@ func TestRepairService_HappyPathSettlementRefund(t *testing.T) {
 	svcReceive2116(t, f, id) // #2116: 收货后才能完工
 
 	// 契约：完工端点为 /complete
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 
 	// 分段物流费契约字段：logistics_fee_cents
@@ -299,7 +305,7 @@ func TestRepairService_AdjustAcceptPaysDifference(t *testing.T) {
 	require.NotNil(t, stored.AdjustedQuoteCents)
 	assert.Equal(t, models.Cents(30000), *stored.AdjustedQuoteCents, "加价后新总价保留，不被 incurred 覆盖")
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF2", "logistics_fee_cents": 4000,
@@ -362,7 +368,7 @@ func TestRepairService_SettlementShortfall(t *testing.T) {
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-S"}) // #2116
 	svcReceive2116(t, f, id)
 
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{
 		"tracking_number": "SF4", "logistics_fee_cents": 12000,
@@ -414,11 +420,11 @@ func TestRepairService_StatusGuardsAndTenantIsolation(t *testing.T) {
 	assert.Equal(t, float64(40900), resp["code"], "无 pending 加价 → 409")
 }
 
-// TestRepairService_TaskListScopes（RS-API-2）：员工上下文 scope 过滤 + 跨租户隔离。
+// TestRepairService_TaskListScopes（RS-API-2 / #3656 Rev3）：当前组织上下文 scope 过滤 + 隔离。
 func TestRepairService_TaskListScopes(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
-	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
+	siteStaff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 	otherStaff := testutil.TestActor{TenantID: f.otherTenantID, OrgID: f.otherSiteID, UserID: f.otherStaffSub, Role: "site_member"}
 
 	mkSvc := func(desc string) string {
@@ -443,14 +449,13 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 		return w.Code, resp.Data.List
 	}
 
-	// #3656 语义翻转：店员/技师 scope=site 可见本人（本商户）服务单；#2122 旧口径「恒空」已取代。
-	code, list := getList(staff, "?scope=site")
-	require.Equal(t, http.StatusOK, code)
-	assert.Len(t, list, 2, "#3656：店员/技师 scope=site 应见本人/本商户服务单")
+	// site 上下文员工：服务单接口拒绝（Owner 2026-12-20 矩阵：网点级无服务单能力）
+	code, _ := getList(siteStaff, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 商户层级（oid=商户 org）→ 本商户已选师单 + 无 site 单均可见
+	// 商户员工 scope=all → 本商户已选师单 + 无 site 单均可见
 	merchantActor := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "merchant_admin"}
-	code, list = getList(merchantActor, "?scope=site")
+	code, list := getList(merchantActor, "?scope=all")
 	require.Equal(t, http.StatusOK, code)
 	ids := map[string]bool{}
 	for _, rr := range list {
@@ -459,23 +464,29 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 	assert.True(t, ids[idA], "本商户已选师单在列")
 	assert.True(t, ids[idB], "无 site 单（本商户）对商户账号可见")
 
-	// scope=mine（师傅本人）→ 指派给我的
-	code, list = getList(staff, "?scope=mine&status=pending_quote")
+	// 旧 scope=site → 400 40002
+	code, _ = getList(merchantActor, "?scope=site")
+	assert.Equal(t, http.StatusBadRequest, code)
+
+	// 纯维修师（merchant 上下文）scope=mine → 指派给我的
+	pureTech := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "STAFF", FunctionalRoles: []string{"repair_technician"}}
+	code, list = getList(pureTech, "?scope=mine&status=pending_quote")
 	require.Equal(t, http.StatusOK, code)
-	// #1974 T1：创建即锁定师傅 → 两单均指派给该师傅（pending_quote）
 	require.Len(t, list, 2)
 	for _, rr := range list {
 		assert.Equal(t, models.RepairReqStatusPendingQuote, rr.Status)
 		assert.Equal(t, f.techID, *rr.TechnicianID)
 	}
+	// 纯维修师请求 scope=all → 403
+	code, _ = getList(pureTech, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 跨租户员工 scope=site → 空（JWT oid=otherSite，#688）
-	code, list = getList(otherStaff, "?scope=site")
-	require.Equal(t, http.StatusOK, code)
-	assert.Len(t, list, 0)
+	// 跨租户 site 员工 → 403（无服务单能力）
+	code, _ = getList(otherStaff, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code)
 
-	// 非员工角色 → 403
-	code, _ = getList(customer, "?scope=site")
+	// 顾客 → 403
+	code, _ = getList(customer, "?scope=all")
 	assert.Equal(t, http.StatusForbidden, code)
 }
 
@@ -558,7 +569,7 @@ func TestRepairService_Timeline(t *testing.T) {
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/adjust/accept", nil)
 	svcPay(t, f, id, 10000)
 	svcPost(t, f, staff, "/repair-services/"+id+"/legs", gin.H{"leg": 1, "logistics_fee_cents": 1000})
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-TL2", "logistics_fee_cents": 2000})
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/review", gin.H{"rating": 5, "message": "好评"})
 
@@ -607,7 +618,7 @@ func TestRepairService_PaymentsSummary(t *testing.T) {
 	svcPay(t, f, id, 1000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-PS"}) // #2116
 	svcReceive2116(t, f, id)
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	// 实际物流 12000 > 已付 1000 → 补缴 11000
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-PS", "logistics_fee_cents": 12000})
 
@@ -683,7 +694,7 @@ func TestRepairService_ShortfallPrepay(t *testing.T) {
 	svcPay(t, f, id, 1000)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF-SP"}) // #2116
 	svcReceive2116(t, f, id)
-	svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	svcCompleteWithPhotos(t, f, staff, id)
 	svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF-SP", "logistics_fee_cents": 12000})
 
 	// prepay（stub 客户端）：客户端传错误金额 0.01 → 服务端应按补缴记录额 11000 收单
@@ -826,7 +837,7 @@ func TestRepairService_CouponDispatchDeduction_2096(t *testing.T) {
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/ship", gin.H{"tracking_number": "SF2"})
 	require.Equal(t, float64(20000), resp["code"])
 	svcReceive2116(t, f, id) // #2116: 收货后才能完工
-	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/complete", nil)
+	_, resp = svcCompleteWithPhotos(t, f, staff, id)
 	require.Equal(t, float64(20000), resp["code"])
 	_, resp = svcPost(t, f, staff, "/repair-services/"+id+"/dispatch", gin.H{"tracking_number": "SF999", "logistics_fee_cents": 0})
 	require.Equal(t, float64(20000), resp["code"])

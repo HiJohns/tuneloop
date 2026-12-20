@@ -267,6 +267,15 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	if hasMerchant {
 		profileTenant = merchant.OrgID
 	}
+	// #3656 Rev3：维修师是商户级角色——目标 org 为网点域时，在调用 IAM 之前拒绝。
+	if isSiteDomain, err := services.IsSiteDomainOrg(idb, profileTenant); err != nil {
+		log.Printf("[TechnicianProfile.Create] site-domain check failed org=%s: %v", profileTenant, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "校验维修师归属失败，请稍后重试"})
+		return
+	} else if isSiteDomain {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
 	// #3233 W4：跨商户身份禁止（唯一谓词）。必须早于「user is not in this merchant」：
 	// 后者只看 users 单行缓存，缓存仍指向他商户时会把跨商户授予错报成 400 而不是
 	// 409；命中即 409 + 40904，且不写 IAM 能力、不落 technician_profiles。
@@ -393,6 +402,19 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 	if err := db.Where("id = ? AND tenant_id IN ?", c.Param("id"), scope).First(&p).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "technician profile not found"})
 		return
+	}
+	// #3656 Rev3：active 分支写入 repair_technician 之前校验目标为商户 org（非网点域），
+	// 且必须在任何 IAM 调用之前拒绝；inactive 回收路径不受影响。
+	if body.Status == "active" {
+		siteDB := db.WithContext(database.IdentityCtx(ctx))
+		if isSiteDomain, err := services.IsSiteDomainOrg(siteDB, p.TenantID); err != nil {
+			log.Printf("[TechnicianProfile.SetStatus] site-domain check failed org=%s: %v", p.TenantID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "校验维修师归属失败，请稍后重试"})
+			return
+		} else if isSiteDomain {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+			return
+		}
 	}
 	// #3258 D-3：停用/启用必须与 IAM 能力双向同步，且**先 IAM、后本地**：
 	//   - inactive → 回收 repair_technician（保留 merchant_staff 等其它能力）；

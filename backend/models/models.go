@@ -701,6 +701,7 @@ type RepairRequest struct {
 	ReceivedBy           *string    `gorm:"type:uuid" json:"received_by"`                  // #2116: 收货人（师傅本人/代收员工）
 	ReceivedAt           *time.Time `json:"received_at"`                                   // #2116: 收货时间
 	WorkerID             *string    `gorm:"type:varchar(255)" json:"worker_id"`
+	CreatedBy            *string    `gorm:"type:varchar(255);index" json:"created_by"` // #3656 创建人 IAM sub（可空，历史不回填）
 	// #1942 维修服务（单项服务商品）：type='service' 分支字段
 	Type                string     `gorm:"type:varchar(20);default:'warranty';index" json:"type"`
 	RepairCode          *string    `gorm:"type:varchar(6);uniqueIndex" json:"repair_code"` // 6 位唯一编码（数字+大写字母），warranty 为 NULL

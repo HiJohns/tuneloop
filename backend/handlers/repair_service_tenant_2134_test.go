@@ -82,9 +82,16 @@ func TestRepairService_LeafOrgTenantScope_2134(t *testing.T) {
 	_, lresp := svcDoScoped(t, f, tech, http.MethodGet, "/repair-services?scope=mine&status=closed", nil)
 	assert.Contains(t, svcListIDs2134(t, lresp), rr.ID, "技师工作台 scope=mine 应可见叶组织行")
 
-	// ③ scope=site：包含该行（本商户无 site 单）
-	_, sresp := svcDoScoped(t, f, tech, http.MethodGet, "/repair-services?scope=site&status=closed", nil)
-	assert.Contains(t, svcListIDs2134(t, sresp), rr.ID, "scope=site 应可见本商户叶组织行")
+	// ③ 旧 scope=site → 400 40002；纯维修师 scope=all/unassigned → 403；商户员工 scope=all 可见该行
+	codeSite, _ := svcDoScoped(t, f, tech, http.MethodGet, "/repair-services?scope=site&status=closed", nil)
+	assert.Equal(t, http.StatusBadRequest, codeSite, "旧 scope=site 必须 400")
+	codeAll, _ := svcDoScoped(t, f, tech, http.MethodGet, "/repair-services?scope=all&status=closed", nil)
+	assert.Equal(t, http.StatusForbidden, codeAll, "纯维修师 scope=all 必须 403")
+	codeUn, _ := svcDoScoped(t, f, tech, http.MethodGet, "/repair-services?scope=unassigned&status=closed", nil)
+	assert.Equal(t, http.StatusForbidden, codeUn, "服务单无 unassigned 范围")
+	staff := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF", FunctionalRoles: []string{"merchant_staff"}}
+	_, staffResp := svcDoScoped(t, f, staff, http.MethodGet, "/repair-services?scope=all&status=closed", nil)
+	assert.Contains(t, svcListIDs2134(t, staffResp), rr.ID, "商户员工 scope=all 应可见该行")
 }
 
 // #2134 修订2（实测回归）：卡丹萨形态——staff 的 tid=oid=**叶组织**（顶级组织，
