@@ -1,12 +1,12 @@
 {
   "issue": 3656,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3656/tmp/pre-ready-3656.TIi8W8/plan.md",
-  "plan_sha256": "c9f9517a08cdf9bb61cba65cf41df3b35c75c6fee6fbb264ec754f341eef0638",
+  "plan": "/tmp/opencode/tuneloop/wt-3656/tmp/pre-ready-3656.ZOUQE6/plan.md",
+  "plan_sha256": "b44bc2dbaca955f7d66bf191f3a1e70f2338937038a2c8eb17d594f024051946",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.929a15658368",
-    "commit": "929a15658368a2ed96df82633d3d853b21ce9960",
+    "build": "1.0.85220b8863b3",
+    "commit": "85220b8863b39d1cb6e75666722e67c1749b5c24",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3656.md",
-  "timestamp": "20261219-151402",
+  "summary": "/home/coder/tuneloop/tmp/work-summary-3656.md",
+  "timestamp": "20261220-045012",
   "checks": [
     {
       "id": "P1",
@@ -34,7 +34,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 9 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -44,17 +44,17 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 9 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (8 artifacts)"
+      "detail": "artifact provenance matches evidence (9 artifacts)"
     },
     {
       "id": "P18",
@@ -68,8 +68,8 @@
     },
     {
       "id": "P16",
-      "status": "N/A",
-      "detail": "no UI render rows in the plan"
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
     },
     {
       "id": "P17",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base fb80d0e is an ancestor of HEAD"
+      "detail": "claim-time base 1bda2de is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=fb80d0eebb37ca070ac6e7f9b5984e676448e19b trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=1bda2defab4157dd5a179c5bbdaf8719fd67131d trunk=origin/develop"
     },
     {
       "id": "P23",
