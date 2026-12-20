@@ -1,4 +1,4 @@
-# build=1.0.85220b8863b3 # commit=85220b8863b39d1cb6e75666722e67c1749b5c24 # dirty=false
+# build=1.0.78fdd395d433 # commit=78fdd395d4337fc115c4a3b7301ecc35c81b2434 # dirty=false
 # backend_build_rc=0 handlers_new_rc=0 handlers_existing_rc=0 database_rc=0
 B3656_BACKEND_BUILD_EXIT=0
 B3656_HANDLERS_TEST_EXIT=0
