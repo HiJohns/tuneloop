@@ -1447,7 +1447,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 				readTenantID, user.ID).
 			Scan(&profileRows).Error; err != nil {
 			log.Printf("[GetStaffUser] ERROR: load org nickname user=%s tenant=%s: %v", user.ID, readTenantID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load organization nickname: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询组织昵称失败", "error": err.Error()})
 			return
 		}
 		if len(profileRows) > 0 {
@@ -1983,7 +1983,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			return nil
 		})
 		if profileErr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update organization nickname: " + profileErr.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新组织昵称失败", "error": profileErr.Error()})
 			return
 		}
 	}
