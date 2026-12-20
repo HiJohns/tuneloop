@@ -241,6 +241,8 @@ func (h *harness3013) seedOrder3013(tenantID, orgID, userID, instrumentID, statu
 		Status:       status,
 		MonthlyRent:  models.FromYuan(30),
 		Deposit:      models.FromYuan(500),
+		// Fail-closed settlement fixture: held deposit must be backed by cash paid.
+		CashPaid: models.FromYuan(500),
 	}).Error)
 	return orderID
 }

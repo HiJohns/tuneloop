@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Card, Button, Form, Input, Select, AutoComplete, Alert, Space, message } from 'antd'
 import { staffApi, sitesApi } from '../services/api'
 import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole, describeRoleSet } from '../utils/staffForm'
+import { ORG_NICKNAME_MAX, initialOrgNickname, buildOrgNicknameUpdate } from '../utils/staffOrgNickname'
 import { userFacingErrorMessage } from '../services/apiError';
 
 function convertSitesToOptions(sites, parentPath = '') {
@@ -71,6 +72,7 @@ export default function StaffEdit() {
     if (!editingUser) return
     userForm.setFieldsValue({
       name: editingUser.name,
+      org_nickname: initialOrgNickname(editingUser),
       email: editingUser.email,
       phone: editingUser.phone,
       position: editingUser.position,
@@ -87,6 +89,13 @@ export default function StaffEdit() {
       // #2429：站点未变化时不回传 site_id —— 避免后端误判为「换网点」并触发 IAM 重绑
       if (!editingUser.site_id || values.site_id === editingUser.site_id) {
         delete payload.site_id
+      }
+      // #3301：组织昵称只在值变化时提交（未改动绝不提交，避免误清空本商户昵称）
+      const orgNicknameUpdate = buildOrgNicknameUpdate(values, editingUser)
+      if (orgNicknameUpdate.changed) {
+        payload.org_nickname = orgNicknameUpdate.value
+      } else {
+        delete payload.org_nickname
       }
       const result = await staffApi.updateUser(id, payload)
       if (result.code === 20000) {
@@ -146,6 +155,13 @@ export default function StaffEdit() {
         <Form form={userForm} layout="vertical" onFinish={handleSubmit}>
           <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
             <Input placeholder="请输入姓名" />
+          </Form.Item>
+          <Form.Item
+            name="org_nickname"
+            label="组织昵称（本商户）"
+            extra="只影响本商户；留空则显示个人姓名"
+          >
+            <Input placeholder="不填写则显示个人姓名" maxLength={ORG_NICKNAME_MAX} showCount />
           </Form.Item>
           <Form.Item name="email" label="邮箱" rules={[{ type: 'email', message: '请输入有效的邮箱地址' }]}>
             <Input placeholder="请输入邮箱" />

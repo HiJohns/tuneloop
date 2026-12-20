@@ -68,7 +68,10 @@ func TestSettlement_NotEnded_InclusiveDays(t *testing.T) {
 	delivered := time.Date(2026, 9, 15, 8, 0, 0, 0, time.UTC)
 	order := seed1918Order(t, "shipped", &delivered, nil)
 
-	result := computeSettlement(order, database.GetDB())
+	result, err := computeSettlement(order, database.GetDB())
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 3, result.ActualDays, "未归还订单 actualDays 必须与下单 rent_days(含尾) 一致")
 	require.Equal(t, 300.0, result.RentPayable)
 }
@@ -82,6 +85,9 @@ func TestSettlement_Returned_LeaseDaysUnchanged(t *testing.T) {
 	returned := time.Date(2026, 9, 17, 0, 0, 0, 0, time.UTC)
 	order := seed1918Order(t, "returned", &delivered, &returned)
 
-	result := computeSettlement(order, database.GetDB())
+	result, err := computeSettlement(order, database.GetDB())
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 2, result.ActualDays, "已归还订单按 delivered→returned 差值法（48h=2天），不受 #1918 影响")
 }

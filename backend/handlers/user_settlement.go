@@ -68,7 +68,12 @@ func (h *UserSettlementHandler) CalculateSettlement(c *gin.Context) {
 		return
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		log.Printf("[CalculateSettlement] compute settlement failed for order %s: %v", order.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
 
 	// #1738 P2: persist the preview computation and respond with exactly the
 	// persisted bytes — what the client sees is what the audit trail stores.
@@ -194,7 +199,12 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		return
 	}
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		log.Printf("[ConfirmSettlement] compute settlement failed for order %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
 
 	breakdownJSON, _ := json.Marshal(result.Breakdown)
 
@@ -431,7 +441,11 @@ func executeRefund(tx *gorm.DB, order models.Order) (*settlementResult, error) {
 		result.ActualDays = existing.ActualRentDays
 		result.PayscoreAction = payscoreActionForOrder(order)
 	} else {
-		result = computeSettlement(order, tx)
+		var calcErr error
+		result, calcErr = computeSettlement(order, tx)
+		if calcErr != nil {
+			return nil, calcErr
+		}
 
 		breakdownJSON, _ := json.Marshal(result.Breakdown)
 
@@ -814,17 +828,10 @@ func deriveRefundSpecInput(p refundSpecInputParams) (services.RefundSpecInput, e
 	}, nil
 }
 
-// giftCapForBreakdown 返回落库用的乐币 cap：spec 可用时用 spec 的 p_cap（点），否则回退旧 a1。
-func giftCapForBreakdown(a1 models.Cents, spec services.RefundSpec, specErr error) int64 {
-	if specErr == nil {
-		return spec.PCapPoints
-	}
-	return int64(a1)
-}
-
 // computeSettlement performs the tier-based rent calculation and refund math.
-// It mirrors docs/cases/cases.md §2.7.
-func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
+// It mirrors docs/cases/cases.md §2.7. Any refund-spec validation/invariant
+// failure returns a zero-value result and an error (fail-closed).
+func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error) {
 	// #2281 P3 步骤2：有账本时以账本净额为准（无流水旧单保持 cash_paid fallback）。
 	if l, err := LoadOrderLedger(db, order.ID); err == nil && l.HasLedger {
 		if order.CashPaid != l.Net {
@@ -1242,21 +1249,8 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		log.Printf("[computeSettlement] order %s contract days unresolvable (lease_term=%d, rent_days-derived=%d) — segment model skipped, falling back to #1743", order.ID, order.LeaseTerm, contractDays)
 	}
 
-	var totalRefund, payableShortfall float64
 	couponRatioForSpec := 1.0
-	if useDiscounted {
-		// 折后应收（分）已含物流；逾期/定损按原价追加（不打折）。
-		netYuan := (discountedDue + overdueFee + undisputedDamage) - paidTotal
-		// #1902: 优惠码未折入段折扣的抵扣额仅抵扣补缴方向（不产生退款）。
-		if couponRemainderYuan > 0 && netYuan > 0 {
-			netYuan -= math.Min(couponRemainderYuan, netYuan)
-		}
-		if netYuan > 0 {
-			payableShortfall = netYuan
-		} else {
-			totalRefund = -netYuan
-		}
-	} else {
+	if !useDiscounted {
 		// #1743 兜底（历史数据不具备段条件时）：整单比例 r。
 		originalTotal := paidTotal + order.CouponDiscount.ToYuan()
 		couponRatio := 1.0
@@ -1264,15 +1258,6 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 			couponRatio = paidTotal / originalTotal
 		}
 		couponRatioForSpec = couponRatio
-		dueTotal := rentPayable + overdueFee + undisputedDamage + shippingFee
-		refundOriginal := originalTotal - dueTotal
-		totalRefund = refundOriginal * couponRatio
-		if totalRefund < 0 {
-			totalRefund = 0
-		}
-		if refundOriginal < 0 {
-			payableShortfall = -refundOriginal
-		}
 	}
 
 	// Early-return rebate: rent paid for days not actually used.
@@ -1281,17 +1266,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		earlyReturnRebate = 0
 	}
 
-	// Refund order (#1537, L-06): differential gift-point split.
-	// A1 = floor(R1 × pay_ratio) — the gift-point usage cap recomputed at
-	// refund time against the adjusted payable R1 and the user's current
-	// membership level gift policy (snapshot pay_ratio first, then
-	// current-level policy, then legacy cap_rate, then default 0).
-	//
-	//   A1 < A0 → refund (A0 − A1) gift points to promo_points,
-	//             refund (C0 − C1) cash to WeChat (C1 = R1 − A1)
-	//   A1 ≥ A0 → gift points stay at A0, refund cash C0 − (R1 − A0)
-	//
-	// Conservation: gift_refunded + cash_refunded = R0 − R1.
+	// #2424 Phase B：spec v2.3 是唯一成功路径（任何校验/守恒失败 fail-closed）。
 	payRatio := snapPayRatio
 	levelID := 0
 	if order.UserID != "" {
@@ -1312,29 +1287,6 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	if payRatio <= 0 {
 		payRatio = 0.3
 	}
-
-	a0 := order.GiftPointsUsed
-	a1 := models.FromYuan(math.Floor(rentPayable * payRatio))
-	if a1 < 0 {
-		a1 = 0
-	}
-
-	// 净额已由上方段级模型（或 #1743 兜底）判定：totalRefund / payableShortfall。
-	var giftPointsRefunded, cashRefundable float64
-	if a1 < a0 {
-		giftPointsRefunded = (a0 - a1).ToYuan()
-		// C1 = R1 − A1; cash refund = C0 − C1 = (R0 − A0) − (R1 − A1)
-		cashRefundable = totalRefund - giftPointsRefunded
-	} else {
-		// gift stays at A0 → cash refund = R0 − (A0 + R1 − A0) = R0 − R1
-		giftPointsRefunded = 0
-		cashRefundable = totalRefund
-	}
-	if cashRefundable < 0 {
-		cashRefundable = 0
-	}
-
-	// #2424 Phase A：调用 spec v2.3 纯函数，仅新增 net/gross 字段，旧字段语义不变（D1/D6）。
 	contractListCents := int64(0)
 	if hasVersions && versionTotal > 0 {
 		contractListCents = int64(versionTotal)
@@ -1369,8 +1321,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	if netCashPaid < 0 {
 		netCashPaid = 0
 	}
-	var spec services.RefundSpec
-	specInput, specErr := deriveRefundSpecInput(refundSpecInputParams{
+	specInput, err := deriveRefundSpecInput(refundSpecInputParams{
 		AfterCouponYuan:     afterCouponYuan,
 		CashPaidCents:       int64(netCashPaid),
 		DepositCents:        int64(order.Deposit),
@@ -1381,24 +1332,24 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		CouponRemainderYuan: couponRemainderYuan,
 		PayRatio:            payRatio,
 	})
-	if specErr == nil {
-		spec, specErr = services.ComputeRefundSpec(specInput)
+	if err != nil {
+		return settlementResult{}, fmt.Errorf("compute settlement order %s: %w", order.ID, err)
 	}
-	if specErr != nil {
-		log.Printf("[computeSettlement] #2424 refund spec skipped for order %s: %v", order.ID, specErr)
+	spec, err := services.ComputeRefundSpec(specInput)
+	if err != nil {
+		return settlementResult{}, fmt.Errorf("compute settlement order %s: %w", order.ID, err)
 	}
 	netCash := float64(spec.NetCashCents) / 100
-	cashRefundableGross := float64(spec.CashRefundableCents) / 100
-	payableShortfallGross := float64(spec.PayableShortfallCents) / 100
-	if specErr == nil {
-		// #2424 Phase B（D1/D2）：对外字段切换为 spec 语义——
-		// CashRefundable/PayableShortfall 为毛额，TotalRefund = 乐币面值 + 现金毛额，
-		// RemainingDeposit 用 spec 押金退额；执行侧只认 NetCash。
-		cashRefundable = cashRefundableGross
-		payableShortfall = payableShortfallGross
-		totalRefund = (float64(spec.PRefundPoints)*100 + float64(spec.CashRefundableCents)) / 100
-		remainingDeposit = float64(spec.DepositRefundCents) / 100
-	}
+	cashRefundable := float64(spec.CashRefundableCents) / 100
+	cashRefundableGross := cashRefundable
+	payableShortfall := float64(spec.PayableShortfallCents) / 100
+	payableShortfallGross := payableShortfall
+	// #2424 Phase B（D1/D2）：对外字段切换为 spec 语义——
+	// CashRefundable/PayableShortfall 为毛额，TotalRefund = 乐币面值 + 现金毛额，
+	// RemainingDeposit 用 spec 押金退额；执行侧只认 NetCash。
+	giftPointsRefunded := float64(spec.PRefundPoints)
+	totalRefund := (float64(spec.PRefundPoints)*100 + float64(spec.CashRefundableCents)) / 100
+	remainingDeposit = float64(spec.DepositRefundCents) / 100
 
 	// #1728 P3：breakdown JSONB 金额存分（元 ×100）；比例（pay_ratio）保持小数。
 	c := func(v float64) int64 { return int64(math.Round(v * 100)) }
@@ -1625,7 +1576,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		"cash_refundable":             c(cashRefundable),
 		"payable_shortfall":           c(payableShortfall), // #1743: 补缴金额（应付 > 已付）
 		"gift_points_used":            int64(order.GiftPointsUsed),
-		"gift_cap":                    giftCapForBreakdown(a1, spec, specErr),
+		"gift_cap":                    int64(spec.PCapPoints),
 		"gift_points_refunded":        c(giftPointsRefunded),
 		"cash_paid":                   int64(order.CashPaid),
 		"pay_ratio":                   payRatio,
@@ -1653,21 +1604,8 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	}
 	breakdown["segment_usage"] = usageCents
 
-	// C1 = R1 − min(A1, A0): the cash portion of the adjusted payable rent.
-	// When A1 ≥ A0 the gift actually used is A0, so the cash basis is
-	// R1 − A0. Basis for total_spending accumulation and rebate points (L-06).
-	effectiveGift := a1
-	if a0 < a1 {
-		effectiveGift = a0
-	}
-	cashBasis := rentPayable - effectiveGift.ToYuan()
-	if cashBasis < 0 {
-		cashBasis = 0
-	}
-	if specErr == nil {
-		// #2424 Phase B：C1 口径与 spec 的 rent_cash_due 对齐。
-		cashBasis = float64(spec.RentCashDueCents) / 100
-	}
+	// #2424 Phase B：C1 口径与 spec 的 rent_cash_due 对齐。
+	cashBasis := float64(spec.RentCashDueCents) / 100
 
 	// #2327 S3b/D14: 结算时区分「现金押金」与「支付分担保」两条通道。
 	// 现金退款只来自实付押金；支付分只做 complete/cancel，绝不返现。
@@ -1712,7 +1650,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		PayscoreAction:            payAction.PayscoreAction,
 		PayscoreDeductCents:       payAction.PayscoreDeductCents,
 		Breakdown:                 breakdown,
-	}
+	}, nil
 }
 
 // buildRefundReceipt generates the standard receipt text for refund

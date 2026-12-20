@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"tuneloop-backend/database"
@@ -162,7 +163,13 @@ func GetNotificationDetail(c *gin.Context) {
 					}
 				}
 				settlementData := fetchSettlementData(db, order.ID)
-				ref["damage"] = buildDamagePanelData(db, &order, &damageReport, settlementData, pbData)
+				damageData, damageErr := buildDamagePanelData(db, &order, &damageReport, settlementData, pbData)
+				if damageErr != nil {
+					log.Printf("[GetNotificationDetail] build damage panel failed for order %s: %v", order.ID, damageErr)
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "定损结算计算失败，请稍后重试"})
+					return
+				}
+				ref["damage"] = damageData
 			}
 		}
 	case "appeal":

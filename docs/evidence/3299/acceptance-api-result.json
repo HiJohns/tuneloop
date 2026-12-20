@@ -1,0 +1,88 @@
+{
+  "issue": 3299,
+  "env": "preprod",
+  "generated_at": "2026-12-20T02:22:48.110431+00:00",
+  "app_base": "https://preweb.cadenzayueqi.com",
+  "iam_base": "https://preiam.cadenzayueqi.com",
+  "results": [
+    {
+      "id": "preprod-config-reachable",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "data": {
+          "appName": "TuneLoop",
+          "build": "f9341e566",
+          "credit_assessment": {
+            "enabled": false
+          },
+          "debug_mode": true,
+          "face_verify": {
+            "auto_enabled": false,
+            "provider": "manual"
+          },
+          "pc": {
+            "iamClientId": "tuneloop-pre_web",
+            "iamExternalUrl": "https://preiam.cadenzayueqi.com",
+            "iamRedirectUri": "https://preweb.cadenzayueqi.com/callback"
+          },
+          "version": "1.0.140",
+          "wx": {
+            "iamClientId": "tuneloop-pre_wechat",
+            "iamExternalUrl": "https://preiam.cadenzayueqi.com",
+            "iamRedirectUri": "https://prewx.cadenzayueqi.com/callback"
+          }
+        }
+      }
+    },
+    {
+      "id": "tenant-user-profiles-columns",
+      "status": "PASS",
+      "value": "id,tenant_id,user_id,nickname,created_at,updated_at"
+    },
+    {
+      "id": "tenant-user-profiles-unique-index",
+      "status": "PASS",
+      "value": "1"
+    },
+    {
+      "id": "tenant-user-profiles-columns-not-null",
+      "status": "PASS",
+      "value": "0"
+    },
+    {
+      "id": "tenant-user-profiles-nickname-length",
+      "status": "PASS",
+      "value": "64"
+    },
+    {
+      "id": "schema-migrations-current-not-dirty",
+      "status": "PASS",
+      "value": "t"
+    },
+    {
+      "id": "schema-validation-passed",
+      "status": "PASS",
+      "matches": "3"
+    },
+    {
+      "id": "migration-artifact-verification-passed",
+      "status": "PASS",
+      "matches": "3"
+    },
+    {
+      "id": "no-fatal",
+      "status": "PASS",
+      "matches": "0"
+    },
+    {
+      "id": "no-panic",
+      "status": "PASS",
+      "matches": "0"
+    }
+  ],
+  "failures": 0,
+  "result": "PASS"
+}

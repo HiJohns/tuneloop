@@ -33,8 +33,14 @@ func TestComputeSettlement_UsesLedgerNet_2281(t *testing.T) {
 	require.True(t, ok)
 	clone := loaded
 	clone.CashPaid = net
-	want := computeSettlement(clone, db)
-	got := computeSettlement(loaded, db)
+	want, err := computeSettlement(clone, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
+	got, err := computeSettlement(loaded, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	assert.Equal(t, want.CashRefundable, got.CashRefundable, "读路径必须与账本净额一致")
 	assert.Less(t, got.CashRefundable, 9999.0, "不得使用虚高聚合")
 }

@@ -159,7 +159,10 @@ func TestComputeSettlement_DisputeIsolation_3291(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
 
-	result := computeSettlement(fx.Order, db)
+	result, err := computeSettlement(fx.Order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	b := result.Breakdown
 
 	damageFee := centsOf3291(b["damage_fee_cents"])
@@ -209,7 +212,10 @@ func TestComputeSettlement_NoAppealFullDeduction_3291(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	fx := seedDispute3291(t, db, models.OrderStatusPendingDamageResponse, false)
 
-	result := computeSettlement(fx.Order, db)
+	result, err := computeSettlement(fx.Order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	b := result.Breakdown
 
 	disputed := centsOf3291(b["disputed_amount_cents"])
@@ -233,13 +239,19 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	fxA := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
 	var reportA models.DamageReport
 	require.NoError(t, db.Where("id = ?", fxA.ReportID).First(&reportA).Error)
-	panelA := buildDamagePanelData(db, &fxA.Order, &reportA, nil, nil)
+	panelA, err := buildDamagePanelData(db, &fxA.Order, &reportA, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 
 	// 状态 B：待回应（无申诉）。
 	fxB := seedDispute3291(t, db, models.OrderStatusPendingDamageResponse, false)
 	var reportB models.DamageReport
 	require.NoError(t, db.Where("id = ?", fxB.ReportID).First(&reportB).Error)
-	panelB := buildDamagePanelData(db, &fxB.Order, &reportB, nil, nil)
+	panelB, err := buildDamagePanelData(db, &fxB.Order, &reportB, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 
 	refundA := centsOf3291(panelA["refund"])
 	disputedA := centsOf3291(panelA["disputed_amount"])
@@ -272,7 +284,10 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	require.NoError(t, db.Exec(`UPDATE damage_reports SET damage_amount = NULL WHERE id = ?`, fxA.ReportID).Error)
 	var reportANull models.DamageReport
 	require.NoError(t, db.Where("id = ?", fxA.ReportID).First(&reportANull).Error)
-	panelANull := buildDamagePanelData(db, &fxA.Order, &reportANull, nil, nil)
+	panelANull, err := buildDamagePanelData(db, &fxA.Order, &reportANull, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 	require.EqualValues(t, 0, centsOf3291(panelANull["disputed_amount"]), "NULL 定损 → 争议金额 0")
 	holdANull, _ := panelANull["settlement_hold"].(bool)
 	require.True(t, holdANull, "争议金额 0 但申诉未裁决 → settlement_hold 仍为 true")
@@ -442,7 +457,10 @@ func TestComputeSettlement_UnadjudicatedStatuses_3291(t *testing.T) {
 		status := status
 		t.Run(status, func(t *testing.T) {
 			fx := seedDispute3291AppealStatus(t, db, models.OrderStatusDamageAppealing, status)
-			result := computeSettlement(fx.Order, db)
+			result, err := computeSettlement(fx.Order, db)
+			if err != nil {
+				t.Fatalf("computeSettlement: %v", err)
+			}
 			b := result.Breakdown
 
 			require.EqualValues(t, 30000, centsOf3291(b["disputed_amount_cents"]),
@@ -458,7 +476,7 @@ func TestComputeSettlement_UnadjudicatedStatuses_3291(t *testing.T) {
 			// 执行侧与预览同口径：holdForDispute / executeRefund 都必须拒绝。
 			require.ErrorIs(t, holdForDispute(db, fx.OrderID), ErrSettlementDisputePending,
 				"%s 申诉执行侧必须拒绝", status)
-			_, err := executeRefund(db, fx.Order)
+			_, err = executeRefund(db, fx.Order)
 			require.ErrorIs(t, err, ErrSettlementDisputePending,
 				"%s 申诉不得执行退款", status)
 		})
@@ -479,7 +497,10 @@ func TestComputeSettlement_UnadjudicatedStatuses_3291(t *testing.T) {
 			fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
 			require.NoError(t, db.Exec(tc.sql, fx.AppealID).Error)
 
-			result := computeSettlement(fx.Order, db)
+			result, err := computeSettlement(fx.Order, db)
+			if err != nil {
+				t.Fatalf("computeSettlement: %v", err)
+			}
 			b := result.Breakdown
 
 			require.EqualValues(t, 30000, centsOf3291(b["disputed_amount_cents"]),
@@ -507,7 +528,10 @@ func TestComputeSettlement_NullDamageAmountHold_3291(t *testing.T) {
 	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
 	require.NoError(t, db.Exec(`UPDATE damage_reports SET damage_amount = NULL WHERE id = ?`, fx.ReportID).Error)
 
-	result := computeSettlement(fx.Order, db)
+	result, err := computeSettlement(fx.Order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	b := result.Breakdown
 
 	require.EqualValues(t, 0, centsOf3291(b["disputed_amount_cents"]), "NULL 定损 → 争议金额 0")
@@ -531,7 +555,10 @@ func TestComputeSettlement_ResolvedAppealNoHold_3291(t *testing.T) {
 		status := status
 		t.Run(status, func(t *testing.T) {
 			fx := seedDispute3291AppealStatus(t, db, models.OrderStatusDamageAppealing, status)
-			result := computeSettlement(fx.Order, db)
+			result, err := computeSettlement(fx.Order, db)
+			if err != nil {
+				t.Fatalf("computeSettlement: %v", err)
+			}
 			b := result.Breakdown
 
 			require.EqualValues(t, 0, centsOf3291(b["disputed_amount_cents"]), "%s 终态无争议", status)

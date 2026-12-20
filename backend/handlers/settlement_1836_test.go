@@ -106,7 +106,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 		delivered := time.Date(2026, 8, 1, 10, 0, 0, 0, time.UTC)
 		returned := time.Date(2026, 8, 1, 22, 0, 0, 0, time.UTC)
 		o := mkOrder(t, 1.08, delivered, returned, [][]interface{}{{1, 0.36}, {1, 0.36}})
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel)
 		require.InDelta(t, 0.36, res.DiscountedRent, 1e-9)
 		require.InDelta(t, 1.36, res.DiscountedDue, 1e-9)
@@ -135,7 +138,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 		delivered := time.Date(2026, 8, 1, 10, 0, 0, 0, time.UTC)
 		returned := time.Date(2026, 8, 1, 22, 0, 0, 0, time.UTC)
 		o := mkOrder(t, 36.72, delivered, returned, [][]interface{}{{1, 36.00}, {1, 0.36}})
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel)
 		require.InDelta(t, 0.36, res.DiscountedRent, 1e-9)
 		require.InDelta(t, 1.36, res.DiscountedDue, 1e-9)
@@ -163,7 +169,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 		delivered := time.Date(2026, 8, 1, 10, 0, 0, 0, time.UTC)
 		returned := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
 		o := mkOrder(t, 36.72, delivered, returned, [][]interface{}{{1, 36.00}, {1, 0.36}})
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel)
 		require.InDelta(t, 36.36, res.DiscountedRent, 1e-9)
 		require.InDelta(t, 37.36, res.DiscountedDue, 1e-9)
@@ -218,7 +227,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 			OrderType: "renewal", Type: "payment", Status: "paid",
 			Amount: cents(0.36), Days: intPtr(1), CouponDiscount: cents(35.64),
 		}).Error)
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel, "合同天数反推（3−2=1）应启用段模型")
 		require.InDelta(t, 0.36, res.DiscountedRent, 1e-9)
 		require.InDelta(t, 1.00, res.PayableShortfall, 1e-9, "毛额补缴 = 物流 1.00")
@@ -266,7 +278,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 			OrderType: "renewal", Type: "payment", Status: "paid",
 			Amount: cents(0.36), Days: intPtr(1), CouponDiscount: cents(35.64),
 		}).Error)
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel, "rent_days−renewal(2−1=1) 应启用段模型")
 		require.InDelta(t, 0.36, res.DiscountedRent, 1e-9)
 		require.InDelta(t, 1.36, res.DiscountedDue, 1e-9)
@@ -303,7 +318,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 			OrderType: "renewal", Type: "payment", Status: "paid",
 			Amount: cents(0.36), Days: nil, // legacy 续费缺 days → 不可反推
 		}).Error)
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.False(t, res.SegmentModel, "续费缺 days 应回退 #1743")
 	})
 
@@ -334,7 +352,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 		}
 		testfixtures.SeedOrderParents(t, db, &xt) // #2443: strict schema order FKs
 		require.NoError(t, db.Create(&xt).Error)
-		res := computeSettlement(xt, db)
+		res, err := computeSettlement(xt, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel)
 		require.InDelta(t, 230.0, res.RentPayable, 1e-9)
 		require.InDelta(t, 230.0, res.DiscountedRent, 1e-9, "无码段级应收必须与 rentPayable 逐分相等")
@@ -401,7 +422,10 @@ func TestComputeSettlement_SegmentScenarios(t *testing.T) {
 			OrderType: "renewal", Type: "payment", Status: "paid",
 			Amount: cents(174.60), Days: &days5,
 		}).Error)
-		res := computeSettlement(o, db)
+		res, err := computeSettlement(o, db)
+		if err != nil {
+			t.Fatalf("computeSettlement: %v", err)
+		}
 		require.True(t, res.SegmentModel, "rent_days(33)−续费(5)=28 应启用段模型")
 		paidBlock := res.Breakdown["paid_block"].(map[string]interface{})
 		contractRent := paidBlock["contract_rent"].(map[string]interface{})
@@ -477,7 +501,10 @@ func TestPayableTiers_TruncatedByActualDays(t *testing.T) {
 		Amount: cents(0.36), Days: &days1, CouponDiscount: cents(35.64),
 	}).Error)
 
-	res := computeSettlement(o, db)
+	res, err := computeSettlement(o, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.True(t, res.SegmentModel, "rent_days(2)−续费(1)=1 应启用段模型")
 
 	payable := res.Breakdown["payable_block"].(map[string]interface{})
@@ -529,7 +556,10 @@ func TestPayableTiers_FullTerm_NoOp(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &o) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&o).Error)
 
-	res := computeSettlement(o, db)
+	res, err := computeSettlement(o, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	payable := res.Breakdown["payable_block"].(map[string]interface{})
 	actualRent := payable["actual_rent"].(map[string]interface{})
 	tiers := actualRent["tiers"].([]map[string]interface{})
@@ -594,7 +624,10 @@ func TestSettlement_PostDamageStates(t *testing.T) {
 				DamageAmount: &damage, DamageDescription: "刮痕", Status: "pending",
 			}).Error)
 
-			res := computeSettlement(o, db)
+			res, err := computeSettlement(o, db)
+			if err != nil {
+				t.Fatalf("computeSettlement: %v", err)
+			}
 			require.True(t, res.SegmentModel, "归还后未结算态必须启用段模型（修复前 fallback）")
 			payable := res.Breakdown["payable_block"].(map[string]interface{})
 			actualRent := payable["actual_rent"].(map[string]interface{})
@@ -606,7 +639,10 @@ func TestSettlement_PostDamageStates(t *testing.T) {
 				require.NoError(t, db.Model(&models.DamageReport{}).
 					Where("lease_id = ?", o.ID).Update("deposit_deducted", int64(100)).
 					Update("status", "agreed").Error)
-				res2 := computeSettlement(o, db)
+				res2, err := computeSettlement(o, db)
+				if err != nil {
+					t.Fatalf("computeSettlement: %v", err)
+				}
 				// #2424 Phase B：毛额 = 物流 0.01 + 定损 1.00；净额 −0.65（旧口径）。
 				require.InDelta(t, 1.01, res2.PayableShortfall, 1e-9, "毛额补缴 = 物流 0.01 + 定损 1.00")
 				require.InDelta(t, 0.36, res2.CashRefundable, 1e-9, "毛额退租金 0.36")

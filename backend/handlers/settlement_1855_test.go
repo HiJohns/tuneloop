@@ -95,7 +95,10 @@ func TestComputeSettlement_SupplementWaive_CancelsShortfall(t *testing.T) {
 
 	// 修复后：优惠码减扣冲减应付 → 无补缴
 	orderWith := settle1855Order(t, db, 65)
-	resWith := computeSettlement(orderWith, db)
+	resWith, err := computeSettlement(orderWith, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.True(t, resWith.SegmentModel)
 	// #2424 Phase B：毛额退 0.36 / 补 0.36 → net 0（waived coupon 65 计入已付）。
 	require.InDelta(t, 0.36, resWith.CashRefundable, 1e-9, "毛额退租金 0.36")
@@ -106,7 +109,10 @@ func TestComputeSettlement_SupplementWaive_CancelsShortfall(t *testing.T) {
 
 	// 修复前行为锁定：同形状但 coupon 未入账（coupon_discount=0）→ 0.65 补缴
 	orderWithout := settle1855Order(t, db, 0)
-	resWithout := computeSettlement(orderWithout, db)
+	resWithout, err := computeSettlement(orderWithout, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.InDelta(t, 1.01, resWithout.PayableShortfall, 1e-9,
 		"discriminator：coupon 不入账时毛额补缴 1.01（净额 0.65，修复前死循环值）")
 	require.InDelta(t, -0.65, resWithout.NetCash, 1e-9)

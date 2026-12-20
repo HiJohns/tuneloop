@@ -333,7 +333,11 @@ func PrepayOrder(c *gin.Context) {
 	// amount. Zero payable damage is rejected before any record is created.
 	if req.OrderType == "damage" && effectiveOrderID != "" {
 		var calcResp PaymentCalculateResponse
-		loadDamagePayment(db, effectiveOrderID, &calcResp)
+		if err := loadDamagePayment(db, effectiveOrderID, &calcResp); err != nil {
+			log.Printf("[PrepayOrder] load damage payment failed for %s: %v", effectiveOrderID, err)
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "无法计算定损应付金额，请稍后重试"})
+			return
+		}
 		if calcResp.Amount <= 0 {
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待支付的定损金额"})
 			return
@@ -891,7 +895,9 @@ func resolvePrepayGrossCents(db *gorm.DB, userID, tenantID, orderType, orderID s
 			loadRepairPayment(db, orderID, "repair", &resp)
 		}
 	case "damage":
-		loadDamagePayment(db, orderID, &resp)
+		if err := loadDamagePayment(db, orderID, &resp); err != nil {
+			return 0, "无法计算订单应付金额，请返回上一页重试"
+		}
 	case "renewal":
 		loadRenewalPayment(db, orderID, &resp)
 	case "payment_shortfall":

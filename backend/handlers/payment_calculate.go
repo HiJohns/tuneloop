@@ -93,7 +93,11 @@ func CalculatePayment(c *gin.Context) {
 	case "repair", "requote":
 		loadRepairPayment(db, req.ID, req.Type, &resp)
 	case "damage":
-		loadDamagePayment(db, req.ID, &resp)
+		if err := loadDamagePayment(db, req.ID, &resp); err != nil {
+			log.Printf("[CalculatePayment] load damage payment failed for %s: %v", req.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "定损结算计算失败，请稍后重试"})
+			return
+		}
 	case "refund":
 		loadRefundPayment(db, req.ID, &resp)
 	case "deposit-refund":
@@ -315,22 +319,25 @@ func loadRepairPayment(db *gorm.DB, id, ptype string, resp *PaymentCalculateResp
 	resp.Details["total"] = resp.Amount
 }
 
-func loadDamagePayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
+func loadDamagePayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) error {
 	// #1854: id 兼容——先按 report.id 查，未命中按 lease_id 查最新 report（存量通知 actionData 仅含 order_id）
 	var report models.DamageReport
 	if err := db.Where("id = ?", id).First(&report).Error; err != nil {
 		// 按 lease_id 回退（id 当 order_id）
 		if err2 := db.Where("lease_id = ?", id).Order("created_at DESC").First(&report).Error; err2 != nil {
-			return
+			return nil
 		}
 	}
 	var order models.Order
 	if err := db.Where("id = ?", report.LeaseID).First(&order).Error; err != nil {
-		return
+		return nil
 	}
 
 	// #3602：净缺口统一由 computeDamageBreakdown 计算（全部分）。
-	bd := computeDamageBreakdown(db, order, nil)
+	bd, err := computeDamageBreakdown(db, order, nil)
+	if err != nil {
+		return err
+	}
 
 	resp.Title = "定损赔偿"
 	resp.Amount = float64(bd.PayCents)
@@ -344,6 +351,7 @@ func loadDamagePayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
 		"pay_amount":        models.Cents(bd.PayCents),
 		"refund_amount":     models.Cents(bd.RefundCents),
 	}
+	return nil
 }
 
 func loadRefundPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
@@ -465,7 +473,10 @@ func loadShortfallPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse
 		Order("created_at desc").First(&record).Error; err != nil {
 		return "补缴单不存在"
 	}
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		return "结算计算失败，请稍后重试"
+	}
 	if result.PayableShortfall <= 0 {
 		return "无需补缴"
 	}

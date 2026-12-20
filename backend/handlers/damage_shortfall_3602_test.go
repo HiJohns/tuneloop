@@ -140,7 +140,10 @@ type damage3602Run struct {
 func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) damage3602Run {
 	t.Helper()
 
-	panel := buildDamagePanelData(db, &fx.Order, &fx.Report, nil, nil)
+	panel, err := buildDamagePanelData(db, &fx.Order, &fx.Report, nil, nil)
+	if err != nil {
+		t.Fatalf("buildDamagePanelData: %v", err)
+	}
 	panelShortfall := cents3602(panel["shortfall"])
 	require.Equal(t, int64(11000), panelShortfall, "panel shortfall = 11000")
 	require.Equal(t, int64(0), cents3602(panel["refund"]), "panel refund = 0")
@@ -149,7 +152,9 @@ func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) dama
 	require.Equal(t, int64(1000), cents3602(panel["shipping_fee"]), "panel shipping_fee = 1000")
 
 	var calcResp PaymentCalculateResponse
-	loadDamagePayment(db, fx.Report.ID, &calcResp)
+	if err := loadDamagePayment(db, fx.Report.ID, &calcResp); err != nil {
+		t.Fatalf("loadDamagePayment: %v", err)
+	}
 	paycalcAmount := int64(math.Round(calcResp.Amount))
 	require.Equal(t, int64(11000), paycalcAmount, "pay/calculate amount = 11000")
 
@@ -298,7 +303,10 @@ func TestDamageShortfall3602_SingleSource(t *testing.T) {
 func TestDamageReceipt3602_DepositBreakdown(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	fx := seedDispute3291(t, db, models.OrderStatusPendingDamageResponse, false)
-	bd := computeDamageBreakdown(db, fx.Order, nil)
+	bd, err := computeDamageBreakdown(db, fx.Order, nil)
+	if err != nil {
+		t.Fatalf("computeDamageBreakdown: %v", err)
+	}
 
 	require.Equal(t, int64(10000), bd.RentCents, "rent = 10000")
 	require.Equal(t, int64(30000), bd.DamageCents, "damage = 30000")

@@ -152,7 +152,10 @@ func TestAgreeDamage_CustomerNoTenant(t *testing.T) {
 	// actualRent = 20 天 × 100 = 2000；refund = paidTotal(3500) − damage(300) − actualRent(2000) − shipping(0) = 1200
 	// damage 300 < refund 1200 → 退还路径（非 payment_required）
 	require.False(t, resp.Data.PaymentRequired, "damage < refund → refund path, not payment")
-	rf1, rent1, paid1 := computeDamageRefund(db, order, 300.0) // damage 300
+	rf1, rent1, paid1, err := computeDamageRefund(db, order, 300.0)
+	if err != nil {
+		t.Fatalf("computeDamageRefund: %v", err)
+	} // damage 300
 	t.Logf("first: refund=%v actualRent=%v paidTotal=%v", rf1, rent1, paid1)
 
 	// 补缴场景：damage 1000 > refund(3500−1000−2000=500) → 补缴 1000−500=500
@@ -177,7 +180,10 @@ func TestAgreeDamage_CustomerNoTenant(t *testing.T) {
 	require.Equal(t, 20000, resp2.Code, "body2: %s", w2.Body.String())
 	// #1854：净缺口 = damage + actualRent + shipping − paidTotal
 	// damage=1000, actualRent=2000, shipping=0, paidTotal=3500 → shortfall=-500 → 不补缴
-	rf2, rent2, paid2 := computeDamageRefund(db, order, 1000.0) // damage 1000
+	rf2, rent2, paid2, err := computeDamageRefund(db, order, 1000.0)
+	if err != nil {
+		t.Fatalf("computeDamageRefund: %v", err)
+	} // damage 1000
 	t.Logf("second: refund=%v actualRent=%v paidTotal=%v", rf2, rent2, paid2)
 	shortfall2 := 1000.0 + rent2 + 0 - paid2
 	t.Logf("shortfall=%v", shortfall2)
@@ -349,17 +355,23 @@ func TestLoadDamagePayment_IdCompat(t *testing.T) {
 
 	// Case 1: id = damage_report.id（原路径回归）
 	respByID := PaymentCalculateResponse{}
-	loadDamagePayment(db, damageID, &respByID)
+	if err := loadDamagePayment(db, damageID, &respByID); err != nil {
+		t.Fatalf("loadDamagePayment: %v", err)
+	}
 	require.Equal(t, 65.0, respByID.Amount, "按 report.id：净缺口 65 分")
 	require.Equal(t, models.Cents(65), respByID.Details["pay_amount"], "details.pay_amount = 65 分")
 
 	// Case 2: id = order_id（lease_id 回退——修复前缺参查询恒败 → Amount=0）
 	respByOrder := PaymentCalculateResponse{}
-	loadDamagePayment(db, order.ID, &respByOrder)
+	if err := loadDamagePayment(db, order.ID, &respByOrder); err != nil {
+		t.Fatalf("loadDamagePayment: %v", err)
+	}
 	require.Equal(t, 65.0, respByOrder.Amount, "按 order_id 回退 lease_id：净缺口 65 分")
 
 	// Case 3: 未知 id → 空响应（不 panic）
 	respUnknown := PaymentCalculateResponse{}
-	loadDamagePayment(db, uuid.New().String(), &respUnknown)
+	if err := loadDamagePayment(db, uuid.New().String(), &respUnknown); err != nil {
+		t.Fatalf("loadDamagePayment: %v", err)
+	}
 	require.Zero(t, respUnknown.Amount, "未知 id → Amount 0")
 }

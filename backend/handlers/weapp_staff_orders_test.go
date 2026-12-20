@@ -50,8 +50,9 @@ func staffOrdersSeed(t *testing.T, tenantID, orgID, userID string) (string, stri
 	order := models.Order{
 		ID: uuid.New().String(), TenantID: tenantID, OrgID: orgID,
 		UserID: userID, InstrumentID: inst.ID,
-		Status:  models.OrderStatusPaid,
-		Deposit: models.FromYuan(500), CashPaid: models.FromYuan(30),
+		Status: models.OrderStatusPaid,
+		// Fail-closed settlement fixture: held deposit must be backed by cash paid.
+		Deposit: models.FromYuan(500), CashPaid: models.FromYuan(500),
 	}
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)

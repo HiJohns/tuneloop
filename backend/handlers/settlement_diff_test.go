@@ -59,7 +59,10 @@ func TestRefundDiff_PointsOverCap(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 2800.0, result.RentPayable, "R1 = 28×100")
 	// A1 = floor(2800 × 0.3) = 840; A0 = 1000 > A1 → refund 160 gift points
@@ -117,7 +120,10 @@ func TestRefundDiff_PointsWithinCap(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 0.0, result.GiftPointsRefunded, "gift stays at A0")
 	// #2339 Rev.5 D1：当前实现输出（R9 逐值推导）；spec v2.3 差异归 #2417。
@@ -166,7 +172,10 @@ func TestRefundDiff_TotalSpendingC1(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 1960.0, result.CashBasis, "C1")
 	require.Greater(t, result.CashBasis, 0.0)
 }
@@ -208,7 +217,10 @@ func TestRefundDiff_RebatePoints(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 1960.0, result.CashBasis)
 
 	// Verify the rebate computation formula directly: floor(C1 × ratio)
@@ -339,7 +351,10 @@ func TestSettlement_ShippingFeeSingleDeduction(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Rent 3000, deposit 500, shipping 12.50 (deducted from deposit once):
 	// totalRefund = totalRentPaid(3000) + remainingDeposit(500−12.50) − rent(3000)
