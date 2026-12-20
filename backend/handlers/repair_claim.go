@@ -26,7 +26,7 @@ func ClaimRepairRequest(c *gin.Context) {
 	}
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "缺少工单信息"})
 		return
 	}
 
