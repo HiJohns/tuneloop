@@ -75,6 +75,13 @@ function normalizeRepairAccess(raw) {
   }
 }
 
+// #3656 Rev3：纯维修师（商户上下文、无商户员工 all 能力）从 repair_access 派生。
+function isPureTechAccess(access) {
+  return access.context === 'merchant'
+    && access.workScopes.includes('mine') && !access.workScopes.includes('all')
+    && access.serviceScopes.includes('mine') && !access.serviceScopes.includes('all')
+}
+
 export default function MyRepairs() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -98,7 +105,6 @@ export default function MyRepairs() {
   const [acceptanceRepairs, setAcceptanceRepairs] = useState([])
   const [repairRequests, setRepairRequests] = useState([])
   const [loading, setLoading] = useState(true)
-  const [roles, setRoles] = useState([])
   const [repairAccess, setRepairAccess] = useState(() => normalizeRepairAccess(null))
   const [workLoading, setWorkLoading] = useState(true)
   const [workError, setWorkError] = useState('')
@@ -110,7 +116,8 @@ export default function MyRepairs() {
   const [showSiteRepairs, setShowSiteRepairs] = useState(true)
   const [showPending, setShowPending] = useState(true)
   // #1957 入口区分：维修工单（v3）/ 维修服务（RS-10）；#2050 顾客锁定「维修服务」
-  const [svcTab, setSvcTab] = useState((!isStaff || searchParams.get('tab') === 'service') ? 'service' : 'legacy')
+  // #3656 Rev3：员工/技师只有在 repair_access 归一化后才应用显式 ?tab（白名单校验）。
+  const [svcTab, setSvcTab] = useState(isStaff ? 'legacy' : 'service')
   // #3613: 用户显式点选 tab 后不再自动切换（纯技师默认 service 仅作用于未指定 tab 的首屏）。
   const userPickedTabRef = useRef(false)
   const [myServices, setMyServices] = useState([])
@@ -200,28 +207,37 @@ export default function MyRepairs() {
     try {
       const roleRes = await apiFetch(`${baseUrl}/site-members/me`)
       const role = await roleRes.json()
-      const fetchedRoles = role.code === 20000 ? (role.data?.roles || []) : []
       const access = normalizeRepairAccess(role.code === 20000 ? role.data?.repair_access : null)
-      setRoles(fetchedRoles)
       setRepairAccess(access)
-      const explicitTab = searchParams.get('tab')
-      // #3656 Rev3：默认 Tab 由 repair_access.default_tab 决定；显式 ?tab= 优先。
-      if (!userPickedTabRef.current && !explicitTab && access.tabs.length > 0) {
-        setSvcTab(access.defaultTab === 'service' ? 'service' : 'legacy')
+      const allowedTabKeys = access.tabs.map((tabKey) => (tabKey === 'service' ? 'service' : 'legacy'))
+      if (!userPickedTabRef.current) {
+        const explicitTab = (searchParams.get('tab') || '').trim()
+        let desired = ''
+        if (explicitTab === 'service' && allowedTabKeys.includes('service')) desired = 'service'
+        else if ((explicitTab === 'legacy' || explicitTab === 'warranty') && allowedTabKeys.includes('legacy')) desired = 'legacy'
+        if (!desired && access.defaultTab) desired = access.defaultTab === 'service' ? 'service' : 'legacy'
+        if (!desired && allowedTabKeys.length > 0) desired = allowedTabKeys[0]
+        if (desired && allowedTabKeys.includes(desired)) setSvcTab(desired)
+        else if (allowedTabKeys.length > 0) setSvcTab(allowedTabKeys[0])
       }
 
-      const siteRole = fetchedRoles.some(r => ['site_admin', 'site_member'].includes(r))
-      // Staff/tech: fetch my repairs + pending (既有面板，失败保持空态)
+      const accessIsSite = access.context === 'site'
+      const accessIsPureTech = isPureTechAccess(access)
+      // Staff/tech: fetch my repairs + pending (既有面板，失败保持空态；按 repair_access 门控)
       const [myList, pendingList, acceptanceList] = await Promise.all([
-        apiFetch(`${baseUrl}/repair/mine`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] }),
-        apiFetch(`${baseUrl}/repair/pending`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] }),
-        siteRole
+        accessIsPureTech
+          ? apiFetch(`${baseUrl}/repair/mine`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] })
+          : Promise.resolve([]),
+        (accessIsPureTech || accessIsSite)
+          ? apiFetch(`${baseUrl}/repair/pending`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] })
+          : Promise.resolve([]),
+        accessIsSite
           ? apiFetch(`${baseUrl}/repair/acceptance`).then(r => r.json()).then(r => (r.code === 20000 ? (r.data?.list || []) : [])).catch(e => { /* 既有面板：失败保持空列表 */ return [] })
           : Promise.resolve([]),
       ])
       setMyRepairs(myList)
       setPendingRepairs(pendingList)
-      if (siteRole) setAcceptanceRepairs(acceptanceList)
+      setAcceptanceRepairs(acceptanceList)
 
       // #3656 Rev3：无线程能力/无工单 Tab 时不请求内部列表（fail-closed）。
       if (access.tabs.includes('warranty') && access.workScopes.length > 0) {
@@ -231,7 +247,6 @@ export default function MyRepairs() {
         await fetchStaffServices()
       }
     } catch (e) {
-      setRoles([])
       setRepairAccess(normalizeRepairAccess(null))
     }
     setLoading(false)
@@ -275,10 +290,12 @@ export default function MyRepairs() {
 
   useEffect(() => { if (svcPage > 1) fetchMyServices(svcPage, true) }, [svcPage])
 
-  const hasSiteRole = roles.some(r => ['site_admin', 'site_member'].includes(r))
-  const hasStaffRole = roles.some(r => ['site_admin', 'site_member', 'merchant_staff', 'merchant_admin'].includes(r))
-  const hasTechRole = repairAccess.serviceScopes.includes('mine') || roles.includes('repair_technician')
-  const isPureTech = hasTechRole && !hasStaffRole
+  // #3656 Rev3：维修区块/接口门控只消费 repair_access（不再读取 /site-members/me.roles 旧并集）。
+  const isSiteContext = repairAccess.context === 'site'
+  const isMerchantContext = repairAccess.context === 'merchant'
+  const isPureTech = isPureTechAccess(repairAccess)
+  const hasSiteBlock = isSiteContext
+  const hasMerchantStaffBlock = isMerchantContext && repairAccess.workScopes.includes('all')
   const hasServiceAll = repairAccess.serviceScopes.includes('all')
   const hasServiceMine = repairAccess.serviceScopes.includes('mine')
   const hasAnyRepairAccess = repairAccess.tabs.length > 0
@@ -287,6 +304,10 @@ export default function MyRepairs() {
       ? { key: 'service', label: '维修服务' }
       : { key: 'legacy', label: '维修工单' }
   ))
+  const allowedTabKeys = repairTabOptions.map((option) => option.key)
+  const defaultTabKey = repairAccess.defaultTab === 'service' ? 'service' : 'legacy'
+  const fallbackTabKey = allowedTabKeys.includes(defaultTabKey) ? defaultTabKey : (allowedTabKeys[0] || 'legacy')
+  const effectiveSvcTab = isStaff && !allowedTabKeys.includes(svcTab) ? fallbackTabKey : svcTab
 
   const handleSearch = () => {
     if (!snInput.trim()) return
@@ -496,7 +517,7 @@ export default function MyRepairs() {
       <View style={{ backgroundColor: '#FFFFFF', padding: '10px 16px 0' }}>
         <SegmentedTabs
           options={repairTabOptions}
-          value={svcTab}
+          value={effectiveSvcTab}
           onChange={(k) => {
             userPickedTabRef.current = true
             if (k === 'service') openServiceTab()
@@ -510,7 +531,7 @@ export default function MyRepairs() {
         <View style={{ padding: '24px 16px' }}>
           <Text style={{ fontSize: 13, color: '#A1A1AA' }}>当前账号暂无维修列表查看权限</Text>
         </View>
-      ) : svcTab === 'service' ? (
+      ) : effectiveSvcTab === 'service' ? (
       <ScrollView scrollY className="flex-1 min-h-0 overflow-y-auto"
         onScrollToLower={() => { if (svcHasMore && !svcLoadingMore && servicesLoaded) setSvcPage(p => p + 1) }}>
         <View style={{ padding: '0 16px 96px', boxSizing: 'border-box' }}>
@@ -530,7 +551,7 @@ export default function MyRepairs() {
               value={snInput} onInput={e => setSnInput(getInputValue(e))} placeholder="输入乐器编号或扫码" />
             <Button onClick={handleSearch} className="px-4 py-2 bg-black text-white rounded-lg text-sm font-bold">查找</Button>
           </View>
-          {hasSiteRole && (
+          {hasSiteBlock && (
             <Button onClick={() => nav('/receiving-repair-scan')}
               className="w-full mt-2 py-2 bg-zinc-100 text-zinc-700 rounded-lg text-sm font-bold">
               扫码收货
@@ -615,7 +636,7 @@ export default function MyRepairs() {
         )}
 
         {/* #3656：商户直属员工（merchant_staff/merchant_admin，无 site 挂靠）工单列表 */}
-        {hasStaffRole && !hasSiteRole && (
+        {hasMerchantStaffBlock && (
           <View className="bg-white rounded-2xl shadow-sm p-4 mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <View><Text className="text-sm font-bold text-black">维修工单（本商户）({repairRequests.length})</Text></View>
             {workError ? (
@@ -647,7 +668,7 @@ export default function MyRepairs() {
         )}
 
         {/* Staff: Site repair requests + return-pending logistics */}
-        {hasSiteRole && (
+        {hasSiteBlock && (
           <>
           <View className="bg-white rounded-2xl shadow-sm p-4 mt-4" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <View className="flex justify-between items-center" onClick={() => setShowSiteRepairs(v => !v)}>

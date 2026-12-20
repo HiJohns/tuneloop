@@ -163,7 +163,8 @@ describe('M3656 Rev3 mobile role matrix', () => {
       const legacy = emptyLegacy(url)
       if (legacy) return legacy
       if (url.includes('/site-members/me')) {
-        return jsonResponse({ code: 20000, data: { roles: ['site_member'], sites: [{ site_id: 'site-1', role: 'site_member', roles: ['site_member'] }], repair_access: siteAccess } })
+        // 163 混合形态：顶层 roles 旧并集仍含 repair_technician，但 repair_access 是网点上下文。
+        return jsonResponse({ code: 20000, data: { roles: ['repair_technician', 'site_member'], sites: [{ site_id: 'site-1', role: 'site_member', roles: ['site_member'] }], repair_access: siteAccess } })
       }
       if (url.includes('/admin/repair-services') || url.includes('/repair-services')) {
         return jsonResponse({ code: 20000, data: { list: [serviceRow('svc-site', 'SITE-SVC')], total: 1 } })
@@ -173,10 +174,15 @@ describe('M3656 Rev3 mobile role matrix', () => {
       }
       return jsonResponse({ code: 20000, data: { list: [], total: 0 } })
     })
-    const view = renderMyRepairs('/my-repairs')
+    // 显式 ?tab=service 在网点上下文（tabs=['warranty']）必须回退维修工单，不得渲染服务视图。
+    const view = renderMyRepairs('/my-repairs?tab=service')
     await waitFor(() => expect(view.container.textContent).toContain('SITE-WORK'), { timeout: 5000 })
     const text = view.container.textContent
-    const onlyWork = text.includes('SITE-WORK') && screen.queryByText('维修服务') === null && !text.includes('SITE-SVC')
+    const siteBlockVisible = text.includes('维修工单（本网点全部）')
+      && text.includes('扫码收货') && text.includes('待验收乐器')
+      && !text.includes('维修师工作台') && !text.includes('服务单（本商户）')
+    const explicitFallback = text.includes('SITE-WORK') && screen.queryByText('维修服务') === null && !text.includes('SITE-SVC')
+    const onlyWork = explicitFallback && siteBlockVisible
     const noServiceCall = !calls.some((u) => u.includes('/repair-services') || u.includes('/admin/repair-services'))
     emit(`M3656_SITE_ONLY_WORK=${onlyWork ? 1 : 0}`)
     emit(`M3656_SITE_NO_SERVICE_CALL=${noServiceCall ? 1 : 0}`)
@@ -227,6 +233,71 @@ describe('M3656 Rev3 mobile role matrix', () => {
     const workOK = workText.includes('TECH-OWN') && workText.includes('TECH-UNCLAIMED') && mineCall && unassignedCall
     emit(`M3656_TECH_WORK_MINE_AND_UNASSIGNED=${workOK ? 1 : 0}`)
     expect(workOK).toBe(true)
+  })
+
+  it('mixed legacy roles do not amplify pure merchant technician repair_access', async () => {
+    window.localStorage.setItem('token', techToken())
+    installStub((url) => {
+      const legacy = emptyLegacy(url)
+      if (legacy) return legacy
+      if (url.includes('/site-members/me')) {
+        // 163 商户上下文混合形态：顶层 roles 旧并集仍含西铁营 site_member/site_admin。
+        return jsonResponse({
+          code: 20000,
+          data: {
+            roles: ['repair_technician', 'site_admin', 'site_member', 'merchant_staff'],
+            sites: [{ site_id: 'site-1', role: 'site_admin', roles: ['site_admin'] }],
+            repair_access: techAccess,
+          },
+        })
+      }
+      if (url.includes('/repair-services')) {
+        const list = url.includes('status=pending_quote') ? [serviceItem] : []
+        return jsonResponse({ code: 20000, data: { list, total: list.length } })
+      }
+      if (url.includes('/admin/repair-services')) {
+        return jsonResponse({ code: 20000, data: { list: [], total: 0 } })
+      }
+      if (url.includes('/repair-requests')) {
+        if (url.includes('scope=mine')) {
+          return jsonResponse({ code: 20000, data: { list: [workRow('r-mix-own', 'MIX-OWN')] } })
+        }
+        if (url.includes('scope=unassigned')) {
+          return jsonResponse({ code: 20000, data: { list: [workRow('r-mix-unassigned', 'MIX-UNASSIGNED')] } })
+        }
+        return jsonResponse({ code: 20000, data: { list: [] } })
+      }
+      return jsonResponse({ code: 20000, data: { list: [], total: 0 } })
+    })
+    const view = renderMyRepairs('/my-repairs')
+    await waitFor(() => expect(view.container.textContent).toContain('维修师工作台'), { timeout: 5000 })
+    const serviceText = view.container.textContent
+    const defaultPureTech = serviceText.includes('维修师工作台')
+      && !serviceText.includes('扫码收货')
+      && !serviceText.includes('待验收乐器')
+      && !serviceText.includes('维修工单（本网点全部）')
+    const noSiteCalls = !calls.some((u) => u.includes('/repair/acceptance'))
+      && !calls.some((u) => u.includes('/admin/repair-services'))
+    emit(`M3656_MIXED_ROLES_PURE_TECH=${defaultPureTech && noSiteCalls ? 1 : 0}`)
+    expect(defaultPureTech).toBe(true)
+    expect(noSiteCalls).toBe(true)
+
+    fireEvent.click(screen.getByText('维修工单'))
+    await waitFor(() => expect(view.container.textContent).toContain('MIX-OWN'), { timeout: 5000 })
+    await waitFor(() => expect(view.container.textContent).toContain('MIX-UNASSIGNED'), { timeout: 5000 })
+    const workText = view.container.textContent
+    const workMine = calls.some((u) => u.includes('/repair-requests') && u.includes('scope=mine'))
+    const workUnassigned = calls.some((u) => u.includes('/repair-requests') && u.includes('scope=unassigned'))
+    const pureTechBlockOnly = workText.includes('维修工单（本人/未认领）')
+      && !workText.includes('维修工单（本网点全部）')
+      && !workText.includes('维修工单（本商户）')
+      && !workText.includes('扫码收货')
+      && !workText.includes('待验收乐器')
+      && !calls.some((u) => u.includes('/repair/acceptance'))
+    emit(`M3656_MIXED_ROLES_WORK_BLOCK=${pureTechBlockOnly && workMine && workUnassigned ? 1 : 0}`)
+    expect(pureTechBlockOnly).toBe(true)
+    expect(workMine).toBe(true)
+    expect(workUnassigned).toBe(true)
   })
 
   it('combined identity shows merchant service all list and tech workbench', async () => {
