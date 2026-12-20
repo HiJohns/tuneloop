@@ -21,6 +21,8 @@ import (
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -1431,6 +1433,28 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	// `site_members.roles`（多值，仅规范码）→ `users.role` → 主 membership `site_role`
 	// → `merchant_members.role` 回退，保证编辑页角色初值不为空。
 	// 该回退**只用于读**，写侧禁止据此回写。
+
+	// #3301：编辑页回显「本商户组织昵称」（与写入同源：调用方 tid → tenant_user_profiles）。
+	// 未设返回空串；租户上下文缺失时不查库（不跨租户猜测）。读失败显式 50000，不静默吞错。
+	orgNickname := ""
+	readTenantID := strings.TrimSpace(middleware.GetTenantID(ctx))
+	if !isNilAttribution(readTenantID) {
+		var profileRows []struct {
+			Nickname string
+		}
+		if err := db.WithContext(database.IdentityCtx(ctx)).
+			Raw(`SELECT nickname FROM tenant_user_profiles WHERE tenant_id = ? AND user_id = ?`,
+				readTenantID, user.ID).
+			Scan(&profileRows).Error; err != nil {
+			log.Printf("[GetStaffUser] ERROR: load org nickname user=%s tenant=%s: %v", user.ID, readTenantID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load organization nickname: " + err.Error()})
+			return
+		}
+		if len(profileRows) > 0 {
+			orgNickname = profileRows[0].Nickname
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "success",
@@ -1438,6 +1462,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"id":               user.ID,
 			"iam_sub":          user.IAMSub,
 			"name":             user.Name,
+			"org_nickname":     orgNickname,
 			"username":         user.Username,
 			"phone":            user.Phone,
 			"email":            user.Email,
@@ -1566,17 +1591,59 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 
 	var req struct {
-		Name     string     `json:"name"`
-		Phone    string     `json:"phone"`
-		Email    string     `json:"email"`
-		Position string     `json:"position"`
-		SiteID   *uuid.UUID `json:"site_id"`
-		Role     string     `json:"role"` // #2375：主角色变更（白名单）
+		Name        string     `json:"name"`
+		Phone       string     `json:"phone"`
+		Email       string     `json:"email"`
+		Position    string     `json:"position"`
+		SiteID      *uuid.UUID `json:"site_id"`
+		Role        string     `json:"role"`         // #2375：主角色变更（白名单）
+		OrgNickname *string    `json:"org_nickname"` // #3301：nil = 未提交（不改）；"" = 清除；非空 = 设置
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
+	}
+
+	// #3301：组织昵称（本商户）校验——必须在任何写之前完成，400 时零写入。
+	// 约束：调用方必须有商户租户上下文；≤64 rune；空串 = 清除；纯空白 / 控制字符 / 超长显式拒绝
+	// （禁止静默截断）；不写 users.name / users.nickname，不调 IAM。
+	orgNickname := ""
+	orgNicknameProvided := req.OrgNickname != nil
+	if req.OrgNickname != nil {
+		if isNilAttribution(tenantID) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40001,
+				"error":   "org_nickname_tenant_required",
+				"message": "无法确定当前商户，不能设置组织昵称",
+			})
+			return
+		}
+		rawOrgNickname := *req.OrgNickname
+		orgNickname = strings.TrimSpace(rawOrgNickname)
+		hasControl := false
+		for _, r := range rawOrgNickname {
+			if unicode.IsControl(r) {
+				hasControl = true
+				break
+			}
+		}
+		if hasControl || (rawOrgNickname != "" && orgNickname == "") {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"error":   "org_nickname_invalid",
+				"message": "组织昵称包含非法字符",
+			})
+			return
+		}
+		if utf8.RuneCountInString(orgNickname) > 64 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"error":   "org_nickname_too_long",
+				"message": "组织昵称最多 64 个字符",
+			})
+			return
+		}
 	}
 
 	// Check uniqueness constraints for updated fields
@@ -1866,6 +1933,59 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			"from": existingUser.Role,
 			"to":   newRole,
 		})
+	}
+
+	// #3301：组织昵称（本商户）写入 + 审计（单事务）。键 = (调用方 tid, userID)。
+	// 只写 tenant_user_profiles；不写 users.name / users.nickname，不调 IAM。
+	if orgNicknameProvided {
+		profileErr := db.Transaction(func(tx *gorm.DB) error {
+			var rows []struct {
+				Nickname string
+			}
+			if err := tx.Raw(
+				`SELECT nickname FROM tenant_user_profiles WHERE tenant_id = ? AND user_id = ?`,
+				tenantID, userID,
+			).Scan(&rows).Error; err != nil {
+				return err
+			}
+			oldOrgNickname := ""
+			if len(rows) > 0 {
+				oldOrgNickname = rows[0].Nickname
+			}
+			if oldOrgNickname == orgNickname {
+				return nil // 幂等：值未变化，不写、不审计
+			}
+			if orgNickname == "" {
+				if err := tx.Exec(
+					`DELETE FROM tenant_user_profiles WHERE tenant_id = ? AND user_id = ?`,
+					tenantID, userID,
+				).Error; err != nil {
+					return err
+				}
+			} else {
+				if err := tx.Exec(
+					`INSERT INTO tenant_user_profiles (id, tenant_id, user_id, nickname, created_at, updated_at)
+					 VALUES (?, ?, ?, ?, now(), now())
+					 ON CONFLICT (tenant_id, user_id) DO UPDATE
+					 SET nickname = EXCLUDED.nickname, updated_at = now()`,
+					uuid.New().String(), tenantID, userID, orgNickname,
+				).Error; err != nil {
+					return err
+				}
+			}
+			writeAuditLog(tx, tenantID, middleware.GetUserID(ctx), "user.org_nickname_update", "user", userID,
+				map[string]interface{}{
+					"tenant_id":      tenantID,
+					"target_user_id": userID,
+					"from":           oldOrgNickname,
+					"to":             orgNickname,
+				})
+			return nil
+		})
+		if profileErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update organization nickname: " + profileErr.Error()})
+			return
+		}
 	}
 
 	respData := gin.H{"id": userID}

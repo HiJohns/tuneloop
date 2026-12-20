@@ -8388,6 +8388,25 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **`attribution_missing`（§10.18.0 响应行字段）**: `users.tenant_id` 或 `users.org_id` 为空/nil UUID 时为 `true`（三视图同源）。该标记仅表示本地归属未回填，不影响可见性与编辑；存量回填需 Owner 授权（#2527）。
 
+#### 10.18.6.1 `PUT /api/users/:id` 的 `org_nickname`（#3301）
+
+**接口**: `PUT /api/users/:id`（`SysPermUserUpdate`）、`GET /api/admin/staff/:id`（`SysPermUserList` 只读回显）
+
+**入参（`PUT /api/users/:id` 请求体可选扩展）**:
+
+| 字段 | 类型 | 规则 |
+|---|---|---|
+| `org_nickname` | string（可选） | 缺省/`null` = 不修改；`""` = 清除本商户组织昵称（展示回退个人姓名 `users.name`）；非空 = trim 后写入，最多 64 个字符（rune） |
+| 校验失败 | — | HTTP `400`：`code=40002` + `error=org_nickname_too_long`（`组织昵称最多 64 个字符`）/ `error=org_nickname_invalid`（控制字符或纯空白）；调用方无商户租户上下文 → `code=40001` + `error=org_nickname_tenant_required`。禁止静默截断；400 时零写入 |
+
+**作用域与写入口径**:
+
+- 写入键 =（调用方 JWT `tid`，目标 `:id`），只写 `tenant_user_profiles`（唯一键 `(tenant_id, user_id)`，upsert / 空串删除），只影响本商户；同一用户在其他商户的昵称行互不覆盖。
+- **不写** `users.name` / `users.nickname`；**不调 IAM**（`name` 仍是个人姓名，个人昵称仍是 `users.nickname`）；`PUT` 成功响应结构不变。
+- 审计：action=`user.org_nickname_update`，resource_type=`user`，resource_id=目标用户，details 含 `tenant_id` / `target_user_id` / `from` / `to`（值相同为 no-op，不写行、不写审计）。
+- 详情只读回显：`GET /api/admin/staff/:id` 的 `data` 新增 `org_nickname`（调用方租户下的组织昵称；未设返回空串），供编辑页回填；既有 `name` 仍是个人姓名。
+- 展示优先级与顾客侧规则见 §1.8；顾客场合不得读取组织昵称（`docs/spec/ui/ui.md` §1.7）。
+
 #### 10.18.7 激活员工（IAM 关系角色与权限模板，#2540）
 
 **接口**: `POST /api/users/:id/activate`

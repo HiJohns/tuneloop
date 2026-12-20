@@ -3109,6 +3109,12 @@ const handleSyncUsersFromIAM = async () => {
 - 员工编辑页（`StaffEdit.jsx`）角色初值做域判定：该用户**无网点归属**（无 `site_id`）且历史 `role` 为网点角色（`site_member`/`site_admin`）时回填 `商户直属员工`；正常网点员工保持原值。该修正只影响表单初始值，不回写后端、不改列表返回。
 - 编辑页角色项同时展示**全部角色集合**（`describeRoleSet`，来源后端 `roles[]` 多值集合，中文名以 ` · ` 连接、空集合显示 `—`；主角色仍由单值 `Select` 编辑，多选编辑归 `#2580`）。
 
+**#3301 编辑页「组织昵称（本商户）」字段**（`frontend-pc/src/pages/StaffEdit.jsx`）：
+- 「姓名」字段保持个人姓名（`users.name`，可写），不回写组织昵称；
+- 新增「组织昵称（本商户）」输入（`org_nickname`，≤64）：明示「只影响本商户；留空则显示个人姓名」；留空/空串 = 清除本商户昵称，展示回退个人姓名；
+- 回显来源为 `GET /api/admin/staff/:id` 响应字段 `org_nickname`；保存时仅在值发生变化时提交 `org_nickname`（未改动不提交，避免误清空既有昵称）；
+- 写入只落 `tenant_user_profiles`，不污染个人姓名/个人昵称，也不影响该用户在其他商户的展示。
+
 #### 网点管理员角色分配
 
 **组件**: `frontend-pc/src/components/SiteMemberManagement.jsx`
