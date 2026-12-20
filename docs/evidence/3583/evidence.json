@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3583,
-  "build": "1.0.3cc1dcd9e908",
-  "commit": "3cc1dcd9e9083a5d2ff1a8106892b4705206875e",
+  "build": "1.0.2596ebdd1ab6",
+  "commit": "2596ebdd1ab6ec11ce64cb9c1c42f1eb6518be26",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -20,7 +20,7 @@
         "docs/evidence/3583/R1-refund-spec-failclosed.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REFUND_SPEC_INVALID_ZERO=1` `REFUND_SPEC_CONSERVATION_ZERO=1` `REFUND_SPEC_CASH_LIMIT_ERROR=1` `REFUND_SPEC_TOTAL_LIMIT_ERROR=1` `REFUND_SPEC_VALID_OK=1` `REFUND_SPEC_PARTIAL_FIELDS=0`",
-      "actual": "REFUND_SPEC_INVALID_ZERO=1; REFUND_SPEC_CONSERVATION_ZERO=1; REFUND_SPEC_CASH_LIMIT_ERROR=1; REFUND_SPEC_TOTAL_LIMIT_ERROR=1; REFUND_SPEC_VALID_OK=1; REFUND_SPEC_PARTIAL_FIELDS=0",
+      "actual": "REFUND_SPEC_INVALID_ZERO=1; REFUND_SPEC_CONSERVATION_ZERO=1; REFUND_SPEC_OVERFLOW_ZERO=1; REFUND_SPEC_CASH_LIMIT_ERROR=1; REFUND_SPEC_TOTAL_LIMIT_ERROR=1; REFUND_SPEC_VALID_OK=1; REFUND_SPEC_PARTIAL_FIELDS=0",
       "expected": "同左",
       "negative": "任一失败路径返回非零部分字段 → `REFUND_SPEC_PARTIAL_FIELDS=1` 或对应 token=0；合法 T23/2339 回归失败 → `REFUND_SPEC_VALID_OK=0`",
       "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
