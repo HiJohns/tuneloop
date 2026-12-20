@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -50,6 +51,18 @@ func TestComputeRefundSpecFailClosed3583(t *testing.T) {
 		conservationZero = 1
 	}
 	partial += refundSpecNonZero(conservation)
+
+	// 2b) 点→分换算溢出 → ErrSettlementOverflow + 零值（不得回绕后误判通过）。
+	overflow, err := services.ComputeRefundSpec(services.RefundSpecInput{
+		PUsedPoints: math.MaxInt64,
+		RatioNum:    0,
+		RatioDen:    1,
+	})
+	overflowZero := 0
+	if errors.Is(err, services.ErrSettlementOverflow) && overflow == (services.RefundSpec{}) {
+		overflowZero = 1
+	}
+	partial += refundSpecNonZero(overflow)
 
 	// 3) 现金退款限额破坏（仅现金限额违约：PUsed=1 点全部消耗，
 	//    refundable=100 > cash_paid=50，但 refundTotal=100 <= paidTotal=150）。
@@ -107,6 +120,7 @@ func TestComputeRefundSpecFailClosed3583(t *testing.T) {
 
 	fmt.Printf("REFUND_SPEC_INVALID_ZERO=%d\n", invalidZero)
 	fmt.Printf("REFUND_SPEC_CONSERVATION_ZERO=%d\n", conservationZero)
+	fmt.Printf("REFUND_SPEC_OVERFLOW_ZERO=%d\n", overflowZero)
 	fmt.Printf("REFUND_SPEC_CASH_LIMIT_ERROR=%d\n", cashLimitErr)
 	fmt.Printf("REFUND_SPEC_TOTAL_LIMIT_ERROR=%d\n", totalLimitErr)
 	fmt.Printf("REFUND_SPEC_VALID_OK=%d\n", validOK)
@@ -114,6 +128,7 @@ func TestComputeRefundSpecFailClosed3583(t *testing.T) {
 
 	require.Equal(t, 1, invalidZero, "invalid input must fail-closed with zero value")
 	require.Equal(t, 1, conservationZero, "conservation failure must fail-closed with zero value")
+	require.Equal(t, 1, overflowZero, "points-to-cents overflow must fail-closed with zero value")
 	require.Equal(t, 1, cashLimitErr, "cash limit violation must fail-closed with zero value")
 	require.Equal(t, 1, totalLimitErr, "total limit violation must fail-closed with zero value")
 	require.Equal(t, 1, validOK, "valid T23 input must remain successful")

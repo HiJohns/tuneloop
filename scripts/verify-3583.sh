@@ -165,7 +165,7 @@ row_r1() {
     MODE_FAIL=1
   fi
   emit_tokens "$log" REFUND_SPEC_INVALID_ZERO REFUND_SPEC_CONSERVATION_ZERO \
-    REFUND_SPEC_CASH_LIMIT_ERROR REFUND_SPEC_TOTAL_LIMIT_ERROR \
+    REFUND_SPEC_OVERFLOW_ZERO REFUND_SPEC_CASH_LIMIT_ERROR REFUND_SPEC_TOTAL_LIMIT_ERROR \
     REFUND_SPEC_VALID_OK REFUND_SPEC_PARTIAL_FIELDS
 }
 
@@ -287,14 +287,71 @@ row_r5() {
   ) > "$WORK/r5-services.log" 2>&1
   services_rc=$?
   # Regression coverage for the handlers package must include EVERY test function
-  # in the handler test files this branch modified (Audit Round 1 Bug 1/Bug 2:
-  # a fixed subset let changed fail-closed fixtures fail unseen).
-  local handler_files handler_regex
+  # in the handler test files this branch modified (Audit Round 1 Bug 1/Bug 2)
+  # AND every unchanged handler test that exercises GetOrder / settlement /
+  # refund / damage / shortfall / return paths (Audit Round 2 Bug 1: a
+  # modified-file-only regex let broken unchanged GetOrder fixtures fail unseen).
+  local handler_files handler_regex extra_files f
   handler_files="$(git -C "$REPO" diff --name-only origin/develop...HEAD -- 'backend/handlers/*_test.go' 2>/dev/null || true)"
+  extra_files="
+    backend/handlers/agreement_3427_test.go
+    backend/handlers/agreement_3428_test.go
+    backend/handlers/appeal_test.go
+    backend/handlers/audit_jsonb_2062_test.go
+    backend/handlers/bind_migration_2881_test.go
+    backend/handlers/damage_notify_detail_1858_test.go
+    backend/handlers/damage_payment_3551_test.go
+    backend/handlers/damage_photos_3617_test.go
+    backend/handlers/damage_shortfall_3602_test.go
+    backend/handlers/deposit_tiers_2321_test.go
+    backend/handlers/fee_summary_1756_test.go
+    backend/handlers/inspect_return_1801_test.go
+    backend/handlers/instrument_restore_1767_test.go
+    backend/handlers/lease_early_return_test.go
+    backend/handlers/order_amount_3516_test.go
+    backend/handlers/order_delivery_address_2010_test.go
+    backend/handlers/order_detail_scope_3515_test.go
+    backend/handlers/order_refund_split_3584_test.go
+    backend/handlers/order_return_expired_3522_test.go
+    backend/handlers/order_term_version_renewal_2282_test.go
+    backend/handlers/order_visibility_2621_test.go
+    backend/handlers/orders_by_trade_no_2261_test.go
+    backend/handlers/orders_instruments_domain_explicit_2261_test.go
+    backend/handlers/payment_records_waived_1856_test.go
+    backend/handlers/payscore_settlement_2332_test.go
+    backend/handlers/prepay_coupon_snapshot_test.go
+    backend/handlers/referral_commission_idempotent_2282_test.go
+    backend/handlers/refund_flow_test.go
+    backend/handlers/renewal_settlement_1997_test.go
+    backend/handlers/rental_settlement_matrix_2268_test.go
+    backend/handlers/repair_1866_test.go
+    backend/handlers/settlement_1743_test.go
+    backend/handlers/settlement_1763_test.go
+    backend/handlers/settlement_1764_test.go
+    backend/handlers/settlement_1803_test.go
+    backend/handlers/settlement_1836_test.go
+    backend/handlers/settlement_1855_test.go
+    backend/handlers/settlement_1918_test.go
+    backend/handlers/settlement_calculation_1738_test.go
+    backend/handlers/settlement_diff_test.go
+    backend/handlers/settlement_dispute_3291_test.go
+    backend/handlers/settlement_failclosed_3583_test.go
+    backend/handlers/settlement_flow_test.go
+    backend/handlers/settlement_ledger_read_2281_test.go
+    backend/handlers/settlement_spec_preview_2424_test.go
+    backend/handlers/shortfall_1746_test.go
+    backend/handlers/shortfall_settlement_due_3551_test.go
+    backend/handlers/state_machine_e2e_test.go
+    backend/handlers/user_messages_3089_test.go
+    backend/handlers/user_settlement_test.go
+    backend/handlers/weapp_staff_orders_test.go
+  "
   handler_regex="$(
-    for f in $handler_files; do
-      [ -f "$REPO/$f" ] && grep -oE '^func Test[A-Za-z0-9_]+' "$REPO/$f" | sed 's/^func //'
-    done | sort -u | paste -sd'|' -
+    {
+      for f in $handler_files $extra_files; do
+        [ -f "$REPO/$f" ] && grep -oE '^func Test[A-Za-z0-9_]+' "$REPO/$f" | sed 's/^func //'
+      done
+    } | sort -u | paste -sd'|' -
   )"
   if [ -z "$handler_regex" ]; then
     handler_regex='TestSettlementFailClosed3583|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestExecuteRefundNet_2424|TestComputeSettlement_DisputeIsolation_3291|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestAgreeDamage_CustomerNoTenant|TestLoadDamagePayment_IdCompat|TestDamagePhotos3617_CustomerPanelScopedToOrder'
@@ -304,6 +361,14 @@ row_r5() {
     heavy go test ./handlers -run "^(${handler_regex})$" -count=1
   ) > "$WORK/r5-handlers.log" 2>&1
   handlers_rc=$?
+
+  local handler_count handler_result
+  handler_count="$(printf '%s\n' "$handler_regex" | tr '|' '\n' | grep -c . || true)"
+  handler_result="$(grep -E '^(ok|FAIL)[[:space:]]' "$WORK/r5-handlers.log" | tail -n 1 || true)"
+  info "handlers_command=go test ./handlers -run '^(${handler_regex})$' -count=1"
+  info "handlers_test_count=$handler_count"
+  info "handlers_result_exit=$handlers_rc"
+  [ -n "$handler_result" ] && info "handlers_result=$handler_result"
 
   emit GO_BUILD_EXIT "$go_build_rc"
   emit SERVICES_TARGETED_TESTS_EXIT "$services_rc"

@@ -40,8 +40,9 @@ func TestGetOrder_DeliveryAddressFromOrders_2010S2(t *testing.T) {
 
 	addr := "上海市徐汇区某路2号"
 	orderID := uuid.New().String()
-	require.NoError(t, db.Exec(`INSERT INTO orders (id, tenant_id, org_id, user_id, instrument_id, level, lease_term, monthly_rent, deposit, status, shipping_fee, delivery_address, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, 'standard', 1, 0, 100000, 'in_lease', 0, ?, now(), now())`,
+	// Fail-closed settlement fixture: held deposit must be backed by cash paid.
+	require.NoError(t, db.Exec(`INSERT INTO orders (id, tenant_id, org_id, user_id, instrument_id, level, lease_term, monthly_rent, deposit, cash_paid, status, shipping_fee, delivery_address, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, 'standard', 1, 0, 100000, 100000, 'in_lease', 0, ?, now(), now())`,
 		orderID, tenantID, tenantID, userID, instID, addr).Error)
 	// #2010 S4: lease_sessions 已废弃；地址读自 orders.delivery_address
 

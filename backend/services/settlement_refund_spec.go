@@ -20,6 +20,7 @@ package services
 
 import (
 	"fmt"
+	"math"
 )
 
 // RefundSpecInput 是退款计算的全部输入（单位：分；PUsedPoints 为点）。
@@ -223,6 +224,11 @@ func validateRefundSpecInput(in RefundSpecInput) error {
 		if v < 0 {
 			return fmt.Errorf("%w: %s must be >= 0 (got %d)", ErrSettlementInvalidInput, name, v)
 		}
+	}
+	// 乐币点→分换算 (p * 100) 必须可表示，避免未检查乘法回绕绕过守恒/
+	// 限额校验（fail-closed：溢出返回零值 + ErrSettlementOverflow）。
+	if in.PUsedPoints > math.MaxInt64/100 {
+		return fmt.Errorf("%w: p_used_points %d overflows cents conversion", ErrSettlementOverflow, in.PUsedPoints)
 	}
 	return nil
 }

@@ -83,7 +83,9 @@ func setupOrderScope3515(t *testing.T) (*gin.Engine, orderScope3515Env) {
 		require.NoError(t, db.Create(&models.Order{
 			ID: id, TenantID: env.tenantID, OrgID: orgID, UserID: owner.ID, InstrumentID: instID,
 			Level: "standard", LeaseTerm: 1, MonthlyRent: models.FromYuan(100), Deposit: models.FromYuan(500),
-			Status: status, OrderNo: no, StartDate: &start, EndDate: &end,
+			// Fail-closed settlement fixture: held deposit must be backed by cash paid.
+			CashPaid: models.FromYuan(500),
+			Status:   status, OrderNo: no, StartDate: &start, EndDate: &end,
 			DepositCreditPath: models.DepositCreditPathPayscore,
 			CreditState:       "approved",
 			InvoiceApplied:    true,
