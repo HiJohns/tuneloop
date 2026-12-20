@@ -49,7 +49,19 @@ function hasPermissionBit(permValue, bit) {
 
 function checkPermission(perm, sysPerm, cusPerm, cusPermMapping, userInfo) {
   if (!perm) return true
-  const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles, functionalRoles } = perm
+  const { sysPermBits, cusPermCodes, requireAll, requireAllGroups, businessRoles, functionalRoles, excludeSystemRoles } = perm
+  if (excludeSystemRoles === true) {
+    const info = userInfo && typeof userInfo === 'object' ? userInfo : {}
+    const rawRoles = Array.isArray(info.roles)
+      ? info.roles
+      : (Array.isArray(info.fn_roles) ? info.fn_roles : [])
+    const roleCodes = rawRoles
+      .filter(item => typeof item === 'string')
+      .map(item => item.trim().toLowerCase())
+    if (isSystemLevelRole(info) || roleCodes.includes('namespace_admin') || roleCodes.includes('sys_admin')) {
+      return false
+    }
+  }
   const hasSysBits = Array.isArray(sysPermBits) && sysPermBits.length > 0
   const hasCusCodes = Array.isArray(cusPermCodes) && cusPermCodes.length > 0
   const hasBusinessRoles = Array.isArray(businessRoles) && businessRoles.length > 0
@@ -125,14 +137,16 @@ const INVENTORY_STOCK_PERMISSION = { businessRoles: [...INVENTORY_MANAGER_ROLES]
 // RequireCusPermStrict("order:amount_edit") 一致）。组件不得散写字面量。
 const ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }
 
-// #3656 维修工单列表 `/repair/requests`：菜单项与路由守卫共用同一常量。
-// Owner 2026-12-19 口径：所有店员/OWNER/维修师均可见（双 Tab），能力集合来自
-// JWT 功能角色（site_member/site_admin/merchant_staff/merchant_admin/
-// repair_technician）、`repair:read` / `instrument:price_config` 或业务角色。
+// #3656 Rev3 维修管理 `/repair/requests`：菜单/面包屑唯一常量（Owner 2026-12-20 口径）。
+const REPAIR_MENU_LABEL = '维修管理'
+const REPAIR_ROUTE_TITLE = '维修管理'
+
+// #3656 Rev3：菜单项与路由守卫共用同一常量；角色矩阵唯一判据为当前组织功能角色
+// / 业务角色；平台/系统管理员显式排除（excludeSystemRoles）。
 const REPAIR_LIST_PERMISSION = {
-  cusPermCodes: ['repair:read', 'instrument:price_config'],
   functionalRoles: [REPAIR_TECHNICIAN_ROLE, ...REPAIR_STAFF_ROLE_CODES],
   businessRoles: ['merchant_admin', 'site_admin'],
+  excludeSystemRoles: true,
 }
 
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
@@ -156,6 +170,8 @@ export {
   AGREEMENT_TEMPLATE_PERMISSION,
   INVENTORY_STOCK_PERMISSION,
   ORDER_AMOUNT_EDIT_PERMISSION,
+  REPAIR_MENU_LABEL,
+  REPAIR_ROUTE_TITLE,
   REPAIR_LIST_PERMISSION,
   checkPermission,
   isNamespaceAdmin,

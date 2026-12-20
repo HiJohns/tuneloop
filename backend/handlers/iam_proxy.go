@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -1327,6 +1328,18 @@ func mapIAMRoleToSiteRole(iamRole string) string {
 	}
 }
 
+func equalStringSlice3656(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // ensureSiteMember creates a site_members record linking a user to a site.
 func ensureSiteMember(db *gorm.DB, userID string, iamOrgID string, iamRole string, tenantID string) bool {
 	if iamOrgID == "" || tenantID == "" {
@@ -1341,38 +1354,59 @@ func ensureSiteMember(db *gorm.DB, userID string, iamOrgID string, iamRole strin
 	if err := db.Model(&models.SiteMember{}).Where("user_id = ? AND site_id = ?", userID, site.ID).First(&existing).Error; err == nil && existing.ID != "" {
 		foundExisting = true
 	}
+	siteRole := mapIAMRoleToSiteRole(iamRole)
+	if strings.EqualFold(strings.TrimSpace(siteRole), "repair_technician") {
+		siteRole = "site_member"
+	}
 	if foundExisting {
 		existingRole := existing.Role
-		siteRole := mapIAMRoleToSiteRole(iamRole)
-		if existingRole != siteRole {
-			// #3656：改主角色时用 mergeSiteMemberRoles 保留多角色（site_admin /
-			// repair_technician 等）不降级，写回 role + roles 全量 jsonb。
-			// #2475：roles 是 jsonb，map Update 不走 serializer；序列化失败时
-			// 跳过 roles 修正但仍更新主列 role（D2），只记录日志，不让整批同步失败。
-			merged := mergeSiteMemberRoles(existing.EffectiveRoles(), existingRole, siteRole)
-			updates := map[string]interface{}{"role": siteRole}
-			if rolesExpr, rolesErr := siteMemberRolesExpr(merged); rolesErr != nil {
-				log.Printf("[IAMProxy] SyncUsers: failed to encode site_members roles for user %s site %s: %v", userID, site.ID, rolesErr)
-			} else {
-				updates["roles"] = rolesExpr
+		existingRoles := existing.EffectiveRoles()
+		// #3656 Rev3：网点成员只允许网点身份角色；保留多角色（site_admin/site_member），
+		// 但显式剥离 repair_technician（网点 org 不得绑定维修师能力）。
+		merged := mergeSiteMemberRoles(existingRoles, existingRole, siteRole)
+		filtered := make([]string, 0, len(merged))
+		for _, r := range merged {
+			if strings.EqualFold(strings.TrimSpace(r), "repair_technician") {
+				continue
 			}
-			if err := db.Model(&models.SiteMember{}).Where("user_id = ? AND site_id = ?", userID, site.ID).
-				Updates(updates).Error; err != nil {
-				log.Printf("[IAMProxy] SyncUsers: failed to correct site_member role for user %s site %s: %v", userID, site.ID, err)
-				return false
-			}
-			log.Printf("[IAMProxy] SyncUsers: corrected site_member role for user %s site %s: %s -> %s (roles=%v)", userID, site.ID, existingRole, siteRole, merged)
-			return true
+			filtered = appendUniqueStrings(filtered, strings.TrimSpace(r))
 		}
-		return false
+		desiredRole := existingRole
+		if existingRole != siteRole {
+			desiredRole = siteRole
+		}
+		if strings.EqualFold(strings.TrimSpace(desiredRole), "repair_technician") {
+			desiredRole = "site_member"
+		}
+		if len(filtered) == 0 {
+			filtered = []string{desiredRole}
+		}
+		if existingRole == desiredRole && equalStringSlice3656(existingRoles, filtered) {
+			return false
+		}
+		// #2475：roles 是 jsonb，map Update 不走 serializer；序列化失败时
+		// 跳过 roles 修正但仍更新主列 role（D2），只记录日志，不让整批同步失败。
+		updates := map[string]interface{}{"role": desiredRole}
+		if rolesExpr, rolesErr := siteMemberRolesExpr(filtered); rolesErr != nil {
+			log.Printf("[IAMProxy] SyncUsers: failed to encode site_members roles for user %s site %s: %v", userID, site.ID, rolesErr)
+		} else {
+			updates["roles"] = rolesExpr
+		}
+		if err := db.Model(&models.SiteMember{}).Where("user_id = ? AND site_id = ?", userID, site.ID).
+			Updates(updates).Error; err != nil {
+			log.Printf("[IAMProxy] SyncUsers: failed to correct site_member role for user %s site %s: %v", userID, site.ID, err)
+			return false
+		}
+		log.Printf("[IAMProxy] SyncUsers: corrected site_member role for user %s site %s: %s -> %s (roles=%v)", userID, site.ID, existingRole, desiredRole, filtered)
+		return true
 	}
 	siteMember := models.SiteMember{
 		ID:        uuid.New().String(),
 		TenantID:  tenantID,
 		SiteID:    site.ID,
 		UserID:    userID,
-		Role:      mapIAMRoleToSiteRole(iamRole),
-		Roles:     []string{mapIAMRoleToSiteRole(iamRole)}, // #2034
+		Role:      siteRole,
+		Roles:     []string{siteRole}, // #2034
 		Status:    "active",
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),

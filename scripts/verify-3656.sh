@@ -1,24 +1,22 @@
 #!/usr/bin/env bash
 # =============================================================================
-# scripts/verify-3656.sh — evidence runner for #3656 (Rev 2)
-#   维修域统一可见性（后端谓词 + 角色口径同步）、PC 角色 Tab/真实 DOM、
-#   消息中心直达、移动端 /my-repairs 角色可见性、文档同步。
-#
-# 用法：
-#   bash scripts/verify-3656.sh r1   # 后端：go build + 定向 TestRepairVisibility3656_*
-#   bash scripts/verify-3656.sh r2   # PC 角色 Tab 真实 DOM（roles）
-#   bash scripts/verify-3656.sh r3   # PC 消息中心真实 DOM（notif）
-#   bash scripts/verify-3656.sh r4   # PC node --test（repairAccess/notificationRoute/menuPermissions）
-#   bash scripts/verify-3656.sh r5   # PC ESLint + 既有 node tests + fresh build
-#   bash scripts/verify-3656.sh r6   # 移动端 vitest 页面烟雾（repair-visibility-3656）
-#   bash scripts/verify-3656.sh r7   # 移动端 ESLint + 回归 vitest + build:h5/weapp + wxml 探针
-#   bash scripts/verify-3656.sh r8   # 5 篇文档静态断言
+# scripts/verify-3656.sh — evidence runner for #3656 (Rev 3)
+#   R1 后端当前组织上下文/scope/认领/迁移+守卫（定向 Go 测试）
+#   R2 PC 角色矩阵真实 DOM（headless Chromium）
+#   R3 PC 消息中心维修通知点击直达（headless Chromium）
+#   R4 PC 纯函数 + 源码接线（node --test）
+#   R5 PC ESLint + 既有 node tests + build
+#   R6 移动端 /my-repairs 角色矩阵真实 render（vitest）
+#   R7 移动端 ESLint + 回归 vitest + build:h5/weapp + wxml 探针
+#   R8 核心文档 + 认领路由注册 + 计划端点门
+#   R9 网点技师绑定只读巡检脚本 fixture 正负例 + runbook
+# 用法：bash scripts/verify-3656.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9>
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9) ;;
   -h|--help)
     awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
     exit 0
@@ -91,19 +89,20 @@ export FIX_REF="${FIX_REF:-HEAD}"
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/tmp"
 BODY="$WORK/body.txt"
 : > "$BODY"
 MODE_FAIL=0
 
 info() { printf '# %s\n' "$*" >> "$BODY"; }
 
-tok() { # tok <log> <TOKEN>
+tok() {
   local v
   v="$(grep -oE "(^|[^A-Za-z0-9_])$2=[0-9]+" "$1" 2>/dev/null | grep -oE "$2=[0-9]+" | tail -n 1 | cut -d= -f2)"
   printf '%s\n' "${v:-0}"
 }
 
-emit_check() { # emit_check <TOKEN> <actual> <expected>
+emit_check() {
   local token="$1" actual="$2" expected="$3"
   verify_lib_emit "$token=$actual" >> "$BODY"
   printf '%s=%s\n' "$token" "$actual"
@@ -113,7 +112,7 @@ emit_check() { # emit_check <TOKEN> <actual> <expected>
   fi
 }
 
-want_from_log() { # want_from_log <TOKEN> <expected> <log>
+want_from_log() {
   local token="$1" expected="$2" log="$3" actual
   actual="$(tok "$log" "$token")"
   emit_check "$token" "$actual" "$expected"
@@ -153,7 +152,7 @@ run_ui_row() {
   local scope="$1" artifact="$2" rc_token="$3"; shift 3
   local out="$WORK/$scope.out" log="$WORK/$scope.log" rc=0 tokname
   : > "$BODY"; MODE_FAIL=0
-  ( cd "$REPO" && heavy node "$REPO/scripts/verify-3656-ui.mjs" "$scope" ) > "$out" 2> "$log" || rc=$?
+  ( cd "$REPO" && TMPDIR="$WORK/tmp" heavy node "$REPO/scripts/verify-3656-ui.mjs" "$scope" ) > "$out" 2> "$log" || rc=$?
   for tokname in "$@"; do
     want_from_log "$tokname" 1 "$out"
   done
@@ -167,36 +166,52 @@ run_ui_row() {
 run_r1() {
   : > "$BODY"; MODE_FAIL=0
   go_env
-  local build_rc=0 test_rc=0
+  local build_rc=0 new_rc=0 old_rc=0 db_rc=0
+  ( cd "$REPO/backend" || exit 2; heavy go build ./... ) > "$WORK/r1-build.log" 2>&1 || build_rc=$?
   ( cd "$REPO/backend" || exit 2
-    heavy go build ./...
-  ) > "$WORK/r1-build.log" 2>&1 || build_rc=$?
+    heavy go test ./handlers -run '^TestRepair3656_' -count=1 -v -timeout 15m
+  ) > "$WORK/r1-new.log" 2>&1 || new_rc=$?
   ( cd "$REPO/backend" || exit 2
-    heavy go test ./handlers -run '^(TestRepairVisibility3656_.*|TestListTasks2122_SiteStaffInvisible|TestListMerchantRepairServices2129|TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask|TestRepairService2513_.*|TestRepairService_TaskListScopes)$' -count=1 -v -timeout 15m
-  ) > "$WORK/r1-test.log" 2>&1 || test_rc=$?
-  strip_ansi "$WORK/r1-test.log" > "$WORK/r1-test.clean.log"
-  info "backend_build_rc=$build_rc backend_test_rc=$test_rc"
+    heavy go test ./handlers -run '^(TestListTasks2116_IncludesSubmitterName|TestListTasks2122_SiteStaffInvisible|TestListTasks2128_TimeWindow|TestListMerchantRepairServices2129|TestListMerchantRepairServices_2229_SiteAdminVisibilityAndUnmask|TestRepairService2513_.*|TestRepairService_TaskListScopes|TestMerchantTechLegacyRepairVisibility3613|TestRepairService_LeafOrgTenantScope_2134|TestRepairService_MerchantParentTenantScope_2134|TestRepairService_LeafOrgScope_Isolation_2134|TestListMerchantRepairServices_SharedTenantNoLeak_2248|TestCreateRepairService_WriteAnchoredToMerchantOrg_2248|TestRepairDomain_ExplicitScopeIsolation_2261)$' -count=1 -v -timeout 15m
+  ) > "$WORK/r1-old.log" 2>&1 || old_rc=$?
+  ( cd "$REPO/backend" || exit 2
+    heavy go test ./database -run '^TestRepair3656_' -count=1 -v -timeout 10m
+  ) > "$WORK/r1-db.log" 2>&1 || db_rc=$?
+  strip_ansi "$WORK/r1-new.log" > "$WORK/r1-new.clean.log"
+  strip_ansi "$WORK/r1-old.log" > "$WORK/r1-old.clean.log"
+  strip_ansi "$WORK/r1-db.log" > "$WORK/r1-db.clean.log"
+  cat "$WORK/r1-new.clean.log" "$WORK/r1-old.clean.log" "$WORK/r1-db.clean.log" > "$WORK/r1-all.clean.log"
+  info "backend_build_rc=$build_rc handlers_new_rc=$new_rc handlers_existing_rc=$old_rc database_rc=$db_rc"
   if [ "$build_rc" != "0" ]; then tail -30 "$WORK/r1-build.log" | sed 's/^/# build: /' >> "$BODY"; fi
-  if [ "$test_rc" != "0" ]; then tail -60 "$WORK/r1-test.clean.log" | sed 's/^/# test: /' >> "$BODY"; fi
+  if [ "$new_rc" != "0" ]; then tail -80 "$WORK/r1-new.clean.log" | sed 's/^/# new-test: /' >> "$BODY"; fi
+  if [ "$old_rc" != "0" ]; then tail -80 "$WORK/r1-old.clean.log" | sed 's/^/# existing-test: /' >> "$BODY"; fi
+  if [ "$db_rc" != "0" ]; then tail -60 "$WORK/r1-db.clean.log" | sed 's/^/# db-test: /' >> "$BODY"; fi
   if [ "$build_rc" = "0" ]; then emit_check B3656_BACKEND_BUILD_EXIT 0 0; else emit_check B3656_BACKEND_BUILD_EXIT 1 0; fi
-  if [ "$test_rc" = "0" ]; then emit_check B3656_TEST_EXIT 0 0; else emit_check B3656_TEST_EXIT 1 0; fi
-  for tokname in B3656_OWNER_WORK_ALL B3656_STAFF_SITE_WORK B3656_STAFF_SERVICE \
-    B3656_TECH_OWN_SERVICE B3656_TECH_OWN_WORK B3656_TECH_UNCLAIMED_WORK \
-    B3656_TECH_EXCLUDES_OTHER_ASSIGNED B3656_TECH_EXCLUDES_FOREIGN B3656_STAFF_EXCLUDES_FOREIGN \
-    B3656_STALE_SITE_ROLE_JWT_FN_RECOGNIZED B3656_ENSURE_SITE_MEMBER_NO_DOWNGRADE \
-    B3656_CUSTOMER_OWN_WORK B3656_DETAIL_TECH_OWN_ONLY B3656_ROUTE_CUSTOMER_DENIED; do
-    want_from_log "$tokname" 1 "$WORK/r1-test.clean.log"
+  if [ "$new_rc" = "0" ]; then emit_check B3656_HANDLERS_TEST_EXIT 0 0; else emit_check B3656_HANDLERS_TEST_EXIT 1 0; fi
+  if [ "$old_rc" = "0" ]; then emit_check B3656_EXISTING_TESTS_EXIT 0 0; else emit_check B3656_EXISTING_TESTS_EXIT 1 0; fi
+  if [ "$db_rc" = "0" ]; then emit_check B3656_DATABASE_TEST_EXIT 0 0; else emit_check B3656_DATABASE_TEST_EXIT 1 0; fi
+  for tokname in B3656_MERCHANT_STAFF_TABS B3656_PURE_TECH_TABS B3656_COMBINED_TABS B3656_SITE_TABS \
+    B3656_PLATFORM_DENIED B3656_CROSS_ORG_NO_AMPLIFY B3656_SITE_ORG_TECH_GUARD \
+    B3656_ENSURE_SITE_MEMBER_DROPS_TECH B3656_MERCHANT_ALL_SCOPE B3656_SITE_ALL_SCOPE \
+    B3656_SITE_MINE_CREATED_BY B3656_TECH_MINE_WORKER B3656_TECH_UNASSIGNED_NONTERMINAL \
+    B3656_COMBINED_MINE_TECH B3656_SERVICE_ALL_SCOPE B3656_SERVICE_TECH_MINE B3656_SERVICE_COMBINED \
+    B3656_SITE_SERVICE_DENIED B3656_SCOPE_FORBIDDEN_403 B3656_INVALID_SCOPE_400 \
+    B3656_PAGE_SIZE_WHITELIST B3656_ORDER_CREATED_DESC B3656_TIME_RANGE B3656_CLAIM_CONCURRENCY \
+    B3656_CLAIM_RULES B3656_WORK_DETAIL_PARITY B3656_SERVICE_DETAIL_PARITY B3656_CUSTOMER_PATH \
+    B3656_ME_REPAIR_ACCESS B3656_CREATED_BY_ARTIFACT B3656_CROSS_MERCHANT; do
+    want_from_log "$tokname" 1 "$WORK/r1-all.clean.log"
   done
   finish_artifact "$OUT_DIR/R1-backend-visibility.txt"
 }
 
 run_r2() {
   run_ui_row roles R2-role-tabs-ui.txt R2_UI_EXIT \
-    UI3656_OWNER_BOTH_TABS UI3656_OWNER_DEFAULT_WARRANTY UI3656_WARRANTY_ROW_VISIBLE \
-    UI3656_SERVICE_LOADS UI3656_WARRANTY_ERROR_VISIBLE UI3656_TECH_BOTH_TABS \
-    UI3656_TECH_DEFAULT_SERVICE UI3656_TECH_WORK_ROW_VISIBLE UI3656_TECH_SERVICE_ROW_VISIBLE \
-    UI3656_SITE_MEMBER_BOTH_TABS UI3656_STAFF_BOTH_TABS UI3656_CUSTOMER_NO_TABS \
-    UI3656_DETAIL_OPENS UI3656_QUERY_ORDER_OPENS UI3656_NO_JS_ERRORS
+    UI3656_MERCHANT_DEFAULT_SERVICE UI3656_MERCHANT_WORK_BUTTONS UI3656_TECH_DEFAULT_SERVICE_MINE \
+    UI3656_TECH_WORK_BUTTONS UI3656_COMBINED_BUTTONS UI3656_SITE_ONLY_WORK UI3656_SITE_WORK_BUTTONS \
+    UI3656_SERVICE_NO_UNASSIGNED UI3656_SCOPE_SINGLE_SELECT UI3656_PAGE_SIZE_25_50 \
+    UI3656_TIME_RANGE_TAG_REMOVABLE UI3656_STATUS_PLACEHOLDER UI3656_PAGE_NO_DUPLICATE_TITLE \
+    UI3656_CLAIM_BUTTON_FLOW UI3656_SCOPE_FORBIDDEN_ALERT UI3656_CUSTOMER_NO_ACCESS \
+    UI3656_PLATFORM_ADMIN_DENIED UI3656_DEEPLINK_OPENS_DETAIL UI3656_NO_JS_ERRORS
 }
 
 run_r3() {
@@ -211,11 +226,12 @@ run_r4() {
   ( cd "$REPO/frontend-pc" && node --test \
       tests/repairAccess-3656.test.mjs tests/notificationRoute-3656.test.mjs \
       src/config/menuPermissions.test.js ) > "$log" 2>&1 || rc=$?
-  if [ "$rc" != "0" ]; then tail -50 "$log" | sed 's/^/# node: /' >> "$BODY"; fi
-  for tokname in T3656_PERM_FUNCTIONAL_ROLE T3656_REPAIR_MENU_STAFF_VISIBLE \
-    T3656_ACCESS_STAFF_BOTH T3656_ACCESS_TECH_BOTH T3656_ACCESS_OWNER_BOTH \
-    T3656_ACCESS_CUSTOMER_NONE T3656_NOTIF_ROUTE_REPAIR T3656_NOTIF_ROUTE_MISSING_ID \
-    T3656_NOTIF_ROUTE_INVITE T3656_NOTIF_ROUTE_UNKNOWN; do
+  if [ "$rc" != "0" ]; then tail -60 "$log" | sed 's/^/# node: /' >> "$BODY"; fi
+  for tokname in T3656_ACCESS_NORMALIZE T3656_ACCESS_SCOPES T3656_ACCESS_INVALID_NONE \
+    T3656_MENU_ROLE_MATRIX T3656_MENU_EXCLUDES_PLATFORM T3656_MENU_CUSTOMER_DENIED \
+    T3656_SOURCE_MENU_LABEL T3656_SOURCE_BREADCRUMB_TITLE T3656_SOURCE_NO_CARD_TITLE \
+    T3656_SOURCE_SERVER_ACCESS T3656_SOURCE_PAGE_SIZE T3656_SOURCE_NO_DEFAULT_RANGE \
+    T3656_NOTIF_ROUTE; do
     want_from_log "$tokname" 1 "$log"
   done
   if [ "$rc" = "0" ]; then emit_check R4_NODE_TEST_EXIT 0 0; else emit_check R4_NODE_TEST_EXIT 1 0; fi
@@ -227,9 +243,9 @@ run_r5() {
   local e_rc=0 t_rc=0 b_rc=0 undef=0
   : > "$BODY"; MODE_FAIL=0
   ( cd "$REPO/frontend-pc" && heavy ./node_modules/.bin/eslint \
-      src/config/menuPermissions.js src/App.jsx \
-      src/pages/admin/repair/MerchantRepairList.jsx src/components/NotificationCenter.jsx \
-      src/utils/repairAccess.js src/utils/notificationRoute.js src/utils/businessRole.js ) > "$e_log" 2>&1 || e_rc=$?
+      src/App.jsx src/config/menuPermissions.js src/components/ProtectedRoute.jsx \
+      src/utils/businessRole.js src/utils/repairAccess.js src/utils/notificationRoute.js \
+      src/pages/admin/repair/MerchantRepairList.jsx src/components/NotificationCenter.jsx ) > "$e_log" 2>&1 || e_rc=$?
   undef="$(grep -c 'no-undef' "$e_log" 2>/dev/null || true)"
   [ -n "$undef" ] || undef=0
   if [ "$e_rc" = "0" ]; then emit_check T3656_PC_ESLINT_EXIT 0 0; else emit_check T3656_PC_ESLINT_EXIT 1 0; fi
@@ -237,7 +253,7 @@ run_r5() {
   ( cd "$REPO/frontend-pc" && heavy node --test \
       src/config/menuPermissions.test.js src/utils/businessRole.test.js ) > "$t_log" 2>&1 || t_rc=$?
   if [ "$t_rc" = "0" ]; then emit_check T3656_PC_EXISTING_TESTS_EXIT 0 0; else emit_check T3656_PC_EXISTING_TESTS_EXIT 1 0; fi
-  ( cd "$REPO/frontend-pc" && heavy npm run build ) > "$b_log" 2>&1 || b_rc=$?
+  ( cd "$REPO/frontend-pc" && TMPDIR="$WORK/tmp" heavy npm run build ) > "$b_log" 2>&1 || b_rc=$?
   if [ "$b_rc" = "0" ]; then emit_check T3656_PC_BUILD_EXIT 0 0; else emit_check T3656_PC_BUILD_EXIT 1 0; fi
   if [ "$e_rc" != "0" ]; then tail -30 "$e_log" | sed 's/^/# eslint: /' >> "$BODY"; fi
   if [ "$t_rc" != "0" ]; then tail -30 "$t_log" | sed 's/^/# test: /' >> "$BODY"; fi
@@ -251,15 +267,15 @@ run_r6() {
   (
     cd "$REPO/frontend-mobile" || exit 2
     node22_env >/dev/null || exit 2
-    heavy ./node_modules/.bin/vitest run --config vitest.config.js \
+    TMPDIR="$WORK/tmp" heavy ./node_modules/.bin/vitest run --config vitest.config.js \
       scripts/page-smoke/repair-visibility-3656.test.jsx --reporter=verbose
   ) > "$log" 2>&1 || rc=$?
   strip_ansi "$log" > "$clean"
-  if [ "$rc" != "0" ]; then tail -60 "$clean" | sed 's/^/# vitest: /' >> "$BODY"; fi
-  for tokname in M3656_STAFF_BOTH_TABS M3656_STAFF_WORK_ROW M3656_STAFF_SERVICE_ROW \
-    M3656_STAFF_SERVICE_SCOPE_SITE M3656_STAFF_ERROR_VISIBLE M3656_TECH_DEFAULT_SERVICE \
-    M3656_TECH_WORK_OWN_UNCLAIMED M3656_TECH_SERVICE_MINE M3656_TECH_NO_ADMIN_CALL \
-    M3656_COMBINED_BOTH M3656_CUSTOMER_UNAFFECTED; do
+  if [ "$rc" != "0" ]; then tail -80 "$clean" | sed 's/^/# vitest: /' >> "$BODY"; fi
+  for tokname in M3656_MERCHANT_STAFF_SERVICE_DEFAULT M3656_MERCHANT_STAFF_WORK_SCOPE_ALL \
+    M3656_SITE_ONLY_WORK M3656_SITE_NO_SERVICE_CALL M3656_TECH_SERVICE_MINE \
+    M3656_TECH_WORK_MINE_AND_UNASSIGNED M3656_COMBINED_SERVICE_ALL \
+    M3656_SCOPE_403_EXPLICIT_ERROR M3656_CUSTOMER_UNCHANGED; do
     want_from_log "$tokname" 1 "$clean"
   done
   if [ "$rc" = "0" ]; then emit_check R6_VITEST_EXIT 0 0; else emit_check R6_VITEST_EXIT 1 0; fi
@@ -283,7 +299,7 @@ run_r7() {
   (
     cd "$REPO/frontend-mobile" || exit 2
     node22_env >/dev/null || exit 2
-    heavy ./node_modules/.bin/vitest run --config vitest.config.js \
+    TMPDIR="$WORK/tmp" heavy ./node_modules/.bin/vitest run --config vitest.config.js \
       scripts/page-smoke/repair-visibility-3656.test.jsx \
       scripts/page-smoke/repair-merchant-tech-3613.test.jsx --reporter=dot
   ) > "$v_log" 2>&1 || v_rc=$?
@@ -292,14 +308,14 @@ run_r7() {
   (
     cd "$REPO/frontend-mobile" || exit 2
     node22_env >/dev/null || exit 2
-    heavy npm run build:h5
+    TMPDIR="$WORK/tmp" heavy npm run build:h5
   ) > "$h5_log" 2>&1 || h5_rc=$?
   if [ "$h5_rc" = "0" ]; then emit_check M3656_H5_BUILD_EXIT 0 0; else emit_check M3656_H5_BUILD_EXIT 1 0; fi
 
   (
     cd "$REPO/frontend-mobile" || exit 2
     node22_env >/dev/null || exit 2
-    heavy npm run build:weapp
+    TMPDIR="$WORK/tmp" heavy npm run build:weapp
   ) > "$w_log" 2>&1 || w_rc=$?
   if [ "$w_rc" = "0" ]; then emit_check M3656_WEAPP_BUILD_EXIT 0 0; else emit_check M3656_WEAPP_BUILD_EXIT 1 0; fi
 
@@ -311,7 +327,7 @@ run_r7() {
   fi
   emit_check M3656_WXML_RAW_HTML "$raw_count" 0
   if [ "$e_rc" != "0" ]; then tail -20 "$e_log" | sed 's/^/# eslint: /' >> "$BODY"; fi
-  if [ "$v_rc" != "0" ]; then tail -30 "$v_log" | sed 's/^/# vitest: /' >> "$BODY"; fi
+  if [ "$v_rc" != "0" ]; then tail -40 "$v_log" | sed 's/^/# vitest: /' >> "$BODY"; fi
   if [ "$h5_rc" != "0" ]; then tail -20 "$h5_log" | sed 's/^/# h5: /' >> "$BODY"; fi
   if [ "$w_rc" != "0" ]; then tail -20 "$w_log" | sed 's/^/# weapp: /' >> "$BODY"; fi
   finish_artifact "$OUT_DIR/R7-mobile-build.txt"
@@ -326,52 +342,129 @@ doc_has_all() {
   return 0
 }
 
-doc_lacks_line() { # doc_lacks_line <file> <ERE>
-  local file="$1" re="$2"
-  ! grep -nE "$re" "$file" >/dev/null 2>&1
-}
-
 run_r8() {
-  local ok=1 pass=0
+  local pass=0 ok=1
   : > "$BODY"; MODE_FAIL=0
   if doc_has_all docs/spec/ui/ui.md \
-      '站点/商户/维修师双 Tab' 'scope=site' '未认领' 'REPAIR_LIST_PERMISSION' 'site_member' \
-      && doc_lacks_line docs/spec/ui/ui.md '/repair/requests.*scope=mine|scope=mine.*/repair/requests'; then
+      '交易管理 → 维修管理' 'TuneLoop / 交易管理 / 维修管理' '页面内无重复总标题' \
+      'service_scopes' 'work_scopes' 'excludeSystemRoles' 'default_tab' 'page_size' \
+      '25' '50' 'created_at DESC' '未分配' '服务单范围按钮'; then
     pass=1
   else
-    pass=0; ok=0
+    pass=0; ok=0; info "DOC_CHECK_FAIL ui.md"
   fi
-  emit_check T3656_DOC_UI "$pass" 1
+  emit_check T3656_DOC_UI_MENU "$pass" 1
+  if doc_has_all docs/spec/ui/ui.md \
+      '商户管理员/直属员工' '纯维修师' '维修师 + 商户管理/员工' '网点管理员/网点员工' '平台/系统管理员'; then
+    pass=1
+  else
+    pass=0; ok=0; info "DOC_CHECK_FAIL ui.md role matrix"
+  fi
+  emit_check T3656_DOC_UI_ROLE_MATRIX "$pass" 1
+
   if doc_has_all docs/spec/api/api.md \
-      '统一可见性' 'worker_id 空' 'GET /api/merchant/repair-requests' 'description' '403/40305'; then
+      'scope=all|mine|unassigned' 'page_size' '25/50' 'created_at DESC' '/api/admin/repair-services' \
+      'repair_access' '40305' 'start/end'; then
     pass=1
   else
-    pass=0; ok=0
+    pass=0; ok=0; info "DOC_CHECK_FAIL api scope"
   fi
-  emit_check T3656_DOC_API "$pass" 1
+  emit_check T3656_DOC_API_SCOPE "$pass" 1
+  if doc_has_all docs/spec/api/api.md \
+      '/api/repair-requests/:id/claim' 'POST' '409/40900' 'can_claim'; then
+    pass=1
+  else
+    pass=0; ok=0; info "DOC_CHECK_FAIL api claim"
+  fi
+  emit_check T3656_DOC_API_CLAIM "$pass" 1
+  if doc_has_all docs/spec/api/api.md \
+      'created_by' '可空 varchar(255) index' '不回填' 'IAM sub'; then
+    pass=1
+  else
+    pass=0; ok=0; info "DOC_CHECK_FAIL api created_by"
+  fi
+  emit_check T3656_DOC_API_CREATED_BY "$pass" 1
+
   if doc_has_all docs/spec/permissions.md \
-      'JWT fn_roles 权威并集' 'ensureSiteMember' '店员' '未认领' '无权限模板位变更'; then
+      '当前登录组织' '不合并其它组织' 'repair_technician' 'ensureSiteMember' \
+      'audit-site-technician-3656.sh' '无权限模板位变更'; then
     pass=1
   else
-    pass=0; ok=0
+    pass=0; ok=0; info "DOC_CHECK_FAIL permissions"
   fi
-  emit_check T3656_DOC_PERMS "$pass" 1
+  emit_check T3656_DOC_PERMS_CURRENT_ORG "$pass" 1
+
   if doc_has_all docs/cases/repair-service.md \
-      '店员' '维修师' 'scope=site' 'PC 消息中心直达' \
-      && doc_lacks_line docs/cases/repair-service.md '网点账号返回空|仅商户层级'; then
+      'repair_access' 'scope=all' 'created_at DESC' '25/50' '未分配' 'PC 消息中心直达' '网点级'; then
     pass=1
   else
-    pass=0; ok=0
+    pass=0; ok=0; info "DOC_CHECK_FAIL cases service"
   fi
-  emit_check T3656_DOC_CASES "$pass" 1
-  if doc_has_all docs/cases/repair.md '未认领' 'worker_id'; then
+  emit_check T3656_DOC_CASES_SERVICE "$pass" 1
+
+  if doc_has_all docs/cases/repair.md \
+      'scope=all' 'unassigned' 'created_by' 'POST /api/repair-requests/:id/claim' \
+      'created_at DESC' '25/50' '当前登录组织'; then
     pass=1
   else
-    pass=0; ok=0
+    pass=0; ok=0; info "DOC_CHECK_FAIL cases repair"
   fi
-  emit_check T3656_DOC_REPAIR "$pass" 1
+  emit_check T3656_DOC_CASES_REPAIR "$pass" 1
+
+  local extract_out
+  extract_out="$(bash scripts/api-endpoint-check.sh --extract 2>/dev/null || true)"
+  if printf '%s\n' "$extract_out" | grep -Fx 'POST /api/repair-requests/:id/claim' >/dev/null; then
+    pass=1
+  else
+    pass=0; ok=0; info "ROUTE_CLAIM_MISSING"
+  fi
+  emit_check T3656_ROUTE_CLAIM "$pass" 1
+
+  local plan_out unknown
+  plan_out="$(bash scripts/api-endpoint-check.sh --check docs/evidence/3656/plan.md 2>&1)"
+  unknown="$(printf '%s\n' "$plan_out" | sed -n 's/.*UNKNOWN=\([0-9][0-9]*\).*/\1/p' | tail -n 1)"
+  [ -n "$unknown" ] || unknown=999
+  if [ "$unknown" != "0" ]; then ok=0; fi
+  emit_check T3656_PLAN_ENDPOINT_UNKNOWN "$unknown" 0
   if [ "$ok" = "1" ]; then emit_check R8_CMD_EXIT 0 0; else emit_check R8_CMD_EXIT 1 0; fi
   finish_artifact "$OUT_DIR/R8-docs-sync.txt"
+}
+
+run_r9() {
+  local fx_bad="$WORK/fx-bad.tsv" fx_clean="$WORK/fx-clean.tsv"
+  local bad_out="$WORK/r9-bad.out" clean_out="$WORK/r9-clean.out"
+  local rows_bad=999 rows_clean=999 db_writes=999 has_163=0 runbook=0 expect_bad=0 expect_clean_rc=0
+  : > "$BODY"; MODE_FAIL=0
+  printf 'site-xty\torg-xty\t3332ac1f-sim\tsite_member,repair_technician\nsite-a1\torg-a1\tuser-clean\tsite_member\n' > "$fx_bad"
+  printf 'site-a1\torg-a1\tuser-clean\tsite_member\nsite-a2\torg-a2\tuser-clean2\tsite_admin\n' > "$fx_clean"
+  ( TMPDIR="$WORK/tmp" bash scripts/audit-site-technician-3656.sh --fixture "$fx_bad" ) > "$bad_out" 2>&1 || true
+  ( TMPDIR="$WORK/tmp" bash scripts/audit-site-technician-3656.sh --fixture "$fx_clean" ) > "$clean_out" 2>&1 || true
+  ( TMPDIR="$WORK/tmp" bash scripts/audit-site-technician-3656.sh --fixture "$fx_bad" --expect-clean >/dev/null 2>&1 ); expect_bad=$?
+  ( TMPDIR="$WORK/tmp" bash scripts/audit-site-technician-3656.sh --fixture "$fx_clean" --expect-clean >/dev/null 2>&1 ); expect_clean_rc=$?
+  rows_bad="$(sed -n 's/^SITE_TECH_ROWS=\([0-9][0-9]*\).*/\1/p' "$bad_out" | tail -n1)"
+  rows_clean="$(sed -n 's/^SITE_TECH_ROWS=\([0-9][0-9]*\).*/\1/p' "$clean_out" | tail -n1)"
+  [ -n "$rows_bad" ] || rows_bad=999
+  [ -n "$rows_clean" ] || rows_clean=999
+  if grep -Fq 'DETAIL' "$bad_out" && grep -Fq '3332ac1f-sim' "$bad_out" && grep -Fq 'repair_technician' "$bad_out"; then has_163=1; fi
+  if grep -Fq 'DB_WRITES=0' "$bad_out" && grep -Fq 'DB_WRITES=0' "$clean_out"; then db_writes=0; fi
+  if [ -f docs/ops/repair-3656-163-account-fix.md ] && \
+     grep -Fq '卡丹萨西铁营' docs/ops/repair-3656-163-account-fix.md && \
+     grep -Fq 'repair_technician' docs/ops/repair-3656-163-account-fix.md && \
+     grep -Fq '卡丹萨' docs/ops/repair-3656-163-account-fix.md && \
+     grep -Fq 'site_members' docs/ops/repair-3656-163-account-fix.md; then runbook=1; fi
+  emit_check SITE_TECH_ANOMALY_ROWS "$rows_bad" 1
+  emit_check SITE_TECH_ANOMALY_HAS_163 "$has_163" 1
+  emit_check SITE_TECH_CLEAN_ROWS "$rows_clean" 0
+  emit_check SITE_TECH_DB_WRITES "$db_writes" 0
+  emit_check SITE_TECH_RUNBOOK_READY "$runbook" 1
+  if [ "$expect_bad" = "1" ] && [ "$expect_clean_rc" = "0" ]; then
+    emit_check R9_CMD_EXIT 0 0
+  else
+    info "expect_clean bad_rc=$expect_bad clean_rc=$expect_clean_rc"
+    emit_check R9_CMD_EXIT 1 0
+  fi
+  cat "$bad_out" "$clean_out" | sed 's/^/# audit: /' >> "$BODY"
+  finish_artifact "$OUT_DIR/R9-site-tech-audit.txt"
 }
 
 case "$MODE" in
@@ -383,4 +476,5 @@ case "$MODE" in
   r6) run_r6 ;;
   r7) run_r7 ;;
   r8) run_r8 ;;
+  r9) run_r9 ;;
 esac

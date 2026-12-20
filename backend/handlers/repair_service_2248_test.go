@@ -45,7 +45,7 @@ func TestListMerchantRepairServices_SharedTenantNoLeak_2248(t *testing.T) {
 	})
 	r.GET("/admin/repair-services", ListMerchantRepairServices)
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=25", nil)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -132,7 +132,7 @@ func TestCreateRepairService_WriteAnchoredToMerchantOrg_2248(t *testing.T) {
 		c.Next()
 	})
 	listRouter.GET("/admin/repair-services", ListMerchantRepairServices)
-	lreq := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=20", nil)
+	lreq := httptest.NewRequest(http.MethodGet, "/admin/repair-services?page=1&page_size=25", nil)
 	lw := httptest.NewRecorder()
 	listRouter.ServeHTTP(lw, lreq)
 	require.Equal(t, http.StatusOK, lw.Code, lw.Body.String())

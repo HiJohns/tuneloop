@@ -294,7 +294,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | — | `POST /api/user/repair-services` | 顾客（无 oid） | userOptionalAuth | 创建 → `{id, repair_code}` |
 | RS-API-1 | `GET /api/common/repair-technicians`　**新增** | 顾客（无 oid） | userOptionalAuth | 可选维修师列表 → `{list:[{technician_id,name,avatar,avatar_thumb,bio,experience,tenant_id}]}`（**维修师直属商户，无 site 维度**；**不得**依赖 JWT 租户；按公共口径） |
 | — | `POST /api/user/repair-services/:id/select-technician` | 顾客（无 oid） | userOptionalAuth | 选师 → `{id}`（**维修师直属商户，不再挂载网点**；归属校验按 `repair.user_id`） |
-| RS-API-2 | `GET /api/repair-services?scope=mine\|site&status=<csv>&start=&end=`　**新增** | 维修师/员工（**有 oid**） | authRequired | 任务列表（`scope=mine` 指派给我；`scope=site` 走统一可见性谓词：店员/OWNER 返回本商户服务单，纯维修师返回本人服务单；无能力 403/40300）；**`site_id` 不是可见性维度**（服务单归属=维修师直属商户，历史带 `site_id` 行照常可见，不按 site 过滤，#2513）；`#2128` 增可选时间区间 `start`/`end`（ISO8601，`updated_at ∈ [start,end)`，**由前端控制显示范围**，当前默认近 30 天） |
+| RS-API-2 | `GET /api/repair-services?scope=all\|mine&status=<csv>&start=&end=`　**更新** | 商户上下文维修师/员工（`service_scopes` 非空） | authRequired | 任务列表（`scope=all` 商户员工/组合 → 本商户服务单；`scope=mine` 维修师/组合 → 指派给本人 `technician_id` 双键 Sub/本地 id；纯维修师仅 `mine`；`scope=unassigned` 越权 403；旧 `scope=site`/未知 400/40002；网点上下文/平台/顾客 403/40300）；**`site_id` 不是可见性维度**（服务单归属=维修师直属商户，历史带 `site_id` 行照常可见）；`#2128` 保留可选 `start`/`end`（`updated_at ∈ [start,end)`）；PC 列表端点 `GET /api/admin/repair-services` 使用 `scope=all|mine`、`created_at DESC`、`page_size` 25/50 默认 25、`start/end` 过滤 `created_at` |
 | — | `POST /api/repair-services/:id/quote` | 维修师（有 oid） | authRequired | 报价（归属校验 `repairServiceStaffAllowed`） |
 | #2229 | `POST /api/repair-services/:id/reassign {technician_id, reason}`　**新增** | **网点管理员**（有 oid） | authRequired | 询价阶段转派（仅 `pending_quote`；**原因必填**；写时间线 `reassigned` + `audit_logs(reassign_repair_service)`；通知原/新师傅；**主状态不变**，仅归属变更；见 RS-15） |
 | — | `POST /api/user/repair-services/:id/accept` | 顾客（无 oid） | userOptionalAuth | 接受报价 → `{payable_cents}` |
@@ -322,20 +322,22 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 - 入口区分：小程序「维修」Tab → 「维修工单」（v3 存量，仅员工）/「维修服务」（本文件）
 - **#2084 门禁**：「网点维修服务工作台」卡片仅 **site 角色**（`roles` 含 `site_admin`/`site_member`）可见；纯维修师仅见内联的维修师工作台区块
-- **#3656 Rev2 角色可见性**：店员（含 `site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）双 Tab「维修工单」「维修服务」（工单 `GET /api/repair-requests`，服务单 `GET /api/repair-services?scope=site` 本商户）；纯维修师默认服务单 + 工单 Tab 本人/未认领（后端统一谓词过滤）；维修师 PC 服务单 Tab 只读查看指派给本人的维修服务单（`technician_id` 本人）与详情；跨商户隔离；403/异常显示中文错误文案不静默空表
+- **#3656 Rev3 角色可见性（Owner 2026-12-20 定稿）**：PC `/repair/requests` 与移动端 `/my-repairs` 只消费 `GET /api/site-members/me` 的 `repair_access`；角色仅按当前登录组织上下文判定，不合并其它组织/本地 `site_members`；服务单优先默认 Tab；`created_at DESC`、分页 25/50 默认 25；时间筛选可移除标签；状态默认「全部状态」。
 - 存量 v3 pending 单：继续走 v3 流程至完结，不迁移
 - 状态机独立：`repair_requests(type='service')` 或新表（实现阶段定，倾向扩展 type）
 
-## 角色矩阵
+## 角色矩阵（#3656 Rev3 当前登录组织上下文）
 
 | 角色 | 能力 |
 |------|------|
-| 用户（weapp） | 浏览维修师列表/详情 → 创建（维修师锁定）/寄出/支付/加价响应/评价 |
+| 用户（weapp） | 浏览维修师列表/详情 → 创建（维修师锁定）/寄出/支付/加价响应/评价；顾客视图不变 |
 | 维修师（weapp，**直属商户**） | 报价 / 加价 / 完成修理；**『我的维修』**（活跃会话计数） |
-| 维修师（PC/移动，#3656 Rev2） | PC `/repair/requests` 双 Tab（「维修工单」本人 `worker_id` + 未认领非终态；「服务单」默认 Tab，`GET /api/admin/repair-services` 仅返回指派给本人的服务单，不传 start/end）与详情（`GET /api/user/repair-services/:id`，仅本人单）；移动端 `/my-repairs` 默认「维修服务」Tab 工作台（`scope=mine`）+ 工单 Tab 本人/未认领（`GET /api/repair-requests` 后端过滤）；报价/加价/完成仍在移动端工作台（PC 不新增报价表单） |
-| 网点员工/店员（weapp + PC，#3656 Rev2） | PC `/repair/requests` 双 Tab（默认「维修工单」本网点/本商户；「服务单」本商户 `GET /api/admin/repair-services`）；移动端 `/my-repairs` 双 Tab（工单 `GET /api/repair-requests`、服务单 `GET /api/repair-services?scope=site` 本商户）；403/异常显示中文错误文案与重试，不得静默空表；分段发运/实填运费 / 触发结算；**网点管理员可转派询价要求给其他维修师（必填原因，见 RS-15）**；163 形态（JWT `fn_roles` 含 site_admin 且本地 roles 仅 site_member）经权威并集识别可见 |
-| 商户管理员（PC） | **查看本商户维修服务单（含报价明细）**（`GET /api/admin/repair-services`，handler 统一谓词门控，非 `repair:read` 单一门控）；「维修工单列表」`/repair/requests` 双 Tab；**顾客信息可见**（不脱敏） |
-| 平台管理员（PC） | 全量查看 + 评价审核视角 |
+| 纯维修师（PC/移动，商户 org） | Tab `["service","warranty"]` 默认「服务单」；服务单 `scope=mine`（`GET /api/admin/repair-services`，`technician_id` 双键本人）与移动端工作台 `GET /api/repair-services?scope=mine`；工单 `mine`（`worker_id` 本人）/`unassigned`（未分配非终态），可认领 `POST /api/repair-requests/:id/claim`；PC 只读无报价表单（开始/结束仍在微信小程序） |
+| 商户员工（`merchant_admin`/`merchant_staff`） | Tab `["service","warranty"]` 默认服务单；服务单 `all`（本商户）；工单 `all`（本商户全部，含无站点/历史无创建人）/`unassigned`；按钮组单选；`GET /api/admin/repair-services` 顾客信息完整（不脱敏） |
+| 组合身份（维修师 + 商户管理/员工） | Tab `["service","warranty"]` 默认服务单；服务单 `all`/`mine`（本商户列表 + 维修师工作台）；工单 `all`/`mine`/`unassigned`；可认领 |
+| 网点管理员/网点员工（网点级，weapp + PC） | **仅**「维修工单」Tab（`tabs=["warranty"]`，默认维修工单）；严格本网点，范围 `all`/`mine`（`mine`=本站点 `created_by` 本人，历史 NULL 不入 mine）；**无服务单 Tab，服务单接口拒绝 403**；保留填物流发回/待验收/分段结算/网点管理员转派（RS-15） |
+| 平台/系统管理员 | 不在维修管理入口与接口放行范围（`excludeSystemRoles` + 后端拒绝；菜单隐藏/路由权限不足，`repair_access` 空） |
+| 通知直达 | PC 消息中心维修通知 `repair_svc_*`/`ref_type=repair_service` 点击先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（缺 id 回退 `/repair/requests?tab=service`），深链直接打开详情 Modal（不受默认筛选限制），不得静默空表 |
 
 ## RS-13 维修师档案与归属（2026-09-18 设计变更）
 

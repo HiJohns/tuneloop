@@ -313,13 +313,15 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | member:invite | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 > **#2129 角色模板新增**：`merchant_staff`（**商户直属员工**，不挂靠网点）——cus_perm = 乐器 create/read/update/maintain + repair read/start/complete/accept + 媒体 upload/delete + 订单 create/read/update + audit_log（共 14 码；不含 `instrument:delete` / `instrument:price` / `order:amount_edit`）；用于区分商户直属与网点员工（前端据此对 `site_staff` 隐藏维修服务入口）。
-> **维修域可见性口径（#3656 Rev2，Owner 2026-12-19 裁定，取代旧「网点员工天然不可见」口径）**：
-> - **角色权威**：能力以 IAM **JWT fn_roles 权威并集**本地 active `site_members.EffectiveRoles()`（读侧 `resolveOperatorSiteMemberships` / `repairCallerScope` 并集，写侧 `ensureSiteMember` 使用 `mergeSiteMemberRoles` 保留多角色不降级；`users.roles` 派生镜像语义不变）。
-> - **店员**（`site_member`/`site_admin`/`merchant_staff`/`merchant_admin`）：可见本商户维修服务单（`tenant_id IN MerchantScopes`）与本网点/本商户维修工单（`applyWorkOrderVisibility`；`merchant_*`/OWNER 为商户级 `MerchantWideStaff`）。
-> - **维修师**（`fn_roles` 含 `repair_technician`）：可见指派给本人的服务单（`technician_id` 双键 Sub/本地 users.id）与详情；工单可见 `worker_id` 本人（双键）+ `worker_id` 空且非终态的未认领工单，且限定本商户范围；不可见他人已指派工单或跨商户单据。
-> - **顾客**：保持按本人 `user_id`；不得读取内部工单/服务单。
-> - **无权限模板位变更**：不修改 `backend/services/role_templates.go`，不给 `repair_technician` 授予 `repair:read`；`GET /api/admin/repair-services` 与 `GET /api/merchant/repair-requests` 的门控为 handler 内统一谓词（无能力 403/40300 或 40305）。
-> - 旧「`repair:read` 仅作操作谓词 / 网点员工 oid=网点组织，天然不可见」已由本节统一口径取代。
+> **维修域角色权威口径（#3656 Rev3，Owner 2026-12-20 定稿）**：
+> - **当前登录组织上下文唯一权威**：能力只按当前登录组织（当前 org 的 relation role + `fn_roles`）判定——商户级 `merchant_admin`/`merchant_staff`/`repair_technician`，网点级 `site_admin`/`site_member`；**不合并其它组织**、本地 `site_members.roles` / `users.roles` 做能力放大；读侧 `resolveRepairCallerScope` 输出 `repair_access`，PC/移动端只消费它。
+> - **网点上下文显式丢弃 `repair_technician`**（即使 IAM 历史/脏数据 `fn_roles` 含 tech）：网点级只有维修工单能力（`tabs=["warranty"]`，`work_scopes=["all","mine"]`），无服务单 Tab/工作台/认领；服务单接口 403（列表 40300/40305、详情 40300）。
+> - **商户上下文矩阵**：商户员工（`merchant_admin`/`merchant_staff`）→ 服务单 `all`、工单 `all`/`unassigned`；纯维修师（`repair_technician`）→ 服务单 `mine`（`technician_id` Sub/本地 id 双键）、工单 `mine`（`worker_id` 本人，不含本人创建）/`unassigned`（`worker_id` 空且非终态），可认领；组合身份（维修师+管理/员工）→ 服务单 `all`/`mine`、工单 `all`/`mine`/`unassigned`，可认领；服务单无 `unassigned`；越权 scope 403，非法 scope 400。
+> - **平台/系统管理员不参与**：`namespace_admin`/`sys_admin`/`system_admin`/`platform_staff` 不在维修管理入口与接口放行范围（`REPAIR_LIST_PERMISSION.excludeSystemRoles` + 后端 `IsPlatformAdmin` 拒绝），`/site-members/me` 返回空 `repair_access`。
+> - **网点技师写入守卫**：网点组织不得绑定 `repair_technician`——`technician_profile` 创建/启用前校验 `IsSiteDomainOrg`（网点域 400/40002，调用 IAM 前拒绝）；`ensureSiteMember` 写回时剥离 `repair_technician`、保留 `site_admin`/`site_member`；只读巡检脚本 `scripts/audit-site-technician-3656.sh` + runbook `docs/ops/repair-3656-163-account-fix.md`（163 历史异常修正归 Ops Follow-up，AI 不改预生产/生产数据）。
+> - **顾客**：保持按本人 `user_id` 只读；不得读取内部工单/服务单。
+> - **无权限模板位变更**：不修改 `backend/services/role_templates.go`，不新增/调整权限模板或权限码；`GET /api/admin/repair-services`、`GET /api/merchant/repair-requests`、`POST /api/repair-requests/:id/claim` 门控均为 handler 内统一谓词（无能力 403/40300 或 40305）。
+> - 旧「JWT fn_roles 权威并集本地 site_members」「店员/网点员工双 Tab 可见服务单」「`scope=site`」口径已由本节取代。
 
 > **#2462 / #2626 `users.role` 与 `users.roles` 的写入语义（强制）**：两列都是 IAM 的派生镜像（`DeriveRoles` 产出），创建时按用户类型写入并与域表保持一致——
 > - `merchant_direct`（商户直属员工）→ 功能角色 `merchant_staff`（`users.roles` 含该码，`users.role` 为其派生主角色），且 `merchant_members.role = merchant_staff`；

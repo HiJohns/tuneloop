@@ -212,9 +212,9 @@ func TestListTasks2116_IncludesSubmitterName(t *testing.T) {
 	svcData(t, resp)
 	svcPost(t, f, customer, "/user/repair-services/"+svcLastID(t, f)+"/select-technician", gin.H{"technician_id": f.techID})
 
-	// #2122：维修服务仅商户层级可见；网点账号 list 恒空 → 用商户账号验证「行带提交人」。
+	// #3656 Rev3：商户上下文员工 scope=all 可见本商户服务单（旧 scope=site 已移除）。
 	staff := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "merchant_admin"}
-	req := httptest.NewRequest(http.MethodGet, "/repair-services?scope=site", nil)
+	req := httptest.NewRequest(http.MethodGet, "/repair-services?scope=all", nil)
 	w := httptest.NewRecorder()
 	f.router.ServeHTTP(w, req.WithContext(staff.InjectContext(req.Context())))
 	require.Equal(t, http.StatusOK, w.Code)
@@ -329,32 +329,39 @@ func TestSelectTechnician2122_NoSiteMerchantOnly(t *testing.T) {
 	assert.Empty(t, rr.SiteID, "不应再挂靠网点（site_id 空）")
 }
 
-// TestListTasks2122_SiteStaffInvisible：#3656 语义翻转——店员/技师 scope=site 可见本人服务单（≥1）；
-// 商户层级可见本商户服务单（#2122 旧口径「网点账号恒空」由 Owner 2026-12-19 口径取代）。
+// TestListTasks2122_SiteStaffInvisible：#3656 Rev3 语义翻转——
+// site 上下文调服务单接口 → 403 40300；merchant staff `scope=all` → 200 ≥1；`scope=site` → 400 40002。
 func TestListTasks2122_SiteStaffInvisible(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
 	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "可见性", "technician_id": f.techID})
 	require.Equal(t, 20000, bodyCode2116(t, resp), resp)
 
-	list := func(actor testutil.TestActor) int {
-		req := httptest.NewRequest(http.MethodGet, "/repair-services?scope=site", nil)
+	list := func(actor testutil.TestActor, query string) (int, int) {
+		req := httptest.NewRequest(http.MethodGet, "/repair-services"+query, nil)
 		w := httptest.NewRecorder()
 		f.router.ServeHTTP(w, req.WithContext(actor.InjectContext(req.Context())))
 		var out struct {
+			Code int `json:"code"`
 			Data struct {
 				Total int `json:"total"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
-		return out.Data.Total
+		return w.Code, out.Data.Total
 	}
-	// 网点/维修师账号（oid=网点组织，指派给本人的服务单）→ 翻转后 ≥1（#3656）
+	// 网点上下文：无服务单能力 → 403 40300
 	siteStaff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
-	assert.GreaterOrEqual(t, list(siteStaff), 1, "#3656：店员/维修师 scope=site 应可见本人服务单")
-	// 商户层级（oid=商户组织）→ 可见
-	merchant := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF"}
-	assert.GreaterOrEqual(t, list(merchant), 1, "商户层级应可见")
+	code, _ := list(siteStaff, "?scope=all")
+	assert.Equal(t, http.StatusForbidden, code, "site 上下文服务单接口必须拒绝")
+	// 商户员工（oid=商户组织）scope=all → 可见本商户服务单
+	merchant := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "STAFF"}
+	code, total := list(merchant, "?scope=all")
+	require.Equal(t, http.StatusOK, code)
+	assert.GreaterOrEqual(t, total, 1, "merchant staff scope=all 应可见本商户服务单")
+	// 旧 scope=site → 400 40002
+	code, _ = list(merchant, "?scope=site")
+	assert.Equal(t, http.StatusBadRequest, code, "旧 scope=site 必须 400")
 }
 
 // TestGet2125_MerchantFallbackByOrgID：订单 tenant_id 存的是商户 org_id 时，
@@ -405,7 +412,7 @@ func TestListTasks2128_TimeWindow(t *testing.T) {
 
 	merchant := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF"}
 	start := url.QueryEscape(time.Now().AddDate(0, 0, -30).UTC().Format(time.RFC3339))
-	req := httptest.NewRequest(http.MethodGet, "/repair-services?scope=site&start="+start, nil)
+	req := httptest.NewRequest(http.MethodGet, "/repair-services?scope=all&start="+start, nil)
 	w := httptest.NewRecorder()
 	f.router.ServeHTTP(w, req.WithContext(merchant.InjectContext(req.Context())))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -443,7 +450,7 @@ func TestListMerchantRepairServices2129(t *testing.T) {
 	r.GET("/api/admin/repair-services", ListMerchantRepairServices)
 
 	call := func(actor testutil.TestActor) (int, map[string]interface{}) {
-		req := httptest.NewRequest(http.MethodGet, "/api/admin/repair-services?page=1&page_size=20", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/admin/repair-services?page=1&page_size=25", nil)
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req.WithContext(actor.InjectContext(req.Context())))
 		var resp map[string]interface{}
@@ -451,7 +458,7 @@ func TestListMerchantRepairServices2129(t *testing.T) {
 		return w.Code, resp
 	}
 
-	// 商户层级（oid=商户组织）→ 可见；#2229：顾客信息完整（脱敏已按产品裁定移除）
+	// 商户层级（oid=商户组织）→ scope=all 可见；#2229：顾客信息完整（脱敏已按产品裁定移除）
 	merchant := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: uuid.NewString(), Role: "STAFF"}
 	code, resp := call(merchant)
 	require.Equal(t, http.StatusOK, code, resp)
@@ -463,11 +470,14 @@ func TestListMerchantRepairServices2129(t *testing.T) {
 	assert.Equal(t, "顾客", row["customer_name"], "#2229：顾客姓名完整可见（不脱敏）")
 	assert.Equal(t, "用户", row["technician_name"], "维修师名可见（fixture 用户名）")
 
-	// #3656 语义翻转：指派维修师/店员经统一谓词可见（本人或本商户），不再返回 0
+	// #3656 Rev3 语义翻转：site 上下文服务单接口 403 40305；page_size=20 → 400
 	site := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 	siteCode, resp2 := call(site)
-	require.Equal(t, http.StatusOK, siteCode)
-	data2 := resp2["data"].(map[string]interface{})
-	assert.GreaterOrEqual(t, int(data2["total"].(float64)), 1, "#3656：店员/维修师应可见本人/本商户服务单")
-	assert.Contains(t, fmt.Sprintf("%v", data2["list"]), rr.ID)
+	assert.Equal(t, http.StatusForbidden, siteCode, "site 上下文服务单列表必须 403")
+	_ = resp2
+	reqBad := httptest.NewRequest(http.MethodGet, "/api/admin/repair-services?page=1&page_size=20", nil)
+	wBad := httptest.NewRecorder()
+	r.ServeHTTP(wBad, reqBad.WithContext(merchant.InjectContext(reqBad.Context())))
+	assert.Equal(t, http.StatusBadRequest, wBad.Code, "page_size=20 必须 400")
+	_ = fmt.Sprintf("%v", rr.ID)
 }

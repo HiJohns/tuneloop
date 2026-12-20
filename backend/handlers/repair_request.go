@@ -51,7 +51,17 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 		query = query.Where("user_id = ?", userID)
 	} else {
 		scope := resolveRepairCallerScope(ctx, db)
-		query = applyWorkOrderVisibility(query, scope)
+		if len(scope.workScopes()) == 0 {
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "当前账号无权执行此操作"})
+			return
+		}
+		scopeName, statusCode, errCode, errMsg := parseRepairScopeParam(
+			c.Query("scope"), scope.workScopes(), scope.defaultWorkScope(), "work", "")
+		if statusCode != 0 {
+			c.JSON(statusCode, gin.H{"code": errCode, "message": errMsg})
+			return
+		}
+		query = applyWorkOrderScope(query, scope, scopeName)
 	}
 
 	query.Order("created_at DESC").Find(&requests)
@@ -255,16 +265,16 @@ func (h *RepairRequestHandler) Get(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	// #3656：显式范围已由 repairServiceTenantScope + canViewWorkOrder 给出，关闭自动租户范围。
+	// #3656 Rev3：先按 id 读取（IdentityCtx 关闭自动租户范围），再按统一谓词判定。
 	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 
 	var req models.RepairRequest
-	if err := db.Where("id = ? AND tenant_id IN ?", id, repairServiceTenantScope(ctx)).First(&req).Error; err != nil {
+	if err := db.Where("id = ?", id).First(&req).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})
 		return
 	}
 
-	// #1880: visibility — reporter or a member of the request's sites; others 404
+	// #1880: visibility — reporter or scope.allowsWorkOrder (staff/tech/site); others 404
 	callerSub := middleware.GetUserID(ctx)
 	if !canViewRepairRequest(ctx, db, req, callerSub) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})

@@ -19,7 +19,7 @@ import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, d
 import { startActivityTracking } from './utils/pcSession'
 import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { buildTopbarIdentity } from './utils/identity'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION, REPAIR_LIST_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION, REPAIR_LIST_PERMISSION, REPAIR_MENU_LABEL, REPAIR_ROUTE_TITLE } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -426,7 +426,7 @@ function MainLayout() {
       { key: '/orders', label: '订单管理', permission: { cusPermCodes: ['order:read'] } },
       { key: '/lease/ledger', label: '租赁台账', permission: { cusPermCodes: ['instrument:read'] } },
       { key: '/admin/billing', label: '账单报表', permission: { cusPermCodes: ['order:read'] } },
-      { key: '/repair/requests', label: '维修工单列表', permission: REPAIR_LIST_PERMISSION },
+      { key: '/repair/requests', label: REPAIR_MENU_LABEL, permission: REPAIR_LIST_PERMISSION },
       { key: '/warehouse', label: '库管工作台', permission: { cusPermCodes: ['instrument:read', 'instrument:update'] } },
       { key: '/transit-center', label: '中转中心', permission: { sysPermBits: [5] } },
       { key: '/overdue-alerts', label: '逾期告警', permission: { cusPermCodes: ['instrument:read'] } },
@@ -536,7 +536,7 @@ function onMenuClick(e) {
     '/inventory/rent-setting': { title: '租金设定', parent: '策略配置' },
     '/pricing/config': { title: '定价策略', parent: '策略配置' },
     '/repair/settings': { title: '维修工单设置', parent: '策略配置' },
-    '/repair/requests': { title: '维修工单列表', parent: '交易管理' },
+    '/repair/requests': { title: REPAIR_ROUTE_TITLE, parent: '交易管理' },
     '/technician-profiles': { title: '维修师档案', parent: '平台管理' },
     '/agreement/reviews': { title: '担保协议审核', parent: '平台管理' },
     '/system/gift-policies': { title: '乐币规则', parent: '策略配置' },
