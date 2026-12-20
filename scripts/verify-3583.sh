@@ -306,12 +306,12 @@ row_r5() {
   )"
   local baseline_top_skip='TestGetOrderLogisticsFeeTotalAggregation|TestOutboundSessionAutoCreatedOnCreateOrder|TestIdentity3161R8ExistingOrderExempt|TestIntegration_Scenario1_RentalClosedLoop|TestIsolationMatrix_OrderDetail_CrossMerchant_ISO14|TestIsolationMatrix_CustomerZeroTenant_Chain_ISO15|TestGuestCreateOrder_TenantDerivedFromInstrument|TestGuestBatchCreateOrder'
   errorlog_test_file=0
+  if printf '%s\n' "$affected_files" | grep -q 'error_log_3013_test.go'; then
+    errorlog_test_file=1
+  fi
   handler_regex="$(
     {
       for f in $affected_files; do
-        case "$f" in
-          *error_log_3013_test.go) errorlog_test_file=1 ;;
-        esac
         [ -f "$REPO/$f" ] && grep -oE '^func Test[A-Za-z0-9_]+' "$REPO/$f" | sed 's/^func //'
       done
     } | grep -v '^TestErrorLog3013_Sites$' | sort -u | paste -sd'|' -
