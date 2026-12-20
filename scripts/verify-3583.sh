@@ -286,89 +286,74 @@ row_r5() {
     heavy go test ./services -run '^(TestComputeRefundSpec|TestSettlementCalculator|TestGiftPointScreenshotFixture3583)' -count=1
   ) > "$WORK/r5-services.log" 2>&1
   services_rc=$?
-  # Regression coverage for the handlers package must include EVERY test function
-  # in the handler test files this branch modified (Audit Round 1 Bug 1/Bug 2)
-  # AND every unchanged handler test that exercises GetOrder / settlement /
-  # refund / damage / shortfall / return paths (Audit Round 2 Bug 1: a
-  # modified-file-only regex let broken unchanged GetOrder fixtures fail unseen).
-  local handler_files handler_regex extra_files f
-  handler_files="$(git -C "$REPO" diff --name-only origin/develop...HEAD -- 'backend/handlers/*_test.go' 2>/dev/null || true)"
-  extra_files="
-    backend/handlers/agreement_3427_test.go
-    backend/handlers/agreement_3428_test.go
-    backend/handlers/appeal_test.go
-    backend/handlers/audit_jsonb_2062_test.go
-    backend/handlers/bind_migration_2881_test.go
-    backend/handlers/damage_notify_detail_1858_test.go
-    backend/handlers/damage_payment_3551_test.go
-    backend/handlers/damage_photos_3617_test.go
-    backend/handlers/damage_shortfall_3602_test.go
-    backend/handlers/deposit_tiers_2321_test.go
-    backend/handlers/fee_summary_1756_test.go
-    backend/handlers/inspect_return_1801_test.go
-    backend/handlers/instrument_restore_1767_test.go
-    backend/handlers/lease_early_return_test.go
-    backend/handlers/order_amount_3516_test.go
-    backend/handlers/order_delivery_address_2010_test.go
-    backend/handlers/order_detail_scope_3515_test.go
-    backend/handlers/order_refund_split_3584_test.go
-    backend/handlers/order_return_expired_3522_test.go
-    backend/handlers/order_term_version_renewal_2282_test.go
-    backend/handlers/order_visibility_2621_test.go
-    backend/handlers/orders_by_trade_no_2261_test.go
-    backend/handlers/orders_instruments_domain_explicit_2261_test.go
-    backend/handlers/payment_records_waived_1856_test.go
-    backend/handlers/payscore_settlement_2332_test.go
-    backend/handlers/prepay_coupon_snapshot_test.go
-    backend/handlers/referral_commission_idempotent_2282_test.go
-    backend/handlers/refund_flow_test.go
-    backend/handlers/renewal_settlement_1997_test.go
-    backend/handlers/rental_settlement_matrix_2268_test.go
-    backend/handlers/repair_1866_test.go
-    backend/handlers/settlement_1743_test.go
-    backend/handlers/settlement_1763_test.go
-    backend/handlers/settlement_1764_test.go
-    backend/handlers/settlement_1803_test.go
-    backend/handlers/settlement_1836_test.go
-    backend/handlers/settlement_1855_test.go
-    backend/handlers/settlement_1918_test.go
-    backend/handlers/settlement_calculation_1738_test.go
-    backend/handlers/settlement_diff_test.go
-    backend/handlers/settlement_dispute_3291_test.go
-    backend/handlers/settlement_failclosed_3583_test.go
-    backend/handlers/settlement_flow_test.go
-    backend/handlers/settlement_ledger_read_2281_test.go
-    backend/handlers/settlement_spec_preview_2424_test.go
-    backend/handlers/shortfall_1746_test.go
-    backend/handlers/shortfall_settlement_due_3551_test.go
-    backend/handlers/state_machine_e2e_test.go
-    backend/handlers/user_messages_3089_test.go
-    backend/handlers/user_settlement_test.go
-    backend/handlers/weapp_staff_orders_test.go
-  "
+  # Regression coverage for the handlers package dynamically discovers EVERY
+  # handler test file that touches a modified entry point / helper
+  # (GetOrder / ReturnOrder / StaffRefundOrder / executeRefund /
+  # computeSettlement / settlement / refund / damage / shortfall / prepay /
+  # notification) plus every handler test file modified by this branch.
+  # Audit Round 1/2/3: hand-maintained file lists repeatedly missed unchanged
+  # tests (error_log_3013_test.go, staff_refund_1860_test.go, order_test.go,
+  # isolation_matrix_test.go, forwarding_session_1934_test.go, ...). The only
+  # exclusions are the pre-existing failures that also fail on origin/develop
+  # and on this branch's merge-base f225f2344 (unrelated modules: zero-deposit
+  # second-doc gate / renewal metadata / logistics seed), recorded below.
+  local affected_files handler_regex f errorlog_test_file
+  affected_files="$(
+    {
+      git -C "$REPO" diff --name-only origin/develop...HEAD -- 'backend/handlers/*_test.go' 2>/dev/null || true
+      git -C "$REPO" grep -l -E '\b(GetOrder|ReturnOrder|StaffRefundOrder|executeRefund|computeSettlement|ConfirmSettlement|CalculateSettlement|CalculatePayment|PrepayOrder|GetNotificationDetail|AgreeDamage|buildDamagePanelData|computeDamageBreakdown|computeDamageRefund|loadDamagePayment|loadShortfallPayment|buildFeeDetail|resolvePrepayGrossCents)\b' -- 'backend/handlers/*_test.go' 2>/dev/null || true
+    } | sort -u
+  )"
+  local baseline_top_skip='TestGetOrderLogisticsFeeTotalAggregation|TestOutboundSessionAutoCreatedOnCreateOrder|TestIdentity3161R8ExistingOrderExempt|TestIntegration_Scenario1_RentalClosedLoop|TestIsolationMatrix_OrderDetail_CrossMerchant_ISO14|TestIsolationMatrix_CustomerZeroTenant_Chain_ISO15|TestGuestCreateOrder_TenantDerivedFromInstrument|TestGuestBatchCreateOrder'
+  errorlog_test_file=0
   handler_regex="$(
     {
-      for f in $handler_files $extra_files; do
+      for f in $affected_files; do
+        case "$f" in
+          *error_log_3013_test.go) errorlog_test_file=1 ;;
+        esac
         [ -f "$REPO/$f" ] && grep -oE '^func Test[A-Za-z0-9_]+' "$REPO/$f" | sed 's/^func //'
       done
-    } | sort -u | paste -sd'|' -
+    } | grep -v '^TestErrorLog3013_Sites$' | sort -u | paste -sd'|' -
   )"
   if [ -z "$handler_regex" ]; then
     handler_regex='TestSettlementFailClosed3583|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestExecuteRefundNet_2424|TestComputeSettlement_DisputeIsolation_3291|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestAgreeDamage_CustomerNoTenant|TestLoadDamagePayment_IdCompat|TestDamagePhotos3617_CustomerPanelScopedToOrder'
   fi
   (
     cd "$REPO/backend" || exit 2
-    heavy go test ./handlers -run "^(${handler_regex})$" -count=1
+    heavy go test ./handlers -run "^(${handler_regex})$" -skip "^(${baseline_top_skip})$" -count=1
   ) > "$WORK/r5-handlers.log" 2>&1
   handlers_rc=$?
 
+  local errorlog_rc=0 errorlog_result
+  if [ "$errorlog_test_file" = "1" ]; then
+    (
+      cd "$REPO/backend" || exit 2
+      # A11/A16/B01-B04 are baseline failures unrelated to settlement (also red
+      # at f225f2344 and origin/develop); A05/A06/A07 are the ReturnOrder sites.
+      heavy go test ./handlers -run '^TestErrorLog3013_Sites$' \
+        -skip '^TestErrorLog3013_Sites/(A11|A16|B01|B02|B03|B04)$' -count=1
+    ) > "$WORK/r5-errorlog.log" 2>&1
+    errorlog_rc=$?
+    [ "$errorlog_rc" -eq 0 ] || handlers_rc=1
+  fi
+
   local handler_count handler_result
   handler_count="$(printf '%s\n' "$handler_regex" | tr '|' '\n' | grep -c . || true)"
+  [ "$errorlog_test_file" = "1" ] && handler_count=$((handler_count + 1))
   handler_result="$(grep -E '^(ok|FAIL)[[:space:]]' "$WORK/r5-handlers.log" | tail -n 1 || true)"
-  info "handlers_command=go test ./handlers -run '^(${handler_regex})$' -count=1"
+  info "handlers_command=go test ./handlers -run '^(${handler_regex})$' -skip '^(${baseline_top_skip})$' -count=1"
+  info "handlers_baseline_skip=$baseline_top_skip"
+  info "handlers_affected_files=$(printf '%s\n' "$affected_files" | grep -c . || true)"
   info "handlers_test_count=$handler_count"
   info "handlers_result_exit=$handlers_rc"
   [ -n "$handler_result" ] && info "handlers_result=$handler_result"
+  if [ "$errorlog_test_file" = "1" ]; then
+    info "handlers_errorlog_command=go test ./handlers -run '^TestErrorLog3013_Sites$' -skip '^TestErrorLog3013_Sites/(A11|A16|B01|B02|B03|B04)$' -count=1"
+    info "handlers_errorlog_exit=$errorlog_rc"
+    errorlog_result="$(grep -E '^(ok|FAIL)[[:space:]]' "$WORK/r5-errorlog.log" | tail -n 1 || true)"
+    [ -n "$errorlog_result" ] && info "handlers_errorlog_result=$errorlog_result"
+  fi
 
   emit GO_BUILD_EXIT "$go_build_rc"
   emit SERVICES_TARGETED_TESTS_EXIT "$services_rc"
