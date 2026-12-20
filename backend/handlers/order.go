@@ -312,7 +312,7 @@ func loadDamagePanelPhotos(db *gorm.DB, order *models.Order, damageReport *model
 	return photos
 }
 
-func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models.DamageReport, settlementData map[string]interface{}, pricingBreakdownData interface{}) map[string]interface{} {
+func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models.DamageReport, settlementData map[string]interface{}, pricingBreakdownData interface{}) (map[string]interface{}, error) {
 	// Staff photos live in instrument_media (batch_type=receiving,
 	// is_display=false) — the InspectReturn photo upload writes there.
 	// damage_assessments.photos JSONB is deprecated (#1708/#1710).
@@ -323,7 +323,10 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 	// (rent/shipping/damage/paid/refund/shortfall) come from the single
 	// computeDamageBreakdown authority in cents (#3602, D1/D8).
 	actualRentDays, _ := deriveActualRent(db, order, settlementData, pricingBreakdownData)
-	bd := computeDamageBreakdown(db, *order, nil)
+	bd, err := computeDamageBreakdown(db, *order, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	damageAmount := int64(0)
 	description := ""
@@ -378,7 +381,7 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		// holdForDispute / api.md 同口径）。定损金额为 NULL/0 时 disputedAmount 为 0，
 		// 但申诉仍待裁决——不能在这里给出 settlement_hold=false 而执行侧 409。
 		"settlement_hold": dispute.Pending(),
-	}
+	}, nil
 }
 
 // disputeStatusOfOrDefault 把争议快照映射为对外状态（无争议时为空串）。
@@ -389,7 +392,7 @@ func disputeStatusOfOrDefault(d orderDispute) string {
 	return d.Status
 }
 
-func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]interface{}) map[string]interface{} {
+func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]interface{}) (map[string]interface{}, error) {
 	unsettledStatus := map[string]bool{
 		models.OrderStatusReturning:             true,
 		models.OrderStatusPendingDamageResponse: true,
@@ -409,12 +412,15 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 					// Breakdown 顶层自 #1836 起持久化；旧数据缺键 → 前端 falsy 渐进降级。
 					"segment_model":  bd["segment_model"],
 					"discounted_due": bd["discounted_due"],
-				}
+				}, nil
 			}
 		}
 	}
 	// 未 settled（或旧落库数据无三段）：实时计算。
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		return nil, err
+	}
 	bd := result.Breakdown
 	return map[string]interface{}{
 		"settled":       settled,
@@ -424,7 +430,7 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 		// #1850: 实时分支同样透传（Breakdown 顶层含 segment_model/discounted_due，L1226-1230）。
 		"segment_model":  bd["segment_model"],
 		"discounted_due": bd["discounted_due"],
-	}
+	}, nil
 }
 
 // orderLogDetailRaw parses order_logs.detail JSONB into a JSON object for API
@@ -630,7 +636,13 @@ func GetOrder(c *gin.Context) {
 	if order.Status == models.OrderStatusPendingDamageResponse || order.Status == models.OrderStatusDamageAppealing {
 		var damageReport models.DamageReport
 		if err := db.Where("lease_id = ?", order.ID).Order("created_at asc").First(&damageReport).Error; err == nil {
-			damageData = buildDamagePanelData(db, &order, &damageReport, settlementData, pricingBreakdownData)
+			var panelErr error
+			damageData, panelErr = buildDamagePanelData(db, &order, &damageReport, settlementData, pricingBreakdownData)
+			if panelErr != nil {
+				log.Printf("[GetOrder] build damage panel failed for order %s: %v", order.ID, panelErr)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "定损结算计算失败，请稍后重试"})
+				return
+			}
 		}
 	}
 
@@ -822,7 +834,12 @@ func GetOrder(c *gin.Context) {
 	// #1803 T2/T4: 统一费用明细三段结构（单一数据源 computeSettlement）。
 	// fee_detail 为权威结构（returning 实时 / settled 落库重建）；
 	// fee_summary 兼容投影已在 T4 移除（前端已全部切换 fee_detail）。
-	feeDetail := buildFeeDetail(order, db, settlementData)
+	feeDetail, feeErr := buildFeeDetail(order, db, settlementData)
+	if feeErr != nil {
+		log.Printf("[GetOrder] build fee detail failed for order %s: %v", order.ID, feeErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
 	orderData["fee_detail"] = feeDetail
 
 	var transitInfo *MerchantTransitInfo
@@ -1139,6 +1156,21 @@ func ReturnOrder(c *gin.Context) {
 	}
 
 	now := time.Now()
+	// Fail-closed: compute the settlement preview against the post-return order
+	// shape BEFORE any state mutation. A settlement validation failure returns
+	// 500 with zero side effects (no status/log/photo/history writes).
+	previewOrder := order
+	previewOrder.Status = models.OrderStatusReturning
+	previewOrder.CourierCompany = stringPtr(req.CourierCompany)
+	previewOrder.TrackingNumber = stringPtr(req.TrackingNumber)
+	previewOrder.ReturnedAt = &now
+	settlementPreview, previewErr := computeSettlement(previewOrder, db)
+	if previewErr != nil {
+		log.Printf("[ReturnOrder] compute settlement preview failed for order %s: %v", orderID, previewErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
+
 	// Update order status: in_lease -> returning
 	if err := db.Model(&models.Order{}).Where("id = ? AND tenant_id = ?", orderID, order.TenantID).
 		Updates(map[string]interface{}{
@@ -1235,7 +1267,7 @@ func ReturnOrder(c *gin.Context) {
 			"new_status": models.OrderStatusReturning,
 			// Stage-1 settlement preview (#1494): read-only cost details so the
 			// user sees updated figures without an immediate refund.
-			"settlement_preview": computeSettlement(order, db).Breakdown,
+			"settlement_preview": settlementPreview.Breakdown,
 		},
 	})
 }

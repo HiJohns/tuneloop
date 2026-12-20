@@ -56,7 +56,10 @@ func TestSettlement_EarlyReturnRebate(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Actual days = 2026-07-01 .. 2026-07-28 = 28
 	require.Equal(t, 28, result.ActualDays)
@@ -126,7 +129,10 @@ func TestSettlement_OverdueFeeDeducted(t *testing.T) {
 		OverdueFee:   models.FromYuan(75),
 	}).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 75.0, result.DepositDeductedOverdue, "overdue fee deducted from deposit")
 	require.Equal(t, 425.0, result.RemainingDeposit, "deposit 500 - overdue 75")
@@ -195,7 +201,10 @@ func TestSettlement_DamagePlusOverdue(t *testing.T) {
 		OverdueFee:      models.FromYuan(30),
 	}).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 30.0, result.DepositDeductedOverdue)
 	require.Equal(t, 100.0, result.DamageDeducted)

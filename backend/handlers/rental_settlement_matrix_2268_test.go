@@ -277,7 +277,10 @@ func TestRentalSettlementMatrix_2268(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			db := testfixtures.SetupTestDB(t)
 			order := buildMatrixOrder(t, db, c)
-			res := computeSettlement(order, db)
+			res, err := computeSettlement(order, db)
+			if err != nil {
+				t.Fatalf("computeSettlement: %v", err)
+			}
 			t.Logf("days=%d rent=%.2f totalPaid=%.2f refund=%.2f shortfall=%.2f segment=%v cashPaid=%v",
 				res.ActualDays, res.RentPayable, res.TotalRentPaid, res.CashRefundable, res.PayableShortfall, res.SegmentModel, order.CashPaid)
 

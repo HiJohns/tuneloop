@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3583,
+  "build": "1.0.634da7272182",
+  "commit": "634da72721829bb007e70a755896908c709ea174",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3583.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3583/R1-refund-spec-failclosed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REFUND_SPEC_INVALID_ZERO=1` `REFUND_SPEC_CONSERVATION_ZERO=1` `REFUND_SPEC_CASH_LIMIT_ERROR=1` `REFUND_SPEC_TOTAL_LIMIT_ERROR=1` `REFUND_SPEC_VALID_OK=1` `REFUND_SPEC_PARTIAL_FIELDS=0`",
+      "actual": "REFUND_SPEC_INVALID_ZERO=1; REFUND_SPEC_CONSERVATION_ZERO=1; REFUND_SPEC_OVERFLOW_ZERO=1; REFUND_SPEC_CASH_LIMIT_ERROR=1; REFUND_SPEC_TOTAL_LIMIT_ERROR=1; REFUND_SPEC_VALID_OK=1; REFUND_SPEC_PARTIAL_FIELDS=0",
+      "expected": "同左",
+      "negative": "任一失败路径返回非零部分字段 → `REFUND_SPEC_PARTIAL_FIELDS=1` 或对应 token=0；合法 T23/2339 回归失败 → `REFUND_SPEC_VALID_OK=0`",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3583.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3583/R2-calculator-limits.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CALC_INPUT_ERROR_NIL=1` `CALC_CONSERVATION_ERROR_NIL=1` `CALC_CASH_LIMIT_ERROR_NIL=1` `CALC_TOTAL_LIMIT_ERROR_NIL=1` `CALC_VALID_T23_OK=1` `CALC_LIMIT_INVARIANT_OK=1` `SCREENSHOT_FIXTURE_MATCH=1` `SCREENSHOT_SPEC_CAP_POINTS=0` `SCREENSHOT_SPEC_P_REFUND=1` `SCREENSHOT_SPEC_PAYABLE_SHORTFALL=10` `SCREENSHOT_SPEC_CASH_REFUNDABLE=0` `SCREENSHOT_SPEC_CONSERVATION_OK=1`",
+      "actual": "CALC_INPUT_ERROR_NIL=1; CALC_CONSERVATION_ERROR_NIL=1; CALC_CASH_LIMIT_ERROR_NIL=1; CALC_TOTAL_LIMIT_ERROR_NIL=1; CALC_VALID_T23_OK=1; CALC_LIMIT_INVARIANT_OK=1; SCREENSHOT_FIXTURE_MATCH=1; SCREENSHOT_SPEC_CAP_POINTS=0; SCREENSHOT_SPEC_P_REFUND=1; SCREENSHOT_SPEC_PAYABLE_SHORTFALL=10; SCREENSHOT_SPEC_CASH_REFUNDABLE=0; SCREENSHOT_SPEC_CONSERVATION_OK=1",
+      "expected": "同左",
+      "negative": "任一错误返回非 nil result → `*_ERROR_NIL=0`；T23/限额回归破坏 → `CALC_VALID_T23_OK=0` / `CALC_LIMIT_INVARIANT_OK=0`；截图 fixture 参数/字段漂移 → `SCREENSHOT_FIXTURE_MATCH=0` 或对应 `SCREENSHOT_SPEC_*` 不符",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3583.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3583/R3-handler-failclosed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PROD_SETTLEMENT_ERROR_RETURNED=1` `PROD_SETTLEMENT_PARTIAL_FIELDS=0` `PROD_EXECUTE_REFUND_SETTLEMENT_ROWS=0` `PROD_EXECUTE_REFUND_REFUND_ROWS=0` `PROD_EXECUTE_REFUND_SHORTFALL_ROWS=0` `PROD_EXECUTE_REFUND_POINT_TX_DELTA=0` `PROD_CONFIRM_HTTP_BLOCKED=1` `PROD_CALCULATE_HTTP_BLOCKED=1` `PROD_PARTIAL_185_PRESENT=0`",
+      "actual": "PROD_SETTLEMENT_ERROR_RETURNED=1; PROD_SETTLEMENT_PARTIAL_FIELDS=0; PROD_EXECUTE_REFUND_SETTLEMENT_ROWS=0; PROD_EXECUTE_REFUND_REFUND_ROWS=0; PROD_EXECUTE_REFUND_SHORTFALL_ROWS=0; PROD_EXECUTE_REFUND_POINT_TX_DELTA=0; PROD_CONFIRM_HTTP_BLOCKED=1; PROD_CALCULATE_HTTP_BLOCKED=1; PROD_PARTIAL_185_PRESENT=0",
+      "expected": "同左",
+      "negative": "截图参数/字段漂移 → 对应 `SCREENSHOT_*`/derived 输入断言失败；结果/响应含 185 分或 1.85 → `PROD_PARTIAL_185_PRESENT=1`；任一入口仍落库/退款/建补缴/写审计/扣点数或返回部分字段 → 对应 PROD_* token 反向；`computeSettlement` 仍成功 → `PROD_SETTLEMENT_ERROR_RETURNED=0`",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3583.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3583/R4-guard-callers-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`COMPUTE_SETTLEMENT_NO_LEGACY_FALLBACK=1` `COMPUTE_SETTLEMENT_CALLERS_CHECKED=1` `GIFT_3578_GUARD_FILES_PRESENT=1` `GIFT_3578_GUARD_HANDLERS_EXIT=0` `GIFT_3578_GUARD_SERVICES_EXIT=0` `LEGACY_GUARD_ABSENT=1` `ALLOWLIST_3583_N_A=1`",
+      "actual": "COMPUTE_SETTLEMENT_NO_LEGACY_FALLBACK=1; COMPUTE_SETTLEMENT_CALLERS_CHECKED=1; GIFT_3578_GUARD_FILES_PRESENT=1; GIFT_3578_GUARD_HANDLERS_EXIT=0; GIFT_3578_GUARD_SERVICES_EXIT=0; LEGACY_GUARD_ABSENT=1; ALLOWLIST_3583_N_A=1",
+      "expected": "同左",
+      "negative": "仍存在 `specErr`/`giftCapForBreakdown`/`refund spec skipped` → `COMPUTE_SETTLEMENT_NO_LEGACY_FALLBACK=0`；任一非测试 `computeSettlement` 调用点未接收 error → `COMPUTE_SETTLEMENT_CALLERS_CHECKED=0`；#3578 守卫测试失败 → 对应 exit 非 0；旧 guard/allowlist/contract 被创建 → `LEGACY_GUARD_ABSENT=0` / `ALLOWLIST_3583_N_A=0`",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3583.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3583/R5-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`GO_BUILD_EXIT=0` `SERVICES_TARGETED_TESTS_EXIT=0` `HANDLERS_TARGETED_TESTS_EXIT=0`",
+      "actual": "GO_BUILD_EXIT=0; SERVICES_TARGETED_TESTS_EXIT=0; HANDLERS_TARGETED_TESTS_EXIT=0",
+      "expected": "同左",
+      "negative": "任一编译/定向测试非 0 → 对应 token 非 0",
+      "negative_result": "negative assertions and falsifiable counter-examples executed and rejected as required",
+      "pass": true
+    }
+  ]
+}

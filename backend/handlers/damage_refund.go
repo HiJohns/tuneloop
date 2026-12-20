@@ -28,8 +28,11 @@ type damageBreakdown struct {
 // （loadDamagePayment）与预支付服务端定价全部复用本函数，禁止另写公式。
 // damageOverrideCents 非 nil 时用报告金额（AgreeDamage）；否则取
 // computeSettlement 的未争议实际扣款（#3291 争议隔离）。
-func computeDamageBreakdown(db *gorm.DB, order models.Order, damageOverrideCents *int64) damageBreakdown {
-	sr := computeSettlement(order, db)
+func computeDamageBreakdown(db *gorm.DB, order models.Order, damageOverrideCents *int64) (damageBreakdown, error) {
+	sr, err := computeSettlement(order, db)
+	if err != nil {
+		return damageBreakdown{}, err
+	}
 
 	var rentCents int64
 	if sr.SegmentModel {
@@ -78,13 +81,16 @@ func computeDamageBreakdown(db *gorm.DB, order models.Order, damageOverrideCents
 		DepositDeductionCents: depositDeduction,
 		PayCents:              payCents,
 		RefundCents:           refundCents,
-	}
+	}, nil
 }
 
-// computeDamageRefund 保留既有签名，改为 computeDamageBreakdown 的薄包装
-// （返回元）。禁止在包装内再写第二套公式。
-func computeDamageRefund(db *gorm.DB, order models.Order, damageYuan float64) (refund float64, actualRent float64, paidTotal float64) {
+// computeDamageRefund 保留既有薄包装（返回元），err 时返回零值 + error。
+// 禁止在包装内再写第二套公式。
+func computeDamageRefund(db *gorm.DB, order models.Order, damageYuan float64) (refund float64, actualRent float64, paidTotal float64, err error) {
 	overrideCents := int64(math.Round(damageYuan * 100))
-	bd := computeDamageBreakdown(db, order, &overrideCents)
-	return float64(bd.RefundCents) / 100, float64(bd.RentCents) / 100, float64(bd.PaidTotalCents) / 100
+	bd, err := computeDamageBreakdown(db, order, &overrideCents)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	return float64(bd.RefundCents) / 100, float64(bd.RentCents) / 100, float64(bd.PaidTotalCents) / 100, nil
 }

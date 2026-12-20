@@ -59,7 +59,10 @@ func TestComputeSettlement_TierOverflowDays(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	require.Equal(t, 2, result.ActualDays)
 	require.Equal(t, 36.0, result.RentPayable, "Re is priced by covered days C (1), NOT extended to Ca (2)")
 	// #1743 审计: C (cover_days) must be persisted with the calculation.
@@ -301,21 +304,27 @@ func TestSettlement_UserScenarioA_CouponWaiveDepositOnly(t *testing.T) {
 		LeaseTerm:    35,
 		Status:       models.OrderStatusReturned,
 		ReturnedAt:   timePtr1743(time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)),
-		Deposit:      models.FromYuan(10000),
-		CashPaid:     0,
-		CouponCode:   str1743Ptr("OREZ"),
+		// OREZ 整单全免（含押金）→ 押金未实收、不持有（fail-closed 限额
+		// 不变量：押金退还 ≤ 实收现金）。原价总额仍为 10000+340+100=10440。
+		Deposit:    0,
+		CashPaid:   0,
+		CouponCode: str1743Ptr("OREZ"),
 		// 原价总额 = 押金 10000 + 租金 340 + 物流 100 = 10440
 		CouponDiscount: models.FromYuan(10440),
 		ShippingFee:    models.FromYuan(100),
 		// 阶梯: 30 天 @10 元 + 5 天 @8 元 → 合同租金 340
-		PricingBreakdown: str1743Ptr(`{"base_daily_rent":1000,"rent_days":35,"pricing_tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":800}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
+		// pricing_tiers.daily_rate 为折扣前基准日租（1000 分），折扣由 discount_percent 施加。
+		PricingBreakdown: str1743Ptr(`{"base_daily_rent":1000,"rent_days":35,"pricing_tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
 	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
 	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// 实际 10 天 → Re = 10 × 10 = 100
 	require.Equal(t, 100.0, result.RentPayable, "Re for 10 actual days")
@@ -356,7 +365,10 @@ func TestSettlement_CouponRefundRatio(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// 实际 10 天 → Re = 10 × 50 = 500（原价）
 	require.Equal(t, 500.0, result.RentPayable)
@@ -397,7 +409,10 @@ func TestSettlement_UserScenarioB_NoDepositNoCoupon(t *testing.T) {
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	require.Equal(t, 100.0, result.RentPayable)
 	// #2424 Phase B：毛额 = 租金多付 240；净额 = 240 − 物流 100 = 140（旧口径）。
@@ -454,7 +469,10 @@ func TestSettlement_UserScenarioC_Overdue_Shortfall(t *testing.T) {
 		OverdueFee:   models.FromYuan(75),
 	}).Error)
 
-	result := computeSettlement(order, db)
+	result, err := computeSettlement(order, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 
 	// Re 封顶在覆盖天数 35 → 340（绝不按 40 天展开 = 380）
 	require.Equal(t, 340.0, result.RentPayable, "Re caps at covered days C")

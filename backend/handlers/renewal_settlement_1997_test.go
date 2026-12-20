@@ -149,7 +149,10 @@ func TestRenewal1997_Settlement_ChargesConsumedRenewalDays(t *testing.T) {
 	var reloaded models.Order
 	require.NoError(t, db.Where("id = ?", order.ID).First(&reloaded).Error)
 
-	result := computeSettlement(reloaded, db)
+	result, err := computeSettlement(reloaded, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	t.Logf("actualDays=%d rentPayable=%.2f totalRentPaid=%.2f refund=%.2f shortfall=%.2f segmentModel=%v",
 		result.ActualDays, result.RentPayable, result.TotalRentPaid, result.TotalRefund, result.PayableShortfall, result.SegmentModel)
 
@@ -216,7 +219,10 @@ func TestRenewal1997_Fallback_StaleTierSegmentsChargesRenewal(t *testing.T) {
 	var reloaded models.Order
 	require.NoError(t, db.Where("id = ?", order.ID).First(&reloaded).Error)
 
-	result := computeSettlement(reloaded, db)
+	result, err := computeSettlement(reloaded, db)
+	if err != nil {
+		t.Fatalf("computeSettlement: %v", err)
+	}
 	t.Logf("fallback: actualDays=%d rentPayable=%.2f paid=%.2f refund=%.2f segmentModel=%v",
 		result.ActualDays, result.RentPayable, result.TotalRentPaid, result.TotalRefund, result.SegmentModel)
 

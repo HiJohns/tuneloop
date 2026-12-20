@@ -660,7 +660,12 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	// pay/refund 为互斥净额；不再前后两次减扣或另写公式。
 	damageYuan := damageAmount.ToYuan()
 	damageCents := int64(damageAmount)
-	bd := computeDamageBreakdown(db, order, &damageCents)
+	bd, bdErr := computeDamageBreakdown(db, order, &damageCents)
+	if bdErr != nil {
+		log.Printf("[AgreeDamage] compute damage breakdown failed for order %s: %v", order.ID, bdErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "定损结算计算失败，请稍后重试"})
+		return
+	}
 	rentYuan := float64(bd.RentCents) / 100
 	payYuan := float64(bd.PayCents) / 100
 	refund := float64(bd.RefundCents) / 100

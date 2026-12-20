@@ -333,11 +333,39 @@ func (c *SettlementCalculator) Calculate(in SettlementInput) (*SettlementResult,
 		return nil, err
 	}
 
-	// 7) 守恒式：net + p_refund*100 = cash_paid + p_used*100 - R_after_coupon - deductions_total。
+	// 7) 限额不变量：退款合计 ≤ 实付总额；现金退款 ≤ 实收现金。
+	// 放在守恒式之前，使两条限额分支都能被独立负例命中（守恒成立时二者
+	// 数学上必然成立，先查守恒会让限额守卫不可证伪）。
+	if err := checkSettlementLimits(res, in); err != nil {
+		return nil, err
+	}
+	// 8) 守恒式：net + p_refund*100 = cash_paid + p_used*100 - R_after_coupon - deductions_total。
 	if err := checkSettlementInvariant(res, in.CashPaidCents); err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// checkSettlementLimits 校验退款限额不变量；不成立时返回错误而不是返回结果。
+// 先判合计限额再判现金限额，保证两条分支各自可被独立负例命中。
+func checkSettlementLimits(res *SettlementResult, in SettlementInput) error {
+	refundTotal, err := sumInt64(res.CashRefundableCents, StoredCentsFromPoints(res.GiftPointsRefunded))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	paidTotal, err := sumInt64(in.CashPaidCents, StoredCentsFromPoints(res.GiftPointsUsed))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrSettlementOverflow, err)
+	}
+	if refundTotal > paidTotal {
+		return fmt.Errorf("%w: total refund %d exceeds total paid %d",
+			ErrSettlementInvariantViolation, refundTotal, paidTotal)
+	}
+	if res.CashRefundableCents > in.CashPaidCents {
+		return fmt.Errorf("%w: cash refundable %d exceeds cash paid %d",
+			ErrSettlementInvariantViolation, res.CashRefundableCents, in.CashPaidCents)
+	}
+	return nil
 }
 
 func (c *SettlementCalculator) now() time.Time {
