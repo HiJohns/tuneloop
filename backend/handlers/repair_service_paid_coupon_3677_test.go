@@ -246,3 +246,28 @@ func TestRepairPaidCoupon3677ListAndDetail(t *testing.T) {
 	assert.Equal(t, dC.MadeCents, dC.CashPaidCents+dC.CouponDiscountCents)
 	assert.Equal(t, dD.MadeCents, dD.CashPaidCents+dD.CouponDiscountCents)
 }
+
+// 零值/负例：empty orderIDs 不发起聚合；未命中订单为零值；仅 SUM(amount)
+// 在优惠抵扣场景下不得等于 paid（负例语义）。
+func TestRepairPaidCoupon3677ZeroAndNegative(t *testing.T) {
+	f := setupRepairServiceFixture(t)
+
+	empty, err := loadRepairPaymentTotals(f.db, nil)
+	require.NoError(t, err)
+	assert.Empty(t, empty)
+
+	rr := setup3677Service(t, f, "S377Z", 10000, models.RepairReqStatusClosed)
+	insert3677Payment(t, f, rr.ID, "paid", "waived", 0, 10000)
+	insert3677Payment(t, f, rr.ID, "pending", "shortfall", 2500, 0)
+
+	missingID := uuid.NewString()
+	totals, err := loadRepairPaymentTotals(f.db, []string{rr.ID, missingID})
+	require.NoError(t, err)
+	got := totals[rr.ID]
+	assert.Equal(t, int64(10000), got.PaidCents)
+	assert.Equal(t, int64(0), got.CashPaidCents)
+	assert.Equal(t, int64(10000), got.CouponDiscountCents)
+	assert.Equal(t, int64(2500), got.ShortfallCents)
+	assert.NotEqual(t, got.PaidCents, got.CashPaidCents, "amount-only aggregation must not equal paid when coupon used")
+	assert.Equal(t, repairPaymentTotals{}, totals[missingID])
+}
