@@ -45,6 +45,60 @@ func NewRepairServiceHandler() *RepairServiceHandler { return &RepairServiceHand
 
 const repairServiceTypeVal = "service"
 
+// repairPaymentTotals 是维修服务单支付汇总的统一口径（#3677）。
+type repairPaymentTotals struct {
+	PaidCents           int64
+	CashPaidCents       int64
+	CouponDiscountCents int64
+	ShortfallCents      int64
+}
+
+// loadRepairPaymentTotals 按 order_id 批量聚合维修服务支付口径（#3677）。
+// paid = Σ(amount + coupon_discount) WHERE order_type='repair' AND type='payment' AND status='paid'
+// shortfall = Σ(amount) WHERE order_type='repair' AND type='payment' AND status='pending' AND method='shortfall'
+func loadRepairPaymentTotals(db *gorm.DB, orderIDs []string) (map[string]repairPaymentTotals, error) {
+	totals := make(map[string]repairPaymentTotals, len(orderIDs))
+	if len(orderIDs) == 0 {
+		return totals, nil
+	}
+	type paidRow struct {
+		OrderID        string
+		CashPaid       int64
+		CouponDiscount int64
+	}
+	var paidRows []paidRow
+	if err := db.Model(&models.OrderPaymentRecord{}).
+		Select("order_id, COALESCE(SUM(amount),0) AS cash_paid, COALESCE(SUM(coupon_discount),0) AS coupon_discount").
+		Where("order_id IN ? AND order_type = ? AND type = ? AND status = ?", orderIDs, "repair", "payment", "paid").
+		Group("order_id").Scan(&paidRows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range paidRows {
+		t := totals[row.OrderID]
+		t.CashPaidCents = row.CashPaid
+		t.CouponDiscountCents = row.CouponDiscount
+		t.PaidCents = row.CashPaid + row.CouponDiscount
+		totals[row.OrderID] = t
+	}
+	type shortfallRow struct {
+		OrderID   string
+		Shortfall int64
+	}
+	var shortfallRows []shortfallRow
+	if err := db.Model(&models.OrderPaymentRecord{}).
+		Select("order_id, COALESCE(SUM(amount),0) AS shortfall").
+		Where("order_id IN ? AND order_type = ? AND type = ? AND status = ? AND method = ?", orderIDs, "repair", "payment", "pending", "shortfall").
+		Group("order_id").Scan(&shortfallRows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range shortfallRows {
+		t := totals[row.OrderID]
+		t.ShortfallCents = row.Shortfall
+		totals[row.OrderID] = t
+	}
+	return totals, nil
+}
+
 // genRepairCode 生成 6 位唯一维修编码（大写字母+数字），warranty 类为 NULL。
 func genRepairCode(db *gorm.DB) string {
 	for i := 0; i < 10; i++ {
@@ -819,7 +873,6 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	}
 	items := []svcPaymentItem{}
 	payIDs := make([]string, 0, len(recs))
-	var madeCents, pendingShortfall int64
 	for _, r := range recs {
 		m := ""
 		if r.Method != nil {
@@ -828,13 +881,14 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 		items = append(items, svcPaymentItem{ID: r.ID, Kind: "payment", Status: r.Status,
 			Amount: int64(r.Amount), CouponDiscount: int64(r.CouponDiscount), Method: m, CreatedAt: r.CreatedAt})
 		payIDs = append(payIDs, r.ID)
-		if r.Status == "paid" {
-			madeCents += int64(r.Amount)
-		}
-		if r.Status == "pending" && m == "shortfall" {
-			pendingShortfall += int64(r.Amount)
-		}
 	}
+	paymentTotals, err := loadRepairPaymentTotals(db, []string{rr.ID})
+	if err != nil {
+		log.Printf("[RepairService.Get] load payment totals failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询失败"})
+		return
+	}
+	t := paymentTotals[rr.ID]
 	var refundCents int64
 	if len(payIDs) > 0 {
 		var refunds []models.OrderRefundRecord
@@ -848,8 +902,10 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 		}
 	}
 	data["payments"] = gin.H{
-		"made_cents":              madeCents,
-		"pending_shortfall_cents": pendingShortfall,
+		"made_cents":              t.PaidCents,
+		"cash_paid_cents":         t.CashPaidCents,
+		"coupon_discount_cents":   t.CouponDiscountCents,
+		"pending_shortfall_cents": t.ShortfallCents,
 		"refund_cents":            refundCents,
 		"records":                 items,
 	}

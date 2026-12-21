@@ -617,20 +617,32 @@ export default function RepairServiceDetail() {
             )
           })()}
           {detail.payments && (() => {
-            const couponTotal = (detail.payments.records || [])
-              .filter(r => r.status === 'paid')
-              .reduce((acc, r) => acc + Number(r.coupon_discount_cents || 0), 0)
+            const p = detail.payments
+            const couponTotal = p.coupon_discount_cents != null
+              ? Number(p.coupon_discount_cents || 0)
+              : (p.records || [])
+                .filter(r => r.status === 'paid')
+                .reduce((acc, r) => acc + Number(r.coupon_discount_cents || 0), 0)
+            const cashPaid = p.cash_paid_cents != null
+              ? Number(p.cash_paid_cents || 0)
+              : Math.max(0, Number(p.made_cents || 0) - (p.coupon_discount_cents != null ? couponTotal : 0))
             return (
             <>
               {couponTotal > 0 && (
-                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Text style={labelStyle}>优惠码抵扣</Text>
-                  <Text style={{ fontSize: 12, color: '#16A34A' }}>−{yuan(couponTotal)}</Text>
-                </View>
+                <>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>实付现金</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(cashPaid)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>优惠码抵扣</Text>
+                    <Text style={{ fontSize: 12, color: '#16A34A' }}>{yuan(couponTotal)}</Text>
+                  </View>
+                </>
               )}
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>已付合计</Text>
-                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{yuan(detail.payments.made_cents)}</Text>
+                <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{yuan(p.made_cents)}</Text>
               </View>
               {detail.payments.refund_cents > 0 && (
                 <View style={{ display: 'flex', justifyContent: 'space-between' }}>

@@ -7,6 +7,7 @@ package handlers
 // 的前置可见性（受控商户脱敏口径不适用：当前维修师信息对用户可见、用户信息对商户亦可见）。
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -102,28 +103,14 @@ func ListMerchantRepairServices(c *gin.Context) {
 	for _, rr := range list {
 		orderIDs = append(orderIDs, rr.ID)
 	}
-	paidByOrder := map[string]int64{}
-	shortfallByOrder := map[string]int64{}
+	totals := map[string]repairPaymentTotals{}
 	if len(orderIDs) > 0 {
-		type agg struct {
-			OrderID string
-			Sum     int64
-		}
-		var paid []agg
-		db.Model(&models.OrderPaymentRecord{}).
-			Select("order_id, COALESCE(SUM(amount),0) as sum").
-			Where("order_id IN ? AND order_type = ? AND type = ? AND status = ?", orderIDs, "repair", "payment", "paid").
-			Group("order_id").Scan(&paid)
-		for _, a := range paid {
-			paidByOrder[a.OrderID] = a.Sum
-		}
-		var short []agg
-		db.Model(&models.OrderPaymentRecord{}).
-			Select("order_id, COALESCE(SUM(amount),0) as sum").
-			Where("order_id IN ? AND order_type = ? AND type = ? AND status = ? AND method = ?", orderIDs, "repair", "payment", "pending", "shortfall").
-			Group("order_id").Scan(&short)
-		for _, a := range short {
-			shortfallByOrder[a.OrderID] = a.Sum
+		var err error
+		totals, err = loadRepairPaymentTotals(db, orderIDs)
+		if err != nil {
+			log.Printf("[ListMerchantRepairServices] load payment totals failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询失败"})
+			return
 		}
 	}
 
@@ -142,18 +129,20 @@ func ListMerchantRepairServices(c *gin.Context) {
 			quoteTotal += int64(*rr.QuoteLogisticsCents)
 		}
 		rows = append(rows, gin.H{
-			"id":                rr.ID,
-			"repair_code":       rr.RepairCode,
-			"status":            rr.Status,
-			"description":       rr.Description,
-			"customer_name":     names[rr.UserID],
-			"customer_phone":    phones[rr.UserID],
-			"technician_name":   techName,
-			"quote_total_cents": quoteTotal,
-			"paid_cents":        paidByOrder[rr.ID],
-			"shortfall_cents":   shortfallByOrder[rr.ID],
-			"created_at":        rr.CreatedAt,
-			"updated_at":        rr.UpdatedAt,
+			"id":                    rr.ID,
+			"repair_code":           rr.RepairCode,
+			"status":                rr.Status,
+			"description":           rr.Description,
+			"customer_name":         names[rr.UserID],
+			"customer_phone":        phones[rr.UserID],
+			"technician_name":       techName,
+			"quote_total_cents":     quoteTotal,
+			"paid_cents":            totals[rr.ID].PaidCents,
+			"cash_paid_cents":       totals[rr.ID].CashPaidCents,
+			"coupon_discount_cents": totals[rr.ID].CouponDiscountCents,
+			"shortfall_cents":       totals[rr.ID].ShortfallCents,
+			"created_at":            rr.CreatedAt,
+			"updated_at":            rr.UpdatedAt,
 		})
 	}
 
