@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3677,
+  "build": "1.0.37561c133f78",
+  "commit": "37561c133f78d31d582a363ebf3100ec547c345e",
+  "dirty": false,
+  "plan_sha256": "78baed30b35da1ae401535d8f1723d15bcb1978e4db83fe79484a70e2d5f06b4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3677.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3677/R1-backend-paid-aggregation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 WAIVED_FULL_PAID=155000 WAIVED_FULL_CASH=0 WAIVED_FULL_COUPON=155000 WAIVED_FULL_DETAIL_MADE=155000 PARTIAL_PAID=20000 PARTIAL_CASH=19200 PARTIAL_COUPON=800 PARTIAL_DETAIL_MADE=20000 SUPPLEMENT_PAID=5001 SUPPLEMENT_CASH=4999 SUPPLEMENT_COUPON=2 SUPPLEMENT_DETAIL_MADE=5001 PENDING_SHORTFALL_LIST=30000 PENDING_SHORTFALL_DETAIL=30000 UNPAID_PAID=0 LIST_DETAIL_SHORTFALL_EQUAL=1 NEGATIVE_AMOUNT_ONLY_REJECTED=1",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 WAIVED_FULL_PAID=155000 WAIVED_FULL_CASH=0 WAIVED_FULL_COUPON=155000 WAIVED_FULL_DETAIL_MADE=155000 PARTIAL_PAID=20000 PARTIAL_CASH=19200 PARTIAL_COUPON=800 PARTIAL_DETAIL_MADE=20000 SUPPLEMENT_PAID=5001 SUPPLEMENT_CASH=4999 SUPPLEMENT_COUPON=2 SUPPLEMENT_DETAIL_MADE=5001 PENDING_SHORTFALL_LIST=30000 PENDING_SHORTFALL_DETAIL=30000 UNPAID_PAID=0 LIST_DETAIL_SHORTFALL_EQUAL=1 NEGATIVE_AMOUNT_ONLY_REJECTED=1 VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "仅 SUM(amount) 回归：waived/partial/supplement paid 值与预期不符、detail made 缺口、列表/详情 shortfall 不相等、补缴已支付未计入、未支付/待补缴误算、编译/测试非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: amount-only aggregation yields cash_paid values (waived 0, partial 19200, supplement 4999) differing from expected paid (155000/20000/5001), so NEGATIVE_AMOUNT_ONLY_REJECTED=1 and LIST_DETAIL_SHORTFALL_EQUAL=1.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3677.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3677/R2-mobile-detail-payment-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DETAIL_RENDER_TEST_EXIT=0 DETAIL_WAIVED_CASH_ROW=1 DETAIL_WAIVED_COUPON_ROW=1 DETAIL_WAIVED_TOTAL_ROW=1 DETAIL_PARTIAL_ROWS=1 DETAIL_SUPPLEMENT_ROWS=1 DETAIL_PENDING_SHORTFALL_VISIBLE=1 NEGATIVE_WAIVED_NOT_ZERO=1",
+      "actual": "exit 0; DETAIL_WAIVED_CASH_ROW=1 DETAIL_WAIVED_COUPON_ROW=1 DETAIL_WAIVED_TOTAL_ROW=1 DETAIL_PARTIAL_ROWS=1 DETAIL_SUPPLEMENT_ROWS=1 DETAIL_PENDING_SHORTFALL_VISIBLE=1 NEGATIVE_WAIVED_NOT_ZERO=1 DETAIL_RENDER_TEST_EXIT=0 VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "waived 显示 已付合计 ¥0.00 或缺失实付现金/优惠码抵扣行；partial/supplement 金额错；pending shortfall 不显示；legacy fixture 多渲染实付现金行；Naive 旧渲染负例不红；vitest 非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: legacy zero made_cents shape renders 已付合计 ¥0.00 while new waived fixture renders ¥1550.00 and NEGATIVE_WAIVED_NOT_ZERO=1; legacy coupon=0 renders only 已付合计 row.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3677.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3677/R3-pc-list-detail-payment-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_RENDER_EXIT=0 PC_LIST_WAIVED_TOTAL_VISIBLE=1 PC_LIST_WAIVED_COUPON_VISIBLE=1 PC_LIST_PARTIAL_VISIBLE=1 PC_LIST_SUPPLEMENT_VISIBLE=1 PC_LIST_PENDING_SHORTFALL_VISIBLE=1 PC_DETAIL_SUMMARY_VISIBLE=1 PC_LEGACY_ROW_OK=1 PC_RENDER_FATAL=0",
+      "actual": "exit 0; PC_LIST_WAIVED_TOTAL_VISIBLE=1 PC_LIST_WAIVED_COUPON_VISIBLE=1 PC_LIST_PARTIAL_VISIBLE=1 PC_LIST_SUPPLEMENT_VISIBLE=1 PC_LIST_PENDING_SHORTFALL_VISIBLE=1 PC_DETAIL_SUMMARY_VISIBLE=1 PC_LEGACY_ROW_OK=1 PC_RENDER_FATAL=0 PC_RENDER_EXIT=0 VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "列表全额 waived 行仍显示 ¥0.00 或缺 优惠抵扣 ¥1550.00；partial/supplement 金额/抵扣错；S377D 不显示待补缴；legacy 行错误显示优惠抵扣或崩溃；详情 Modal 缺汇总字段；Chromium 缺失当 SKIP；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: legacy row S377L shows no 优惠抵扣; waived S377A row has no 已付 ¥0.00; Chromium runtime errors PC_RENDER_FATAL=0.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3677.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3677/R4-regression-builds.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0 VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；no-undef>0；dist-weapp 含原生 HTML 交互/媒体标签；以全量 npm run smoke/全量后端测试作为行级命令 → 不允许（由批次 gate 承担）；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: any ESLint/vitest/build nonzero or no-undo/no-undef>0 or wxml raw HTML>0 would emit nonzero token; all tokens zero.",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3677.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3677/R5-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_API_LIST_PAID_FIELDS=1 DOC_API_DETAIL_PAYMENTS_FIELDS=1 DOC_UI_PAID_BREAKDOWN=1 DOC_CASE_RS12_COUPON=1 DOCS_CHECK_EXIT=0",
+      "actual": "exit 0; DOC_API_LIST_PAID_FIELDS=1 DOC_API_DETAIL_PAYMENTS_FIELDS=1 DOC_UI_PAID_BREAKDOWN=1 DOC_CASE_RS12_COUPON=1 DOCS_CHECK_EXIT=0 VERIFY_HIT=50 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "api.md 缺新字段或 amount + coupon_discount/同源 shortfall 口径；ui.md 缺优惠抵扣与实付现金展示；repair-service.md 缺 RS-12/RS-API-5 优惠与补缴已支付说明；任一 token 0",
+      "negative_result": "Negative assertion red-verified: docs grep checks require all new API/UI/case phrases; missing any sets token 0 and DOCS_CHECK_EXIT=1; all tokens 1 and exit 0.",
+      "pass": true
+    }
+  ]
+}
