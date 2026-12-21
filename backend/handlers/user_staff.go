@@ -1819,7 +1819,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 				Where("user_id = ? AND tenant_id = ?", existingUser.ID, scopeTenant).
 				Count(&techProfileCount).Error; err != nil {
 				log.Printf("[UpdateUser] ERROR: technician profile lookup user=%s: %v", userID, err)
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to check technician profile: " + err.Error()})
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "检查维修师傅档案失败，请稍后重试"})
 				return
 			}
 			isExistingTech = techProfileCount > 0
