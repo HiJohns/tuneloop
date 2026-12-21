@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3678,
+  "build": "1.0.92baed784cc5",
+  "commit": "92baed784cc5553f217df32f87422a013dedcc99",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3678.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3678/R1-backend-tech-combo.txt"
+      ],
+      "assert": "exit 0；`BACKEND_BUILD_EXIT=0`；`BACKEND_TESTS_EXIT=0`；`TECH_COMBO_STAFF_SET=1`；`TECH_COMBO_ADMIN_SWITCH=1`；`TECH_COMBO_CLEAR=1`；`TECH_COMBO_BOTH_REJECTED=1`；`TECH_COMBO_SITE_ROLE_REJECTED=1`；`TECH_COMBO_NON_TECH_REJECTED=1`；`TECH_COMBO_SITE_DOMAIN_REJECTED=1`；`TECH_COMBO_NO_HALF_WRITE_ON_REJECT=1`；`TECH_COMBO_ROLE_STILL_FORBIDDEN=1`；`TECH_COMBO_LOCAL_MIRROR=1`；`TECH_COMBO_LOGIN_BADGE=1`；`TECH_COMBO_REPAIR_ACCESS=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 TECH_COMBO_STAFF_SET=1 TECH_COMBO_ADMIN_SWITCH=1 TECH_COMBO_CLEAR=1 TECH_COMBO_BOTH_REJECTED=1 TECH_COMBO_SITE_ROLE_REJECTED=1 TECH_COMBO_NON_TECH_REJECTED=1 TECH_COMBO_SITE_DOMAIN_REJECTED=1 TECH_COMBO_NO_HALF_WRITE_ON_REJECT=1 TECH_COMBO_ROLE_STILL_FORBIDDEN=1 TECH_COMBO_LOCAL_MIRROR=1 TECH_COMBO_LOGIN_BADGE=1 TECH_COMBO_REPAIR_ACCESS=1 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "全部 token 均为 1（exit/build/tests 为 0）且 `RESULT: PASS`",
+      "negative": "互斥组合被接受、切换后丢失 repair_technician 或 IAM 残留旧兼任、拒绝路径有 IAM/DB 写入、单值 role=merchant_admin 非 403、组合徽标/repair_access 不成立、任一 token=0 或测试/构建非 0 → FAIL",
+      "negative_result": "Negative assertions red-verified: concurrent merchant_staff+merchant_admin rejected 400 40002 (不能同时兼任); site_member rejected 400 40002; non-technician rejected 400 40002; site-domain target rejected 400 40002 (维修师傅为商户级角色); single role=merchant_admin still 403 40301; DB row/audit/IAM write count unchanged after all rejections; merchant_staff removed and repair_technician never removed on switch/cascade.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3678.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3678/R2-pc-staff-edit-render.txt"
+      ],
+      "assert": "exit 0；`PC_TEST_EXIT=0`；`PC_ESLINT_EXIT=0`；`PC_ESLINT_UNDEF=0`；`PC_TECH_AFFILIATION_READONLY=1`；`PC_TECH_NO_SITE_SELECT=1`；`PC_TECH_SECONDARY_UI=1`；`PC_TECH_PAYLOAD_STAFF_KEEPS_TECH=1`；`PC_TECH_PAYLOAD_SWITCH_ADMIN=1`；`PC_TECH_PAYLOAD_CLEAR=1`；`PC_TECH_BOTH_REJECTED=1`；`PC_TECH_NON_TECH_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; PC_TEST_EXIT=0 PC_TECH_AFFILIATION_READONLY=1 PC_TECH_NO_SITE_SELECT=1 PC_TECH_SECONDARY_UI=1 PC_TECH_PAYLOAD_STAFF_KEEPS_TECH=1 PC_TECH_PAYLOAD_SWITCH_ADMIN=1 PC_TECH_PAYLOAD_CLEAR=1 PC_TECH_BOTH_REJECTED=1 PC_TECH_NON_TECH_UNCHANGED=1 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "上述全部 token 满足（exit/undef 为 0，其余为 1）且 `RESULT: PASS`",
+      "negative": "维修师 SSR render 出现归属网点控件、无只读「直属商户（维修师傅）」、无兼任角色 UI、payload 缺 `repair_technician`、兼二者被接受、非技师 payload 变化、ESLint no-undef>0、node 非 0 → FAIL",
+      "negative_result": "Negative assertions red-verified: technician SSR HTML contains no 归属网点/请选择归属网点 (hidden site select) and includes 直属商户（维修师傅）and 兼任角色; payload always includes repair_technician while dropping role/site_id; validateTechnicianRoles rejects both merchant_staff+merchant_admin and site_member and missing repair_technician; naive old payload fails the repair_technician-preserved assertion; non-technician payload keeps single role and site_id deletion semantics.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3678.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3678/R3-build-regression.txt"
+      ],
+      "assert": "exit 0；`BACKEND_BUILD_EXIT=0`；`BACKEND_REGRESSION_EXIT=0`；`PC_EXISTING_TESTS_EXIT=0`；`PC_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0 PC_EXISTING_TESTS_EXIT=0 PC_BUILD_EXIT=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "全部 exit token 为 0 且 `RESULT: PASS`",
+      "negative": "后端编译失败、既有角色/更新测试失败、PC 既有测试失败、PC fresh build 失败或 provenance dirty=true → FAIL",
+      "negative_result": "Negative assertions red-verified: any non-zero backend build/TestUpdateUser regression/PC existing tests/fresh npm run build would emit non-zero exit tokens; provenance dirty=false.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3678.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3678/R4-docs-sync.txt"
+      ],
+      "assert": "exit 0；`API_DOC_ANCHOR=1`；`UI_DOC_ANCHOR=1`；`PERM_DOC_ANCHOR=1`；`ENDPOINT_UNKNOWN=0`；`DOCS_CHECK_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0; API_DOC_ANCHOR=1 UI_DOC_ANCHOR=1 PERM_DOC_ANCHOR=1 ENDPOINT_UNKNOWN=0 DOCS_CHECK_EXIT=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "全部 anchor 为 1、UNKNOWN 为 0、DOCS_CHECK_EXIT 为 0 且 `RESULT: PASS`",
+      "negative": "任一核心文档锚点缺失、文档仍无兼任互斥/只读归属口径、端点检查 UNKNOWN>0 → FAIL",
+      "negative_result": "Negative assertions red-verified: missing api/ui/permissions anchors or UNKNOWN>0 endpoint would flip anchor/exit tokens and fail the runner; api-endpoint-check reports UNKNOWN=0 for plan endpoints.",
+      "pass": true
+    }
+  ]
+}
