@@ -759,8 +759,8 @@ setInterval(() => {
 **金刚区（快捷入口）**（#2053 / #2177）:
 - 顾客：`租赁记录` → `/my-leases`；`维修记录` → `/my-repairs`（列表含进行中 + 已完成筛选）；`待支付` → `/my-leases?status=reserved`；`服务中` → `/my-leases?status=in_lease`（#2177 由原「待付款 / 服务中 / 维修中」调整为 4 项，顺序：租赁记录 / 维修记录 / 待支付 / 服务中）
 - 员工：`乐器管理` → `/staff/instruments`；`接收` → `/staff/receiving`；`发货` → `/staff/shipping`（中转网点成员另显示 `中转工作台`）
-- **纯维修师**（`isPureTechnician`＝`repair_technician` 且无 site 角色，#2089）：`待报价`（角标=待报价数 → `/my-repairs?tab=service`）/ `维修中`（同目标）/ `已完成`（同目标）/ `系统通知` → `/messages`
-- **员工兼师傅**（site 角色 + `repair_technician`，#2089）：员工项 + `待报价`（第 5 项，角标同上）；参数判定 roles 来自 `GET /site-members/me`（= 网点角色 ∪ JWT `fn_roles`，#2082）
+- **纯维修师**（`isPureTechnician`＝`repair_technician` 且无 site 角色，#2089）：`待报价`（角标=待报价数 → `/my-repairs?tab=service&group=pending_quote`）/ `维修中`（→ `/my-repairs?tab=service&group=working`）/ `已完成`（→ `/my-repairs?tab=service&group=done`）/ `系统通知` → `/messages`；工作台初始分组经 `group` 查询参数传递（白名单 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`，H5 与 weapp 共用）；无 `group` 或非法 group 回退首个非空组
+- **员工兼师傅**（site 角色 + `repair_technician`，#2089）：员工项 + `待报价`（第 5 项，角标同上，→ `/my-repairs?tab=service&group=pending_quote`）；参数判定 roles 来自 `GET /site-members/me`（= 网点角色 ∪ JWT `fn_roles`，#2082）
 - **历史可达性**：会员中心「历史记录」区（`租赁历史` → `/my-leases?status=completed`；`维修历史` → `/my-repairs?tab=service`，#2053）；承租历史亦经 `MyLeases`「已完成」Tab，维修历史亦经 `/my-repairs`「已完成」筛选
 - **双端一致性（#2053 整改 / #2177 调整）**：H5 `pages/Profile.jsx` 与 weapp `pages-weapp/Profile.jsx` 各自实现，**两侧顾客金刚区一致**（租赁记录 / 维修记录 / 待支付 / 服务中，4 项）；「租赁记录」由原抽屉「我的租赁」上移至金刚区，抽屉不再保留该行；weapp 访客（`isGuest`）灰态分支保持 3 项（待付款 / 服务中 / 维修中）不变
 
@@ -1378,6 +1378,8 @@ API 来源：
 - 网点级（`site_admin`/`site_member`）：`tabs=["warranty"]`、默认维修工单；仅本网点，工单范围 `all`/`mine`（`all`=本网点全部、`mine`=本站点 `created_by` 本人）；**无服务单 Tab、不请求服务单接口**（接口 403）；保留「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）。
 - 平台/系统管理员、顾客/未知：`tabs=[]`，不请求任何内部列表端点；不显示 Tab。
 - 默认 Tab 由 `default_tab` 决定；显式 `?tab=service|legacy` 优先；旧 `scope=site` 已移除；接口 403/异常显示中文错误文案与重试，不显示误导性空态；不新增原生 HTML 交互/媒体标签（仅 Taro 组件）。
+
+- **工作台初始分组（#3679）**：`TechRepairSections` 接受 `initialGroup`（来源 `useSearchParams().get('group')`，白名单六组 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`）；显式 `?group=<key>` 于首次加载选中该组（可为空组），无 `group` 或非法值回退第一个非空组默认逻辑（`pending_quote → pending_payment → shipping → working → pending_return → done`，全空回退 `pending_quote`）；用户手动点选状态格后不再自动切换（含刷新/排序重取）；个人中心入口映射：待报价→`pending_quote`、维修中→`working`、已完成→`done`。
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -3627,7 +3629,7 @@ const handleSyncUsersFromIAM = async () => {
 > - **#3622/#3662 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`新总价`（历史记录保留 `新修理费总价`），补差按 `新总价 −（原修理费 + 原物料费）`；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「工时费（元）」「物料费（元；材料/配件费，可空）」+ 实时只读「新总价（工时费+物料费）」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；#3679 初始分组：有 `?group=` 时按白名单（pending_quote / pending_payment / shipping / working / pending_return / done）选中指定初始组，无/非法时默认首个非空组；用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「工时费（元）」「物料费（元；材料/配件费，可空）」+ 实时只读「新总价（工时费+物料费）」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
