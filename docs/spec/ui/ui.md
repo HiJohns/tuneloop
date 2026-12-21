@@ -3114,6 +3114,11 @@ const handleSyncUsersFromIAM = async () => {
 - 员工编辑页（`StaffEdit.jsx`）角色初值做域判定：该用户**无网点归属**（无 `site_id`）且历史 `role` 为网点角色（`site_member`/`site_admin`）时回填 `商户直属员工`；正常网点员工保持原值。该修正只影响表单初始值，不回写后端、不改列表返回。
 - 编辑页角色项同时展示**全部角色集合**（`describeRoleSet`，来源后端 `roles[]` 多值集合，中文名以 ` · ` 连接、空集合显示 `—`；主角色仍由单值 `Select` 编辑，多选编辑归 `#2580`）。
 
+**#3678 维修师编辑页归属只读与兼任角色**（`frontend-pc/src/pages/StaffEdit.jsx` + `frontend-pc/src/utils/staffForm.js`）：
+- 维修师编辑页（`resolveStaffFormMode` = `technician`）的「归属」显示**只读** `直属商户（维修师傅）`（与直属员工一致），不显示/不允许「归属网点」选择，保存不提交 `site_id`；
+- 维修师角色区：固定只读「角色 = 维修师傅」+「兼任角色」单选（可清空 = 仅维修师傅；可选项仅 `商户直属员工`（`merchant_staff`）与 `商户管理员`（`merchant_admin`），二者互斥，网点级角色不出现在选项中）；保存提交 `roles` 完整集合（始终保留 `repair_technician`，即 `["repair_technician"]` / `["repair_technician","merchant_staff"]` / `["repair_technician","merchant_admin"]`），不再提交单值 `role`；
+- 其它类型编辑页（网点员工 / 直属员工 / 平台角色）主角色仍为既有单值 `Select`；通用多角色多选（`site_members.roles`）仍归 `#2580`。
+
 **#3301 编辑页「组织昵称（本商户）」字段**（`frontend-pc/src/pages/StaffEdit.jsx`）：
 - 「姓名」字段保持个人姓名（`users.name`，可写），不回写组织昵称；
 - 新增「组织昵称（本商户）」输入（`org_nickname`，≤64）：明示「只影响本商户；留空则显示个人姓名」；留空/空串 = 清除本商户昵称，展示回退个人姓名；
