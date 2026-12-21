@@ -3635,6 +3635,7 @@ const handleSyncUsersFromIAM = async () => {
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
 > - **#2090 通知**：新服务流通知（创建→师傅 / 报价·加价·拒绝→顾客或师傅 / 已寄出→师傅与商户管理员）在消息中心渲染操作按钮：`repair_svc_quote`→「进入维修工作台」；`repair_svc_review`→「查看报价」；`repair_svc_adjust`→「查看加价并确认」；`repair_svc_receive`/商户 `info`→「查看维修单」（均跳 `/repair-service-detail?order_id=…`）
 > - **#3673 完成修理强制拍照留痕**：`repairing`「完成修理」前必须完成修理拍照留档（共享 `ImageUploader`，至少 1 张、最多 9 张；未选择照片时提交按钮禁用，点击兜底提示「请先拍照留档」）；成功后「完成修理」时间线照片在服务单详情「进度记录」与 PC 维修管理详情 Modal「状态时间线」展示（裸 key 映射 `/uploads/media/<key>`，可预览）；历史无照片记录保持可读；H5 与 weapp 共用同一 `.jsx`。
+> - **#3677 维修服务支付汇总与优惠抵扣展示**：详情「费用明细」在 `coupon_discount_cents > 0` 时展示「实付现金 / 优惠码抵扣 / 已付合计」三行（`made_cents` 含优惠，已付合计 = 实付现金 + 优惠码抵扣，全额优惠已支付不得显示 ¥0.00）；无优惠时保留「已付合计」单行；同一 `.jsx` H5/weapp 共用；PC 服务单列表「已付」与详情 Modal 支付汇总同口径。
 > - **#2297 维修服务详情·物流面板与角色**：`paid`（已支付·待寄出）顾客显示「寄出乐器」（收件地址/维修师/编码/物流公司/单号/确认寄出，RS-04）；`done_repair` 且 `isStaffView` 员工显示「寄回物流（顾客收件信息）+ 实际物流费 + 确认发回并结算」；`shipping` 员工收货拍照；`pending_repair` 员工开始；`repairing` 完成。顾客不显示员工面板；详情动作必须绑定当前维修单 ID，空 ID 不得发请求。
 > - **#2297 通知入口**：顾客已寄出 → 维修师 `repair_svc_receive`、商户管理员 `info`（`ref_type=repair_service`）均显示「查看维修单」，跳 `/repair-service-detail?order_id=…`；空 ID 不渲染按钮。
 > - PC 后台：维修服务全量列表 + 评价（评分/留言/照片）展示；**#2229：网点管理员**（`site_admin`）在「待报价」行可**转派**给本商户其他在册维修师（弹窗：目标师傅下拉 + **原因必填**；提示「先线下与顾客沟通同意」；转派留痕时间线/审计）。**#3123 转派下拉数据源**：目标师傅下拉走窄读选项端点（方法 GET；路径 `/api/technician-options`，守卫 `repair:read`，只返回 `id`/`name`），不依赖维修师档案页权限（档案页为 `member:invite` 的商户级人员管理）；#2229 顾客信息完整展示（不脱敏——受控商户口径不适用）
@@ -4442,7 +4443,7 @@ components/
 - **认领**：`can_claim=true` 的维修师对 `worker_id` 为空且非 `closed/cancelled` 的行显示「认领」；调用 `POST /api/repair-requests/:id/claim`，成功 `认领成功` 并刷新，409（已被其他维修师认领/已结束）显示明确中文错误。
 - **错误显式化**：任何非 `20000`/网络异常（含 403/40300/40305）显示显式错误 Alert（如「当前账号无权执行此操作」/「加载维修工单失败」），不得以「暂无数据」空表掩盖。
 - **深链**：`/repair/requests?tab=service&order_id=<id>` 切服务单并直接 `GET /api/user/repair-services/:id` 打开详情 Modal（不受默认筛选/分页影响）；消息中心维修服务通知使用同一 URL。
-- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。
+- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。**#3677 支付展示**：服务单列表「已付」列展示 `paid_cents` 合计；当 `coupon_discount_cents > 0` 时附行显示「优惠抵扣 ¥X」；详情 Modal「支付汇总」展示 `已付 ¥X`，优惠 >0 时附「（实付现金 ¥Y ｜ 优惠抵扣 ¥Z）」，并保留已退/待补缴。
 - **移动端 `/my-repairs`**：只消费 `repair_access`；商户员工默认服务单（`GET /api/admin/repair-services?scope=all&page=1&page_size=25`）；纯维修师默认服务单工作台（`/repair-services?scope=mine`）；网点级仅维修工单且不请求服务单接口；组合身份同时显示本商户服务单列表与维修师工作台；工单按 `work_scopes` 请求 `scope=all` 或 `mine`+`unassigned`；403/异常中文错误+重试；顾客视图不变。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
