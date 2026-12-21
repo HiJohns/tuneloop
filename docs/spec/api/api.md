@@ -8429,6 +8429,33 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - 详情只读回显：`GET /api/admin/staff/:id` 的 `data` 新增 `org_nickname`（调用方租户下的组织昵称；未设返回空串），供编辑页回填；既有 `name` 仍是个人姓名。
 - 展示优先级与顾客侧规则见 §1.8；顾客场合不得读取组织昵称（`docs/spec/ui/ui.md` §1.7）。
 
+#### 10.18.6.2 `PUT /api/users/:id` 的 `roles`（维修师兼任，#3678）
+
+**接口**: `PUT /api/users/:id`（`SysPermUserUpdate`）
+
+**目的**: 支持商户级维修师傅兼任 `merchant_staff`（商户直属员工）或 `merchant_admin`（商户管理员），二者互斥；修改兼任角色时必须保留 `repair_technician`（能力权威 = IAM `user_org_relations.functional_roles[]`）。
+
+**入参（可选扩展，与既有单值 `role` 互斥）**:
+
+| 字段 | 类型 | 规则 |
+|---|---|---|
+| `roles` | string[]（可选） | nil = 未提交；`[]` = 显式空集合（非法）。仅目标为**既有维修师傅**时允许；合法集合恰为 `["repair_technician"]` / `["repair_technician","merchant_staff"]` / `["repair_technician","merchant_admin"]`（trim + 小写 + 去重保序） |
+| `role` + `roles` 同时提交 | — | `400 40002`（`role 与 roles 不能同时提交`） |
+| `roles` + `site_id` 同时提交 | — | `400 40002`（`维修师兼任角色不支持同时修改归属网点`） |
+| 校验失败 | — | 全部在任何 IAM 调用 / DB 写入之前返回 `400 40002`（零写入）：空集合或缺 `repair_technician` → `维修师角色集合必须包含 repair_technician`；`merchant_staff` 与 `merchant_admin` 同时出现 → `商户直属员工与商户管理员不能同时兼任`；含 `site_admin`/`site_member` 或其它未知码 → `只允许维修师兼任商户直属员工或商户管理员`；目标非既有技师且无 `technician_profiles` 行 → `仅维修师傅支持配置兼任角色`；目标组织属网点域 → `400 40002` + `维修师傅为商户级角色，请由商户管理员创建`（复用 `services.IsSiteDomainOrg` 与 `services.SiteScopeTechnicianMessage`） |
+
+**既有单值 `role` 通道保持不变**: 白名单仍为 `site_member` / `site_admin` / `merchant_staff` / `repair_technician`，单值 `role=merchant_admin` 仍返回 `403 40301` 且零 IAM 调用（#2375）；网点域写技师守卫不变（#2849）。
+
+**写入语义（`roles` 路径）**:
+
+- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）；集合未变化时视为 no-op（不写角色、不调 IAM、不写审计）。
+- IAM 同步（`iam_sub` 非空）：关系角色按主角色映射（admin 组合 → `OWNER`；staff 组合 / 纯技师 → `STAFF`，经 `services.ToIAMRole`）；`services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；随后仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）；顺序固定「先 assign desired、再 remove stale」。
+- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；其余 IAM 失败进 `data.role_errors` 非阻断（#2375 D3）。
+- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`。
+- 该路径**不改** `site_members` / `merchant_members` 行（技师为商户级，不写 `merchant_members`，见 #3258 D-3）。
+
+**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标（`role_badges`，固定展示序含「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
+
 #### 10.18.7 激活员工（IAM 关系角色与权限模板，#2540）
 
 **接口**: `POST /api/users/:id/activate`

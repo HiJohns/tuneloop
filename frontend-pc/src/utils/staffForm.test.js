@@ -41,6 +41,14 @@ test('technician keeps priority over site (#2429)', () => {
   assert.equal(mode, 'technician')
 })
 
+// #3678：维修师编辑页归属只读「直属商户（维修师傅）」，不渲染归属网点选择。
+test('technician shows merchant readonly and no site select (#3678)', () => {
+  const rules = staffFormRules('technician')
+  assert.equal(rules.showMerchantReadonly, true)
+  assert.equal(rules.showSite, false)
+  assert.equal(rules.requireSite, false)
+})
+
 test('isDualIdentity detects both domains only', () => {
   assert.equal(isDualIdentity({ is_direct_staff: true, is_site_staff: true }), true)
   assert.equal(isDualIdentity({ is_direct_staff: true, site_id: 's1' }), true)

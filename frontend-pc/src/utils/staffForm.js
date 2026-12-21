@@ -40,8 +40,74 @@ export function staffFormRules(mode) {
     showPosition: mode !== 'technician',
     showSite: mode === 'site',
     requireSite: mode === 'site',
-    showMerchantReadonly: mode === 'direct',
+    // #3678：维修师傅与直属员工同为商户级归属 —— 只读「直属商户（维修师傅）」，不显示归属网点。
+    showMerchantReadonly: mode === 'direct' || mode === 'technician',
   }
+}
+
+// #3678：维修师兼任角色（商户级）。merchant_staff 与 merchant_admin 互斥；
+// 网点级角色（site_admin/site_member）不参与商户级兼任。
+export const TECHNICIAN_SECONDARY_ROLES = ['merchant_staff', 'merchant_admin']
+
+export function resolveTechnicianSecondaryRole(user = {}) {
+  const roles = roleSet(user)
+  if (roles.includes('merchant_admin')) return 'merchant_admin'
+  if (roles.includes('merchant_staff')) return 'merchant_staff'
+  return ''
+}
+
+export function buildTechnicianRoles(secondaryRole) {
+  const normalized = typeof secondaryRole === 'string' ? secondaryRole.trim().toLowerCase() : ''
+  if (TECHNICIAN_SECONDARY_ROLES.includes(normalized)) {
+    return ['repair_technician', normalized]
+  }
+  return ['repair_technician']
+}
+
+export function validateTechnicianRoles(roles) {
+  const list = []
+  ;(Array.isArray(roles) ? roles : []).forEach((raw) => {
+    if (typeof raw !== 'string') return
+    const code = raw.trim().toLowerCase()
+    if (code && !list.includes(code)) list.push(code)
+  })
+  if (list.length === 0 || !list.includes('repair_technician')) {
+    return '维修师角色集合必须包含 repair_technician'
+  }
+  const allowed = ['repair_technician', ...TECHNICIAN_SECONDARY_ROLES]
+  if (list.some((code) => !allowed.includes(code))) {
+    return '只允许维修师兼任商户直属员工或商户管理员'
+  }
+  if (list.includes('merchant_staff') && list.includes('merchant_admin')) {
+    return '商户直属员工与商户管理员不能同时兼任'
+  }
+  return ''
+}
+
+export function merchantAffiliationLabel(user = {}, mode) {
+  if (mode === 'technician') return '直属商户（维修师傅）'
+  return user?.merchant_role ? `直属商户（${user.merchant_role}）` : '直属商户'
+}
+
+// #3678：编辑页提交 payload 唯一构造点。
+// 维修师：剥离 role/site_id/secondary_role，提交完整 roles 集合（始终含 repair_technician）；
+// 非维修师：剥离 roles/secondary_role，保留既有单值 role 与 site_id 未变化时删除语义。
+export function buildStaffUpdatePayload(values = {}, editingUser = {}, formMode = '') {
+  const payload = { ...values }
+  if (formMode === 'technician') {
+    delete payload.role
+    delete payload.secondary_role
+    delete payload.site_id
+    delete payload.roles
+    payload.roles = buildTechnicianRoles(values.secondary_role)
+    return payload
+  }
+  delete payload.roles
+  delete payload.secondary_role
+  if (!editingUser?.site_id || values.site_id === editingUser?.site_id) {
+    delete payload.site_id
+  }
+  return payload
 }
 
 // #2483：双归属（merchant_members + site_members 并存）。仅用于编辑页的显式提示，

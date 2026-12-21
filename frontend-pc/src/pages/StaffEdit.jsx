@@ -2,7 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Card, Button, Form, Input, Select, AutoComplete, Alert, Space, message } from 'antd'
 import { staffApi, sitesApi } from '../services/api'
-import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole, describeRoleSet } from '../utils/staffForm'
+import {
+  resolveStaffFormMode,
+  staffFormRules,
+  isDualIdentity,
+  resolveInitialRole,
+  describeRoleSet,
+  resolveTechnicianSecondaryRole,
+  merchantAffiliationLabel,
+  buildStaffUpdatePayload,
+} from '../utils/staffForm'
 import { ORG_NICKNAME_MAX, initialOrgNickname, buildOrgNicknameUpdate } from '../utils/staffOrgNickname'
 import { userFacingErrorMessage } from '../services/apiError';
 
@@ -70,26 +79,37 @@ export default function StaffEdit() {
 
   useEffect(() => {
     if (!editingUser) return
-    userForm.setFieldsValue({
+    const base = {
       name: editingUser.name,
       org_nickname: initialOrgNickname(editingUser),
       email: editingUser.email,
       phone: editingUser.phone,
       position: editingUser.position,
-      site_id: editingUser.site_id || undefined,
-      role: resolveInitialRole(editingUser),
-    })
-  }, [editingUser, userForm])
+    }
+    if (formMode === 'technician') {
+      userForm.setFieldsValue({
+        ...base,
+        site_id: undefined,
+        role: undefined,
+        // #3678：维修师编辑页只编辑兼任角色；维修师身份固定保留。
+        secondary_role: resolveTechnicianSecondaryRole(editingUser) || undefined,
+      })
+    } else {
+      userForm.setFieldsValue({
+        ...base,
+        site_id: editingUser.site_id || undefined,
+        role: resolveInitialRole(editingUser),
+        secondary_role: undefined,
+      })
+    }
+  }, [editingUser, formMode, userForm])
 
   const handleSubmit = async (values) => {
     setLoading(true)
     try {
       const emailChanged = editingUser.email && values.email && values.email !== editingUser.email
-      const payload = { ...values }
-      // #2429：站点未变化时不回传 site_id —— 避免后端误判为「换网点」并触发 IAM 重绑
-      if (!editingUser.site_id || values.site_id === editingUser.site_id) {
-        delete payload.site_id
-      }
+      // #3678：统一由 buildStaffUpdatePayload 生成 payload（维修师提交 roles 完整集合）。
+      const payload = buildStaffUpdatePayload(values, editingUser, formMode)
       // #3301：组织昵称只在值变化时提交（未改动绝不提交，避免误清空本商户昵称）
       const orgNicknameUpdate = buildOrgNicknameUpdate(values, editingUser)
       if (orgNicknameUpdate.changed) {
@@ -196,13 +216,10 @@ export default function StaffEdit() {
             />
           )}
 
-          {/* #2429：直属员工不显示「归属网点」必填（否则为保存被迫选网点 → IAM 误绑） */}
+          {/* #2429 / #3678：直属员工与维修师傅不显示「归属网点」必填（避免 IAM 误绑） */}
           {rules.showMerchantReadonly ? (
             <Form.Item label="归属">
-              <Input
-                disabled
-                value={editingUser.merchant_role ? `直属商户（${editingUser.merchant_role}）` : '直属商户'}
-              />
+              <Input disabled value={merchantAffiliationLabel(editingUser, formMode)} />
             </Form.Item>
           ) : (
             <Form.Item name="site_id" label="归属网点" rules={[{ required: true, message: '请选择归属网点' }]}>
@@ -214,18 +231,36 @@ export default function StaffEdit() {
             </Form.Item>
           )}
 
-          <Form.Item
-            name="role"
-            label="角色"
-            extra={`当前角色集合：${describeRoleSet(editingUser || {})}（仅支持：管理员 / 成员 / 商户直属员工 / 维修师傅）`}
-          >
-            <Select allowClear>
-              <Select.Option value="site_admin">管理员</Select.Option>
-              <Select.Option value="site_member">成员</Select.Option>
-              <Select.Option value="merchant_staff">商户直属员工</Select.Option>
-              <Select.Option value="repair_technician">维修师傅</Select.Option>
-            </Select>
-          </Form.Item>
+          {formMode === 'technician' ? (
+            <>
+              <Form.Item label="角色">
+                <Input disabled value="维修师傅" />
+              </Form.Item>
+              <Form.Item
+                name="secondary_role"
+                label="兼任角色"
+                extra={`当前角色集合：${describeRoleSet(editingUser || {})}（可兼任商户直属员工或商户管理员，二者互斥）`}
+              >
+                <Select allowClear placeholder="仅维修师傅">
+                  <Select.Option value="merchant_staff">商户直属员工</Select.Option>
+                  <Select.Option value="merchant_admin">商户管理员</Select.Option>
+                </Select>
+              </Form.Item>
+            </>
+          ) : (
+            <Form.Item
+              name="role"
+              label="角色"
+              extra={`当前角色集合：${describeRoleSet(editingUser || {})}（仅支持：管理员 / 成员 / 商户直属员工 / 维修师傅）`}
+            >
+              <Select allowClear>
+                <Select.Option value="site_admin">管理员</Select.Option>
+                <Select.Option value="site_member">成员</Select.Option>
+                <Select.Option value="merchant_staff">商户直属员工</Select.Option>
+                <Select.Option value="repair_technician">维修师傅</Select.Option>
+              </Select>
+            </Form.Item>
+          )}
           <Space>
             <Button type="primary" htmlType="submit" loading={loading}>保存</Button>
             <Button onClick={() => navigate('/staff')}>取消</Button>
