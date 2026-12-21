@@ -33,11 +33,12 @@ const statusColors = {
 }
 const svcTimelineLabels = {
   created: '创建维修单', technician_selected: '选择维修师', reassigned: '转派', quoted: '维修师报价',
-  quote_accepted: '接受报价', paid: '支付成功', shipped: '乐器寄出',
+  quote_accepted: '接受报价', quote_declined: '拒绝报价', paid: '支付成功', shipped: '乐器寄出',
+  received_by_tech: '维修师收货', received_by_staff: '网点代收货', repair_started: '开始维修',
   adjust_requested: '维修师发起加价', adjust_accepted: '同意加价',
   adjust_paid: '补差价到账', adjust_declined: '拒绝加价', leg_fee: '分段物流费登记',
   repair_completed: '完成修理', settled: '发回结算', reviewed: '提交评价',
-  shortfall_paid: '补缴到账',
+  shortfall_paid: '补缴到账', payment_timeout: '支付超时关闭',
 }
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',

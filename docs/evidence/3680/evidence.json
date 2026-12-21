@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3680,
+  "build": "1.0.1d80e7c794db",
+  "commit": "1d80e7c794db49311bdc91880df0832e1eee523e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3680.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3680/R1-pc-timeline-labels-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_LABEL_AUDIT_EXIT=0 BACKEND_TYPES_COVERED_PC=1 BACKEND_TYPES_COVERED_MOBILE=1 REQUIRED_FIVE_LABELS_PC=1 NEGATIVE_MISSING_LABEL_DETECTED=1 PC_DOM_RENDER_EXIT=0 PC_DOM_REQUIRED_LABELS_VISIBLE=1 PC_DOM_NO_RAW_RECORD_TYPE=1 PC_RENDER_FATAL=0",
+      "actual": "exit 0; PC_LABEL_AUDIT_EXIT=0 BACKEND_TYPES_COVERED_PC=1 BACKEND_TYPES_COVERED_MOBILE=1 REQUIRED_FIVE_LABELS_PC=1 NEGATIVE_MISSING_LABEL_DETECTED=1 PC_DOM_RENDER_EXIT=0 PC_DOM_REQUIRED_LABELS_VISIBLE=1 PC_DOM_NO_RAW_RECORD_TYPE=1 PC_RENDER_FATAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "Modal 缺中文文案或出现英文 record_type；后端类型未被 PC/移动端映射覆盖；负例缺 received_by_tech 审计未判红；Chromium 被当作 SKIP；Node 审计非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: removing received_by_tech from a copy of the PC map is detected by the audit; backend 20 types covered on both PC and mobile; Chromium modal shows all 21 Chinese labels and no raw record_type keys.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3680.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3680/R2-mobile-reassigned-label-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_LABEL_TEST_EXIT=0 MOBILE_REASSIGNED_LABEL_VISIBLE=1 MOBILE_NO_RAW_RECORD_TYPE=1 MOBILE_NEGATIVE_RAW_LABEL_DETECTED=1",
+      "actual": "exit 0; MOBILE_LABEL_TEST_EXIT=0 MOBILE_REASSIGNED_LABEL_VISIBLE=1 MOBILE_NO_RAW_RECORD_TYPE=1 MOBILE_NEGATIVE_RAW_LABEL_DETECTED=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "移动端 DOM 未显示「转派」或出现英文 reassigned；其他中文文案缺失；Naive 负例未输出英文 key；vitest 非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: NaiveOldTimeline without reassigned renders the raw English key reassigned; real RepairServiceDetail shows 转派 and the other required Chinese labels with no raw record_type.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3680.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3680/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0",
+      "actual": "exit 0; PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/构建非 0；no-undef>0；dist-weapp 含原生 HTML 交互/媒体标签；以全量 npm run smoke / 全量后端测试作为行级命令 → 不允许（由批次 gate 承担）；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: ESLint no-undef, PC/mobile builds and wxml raw-HTML probe count are all 0; weapp dist has no raw native HTML tags outside base.wxml.",
+      "pass": true
+    }
+  ]
+}
