@@ -2,11 +2,11 @@
   "issue": 3700,
   "overall": "PASS",
   "plan": "docs/evidence/3700/plan.md",
-  "plan_sha256": "0bbe1bfc85760427601ae76c3c9f2db48834801284b672b9a72ffbc670b73238",
+  "plan_sha256": "273f63880ca03e0af810aded3cebdb7b1bb4ac6cce21f9373384d1edfa02f271",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.c2e167ef29fd",
-    "commit": "c2e167ef29fd095e6d57d3b6c6fc45016a720910",
+    "build": "1.0.5b87946a98b4",
+    "commit": "5b87946a98b42c94170583543d7b5cee0113c998",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3700.md",
-  "timestamp": "20261222-121752",
+  "timestamp": "20261222-154942",
   "checks": [
     {
       "id": "P1",
@@ -34,7 +34,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 3 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -49,12 +49,12 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 3 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (3 artifacts)"
+      "detail": "artifact provenance matches evidence (8 artifacts)"
     },
     {
       "id": "P18",
@@ -68,8 +68,8 @@
     },
     {
       "id": "P16",
-      "status": "N/A",
-      "detail": "no UI render rows in the plan"
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
     },
     {
       "id": "P17",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base f2085b7 is an ancestor of HEAD"
+      "detail": "claim-time base 40edd49 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=join command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
@@ -118,8 +118,8 @@
     },
     {
       "id": "P8",
-      "status": "N/A",
-      "detail": "no panel/clarify files changed"
+      "status": "PASS",
+      "detail": "answer-consumption section and test reference present"
     },
     {
       "id": "P9",
