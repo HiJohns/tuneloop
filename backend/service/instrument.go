@@ -122,7 +122,7 @@ type ExportOptions struct {
 	MoneyFields func(*models.Instrument) map[string]string `json:"-"`
 }
 
-func (s *InstrumentService) ImportInstruments(file *excelize.File, tenantID string) (*ImportResult, error) {
+func (s *InstrumentService) ImportInstruments(file *excelize.File, tenantID, operatorOrgID string) (*ImportResult, error) {
 	result := &ImportResult{
 		Errors: []ImportError{},
 	}
@@ -181,6 +181,13 @@ func (s *InstrumentService) ImportInstruments(file *excelize.File, tenantID stri
 		}
 
 		instrument.TenantID = tenantID
+		// #3246 D10: imported instruments have no site column; anchor org to the
+		// operator org (fallback to tenant) so org-scoped visibility stays usable.
+		org := operatorOrgID
+		if org == "" {
+			org = tenantID
+		}
+		instrument.OrgID = &org
 
 		// 乐器唯一标识为 SN（识别码），重复检查基于 SN
 		var existing models.Instrument

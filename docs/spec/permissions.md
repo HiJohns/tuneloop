@@ -168,11 +168,15 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 | 操作 | 所需权限 | 备注 |
 |------|---------|------|
-| 查看列表/详情 | `instrument:read` | + 数据范围（见 §3.2.2）；价格字段仅管理角色/系统级角色可见（#3568） |
-| 编辑（含动态属性） | `instrument:update` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300` 且零写库（#3241）；非管理角色带价格字段 → `403 / 40300` 且零写库（#3568） |
-| 丢失 / 恢复 | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` | 库存监控能力仅管理角色（`merchant_admin` / `site_admin`，#3568） |
+| 查看列表/详情 | `instrument:read` | + 数据范围（本网点 / 本商户子树，见 §3.2.2）；同租户越权 → `403 / 40300`、跨租户 → `404 / 40400`（#3246）；价格字段仅管理角色/系统级角色可见（#3568） |
+| 编辑（含动态属性） | `instrument:update` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300` 且零写库（#3241）；非管理角色带价格字段 → `403 / 40300` 且零写库（#3568）；更新 `site_id` 时同步 `org_id`（#3246） |
+| 更新状态 / 批量状态 | `instrument:update` | + 数据范围（本网点 / 本商户子树）；同租户越权 → `403 / 40300`（批量进 `failed[].reason = access denied`）且零写库；跨租户 → `404 / 40400`（#3246） |
+| 丢失 / 恢复 | `instrument:update` + `RequireRole("ADMIN","OWNER","site_admin")` | 库存监控能力仅管理角色（`merchant_admin` / `site_admin`，#3568）；+ 数据范围（本网点 / 本商户子树），未知/跨租户/越权统一 `403 / 40300`，NULL `current_site_id` 不再 fail-open（#3246） |
 | 删除 / 批量删除 | `instrument:delete` + `RequireRole("ADMIN","OWNER","site_admin")` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300`（批量进 `failed[].reason = access denied`）且零写库（#3241）；仅管理角色（#3568） |
-| 批量设价 | `RequireRole("ADMIN","OWNER","site_admin")` | 管理员专属（保持 #2710） |
+| 批量设价 | `RequireRole("ADMIN","OWNER","site_admin")` | 管理员专属（保持 #2710）；+ 数据范围（本网点 / 本商户子树），越权条目 `failed[].reason = access denied` 且零写库；超出范围 → `403 / 40300`（#3246） |
+| 媒体写（绑定 / 展示 / 删除 / 展示图 / 封面图） | `instrument:media_upload` / `instrument:media_display` / `instrument:media_delete` | + 数据范围（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户 → `404 / 40400`（#3246） |
+| 报废 | `instrument:update` | + 数据范围（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户 → `404 / 40400`（#3246） |
+| 照片批次上传 / 最新 / 活动日志 | `instrument:media_upload` / `instrument:read` | + 数据范围（本网点 / 本商户子树）；同租户越权 → `403 / 40300`，跨租户 → `404 / 40400`（#3246） |
 | 导出 | `instrument:read` | 价格列（日租金 / 押金 / 逾期租金）按业务角色裁剪：仅 `merchant_admin`/`site_admin`（及系统级读旁路 `system_admin`/`platform_staff`）可见（`middleware.CanViewInstrumentPrice`，#3568；不再看 `instrument:delete` 位）；未知 `fields` → `400 40002`（#2579 D10） |
 | 批量导入（导入族 6 端点） | `instrument:create` + `RequireRole("ADMIN","OWNER","site_admin")` | 导入族仅管理角色（#3568） |
 | 定价读取（`/:id/pricing`、`/:id/pricing-v2`） | `instrument:read` + `RequireRole("ADMIN","OWNER","site_admin")` | 仅管理角色（#3568） |
@@ -224,11 +228,12 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > `repair_technician` 承载（#3257），可见范围不因技师身份分叉（#3234 D2）。新增消费者必须复用
 > `ApplyOrgScope`，禁止在 handler 里另写一份 `site_id` / `org_id` 过滤。
 >
-> **读取口径 vs 按 ID 写入哨兵**：上表约束的是**读取**可见范围（列表 / 导出 / 台账 / 下拉）。
-> 按 ID 的写入哨兵（`PUT /api/instruments/:id`、`DELETE /api/instruments/:id`、
-> `DELETE /api/instruments/batch`，`loadInstrumentForWrite`，#3241）仍按该账号的
-> `site_members` 站点集判定——多网点员工可写其全部成员站点。两侧尚未统一，收敛写入侧
-> 不属于 #3234（见该单 Out of Scope）。
+> **读取口径 vs 按 ID 哨兵**：上表约束的是**列表/导出/台账/下拉的读取**可见范围（#3234）。
+> 按 ID 的读写哨兵（`loadInstrumentForWrite` / `resolveInstrumentScope`，#3241 + #3246：
+> `PUT/DELETE /api/instruments/:id`、`DELETE /api/instruments/batch`、状态/定价/媒体/报废/
+> 丢失找回以及 `GET /api/instruments/:id` 等 by-ID 读取端点）按该账号的 `site_members`
+> 站点集判定——多网点员工可访问其全部成员站点；同租户越权 `403 / 40300`，跨租户 `404`
+> （lost/restore 统一 `403`）。两侧尚未统一，收敛列表读取不属于本组改动。
 
 ### 3.3 权限域分组
 

@@ -67,14 +67,16 @@ func TestInstrumentMedia_ExplicitScope_2276(t *testing.T) {
 	code, n := get(false, instA)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Equal(t, 1, n)
+	// #3246 D6/D17: by-ID read sentinel turns cross-tenant media read into 404
+	// (old behavior returned 200 with zero groups).
 	code, n = get(false, instB)
-	assert.Equal(t, http.StatusOK, code)
-	assert.Equal(t, 0, n, "跨商户媒体列表必须为空")
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Equal(t, 0, n, "跨商户媒体列表必须 404 且不得可见")
 	code, n = get(true, instA)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Equal(t, 1, n, "on/off 等价（本商户）")
 	code, n = get(true, instB)
-	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, http.StatusNotFound, code)
 	assert.Equal(t, 0, n, "显式模式跨商户媒体不得可见")
 
 	del := func(explicit bool, inst, batch string) int {

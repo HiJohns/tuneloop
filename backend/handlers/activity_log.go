@@ -80,6 +80,17 @@ func GetInstrumentActivityLog(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	db := database.GetDB().WithContext(ctx)
 
+	// #3246 D6: by-ID read uses the same visibility sentinel as writes.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "乐器不存在"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
+	}
+
 	// Find all orders for this instrument
 	var orders []models.Order
 	if err := db.Where("instrument_id = ? AND tenant_id = ?", instrumentID, tenantID).
