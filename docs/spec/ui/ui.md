@@ -3193,7 +3193,7 @@ const handleSyncUsersFromIAM = async () => {
 #### 订单列表页 (`/staff/orders`)
 
 **功能点**:
-- 顶部搜索栏：手动输入订单号 + 扫码按钮（调用 `BarcodeDetector` API 识别二维码）
+- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
 - 状态筛选 Tab：全部 / 待发货 / 运输中 / 租赁中 / 归还验收
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
