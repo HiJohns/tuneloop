@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Textarea } from '@tarojs/components'
 import { apiFetch } from '../services/api'
-import { dialog, env, scanQRCode } from '../platform'
+import { dialog, env, getInputValue, scanQRCode } from '../platform'
 import { formatBeijingDate } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { Package, Search, Scan } from 'lucide-react'
@@ -111,8 +111,8 @@ export default function StaffOrders() {
     fetchOrders(page, page > 1)
   }, [page])
 
-  const handleSearch = () => {
-    const id = searchInput.trim()
+  const handleSearch = (rawValue) => {
+    const id = String(rawValue ?? searchInput).trim()
     if (!id) return
     if (env.isMiniProgram) {
       Taro.navigateTo({ url: `/pages-weapp/order-detail/index?id=${id}` })
@@ -188,14 +188,21 @@ export default function StaffOrders() {
         <View className="flex gap-2">
           <View className="flex-1 relative">
             <Search size={16} className="text-zinc-400" style={{ position: 'absolute', left: 12, top: 12 }} />
-            <input
-              type="text"
+            <Input
               value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
+              onInput={e => setSearchInput(getInputValue(e))}
               placeholder="输入订单号搜索"
               className="w-full pl-9 pr-3 py-2 bg-zinc-50 rounded-lg text-sm"
-              onKeyDown={e => e.key === 'Enter' && handleSearch()}
+              {...(env.isMiniProgram
+                ? { confirmType: 'search', onConfirm: e => handleSearch(getInputValue(e)) }
+                : { onKeyDown: e => e.key === 'Enter' && handleSearch() })}
             />
+          </View>
+          <View
+            onClick={() => handleSearch()}
+            className="px-3 py-2 bg-black rounded-lg flex items-center justify-center flex-shrink-0"
+          >
+            <Text className="text-xs font-bold text-white">搜索</Text>
           </View>
           {env.isWechatBrowser && (
             <View onClick={handleQRScan} className="px-3 py-2 bg-zinc-50 rounded-lg flex items-center gap-1">
