@@ -45,18 +45,18 @@ describe('TECH 拆分加价表单', () => {
 
     // --- 可选增项：字段可见 + 实时总价 ---
     render(<RepairServiceAdjustForm serviceId="svc-split-opt" />)
-    const fieldsVisible = !!screen.queryByText('工时费（元）') &&
-      !!screen.queryByText('物料费（元；材料/配件费，可空）') &&
-      !!screen.queryByText('新总价（工时费+物料费）') &&
-      !!screen.queryByPlaceholderText('如 200') &&
-      !!screen.queryByPlaceholderText('如 30')
+    const fieldsVisible = !!screen.queryByText('新工时费（全量，含原价）') &&
+      !!screen.queryByText('新物料费（全量，含原价，可空）') &&
+      !!screen.queryByText('新总价（全量）') &&
+      !!screen.queryByPlaceholderText('全量，如 250') &&
+      !!screen.queryByPlaceholderText('全量，如 30')
     emit(`TECH_SPLIT_FIELDS_VISIBLE=${bit(fieldsVisible)}`)
     expect(fieldsVisible).toBe(true)
 
     fireEvent.click(screen.getByText('可选增项'))
     fireEvent.input(screen.getByPlaceholderText('请说明加价理由/费用依据'), { target: { value: '更换琴桥' } })
-    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '250' } })
-    fireEvent.input(screen.getByPlaceholderText('如 30'), { target: { value: '100' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 250'), { target: { value: '250' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 30'), { target: { value: '100' } })
     const totalDisplayed = (document.body.textContent || '').includes('¥350.00')
     emit(`TECH_SPLIT_TOTAL_DISPLAY=${bit(totalDisplayed)}`)
     expect(totalDisplayed).toBe(true)
@@ -82,7 +82,7 @@ describe('TECH 拆分加价表单', () => {
     fireEvent.click(screen.getByText('必选加价'))
     await waitFor(() => { expect(!!screen.queryByPlaceholderText('如 50')).toBe(true) }, { timeout: 5000 })
     fireEvent.input(screen.getByPlaceholderText('请说明加价理由/费用依据'), { target: { value: '主板损坏' } })
-    fireEvent.input(screen.getByPlaceholderText('如 30'), { target: { value: '100' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 30'), { target: { value: '100' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(alertSpy).toHaveBeenCalled() }, { timeout: 5000 })
     const blocked = calls.length === 0 &&
@@ -91,7 +91,7 @@ describe('TECH 拆分加价表单', () => {
     expect(blocked).toBe(true)
 
     alertSpy.mockClear()
-    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '250' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 250'), { target: { value: '250' } })
     fireEvent.input(screen.getByPlaceholderText('如 50'), { target: { value: '50' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(calls.length).toBeGreaterThanOrEqual(1) }, { timeout: 5000 })

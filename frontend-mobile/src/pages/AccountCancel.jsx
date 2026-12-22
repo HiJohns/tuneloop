@@ -131,6 +131,8 @@ export default function AccountCancel() {
   // 只读账号展示：GET /api/users/me 的 phone（脱敏）或账号标识；失败/无手机号不阻断注销。
   const [accountInfo, setAccountInfo] = useState({ loading: true, maskedPhone: '', identifier: '' })
   const homeRedirectTimer = useRef(null)
+  // #3693：二次确认并发守卫（弹窗挂起期间连点只弹一次）。
+  const confirmingRef = useRef(false)
 
   // 42900 / 42300 倒计时：只在「无冷却 ↔ 有冷却」切换时重建定时器，归零即清。
   const counting = cooldown > 0
@@ -255,7 +257,24 @@ export default function AccountCancel() {
   }
 
   const handleSubmit = async () => {
-    if (submitting || terminal || cooldown > 0) return
+    if (submitting || terminal || cooldown > 0 || confirmingRef.current) return
+
+    // #3693：点击提交先经平台 dialog.confirm 二次确认；仅严格 true 视为确认，
+    // 取消/关闭不发请求且保留表单；弹窗异常显式报错、零请求。
+    confirmingRef.current = true
+    let confirmed = false
+    try {
+      confirmed = (await dialog.confirm(
+        '注销后账户立即进入删除状态且不可恢复，确定要注销账号吗？',
+        { title: '确认注销账号', confirmText: '确认注销', cancelText: '取消' },
+      )) === true
+    } catch (err) {
+      setFormError('确认对话框打开失败，请重试')
+      return
+    } finally {
+      confirmingRef.current = false
+    }
+    if (!confirmed) return
 
     resetFeedback()
 

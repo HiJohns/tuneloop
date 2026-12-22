@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3681,
+  "build": "1.0.a71b713f16e4",
+  "commit": "a71b713f16e4f2cb6d7a4691e4d3024d59054785",
+  "dirty": false,
+  "plan_sha256": "2bd747fdf4c9685a5b6f6edfa10a61ea02220009e7da0d1b0de5606fb7aba7ea",
+  "environment": "heavy node worktree (branch issue-3681, base origin/develop); Node 22 vitest jsdom + fresh build:h5/build:weapp; Go httptest + handlers regression; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3681.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3681/R1-backend-adjust-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BASELINE_TEST_EXIT=0` `ADJ_BASELINE_BELOW_REJECTED=1` `ADJ_BASELINE_EQUAL_ALLOWED=1` `ADJ_INITIAL_ACCEPTED_QUOTE_ALLOWED=1` `ADJ_LEGACY_BELOW_BASELINE_REJECTED=1` `ADJ_ITEM_BELOW_TOTAL_ALLOWED=1` `ADJ_RETRY_AFTER_OPTIONAL_DECLINE_ALLOWED=1` `ADJ_SECOND_AFTER_ACCEPT_REJECTED=1` `ADJ_BASELINE_NEGATIVE_RED=1`",
+      "actual": "PASS：BACKEND_BASELINE_TEST_EXIT=0 ADJ_BASELINE_BELOW_REJECTED=1 ADJ_BASELINE_EQUAL_ALLOWED=1 ADJ_INITIAL_ACCEPTED_QUOTE_ALLOWED=1 ADJ_LEGACY_BELOW_BASELINE_REJECTED=1 ADJ_ITEM_BELOW_TOTAL_ALLOWED=1 ADJ_RETRY_AFTER_OPTIONAL_DECLINE_ALLOWED=1 ADJ_SECOND_AFTER_ACCEPT_REJECTED=1 ADJ_BASELINE_NEGATIVE_RED=1；首行 provenance build=1.0.a71b713f16e4 commit=a71b713f16e4f2cb6d7a4691e4d3024d59054785 dirty=false；VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "低于基准未 40002/写入 DB、仅按 quote_status=accepted 误封首轮加价、legacy 低于基准被放过、单项低但总价合规被误拒、已接受后再次 adjust 被接受或覆盖首次值、可选拒绝后不能重试、负例不判红、测试非 0 → 对应 token 反向",
+      "negative_result": "测试执行全部反例：拆分 21000<23000 返回 40002 且 DB 零写入（naiveOnlyCheckRepair=21000>=20000 为 true 而真实拒绝 → 负例判红）、legacy 19000+3000<23000 拒绝且 DB 未变、等于基准 23000 允许 payable=0、单项低但总价 24000 允许、已接受加价后再次 adjust 返回 409/40900 且 DB 保持 25000/10000/35000；未出现反向结果",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3681.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3681/R2-adjust-baseline-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BASELINE_UI_TEST_EXIT=0` `UI_FULL_VALUE_COPY_VISIBLE=1` `UI_BASELINE_BELOW_BLOCKED=1` `UI_DELTA_DISPLAY=1` `UI_ADJUST_PAYLOAD_OK=1` `UI_ITEM_BELOW_BASE_HINT=1` `UI_ACCEPTED_ENTRY_HIDDEN=1` `UI_DETAIL_ACCEPTED_ENTRY_HIDDEN=1` `UI_BASELINE_NEGATIVE_RED=1`",
+      "actual": "PASS：BASELINE_UI_TEST_EXIT=0 UI_FULL_VALUE_COPY_VISIBLE=1 UI_BASELINE_BELOW_BLOCKED=1 UI_DELTA_DISPLAY=1 UI_ADJUST_PAYLOAD_OK=1 UI_ITEM_BELOW_BASE_HINT=1 UI_ACCEPTED_ENTRY_HIDDEN=1 UI_DETAIL_ACCEPTED_ENTRY_HIDDEN=1 UI_BASELINE_NEGATIVE_RED=1；既有 3622/split-3662 同步翻转选择器后 13/13 通过；首行 provenance；VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "仍用旧标签/旧 placeholder、无基准/本次增加、低于基准仍可提交、payload 错、单项低被拦截或无提示、已接受加价后仍显示发起加价入口（工作台/详情）、误封仅初始 accept 的 repairing 入口、既有 3622/split-3662 回归失败、负例不判红、vitest 非 0 → 对应 token 反向",
+      "negative_result": "vitest 执行全部反例：低于基准 21000 显示红字且按钮 disabled、点击无 fetch（naiveOnlyCheckRepair=21000>=20000 为 true → 负例判红）、合法 31000 显示 ¥310.00/+¥80.00 并提交正确拆分 payload、单项低 18000 显示工时费低于原报价 ¥200.00 且按钮可用、已接受加价工作台/详情隐藏发起加价并提示、仅初始 accept（adjusted null）仍可见发起加价；既有 3622/split-3662 回归全绿",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3681.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3681/R3-mobile-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `BASELINE_REGRESSION_INCLUDED=1`",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 BASELINE_REGRESSION_INCLUDED=1；定向六测试（baseline-3681+3622+split-3662+detail-3657+detail-3661+merchant-tech-3613）exit 0，fresh build:h5/build:weapp exit 0，wxml 探针 0；首行 provenance；VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；ESLint no-undef 非 0；定向回归未包含 baseline-3681 或既有维修测试；`dist-weapp` 非 `base.wxml` 含原生 HTML 标签；以全量 `npm run smoke` 作为行级命令 → 不允许",
+      "negative_result": "ESLint 四源文件 exit 0 且 no-undef=0；定向六测试 exit 0 且输出含 UI_FULL_VALUE_COPY_VISIBLE=1/UI_ACCEPTED_ENTRY_HIDDEN=1；build:h5/build:weapp exit 0；wxml 原生 HTML 探针计数 0；未触发反向结果",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3681.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3681/R4-backend-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BUILD_EXIT=0` `BACKEND_REGRESSION_EXIT=0`",
+      "actual": "PASS：BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0；go build ./... exit 0，handlers 定向回归（含 TestRepairService_DetailSite 对齐 #3656 Rev3、#3622/#3662/#3681 与 2116/bind）exit 0；首行 provenance；VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "编译失败、既有旧 payload/首轮加价/结算/2116/bind 回归失败、`TestRepairService_DetailSite` 仍为旧期望（网点员工 200/跨租户 404）或未对齐 #3656 Rev3、#3662/#3681 新测试失败 → 对应 token 反向",
+      "negative_result": "go build ./... exit 0；handlers 定向回归（TestRepairService_DetailSite 网点员工 403/40300、商户员工 200、跨租户 403/40300 + #3622/#3662/#3681 + 2116/bind）exit 0；未触发反向结果",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3681.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3681/R5-docs-check.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOCS_CHECK_EXIT=0` `DOCS_CASES_FULL_VALUE_BASELINE=1` `DOCS_API_BASELINE_ERROR=1` `DOCS_UI_FULL_VALUE_FORM=1` `DOCS_OLD_LABELS_REMOVED=1`",
+      "actual": "PASS：DOCS_CHECK_EXIT=0 DOCS_CASES_FULL_VALUE_BASELINE=1 DOCS_API_BASELINE_ERROR=1 DOCS_UI_FULL_VALUE_FORM=1 DOCS_OLD_LABELS_REMOVED=1；cases/api/ui 新口径关键词命中，ui 旧标签已移除；首行 provenance；VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档缺新口径关键词、ui 仍含旧标签 `工时费（元）`/`物料费（元；材料/配件费，可空）`/`新总价（工时费+物料费）` → 对应 token 反向",
+      "negative_result": "cases/api/ui 均含新口径关键词；ui 不含旧标签 工时费（元）/物料费（元；材料/配件费，可空）/新总价（工时费+物料费）；未触发反向结果",
+      "pass": true
+    }
+  ]
+}

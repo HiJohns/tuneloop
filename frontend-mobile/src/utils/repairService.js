@@ -12,3 +12,13 @@ export function adjustPendingDiff(rr) {
   }
   return null
 }
+
+// #3681：当前有效加价基准（原报价合计，全量口径）与是否已接受过加价
+export function adjustBaseCents(rr) {
+  const laborCents = Number(rr?.quote_repair_cents || 0)
+  const materialCents = Number(rr?.quote_material_cents || 0)
+  return { laborCents, materialCents, totalCents: laborCents + materialCents }
+}
+export function adjustAlreadyAccepted(rr) {
+  return rr?.quote_status === 'accepted' && rr?.adjusted_quote_cents != null
+}

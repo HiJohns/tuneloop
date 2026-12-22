@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3689,
+  "build": "1.0.84952a21db29",
+  "commit": "84952a21db29ba8192ff566ab6860fec341bdd0b",
+  "plan_sha256": "d54bb5d14a4c4f5ff187d121f746fb5a451c9e05cef1741f96cda4ea77a0dd9e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3689.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3689/R1-mobile-return-entry-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_RETURN_TEST_EXIT=0 RETURN_ENTRY_TOP_BEFORE_BASE=1 RETURN_ENTRY_FIRST_CONTENT=1 RETURN_ENTRY_VIDEO_200=1 RETURN_ENTRY_STYLE_PROMINENT=1 RETURN_ENTRY_NAV_OK=1 RETURN_ENTRY_STAFF_HIDDEN=1 CUSTOMER_RETURN_ENTRY_ALL_STATUSES=1 NEGATIVE_OLD_ENTRY_REJECTED=1",
+      "actual": "RESULT: PASS; VERIFY_HIT=15; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_RETURN_TEST_EXIT=0; RETURN_ENTRY_TOP_BEFORE_BASE=1; RETURN_ENTRY_FIRST_CONTENT=1; RETURN_ENTRY_VIDEO_200=1; RETURN_ENTRY_STYLE_PROMINENT=1; RETURN_ENTRY_NAV_OK=1; RETURN_ENTRY_STAFF_HIDDEN=1; CUSTOMER_RETURN_ENTRY_ALL_STATUSES=1; NEGATIVE_OLD_ENTRY_REJECTED=1; provenance commit=84952a21db29 dirty=false",
+      "expected": "同左",
+      "negative": "入口仍在基础信息/视频之后或非首子元素；视频非 200px；仍灰底无描边；点击未到 /my-repairs；员工视角渲染入口；全状态入口缺失；Naive 旧形态未被拒绝；vitest 非 0 → 对应 token 反向",
+      "negative_result": "NEGATIVE_OLD_ENTRY_REJECTED=1 (NaiveOldReturnEntry puts base info + 200px video before the gray #F4F4F5 button and is rejected by isProminentAndTop; existing #3661 ordering assertion flipped to top-before-base and passing); all token negative checks enforced by runner",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3689.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3689/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=15; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; provenance commit=84952a21db29 dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/定向回归/构建非 0；no-undef>0；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 npm run smoke 或全量后端测试作为行级命令（不允许，由批次 gate 承担）；任一 token 不符",
+      "negative_result": "runner fails on any nonzero ESLint/regression/build exit, no-undef>0, or weapp raw HTML count>0; none observed",
+      "pass": true
+    }
+  ]
+}
