@@ -337,17 +337,24 @@ export const getStatusBarHeight = () => {
 }
 
 let cachedWindowInfo = null
+const readWindowInfo = () => {
+  if (typeof Taro.getWindowInfo === 'function') {
+    try {
+      const info = Taro.getWindowInfo()
+      if (info && typeof info === 'object') return info
+    } catch {
+      // Fall through to getSystemInfoSync() on older/broken base libraries.
+    }
+  }
+  try {
+    return Taro.getSystemInfoSync()
+  } catch {
+    return {}
+  }
+}
 const getWindowInfoCached = () => {
   if (!cachedWindowInfo) {
-    try {
-      if (typeof Taro.getWindowInfo === 'function') {
-        cachedWindowInfo = Taro.getWindowInfo()
-      } else {
-        cachedWindowInfo = Taro.getSystemInfoSync()
-      }
-    } catch {
-      cachedWindowInfo = {}
-    }
+    cachedWindowInfo = readWindowInfo()
   }
   return cachedWindowInfo
 }

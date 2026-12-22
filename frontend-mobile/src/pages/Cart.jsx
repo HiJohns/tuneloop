@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { dialog, storage, eventBus, env, session, useDidShow } from '../platform'
 import { apiFetch, getCartKey, getToken, redirectToLogin } from '../services/api'
 import { isStaffRole } from '../utils/role'
+import { safeBottomPadding } from '../utils/safeArea'
 // #3108: 批量结算快照的唯一写入方（判定逻辑见 utils/checkoutSelection.mjs）。
 import { CHECKOUT_SNAPSHOT_KEY, buildCheckoutSnapshot } from '../utils/checkoutSelection.mjs'
 
@@ -445,7 +446,7 @@ export default function Cart() {
           `scrollY` / `showScrollbar` 不生效；容器自身必须显式三件套（flex / minHeight / overflowY），
           缺一即被根层 `overflow:hidden` 裁死、条目不可滚（契约见 docs/spec/ui/ui.md §1.5）。 */}
       <ScrollView data-testid="cart-scroll" className="w-full flex-1 pb-24" scrollY showScrollbar={false}
-        style={{ flex: '1 1 0%', minHeight: 0, height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        style={{ flex: '1 1 0%', minHeight: 0, height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: safeBottomPadding(96) }}>
         {cartItems.length === 0 ? (
           // #3073: 空态三元素（图标 / 主文案 / 行动链接）必须显式同轴居中。
           // `items-center` 只约束子元素盒子；weapp 无 preflight（无 Tailwind base），
@@ -689,7 +690,7 @@ export default function Cart() {
         )}
       </ScrollView>
 
-      <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4 pb-6 flex justify-between items-center z-50 shadow-2xl flex-shrink-0">
+      <View data-testid="cart-bottom-bar" className="absolute bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4 pb-6 flex justify-between items-center z-50 shadow-2xl flex-shrink-0" style={{ paddingBottom: safeBottomPadding(24) }}>
         <View>
           <Text className="text-sm text-zinc-400">合计总额</Text>
           <Text className="text-xl font-black text-black tracking-wide">¥{formatCents(grandTotal)}</Text>

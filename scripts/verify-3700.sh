@@ -3,16 +3,26 @@
 # scripts/verify-3700.sh — evidence runner for #3700
 #   排除底部系统经典导航栏（Android 三键导航）对自定义 TabBar / 固定底栏的遮挡
 #
-# 用法：bash scripts/verify-3700.sh <r1|r2|r3|all> [row ...]
+# 用法：bash scripts/verify-3700.sh <r1|r2|r3|r4|r5|r6|r7|r8|all> [row ...]
 #   r1  docs/evidence/3700/R1-safe-area-render.txt
 #       Node 22 vitest jsdom 真实 render：纯函数 computeBottomSafeInset / safeBottomPadding +
 #       weapp platform 运行时读取 + BottomNav/PageShell/Home 经典/手势两态 + 静态接线
 #   r2  docs/evidence/3700/R2-regression-build.txt
-#       Node 22: ESLint（no-undef）+ 安全区新测试与 8 个定向 vitest 回归 +
+#       Node 22: ESLint（no-undef）+ 安全区新测试与定向 vitest 回归 +
 #       fresh build:h5/build:weapp + 构建 CSS 安全区探针 + weapp wxml 原生 HTML 探针
 #   r3  docs/evidence/3700/R3-docs-sync.txt
 #       ui.md 底部安全区规范 + cases/h5-weapp-differences.md A36 静态契约断言
-#   all 顺序生成 r1..r3 并统一对账回写 RESULT 行
+#   r4  docs/evidence/3700/R4-cart-bottom-bar.txt
+#       共享 Cart 底栏/滚动留白安全区（经典 72 / 手势 24）
+#   r5  docs/evidence/3700/R5-checkout-batch-bar.txt
+#       共享 BatchCheckout 底栏安全区 + 实测 bottom-bar clearance 跟随
+#   r6  docs/evidence/3700/R6-detail-bottom-panel.txt
+#       weapp Detail 底栏 padding / 悬浮购物车 bottom 安全区 + CTA 可点
+#   r7  docs/evidence/3700/R7-profile-edit-sheet.txt
+#       weapp Profile 编辑资料底部弹层安全区 + 取消/保存可点
+#   r8  docs/evidence/3700/R8-platform-fallback.txt
+#       platform getWindowInfo throws → getSystemInfoSync fallback；两者皆 throws → 0
+#   all 顺序生成 r1..r8 并统一对账回写 RESULT 行
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 RESULT: PASS|FAIL
@@ -28,16 +38,16 @@ while [ $# -gt 0 ]; do
       awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
       exit 0
       ;;
-    r1|r2|r3) ROWS+=("$1"); shift ;;
-    all) ROWS+=(r1 r2 r3); shift ;;
+    r1|r2|r3|r4|r5|r6|r7|r8) ROWS+=("$1"); shift ;;
+    all) ROWS+=(r1 r2 r3 r4 r5 r6 r7 r8); shift ;;
     *)
-      echo "usage: bash scripts/verify-3700.sh <r1|r2|r3|all> [row ...]" >&2
+      echo "usage: bash scripts/verify-3700.sh <r1|r2|r3|r4|r5|r6|r7|r8|all> [row ...]" >&2
       exit 2
       ;;
   esac
 done
 if [ "${#ROWS[@]}" -eq 0 ]; then
-  echo "usage: bash scripts/verify-3700.sh <r1|r2|r3|all> [row ...]" >&2
+  echo "usage: bash scripts/verify-3700.sh <r1|r2|r3|r4|r5|r6|r7|r8|all> [row ...]" >&2
   exit 2
 fi
 
@@ -108,6 +118,11 @@ artifact_for() {
     r1) printf '%s\n' "$OUT_DIR/R1-safe-area-render.txt" ;;
     r2) printf '%s\n' "$OUT_DIR/R2-regression-build.txt" ;;
     r3) printf '%s\n' "$OUT_DIR/R3-docs-sync.txt" ;;
+    r4) printf '%s\n' "$OUT_DIR/R4-cart-bottom-bar.txt" ;;
+    r5) printf '%s\n' "$OUT_DIR/R5-checkout-batch-bar.txt" ;;
+    r6) printf '%s\n' "$OUT_DIR/R6-detail-bottom-panel.txt" ;;
+    r7) printf '%s\n' "$OUT_DIR/R7-profile-edit-sheet.txt" ;;
+    r8) printf '%s\n' "$OUT_DIR/R8-platform-fallback.txt" ;;
   esac
 }
 
@@ -200,6 +215,9 @@ run_row() { # run_row <row> ; writes body to stdout
         src/components/PageShell.jsx
         src/components-weapp/BottomNav.jsx
         src/components/BottomNav.jsx
+        src/pages/Cart.jsx
+        src/pages/Checkout.jsx
+        src/pages-weapp/Detail.jsx
         src/pages-weapp/Home.jsx
         src/pages-weapp/Profile.jsx
         src/pages-weapp/Checkout.jsx
@@ -250,7 +268,10 @@ run_row() { # run_row <row> ; writes body to stdout
           scripts/page-smoke/home-list-cache.test.jsx \
           scripts/page-smoke/h5-scroll-contract-3377.test.jsx \
           scripts/page-smoke/scroll-bridge-3372.test.jsx \
+          scripts/page-smoke/scroll-prefix-3372.test.jsx \
+          scripts/page-smoke/h5-scroll-loss-3375.test.jsx \
           scripts/page-smoke/cart-profile-scroll-3373.test.jsx \
+          scripts/page-smoke/checkout-bottom-bar-3371.test.jsx \
           scripts/page-smoke/weapp-profile-badge-3087.test.jsx
       ) > "$reg_log" 2>&1 || reg_rc=$?
       local reg_exit=0
@@ -344,6 +365,72 @@ run_row() { # run_row <row> ; writes body to stdout
       expect DOCS_CHECK_EXIT "$docs_exit" 0 || failed=1
       return "$failed"
       ;;
+    r4|r5|r6|r7|r8)
+      if ! ensure_frontend_deps "$MOBILE_DIR"; then return 2; fi
+      if ! node22_env >/dev/null; then return 2; fi
+      local failed=0
+      local filter="" tokens_csv="" expected_csv="" exit_key="" exit_expected=0
+      case "$row" in
+        r4)
+          filter='#3700 R4'
+          tokens_csv="CART_BAR_CLASSIC_TOTAL CART_BAR_GESTURE_TOTAL CART_SCROLL_SAFE_PADDING CART_BAR_VISIBLE_CLICKABLE"
+          expected_csv="72 24 1 1"
+          exit_key="CART_RENDER_EXIT"
+          ;;
+        r5)
+          filter='#3700 R5'
+          tokens_csv="CHECKOUT_BATCH_BAR_CLASSIC_TOTAL CHECKOUT_BATCH_BAR_GESTURE_TOTAL CHECKOUT_BATCH_CLEARANCE_ABOVE_BAR CHECKOUT_BATCH_CTA_VISIBLE"
+          expected_csv="72 24 1 1"
+          exit_key="CHECKOUT_BATCH_RENDER_EXIT"
+          ;;
+        r6)
+          filter='#3700 R6'
+          tokens_csv="DETAIL_PANEL_CLASSIC_PADDING DETAIL_PANEL_GESTURE_PADDING DETAIL_CART_BOTTOM_CLASSIC DETAIL_CTA_CLICKABLE"
+          expected_csv="64 16 144 1"
+          exit_key="DETAIL_RENDER_EXIT"
+          ;;
+        r7)
+          filter='#3700 R7'
+          tokens_csv="EDIT_SHEET_CLASSIC_PADDING EDIT_SHEET_GESTURE_PADDING EDIT_SHEET_ACTIONS_CLICKABLE"
+          expected_csv="72 24 1"
+          exit_key="EDIT_SHEET_RENDER_EXIT"
+          ;;
+        r8)
+          filter='#3700 R8'
+          tokens_csv="PLATFORM_WEAPP_FALLBACK_INSET PLATFORM_WEAPP_BOTH_THROW_ZERO"
+          expected_csv="48 0"
+          exit_key="PLATFORM_FALLBACK_EXIT"
+          ;;
+      esac
+      local log="$WORK/$row-vitest.log" rc=0
+      (
+        cd "$MOBILE_DIR" || exit 2
+        heavy ./node_modules/.bin/vitest run --config vitest.config.js \
+          scripts/page-smoke/safe-area-3700.test.jsx -t "$filter"
+      ) > "$log" 2>&1 || rc=$?
+      info "$row vitest_exit=$rc"
+      local tokens_file="$WORK/$row-tokens.txt"
+      strip_ansi "$log" | grep -oE '(CART_BAR_CLASSIC_TOTAL|CART_BAR_GESTURE_TOTAL|CART_SCROLL_SAFE_PADDING|CART_BAR_VISIBLE_CLICKABLE|CHECKOUT_BATCH_BAR_CLASSIC_TOTAL|CHECKOUT_BATCH_BAR_GESTURE_TOTAL|CHECKOUT_BATCH_CLEARANCE_ABOVE_BAR|CHECKOUT_BATCH_CTA_VISIBLE|DETAIL_PANEL_CLASSIC_PADDING|DETAIL_PANEL_GESTURE_PADDING|DETAIL_CART_BOTTOM_CLASSIC|DETAIL_CTA_CLICKABLE|EDIT_SHEET_CLASSIC_PADDING|EDIT_SHEET_GESTURE_PADDING|EDIT_SHEET_ACTIONS_CLICKABLE|PLATFORM_WEAPP_FALLBACK_INSET|PLATFORM_WEAPP_BOTH_THROW_ZERO)=[0-9-]+' > "$tokens_file" || true
+      local tokens=() expected=() token v i
+      read -r -a tokens <<< "$tokens_csv"
+      read -r -a expected <<< "$expected_csv"
+      for ((i = 0; i < ${#tokens[@]}; i++)); do
+        token="${tokens[$i]}"
+        v="$(tok "$tokens_file" "$token")"
+        emit "$token" "$v"
+        expect "$token" "$v" "${expected[$i]}" || failed=1
+      done
+      local render_exit=0
+      [ "$rc" -eq 0 ] || render_exit=1
+      emit "$exit_key" "$render_exit"
+      expect "$exit_key" "$render_exit" "$exit_expected" || failed=1
+      [ "$rc" = "0" ] || failed=1
+      if [ "$rc" -ne 0 ]; then
+        echo "# $row vitest failure tail:" >&2
+        strip_ansi "$log" | tail -n 120 >&2 || true
+      fi
+      return "$failed"
+      ;;
     *)
       echo "ERROR: unknown row $row" >&2
       return 2
@@ -357,7 +444,7 @@ strip_finish_lines() {
 
 all_artifacts_exist() {
   local m
-  for m in r1 r2 r3; do
+  for m in r1 r2 r3 r4 r5 r6 r7 r8; do
     [ -s "$(artifact_for "$m")" ] || return 1
   done
   return 0
@@ -365,7 +452,7 @@ all_artifacts_exist() {
 
 finalize() {
   local m target tmp rc=0 out
-  for m in r1 r2 r3; do
+  for m in r1 r2 r3 r4 r5 r6 r7 r8; do
     target="$(artifact_for "$m")"
     [ -s "$target" ] || { echo "MISSING_ARTIFACT:$target" >&2; rc=1; continue; }
     tmp="$WORK/fin-$m.txt"

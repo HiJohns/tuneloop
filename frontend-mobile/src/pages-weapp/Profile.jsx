@@ -19,6 +19,7 @@ function Badge({ count }) {
 }
 
 function EditProfileModal({ visible, user, onClose, onSave, baseUrl }) {
+  const safeBottom = getSafeAreaBottomInset()
   const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -56,7 +57,7 @@ function EditProfileModal({ visible, user, onClose, onSave, baseUrl }) {
 
   return (
     <View style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 50, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, width: '100%', maxWidth: 480, padding: 24 }}>
+      <View data-testid="edit-profile-sheet" style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, width: '100%', maxWidth: 480, padding: 24, paddingBottom: 24 + safeBottom }}>
         <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 16 }}>编辑资料</Text>
         <View>
           <View style={{ marginBottom: 16 }}>

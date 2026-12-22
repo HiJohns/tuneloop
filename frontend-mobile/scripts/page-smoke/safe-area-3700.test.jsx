@@ -9,7 +9,8 @@
 //   NEGATIVE_OLD_LAYOUT_REJECTED=1
 
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, fireEvent, cleanup, screen } from '@testing-library/react'
+import { render, fireEvent, cleanup, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import fs from 'node:fs'
 import path from 'node:path'
 import Taro from '@tarojs/taro'
@@ -18,8 +19,13 @@ import { computeBottomSafeInset, safeBottomPadding } from '../../src/utils/safeA
 import BottomNav from '../../src/components-weapp/BottomNav'
 import PageShell from '../../src/components/PageShell'
 import WeappHome from '../../src/pages-weapp/Home'
+import Cart from '../../src/pages/Cart'
+import Checkout from '../../src/pages/Checkout'
+import WeappDetail from '../../src/pages-weapp/Detail'
+import WeappProfile from '../../src/pages-weapp/Profile'
 import { captureRender } from './harness'
-import { customerToken } from './mock-platform'
+import { fixtures } from './fixtures'
+import { customerToken, installFetchMock } from './mock-platform'
 
 const state = vi.hoisted(() => ({ inset: 0 }))
 
@@ -53,6 +59,24 @@ const installEmptyFetch = () => {
     data: { list: [], total: 0, page: 1, pageSize: 20 },
     message: 'success',
   }))
+}
+
+const withFetch = (nextFetch) => {
+  const prev = globalThis.fetch
+  globalThis.fetch = nextFetch
+  return () => { globalThis.fetch = prev }
+}
+
+const SAFE_PADDING_RE = /^calc\((\d+)px \+ var\(--safe-area-bottom, env\(safe-area-inset-bottom, 0px\)\)\)$/
+const shellInset = (container) => {
+  const root = container.firstElementChild
+  const raw = root?.style?.getPropertyValue('--safe-area-bottom') || '0px'
+  return parseFloat(raw) || 0
+}
+const paddingTotal = (styleValue, container) => {
+  const m = SAFE_PADDING_RE.exec(String(styleValue || ''))
+  if (!m) return NaN
+  return Number(m[1]) + shellInset(container)
 }
 
 afterEach(() => {
@@ -243,6 +267,13 @@ describe('#3700 R1 negative old-layout guard + shared page wiring', () => {
     expect(read('src/pages/CreditAssessment.jsx')).toContain('safe-area-pb')
     expect(read('src/pages/StaffInstrumentForm.jsx')).toContain('safe-area-pb')
     expect(read('src/pages/Payment.jsx')).toContain('safe-area-pb')
+    // Rev 2: Round 1 audit gaps wired into shared Cart / Checkout Batch / weapp Detail / Profile sheet.
+    expect(read('src/pages/Cart.jsx')).toContain('safeBottomPadding(24)')
+    expect(read('src/pages/Cart.jsx')).toContain('safeBottomPadding(96)')
+    expect(read('src/pages/Checkout.jsx')).toContain('safeBottomPadding(24)')
+    expect(read('src/pages-weapp/Detail.jsx')).toContain('getSafeAreaBottomInset')
+    expect(read('src/pages-weapp/Detail.jsx')).toContain('paddingBottom: 16 + safeBottom')
+    expect(read('src/pages-weapp/Profile.jsx')).toContain('paddingBottom: 24 + safeBottom')
   })
 })
 
@@ -263,5 +294,247 @@ describe('#3700 R1 weapp platform runtime reading', () => {
     expect(inset).toBe(48)
     expect(viewport).toBe(852)
     emit('PLATFORM_WEAPP_INSET', inset)
+  })
+})
+
+describe('#3700 R4 shared Cart bottom bar safe area', () => {
+  it('classic 24+48=72 and gesture 24, scroll padding follows safe area, checkout button clickable', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+    window.localStorage.setItem('cart_user-1', JSON.stringify({ items: [{ ...fixtures.cartItem }] }))
+    window.localStorage.setItem('cart', JSON.stringify({ items: [] }))
+
+    const renderCart = () => render(
+      <PageShell>
+        <MemoryRouter initialEntries={['/cart']}>
+          <Routes>
+            <Route path="/cart" element={<Cart />} />
+          </Routes>
+        </MemoryRouter>
+      </PageShell>
+    )
+
+    state.inset = 48
+    const classic = renderCart()
+    const barClassic = await screen.findByTestId('cart-bottom-bar')
+    const checkoutText = await screen.findByText('去结算')
+    const scrollClassic = await screen.findByTestId('cart-scroll')
+    expect(barClassic.style.paddingBottom).toBe('calc(24px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))')
+    expect(scrollClassic.style.paddingBottom).toBe('calc(96px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))')
+    const classicTotal = paddingTotal(barClassic.style.paddingBottom, classic.container)
+    expect(classicTotal).toBe(72)
+    emit('CART_BAR_CLASSIC_TOTAL', classicTotal)
+
+    const scrollSafe = String(scrollClassic.style.paddingBottom).startsWith('calc(96px + var(--safe-area-bottom')
+    expect(scrollSafe).toBe(true)
+    emit('CART_SCROLL_SAFE_PADDING', scrollSafe ? 1 : 0)
+
+    const checkoutButton = checkoutText.closest('button') || checkoutText
+    const clickable = !checkoutButton.disabled && checkoutButton.style.display !== 'none'
+    expect(clickable).toBe(true)
+    fireEvent.click(checkoutText)
+    emit('CART_BAR_VISIBLE_CLICKABLE', clickable ? 1 : 0)
+
+    cleanup()
+    window.localStorage.setItem('cart_user-1', JSON.stringify({ items: [{ ...fixtures.cartItem }] }))
+    state.inset = 0
+    const gesture = renderCart()
+    const barGesture = await screen.findByTestId('cart-bottom-bar')
+    const gestureTotal = paddingTotal(barGesture.style.paddingBottom, gesture.container)
+    expect(gestureTotal).toBe(24)
+    emit('CART_BAR_GESTURE_TOTAL', gestureTotal)
+  })
+})
+
+describe('#3700 R5 shared BatchCheckout bottom bar safe area', () => {
+  it('classic 24+48=72 and gesture 24, measured clearance 172 above bar 156, pay CTA visible', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+    window.localStorage.setItem('cart_user-1', JSON.stringify({ items: [{ ...fixtures.cartItem }] }))
+    window.localStorage.setItem('cart', JSON.stringify({ items: [] }))
+
+    const restoreFetch = withFetch(installFetchMock())
+    const originalOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.getAttribute && this.getAttribute('data-testid') === 'checkout-batch-bar' ? 156 : 0
+      },
+    })
+
+    const renderBatch = () => render(
+      <PageShell>
+        <MemoryRouter initialEntries={['/checkout']}>
+          <Routes>
+            <Route path="/checkout" element={<Checkout />} />
+          </Routes>
+        </MemoryRouter>
+      </PageShell>
+    )
+
+    try {
+      state.inset = 48
+      const classic = renderBatch()
+      const barClassic = await screen.findByTestId('checkout-batch-bar', {}, { timeout: 10000 })
+      expect(barClassic.style.paddingBottom).toBe('calc(24px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))')
+      const classicTotal = paddingTotal(barClassic.style.paddingBottom, classic.container)
+      expect(classicTotal).toBe(72)
+      emit('CHECKOUT_BATCH_BAR_CLASSIC_TOTAL', classicTotal)
+
+      const scroll = classic.container.querySelector('[data-testid="checkout-batch-scroll"]')
+      await waitFor(() => expect(parseFloat(scroll.style.paddingBottom)).toBe(172))
+      const clearance = parseFloat(scroll.style.paddingBottom)
+      expect(clearance).toBeGreaterThan(156)
+      emit('CHECKOUT_BATCH_CLEARANCE_ABOVE_BAR', clearance > 156 ? 1 : 0)
+
+      const payButtons = Array.from(document.querySelectorAll('button')).filter((b) => /确认支付/.test(b.textContent || ''))
+      const ctaVisible = payButtons.length > 0
+      expect(ctaVisible).toBe(true)
+      emit('CHECKOUT_BATCH_CTA_VISIBLE', ctaVisible ? 1 : 0)
+
+      cleanup()
+      state.inset = 0
+      const gesture = renderBatch()
+      const barGesture = await screen.findByTestId('checkout-batch-bar', {}, { timeout: 10000 })
+      const gestureTotal = paddingTotal(barGesture.style.paddingBottom, gesture.container)
+      expect(gestureTotal).toBe(24)
+      emit('CHECKOUT_BATCH_BAR_GESTURE_TOTAL', gestureTotal)
+    } finally {
+      if (originalOffsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight)
+      else delete HTMLElement.prototype.offsetHeight
+      restoreFetch()
+    }
+  })
+})
+
+describe('#3700 R6 weapp Detail bottom panel safe area', () => {
+  it('classic panel padding 64 / cart bottom 144; gesture padding 16 / bottom 96; add-to-cart clickable', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+    window.history.replaceState({}, '', '/?id=inst-long')
+
+    const detailInstrument = { ...fixtures.instrument, id: 'inst-long', sn: 'TL-2026-0001234567890-ABCDEFG' }
+    const baseFetch = installFetchMock()
+    const restoreFetch = withFetch(vi.fn(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/public/instruments/inst-long/pricing-v2')) return jsonResponse({ code: 20000, data: fixtures.pricingV2, message: 'success' })
+      if (url.includes('/public/instruments/inst-long/display-media')) return jsonResponse({ code: 20000, data: { images: [] }, message: 'success' })
+      if (url.includes('/public/instruments/inst-long')) return jsonResponse({ code: 20000, data: detailInstrument, message: 'success' })
+      if (url.includes('/orders/by-instrument-sn')) return jsonResponse({ code: 20000, data: null, message: 'success' })
+      if (url.includes('/users/me')) return jsonResponse({ code: 20000, data: { ...fixtures.user, role: 'USER', oid: '', tid: '' }, message: 'success' })
+      return baseFetch(input, init)
+    }))
+
+    try {
+      state.inset = 48
+      const classic = render(<WeappDetail />)
+      const panelClassic = await waitFor(() => {
+        const el = classic.container.querySelector('[data-testid="detail-bottom-panel"]')
+        expect(el).toBeTruthy()
+        return el
+      }, { timeout: 10000 })
+      await screen.findByText('加入购物车', {}, { timeout: 10000 })
+      expect(panelClassic.style.paddingBottom).toBe('64px')
+      emit('DETAIL_PANEL_CLASSIC_PADDING', parseFloat(panelClassic.style.paddingBottom))
+
+      const cartClassic = classic.container.querySelector('[data-testid="detail-cart-entry"]')
+      expect(parseFloat(cartClassic.style.bottom)).toBe(144)
+      emit('DETAIL_CART_BOTTOM_CLASSIC', parseFloat(cartClassic.style.bottom))
+
+      fireEvent.click(screen.getByText('加入购物车'))
+      await screen.findByText('已加入购物车', {}, { timeout: 10000 })
+      emit('DETAIL_CTA_CLICKABLE', 1)
+
+      cleanup()
+      state.inset = 0
+      const gesture = render(<WeappDetail />)
+      const panelGesture = await waitFor(() => {
+        const el = gesture.container.querySelector('[data-testid="detail-bottom-panel"]')
+        expect(el).toBeTruthy()
+        return el
+      }, { timeout: 10000 })
+      expect(panelGesture.style.paddingBottom).toBe('16px')
+      emit('DETAIL_PANEL_GESTURE_PADDING', parseFloat(panelGesture.style.paddingBottom))
+    } finally {
+      restoreFetch()
+    }
+  })
+})
+
+describe('#3700 R7 weapp Profile edit sheet safe area', () => {
+  it('classic sheet padding 72 / gesture 24; cancel and save clickable', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+    const restoreFetch = withFetch(installFetchMock())
+    if (!Taro.eventCenter) Taro.eventCenter = { on: vi.fn(), off: vi.fn(), trigger: vi.fn() }
+
+    const openSheet = async () => {
+      const avatar = await screen.findByText('👤', {}, { timeout: 10000 })
+      fireEvent.click(avatar)
+      return waitFor(() => {
+        const el = document.querySelector('[data-testid="edit-profile-sheet"]')
+        expect(el).toBeTruthy()
+        return el
+      }, { timeout: 5000 })
+    }
+
+    try {
+      state.inset = 48
+      const classic = render(<WeappProfile />)
+      const sheetClassic = await openSheet()
+      expect(sheetClassic.style.paddingBottom).toBe('72px')
+      emit('EDIT_SHEET_CLASSIC_PADDING', parseFloat(sheetClassic.style.paddingBottom))
+
+      const cancelBtn = screen.getByText('取消')
+      const saveBtn = screen.getByText('保存')
+      expect(cancelBtn).toBeTruthy()
+      expect(saveBtn).toBeTruthy()
+      fireEvent.click(cancelBtn)
+      await waitFor(() => {
+        expect(classic.container.querySelector('[data-testid="edit-profile-sheet"]')).toBeNull()
+      }, { timeout: 5000 })
+      emit('EDIT_SHEET_ACTIONS_CLICKABLE', 1)
+
+      cleanup()
+      state.inset = 0
+      render(<WeappProfile />)
+      const sheetGesture = await openSheet()
+      expect(sheetGesture.style.paddingBottom).toBe('24px')
+      emit('EDIT_SHEET_GESTURE_PADDING', parseFloat(sheetGesture.style.paddingBottom))
+    } finally {
+      restoreFetch()
+    }
+  })
+})
+
+describe('#3700 R8 weapp platform fallback chain', () => {
+  it('falls back to getSystemInfoSync when getWindowInfo throws; both throwing returns 0', async () => {
+    vi.resetModules()
+    const freshTaro = (await import('@tarojs/taro')).default
+    freshTaro.getWindowInfo = vi.fn(() => { throw new Error('getWindowInfo unavailable') })
+    vi.spyOn(freshTaro, 'getSystemInfoSync').mockReturnValue({
+      windowWidth: 375,
+      windowHeight: 850,
+      screenHeight: 900,
+      statusBarHeight: 20,
+      safeArea: { bottom: 852 },
+    })
+    const platformFallback = await import('../../src/platform/index.weapp.js')
+    const fallbackInset = platformFallback.getSafeAreaBottomInset()
+    expect(fallbackInset).toBe(48)
+    emit('PLATFORM_WEAPP_FALLBACK_INSET', fallbackInset)
+
+    vi.resetModules()
+    const freshTaro2 = (await import('@tarojs/taro')).default
+    freshTaro2.getWindowInfo = vi.fn(() => { throw new Error('getWindowInfo unavailable') })
+    vi.spyOn(freshTaro2, 'getSystemInfoSync').mockImplementation(() => { throw new Error('system info unavailable') })
+    const platformBothThrow = await import('../../src/platform/index.weapp.js')
+    const bothThrowInset = platformBothThrow.getSafeAreaBottomInset()
+    expect(bothThrowInset).toBe(0)
+    emit('PLATFORM_WEAPP_BOTH_THROW_ZERO', bothThrowInset)
   })
 })
