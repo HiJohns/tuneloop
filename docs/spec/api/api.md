@@ -2088,6 +2088,32 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 
+#### 4.5.4 批量导入网点
+
+**接口**: `POST /api/admin/bulk-import/organizations`（可选 `?dry_run=true` 预览）
+
+**权限**: `organization:create`（沿用 `RequireSysPerm(SysPermOrganizationCreate)`；仅服务有商户归属的商户 OWNER/ADMIN）
+
+**请求**: multipart `file` 字段（`.csv`，UTF-8），CSV 表头 `name,type,parent_name,address,phone`；`type` 与 §4.5.1 同口径（当前仅 `direct` 缺省/空/直营店）。
+
+**归属与 parent**:
+- `sites.tenant_id` = 商户根 org（服务端按操作者解析商户归属；无商户归属 → `403/40301`，商户 org 非法 → `400/40002`）。
+- 顶层网点（`parent_name` 为空或 `-`）：IAM 组织 `parent_id` = 商户根 org。
+- 子网点：IAM 组织 `parent_id` = 父网点的真实 IAM `org_id`（含同批新建父行返回的 `org_id`）；本地 `sites.parent_id` 仍为父网点本地 `id`。
+
+**IAM-first 与失败语义**:
+- 新建行先调用 IAM `CreateOrganizationWithToken`（携带调用者 token、`operator_id`、命名空间/语言/地址/CallbackURL），取返回的真实 `org_id` 写入 `sites.org_id`，再落本地；`sites.org_id` 不得本地随机生成。
+- IAM 400/403/409 等失败 → 该行 `failed`、`summary.failed` 增加、`summary.created` 不增加、本地不落行；409 同名冲突映射中文原因「该商户下已存在同名网点」，403 映射「权限不足：当前账号无权在该商户下创建网点」。
+- IAM 创建成功但本地落库失败 → best-effort 补偿停用/删除刚创建的 IAM 组织（先用调用者 token，403 升服务凭据一次）；补偿失败记 `CRITICAL: orphan org compensation failed` 日志并在该行 `reason` 明确标注「补偿失败」。
+- 既有网点按名称匹配更新 `type/address/phone`，不修改 `org_id`/`parent_id`；拓扑不匹配（请求 parent 与现有 parent 不同）→ 该行 `failed`。
+
+**dry-run**:
+- `dry_run=true` 不调用 IAM 创建/删除、不写本地库；类型/降级/父级拓扑/归属锚等确定性校验与实跑共用同一判定点，并模拟批内虚拟父站点解析；行级结论（created/updated/failed）与实跑一致。
+
+**响应**: `{code: 20000, data: {summary: {total, created, updated, skipped, failed}, details: [{row, key, action, reason}]}}`。
+
+**原因/范围（#3690）**: 修复旧实现先写本地随机 `org_id`、忽略 IAM 失败导致本地与 IAM 组织权威分裂的问题；批量导入是 tuneloop 组合能力，逐行复用既有 IAM 组织创建语义，不修改 beaconiam。
+
 ---
 
 ## 五、乐器租赁模块

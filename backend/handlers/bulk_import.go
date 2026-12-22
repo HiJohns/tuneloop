@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // BulkImportHandler handles batch import requests for organizations and accounts.
@@ -34,6 +36,19 @@ func (h *BulkImportHandler) ImportOrganizations(c *gin.Context) {
 		return
 	}
 
+	// #3690：批量导入是商户组合能力，先解析商户归属锚（与 CreateSite 同源）；
+	// 必须在解析文件与任何 IAM 调用之前拒绝无归属/非法锚。
+	merchant, ok := resolveOperatorMerchantConfig(ctx)
+	if !ok || strings.TrimSpace(merchant.OrgID) == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "无商户归属：无法确定网点所属商户"})
+		return
+	}
+	anchorOrgID := strings.TrimSpace(merchant.OrgID)
+	if _, err := uuid.Parse(anchorOrgID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "商户 org 非法"})
+		return
+	}
+
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "File upload failed: " + err.Error()})
@@ -51,7 +66,14 @@ func (h *BulkImportHandler) ImportOrganizations(c *gin.Context) {
 	allowMerchant := slices.Contains(middleware.GetFunctionalRoles(ctx), "namespace_admin")
 
 	orgCulture := middleware.GetCulture(c)
-	result, err := services.ImportOrganizationsCSV(ctx, file, tenantID, h.iamClient, dryRun, allowMerchant, orgCulture)
+	iamOpts := services.OrgImportIAMOptions{
+		AnchorOrgID: anchorOrgID,
+		UserToken:   services.ExtractUserToken(c),
+		OperatorID:  middleware.GetUserID(ctx),
+		NamespaceID: middleware.GetNamespaceID(ctx),
+		CallbackURL: os.Getenv("EXTERNAL_WEB_URL"),
+	}
+	result, err := services.ImportOrganizationsCSV(ctx, file, anchorOrgID, h.iamClient, dryRun, allowMerchant, orgCulture, iamOpts)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "Import failed: " + err.Error()})
 		return
