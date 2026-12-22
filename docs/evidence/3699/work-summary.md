@@ -46,7 +46,7 @@
 
 ### 契约三向核对
 
-- Plan/API：Accepted Plan 锁定 `GET /api/warehouse/orders` 的 `status` 支持逗号分隔多状态、单值兼容、`total` 与分页 `data.list` 同口径、稳定排序 `updated_at DESC, id DESC`；已同步 `docs/spec/api/api.md` §6.13。
+- Plan/API：Accepted Plan 锁定 `GET /api/warehouse/orders` 的 `status` 支持逗号分隔多状态、单值兼容、`total` 与分页 data.list 同口径、稳定排序 `updated_at DESC, id DESC`；已同步 `docs/spec/api/api.md` §6.13。
 - Handler：`backend/handlers/warehouse.go` 的 `ListOrders` 实现 Trim/Split/过滤（单值 `status = ?`，多值 `status IN ?`，空片段忽略）并作用于 Count 与分页查询，排序补 `id DESC`。
 - Frontend：`frontend-mobile/src/pages/StaffOrders.jsx` 的 `TAB_STATUSES`/`SUB_FILTERS`/`buildOrdersUrl` 始终按状态 CSV 请求，移除客户端二次过滤；`docs/spec/ui/ui.md` §3.12 同步进行中/已完成状态范围与「已完成·全部」。
 - 核对结果：Plan / API 文档 / handler / frontend / UI 文档口径一致，由 R1（后端多状态测试）、R2（render 状态集合与分页/竞态/重试）、R3（回归）、R5（文档与端点静态断言）覆盖。
