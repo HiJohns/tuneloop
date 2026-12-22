@@ -108,7 +108,8 @@ func ImportInstruments(c *gin.Context) {
 	// Note: Service needs to be modified to accept batch callbacks for monitoring
 	// For now, we measure the total import duration
 	importStart := time.Now()
-	result, err := instrumentService.ImportInstruments(excelFile, tenantID)
+	operatorOrgID := middleware.GetOrgID(c.Request.Context())
+	result, err := instrumentService.ImportInstruments(excelFile, tenantID, operatorOrgID)
 	importDuration := time.Since(importStart)
 	endMemory := getMemoryUsage()
 

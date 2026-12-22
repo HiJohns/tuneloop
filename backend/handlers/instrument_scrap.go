@@ -20,11 +20,17 @@ func ScrapInstrument(c *gin.Context) {
 
 	db := database.GetDB().WithContext(ctx)
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	// #3246 D2: by-ID visibility sentinel (403 same-tenant out of scope, 404 otherwise).
+	loaded, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
 		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
 	}
+	instrument := *loaded
 
 	if instrument.StockStatus != models.StockStatusAvailable && instrument.StockStatus != models.StockStatusMaintenance {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "only in_store or maintenance instruments can be scrapped"})

@@ -14,7 +14,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -68,25 +67,25 @@ func UploadInstrumentPhotos(c *gin.Context) {
 		return
 	}
 
-	// Get instrument details
-	db := database.GetDB().WithContext(c.Request.Context())
-	var instrument models.Instrument
-	if err := db.Preload("Tenant").Preload("Category").
-		Where("id = ? AND tenant_id = ?", instrumentID, middleware.GetTenantID(c.Request.Context())).
-		First(&instrument).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{
-				"code":    40400,
-				"message": "instrument not found",
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "failed to fetch instrument: " + err.Error(),
+	// Get instrument details（#3246 D4/D18：哨兵在原取行点，解析/枚举校验之后）
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	loadedInstrument, scopeStatus := loadInstrumentForWrite(db, ctx, middleware.GetTenantID(ctx), instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40400,
+			"message": "instrument not found",
+		})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
 		})
 		return
 	}
+	instrument := *loadedInstrument
 
 	// Get uploaded files
 	form, err := c.MultipartForm()
@@ -294,7 +293,6 @@ func UploadInstrumentPhotos(c *gin.Context) {
 		return
 	}
 	storage := services.NewMediaStorage()
-	ctx := c.Request.Context()
 	zipKey := fmt.Sprintf("photos/%s/%s/batch_%s.zip", tenantID, instrumentSN, timestamp)
 	zf, err := os.Open(zipTmpPath)
 	if err != nil {
@@ -325,7 +323,17 @@ func UploadInstrumentPhotos(c *gin.Context) {
 		CreatedAt:    time.Now(),
 	}
 
-	if err := db.Create(&photoBatch).Error; err != nil {
+	// The legacy table carries a NOT NULL instrument_sn column that the
+	// InstrumentPhotoBatch model does not expose; write it explicitly.
+	if err := db.Table("instrument_photo_batches").Create(map[string]interface{}{
+		"id":            photoBatch.ID,
+		"instrument_id": photoBatch.InstrumentID,
+		"instrument_sn": instrumentSN,
+		"batch_type":    photoBatch.BatchType,
+		"storage_path":  photoBatch.StoragePath,
+		"operator_id":   photoBatch.OperatorID,
+		"created_at":    photoBatch.CreatedAt,
+	}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50012,
 			"message": "failed to save photo batch: " + err.Error(),
@@ -367,25 +375,27 @@ func GetLatestInstrumentPhotos(c *gin.Context) {
 		return
 	}
 
-	db := database.GetDB().WithContext(c.Request.Context())
-	tenantScope := middleware.GetTenantID(c.Request.Context())
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	tenantScope := middleware.GetTenantID(ctx)
 
-	// Get instrument details（显式范围：跨商户 404）
-	var instrument models.Instrument
-	if err := db.Preload("Tenant").Where("id = ? AND tenant_id = ?", instrumentID, tenantScope).First(&instrument).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{
-				"code":    40400,
-				"message": "instrument not found",
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "failed to fetch instrument: " + err.Error(),
+	// Get instrument details（#3246 D6：by-ID 读取走可见性哨兵）
+	loadedInstrument, scopeStatus := loadInstrumentForWrite(db, ctx, tenantScope, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40400,
+			"message": "instrument not found",
+		})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
 		})
 		return
 	}
+	instrument := *loadedInstrument
 
 	// Use photo storage service
 	tenantID := instrument.TenantID

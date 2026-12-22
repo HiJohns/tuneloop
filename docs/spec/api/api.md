@@ -2432,6 +2432,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:read`。#3568：`!middleware.CanViewInstrumentPrice(ctx)` 时不返回 `base_daily_rate`、`total_price`、`pricing`（也不计算 fallback pricing，不返回 `pricing` 键）；其余字段/媒体/关联订单摘要保持。管理角色与系统级角色保持既有全量字段。
 
+**数据范围**: 详情读取按乐器可见范围判定（#3246），复用 by-ID 写哨兵（本网点 / 本商户子树；`system_admin`/`platform_staff` 不限）：同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）且不返回数据；跨租户/不存在 → `404 / 40400`（不泄露存在性）。
+
 **响应**:
 ```json
 {
@@ -2585,6 +2587,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫；非管理角色 → `403/40300`）。
 
+**数据范围**: 本端点是静态桩（返回硬编码套餐，不读取任何乐器行），不参与乐器可见范围判定（#3246）：始终 `200 / 20000`，不因乐器不存在或越权变 `403 / 404`。
+
 **响应**:
 ```json
 {
@@ -2614,6 +2618,8 @@ POST /api/confirmation-sessions/:id/reject
 ### 5.6.1 阶梯定价方案 V2（含分阶段计价）
 
 **接口**: `GET /api/public/instruments/:id/pricing-v2`（公开只读投影）；管理端 `GET /api/instruments/:id/pricing-v2` 另需 `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫）。
+
+**数据范围（管理端，#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）；跨租户/不存在 → `404 / 40400`。
 
 > **#1755/#2321 单位**：响应金额字段（`base_daily_rate` / `tiers[].daily_rate` / `deposit` / `deposit_reduced` / `shipping_fee` / `overdue_daily_fee`）为**分**（前端 /100 显示）；`deposit` 为权威全额（`instruments.deposit` 优先，含 0），`deposit_reduced` 为 null（无差额档）或分。
 
@@ -2653,6 +2659,8 @@ POST /api/confirmation-sessions/:id/reject
 **接口**: `PUT /api/instruments/batch-pricing`
 
 **权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole("ADMIN","OWNER","site_admin")`；租户范围由 JWT 作用域限定；#3568 保持既有管理角色守卫，非管理角色 403）
+
+**数据范围（#3246）**: 逐条乐器按可见范围判定（本网点 / 本商户子树）；同租户越权条目进 `failed[]`，`reason = "access denied"` 且零写库；跨租户/不存在保持 `reason = "not_found_or_forbidden"`（不泄露存在性）。整批仍返回 `200 / 20000` 部分成功语义（越界不返回整批 `403 / 40300`）
 
 **请求 Body**（#2519 Rev.5 + #2711：四个显式字段，金额单位**元**）:
 ```json
@@ -2740,6 +2748,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:update`（cus_perm，租户作用域由 JWT 限定）。单条 `PUT /api/instruments/:id/status` 自 #2519 起不再要求 DebugMode。
 
+**数据范围（#3246）**: 逐条按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `failed[].reason = "access denied"` 且零写库；跨租户/不存在保持 `not_found_or_forbidden`；批量端点仍为 `200 / 20000` 部分成功（超出范围不返回整批 `403 / 40300`）。
+
 **请求 Body**:
 ```json
 { "ids": ["instr-001", "instr-002"], "status": "maintenance" }
@@ -2756,8 +2766,9 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 - 单条不存在或跨租户 → `failed[]` 的 `reason=not_found_or_forbidden`（不泄漏其它租户的存在性）。
+- 同租户但超出乐器可见范围 → `failed[]` 的 `reason=access denied`（对应单条 `403 / 40300`，零写库，#3246）。
 - 非法 `status` **不整体报错**：HTTP 200 / `code=20000`，逐项进 `failed[]{ "reason": "invalid_status" }`（#2519 Rev.7 D13，与实现一致）。
-- `failed[]` reason 全集（5 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `invalid_id` / `duplicate_id` / `update_failed`。
+- `failed[]` reason 全集（6 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `access denied` / `invalid_id` / `duplicate_id` / `update_failed`。
   - `invalid_id`：id 为空串；`duplicate_id`：同一请求内重复 id（只处理首次，其余显式上报）。
 - `ids` 为空或超过 500 → `400 40002`。
 
@@ -2843,6 +2854,10 @@ POST /api/confirmation-sessions/:id/reject
 #### 5.7.2 更新乐器状态
 
 **接口**: `PUT /api/instruments/:id/status`
+
+**权限与数据范围（#3246）**: `instrument:update`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）且零写库；跨租户/不存在 → `404 / 40400`。
+
+**报废说明（#3246）**: `POST /api/instruments/:id/scrap`（`instrument:update`）同样按乐器可见范围判定（本网点 / 本商户子树）：同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
 
 **请求 Body**:
 ```json
@@ -2941,6 +2956,8 @@ POST /api/confirmation-sessions/:id/reject
 **权限**: `instrument:create`（cus_perm；无该位 → `403/40305`，见 #2586）+ `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 导入族仅管理角色；`import/template`、`batch-import`、`batch-import/template`、`batch-import/preview`、`batch-import/media` 同口径）
 
 **Content-Type**: `multipart/form-data`
+
+**数据完整性（#3246）**: 导入模板无站点列，导入乐器的 `org_id` 取操作者 org（为空时回退 `tenant_id`），避免 org 级可见性失配。
 
 **表单字段**:
 - `file`: Excel文件 (.xlsx, .xls)
@@ -3137,6 +3154,8 @@ Content-Disposition: attachment; filename="instrument_import_template.xlsx"
 
 **认证**: 需要 `Authorization: Bearer <JWT_TOKEN>`
 
+**权限与数据范围（#3246）**: `instrument:media_upload`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 **请求示例**:
 ```bash
 curl -X POST http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-426614174000/photos/upload \
@@ -3208,6 +3227,8 @@ photos:
 - `id`: 乐器ID (UUID)
 
 **认证**: 需要 `Authorization: Bearer <JWT_TOKEN>`
+
+**权限与数据范围（#3246）**: `instrument:read`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`。
 
 **请求示例**:
 ```bash
@@ -3356,6 +3377,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **错误**: `40002`（请求体绑定失败，字段点名）/ `40003`（`批次类型不能为空` / `批次类型取值不正确`）
 
+**数据范围（#3246）**: `instrument:media_upload`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 **行为说明**:
 - `is_display=true` 时自动重置同乐器的其他展示批次
 - 视频唯一性：后上传的视频自动替换旧视频（删除旧视频 + 缩略图 + DB 记录）
@@ -3371,6 +3394,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 设置后自动同步到 `Instrument.Images`/`Video` 字段以保持向后兼容。
 
+**数据范围（#3246）**: `instrument:media_display`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 #### 5.10.4 删除媒体批次
 
 **接口**: `DELETE /api/instruments/:id/media/:batch_id`
@@ -3379,9 +3404,13 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **单条删除**: `DELETE /api/instruments/:id/media/key/*storage_key` —— `storage_key` 为结构化路径（如 `{tenant}/{org}/{uuid}_display_*.webp`，含 `/`），通配符路由匹配整段路径；删除对应物理文件 + `instrument_media` 记录，并同步 `media_assets` 引用状态（#1646/#1692）。
 
+**数据范围（#3246）**: 两个删除端点均按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库（媒体行与文件均保留）；跨租户/不存在 → `404 / 40400`。
+
 #### 5.10.5 获取乐器媒体列表
 
 **接口**: `GET /api/instruments/:id/media`
+
+**数据范围（#3246）**: `instrument:read`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`（#3246 D17 翻转旧「200 空集」行为）。可见范围内无媒体仍返回 `200 / 20000` 与空列表。
 
 **成功响应**:
 ```json
@@ -3458,11 +3487,17 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **行为**: 上传后自动清除此乐器的所有 `is_display` 标记，新图像设为当前展示。
 
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
+**封面图**: `POST /api/instruments/:id/cover-image`（`instrument:media_upload`）同样按乐器可见范围判定（本网点 / 本商户子树）：同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`（#3246）。
+
 #### 5.10.8 乐器活动日志
 
 **接口**: `GET /api/instruments/:id/activity-log`
 
-**权限**: 认证用户
+**权限**: 认证用户（`instrument:read`）
+
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`（D17 翻转旧隐式 200）。
 
 **成功响应**:
 ```json
@@ -3518,6 +3553,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **说明**: 返回指定乐器的所有促销覆盖配置（discount/rebate/rent_to_own）。
 
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`。
+
 **响应**:
 ```json
 {
@@ -3543,6 +3580,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | override_type | string | 是 | `discount` / `rebate` / `rent_to_own` |
 | enabled | bool | 否 | 是否启用（不传则不更新现有值；新建设备默认 true） |
 | content | string | 否 | 自定义文案（rent_to_own 类型；**不传则不更新现有值**，传空串=重置为默认文案） |
+
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库（override 行不变）；跨租户/不存在 → `404 / 40400`。
 
 **说明**: `enabled` 使用 `*bool` 类型，`false` 可正常保存（不被零值覆盖）。`rent_to_own` 类型控制移动端乐器详情页的租购转化模块：
 - `enabled: true`（默认）→ 显示租购转化模块
@@ -3617,6 +3656,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 |---|---|---|
 | `POST /api/instruments/:id/lost` | `{description*, responsible_party*, user_ratio, compensation_cents, user_burden_cents?, photos[]}` | LS-01；`responsible_party` ∈ `user/logistics/platform/site`，`user_ratio` 0–100；已丢失或存在未恢复记录 → `409/40900` |
 | `POST /api/instruments/:id/restore` | `{damaged, description, photos[]}` | LS-05 仅「恢复上架 + 留痕」（无冲正、无重结算）；无未恢复记录 → `404/40400` |
+
+**数据范围（#3246）**: lost/restore 收敛为复用 by-ID 写哨兵（`resolveInstrumentScope`：本网点 / 本商户子树）；未知 id、跨租户与同租户越权统一 `403 / 40300`（`historical_baseline`，不泄露存在性）；`current_site_id` 为 NULL 的乐器不再 fail-open。
 
 ---
 

@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "issue": 3246,
+  "build": "1.0.d0c946da541f",
+  "commit": "d0c946da541ffb91696697cdaeadf98862418214",
+  "dirty": false,
+  "plan_sha256": "ca016fc0c3612b0635ed7e30b1a482a327e42d4ae0858583c00132f0830212fc",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "environment": "isolated worktree; Go backend targeted tests + build/compile smoke; PostgreSQL test DB 127.0.0.1:15433/tuneloop_test_3246; scripts/verify-3246.sh r1..r11",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3246.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R1-status.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`./handlers` 定向用例（`-run '^TestInstrumentByIDScope3246Status'`）输出 `ST_OWN_HTTP=200`、`ST_OWN_APPLIED=1`、`ST_OTHER_HTTP=403`、`ST_OTHER_UNCHANGED=1`、`BST_OWN_UPDATED=1`、`BST_OTHER_FAILED=1`、`BST_OTHER_UNCHANGED=1`、`BST_OTHER_REASON_AD=1`；末行 `RESULT: PASS`",
+      "actual": "ST_OWN_HTTP=200; ST_OWN_APPLIED=1; ST_OTHER_HTTP=403; ST_OTHER_UNCHANGED=1; BST_OWN_UPDATED=1; BST_OTHER_FAILED=1; BST_OTHER_UNCHANGED=1; BST_OTHER_REASON_AD=1（docs/evidence/3246/R1-status.txt；RESULT: PASS）",
+      "expected": "`ST_OWN_HTTP=200`、`ST_OWN_APPLIED=1`、`ST_OTHER_HTTP=403`、`ST_OTHER_UNCHANGED=1`、`BST_OWN_UPDATED=1`、`BST_OTHER_FAILED=1`、`BST_OTHER_UNCHANGED=1`、`BST_OTHER_REASON_AD=1`",
+      "negative": "旧实现（无哨兵）→ `ST_OTHER_HTTP` 变 `200`、`ST_OTHER_UNCHANGED` 变 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R1-status.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3246.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R2-batch-pricing.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246BatchPricing'` 输出 `BP_OWN_UPDATED=1`、`BP_OWN_RATE_APPLIED=1`、`BP_OTHER_FAILED=1`、`BP_OTHER_RATE_UNCHANGED=1`、`BP_OTHER_REASON_AD=1`、`BP_MERCHANT_ROOT_HTTP=200`；末行 `RESULT: PASS`",
+      "actual": "BP_OWN_UPDATED=1; BP_OWN_RATE_APPLIED=1; BP_OTHER_FAILED=1; BP_OTHER_RATE_UNCHANGED=1; BP_OTHER_REASON_AD=1; BP_MERCHANT_ROOT_HTTP=200（docs/evidence/3246/R2-batch-pricing.txt；RESULT: PASS）",
+      "expected": "`BP_OWN_UPDATED=1`、`BP_OWN_RATE_APPLIED=1`、`BP_OTHER_FAILED=1`、`BP_OTHER_RATE_UNCHANGED=1`、`BP_OTHER_REASON_AD=1`、`BP_MERCHANT_ROOT_HTTP=200`",
+      "negative": "旧实现 → `BP_OTHER_UPDATED` 变 `1`、`BP_OTHER_RATE_UNCHANGED` 变 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R2-batch-pricing.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3246.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R3-scrap.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246Scrap'` 输出 `SC_OWN_HTTP=200`、`SC_OWN_ARCHIVED=1`、`SC_OTHER_HTTP=403`、`SC_OTHER_AVAILABLE=1`、`SC_XTENANT_HTTP=404`；末行 `RESULT: PASS`",
+      "actual": "SC_OWN_HTTP=200; SC_OWN_ARCHIVED=1; SC_OTHER_HTTP=403; SC_OTHER_AVAILABLE=1; SC_XTENANT_HTTP=404（docs/evidence/3246/R3-scrap.txt；RESULT: PASS）",
+      "expected": "`SC_OWN_HTTP=200`、`SC_OWN_ARCHIVED=1`、`SC_OTHER_HTTP=403`、`SC_OTHER_AVAILABLE=1`、`SC_XTENANT_HTTP=404`",
+      "negative": "旧实现 → `SC_OTHER_HTTP` 变 `200`、`SC_OTHER_AVAILABLE` 变 `0`；跨租户挪到 403 → `SC_XTENANT_HTTP` 变 `403`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R3-scrap.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3246.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R4-media-writes.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246MediaWrites'` 输出 `MW_OWN_CREATE_HTTP=200`、`MW_CREATE_OTHER_HTTP=403`、`MW_CREATE_OTHER_ROWS=0`、`MW_DISPLAY_OTHER_HTTP=403`、`MW_DISPLAY_OTHER_UNCHANGED=1`、`MW_DELBATCH_OTHER_HTTP=403`、`MW_DELBATCH_OTHER_KEPT=1`、`MW_DELKEY_OTHER_HTTP=403`、`MW_DELKEY_OTHER_KEPT=1`、`MW_DISPLAYIMG_OTHER_HTTP=403`、`MW_DISPLAYIMG_OTHER_UNCHANGED=1`、`MW_COVER_OTHER_HTTP=403`、`MW_COVER_OTHER_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "MW_OWN_CREATE_HTTP=200; MW_CREATE_OTHER_HTTP=403; MW_CREATE_OTHER_ROWS=0; MW_DISPLAY_OTHER_HTTP=403; MW_DISPLAY_OTHER_UNCHANGED=1; MW_DELBATCH_OTHER_HTTP=403; MW_DELBATCH_OTHER_KEPT=1; MW_DELKEY_OTHER_HTTP=403; MW_DELKEY_OTHER_KEPT=1; MW_DISPLAYIMG_OTHER_HTTP=403; MW_DISPLAYIMG_OTHER_UNCHANGED=1; MW_COVER_OTHER_HTTP=403; MW_COVER_OTHER_UNCHANGED=1（docs/evidence/3246/R4-media-writes.txt；RESULT: PASS）",
+      "expected": "`MW_OWN_CREATE_HTTP=200`、`MW_CREATE_OTHER_HTTP=403`、`MW_CREATE_OTHER_ROWS=0`、`MW_DISPLAY_OTHER_HTTP=403`、`MW_DISPLAY_OTHER_UNCHANGED=1`、`MW_DELBATCH_OTHER_HTTP=403`、`MW_DELBATCH_OTHER_KEPT=1`、`MW_DELKEY_OTHER_HTTP=403`、`MW_DELKEY_OTHER_KEPT=1`、`MW_DISPLAYIMG_OTHER_HTTP=403`、`MW_DISPLAYIMG_OTHER_UNCHANGED=1`、`MW_COVER_OTHER_HTTP=403`、`MW_COVER_OTHER_UNCHANGED=1`",
+      "negative": "旧实现 → `MW_*_OTHER_HTTP` 变 `200`、`MW_DELBATCH_OTHER_KEPT` 与 `MW_DELKEY_OTHER_KEPT` 变 `0`、`MW_DISPLAY_OTHER_UNCHANGED` 变 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R4-media-writes.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3246.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R5-loss-restore.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246Loss'` 输出 `LR_OWN_HTTP=200`、`LR_OTHER_HTTP=403`、`LR_NULLSITE_OTHER_HTTP=403`、`LR_NULLSITE_UNTOUCHED=1`、`LR_MULTISITE_HTTP=200`、`LR_UNKNOWN_HTTP=403`、`LR_XTENANT_HTTP=403`、`LR_UNKNOWN_MATCHES_XTENANT=1`、`RS_OWN_HTTP=200`、`RS_OTHER_HTTP=403`；末行 `RESULT: PASS`",
+      "actual": "LR_OWN_HTTP=200; LR_OTHER_HTTP=403; LR_NULLSITE_OTHER_HTTP=403; LR_NULLSITE_UNTOUCHED=1; LR_MULTISITE_HTTP=200; LR_UNKNOWN_HTTP=403; LR_XTENANT_HTTP=403; LR_UNKNOWN_MATCHES_XTENANT=1; RS_OWN_HTTP=200; RS_OTHER_HTTP=403（docs/evidence/3246/R5-loss-restore.txt；RESULT: PASS）",
+      "expected": "`LR_OWN_HTTP=200`、`LR_OTHER_HTTP=403`、`LR_NULLSITE_OTHER_HTTP=403`、`LR_NULLSITE_UNTOUCHED=1`、`LR_MULTISITE_HTTP=200`、`LR_UNKNOWN_HTTP=403`、`LR_XTENANT_HTTP=403`、`LR_UNKNOWN_MATCHES_XTENANT=1`、`RS_OWN_HTTP=200`、`RS_OTHER_HTTP=403`",
+      "negative": "保留旧谓词 → `LR_NULLSITE_OTHER_HTTP` 变 `200`、`LR_MULTISITE_HTTP` 变 `403`；未知 id 改 404 → `LR_UNKNOWN_MATCHES_XTENANT` 变 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R5-loss-restore.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3246.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R6-read-paths.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246Reads'` 输出 `RD_GET_OWN_HTTP=200`、`RD_GET_OTHER_HTTP=403`、`RD_MEDIA_OTHER_HTTP=403`、`RD_PHOTOS_OTHER_HTTP=403`、`RD_ACTIVITY_OTHER_HTTP=403`、`RD_PRICINGV2_OTHER_HTTP=403`、`RD_GET_XTENANT_HTTP=404`、`RD_MEDIA_XTENANT_HTTP=404`、`RD_ACTIVITY_XTENANT_HTTP=404`、`RD_PRICING_STUB_HTTP=200`；末行 `RESULT: PASS`",
+      "actual": "RD_GET_OWN_HTTP=200; RD_GET_OTHER_HTTP=403; RD_MEDIA_OTHER_HTTP=403; RD_PHOTOS_OTHER_HTTP=403; RD_ACTIVITY_OTHER_HTTP=403; RD_PRICINGV2_OTHER_HTTP=403; RD_GET_XTENANT_HTTP=404; RD_MEDIA_XTENANT_HTTP=404; RD_ACTIVITY_XTENANT_HTTP=404; RD_PRICING_STUB_HTTP=200（docs/evidence/3246/R6-read-paths.txt；RESULT: PASS）",
+      "expected": "`RD_GET_OWN_HTTP=200`、`RD_GET_OTHER_HTTP=403`、`RD_MEDIA_OTHER_HTTP=403`、`RD_PHOTOS_OTHER_HTTP=403`、`RD_ACTIVITY_OTHER_HTTP=403`、`RD_PRICINGV2_OTHER_HTTP=403`、`RD_GET_XTENANT_HTTP=404`、`RD_MEDIA_XTENANT_HTTP=404`、`RD_ACTIVITY_XTENANT_HTTP=404`、`RD_PRICING_STUB_HTTP=200`",
+      "negative": "旧实现 → 5 个 `RD_*_OTHER_HTTP` 变 `200`；`media`/`activity-log` 无哨兵 → `RD_MEDIA_XTENANT_HTTP`/`RD_ACTIVITY_XTENANT_HTTP` 变 `200`；静态桩加判定 → `RD_PRICING_STUB_HTTP` 变 `403`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R6-read-paths.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3246.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R7-promo-and-photos.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246PromoAndPhotos'` 输出 `NW_PHOTOS_OWN_HTTP=200`、`NW_PHOTOS_OTHER_HTTP=403`、`NW_PHOTOS_OTHER_ROWS=0`、`NW_PROMO_GET_OTHER_HTTP=403`、`NW_PROMO_PUT_OTHER_HTTP=403`、`NW_PROMO_OTHER_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "NW_PHOTOS_OWN_HTTP=200; NW_PHOTOS_OTHER_HTTP=403; NW_PHOTOS_OTHER_ROWS=0; NW_PROMO_GET_OTHER_HTTP=403; NW_PROMO_PUT_OTHER_HTTP=403; NW_PROMO_OTHER_UNCHANGED=1（docs/evidence/3246/R7-promo-and-photos.txt；RESULT: PASS）",
+      "expected": "`NW_PHOTOS_OWN_HTTP=200`、`NW_PHOTOS_OTHER_HTTP=403`、`NW_PHOTOS_OTHER_ROWS=0`、`NW_PROMO_GET_OTHER_HTTP=403`、`NW_PROMO_PUT_OTHER_HTTP=403`、`NW_PROMO_OTHER_UNCHANGED=1`",
+      "negative": "旧实现 → `NW_PROMO_PUT_OTHER_HTTP` 变 `200`、`NW_PROMO_OTHER_UNCHANGED` 变 `0`、`NW_PHOTOS_OTHER_ROWS` 变 `1`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R7-promo-and-photos.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3246.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R8-org-integrity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`-run '^TestInstrumentByIDScope3246OrgIntegrity'` 输出 `DI_MOVE_SITE_APPLIED=1`、`DI_MOVE_ORG_SYNCED=1`、`DI_MOVE_ORG_MATCH=1`、`DI_IMPORT_ORG_SET=1`、`DI_BACKFILL_SITE_ORG_ROWS=2`、`DI_BACKFILL_TENANT_ROWS=1`、`DI_BACKFILL_IDEMPOTENT=1`、`DI_BACKFILL_LEFTOVER=0`；末行 `RESULT: PASS`",
+      "actual": "DI_MOVE_SITE_APPLIED=1; DI_MOVE_ORG_SYNCED=1; DI_MOVE_ORG_MATCH=1; DI_IMPORT_ORG_SET=1; DI_BACKFILL_SITE_ORG_ROWS=2; DI_BACKFILL_TENANT_ROWS=1; DI_BACKFILL_IDEMPOTENT=1; DI_BACKFILL_LEFTOVER=0（docs/evidence/3246/R8-org-integrity.txt；RESULT: PASS）",
+      "expected": "`DI_MOVE_SITE_APPLIED=1`、`DI_MOVE_ORG_SYNCED=1`、`DI_MOVE_ORG_MATCH=1`、`DI_IMPORT_ORG_SET=1`、`DI_BACKFILL_SITE_ORG_ROWS=2`、`DI_BACKFILL_TENANT_ROWS=1`、`DI_BACKFILL_IDEMPOTENT=1`、`DI_BACKFILL_LEFTOVER=0`",
+      "negative": "去掉 org 同步 → `DI_MOVE_ORG_SYNCED` 变 `0`；migration 非幂等 → `DI_BACKFILL_IDEMPOTENT` 变 `0`；漏 tenant 段 → `DI_BACKFILL_LEFTOVER` 变 `1`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R8-org-integrity.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3246.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R9-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向既有用例族 + `go build ./...` + 编译冒烟的退出码进 token：`REG_SCOPE_SUITE_EXIT=0`、`REG_INSTRUMENT_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "REG_SCOPE_SUITE_EXIT=0; REG_INSTRUMENT_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0（docs/evidence/3246/R9-regression.txt；RESULT: PASS）",
+      "expected": "`REG_SCOPE_SUITE_EXIT=0`、`REG_INSTRUMENT_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`",
+      "negative": "漏改调用点或改坏列表谓词 → 对应 token 非 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R9-regression.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-3246.sh r10",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R10-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；段落级 `rg` 断言输出 `DOC_GET_403=1`、`DOC_STATUS_403=1`、`DOC_BATCHSTATUS_AD=1`、`DOC_BATCHPRICING_AD=1`、`DOC_MEDIA_WRITE_403=1`、`DOC_MEDIA_READ_403=1`、`DOC_PHOTOS_403=1`、`DOC_ACTIVITY_403=1`、`DOC_PRICINGV2_403=1`、`DOC_PROMO_403=1`、`DOC_SCRAP_SCOPE=1`、`DOC_COVER_SCOPE=1`、`DOC_LOSS_SCOPE=1`、`DOC_PERM_RANGE=1`、`DOC_CONTRADICTION=0`；末行 `RESULT: PASS`",
+      "actual": "DOC_GET_403=1; DOC_STATUS_403=1; DOC_BATCHSTATUS_AD=1; DOC_BATCHPRICING_AD=1; DOC_MEDIA_WRITE_403=1; DOC_MEDIA_READ_403=1; DOC_PHOTOS_403=1; DOC_ACTIVITY_403=1; DOC_PRICINGV2_403=1; DOC_PROMO_403=1; DOC_SCRAP_SCOPE=1; DOC_COVER_SCOPE=1; DOC_LOSS_SCOPE=1; DOC_PERM_RANGE=1; DOC_CONTRADICTION=0（docs/evidence/3246/R10-docs.txt；RESULT: PASS）",
+      "expected": "`DOC_GET_403=1`、`DOC_STATUS_403=1`、`DOC_BATCHSTATUS_AD=1`、`DOC_BATCHPRICING_AD=1`、`DOC_MEDIA_WRITE_403=1`、`DOC_MEDIA_READ_403=1`、`DOC_PHOTOS_403=1`、`DOC_ACTIVITY_403=1`、`DOC_PRICINGV2_403=1`、`DOC_PROMO_403=1`、`DOC_SCRAP_SCOPE=1`、`DOC_COVER_SCOPE=1`、`DOC_LOSS_SCOPE=1`、`DOC_PERM_RANGE=1`、`DOC_CONTRADICTION=0`",
+      "negative": "任一文档缺行 → 对应 token 变 `0`；残留旧口径 → `DOC_CONTRADICTION` 变 `1`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R10-docs.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-3246.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3246/R11-ascii-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`scan-ascii-messages.sh --check` 输出 `ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0`、`ASCII_SCAN_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "ASCII_NEW_LITERAL=0; ASCII_NEW_EXPR=0; ASCII_PARSE_ERROR=0; ASCII_SCAN_EXIT=0（docs/evidence/3246/R11-ascii-gate.txt；RESULT: PASS）",
+      "expected": "`ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0`、`ASCII_SCAN_EXIT=0`",
+      "negative": "新文案写成纯 ASCII → `ASCII_NEW_LITERAL` 非 `0`；`err.Error()` 直出 → `ASCII_NEW_EXPR` 非 `0`",
+      "negative_result": "负例判据已固化在对应测试/断言中（见 negative 列与 docs/evidence/3246/R11-ascii-gate.txt 的 token 断言）；本轮全部期望 token 匹配，RESULT: PASS。",
+      "pass": true
+    }
+  ]
+}
