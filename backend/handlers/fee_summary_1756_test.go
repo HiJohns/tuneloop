@@ -20,7 +20,7 @@ import (
 
 // TestGetOrder_FeeDetail_Unsettled (#1800): returning order with a paid
 // record and shipping fee → paid_block = contract rent + deposit, payable_block
-// = actual rent + shipping, net_block = refund (paid − payable, 0 差额).
+// = actual rent + shipping, net_block = none (net_cash = 0 执行口径).
 func TestGetOrder_FeeDetail_Unsettled(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
@@ -106,12 +106,18 @@ func TestGetOrder_FeeDetail_Unsettled(t *testing.T) {
 					ShippingFee struct {
 						Amount int64 `json:"amount"`
 					} `json:"shipping_fee"`
+					DamageFee struct {
+						Amount int64 `json:"amount"`
+					} `json:"damage_fee"`
 					Subtotal int64 `json:"subtotal"`
 				} `json:"payable_block"`
 				NetBlock struct {
 					Direction string `json:"direction"`
 					Amount    int64  `json:"amount"`
 				} `json:"net_block"`
+				PointsAccount  map[string]interface{} `json:"points_account"`
+				CashAccount    map[string]interface{} `json:"cash_account"`
+				PayableAccount map[string]interface{} `json:"payable_account"`
 			} `json:"fee_detail"`
 		} `json:"data"`
 	}
@@ -136,10 +142,14 @@ func TestGetOrder_FeeDetail_Unsettled(t *testing.T) {
 	// Payable: actual rent 300 + shipping 100 = 400.
 	require.Equal(t, int64(300), fd.PayableBlock.ActualRent.Amount, "actual rent cents")
 	require.Equal(t, int64(100), fd.PayableBlock.ShippingFee.Amount, "shipping cents")
+	require.Equal(t, int64(0), fd.PayableBlock.DamageFee.Amount, "damage fee cents")
 	require.Equal(t, int64(400), fd.PayableBlock.Subtotal)
+	require.NotEmpty(t, fd.PointsAccount)
+	require.NotEmpty(t, fd.CashAccount)
+	require.NotEmpty(t, fd.PayableAccount)
 
-	// Unsettled 且 0 差额 → refund 方向（兼容旧 expected 行为），金额 0。
-	require.Equal(t, "refund", fd.NetBlock.Direction)
+	// #3709：unsettled 且 net_cash = 0 → none（不再回退 refund）。
+	require.Equal(t, "none", fd.NetBlock.Direction)
 	require.Equal(t, int64(0), fd.NetBlock.Amount)
 }
 

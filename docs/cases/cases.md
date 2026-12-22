@@ -1035,6 +1035,21 @@ flowchart TD
   - `ConfirmSettlement`（手动）与自动结算**统一走同一引擎**，避免双轨分歧
   - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage)` 且**未裁决**（`status NOT IN ('resolved','closed')`，覆盖 pending/appealing/reviewing/forwarded/open）的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
 
+#### 分账户字段与执行方向（#3709）
+
+- 唯一计算源：`computeSettlement`（内部 `computeSettlementWithDamageOverride`）→ `services.ComputeRefundSpec`；`fee_detail` 与 `GET /api/user/settlements/:id/calculate` 统一输出同名字段：
+  - 乐币：`points_account`（`used_points` / `cap_points` / `consumed_points` / `refund_points` 为点；`used_cents` / `consumed_cents` / `refund_cents` 为面值分）；
+  - 现金：`cash_account`（`cash_paid_collected_cents` 支付期实收不因退款回调归零、`cash_paid_net_cents`、`cash_refundable_cents`、`cash_shortfall_cents`、`net_cash_cents`、`net_cash_direction`、`cash_refundable_gross_cents`、`payable_shortfall_gross_cents`）；
+  - 应付：`payable_account`（`rent_list_cents`、`coupon_discount_cents`、`rent_after_coupon_cents`、`overdue_fee_cents`、`shipping_fee_cents`、`damage_fee_cents`（未争议/已裁决；争议按 #3291 隔离）、`disputed_amount_cents`、`payable_total_cents`），且 `payable_block.subtotal == payable_account.payable_total_cents == 券后实际租金 + 逾期 + 物流 + 未争议损坏赔偿`。
+- 现金执行方向唯一由 `net_cash` 决定（>0 应退现金 / <0 应补缴现金 / =0 无现金动作）；`net_block.direction` 与 `net_cash_direction` 同口径（refund/shortfall/none），禁止再用 `total_refund > 0` 判方向；毛额 `*_gross_cents` 仅用于对账/明细，不得作为并存的用户动作；乐币与现金始终分开，不得混加为单一净额/退款合计；旧字段 `total_refund` / `cash_refundable`（毛额旧义）/ `payable_shortfall` / `fee_items` 保留兼容并标注 deprecated。
+- **面板口径 supersede（#3709 D11）**：定损面板预览与结算统一同源，面板 `refund` / `shortfall` 取统一账户 `CashRefundableCents` / `CashShortfallCents`（`net_cash` 执行口径，含逾期费/物流费/未争议损坏赔偿，方向由 `net_cash_direction` 决定），不再使用面板 `paid_total - damage - rent - shipping` 旧公式；本条 supersede #3291 D-9 / #3602 D2 的“面板预览不扣逾期”旧口径（#3291 R6 夹具新期望：申诉期 `PANEL_REFUND=40000`、待回应期 `PANEL_PENDING_REFUND=10000`，两态差额 30000 = 争议额，`settlement_hold` 与 `disputed_amount` 不变）。
+- **截图订单期望（#3709 fixture）**：纯乐币 10 点（面值 10 元，1000 分）、合同租金 10 元、实际租期 1 天、实际租金 1 元、物流费 1 元、损坏赔偿 1 元、押金 0、比例快照 1/1：
+  - 乐币：使用 10 点、可抵上限 1 点、消耗 1 点（面值 1 元 / 100 分）、退还 9 点（面值 9 元 / 900 分）；
+  - 应付合计：券后实际租金 1 元 + 物流 1 元 + 损坏赔偿 1 元 = 3 元（300 分；`payable_block.subtotal` 含 `damage_fee.amount=100`）；
+  - 现金：已收现金 0，`net_cash = -2 元`（-200 分）→ `net_cash_direction=shortfall`，应补缴现金 2 元、应退现金 0；支付构成为乐币消耗 1 点（面值 1 元）+ 现金补缴 2 元；
+  - 定损通知 / 确认框不再出现「应退 ¥7」「应退款 ¥9」混合数字；收据显示应付合计 ¥3.00、乐币消耗 1 点（面值 ¥1.00）、乐币退还 9 点（面值 ¥9.00）、应补缴现金 ¥2.00；补缴页 `shortfall_amount=200`、`payable_total=300`、`paid_total`（现金）0、`points_consumed=1` 且数据自洽。
+- **组合覆盖**：退乐币+补现金、退乐币+退现金、仅退乐币、仅退现金、仅补现金、无资金动作，以及毛额两侧同时非零但轧差后单方向（如现金毛额 500 + 补缴毛额 300 → 净现金 200 refund）。
+
 #### 示例
 
 **例 1（无码，正常还）**：押金 De=¥3000，阶梯 30天@¥50 + 5天@¥47.5，租期 35 天（C=35），实付 T=¥3400（3000 押金 + 400 租金），实际 35 天，无逾期无定损无物流
@@ -1781,19 +1796,19 @@ checkRule() - 权限位过滤
 │  损坏赔偿          ¥{damage_amount}        │
 │  续期费用          ¥{renewal_total}       │
 │  ────────────────────────────             │
-│  应付合计          ¥{total_charged}        │
-│  其中：乐币抵扣     {gift_consumed} 点     │
-│       现金应付     ¥{cash_payable}        │
+│  应付合计          ¥{total_charged}        │  // 券后租金+物流+逾期+损坏（payable_total_cents）
+│  乐币消耗：{p_consumed} 点（面值 ¥{...}）  │
+│  乐币退还：{p_refund} 点（面值 ¥{...}）    │  // 有退还时显示
 │  ────────────────────────────             │
-│  已收（含押金）     ¥{total_paid}          │
+│  已收（含押金）     ¥{cash_collected}      │
 │  押金退还          ¥{deposit_refunded}     │
 │  ────────────────────────────             │
-│  退回乐币（仅提前归还可退超额时） {gift_refunded} 点 │
-│  退回现金          ¥{cash_refunded}        │
-│  退款合计（分列）   ¥{actual_refund}        │
+│  退回微信 / 应补缴现金（互斥，按 net_cash 方向） │
 │  前往会员中心查看 → /membership            │
 └──────────────────────────────────────────┘
 ```
+
+> **#3709 分账户口径**：收据/通知/补缴/定损/申诉/支付确认页全部复用 `computeSettlement` 分账户结果（`points_account` / `cash_account` / `payable_account`）。乐币与现金始终分列，不出现混合「实际退款合计」；现金方向唯一由 `net_cash` 决定（>0 退回微信、<0 应补缴现金、=0 无现金动作）；结算通知按实际存在项分列乐币/现金（有几项写几项，不写「仅」字，不混加乐币面值与现金合计）；补缴通知只围绕补缴义务、不引用退款进度/退款金额；补缴成功（`payment_shortfall` 回调首次把 pending 补缴记录关闭时）单独发送「补缴成功」通知（幂等，重放与并发回调不重发）；定损通知/确认框只展示现金 `refund`/`shortfall` 与乐币 `points_refund` 分列项，不出现旧「应退 ¥7」「应退款 ¥9」混合数字。
 
 各行的取值逻辑：
 - **租金**：实际天数 × 阶梯定价（与 §2.7 `computeSettlement` 同算法）
@@ -1802,11 +1817,11 @@ checkRule() - 权限位过滤
 - **损坏赔偿**：damaged 验收时 `req.DamageAmount`（申诉终审后为 adjust 金额），good 时为 0
 - **续期费用**：续期支付记录的 SUM(amount)，无续期为 0
 - **已收**：所有支付记录 SUM（租金+押金+物流费预收+续期）
-- **乐币抵扣**：仅 `rent`/`renewal`；以实际租期券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例计算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`（整点）；收据「乐币抵扣」行展示 `p_consumed`
-- **现金应付**：`C1（租金现金应付）= R_after_coupon_actual_cents − PointsToCashCents(p_consumed)`（现金一律分、乐币一律点）；押金/物流/逾期/定损等现金项单独列示，收据「现金应付」为各现金项合计
-- **退回乐币**：仅提前归还超额时 `p_refund = p_used − p_consumed`（整点），退回原批次（保留原到期日）；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；取消订单全额退还实际使用乐币为独立合法路径
-- **退回现金**：实际现金净退款（执行口径 `net_cash > 0` 部分；落库 `settlements.cash_refundable` = 实际现金净退款；API `cash_refundable` = 现金退款毛额），按分账户走微信原路退款；不得把乐币退还混入微信退款
-- **退款合计**：收据展示 = 退回现金（实际现金净退款）+ 乐币退还面值；API/breakdown `total_refund` = API `cash_refundable`（现金退款毛额，即 breakdown `cash_refundable_gross`）+ `gift_points_refunded`（乐币退还面值），分列展示不得混加；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
+- **乐币消耗**：仅 `rent`/`renewal`；以实际租期券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例计算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`（整点）；收据「乐币消耗」行取 `points_account.consumed_points`（禁止用 `order.GiftPointsUsed` 使用点数顶替）
+- **现金应付/分账户**：`points_account` / `cash_account` / `payable_account` 统一输出；`cash_paid_collected_cents` = 支付时实收现金（不因退款回调归零）；`cash_refundable_cents` 与 `cash_shortfall_cents` 互斥（按 `net_cash` 方向）；毛额 `*_gross_cents` 仅对账/明细
+- **退回乐币**：仅提前归还超额时 `p_refund = p_used − p_consumed`（整点），按 `points_account.refund_points` / `refund_cents` 分列入收据与通知；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）；取消订单全额退还实际使用乐币为独立合法路径
+- **退回现金**：`net_cash > 0` 的 `cash_account.cash_refundable_cents`，按分账户走微信原路退款；`net_cash < 0` 时输出应补缴现金 `cash_shortfall_cents`；不得把乐币退还混入微信退款
+- **退款合计**：旧混合 `total_refund` 仅兼容展示（deprecated），不得用于方向/通知/收据；乐币退还与现金退款始终分列；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio` 字段废弃）
 
 ### 关键规则

@@ -279,19 +279,33 @@ func TestShortfallNotification_Structured(t *testing.T) {
 		ShortfallAmount int64  `json:"shortfall_amount"`
 		OrderID         string `json:"order_id"`
 		Breakdown       struct {
-			Rent         int64 `json:"rent"`
-			ShippingFee  int64 `json:"shipping_fee"`
-			OverdueFee   int64 `json:"overdue_fee"`
-			DamageAmount int64 `json:"damage_amount"`
-			PaidTotal    int64 `json:"paid_total"`
+			RentAfterCouponCents int64 `json:"rent_after_coupon_cents"`
+			ShippingFeeCents     int64 `json:"shipping_fee_cents"`
+			OverdueFeeCents      int64 `json:"overdue_fee_cents"`
+			DamageAmountCents    int64 `json:"damage_amount_cents"`
+			PayableTotalCents    int64 `json:"payable_total_cents"`
+			CashPaidCents        int64 `json:"cash_paid_cents"`
+			PointsUsed           int64 `json:"points_used"`
+			PointsConsumed       int64 `json:"points_consumed"`
+			PointsRefund         int64 `json:"points_refund"`
+			CashShortfallCents   int64 `json:"cash_shortfall_cents"`
+			NetCashCents         int64 `json:"net_cash_cents"`
 		} `json:"breakdown"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(*notif.ActionData), &ad))
 	require.Equal(t, int64(15000), ad.ShortfallAmount, "shortfall 150 元 = 15000 分")
 	require.Equal(t, order.ID, ad.OrderID)
-	require.Equal(t, int64(34000), ad.Breakdown.Rent, "租金 340 元（分）")
-	require.Equal(t, int64(1000), ad.Breakdown.ShippingFee, "物流 10 元（分）")
-	require.Equal(t, int64(20000), ad.Breakdown.PaidTotal, "已付 200 元（分）")
+	require.Equal(t, int64(34000), ad.Breakdown.RentAfterCouponCents, "券后租金 340 元（分）")
+	require.Equal(t, int64(1000), ad.Breakdown.ShippingFeeCents, "物流 10 元（分）")
+	require.Equal(t, int64(0), ad.Breakdown.OverdueFeeCents)
+	require.Equal(t, int64(0), ad.Breakdown.DamageAmountCents)
+	require.Equal(t, int64(35000), ad.Breakdown.PayableTotalCents, "应付合计 350 元（分）")
+	require.Equal(t, int64(20000), ad.Breakdown.CashPaidCents, "已收现金 200 元（分，不含乐币）")
+	require.Equal(t, int64(0), ad.Breakdown.PointsUsed)
+	require.Equal(t, int64(0), ad.Breakdown.PointsConsumed)
+	require.Equal(t, int64(0), ad.Breakdown.PointsRefund)
+	require.Equal(t, int64(15000), ad.Breakdown.CashShortfallCents)
+	require.Equal(t, int64(-15000), ad.Breakdown.NetCashCents)
 }
 
 // TestRefundReceipt_ThankYouAndPayments (#1747 L-04 流程 5): 退款收据
@@ -412,9 +426,14 @@ func TestCalculatePayment_Shortfall(t *testing.T) {
 			Title   string  `json:"title"`
 			Amount  float64 `json:"amount"`
 			Details struct {
-				ShortfallAmount float64 `json:"shortfall_amount"`
-				Rent            float64 `json:"rent"`
-				PaidTotal       float64 `json:"paid_total"`
+				ShortfallAmount   float64 `json:"shortfall_amount"`
+				Rent              float64 `json:"rent"`
+				PaidTotal         float64 `json:"paid_total"`
+				CashPaidCollected float64 `json:"cash_paid_collected"`
+				PayableTotal      float64 `json:"payable_total"`
+				NetCash           float64 `json:"net_cash"`
+				PointsConsumed    int64   `json:"points_consumed"`
+				PointsRefund      int64   `json:"points_refund"`
 			} `json:"details"`
 		} `json:"data"`
 	}
@@ -426,5 +445,10 @@ func TestCalculatePayment_Shortfall(t *testing.T) {
 	require.Equal(t, 15000.0, resp.Data.Amount, "差额 150 元 = 15000 分")
 	require.Equal(t, 15000.0, resp.Data.Details.ShortfallAmount)
 	require.Equal(t, 34000.0, resp.Data.Details.Rent, "租金 340 元 = 34000 分")
-	require.Equal(t, 20000.0, resp.Data.Details.PaidTotal, "已付 200 元 = 20000 分")
+	require.Equal(t, 20000.0, resp.Data.Details.PaidTotal, "已收现金 200 元 = 20000 分（不含乐币）")
+	require.Equal(t, 20000.0, resp.Data.Details.CashPaidCollected)
+	require.Equal(t, 35000.0, resp.Data.Details.PayableTotal)
+	require.Equal(t, -15000.0, resp.Data.Details.NetCash)
+	require.Equal(t, int64(0), resp.Data.Details.PointsConsumed)
+	require.Equal(t, int64(0), resp.Data.Details.PointsRefund)
 }

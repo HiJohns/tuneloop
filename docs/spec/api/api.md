@@ -4012,15 +4012,36 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "subtotal": 500               // 合计实付 = 合同租金 + 押金 + Σ续费
       },
       "payable_block": { // 应付段
-        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（含阶梯）
+        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（标价/阶梯展示）
+        "discount_amount": 0,                                     // 优惠券抵扣（分；= actual_rent − 券后租金）
         "overdue_fee": { "amount": 0, "days": 0 },                // 逾期费（含天数）
         "shipping_fee": { "amount": 100 },                        // 物流费
-        "subtotal": 400               // 实际应付 = 实际租金 + 逾期费 + 物流费
+        "damage_fee": { "amount": 0 },                            // #3709 损坏赔偿（未争议/已裁决；争议按 #3291 隔离）
+        "subtotal": 400               // #3709 实际应付合计 = 券后实际租金 + 逾期费 + 物流费 + 损坏赔偿（与 payable_account.payable_total_cents 逐分相等）
       },
-      "net_block": { // 净额段
-        "direction": "refund",        // refund | shortfall | none（settled 且无差额为 none）
-        "amount": 100,                // 应退/应补金额（分，正数）
-        "items": []                   // fee_items 明细（与 settlement.breakdown.fee_items 同源）
+      "net_block": { // 净额段（执行口径）
+        "direction": "refund",        // #3709 唯一由 net_cash 决定：refund | shortfall | none（=0 为 none，不再回退 refund）
+        "amount": 100,                // abs(net_cash_cents)（分，正数）
+        "items": []                   // legacy fee_items 明细（仅展示，不再作为方向判定源）
+      },
+      "points_account": { // #3709 乐币分账户（点数/面值分列）
+        "used_points": 0, "cap_points": 0, "consumed_points": 0, "refund_points": 0,
+        "used_cents": 0, "consumed_cents": 0, "refund_cents": 0
+      },
+      "cash_account": { // #3709 现金分账户（全部为分）
+        "cash_paid_collected_cents": 400,  // 支付时实收现金（账本 Paid，不因退款回调归零）
+        "cash_paid_net_cents": 400,        // 现金净实收（spec 输入）
+        "cash_refundable_cents": 100,      // 执行应退现金 = max(0, net_cash_cents)
+        "cash_shortfall_cents": 0,         // 执行应补缴现金 = max(0, -net_cash_cents)
+        "net_cash_cents": 100,             // 执行净额（唯一现金方向判定源）
+        "net_cash_direction": "refund",    // refund | shortfall | none
+        "cash_refundable_gross_cents": 100, // 毛额（对账/明细，不得作为并存动作下发；deprecated cash_refundable 同口径）
+        "payable_shortfall_gross_cents": 0  // 毛额（deprecated payable_shortfall 同口径）
+      },
+      "payable_account": { // #3709 应付分账户（全部为分）
+        "rent_list_cents": 300, "coupon_discount_cents": 0, "rent_after_coupon_cents": 300,
+        "overdue_fee_cents": 0, "shipping_fee_cents": 100, "damage_fee_cents": 0,
+        "disputed_amount_cents": 0, "payable_total_cents": 400
       }
     },
     "settlement": { // 结算信息（有 settlement 记录时返回；#1785 补缴字段见下）
@@ -5809,7 +5830,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
 | wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（订单快照比例，`ratio_num/ratio_den`）、`max_gift_amount`（本单可抵上限，分，整点 cap × 100 分）。**仅 `rent`/`renewal` 可使用乐币**：优先读取订单 `points_policy_snapshot` 的 `ratio_num`/`ratio_den`（旧快照仅 `pay_ratio` 时归一化为整数比；缺失/无效才按 `gift_policies → points_policies → 0.3` 只读回退，`pay_ratio=0` 为合法 0/1 禁止抵扣），`capPoints = services.CalcPointsCap(R_after_coupon_cents, ratio_num, ratio_den)`（等价 `floor(R_after_coupon_cents × ratio_num / (100 × ratio_den))`，1 乐币 = 1 元、整点），`max_gift_amount = capPoints × 100` 分；基数仅券后租金（`rent` 取订单 `pricing_breakdown.total_amount`，`renewal` 取续期券后金额），不含押金/物流/其他费用；非 `rent`/`renewal` 类型 `max_gift_amount = 0`、`max_gift_ratio = 0`（前端据此隐藏乐币入口）。 |
-| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
+| details | object | 明细（各字段分契约；rent 含 pricing_breakdown；damage / payment_shortfall / refund 的分账户键见下方「`details` 分账户字段（#3709）」；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
+
+**`details` 分账户字段（#3709，金额分 / 乐币点分列）**:
+
+| type | 关键字段 | 说明 |
+|------|----------|------|
+| `damage` | `rent_subtotal` / `deposit` / `shipping_fee` / `paid_total` / `damage_amount` / `deposit_deduction` / `pay_amount` / `refund_amount` / `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` | `paid_total` = 支付期实收**现金**（不含乐币面值）；`pay_amount` = 现金应补缴（`cash_shortfall_cents`）、`refund_amount` = 现金应退（`cash_refundable_cents`），两者按 `net_cash` 互斥；`points_*` 为乐币点数、`points_refund_cents` 为乐币退还面值（分）；响应 `amount` = `pay_amount`（仅现金补缴，方向为退款/零时为 0）；`net_cash_direction` ∈ `refund\|shortfall\|none` |
+| `payment_shortfall` | `shortfall_amount` / `rent` / `shipping_fee` / `overdue_fee` / `damage_amount` / `payable_total` / `paid_total` / `cash_paid_collected` / `points_consumed` / `points_refund` / `net_cash` | `rent` = 券后实际租金；`payable_total` = 券后租金+物流+逾期+未争议损坏；`paid_total` = `cash_paid_collected` = 支付期实收现金（不含乐币）；`shortfall_amount` = 现金补缴额；仅当 `net_cash < 0` 时返回补缴单数据（否则 40002「无需补缴」） |
+| `refund` | `cash_refundable` / `prepaid_refunded` / `gift_refunded` / `points_refunded` / `points_refunded_cents` / `net_cash_direction`（可选 `gift_cap` / `pay_ratio`） | `cash_refundable` = 实际现金净退款（落库 `settlements.cash_refundable` = `max(0, net_cash)`）；`points_refunded`（点）/ `points_refunded_cents`（分）单列乐币退还；`net_cash_direction` 从落库 breakdown `cash_account` 读取（旧记录回退 `refund`）；不再把乐币退还与现金退款混为单一金额 |
+| `refund`（取消订单回退） | `cash_paid` / `cash_refundable` / `prepaid_used` / `prepaid_refunded` / `points_used` / `points_refunded` / `points_refunded_cents` / `cancel_refund`；旧 `total_paid` / `total_refund` / `gift_used` / `gift_refunded` | 响应 `amount` = 现金执行额 `cash_paid`；`cash_refundable` 与乐币 `points_refunded` 分列；`total_paid` / `total_refund` 为旧混合语义，**deprecated**，仅兼容展示，不得用于方向判定/新页面金额合计 |
+
+> **分账户方向规则（#3709）**：现金执行方向唯一由 `net_cash`（分）决定（>0 应退现金、<0 应补缴现金、=0 无资金动作），`net_cash_direction` 同口径；乐币点数/面值始终与现金分列，不得混加为单一「退款合计/净额」；旧 `total_refund` / `total_paid` / `cash_refundable`（毛额旧义）/ `payable_shortfall` 兼容字段标注 deprecated，新逻辑与前端新口径不读取。
 
 ### 8.11.2a 优惠码校验（预览，#2291）
 
@@ -6545,10 +6577,10 @@ JWT claims，不读该列）。
 
 **接口**: `GET /api/user/settlements/:orderId/calculate`
 
-**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/cases.md §2.7（#1743 业务口径：Re 按覆盖天数 C 封顶、逾期 = Ro×(Ca−C)、退款 = 应退原价 × 优惠比例 r、补缴 = 原价差额）。
+**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/settlement-refund-spec-v2.md v2.3（#3709 分账户统一口径：乐币按点/面值分列，现金执行方向唯一由 `net_cash_cents` 决定，`payable_block.damage_fee` / `payable_total_cents` 逐分一致）。`points_account` / `cash_account` / `payable_account` 与 `GET /api/orders/:id` 的 `fee_detail` 同名对象逐字段一致；旧字段 `total_refund` / `cash_refundable` / `payable_shortfall` / `net_block` / `fee_items` 保留兼容但标注 deprecated（`net_block` 已改用执行口径）。
 
 > #1764: `fee_items` 为逐项方向化金额（分），前端只读禁止自算：
-> 每项 amount = 该项目「已付/可抵 − 应付」；>0 → `direction: "refund"`（待退，绿），<0 → `direction: "pay"`（待补缴，红），=0 前端隐藏。总方向与 `total_refund`/`payable_shortfall` 判定一致（#1745 L-04C）。
+> 每项 amount = 该项目「已付/可抵 − 应付」；>0 → `direction: "refund"`（待退，绿），<0 → `direction: "pay"`（待补缴，红），=0 前端隐藏。`fee_items` 仅保留 legacy 展示，**不再作为方向判定源**；总方向唯一由 `net_block.direction`（`refund|shortfall|none`）= `net_cash_direction` 决定（`net_cash_cents` 经 `netCashDirection()` 产出，#3709 取代 #1745 L-04C 的旧混合判定）；旧混合 `total_refund` 为 deprecated 展示字段，不得用于方向/通知/收据。
 
 **响应**:
 ```json
@@ -6568,6 +6600,9 @@ JWT claims，不读该列）。
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
     "breakdown": {
+      "points_account": {"used_points":200,"cap_points":75,"consumed_points":75,"refund_points":125,"used_cents":20000,"consumed_cents":7500,"refund_cents":12500},
+      "cash_account": {"cash_paid_collected_cents":100000,"cash_paid_net_cents":100000,"cash_refundable_cents":4000,"cash_shortfall_cents":0,"net_cash_cents":4000,"net_cash_direction":"refund","cash_refundable_gross_cents":45000,"payable_shortfall_gross_cents":41000},
+      "payable_account": {"rent_list_cents":70000,"coupon_discount_cents":0,"rent_after_coupon_cents":70000,"overdue_fee_cents":0,"shipping_fee_cents":0,"damage_fee_cents":0,"disputed_amount_cents":0,"payable_total_cents":70000},
       "tier_segments": [{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}],
       // #3291 定损争议隔离（P6/§8）：申诉待裁决期间，争议金额挂起、不进入本期扣款。
       // 数量关系：undisputed_deductions_cents = deductions_total_cents − disputed_amount_cents；
@@ -6889,7 +6924,7 @@ POST /api/appeals/:id/agree
 
 | 接口 | 说明 |
 |------|------|
-| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流 |
+| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858/#3709，字段与订单详情 `damage` 面板同源：`damage_amount` / `actual_rent_amount` / `shipping_fee` / `deposit` / `paid_total`（支付期实收现金，不含乐币）/ `payable_total` / `refund`（现金应退）/ `shortfall`（现金应补缴）/ `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` / `cash_refundable_gross` / `payable_shortfall_gross` / `status` 等，金额全部分、乐币点分列；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流；`refund`/`shortfall` 仅现金，乐币退还由 `points_refund`/`points_refund_cents` 单列，不得混加为「应退 ¥7/应退款 ¥9」类混合数字 |
 | `POST /api/repair-appeals` | 顾客维修工单申诉（列表/关闭/审核等仍为员工接口） |
 | `POST /api/appeals`、`POST /api/appeals/:id/agree` | 顾客定损申诉/同意 |
 | `GET /api/orders/by-instrument-sn` | 乐器详情页"当前租赁中"（顾客/员工共用） |

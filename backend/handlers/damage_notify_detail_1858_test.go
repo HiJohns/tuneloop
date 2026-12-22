@@ -130,8 +130,11 @@ func TestGetNotificationDetail_DamageRef_RefundShape(t *testing.T) {
 	require.Equal(t, damageID, d["report_id"])
 	require.Equal(t, float64(100), d["damage_amount"], "damage ¥1.00 = 100 分")
 	require.Equal(t, float64(0), d["shortfall"], "no shortfall on refund shape")
-	require.Equal(t, float64(200), d["refund"], "refund = paid 300 − damage 100 = 200 分")
-	require.Equal(t, float64(300), d["paid_total"])
+	require.Equal(t, float64(200), d["refund"], "refund = paid 300 − damage 100 = 200 分（仅现金）")
+	require.Equal(t, float64(300), d["paid_total"], "#3709 paid_total = 现金实收（不含乐币）")
+	require.Equal(t, float64(0), d["points_refund"])
+	require.Equal(t, float64(200), d["net_cash"])
+	require.Equal(t, "refund", d["net_cash_direction"])
 	require.Equal(t, "pending", d["status"])
 	// raw order row stays plain — the damage object lives at ref.damage only
 	require.NotContains(t, resp.Data.Ref.Order, "damage")
@@ -163,6 +166,9 @@ func TestGetNotificationDetail_DamageRef_ShortfallShape(t *testing.T) {
 	require.NotNil(t, resp.Data.Ref.Damage)
 	require.Equal(t, float64(100), resp.Data.Ref.Damage["shortfall"])
 	require.Equal(t, float64(0), resp.Data.Ref.Damage["refund"])
+	require.Equal(t, float64(0), resp.Data.Ref.Damage["points_refund"])
+	require.Equal(t, float64(-100), resp.Data.Ref.Damage["net_cash"])
+	require.Equal(t, "shortfall", resp.Data.Ref.Damage["net_cash_direction"])
 }
 
 // TestAgreeDamage_IdempotentGuard (#1858): 二次 agree 返回 40900 且不重复发
