@@ -77,6 +77,9 @@ export default function StaffManagement() {
   // #2934 / #3492：按 business_role 派生人员管理入口——网点管理员只有「网点成员管理」+ 唯一
   // 「添加成员」（直接添加/申请双语义同处说明，不依赖 sys_perm bit10）。
   const siteEntries = resolveSiteMemberEntries(effectiveBusinessRole)
+  // #3686：商户审批计数端点为 member:invite 商户级权限，请求与入口/徽标同源门控。
+  // 仅 merchant_admin 为真（platform_admin 只读、site_admin/site_member/未知均为假）。
+  const canManageInvites = siteEntries.canManageInvites && canManageInvitesOnStaffPage(effectiveBusinessRole)
   // #2391 D2/D3：人员管理 IA 壳——Tab 策略与 `?scope=` 同步（唯一判定在 utils/staffMembersView）。
   // 角色取 `/users/me` 的权威值，落盘缓存只作请求返回前的兜底（与 siteEntries 同源）。
   const scopePolicy = resolveStaffScopePolicy(effectiveBusinessRole)
@@ -140,7 +143,17 @@ export default function StaffManagement() {
   useEffect(() => {
     fetchStaffList()
     fetchSiteTree()
-    // #2114: 待审批徽标（无权限时静默忽略）
+  }, [location])
+
+  // #3686：待审批计数只在商户管理员（canManageInvites）下发起；网点管理员/员工/
+  // 平台只读账号不请求商户审批端点（后端 member:invite 会返回 403/40305）。
+  useEffect(() => {
+    if (!canManageInvites) {
+      setInvitePending(0)
+      setTransferPending(0)
+      return
+    }
+    // #2114: 待审批徽标（失败不影响页面；商户管理员场景）
     invitesApi.pendingCount().then(res => {
       if (res.code === 20000) setInvitePending(res.data?.count || 0)
     }).catch(() => {})
@@ -148,7 +161,7 @@ export default function StaffManagement() {
     transferApi.pendingCount().then(res => {
       if (res.code === 20000) setTransferPending(res.data?.count || 0)
     }).catch(() => {})
-  }, [location])
+  }, [location, canManageInvites])
 
   useEffect(() => {
     fetchStaffList()
@@ -748,8 +761,7 @@ export default function StaffManagement() {
   // #2391 D4/D8：创建员工 / 批量导入的唯一门控（平台管理员不下发；网点角色沿用 #2934）。
   const canCreateMember = canCreateMemberOnStaffPage(businessRole)
   // #2391 D4/D8：申请/邀请管理与直属成员管理入口同样受平台管理员只读约束
-  // （保留 #3492 的 siteEntries 语义，再经 canManageInvitesOnStaffPage 收敛）。
-  const canManageInvites = siteEntries.canManageInvites && canManageInvitesOnStaffPage(businessRole)
+  // （canManageInvites 已在顶部由 siteEntries + canManageInvitesOnStaffPage 派生，#3686）。
 
   const columns = isSiteLevel
     ? allColumns.filter(col => col.key !== 'site_name')
