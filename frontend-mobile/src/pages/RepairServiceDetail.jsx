@@ -10,7 +10,7 @@ import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc, parsePhotos } from '../utils/media'
-import { adjustPendingDiff } from '../utils/repairService'
+import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
 
@@ -1039,27 +1039,39 @@ export default function RepairServiceDetail() {
                 </Button>
               </>
             )}
-            {rr.status === 'repairing' && (
-              <>
-                <Text style={labelStyle}>完成修理拍照（至少 1 张后提交）</Text>
-                <ImageUploader maxImages={9} onChange={(files) => setCompleteFiles(files)} />
-                <Button disabled={actBusy || completeFiles.length === 0} onClick={doComplete}
-                  style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#171717', color: '#FFFFFF', borderRadius: 10, fontSize: 14, fontWeight: 'bold', opacity: (actBusy || completeFiles.length === 0) ? 0.5 : 1 }}>
-                  {actBusy ? '处理中...' : `完成修理（${completeFiles.length} 张）`}
-                </Button>
-                <View onClick={() => setShowAdj(!showAdj)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
-                  <Text style={{ fontSize: 12, color: '#3F3F46', fontWeight: 'bold' }}>发起加价</Text>
-                  <Text style={{ fontSize: 12, color: '#71717A' }}>{showAdj ? '收起' : '展开'}</Text>
-                </View>
-                {showAdj && (
-                  <RepairServiceAdjustForm
-                    serviceId={orderId}
-                    onSubmitted={() => { setShowAdj(false); loadDetail() }}
-                    onCancel={() => setShowAdj(false)}
-                  />
-                )}
-              </>
-            )}
+            {rr.status === 'repairing' && (() => {
+              const base = adjustBaseCents(rr)
+              const adjustAccepted = adjustAlreadyAccepted(rr)
+              return (
+                <>
+                  <Text style={labelStyle}>完成修理拍照（至少 1 张后提交）</Text>
+                  <ImageUploader maxImages={9} onChange={(files) => setCompleteFiles(files)} />
+                  <Button disabled={actBusy || completeFiles.length === 0} onClick={doComplete}
+                    style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#171717', color: '#FFFFFF', borderRadius: 10, fontSize: 14, fontWeight: 'bold', opacity: (actBusy || completeFiles.length === 0) ? 0.5 : 1 }}>
+                    {actBusy ? '处理中...' : `完成修理（${completeFiles.length} 张）`}
+                  </Button>
+                  {adjustAccepted ? (
+                    <Text style={labelStyle}>已接受过加价，不能再次发起加价</Text>
+                  ) : (
+                    <>
+                      <View onClick={() => setShowAdj(!showAdj)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                        <Text style={{ fontSize: 12, color: '#3F3F46', fontWeight: 'bold' }}>发起加价</Text>
+                        <Text style={{ fontSize: 12, color: '#71717A' }}>{showAdj ? '收起' : '展开'}</Text>
+                      </View>
+                      {showAdj && (
+                        <RepairServiceAdjustForm
+                          serviceId={orderId}
+                          baseLaborCents={base.laborCents}
+                          baseMaterialCents={base.materialCents}
+                          onSubmitted={() => { setShowAdj(false); loadDetail() }}
+                          onCancel={() => setShowAdj(false)}
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              )
+            })()}
           </View>
         )}
 

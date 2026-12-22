@@ -60,7 +60,7 @@ describe('TECH 共享加价表单', () => {
 
     const noteInput = screen.getByPlaceholderText('请说明加价理由/费用依据')
     fireEvent.input(noteInput, { target: { value: '更换琴桥' } })
-    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 250'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(calls.length).toBeGreaterThanOrEqual(1) }, { timeout: 5000 })
     const optBody = JSON.parse(calls[0].body)
@@ -82,7 +82,7 @@ describe('TECH 共享加价表单', () => {
     fireEvent.click(screen.getByText('必选加价'))
     await waitFor(() => { expect(!!screen.queryByPlaceholderText('如 50')).toBe(true) }, { timeout: 5000 })
     fireEvent.input(screen.getByPlaceholderText('请说明加价理由/费用依据'), { target: { value: '主板损坏' } })
-    fireEvent.input(screen.getByPlaceholderText('如 200'), { target: { value: '300' } })
+    fireEvent.input(screen.getByPlaceholderText('全量，如 250'), { target: { value: '300' } })
     fireEvent.click(screen.getByText('提交加价申请'))
     await waitFor(() => { expect(alertSpy).toHaveBeenCalled() }, { timeout: 5000 })
     const blocked = calls.length === 0 &&

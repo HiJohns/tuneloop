@@ -12,6 +12,7 @@ import { photoSrc } from '../utils/media'
 import ImageUploader from './ImageUploader'
 import RepairServiceQuoteForm from './RepairServiceQuoteForm'
 import RepairServiceAdjustForm from './RepairServiceAdjustForm'
+import { adjustBaseCents, adjustAlreadyAccepted } from '../utils/repairService'
 import SegmentedTabs from './SegmentedTabs'
 
 // #3679：维修工作台初始分组白名单（与下方六 chip / groupDefs 键一致）
@@ -336,6 +337,8 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
     }
     const isOpen = expanded === `${rr.id}:adjust`
     const isCompleteOpen = expanded === `${rr.id}:complete`
+    const base = adjustBaseCents(rr)
+    const adjustAccepted = adjustAlreadyAccepted(rr)
     const adjustTypeText = rr.adjust_type === 'optional' ? '可选增项'
       : (rr.adjust_type === 'mandatory' ? '必选加价' : '加价')
     return renderRow(rr, {
@@ -356,18 +359,26 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
               </Button>
             </>
           )}
-          <Button disabled={submitting} onClick={() => toggle(rr.id, 'adjust')}
-            style={{ ...btnSecondaryStyle, opacity: submitting ? 0.5 : 1 }}>
-            {isOpen ? '收起加价' : '发起加价'}
-          </Button>
-          {isOpen && (
+          {adjustAccepted ? (
+            <Text style={labelStyle}>已接受过加价，不能再次发起加价</Text>
+          ) : (
             <>
-              <Text style={labelStyle}>发起加价（收货后维修中方可发起）</Text>
-              <RepairServiceAdjustForm
-                serviceId={rr.id}
-                onSubmitted={() => { setExpanded(''); fetchLists() }}
-                onCancel={() => setExpanded('')}
-              />
+              <Button disabled={submitting} onClick={() => toggle(rr.id, 'adjust')}
+                style={{ ...btnSecondaryStyle, opacity: submitting ? 0.5 : 1 }}>
+                {isOpen ? '收起加价' : '发起加价'}
+              </Button>
+              {isOpen && (
+                <>
+                  <Text style={labelStyle}>发起加价（收货后维修中方可发起）</Text>
+                  <RepairServiceAdjustForm
+                    serviceId={rr.id}
+                    baseLaborCents={base.laborCents}
+                    baseMaterialCents={base.materialCents}
+                    onSubmitted={() => { setExpanded(''); fetchLists() }}
+                    onCancel={() => setExpanded('')}
+                  />
+                </>
+              )}
             </>
           )}
         </View>

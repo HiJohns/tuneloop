@@ -31,7 +31,7 @@ const ADJUST_TYPES = [
   { value: 'optional', label: '可选增项', hint: '发现额外问题；用户不接受仍按原报价继续基础维修' },
 ]
 
-export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCancel }) {
+export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCancel, baseLaborCents = 0, baseMaterialCents = 0 }) {
   const [adjustType, setAdjustType] = useState('')
   const [adjustNote, setAdjustNote] = useState('')
   const [laborYuan, setLaborYuan] = useState('')
@@ -46,8 +46,19 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
   const laborCents = safeCents(laborYuan)
   const materialCents = safeCents(materialYuan)
   const totalCents = laborCents + materialCents
+  const baseLabor = Number(baseLaborCents || 0)
+  const baseMaterial = Number(baseMaterialCents || 0)
+  const baseTotal = baseLabor + baseMaterial
+  const delta = totalCents - baseTotal
+  const belowBase = totalCents < baseTotal
+  const laborBelowBase = laborCents < baseLabor
+  const materialBelowBase = materialCents < baseMaterial
 
   const submit = async () => {
+    if (totalCents < baseTotal) {
+      dialog.alert('新总价不能低于原报价合计（¥' + formatCents(baseTotal) + '）')
+      return
+    }
     const note = adjustNote.trim()
     if (!adjustType) { dialog.alert('请选择加价类型（必选加价或可选增项）'); return }
     if (!note) { dialog.alert('请填写加价说明'); return }
@@ -104,6 +115,7 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
 
   return (
     <View style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <Text style={labelStyle}>{`原报价：工时费 ¥${formatCents(baseLabor)} + 物料费 ¥${formatCents(baseMaterial)} = ¥${formatCents(baseTotal)}`}</Text>
       <Text style={labelStyle}>加价类型（必选）</Text>
       {ADJUST_TYPES.map(opt => {
         const selected = adjustType === opt.value
@@ -121,16 +133,29 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       <Text style={labelStyle}>加价说明（必填，≤200 字）</Text>
       <Textarea value={adjustNote} maxlength={200} onInput={e => setAdjustNote(getInputValue(e))}
         placeholder="请说明加价理由/费用依据" style={textareaStyle} />
-      <Text style={labelStyle}>工时费（元）</Text>
+      <Text style={labelStyle}>新工时费（全量，含原价）</Text>
       <Input style={inputStyle} type="digit" value={laborYuan}
-        onInput={e => setLaborYuan(getInputValue(e))} placeholder="如 200" />
-      <Text style={labelStyle}>物料费（元；材料/配件费，可空）</Text>
+        onInput={e => setLaborYuan(getInputValue(e))} placeholder="全量，如 250" />
+      {laborBelowBase && (
+        <Text style={{ fontSize: 11, color: '#B45309' }}>{`工时费低于原报价 ¥${formatCents(baseLabor)}`}</Text>
+      )}
+      <Text style={labelStyle}>新物料费（全量，含原价，可空）</Text>
       <Input style={inputStyle} type="digit" value={materialYuan}
-        onInput={e => setMaterialYuan(getInputValue(e))} placeholder="如 30" />
+        onInput={e => setMaterialYuan(getInputValue(e))} placeholder="全量，如 30" />
+      {materialBelowBase && (
+        <Text style={{ fontSize: 11, color: '#B45309' }}>{`物料费低于原报价 ¥${formatCents(baseMaterial)}`}</Text>
+      )}
       <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={labelStyle}>新总价（工时费+物料费）</Text>
-        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>¥{formatCents(totalCents)}</Text>
+        <Text style={labelStyle}>新总价（全量）</Text>
+        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{`¥${formatCents(totalCents)}`}</Text>
       </View>
+      <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={labelStyle}>本次增加</Text>
+        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{delta < 0 ? `-¥${formatCents(-delta)}` : `+¥${formatCents(delta)}`}</Text>
+      </View>
+      {belowBase && (
+        <Text style={{ fontSize: 12, color: '#DC2626' }}>{`新总价不能低于原报价合计（¥${formatCents(baseTotal)}）`}</Text>
+      )}
       {adjustType === 'mandatory' && (
         <>
           <Text style={labelStyle}>已产生检测/前置工时费（元，必填；用户拒绝时从退款扣除）</Text>
@@ -141,8 +166,8 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       {adjustType === 'optional' && (
         <Text style={{ fontSize: 11, color: '#71717A' }}>用户不接受时仍按原报价继续基础维修</Text>
       )}
-      <Button disabled={submitting} onClick={submit}
-        style={{ ...btnStyle, opacity: submitting ? 0.5 : 1 }}>
+      <Button disabled={submitting || belowBase} onClick={submit}
+        style={{ ...btnStyle, opacity: (submitting || belowBase) ? 0.5 : 1 }}>
         {submitting ? '处理中...' : '提交加价申请'}
       </Button>
       {onCancel && (

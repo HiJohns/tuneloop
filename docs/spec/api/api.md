@@ -5219,16 +5219,16 @@ POST /api/warehouse/orders/:id/assess-damage
 #### 7.15.9 加价申请（维修师）
 **接口**: `POST /api/repair-services/:id/adjust`
 **请求**: `{new_quote_cents, adjust_labor_cents?, adjust_material_cents?, adjust_type, adjust_note, incurred_cents?}`
-- `new_quote_cents`：新修理费总价（必填，≥0）；拆分请求必须等于 `adjust_labor_cents + adjust_material_cents`
-- `adjust_labor_cents`：新工时费（拆分请求成对必填，> 0；绝对新值，分）
-- `adjust_material_cents`：新物料费（拆分请求成对必填，≥ 0；绝对新值，分）
+- `new_quote_cents`：新修理费总价（必填，≥0；**全量（含原价）**口径）；拆分请求必须等于 `adjust_labor_cents + adjust_material_cents`；不得低于原报价合计 `quote_repair_cents + quote_material_cents`（旧 payload 等价于不得低于原修理费 `quote_repair_cents`）
+- `adjust_labor_cents`：新工时费（拆分请求成对必填，> 0；**全量（含原价）**绝对值，分）
+- `adjust_material_cents`：新物料费（拆分请求成对必填，≥ 0；**全量（含原价）**绝对值，分）
 - 拆分字段**成对提供**（`adjust_labor_cents` 与 `adjust_material_cents` 同时提供）；两者均省略 = 旧 payload 兼容形状（保持 #3622 旧语义，`adjusted_quote_cents = new_quote_cents`，两新列落 NULL）
 - `adjust_type`：加价类型，**必填** ∈ `mandatory`（必选加价，不加价无法继续维修）/ `optional`（可选增项，不接受仍按原报价继续基础维修）
 - `adjust_note`：加价说明/费用依据，**必填**，trim 后 1–200 字
 - `incurred_cents`：已产生检测/前置工时费；**必选加价必填且 > 0 且 ≤ `new_quote_cents`**；**可选增项须省略或 0**
-**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）。拆分请求落库 `adjust_labor_cents` / `adjust_material_cents` / `adjusted_quote_cents = 工时费 + 物料费`；旧 payload 落库两新列为 NULL 且 `adjusted_quote_cents = new_quote_cents`
+**说明**: 维修师发现与描述不符需加钱，提交加价申请，状态 `adjust_pending`（仅 `repairing` 可发起）。`adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents` 均为**全量（含原价）**绝对值；新总价不得低于原报价合计 `quote_repair_cents + quote_material_cents`（等于允许，允许内部结构调整）；拆分请求落库 `adjust_labor_cents` / `adjust_material_cents` / `adjusted_quote_cents = 工时费 + 物料费`；旧 payload 落库两新列为 NULL 且 `adjusted_quote_cents = new_quote_cents`；可选增项被拒（`quote_status=declined`）后可再次 adjust，基准仍为原报价；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后禁止再次发起加价（40900 `该维修单已接受过加价，不能再次发起加价`）
 **响应**: `{id, status, payable_cents, adjust_type, adjust_note, incurred_cents, new_quote_cents, adjust_labor_cents, adjust_material_cents}`（后两项仅拆分请求返回真实值）
-**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费/拆分字段只填其一（`请同时填写工时费与物料费`）/工时费或物料费为负（`工时费与物料费不能为负`）/工时费 ≤ 0（`请填写正确的工时费`）/`new_quote_cents` ≠ 工时费+物料费（`新总价与工时费、物料费之和不一致`）；40900：非 `repairing` 或缺少报价
+**错误 40002**: 缺 `adjust_type`/缺 `adjust_note`/说明超 200 字/非法类型/必选缺已产生工时费或为 0/超新报价/可选携带非零工时费/拆分字段只填其一（`请同时填写工时费与物料费`）/工时费或物料费为负（`工时费与物料费不能为负`）/工时费 ≤ 0（`请填写正确的工时费`）/`new_quote_cents` ≠ 工时费+物料费（`新总价与工时费、物料费之和不一致`）/新总价低于原报价合计（`新总价不能低于原报价合计（¥X）`）；40900：非 `repairing` 或缺少报价；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后再次发起加价（`该维修单已接受过加价，不能再次发起加价`）
 **副作用（#2090/#3622/#3662）**: 写入 `adjust_requested` 时间线，拆分请求含构成（必选：`发起必选加价：新工时费 X 元，新物料费 Y 元，新总价 Z 元，已产生检测/前置工时费 W 元，说明：<note>`；可选：`发起可选增项：新工时费 X 元，新物料费 Y 元，新总价 Z 元，说明：<note>`），旧 payload 保留旧模板；通知顾客（`action_type=repair_svc_adjust`，`ref_id`=本单 ID），拆分请求正文含类型、工时费、物料费、新总价、说明与拒绝后果（必选：拒绝将终止维修并按已产生检测/前置工时费结算退款；可选：拒绝仍按原报价继续基础维修）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
@@ -5237,6 +5237,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **接口（拒绝）**: `POST /api/user/repair-services/:id/adjust/decline`
 **接受说明**: 必选加价/可选增项通用；返回 `{payable_cents}`。补差口径：拆分请求（`adjust_labor_cents`/`adjust_material_cents` 均非空）= `max(0, (adjust_labor_cents + adjust_material_cents) − (quote_repair_cents + quote_material_cents))`；旧 payload/历史记录保持旧公式 `max(0, adjusted_quote_cents − quote_repair_cents)`。用户随后 `POST /api/pay/prepay` 支付差价，回调置 `quote_status=accepted` 且状态回到 `repairing`。
 **结算说明**: 拆分 accepted 记录结算基准 = `adjust_labor_cents + adjust_material_cents + Σ物流段实填`（新总价已含新物料费，**不重复加原 `quote_material_cents`**）；旧 payload/历史 accepted 记录保持 `adjusted_quote_cents + quote_material_cents + Σ物流段实填`；未加价/可选拒绝 = `quote_repair_cents + quote_material_cents + Σ物流段实填`；必选拒绝（含历史空类型）= `incurred_repair_cents + quote_material_cents + Σ物流段实填`。
+**已接受后限制**: 已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后禁止再次 `POST /api/repair-services/:id/adjust`（返回 409/40900 `该维修单已接受过加价，不能再次发起加价`）。
 **拒绝说明**: 仅 `adjust_pending` 可响应，按 `adjust_type` 分流：
 - `optional` 可选增项 → `quote_status=declined`，状态回到 `repairing`（继续按原报价维修），响应 `{status:"repairing", action:"continue"}`；
 - `mandatory` 必选加价（及历史空类型）→ `quote_status=declined`，状态置 `done_repair`（待发回），响应 `{status:"done_repair", action:"stopped"}`，发回结算扣除已产生检测/前置工时费（不得全额退款），与回程实际物流费一并结清（不采用加价中的新物料费）。
