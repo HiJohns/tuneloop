@@ -368,20 +368,20 @@ export default function Profile() {
               {isPureTech ? (
                 <>
                   {/* #2089 纯维修师：待报价（角标）/ 维修中 / 已完成 / 系统通知 */}
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
                 <View className="text-2xl mb-1 relative">
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">待报价</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=working')}>
                 <View className="text-2xl mb-1">
                   🛠️
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">维修中</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=done')}>
                 <View className="text-2xl mb-1">
                   ✅
                 </View>
@@ -429,7 +429,7 @@ export default function Profile() {
                 </View>
               )}
               {isTech && (
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
                 <View className="text-2xl mb-1 relative">
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}

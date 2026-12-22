@@ -14,6 +14,9 @@ import RepairServiceQuoteForm from './RepairServiceQuoteForm'
 import RepairServiceAdjustForm from './RepairServiceAdjustForm'
 import SegmentedTabs from './SegmentedTabs'
 
+// #3679：维修工作台初始分组白名单（与下方六 chip / groupDefs 键一致）
+const REPAIR_GROUP_KEYS = ['pending_quote', 'pending_payment', 'shipping', 'working', 'pending_return', 'done']
+
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
   shipping: '寄送中', pending_repair: '待维修', repairing: '维修中', adjust_pending: '加价待确认',
@@ -53,7 +56,7 @@ const btnSecondaryStyle = {
 }
 const labelStyle = { fontSize: 12, color: '#71717A' }
 
-export default function TechRepairSections() {
+export default function TechRepairSections({ initialGroup = '' } = {}) {
   const [loading, setLoading] = useState(true)
   const [pendingQuotes, setPendingQuotes] = useState([])
   const [pendingPay, setPendingPay] = useState([]) // #2088：已报价·待付款（pending_payment）
@@ -107,12 +110,18 @@ export default function TechRepairSections() {
       setDoneList(dItems)
       setFetchError(false) // #2130：任一成功响应即视为拉取成功
       // #2148：首次加载后默认选中第一个非空组（用户手动点选后不再自动切换）
+      // #3679：显式合法 initialGroup 优先（即使该组为空）；否则保持首个非空组逻辑
       if (!userPickedRef.current) {
-        const firstNonEmpty = [
-          ['pending_quote', qItems], ['pending_payment', pItems], ['shipping', svItems],
-          ['working', wItems], ['pending_return', rItems], ['done', dItems],
-        ].find(([, items]) => items.length > 0)
-        setActiveGroup(firstNonEmpty ? firstNonEmpty[0] : 'pending_quote')
+        const requested = typeof initialGroup === 'string' ? initialGroup.trim() : ''
+        if (REPAIR_GROUP_KEYS.includes(requested)) {
+          setActiveGroup(requested)
+        } else {
+          const firstNonEmpty = [
+            ['pending_quote', qItems], ['pending_payment', pItems], ['shipping', svItems],
+            ['working', wItems], ['pending_return', rItems], ['done', dItems],
+          ].find(([, items]) => items.length > 0)
+          setActiveGroup(firstNonEmpty ? firstNonEmpty[0] : 'pending_quote')
+        }
       }
     } catch (e) {
       // #2130：拉取失败不再静默置空——置错误态，由面板内错误卡+重试呈现

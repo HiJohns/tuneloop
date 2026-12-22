@@ -391,7 +391,7 @@ export default function MyRepairs() {
         <View className="bg-white rounded-2xl shadow-sm p-4 mt-4">
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B', marginBottom: 8, display: 'block' }}>维修师工作台</Text>
           {/* #2084：工作台内容内联（省一跳）；独立页 /tech-repair-workbench 保留（RS-02 深链） */}
-          <TechRepairSections />
+          <TechRepairSections initialGroup={(searchParams.get('group') || '').trim()} />
         </View>
       )}
       {/* #3656 Rev3：商户服务单列表（仅 service_scopes 含 all；GET /api/admin/repair-services?scope=all） */}
