@@ -6,7 +6,7 @@
 - build: 1.0.d37d0d738edf
 - commit: d37d0d738edf24ef1b1818ce7fffe47585c5f6c7
 - dirty: false
-- gate: not recorded (docs/evidence/3699/pre-ready-3699.json absent)
+- gate: PASS (pre-ready-3699.json @ 20261222-140435)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
@@ -42,7 +42,7 @@
 - commit: d37d0d738edf24ef1b1818ce7fffe47585c5f6c7
 - dirty: false
 - plan_sha256: 665a0a5fb1817a2023a050e3c5a4ee50bfef20e8f2c282f8cdc0c9960dd474b4
-- head: d37d0d738edf24ef1b1818ce7fffe47585c5f6c7
+- head: f644584451c1ecc3a33661cc9a50f542b83c336b
 
 ### 契约三向核对
 
