@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "issue": 3700,
-  "build": "1.0.c2e167ef29fd",
-  "commit": "c2e167ef29fd095e6d57d3b6c6fc45016a720910",
-  "plan_sha256": "0bbe1bfc85760427601ae76c3c9f2db48834801284b672b9a72ffbc670b73238",
+  "build": "1.0.5b87946a98b4",
+  "commit": "5b87946a98b42c94170583543d7b5cee0113c998",
+  "plan_sha256": "273f63880ca03e0af810aded3cebdb7b1bb4ac6cce21f9373384d1edfa02f271",
   "dirty": false,
   "environment": "heavy node worktree (branch issue-3700, base origin/develop); Node 22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
   "checks_applied": [
@@ -21,10 +21,10 @@
       "artifacts": [
         "docs/evidence/3700/R1-safe-area-render.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；SAFE_AREA_RENDER_EXIT=0 CLASSIC_NAV_INSET=48 DIFFERENT_DEVICE_INSET=60 GESTURE_NAV_ZERO=0 INVALID_INFO_ZERO=0 NO_HARDCODED_PIXEL=1 SAFE_PADDING_HELPER=1 PLATFORM_WEAPP_INSET=48 BOTTOMNAV_CLASSIC_PADDING=54 BOTTOMNAV_GESTURE_PADDING=6 BOTTOMNAV_TABS_CLICKABLE=1 PAGESHELL_VAR_CLASSIC=48 PAGESHELL_VAR_GESTURE=0 HOME_CART_BOTTOM_CLASSIC=144 HOME_CART_BOTTOM_GESTURE=96 HOME_VIEWPORT_EXCLUDES_NAV=1 NEGATIVE_OLD_LAYOUT_REJECTED=1",
-      "actual": "RESULT: PASS; CLASSIC_NAV_INSET=48; DIFFERENT_DEVICE_INSET=60; GESTURE_NAV_ZERO=0; INVALID_INFO_ZERO=0; NO_HARDCODED_PIXEL=1; SAFE_PADDING_HELPER=1; PLATFORM_WEAPP_INSET=48; BOTTOMNAV_CLASSIC_PADDING=54; BOTTOMNAV_GESTURE_PADDING=6; BOTTOMNAV_TABS_CLICKABLE=1; PAGESHELL_VAR_CLASSIC=48; PAGESHELL_VAR_GESTURE=0; HOME_CART_BOTTOM_CLASSIC=144; HOME_CART_BOTTOM_GESTURE=96; HOME_VIEWPORT_EXCLUDES_NAV=1; NEGATIVE_OLD_LAYOUT_REJECTED=1; SAFE_AREA_RENDER_EXIT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`SAFE_AREA_RENDER_EXIT=0` `CLASSIC_NAV_INSET=48` `DIFFERENT_DEVICE_INSET=60` `GESTURE_NAV_ZERO=0` `INVALID_INFO_ZERO=0` `NO_HARDCODED_PIXEL=1` `SAFE_PADDING_HELPER=1` `PLATFORM_WEAPP_INSET=48` `BOTTOMNAV_CLASSIC_PADDING=54` `BOTTOMNAV_GESTURE_PADDING=6` `BOTTOMNAV_TABS_CLICKABLE=1` `PAGESHELL_VAR_CLASSIC=48` `PAGESHELL_VAR_GESTURE=0` `HOME_CART_BOTTOM_CLASSIC=144` `HOME_CART_BOTTOM_GESTURE=96` `HOME_VIEWPORT_EXCLUDES_NAV=1` `NEGATIVE_OLD_LAYOUT_REJECTED=1`",
+      "actual": "RESULT: PASS; CLASSIC_NAV_INSET=48; DIFFERENT_DEVICE_INSET=60; GESTURE_NAV_ZERO=0; INVALID_INFO_ZERO=0; NO_HARDCODED_PIXEL=1; SAFE_PADDING_HELPER=1; PLATFORM_WEAPP_INSET=48; BOTTOMNAV_CLASSIC_PADDING=54; BOTTOMNAV_GESTURE_PADDING=6; BOTTOMNAV_TABS_CLICKABLE=1; PAGESHELL_VAR_CLASSIC=48; PAGESHELL_VAR_GESTURE=0; HOME_CART_BOTTOM_CLASSIC=144; HOME_CART_BOTTOM_GESTURE=96; HOME_VIEWPORT_EXCLUDES_NAV=1; NEGATIVE_OLD_LAYOUT_REJECTED=1; SAFE_AREA_RENDER_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
       "expected": "同左",
-      "negative": "BottomNav 仍固定 paddingBottom:6；Home 购物车仍固定 bottom:96 或未扣安全区视口；PageShell 未下发 CSS var；手势 inset 仍加空白；硬编码机型像素导致两机型同值；非法输入抛错或非 0；共享页 helper/类/CSS/viewport-fit 缺失；旧形态未被拒；vitest 非 0 → 对应 token 反向",
+      "negative": "BottomNav 仍固定 `paddingBottom:6`；Home 购物车仍固定 `bottom:96` 或未扣安全区视口；PageShell 未下发 CSS var；手势 inset 仍加空白；硬编码机型像素导致两机型同值；非法输入抛错或非 0；共享页 helper/类/CSS/`viewport-fit` 缺失；旧形态未被拒；vitest 非 0 → 对应 token 反向",
       "negative_result": "R1 可证伪负例：旧固定 paddingBottom:6 / cart bottom:96 被 NEGATIVE_OLD_LAYOUT_REJECTED=1 的同一判据拒绝（BOTTOMNAV_CLASSIC_PADDING=54、HOME_CART_BOTTOM_CLASSIC=144 方可判绿）；手势 inset=0 时 padding=6 且 cart=96，不额外留白；非法/越界信息归 0；两机型 inset 不同证明无硬编码像素；runner 对任一 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
       "pass": true
     },
@@ -35,11 +35,11 @@
       "artifacts": [
         "docs/evidence/3700/R2-regression-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_SAFE_AREA_CSS=1 H5_SAFE_AREA_CSS=1 WEAPP_RAW_HTML_COUNT=0",
-      "actual": "RESULT: PASS; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_SAFE_AREA_CSS=1; H5_SAFE_AREA_CSS=1; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_SAFE_AREA_CSS=1` `H5_SAFE_AREA_CSS=1` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "RESULT: PASS; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_SAFE_AREA_CSS=1; H5_SAFE_AREA_CSS=1; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
       "expected": "同左",
-      "negative": "任一 ESLint/定向回归/构建非 0；no-undef>0；构建 CSS 缺 .safe-area-pb 或安全区变量/env；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 npm run smoke 或全量后端测试作为行级命令（不允许，由批次 gate 承担）；任一 token 不符",
-      "negative_result": "R2 可证伪负例：ESLint no-undef=0；9 个定向 vitest（安全区新测试 + 首页滚动/排序/默认分类/缓存 + 滚动契约/桥接 + profile 滚动/角标）全绿；fresh build:h5/build:weapp exit 0；构建 CSS 命中 .safe-area-pb 与安全区 var/env；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；runner 对任一非 0、no-undef>0、CSS 缺失或计数>0 判 FAIL，本轮全为期望值",
+      "negative": "任一 ESLint/定向回归/构建非 0；`no-undef>0`；构建 CSS 缺 `.safe-area-pb` 或安全区变量/env；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 或全量后端测试作为行级命令（不允许，由批次 gate 承担）；任一 token 不符",
+      "negative_result": "R2 可证伪负例：ESLint no-undef=0；12 个定向 vitest（安全区新测试含 R1/R4-R8 + 首页滚动/排序/默认分类/缓存 + 滚动契约/桥接/前缀/丢失 + cart/profile 滚动 + checkout 底栏留白 + profile 角标）全绿；fresh build:h5/build:weapp exit 0；构建 CSS 命中 .safe-area-pb 与安全区 var/env；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；runner 对任一非 0、no-undef>0、CSS 缺失或计数>0 判 FAIL，本轮全为期望值",
       "pass": true
     },
     {
@@ -49,11 +49,81 @@
       "artifacts": [
         "docs/evidence/3700/R3-docs-sync.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_UI_SAFE_AREA=1 DOC_H5_WEAPP_SAFE_AREA=1 DOCS_CHECK_EXIT=0",
-      "actual": "RESULT: PASS; DOC_UI_SAFE_AREA=1; DOC_H5_WEAPP_SAFE_AREA=1; DOCS_CHECK_EXIT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_SAFE_AREA=1` `DOC_H5_WEAPP_SAFE_AREA=1` `DOCS_CHECK_EXIT=0`",
+      "actual": "RESULT: PASS; DOC_UI_SAFE_AREA=1; DOC_H5_WEAPP_SAFE_AREA=1; DOCS_CHECK_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
       "expected": "同左",
-      "negative": "ui.md 缺 #3700/--safe-area-bottom/safe-area-inset-bottom/经典三键导航/手势导航/禁止硬编码；h5-weapp-differences.md 缺 A36/#3700/safeArea/PageShell；任一 token 0",
+      "negative": "ui.md 缺 `#3700`/`--safe-area-bottom`/`safe-area-inset-bottom`/`经典三键导航`/`手势导航`/`禁止硬编码`；h5-weapp-differences.md 缺 `A36`/`#3700`/`safeArea`/`PageShell`；任一 token 0",
       "negative_result": "R3 可证伪负例：ui.md 必须含 #3700/--safe-area-bottom/safe-area-inset-bottom/经典三键导航/手势导航/禁止硬编码，h5-weapp-differences.md 必须含 A36/#3700/safeArea/PageShell；缺任一词对应 token 为 0 则 FAIL，本轮两文档断言均为 1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3700.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R4-cart-bottom-bar.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CART_RENDER_EXIT=0` `CART_BAR_CLASSIC_TOTAL=72` `CART_BAR_GESTURE_TOTAL=24` `CART_SCROLL_SAFE_PADDING=1` `CART_BAR_VISIBLE_CLICKABLE=1`",
+      "actual": "RESULT: PASS; CART_BAR_CLASSIC_TOTAL=72; CART_BAR_GESTURE_TOTAL=24; CART_SCROLL_SAFE_PADDING=1; CART_BAR_VISIBLE_CLICKABLE=1; CART_RENDER_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
+      "expected": "同左",
+      "negative": "Cart 底栏仍固定 `pb-6` 无 `safeBottomPadding(24)`；手势仍加固定空白；cart-scroll 留白未叠加安全区变量；「去结算」不可见/不可点；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R4 可证伪负例：Cart 底栏/ScrollView 均为 safeBottomPadding 计算值（非固定 pb-6/pb-24）；经典总底距 24+48=72、手势 24，负例旧固定值不满足该判据；lib test 断言 scaffold「去结算」按钮可见可点且点击不报错；runner 对 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3700.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R5-checkout-batch-bar.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CHECKOUT_BATCH_RENDER_EXIT=0` `CHECKOUT_BATCH_BAR_CLASSIC_TOTAL=72` `CHECKOUT_BATCH_BAR_GESTURE_TOTAL=24` `CHECKOUT_BATCH_CLEARANCE_ABOVE_BAR=1` `CHECKOUT_BATCH_CTA_VISIBLE=1`",
+      "actual": "RESULT: PASS; CHECKOUT_BATCH_BAR_CLASSIC_TOTAL=72; CHECKOUT_BATCH_BAR_GESTURE_TOTAL=24; CHECKOUT_BATCH_CLEARANCE_ABOVE_BAR=1; CHECKOUT_BATCH_CTA_VISIBLE=1; CHECKOUT_BATCH_RENDER_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
+      "expected": "同左",
+      "negative": "Batch 底栏未加 `safeBottomPadding(24)`；spacer 未随实测 offsetHeight=156 增至 172 且 > 底栏；「确认支付」不可见；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R5 可证伪负例：BatchCheckout 底栏 paddingBottom 为 safeBottomPadding(24)（经典 72 / 手势 24）；offsetHeight 夹具 156 时 clearance 172 > 156（共享页 clearance 载体为 checkout-batch-scroll paddingBottom），旧未加安全区/未跟随 height 形态不满足该判据；「确认支付」按钮存在；runner 对 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3700.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R6-detail-bottom-panel.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DETAIL_RENDER_EXIT=0` `DETAIL_PANEL_CLASSIC_PADDING=64` `DETAIL_PANEL_GESTURE_PADDING=16` `DETAIL_CART_BOTTOM_CLASSIC=144` `DETAIL_CTA_CLICKABLE=1`",
+      "actual": "RESULT: PASS; DETAIL_PANEL_CLASSIC_PADDING=64; DETAIL_PANEL_GESTURE_PADDING=16; DETAIL_CART_BOTTOM_CLASSIC=144; DETAIL_CTA_CLICKABLE=1; DETAIL_RENDER_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
+      "expected": "同左",
+      "negative": "Detail 底栏仍 `padding:16` 无 safeBottom；购物车仍固定 `bottom:96`；「加入购物车」不可见/不可点；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R6 可证伪负例：Detail 底栏 paddingBottom 经典 64 / 手势 16、悬浮购物车 bottom 144/96，旧固定 16/96 不满足该判据；点击「加入购物车」后文案变为「已加入购物车」证明 CTA 可点；runner 对 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3700.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R7-profile-edit-sheet.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`EDIT_SHEET_RENDER_EXIT=0` `EDIT_SHEET_CLASSIC_PADDING=72` `EDIT_SHEET_GESTURE_PADDING=24` `EDIT_SHEET_ACTIONS_CLICKABLE=1`",
+      "actual": "RESULT: PASS; EDIT_SHEET_CLASSIC_PADDING=72; EDIT_SHEET_GESTURE_PADDING=24; EDIT_SHEET_ACTIONS_CLICKABLE=1; EDIT_SHEET_RENDER_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
+      "expected": "同左",
+      "negative": "EditProfileModal 仍固定 `padding:24` 无 safeBottom；取消/保存不可点或取消不关闭；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R7 可证伪负例：Profile 编辑资料弹层 paddingBottom 经典 72 / 手势 24，旧固定 24 不满足该判据；取消/保存按钮可见且点击取消关闭弹层；runner 对 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3700.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R8-platform-fallback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PLATFORM_FALLBACK_EXIT=0` `PLATFORM_WEAPP_FALLBACK_INSET=48` `PLATFORM_WEAPP_BOTH_THROW_ZERO=0`",
+      "actual": "RESULT: PASS; PLATFORM_WEAPP_FALLBACK_INSET=48; PLATFORM_WEAPP_BOTH_THROW_ZERO=0; PLATFORM_FALLBACK_EXIT=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance build=1.0.5b87946a98b4 # commit=5b87946a98b42c94170583543d7b5cee0113c998 # dirty=false",
+      "expected": "同左",
+      "negative": "getWindowInfo throws 未回退 getSystemInfoSync（缓存 `{}`）→ fallback inset 0；两者都 throws 抛错或返回非 0；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R8 可证伪负例：getWindowInfo throws 后必须回退 getSystemInfoSync 得 inset=48（旧 catch 缓存 {} 会得 0），两者皆 throws 返回 0 不抛出；runner 对 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
       "pass": true
     }
   ]
