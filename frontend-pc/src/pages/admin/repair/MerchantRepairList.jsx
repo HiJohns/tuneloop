@@ -33,11 +33,12 @@ const statusColors = {
 }
 const svcTimelineLabels = {
   created: '创建维修单', technician_selected: '选择维修师', reassigned: '转派', quoted: '维修师报价',
-  quote_accepted: '接受报价', paid: '支付成功', shipped: '乐器寄出',
+  quote_accepted: '接受报价', quote_declined: '拒绝报价', paid: '支付成功', shipped: '乐器寄出',
+  received_by_tech: '维修师收货', received_by_staff: '网点代收货', repair_started: '开始维修',
   adjust_requested: '维修师发起加价', adjust_accepted: '同意加价',
   adjust_paid: '补差价到账', adjust_declined: '拒绝加价', leg_fee: '分段物流费登记',
   repair_completed: '完成修理', settled: '发回结算', reviewed: '提交评价',
-  shortfall_paid: '补缴到账',
+  shortfall_paid: '补缴到账', payment_timeout: '支付超时关闭',
 }
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
@@ -63,6 +64,16 @@ const svcStatusColors = {
   done_repair: 'lime', closed: 'green',
 }
 const yuan = (cents) => (cents == null ? '-' : `¥${formatCents(cents)}`)
+
+// #3677：详情支付汇总拆分口径（made = 现金 + 优惠抵扣）。
+function paymentBreakdown(payments) {
+  const made = Number(payments?.made_cents || 0)
+  const coupon = Number(payments?.coupon_discount_cents || 0)
+  const cash = payments?.cash_paid_cents != null
+    ? Number(payments.cash_paid_cents)
+    : Math.max(0, made - coupon)
+  return { made, coupon, cash }
+}
 
 function formatRangeTag(range) {
   if (!Array.isArray(range) || range.length === 0) return ''
@@ -411,7 +422,16 @@ function ServiceList({ access, activeOrderId = '' }) {
     { title: '顾客', dataIndex: 'customer_name', key: 'customer_name', render: (v, r) => `${v || '-'}${r.customer_phone ? ` ${r.customer_phone}` : ''}` },
     { title: '维修师', dataIndex: 'technician_name', key: 'technician_name', render: (v) => v || '-' },
     { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(quoteTotal(r)) },
-    { title: '已付', dataIndex: 'paid_cents', key: 'paid_cents', render: (v) => yuan(v) },
+    { title: '已付', dataIndex: 'paid_cents', key: 'paid_cents', render: (v, r) => {
+      const coupon = Number(r.coupon_discount_cents || 0)
+      if (coupon <= 0) return yuan(v)
+      return (
+        <div>
+          <div>{yuan(v)}</div>
+          <div style={{ fontSize: 12, color: '#71717A' }}>优惠抵扣 {yuan(coupon)}</div>
+        </div>
+      )
+    } },
     { title: '待补缴', dataIndex: 'shortfall_cents', key: 'shortfall_cents', render: (v) => (v > 0 ? yuan(v) : '-') },
     { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: (v) => (v ? formatBeijingDateTimeShort(v) : '-') },
     { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: (v) => (v ? formatBeijingDateTimeShort(v) : '-') },
@@ -525,9 +545,13 @@ function ServiceList({ access, activeOrderId = '' }) {
                 {
                   key: 'payments', label: '支付汇总',
                   children: payments
-                    ? `已付 ${yuan(payments.made_cents)}` +
-                      (payments.refund_cents > 0 ? ` ｜ 已退 ${yuan(payments.refund_cents)}` : '') +
-                      (payments.pending_shortfall_cents > 0 ? ` ｜ 待补缴 ${yuan(payments.pending_shortfall_cents)}` : '')
+                    ? (() => {
+                        const b = paymentBreakdown(payments)
+                        return `已付 ${yuan(b.made)}` +
+                          (b.coupon > 0 ? `（实付现金 ${yuan(b.cash)} ｜ 优惠抵扣 ${yuan(b.coupon)}）` : '') +
+                          (payments.refund_cents > 0 ? ` ｜ 已退 ${yuan(payments.refund_cents)}` : '') +
+                          (payments.pending_shortfall_cents > 0 ? ` ｜ 待补缴 ${yuan(payments.pending_shortfall_cents)}` : '')
+                      })()
                     : '-',
                 },
               ]}

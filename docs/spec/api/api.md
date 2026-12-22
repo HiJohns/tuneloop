@@ -5153,7 +5153,8 @@ POST /api/warehouse/orders/:id/assess-damage
 **门控**: `authRequired` + `ExplicitTenantScope()`；handler 内统一谓词门控（`service_scopes` 为空/网点/平台 → HTTP 403 / `{code:40305,message:"当前账号无权执行此操作"}`；不再挂 cus_perm `repair:read`）
 **参数**: `scope=all|mine`（商户员工仅 `all`；纯维修师仅 `mine`；组合 `all|mine`；越权 403/40305，非法值 400/40002）、`start`/`end`（ISO8601，可选；过滤 **`created_at ∈ [start,end)`**）、`page`、`page_size`（白名单 **25/50**，默认 25）、`status`（csv）
 **排序**: 固定 `created_at DESC`（不再按 `updated_at`）
-**返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
+**返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, cash_paid_cents, coupon_discount_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
+**支付汇总口径（#3677）**: `paid_cents = Σ(amount + coupon_discount)`、`cash_paid_cents = Σ(amount)`、`coupon_discount_cents = Σ(coupon_discount)`，均取 `order_type='repair' AND type='payment' AND status='paid'`；全额优惠 waived（`amount=0, coupon_discount=原价`）`paid_cents=原价`（非 0），补缴已支付的新 paid 记录计入已付，未支付订单三者为 0。`shortfall_cents = Σ(amount)` 取 `order_type='repair' AND type='payment' AND status='pending' AND method='shortfall'`，与详情 `payments.pending_shortfall_cents` 同源同值。
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
 **维修师（#3656 Rev3）**: 纯维修师 `scope=mine` 仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一谓词 `allowsServiceOrder`，双键 Sub/本地 users.id）；网点上下文访问服务单列表/详情 → 403/40305 或 403/40300。
 
@@ -5182,6 +5183,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **接口**: `GET /api/user/repair-services/:id`
 **说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新总价 = 新工时费 + 新物料费；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`quote_status`
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
+**支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
@@ -8428,6 +8430,33 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - 审计：action=`user.org_nickname_update`，resource_type=`user`，resource_id=目标用户，details 含 `tenant_id` / `target_user_id` / `from` / `to`（值相同为 no-op，不写行、不写审计）。
 - 详情只读回显：`GET /api/admin/staff/:id` 的 `data` 新增 `org_nickname`（调用方租户下的组织昵称；未设返回空串），供编辑页回填；既有 `name` 仍是个人姓名。
 - 展示优先级与顾客侧规则见 §1.8；顾客场合不得读取组织昵称（`docs/spec/ui/ui.md` §1.7）。
+
+#### 10.18.6.2 `PUT /api/users/:id` 的 `roles`（维修师兼任，#3678）
+
+**接口**: `PUT /api/users/:id`（`SysPermUserUpdate`）
+
+**目的**: 支持商户级维修师傅兼任 `merchant_staff`（商户直属员工）或 `merchant_admin`（商户管理员），二者互斥；修改兼任角色时必须保留 `repair_technician`（能力权威 = IAM `user_org_relations.functional_roles[]`）。
+
+**入参（可选扩展，与既有单值 `role` 互斥）**:
+
+| 字段 | 类型 | 规则 |
+|---|---|---|
+| `roles` | string[]（可选） | nil = 未提交；`[]` = 显式空集合（非法）。仅目标为**既有维修师傅**时允许；合法集合恰为 `["repair_technician"]` / `["repair_technician","merchant_staff"]` / `["repair_technician","merchant_admin"]`（trim + 小写 + 去重保序） |
+| `role` + `roles` 同时提交 | — | `400 40002`（`role 与 roles 不能同时提交`） |
+| `roles` + `site_id` 同时提交 | — | `400 40002`（`维修师兼任角色不支持同时修改归属网点`） |
+| 校验失败 | — | 全部在任何 IAM 调用 / DB 写入之前返回 `400 40002`（零写入）：空集合或缺 `repair_technician` → `维修师角色集合必须包含 repair_technician`；`merchant_staff` 与 `merchant_admin` 同时出现 → `商户直属员工与商户管理员不能同时兼任`；含 `site_admin`/`site_member` 或其它未知码 → `只允许维修师兼任商户直属员工或商户管理员`；目标非既有技师且无 `technician_profiles` 行 → `仅维修师傅支持配置兼任角色`；目标组织属网点域 → `400 40002` + `维修师傅为商户级角色，请由商户管理员创建`（复用 `services.IsSiteDomainOrg` 与 `services.SiteScopeTechnicianMessage`） |
+
+**既有单值 `role` 通道保持不变**: 白名单仍为 `site_member` / `site_admin` / `merchant_staff` / `repair_technician`，单值 `role=merchant_admin` 仍返回 `403 40301` 且零 IAM 调用（#2375）；网点域写技师守卫不变（#2849）。
+
+**写入语义（`roles` 路径）**:
+
+- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）；集合未变化时视为 no-op（不写角色、不调 IAM、不写审计）。
+- IAM 同步（`iam_sub` 非空）：关系角色按主角色映射（admin 组合 → `OWNER`；staff 组合 / 纯技师 → `STAFF`，经 `services.ToIAMRole`）；`services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；随后仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）；顺序固定「先 assign desired、再 remove stale」。
+- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；其余 IAM 失败进 `data.role_errors` 非阻断（#2375 D3）。
+- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`。
+- 该路径**不改** `site_members` / `merchant_members` 行（技师为商户级，不写 `merchant_members`，见 #3258 D-3）。
+
+**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标（`role_badges`，固定展示序含「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
 
 #### 10.18.7 激活员工（IAM 关系角色与权限模板，#2540）
 

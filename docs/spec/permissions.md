@@ -42,6 +42,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > **权威来源（#2626 D1/D2）**：IAM `user_org_relations`（`role` + `functional_roles[]`）是唯一权威；本地 `users.role` / `users.roles` 只是**派生镜像**，禁止独立赋值。一人可多角色：`users.roles` 存多值集合，`users.role` 存派生主角色（派生优先级 `merchant_admin > site_admin > repair_technician > merchant_staff > site_member`；`namespace_admin` / `sys_admin` 直接保留）。派生唯一实现 = `backend/services/role_derive.go::DeriveRoles`；`users.role` 仅用于兼容旧读路径（三步走：镜像多值 → 前端改读 → 删列）。
 >
 > 术语说明：「`site_admin`」的准确读法是「**级别 = site 的组织上的 ADMIN 组织角色**」，它是派生标签而非独立词汇；沟通中继续使用这些模板码，但**写库与判据只用**「组织角色 / 功能角色 / 组织级别」三词，禁止新增 `*_admin` / `*_staff` 形态的存储列。
+>
+> **维修师兼任口径（#3678）**：`repair_technician` 可兼任 `merchant_staff` **或** `merchant_admin`（二者互斥，不能同时兼任；`site_admin`/`site_member` 不参与商户级兼任）。IAM `functional_roles` 为权威；`PUT /api/users/:id` 的 `roles` 集合写入经 `DeriveRoles` 写本地镜像，切换兼任时先 assign 目标集合（保留 `repair_technician`）再仅回收不再需要的旧兼任码（`merchant_staff`/`merchant_admin`）；组合身份在登录上下文徽标与 `GET /api/site-members/me` 的 `repair_access` 中体现（#3656 Rev3）。
 
 #### Owner 与 Admin 分层（#3255）
 

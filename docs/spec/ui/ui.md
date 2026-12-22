@@ -759,8 +759,8 @@ setInterval(() => {
 **金刚区（快捷入口）**（#2053 / #2177）:
 - 顾客：`租赁记录` → `/my-leases`；`维修记录` → `/my-repairs`（列表含进行中 + 已完成筛选）；`待支付` → `/my-leases?status=reserved`；`服务中` → `/my-leases?status=in_lease`（#2177 由原「待付款 / 服务中 / 维修中」调整为 4 项，顺序：租赁记录 / 维修记录 / 待支付 / 服务中）
 - 员工：`乐器管理` → `/staff/instruments`；`接收` → `/staff/receiving`；`发货` → `/staff/shipping`（中转网点成员另显示 `中转工作台`）
-- **纯维修师**（`isPureTechnician`＝`repair_technician` 且无 site 角色，#2089）：`待报价`（角标=待报价数 → `/my-repairs?tab=service`）/ `维修中`（同目标）/ `已完成`（同目标）/ `系统通知` → `/messages`
-- **员工兼师傅**（site 角色 + `repair_technician`，#2089）：员工项 + `待报价`（第 5 项，角标同上）；参数判定 roles 来自 `GET /site-members/me`（= 网点角色 ∪ JWT `fn_roles`，#2082）
+- **纯维修师**（`isPureTechnician`＝`repair_technician` 且无 site 角色，#2089）：`待报价`（角标=待报价数 → `/my-repairs?tab=service&group=pending_quote`）/ `维修中`（→ `/my-repairs?tab=service&group=working`）/ `已完成`（→ `/my-repairs?tab=service&group=done`）/ `系统通知` → `/messages`；工作台初始分组经 `group` 查询参数传递（白名单 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`，H5 与 weapp 共用）；无 `group` 或非法 group 回退首个非空组
+- **员工兼师傅**（site 角色 + `repair_technician`，#2089）：员工项 + `待报价`（第 5 项，角标同上，→ `/my-repairs?tab=service&group=pending_quote`）；参数判定 roles 来自 `GET /site-members/me`（= 网点角色 ∪ JWT `fn_roles`，#2082）
 - **历史可达性**：会员中心「历史记录」区（`租赁历史` → `/my-leases?status=completed`；`维修历史` → `/my-repairs?tab=service`，#2053）；承租历史亦经 `MyLeases`「已完成」Tab，维修历史亦经 `/my-repairs`「已完成」筛选
 - **双端一致性（#2053 整改 / #2177 调整）**：H5 `pages/Profile.jsx` 与 weapp `pages-weapp/Profile.jsx` 各自实现，**两侧顾客金刚区一致**（租赁记录 / 维修记录 / 待支付 / 服务中，4 项）；「租赁记录」由原抽屉「我的租赁」上移至金刚区，抽屉不再保留该行；weapp 访客（`isGuest`）灰态分支保持 3 项（待付款 / 服务中 / 维修中）不变
 
@@ -1378,6 +1378,8 @@ API 来源：
 - 网点级（`site_admin`/`site_member`）：`tabs=["warranty"]`、默认维修工单；仅本网点，工单范围 `all`/`mine`（`all`=本网点全部、`mine`=本站点 `created_by` 本人）；**无服务单 Tab、不请求服务单接口**（接口 403）；保留「填物流发回」动作（`return_pending`）+ **待验收乐器列表**（本站点 `repair_completed`，`repair/acceptance`，「去验收」→ `/repair?instrument_id=`，#1892）。
 - 平台/系统管理员、顾客/未知：`tabs=[]`，不请求任何内部列表端点；不显示 Tab。
 - 默认 Tab 由 `default_tab` 决定；显式 `?tab=service|legacy` 优先；旧 `scope=site` 已移除；接口 403/异常显示中文错误文案与重试，不显示误导性空态；不新增原生 HTML 交互/媒体标签（仅 Taro 组件）。
+
+- **工作台初始分组（#3679）**：`TechRepairSections` 接受 `initialGroup`（来源 `useSearchParams().get('group')`，白名单六组 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`）；显式 `?group=<key>` 于首次加载选中该组（可为空组），无 `group` 或非法值回退第一个非空组默认逻辑（`pending_quote → pending_payment → shipping → working → pending_return → done`，全空回退 `pending_quote`）；用户手动点选状态格后不再自动切换（含刷新/排序重取）；个人中心入口映射：待报价→`pending_quote`、维修中→`working`、已完成→`done`。
 
 **交互**：
 - 列表项点击 → `/repair-request?request_id=` 或 `/repair?instrument_id=`（`nav()` 跨端封装）
@@ -3114,6 +3116,11 @@ const handleSyncUsersFromIAM = async () => {
 - 员工编辑页（`StaffEdit.jsx`）角色初值做域判定：该用户**无网点归属**（无 `site_id`）且历史 `role` 为网点角色（`site_member`/`site_admin`）时回填 `商户直属员工`；正常网点员工保持原值。该修正只影响表单初始值，不回写后端、不改列表返回。
 - 编辑页角色项同时展示**全部角色集合**（`describeRoleSet`，来源后端 `roles[]` 多值集合，中文名以 ` · ` 连接、空集合显示 `—`；主角色仍由单值 `Select` 编辑，多选编辑归 `#2580`）。
 
+**#3678 维修师编辑页归属只读与兼任角色**（`frontend-pc/src/pages/StaffEdit.jsx` + `frontend-pc/src/utils/staffForm.js`）：
+- 维修师编辑页（`resolveStaffFormMode` = `technician`）的「归属」显示**只读** `直属商户（维修师傅）`（与直属员工一致），不显示/不允许「归属网点」选择，保存不提交 `site_id`；
+- 维修师角色区：固定只读「角色 = 维修师傅」+「兼任角色」单选（可清空 = 仅维修师傅；可选项仅 `商户直属员工`（`merchant_staff`）与 `商户管理员`（`merchant_admin`），二者互斥，网点级角色不出现在选项中）；保存提交 `roles` 完整集合（始终保留 `repair_technician`，即 `["repair_technician"]` / `["repair_technician","merchant_staff"]` / `["repair_technician","merchant_admin"]`），不再提交单值 `role`；
+- 其它类型编辑页（网点员工 / 直属员工 / 平台角色）主角色仍为既有单值 `Select`；通用多角色多选（`site_members.roles`）仍归 `#2580`。
+
 **#3301 编辑页「组织昵称（本商户）」字段**（`frontend-pc/src/pages/StaffEdit.jsx`）：
 - 「姓名」字段保持个人姓名（`users.name`，可写），不回写组织昵称；
 - 新增「组织昵称（本商户）」输入（`org_nickname`，≤64）：明示「只影响本商户；留空则显示个人姓名」；留空/空串 = 清除本商户昵称，展示回退个人姓名；
@@ -3622,12 +3629,13 @@ const handleSyncUsersFromIAM = async () => {
 > - **#3622/#3662 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`新总价`（历史记录保留 `新修理费总价`），补差按 `新总价 −（原修理费 + 原物料费）`；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「工时费（元）」「物料费（元；材料/配件费，可空）」+ 实时只读「新总价（工时费+物料费）」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；#3679 初始分组：有 `?group=` 时按白名单（pending_quote / pending_payment / shipping / working / pending_return / done）选中指定初始组，无/非法时默认首个非空组；用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「工时费（元）」「物料费（元；材料/配件费，可空）」+ 实时只读「新总价（工时费+物料费）」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
 > - **#2090 通知**：新服务流通知（创建→师傅 / 报价·加价·拒绝→顾客或师傅 / 已寄出→师傅与商户管理员）在消息中心渲染操作按钮：`repair_svc_quote`→「进入维修工作台」；`repair_svc_review`→「查看报价」；`repair_svc_adjust`→「查看加价并确认」；`repair_svc_receive`/商户 `info`→「查看维修单」（均跳 `/repair-service-detail?order_id=…`）
 > - **#3673 完成修理强制拍照留痕**：`repairing`「完成修理」前必须完成修理拍照留档（共享 `ImageUploader`，至少 1 张、最多 9 张；未选择照片时提交按钮禁用，点击兜底提示「请先拍照留档」）；成功后「完成修理」时间线照片在服务单详情「进度记录」与 PC 维修管理详情 Modal「状态时间线」展示（裸 key 映射 `/uploads/media/<key>`，可预览）；历史无照片记录保持可读；H5 与 weapp 共用同一 `.jsx`。
+> - **#3677 维修服务支付汇总与优惠抵扣展示**：详情「费用明细」在 `coupon_discount_cents > 0` 时展示「实付现金 / 优惠码抵扣 / 已付合计」三行（`made_cents` 含优惠，已付合计 = 实付现金 + 优惠码抵扣，全额优惠已支付不得显示 ¥0.00）；无优惠时保留「已付合计」单行；同一 `.jsx` H5/weapp 共用；PC 服务单列表「已付」与详情 Modal 支付汇总同口径。
 > - **#2297 维修服务详情·物流面板与角色**：`paid`（已支付·待寄出）顾客显示「寄出乐器」（收件地址/维修师/编码/物流公司/单号/确认寄出，RS-04）；`done_repair` 且 `isStaffView` 员工显示「寄回物流（顾客收件信息）+ 实际物流费 + 确认发回并结算」；`shipping` 员工收货拍照；`pending_repair` 员工开始；`repairing` 完成。顾客不显示员工面板；详情动作必须绑定当前维修单 ID，空 ID 不得发请求。
 > - **#2297 通知入口**：顾客已寄出 → 维修师 `repair_svc_receive`、商户管理员 `info`（`ref_type=repair_service`）均显示「查看维修单」，跳 `/repair-service-detail?order_id=…`；空 ID 不渲染按钮。
 > - PC 后台：维修服务全量列表 + 评价（评分/留言/照片）展示；**#2229：网点管理员**（`site_admin`）在「待报价」行可**转派**给本商户其他在册维修师（弹窗：目标师傅下拉 + **原因必填**；提示「先线下与顾客沟通同意」；转派留痕时间线/审计）。**#3123 转派下拉数据源**：目标师傅下拉走窄读选项端点（方法 GET；路径 `/api/technician-options`，守卫 `repair:read`，只返回 `id`/`name`），不依赖维修师档案页权限（档案页为 `member:invite` 的商户级人员管理）；#2229 顾客信息完整展示（不脱敏——受控商户口径不适用）
@@ -4435,7 +4443,7 @@ components/
 - **认领**：`can_claim=true` 的维修师对 `worker_id` 为空且非 `closed/cancelled` 的行显示「认领」；调用 `POST /api/repair-requests/:id/claim`，成功 `认领成功` 并刷新，409（已被其他维修师认领/已结束）显示明确中文错误。
 - **错误显式化**：任何非 `20000`/网络异常（含 403/40300/40305）显示显式错误 Alert（如「当前账号无权执行此操作」/「加载维修工单失败」），不得以「暂无数据」空表掩盖。
 - **深链**：`/repair/requests?tab=service&order_id=<id>` 切服务单并直接 `GET /api/user/repair-services/:id` 打开详情 Modal（不受默认筛选/分页影响）；消息中心维修服务通知使用同一 URL。
-- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。
+- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。**#3677 支付展示**：服务单列表「已付」列展示 `paid_cents` 合计；当 `coupon_discount_cents > 0` 时附行显示「优惠抵扣 ¥X」；详情 Modal「支付汇总」展示 `已付 ¥X`，优惠 >0 时附「（实付现金 ¥Y ｜ 优惠抵扣 ¥Z）」，并保留已退/待补缴。
 - **移动端 `/my-repairs`**：只消费 `repair_access`；商户员工默认服务单（`GET /api/admin/repair-services?scope=all&page=1&page_size=25`）；纯维修师默认服务单工作台（`/repair-services?scope=mine`）；网点级仅维修工单且不请求服务单接口；组合身份同时显示本商户服务单列表与维修师工作台；工单按 `work_scopes` 请求 `scope=all` 或 `mine`+`unassigned`；403/异常中文错误+重试；顾客视图不变。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
