@@ -65,7 +65,7 @@
       "assert": "exit 0；首行 provenance；含 `R4_BUILD_EXIT=0`、`R4_TARGETED_OK=1`、`R4_LEGACY_ASSERTIONS_UPDATED=1`、`R4_TEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS：exit 0；R4_BUILD_EXIT=0 R4_TARGETED_OK=1 R4_LEGACY_ASSERTIONS_UPDATED=1 R4_TEST_EXIT=0；VERIFY: PASS；RESULT: PASS",
       "expected": "4 项 token 全为期望值",
-      "negative": "Go 编译/定向测试失败（含 `TestDamagePanel_DisputeIsolation_3291` 旧断言 50000/20000、`TestRefundPath2_AcceptThenStaffRefund` 因 `scan_time=time.Now()` 时间漂移逾期进入补缴） → `R4_BUILD_EXIT`/`R4_TARGETED_OK`/`R4_TEST_EXIT` 非期望值；旧断言未翻转（含 `settlement_dispute_3291_test.go` 未翻到 40000/10000、`refund_flow_test.go` 未固定 `refundFlowScanTime`/`2026-07-30T12:00:00Z` 或仍含 `\"scan_time\": time.Now().UTC()`） → `R4_LEGACY_ASSERTIONS_UPDATED=0` 或测试失败",
+      "negative": "Go 编译/定向测试失败（含 `TestDamagePanel_DisputeIsolation_3291` 旧断言 50000/20000、`TestRefundPath2_AcceptThenStaffRefund` 因 scan_time=time.Now() 时间漂移逾期进入补缴） → `R4_BUILD_EXIT`/`R4_TARGETED_OK`/`R4_TEST_EXIT` 非期望值；旧断言未翻转（含 settlement_dispute_3291_test.go 未翻到 40000/10000、refund_flow_test.go 未固定 `refundFlowScanTime`/`2026-07-30T12:00:00Z` 或仍含 \"scan_time\": time.Now().UTC()） → `R4_LEGACY_ASSERTIONS_UPDATED=0` 或测试失败",
       "negative_result": "已执行负例检测：Go build 与定向回归（含翻转后的旧断言：unsettled net_block=none、收据乐币/现金分列、净额/毛额分列、3602/1746/1858/2453 用例、#3291 面板 40000/10000）全部 exit 0；refund_flow_test.go 固定 refundFlowScanTime=2026-07-30T12:00:00Z（无时间漂移、逾期=0），接受定损走 deposit_refunding → 员工退款 → completed；R4 静态门锁定 refundFlowScanTime/日期锚点并禁止 scan_time time.Now().UTC() 回潮。",
       "pass": true
     },
@@ -79,7 +79,7 @@
       "assert": "exit 0；首行 provenance；含 `R5_API_ACCOUNTS=1`、`R5_API_NETBLOCK=1`、`R5_API_PAYABLE=1`、`R5_UI_ACCOUNTS=1`、`R5_CASES_ACCOUNTS=1`、`R5_SPEC_ACCOUNTS=1`、`R5_DOC_PANEL=1`、`R5_ENDPOINTS_OK=1`；末行 `RESULT: PASS`",
       "actual": "PASS：exit 0；R5_API_ACCOUNTS=1 R5_API_NETBLOCK=1 R5_API_PAYABLE=1 R5_UI_ACCOUNTS=1 R5_CASES_ACCOUNTS=1 R5_SPEC_ACCOUNTS=1 R5_DOC_PANEL=1 R5_ENDPOINTS_OK=1；VERIFY: PASS；RESULT: PASS",
       "expected": "8 项 token 全为期望值",
-      "negative": "任一文档未同步/缺锚点或 `settlement-accounting-rules.md` 仍写“面板预览沿用 #3291 D-9 不扣逾期” → `R5_DOC_PANEL=0` 或对应 token 为 0；端点未注册 → `R5_ENDPOINTS_OK=0`",
+      "negative": "任一文档未同步/缺锚点或 settlement-accounting-rules.md 仍写“面板预览沿用 #3291 D-9 不扣逾期” → `R5_DOC_PANEL=0` 或对应 token 为 0；端点未注册 → `R5_ENDPOINTS_OK=0`",
       "negative_result": "已执行负例检测：api.md 分账户 details/ref.damage/净额方向（旧 total_refund 方向表述已移除）、ui.md 定损通知/收据/补缴页契约、cases.md 截图订单期望数字与组合规则、spec 分账户契约与 deprecated 说明、accounting/cases/spec 面板 supersede 记录均命中；端点 extract 含 orders/:id 与 settlements/:id/calculate。",
       "pass": true
     }
