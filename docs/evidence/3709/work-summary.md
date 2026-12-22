@@ -6,7 +6,7 @@
 - build: 1.0.cbfb781fe330
 - commit: cbfb781fe330d1a31b0822edb907ee3283b9616a
 - dirty: false
-- gate: FAIL (pre-ready-3709.json @ 20261222-170308)
+- gate: PASS (pre-ready-3709.json @ 20261222-170416)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
@@ -42,7 +42,7 @@
 - commit: cbfb781fe330d1a31b0822edb907ee3283b9616a
 - dirty: false
 - plan_sha256: a3f09055be07f968750841b86253e595c0c9d89ff6296ce3ac97d06007621a7b
-- head: 62db4f56f65170aba0449f9b31b7bcbef6ae8b1f
+- head: 0fe3f152fe333337cde9275ee55df7b95eed6fa3
 
 ### 契约三向核对
 
