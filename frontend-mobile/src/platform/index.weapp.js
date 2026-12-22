@@ -9,6 +9,7 @@ import { shouldUseAppDialog, toNativeModalOptions, fromNativeModalResult } from 
 import { decideBackAction } from '../utils/backNav.mjs'
 // #3230: 身份/会话键按构建期环境命名空间隔离（同 appid 跨环境共用 Storage）。
 import { createEnvScopedStorage, purgeLegacySessionKeys, resolveEnvNamespace } from './envStorage'
+import { computeBottomSafeInset } from '../utils/safeArea'
 
 // #2267: weapp 复用原生页面显示钩子
 export const useDidShow = Taro.useDidShow
@@ -333,6 +334,31 @@ export const getWindowSize = () => {
 export const getStatusBarHeight = () => {
   const info = getSystemInfoCached()
   return info.statusBarHeight || 0
+}
+
+let cachedWindowInfo = null
+const getWindowInfoCached = () => {
+  if (!cachedWindowInfo) {
+    try {
+      if (typeof Taro.getWindowInfo === 'function') {
+        cachedWindowInfo = Taro.getWindowInfo()
+      } else {
+        cachedWindowInfo = Taro.getSystemInfoSync()
+      }
+    } catch {
+      cachedWindowInfo = {}
+    }
+  }
+  return cachedWindowInfo
+}
+
+// #3700: 底部系统安全区（Android 经典三键导航栏 / iOS home indicator），
+// 运行期从 window/safeArea 信息计算，禁止硬编码机型像素。
+export const getSafeAreaBottomInset = () => computeBottomSafeInset(getWindowInfoCached())
+
+export const getViewportHeight = () => {
+  const info = getWindowInfoCached()
+  return Math.max(0, (Number(info.windowHeight) || 667) - getSafeAreaBottomInset())
 }
 
 // Weapp: wrap Taro.createCameraContext() for FaceVerify camera flow.

@@ -37,7 +37,7 @@ export default function BottomNav({ active = '', badges = {}, tenant = '', navig
 
   return (
     <View className="absolute bottom-0 left-0 right-0 py-2 flex justify-around items-center z-50 shadow-2xl"
-      style={{ backgroundColor: '#5A3B24', borderTop: '1px solid #4E321E' }}
+      style={{ backgroundColor: '#5A3B24', borderTop: '1px solid #4E321E', paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}
     >
       {tabs.map((tab, i) => {
         const isActive = active === tab.key

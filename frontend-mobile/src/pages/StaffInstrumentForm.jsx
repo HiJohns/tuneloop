@@ -421,7 +421,7 @@ export default function StaffInstrumentForm() {
         <OptionSheet title={picker.title} options={picker.options} onSelect={selectOption} onClose={() => setPicker(null)} />
       )}
 
-      <View className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t">
+      <View className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t safe-area-pb">
         <Button
           onClick={handleSubmit}
           disabled={loading || snExists}

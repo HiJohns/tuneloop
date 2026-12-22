@@ -69,6 +69,7 @@
 - **大 Tab + 状态金刚区**：复杂历史和状态追踪页面采用一级双轨制大 Tab + 下方图标过滤层，路径扁平化。
 - **无缝条件渲染**：有数据时精美卡片、无数据时极简插画 + 跳转链接，闭环写在同一页面，保证视觉饱满度。
 - **常驻功能绝对脱离**：底部导航条/结算面板作为独立 DOM 节点（`absolute bottom-0 z-50`），锁定外层视口（`h-screen overflow-hidden`），确保滚动时底盘不动。
+- **底部安全区（#3700）**：底部自定义 TabBar / 固定操作区 / 底部弹层必须避开运行时底部系统安全区（Android 经典三键导航栏、iOS home indicator），功能区完整显示在系统导航栏上方、图标文字可见可点。weapp 由平台层从 `safeArea`/`safeAreaInsets` 运行时计算 bottom inset，经 `PageShell` 下发 CSS 变量 `--safe-area-bottom`，供 `BottomNav` 内联 padding 与 `.safe-area-pb` 底栏类（`calc(16px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))`）消费；H5 使用 `env(safe-area-inset-bottom)`（`viewport-fit=cover`）。手势导航（无三键导航栏）下 inset=0，禁止额外留白；禁止硬编码机型像素，必须按运行时可获得的窗口/安全区信息计算。使用 `100vh` / 固定高度容器 / 底部定位 / 自定义 TabBar 的页面必须同步扣除或补偿底部安全区，保证底部控件可见可点、页面内容可达。
 - **内部滚动容器显式可滚动契约（#3370，用户可见契约；族清单单一来源见 #3370）**：凡在「固定视口高度 + `overflow:hidden`」根层（`h-screen` / `height:100vh`）内承载滚动内容的容器，必须在**容器自身**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`，三项缺一即不可滚。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`vite.config.mjs` 的 alias 生效），`scrollY` / `showScrollbar` 不生效；`minHeight: 0` 不可省（flex 列子项默认 `min-height: auto`，只加 `overflowY` 仍会被内容撑高）。weapp 侧用原生 `<ScrollView scrollY>` 自带滚动，**两端用户可见结果须等价**（内容区滚动、页首/底栏不动；机制差异登记见 `docs/cases/h5-weapp-differences.md` §7）。
 
 ### 1.6 日期与时间显示规范（强制）
@@ -1387,7 +1388,8 @@ API 来源：
 - 扫码入口：员工/维修师视图提供扫码按钮 → `/receiving-repair-scan` 或 `/repair?instrument_id=`
 - 列表项文本分行：SN / 状态各自 `<View>` 包裹（ui.md:110）
 
-**底部导航（#2083 统一约定）**：
+**底部导航（#2083 统一约定；底部安全区 #3700）**：
+- **底部安全区**：`components-weapp/BottomNav.jsx` 的 `paddingBottom = 6 + getSafeAreaBottomInset()`（背景铺底、图标文字位于系统经典三键导航栏上方）；H5 `components/BottomNav.jsx` 使用 `env(safe-area-inset-bottom)`；手势导航 inset=0 时保持原 padding，不额外留白。
 - **tabs 一律由 `components/BottomNav.jsx`（H5）/ `components-weapp/BottomNav.jsx`（weapp）按当前账户角色构造**，页面只传 `active` / `badges`（H5 另传 `navigate`；weapp Home 另传 `tenant` 以透传 `tab_params`）。**禁止页面自行拼 `tabs` 数组**（#2083 事故根因：各页显隐口径漂移，Profile 漏过滤导致纯师傅仍见租赁）。
 - 判定统一 `utils/role.js` 的 `isPureTechnician(roles)`（roles 来自 `GET /site-members/me` = 网点角色 ∪ JWT `fn_roles`）：纯维修师（无 `site_admin`/`site_member`）隐藏「商城」tab（H5 + weapp 一致，#1884；#2175 由原「租赁」tab 更名）。
 - 导航语义统一：首页/商城/我的用 tab 切换（weapp `switchTab`）；维修 tab 员工 → `my-repairs`、顾客 → `tech-list`（weapp 以 `navigateTo`，栈深 ≥9 时 `reLaunch`；同一 tab 重复点击 no-op）。
