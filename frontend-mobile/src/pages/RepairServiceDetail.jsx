@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Textarea, Image, Video, Button, Input } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
-import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
+import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi, useDidShow } from '../platform'
 import { formatBeijingDate } from '../utils/format'
 import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
@@ -219,7 +219,12 @@ export default function RepairServiceDetail() {
     setActBusy(false)
   }
 
-  useEffect(() => { loadDetail() }, [])
+  // #3697：首次挂载及每次页面再次显示（weapp onShow / H5 visibilitychange·pageshow）重新拉取详情；
+  // 先置 loading 避免刷新窗口内旧状态按钮（如已接受报价后的「拒绝报价」）可点击。
+  useDidShow(() => {
+    setLoading(true)
+    loadDetail()
+  })
   // #2122: 寄回物流费默认按预估（物流费预估分→元），可编辑为实际
   useEffect(() => {
     if (detail?.repair && retFeeYuan === '') {
