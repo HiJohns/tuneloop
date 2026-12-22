@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3686,
+  "build": "1.0.7d01a8de5895",
+  "commit": "7d01a8de5895d1ab82b6715e5b4aa05fe5f524e4",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3686.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3686/R1-pc-pending-count-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_PENDING_RENDER_EXIT=0 UI_SITE_ADMIN_INVITES_CALLS=0 UI_SITE_ADMIN_TRANSFER_CALLS=0 UI_SITE_ADMIN_ENTRY_VISIBLE=0 UI_SITE_ADMIN_RUNTIME_ERRORS=0 UI_SITE_MEMBER_PENDING_CALLS=0 UI_SYSTEM_ADMIN_PENDING_CALLS=0 UI_MERCHANT_INVITES_CALLS=1 UI_MERCHANT_TRANSFER_CALLS=1 UI_MERCHANT_ENTRY_VISIBLE=1 UI_MERCHANT_BADGE_TOTAL=5 UI_MERCHANT_UNCACHED_INVITES_CALLS=1 UI_MERCHANT_UNCACHED_TRANSFER_CALLS=1 NEGATIVE_UNGUARDED_PENDING_CALLS=2",
+      "actual": "exit 0; PC_PENDING_RENDER_EXIT=0 UI_SITE_ADMIN_INVITES_CALLS=0 UI_SITE_ADMIN_TRANSFER_CALLS=0 UI_SITE_ADMIN_ENTRY_VISIBLE=0 UI_SITE_ADMIN_RUNTIME_ERRORS=0 UI_SITE_MEMBER_PENDING_CALLS=0 UI_SYSTEM_ADMIN_PENDING_CALLS=0 UI_MERCHANT_INVITES_CALLS=1 UI_MERCHANT_TRANSFER_CALLS=1 UI_MERCHANT_ENTRY_VISIBLE=1 UI_MERCHANT_BADGE_TOTAL=5 UI_MERCHANT_UNCACHED_INVITES_CALLS=1 UI_MERCHANT_UNCACHED_TRANSFER_CALLS=1 NEGATIVE_UNGUARDED_PENDING_CALLS=2; RESULT: PASS",
+      "expected": "同左",
+      "negative": "site_admin/site_member/system_admin 任一端点调用 >0；merchant_admin 漏请求或徽标非 5 或入口不可见；uncached 场景未请求；naive 负例未检出；runtime errors >0；Chromium 缺失当 SKIP；任一 token 反向",
+      "negative_result": "Negative assertions red-verified: site_admin/site_member/system_admin make 0 pending-count requests, merchant_admin requests both endpoints once with badge total 5, uncached merchant_admin loads after /users/me, and the naive unguarded component is detected with 2 calls (NEGATIVE_UNGUARDED_PENDING_CALLS=2).",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3686.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3686/R2-static-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_STATIC_TEST_EXIT=0 GATE_SITE_ADMIN=0 GATE_SITE_MEMBER=0 GATE_MERCHANT_ADMIN=1 GATE_SYSTEM_ADMIN=0 GATE_PLATFORM_STAFF=0 STATIC_PENDING_TOTAL=2 STATIC_GUARDED_TOTAL=2 STATIC_EFFECT_DEPS_OK=1 STATIC_NEGATIVE_OLD_GATE_RED=1",
+      "actual": "exit 0; PC_STATIC_TEST_EXIT=0 GATE_SITE_ADMIN=0 GATE_SITE_MEMBER=0 GATE_MERCHANT_ADMIN=1 GATE_SYSTEM_ADMIN=0 GATE_PLATFORM_STAFF=0 STATIC_PENDING_TOTAL=2 STATIC_GUARDED_TOTAL=2 STATIC_EFFECT_DEPS_OK=1 STATIC_NEGATIVE_OLD_GATE_RED=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "角色真值不符；pendingCount 未受 canManageInvites 守卫或调用数非 2；依赖缺 location/canManageInvites；旧无门控负例未判红；node 测试非 0；任一 token 反向",
+      "negative_result": "Negative assertions red-verified: role truth table denies all non-merchant roles, the old unguarded useEffect snippet fails the same guard check (STATIC_NEGATIVE_OLD_GATE_RED=1), and the real StaffManagement effect passes.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3686.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3686/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_REGRESSION_EXIT=0 PC_BUILD_EXIT=0",
+      "actual": "exit 0; PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_REGRESSION_EXIT=0 PC_BUILD_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ESLint 非 0 或 no-undef>0；既有定向 Node 回归失败；构建非 0；以全量后端测试或 go test 作为行级命令（不允许，由批次 gate 承担）；任一 token 反向",
+      "negative_result": "Negative assertions red-verified: ESLint reports no-undef=0, regression node tests pass, and fresh PC build exits 0.",
+      "pass": true
+    }
+  ]
+}
