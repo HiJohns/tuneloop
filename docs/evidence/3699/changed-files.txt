@@ -1,0 +1,17 @@
+backend/handlers/warehouse.go
+backend/handlers/warehouse_test.go
+docs/evidence/3699/R1-backend-status-filter.txt
+docs/evidence/3699/R2-frontend-pagination-render.txt
+docs/evidence/3699/R3-regression-lint.txt
+docs/evidence/3699/R4-weapp-build.txt
+docs/evidence/3699/R5-docs-sync.txt
+docs/evidence/3699/changed-files.txt
+docs/evidence/3699/evidence.json
+docs/evidence/3699/plan.md
+docs/evidence/3699/pre-ready-3699.json
+docs/evidence/3699/work-summary.md
+docs/spec/api/api.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/staff-orders-pagination-3699.test.jsx
+frontend-mobile/src/pages/StaffOrders.jsx
+scripts/verify-3699.sh

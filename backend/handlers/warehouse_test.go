@@ -59,6 +59,122 @@ func TestListWarehouseOrders(t *testing.T) {
 	assert.Greater(t, len(response.Data.List), 0)
 }
 
+func TestListWarehouseOrdersStatusCSV(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testfixtures.SetupTestDB(t)
+
+	tenantID := uuid.New().String()
+	seeds := []struct {
+		id     string
+		status string
+	}{
+		{"00000000-0000-4000-8000-000000000001", models.OrderStatusPaid},
+		{"00000000-0000-4000-8000-000000000002", models.OrderStatusPendingShipment},
+		{"00000000-0000-4000-8000-000000000003", models.OrderStatusPaid},
+		{"00000000-0000-4000-8000-000000000004", models.OrderStatusPendingShipment},
+		{"00000000-0000-4000-8000-000000000005", models.OrderStatusDamageAppealing},
+		{"00000000-0000-4000-8000-000000000006", models.OrderStatusCompleted},
+		{"00000000-0000-4000-8000-000000000007", models.OrderStatusCancelled},
+		{"00000000-0000-4000-8000-000000000008", models.OrderStatusCompleted},
+		{"00000000-0000-4000-8000-000000000009", models.OrderStatusCancelled},
+	}
+	for _, seed := range seeds {
+		order := models.Order{
+			ID: seed.id, TenantID: tenantID, UserID: uuid.New().String(),
+			InstrumentID: uuid.New().String(), OrgID: tenantID, Status: seed.status,
+		}
+		testfixtures.SeedOrderParents(t, db, &order)
+		require.NoError(t, db.Create(&order).Error)
+	}
+	// Force identical updated_at so ordering must fall back to the id DESC tiebreaker.
+	sameTime := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+	require.NoError(t, db.Model(&models.Order{}).
+		Where("tenant_id = ?", tenantID).
+		UpdateColumn("updated_at", sameTime).Error)
+
+	handler := NewWarehouseHandler()
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		ctx := c.Request.Context()
+		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	router.GET("/api/warehouse/orders", handler.ListOrders)
+
+	type orderRow struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	type listResponse struct {
+		Code int `json:"code"`
+		Data struct {
+			List     []orderRow `json:"list"`
+			Total    int64      `json:"total"`
+			Page     int        `json:"page"`
+			PageSize int        `json:"pageSize"`
+		} `json:"data"`
+	}
+	doGet := func(rawQuery string) listResponse {
+		req := httptest.NewRequest("GET", "/api/warehouse/orders"+rawQuery, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+		var resp listResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		assert.Equal(t, 20000, resp.Code)
+		return resp
+	}
+
+	// Unfiltered total is the whole seeded set (9) so we can prove total is filtered below.
+	all := doGet("")
+	assert.Equal(t, int64(len(seeds)), all.Data.Total)
+
+	// Multi-status filtering, page 1/page 2, same updated_at -> id DESC tiebreaker.
+	page1 := doGet("?status=paid,pending_shipment&page=1&pageSize=1")
+	require.Equal(t, int64(4), page1.Data.Total)
+	require.Len(t, page1.Data.List, 1)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000004", page1.Data.List[0].ID)
+	assert.Contains(t, []string{models.OrderStatusPaid, models.OrderStatusPendingShipment}, page1.Data.List[0].Status)
+
+	page2 := doGet("?status=paid,pending_shipment&page=2&pageSize=1")
+	require.Equal(t, int64(4), page2.Data.Total)
+	require.Len(t, page2.Data.List, 1)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000003", page2.Data.List[0].ID)
+	assert.NotEqual(t, page1.Data.List[0].ID, page2.Data.List[0].ID)
+	assert.Greater(t, page1.Data.List[0].ID, page2.Data.List[0].ID)
+
+	// Leading/trailing spaces and empty fragments are ignored.
+	trimmed := doGet("?status=%20paid%20,pending_shipment,")
+	require.Equal(t, int64(4), trimmed.Data.Total)
+	require.Len(t, trimmed.Data.List, 4)
+	for _, row := range trimmed.Data.List {
+		assert.Contains(t, []string{models.OrderStatusPaid, models.OrderStatusPendingShipment}, row.Status)
+	}
+
+	// All-blank status fragments behave like no filter.
+	blank := doGet("?status=%20,%20")
+	assert.Equal(t, int64(len(seeds)), blank.Data.Total)
+
+	// Single-value compatibility.
+	paidOnly := doGet("?status=paid")
+	require.Equal(t, int64(2), paidOnly.Data.Total)
+	require.Len(t, paidOnly.Data.List, 2)
+	for _, row := range paidOnly.Data.List {
+		assert.Equal(t, models.OrderStatusPaid, row.Status)
+	}
+
+	// Negative case: completed,cancelled must not leak paid/pending_shipment rows.
+	terminal := doGet("?status=completed,cancelled")
+	require.Equal(t, int64(4), terminal.Data.Total)
+	require.Len(t, terminal.Data.List, 4)
+	for _, row := range terminal.Data.List {
+		assert.Contains(t, []string{models.OrderStatusCompleted, models.OrderStatusCancelled}, row.Status)
+		assert.NotEqual(t, models.OrderStatusPaid, row.Status)
+		assert.NotEqual(t, models.OrderStatusPendingShipment, row.Status)
+	}
+}
+
 func TestUpdateShipping(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)

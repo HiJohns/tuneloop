@@ -4375,10 +4375,12 @@ GET /api/warehouse/orders
 **查询参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| status | string | 订单状态 (preparing/shipped/in_lease/returning) |
+| status | string | 订单状态；支持单个状态或逗号分隔多状态（如 `paid,pending_shipment,damage_appealing`），前导/尾随空格与空片段忽略；状态条件同时作用于 `data.total` 与分页 `data.list`，单值保持兼容 |
 | site_id | string | 网点 ID |
 | page | int | 页码 |
 | pageSize | int | 每页数量 |
+
+**排序**: 按 `updated_at DESC, id DESC` 稳定排序，确保同一 `updated_at` 下分页不重复、不漏项。
 
 **响应**:
 ```json
