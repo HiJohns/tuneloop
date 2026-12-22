@@ -498,6 +498,45 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 			if err := applyShortfallSettlement(tx, *record.OrderID); err != nil {
 				return fmt.Errorf("recompute shortfall settlement: %w", err)
 			}
+			// #3709 B5：补缴成功独立通知（幂等：同一订单仅首次闭环发送；创建失败显式返回错误）。
+			var existingCount int64
+			if err := tx.Model(&models.Notification{}).
+				Where("ref_id = ? AND title = ?", *record.OrderID, "补缴成功").
+				Count(&existingCount).Error; err != nil {
+				return fmt.Errorf("count shortfall success notification: %w", err)
+			}
+			if existingCount == 0 {
+				var order models.Order
+				if err := tx.Where("id = ?", *record.OrderID).First(&order).Error; err != nil {
+					return fmt.Errorf("load order for shortfall success notification: %w", err)
+				}
+				notifOrgID := order.OrgID
+				if notifOrgID == "" {
+					notifOrgID = "00000000-0000-0000-0000-000000000000"
+				}
+				notifUserID := order.UserID
+				if notifUserID == "" {
+					notifUserID = record.UserID
+				}
+				adBytes, _ := json.Marshal(map[string]interface{}{"order_id": order.ID})
+				notif := models.Notification{
+					TenantID:   order.TenantID,
+					OrgID:      notifOrgID,
+					UserID:     notifUserID,
+					Type:       "order",
+					Title:      "补缴成功",
+					Content:    "您的订单补缴已成功，订单已完成结算。",
+					RefID:      order.ID,
+					RefType:    "order",
+					ActionType: "order",
+					ActionData: strPtr(string(adBytes)),
+					Status:     "unread",
+					CreatedAt:  now,
+				}
+				if err := tx.Create(&notif).Error; err != nil {
+					return fmt.Errorf("create shortfall success notification: %w", err)
+				}
+			}
 		}
 		return nil
 	case "renewal":

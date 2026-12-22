@@ -3210,8 +3210,9 @@ const handleSyncUsersFromIAM = async () => {
 - 租期信息：租期起点、预计天数、预计到期日
 - 费用信息（#1800 单一口径三段，后端 fee_detail 服务端计算，前端只读渲染；金额全部分）：
   - **实付段**：合同租金（含下单日期）→ 各阶梯明细（`第N阶梯 ¥x/天 × D天 = ¥y`，缩进）→ 优惠券抵扣（`discount_amount > 0` 时显示，绿色）→ 押金（amount=0 时文案「押金：免押金」）→ 各次续费（含阶梯明细 + 各段优惠券抵扣）→ 合计实付
-  - **应付段**：实际租金（含阶梯明细，**阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致**，#1850）→ 优惠券抵扣（`payable_block.discount_amount > 0` 时显示，绿色）→ 逾期费（含天数）→ 物流费 → 实际应付 → （折后）应付（数据源 `fee_detail.segment_model`/`fee_detail.discounted_due` 透传，#1850；`segment_model=true` 且 `discounted_due > 0` 时显示，绿色）
-  - **净额段**：应退款 / 应补缴（无差额时不显示）
+  - **应付段**：实际租金（含阶梯明细，**阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致**，#1850）→ 优惠券抵扣（`payable_block.discount_amount > 0` 时显示，绿色）→ 逾期费（含天数）→ 物流费 → 损坏赔偿（`payable_block.damage_fee.amount`，未争议/已裁决，#3709）→ 实际应付（`payable_block.subtotal` 与 `payable_account.payable_total_cents` 逐分一致）→ （折后）应付（数据源 `fee_detail.segment_model`/`fee_detail.discounted_due` 透传，#1850；`segment_model=true` 且 `discounted_due > 0` 时显示，绿色）
+  - **分账户段（#3709）**：`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；乐币按点数（used/cap/consumed/refund）与面值分分列；现金按已收现金/应退现金/应补缴现金/`net_cash_cents`/`net_cash_direction` 分列，方向唯一由 `net_cash` 决定（>0 退、<0 补、=0 无动作），毛额（`*_gross_cents`）仅用于对账/明细，不得作为并存动作下发；乐币与现金不得混加为单一净额/退款合计
+  - **净额段**：应退款 / 应补缴（`net_block.direction` 采用执行口径 refund/shortfall/none，无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
 - 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）

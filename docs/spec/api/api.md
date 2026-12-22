@@ -4012,15 +4012,36 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "subtotal": 500               // 合计实付 = 合同租金 + 押金 + Σ续费
       },
       "payable_block": { // 应付段
-        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（含阶梯）
+        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（标价/阶梯展示）
+        "discount_amount": 0,                                     // 优惠券抵扣（分；= actual_rent − 券后租金）
         "overdue_fee": { "amount": 0, "days": 0 },                // 逾期费（含天数）
         "shipping_fee": { "amount": 100 },                        // 物流费
-        "subtotal": 400               // 实际应付 = 实际租金 + 逾期费 + 物流费
+        "damage_fee": { "amount": 0 },                            // #3709 损坏赔偿（未争议/已裁决；争议按 #3291 隔离）
+        "subtotal": 400               // #3709 实际应付合计 = 券后实际租金 + 逾期费 + 物流费 + 损坏赔偿（与 payable_account.payable_total_cents 逐分相等）
       },
-      "net_block": { // 净额段
-        "direction": "refund",        // refund | shortfall | none（settled 且无差额为 none）
-        "amount": 100,                // 应退/应补金额（分，正数）
-        "items": []                   // fee_items 明细（与 settlement.breakdown.fee_items 同源）
+      "net_block": { // 净额段（执行口径）
+        "direction": "refund",        // #3709 唯一由 net_cash 决定：refund | shortfall | none（=0 为 none，不再回退 refund）
+        "amount": 100,                // abs(net_cash_cents)（分，正数）
+        "items": []                   // legacy fee_items 明细（仅展示，不再作为方向判定源）
+      },
+      "points_account": { // #3709 乐币分账户（点数/面值分列）
+        "used_points": 0, "cap_points": 0, "consumed_points": 0, "refund_points": 0,
+        "used_cents": 0, "consumed_cents": 0, "refund_cents": 0
+      },
+      "cash_account": { // #3709 现金分账户（全部为分）
+        "cash_paid_collected_cents": 400,  // 支付时实收现金（账本 Paid，不因退款回调归零）
+        "cash_paid_net_cents": 400,        // 现金净实收（spec 输入）
+        "cash_refundable_cents": 100,      // 执行应退现金 = max(0, net_cash_cents)
+        "cash_shortfall_cents": 0,         // 执行应补缴现金 = max(0, -net_cash_cents)
+        "net_cash_cents": 100,             // 执行净额（唯一现金方向判定源）
+        "net_cash_direction": "refund",    // refund | shortfall | none
+        "cash_refundable_gross_cents": 100, // 毛额（对账/明细，不得作为并存动作下发；deprecated cash_refundable 同口径）
+        "payable_shortfall_gross_cents": 0  // 毛额（deprecated payable_shortfall 同口径）
+      },
+      "payable_account": { // #3709 应付分账户（全部为分）
+        "rent_list_cents": 300, "coupon_discount_cents": 0, "rent_after_coupon_cents": 300,
+        "overdue_fee_cents": 0, "shipping_fee_cents": 100, "damage_fee_cents": 0,
+        "disputed_amount_cents": 0, "payable_total_cents": 400
       }
     },
     "settlement": { // 结算信息（有 settlement 记录时返回；#1785 补缴字段见下）
@@ -6545,7 +6566,7 @@ JWT claims，不读该列）。
 
 **接口**: `GET /api/user/settlements/:orderId/calculate`
 
-**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/cases.md §2.7（#1743 业务口径：Re 按覆盖天数 C 封顶、逾期 = Ro×(Ca−C)、退款 = 应退原价 × 优惠比例 r、补缴 = 原价差额）。
+**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/settlement-refund-spec-v2.md v2.3（#3709 分账户统一口径：乐币按点/面值分列，现金执行方向唯一由 `net_cash_cents` 决定，`payable_block.damage_fee` / `payable_total_cents` 逐分一致）。`points_account` / `cash_account` / `payable_account` 与 `GET /api/orders/:id` 的 `fee_detail` 同名对象逐字段一致；旧字段 `total_refund` / `cash_refundable` / `payable_shortfall` / `net_block` / `fee_items` 保留兼容但标注 deprecated（`net_block` 已改用执行口径）。
 
 > #1764: `fee_items` 为逐项方向化金额（分），前端只读禁止自算：
 > 每项 amount = 该项目「已付/可抵 − 应付」；>0 → `direction: "refund"`（待退，绿），<0 → `direction: "pay"`（待补缴，红），=0 前端隐藏。总方向与 `total_refund`/`payable_shortfall` 判定一致（#1745 L-04C）。
@@ -6568,6 +6589,9 @@ JWT claims，不读该列）。
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
     "breakdown": {
+      "points_account": {"used_points":200,"cap_points":75,"consumed_points":75,"refund_points":125,"used_cents":20000,"consumed_cents":7500,"refund_cents":12500},
+      "cash_account": {"cash_paid_collected_cents":100000,"cash_paid_net_cents":100000,"cash_refundable_cents":4000,"cash_shortfall_cents":0,"net_cash_cents":4000,"net_cash_direction":"refund","cash_refundable_gross_cents":45000,"payable_shortfall_gross_cents":41000},
+      "payable_account": {"rent_list_cents":70000,"coupon_discount_cents":0,"rent_after_coupon_cents":70000,"overdue_fee_cents":0,"shipping_fee_cents":0,"damage_fee_cents":0,"disputed_amount_cents":0,"payable_total_cents":70000},
       "tier_segments": [{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}],
       // #3291 定损争议隔离（P6/§8）：申诉待裁决期间，争议金额挂起、不进入本期扣款。
       // 数量关系：undisputed_deductions_cents = deductions_total_cents − disputed_amount_cents；

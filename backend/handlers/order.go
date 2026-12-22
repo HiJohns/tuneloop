@@ -372,7 +372,17 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		"deposit":                  bd.DepositCents,
 		"paid_total":               bd.PaidTotalCents,
 		"refund":                   bd.RefundCents,
-		"shortfall":                bd.PayCents, // #1852/#3602: 应补缴方向（单一计算函数）
+		"shortfall":                bd.PayCents, // #1852/#3602/#3709: 应补缴现金方向（单一计算函数）
+		"payable_total":            bd.PayableTotalCents,
+		"points_used":              bd.PointsUsed,
+		"points_cap":               bd.PointsCap,
+		"points_consumed":          bd.PointsConsumed,
+		"points_refund":            bd.PointsRefund,
+		"points_refund_cents":      bd.PointsRefundCents,
+		"net_cash":                 bd.NetCashCents,
+		"net_cash_direction":       bd.NetDirection,
+		"cash_refundable_gross":    bd.CashRefundableGrossCents,
+		"payable_shortfall_gross":  bd.PayableShortfallGrossCents,
 		"disputed_amount":          disputedAmount,
 		"undisputed_damage_amount": settledDamageCents,
 		"dispute_status":           disputeStatusOfOrDefault(dispute),
@@ -403,11 +413,36 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 	if settlementData != nil {
 		if bd, ok := settlementData["breakdown"].(map[string]interface{}); ok {
 			if pb, ok := bd["paid_block"].(map[string]interface{}); ok {
+				pointsAccount := bd["points_account"]
+				cashAccount := bd["cash_account"]
+				payableAccount := bd["payable_account"]
+				// #3709 盲区：历史落库 breakdown 缺分账户字段时仅用于展示回填
+				// （不改变历史 paid_block/net_block 落库值），用 computeSettlement 回填并记日志。
+				if pointsAccount == nil || cashAccount == nil || payableAccount == nil {
+					log.Printf("[buildFeeDetail] historical breakdown missing accounts for order %s — backfilling display from computeSettlement", order.ID)
+					result, err := computeSettlement(order, db)
+					if err != nil {
+						return nil, err
+					}
+					live := result.Breakdown
+					if pointsAccount == nil {
+						pointsAccount = live["points_account"]
+					}
+					if cashAccount == nil {
+						cashAccount = live["cash_account"]
+					}
+					if payableAccount == nil {
+						payableAccount = live["payable_account"]
+					}
+				}
 				return map[string]interface{}{
-					"settled":       settled,
-					"paid_block":    pb,
-					"payable_block": bd["payable_block"],
-					"net_block":     bd["net_block"],
+					"settled":         settled,
+					"paid_block":      pb,
+					"payable_block":   bd["payable_block"],
+					"net_block":       bd["net_block"],
+					"points_account":  pointsAccount,
+					"cash_account":    cashAccount,
+					"payable_account": payableAccount,
 					// #1850: 透传折后口径字段（前端（折后）应付行读取），
 					// Breakdown 顶层自 #1836 起持久化；旧数据缺键 → 前端 falsy 渐进降级。
 					"segment_model":  bd["segment_model"],
@@ -423,10 +458,13 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 	}
 	bd := result.Breakdown
 	return map[string]interface{}{
-		"settled":       settled,
-		"paid_block":    bd["paid_block"],
-		"payable_block": bd["payable_block"],
-		"net_block":     bd["net_block"],
+		"settled":         settled,
+		"paid_block":      bd["paid_block"],
+		"payable_block":   bd["payable_block"],
+		"net_block":       bd["net_block"],
+		"points_account":  bd["points_account"],
+		"cash_account":    bd["cash_account"],
+		"payable_account": bd["payable_account"],
 		// #1850: 实时分支同样透传（Breakdown 顶层含 segment_model/discounted_due，L1226-1230）。
 		"segment_model":  bd["segment_model"],
 		"discounted_due": bd["discounted_due"],

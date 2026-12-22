@@ -158,35 +158,55 @@ func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) dama
 	paycalcAmount := int64(math.Round(calcResp.Amount))
 	require.Equal(t, int64(11000), paycalcAmount, "pay/calculate amount = 11000")
 
+	// #3709: details now include split-account keys (cents keys are models.Cents;
+	// points keys int64; direction is a string enum).
 	wantDetails := map[string]int64{
-		"rent_subtotal":     0,
-		"deposit":           0,
-		"shipping_fee":      1000,
-		"paid_total":        0,
-		"damage_amount":     10000,
-		"deposit_deduction": 0,
-		"pay_amount":        11000,
-		"refund_amount":     0,
+		"rent_subtotal":       0,
+		"deposit":             0,
+		"shipping_fee":        1000,
+		"paid_total":          0,
+		"damage_amount":       10000,
+		"deposit_deduction":   0,
+		"pay_amount":          11000,
+		"refund_amount":       0,
+		"points_used":         0,
+		"points_cap":          0,
+		"points_consumed":     0,
+		"points_refund":       0,
+		"points_refund_cents": 0,
+		"net_cash":            -11000,
 	}
-	detailsKeysOK := len(calcResp.Details) == len(wantDetails)
+	detailsKeysOK := len(calcResp.Details) == len(wantDetails)+1
 	for key, want := range wantDetails {
+		if key == "points_used" || key == "points_cap" || key == "points_consumed" || key == "points_refund" {
+			v, ok := calcResp.Details[key].(int64)
+			if !ok || v != want {
+				detailsKeysOK = false
+			}
+			continue
+		}
 		v, ok := calcResp.Details[key].(models.Cents)
 		if !ok || int64(v) != want {
 			detailsKeysOK = false
 		}
 	}
-	require.True(t, detailsKeysOK, "details must expose 8 flat cents keys: %#v", calcResp.Details)
+	if dir, ok := calcResp.Details["net_cash_direction"].(string); !ok || dir != "shortfall" {
+		detailsKeysOK = false
+	}
+	require.True(t, detailsKeysOK, "details must expose split-account keys: %#v", calcResp.Details)
 	rent := cents3602(calcResp.Details["rent_subtotal"])
 	shipping := cents3602(calcResp.Details["shipping_fee"])
 	damage := cents3602(calcResp.Details["damage_amount"])
 	paidTotal := cents3602(calcResp.Details["paid_total"])
 	pay := cents3602(calcResp.Details["pay_amount"])
+	netCash := cents3602(calcResp.Details["net_cash"])
+	pointsRefund := cents3602(calcResp.Details["points_refund"])
 	expectedPay := rent + shipping + damage - paidTotal
 	if expectedPay < 0 {
 		expectedPay = 0
 	}
-	detailsSumOK := pay == expectedPay && pay == 11000
-	require.True(t, detailsSumOK, "receipt equation: pay_amount == rent + shipping + damage - paid_total")
+	detailsSumOK := pay == expectedPay && pay == 11000 && netCash == -pay && pointsRefund == 0
+	require.True(t, detailsSumOK, "split-account equation: pay_amount == rent + shipping + damage - paid_total; net_cash == -pay")
 
 	router := newCustomerRouter(fx.UserID, func(r *gin.Engine) {
 		r.POST("/api/user/appeals/:id/agree", (&AppealHandler{}).AgreeDamage)
@@ -308,17 +328,24 @@ func TestDamageReceipt3602_DepositBreakdown(t *testing.T) {
 		t.Fatalf("computeDamageBreakdown: %v", err)
 	}
 
+	// #3709: 分账户口径（现金实收不含乐币；逾期 10000 进入押金扣用与应付账户）。
 	require.Equal(t, int64(10000), bd.RentCents, "rent = 10000")
 	require.Equal(t, int64(30000), bd.DamageCents, "damage = 30000")
-	require.Equal(t, int64(60000), bd.PaidTotalCents, "paid_total includes deposit = 60000")
+	require.Equal(t, int64(60000), bd.PaidTotalCents, "cash collected includes deposit = 60000")
 	require.Equal(t, int64(50000), bd.DepositCents, "deposit = 50000")
-	require.Equal(t, int64(20000), bd.RefundCents, "refund = 20000")
+	require.Equal(t, int64(10000), bd.RefundCents, "cash refundable = deposit refund 10000")
 	require.Equal(t, int64(0), bd.PayCents, "pay = 0")
-	require.Equal(t, int64(30000), bd.DepositDeductionCents,
-		"deposit_deduction = min(deposit, max(0, due-(paid_total-deposit)))")
-	due := bd.RentCents + bd.ShippingCents + bd.DamageCents
-	require.Equal(t, bd.RefundCents-bd.PayCents, bd.PaidTotalCents-due,
-		"identity: refund - pay = paid_total - due")
+	require.Equal(t, int64(10000), bd.NetCashCents, "net_cash_cents")
+	require.Equal(t, "refund", bd.NetDirection, "net_cash_direction")
+	require.Equal(t, int64(40000), bd.DepositDeductionCents,
+		"deposit_deduction = min(deposit, overdue+damage)")
+	require.Equal(t, int64(50000), bd.PayableTotalCents,
+		"payable_total = rent_after_coupon + overdue + shipping + damage")
+	require.Equal(t, int64(0), bd.PointsRefund)
+	require.Equal(t, int64(0), bd.PointsRefundCents)
+	require.Equal(t, bd.NetCashCents+bd.PointsRefundCents,
+		bd.CashPaidNetCents+bd.PointsUsed*100-bd.PayableTotalCents,
+		"split-account identity: net_cash_cents + points_refund_cents = cash_paid_net + points_used_cents - payable_total")
 }
 
 type damage3602PrepayStub struct {

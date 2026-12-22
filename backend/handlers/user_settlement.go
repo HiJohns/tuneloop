@@ -529,14 +529,20 @@ func executeRefund(tx *gorm.DB, order models.Order) (*settlementResult, error) {
 				buildShortfallBreakdownText(order, &result),
 			)
 			shortfallAD := map[string]interface{}{
-				"shortfall_amount": int64(models.FromYuan(shortfallAmount)),
+				"shortfall_amount": result.CashShortfallCents,
 				"order_id":         order.ID,
 				"breakdown": map[string]interface{}{
-					"rent":          int64(models.FromYuan(result.RentPayable)),
-					"shipping_fee":  int64(order.ShippingFee),
-					"overdue_fee":   int64(models.FromYuan(result.OverdueChargesTotal)),
-					"damage_amount": int64(models.FromYuan(result.DamageDeducted)),
-					"paid_total":    int64(order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed),
+					"rent_after_coupon_cents": result.AfterCouponRentCents,
+					"overdue_fee_cents":       result.PayableOverdueFeeCents,
+					"shipping_fee_cents":      result.PayableShippingFeeCents,
+					"damage_amount_cents":     result.PayableDamageFeeCents,
+					"payable_total_cents":     result.PayableTotalCents,
+					"cash_paid_cents":         result.CashPaidCollectedCents,
+					"points_used":             result.PointsUsedPoints,
+					"points_consumed":         result.PointsConsumedPoints,
+					"points_refund":           result.PointsRefundPoints,
+					"cash_shortfall_cents":    result.CashShortfallCents,
+					"net_cash_cents":          result.NetCashCents,
 				},
 			}
 			adJSON, _ := json.Marshal(shortfallAD)
@@ -739,12 +745,216 @@ type settlementResult struct {
 	PayscoreAction      string
 	PayscoreDeductCents int64 // 超出押金的扣款额（应由支付分完结收取，≤ risk amount）
 	Breakdown           map[string]interface{}
+
+	// #3709: 分账户字段（现金分为 int64 分；乐币分为 int64 点/面值分，绝不混加）。
+	CashPaidCollectedCents     int64
+	PointsUsedPoints           int64
+	PointsCapPoints            int64
+	PointsConsumedPoints       int64
+	PointsRefundPoints         int64
+	PointsUsedCents            int64
+	PointsConsumedCents        int64
+	PointsRefundedCents        int64
+	CashPaidNetCents           int64
+	CashRefundableCents        int64
+	CashShortfallCents         int64
+	NetCashCents               int64
+	NetCashDirection           string
+	CashRefundableGrossCents   int64
+	PayableShortfallGrossCents int64
+	RentListCents              int64
+	CouponDiscountCents        int64
+	AfterCouponRentCents       int64
+	PayableOverdueFeeCents     int64
+	PayableShippingFeeCents    int64
+	PayableDamageFeeCents      int64
+	PayableDisputedCents       int64
+	PayableTotalCents          int64
+	DepositDeductionsCents     int64
+}
+
+// netCashDirection 是现金执行方向的唯一判定（enum: refund|shortfall|none）。
+func netCashDirection(netCashCents int64) string {
+	switch {
+	case netCashCents > 0:
+		return "refund"
+	case netCashCents < 0:
+		return "shortfall"
+	default:
+		return "none"
+	}
+}
+
+func accountInt64(v interface{}) (int64, bool) {
+	switch n := v.(type) {
+	case int64:
+		return n, true
+	case int:
+		return int64(n), true
+	case int32:
+		return int64(n), true
+	case float64:
+		return int64(math.Round(n)), true
+	case models.Cents:
+		return int64(n), true
+	default:
+		return 0, false
+	}
+}
+
+func breakdownAccountInt(s map[string]interface{}, account, key string) (int64, bool) {
+	if s == nil {
+		return 0, false
+	}
+	am, ok := s[account].(map[string]interface{})
+	if !ok {
+		return 0, false
+	}
+	return accountInt64(am[key])
+}
+
+// hasAccounts reports whether s carries #3709 split-account fields (either
+// struct fields or breakdown account objects from a persisted snapshot).
+func (s *settlementResult) hasAccounts() bool {
+	if s == nil {
+		return false
+	}
+	for _, k := range []string{"points_account", "cash_account", "payable_account"} {
+		if s.Breakdown != nil {
+			if _, ok := s.Breakdown[k]; ok {
+				return true
+			}
+		}
+	}
+	return s.RentListCents != 0 || s.PayableTotalCents != 0 || s.CashPaidCollectedCents != 0 ||
+		s.NetCashCents != 0 || s.PointsUsedPoints != 0 || s.PointsRefundPoints != 0 ||
+		s.CashRefundableCents != 0 || s.CashShortfallCents != 0 || s.AfterCouponRentCents != 0
+}
+
+func (s *settlementResult) accountField(field int64, account, key string) int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, account, key); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return field
+	}
+	return 0
+}
+
+func (s *settlementResult) payableTotalCentsValue(order models.Order) int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "payable_total_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.PayableTotalCents
+	}
+	return int64(math.Round((s.RentPayable+s.DamageDeducted+s.OverdueChargesTotal)*100)) + int64(order.ShippingFee)
+}
+
+func (s *settlementResult) netCashCentsValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "net_cash_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.NetCashCents
+	}
+	return int64(models.FromYuan(s.NetCash))
+}
+
+func (s *settlementResult) netCashDirectionValue() string {
+	if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "net_cash_cents"); ok {
+		return netCashDirection(v)
+	}
+	if s.hasAccounts() {
+		if s.NetCashDirection != "" {
+			return s.NetCashDirection
+		}
+		return netCashDirection(s.NetCashCents)
+	}
+	return netCashDirection(int64(models.FromYuan(s.NetCash)))
+}
+
+func (s *settlementResult) receivedCashCollectedCents() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "cash_paid_collected_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.CashPaidCollectedCents
+	}
+	return 0
+}
+
+func (s *settlementResult) pointsUsedValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "used_points"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.PointsUsedPoints
+	}
+	return 0
+}
+
+func (s *settlementResult) pointsConsumedValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "consumed_points"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.PointsConsumedPoints
+	}
+	return 0
+}
+
+func (s *settlementResult) pointsRefundValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "refund_points"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.PointsRefundPoints
+	}
+	return int64(math.Round(s.GiftPointsRefunded))
+}
+
+func (s *settlementResult) pointsRefundCentsValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "refund_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.PointsRefundedCents
+	}
+	return int64(models.FromYuan(s.GiftPointsRefunded))
+}
+
+func (s *settlementResult) cashRefundableValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "cash_refundable_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.CashRefundableCents
+	}
+	if n := s.netCashCentsValue(); n > 0 {
+		return n
+	}
+	return 0
+}
+
+func (s *settlementResult) cashShortfallValue() int64 {
+	if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "cash_shortfall_cents"); ok {
+		return v
+	}
+	if s.hasAccounts() {
+		return s.CashShortfallCents
+	}
+	if n := s.netCashCentsValue(); n < 0 {
+		return -n
+	}
+	return 0
 }
 
 // refundSpecInputParams 汇总 computeSettlement 已算出的中间量（金额为元，除显式标注 Cents 的字段）。
 // #2424 Phase A：只做「元→分」换算与 spec §3.1 口径推导，不含任何资金动作。
 type refundSpecInputParams struct {
 	AfterCouponYuan     float64 // 段模型 discountedRent，或 #1743 兜底 rentPayable×couponRatio
+	AfterCouponCents    *int64  // #3709: 调用方已换算好的券后租金（分），避免二次取整
 	CashPaidCents       int64   // 租金+押金现金净实收（已剔除非租金 supplement 现金）
 	DepositCents        int64   // order.Deposit
 	ContractListCents   int64   // 合同标价合计（版本/定价快照/段 subtotal 兜底）
@@ -765,6 +975,9 @@ func deriveRefundSpecInput(p refundSpecInputParams) (services.RefundSpecInput, e
 	var out services.RefundSpecInput
 
 	afterCouponCents := int64(math.Round(p.AfterCouponYuan * 100))
+	if p.AfterCouponCents != nil {
+		afterCouponCents = *p.AfterCouponCents
+	}
 	if afterCouponCents < 0 {
 		afterCouponCents = 0
 	}
@@ -775,6 +988,12 @@ func deriveRefundSpecInput(p refundSpecInputParams) (services.RefundSpecInput, e
 	contractList := p.ContractListCents
 	if contractList < 0 {
 		contractList = 0
+	}
+	// #3709: legacy/no-pricing orders have no contract list snapshot; treating
+	// all cash as upfront fees would drop the rent refund/deposit basis.
+	// Fall back to the cash rent portion so rent cash stays in the rent account.
+	if contractList == 0 && cashRentPortion > 0 {
+		contractList = cashRentPortion
 	}
 	upfrontFees := cashRentPortion - contractList
 	if upfrontFees < 0 {
@@ -832,8 +1051,21 @@ func deriveRefundSpecInput(p refundSpecInputParams) (services.RefundSpecInput, e
 // It mirrors docs/cases/cases.md §2.7. Any refund-spec validation/invariant
 // failure returns a zero-value result and an error (fail-closed).
 func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error) {
+	return computeSettlementWithDamageOverride(order, db, nil)
+}
+
+// computeSettlementWithDamageOverride (#3709) is the single calculation source.
+// damageOverrideCents non-nil forces the damage deduction to the adjudicated /
+// confirmed amount and treats it as non-disputed (AgreeDamage / ResolveAppeal).
+func computeSettlementWithDamageOverride(order models.Order, db *gorm.DB, damageOverrideCents *int64) (settlementResult, error) {
+	// #3709 D4: cash_paid_collected_cents = ledger Paid (支付期实收，不因退款回调归零);
+	// 无账本回退 ledger 覆盖前的 order.CashPaid。
+	cashPaidCollectedCents := int64(order.CashPaid)
 	// #2281 P3 步骤2：有账本时以账本净额为准（无流水旧单保持 cash_paid fallback）。
-	if l, err := LoadOrderLedger(db, order.ID); err == nil && l.HasLedger {
+	if l, err := LoadOrderLedger(db, order.ID); err != nil {
+		log.Printf("[computeSettlement] ledger load failed for order %s: %v — falling back to order.cash_paid", order.ID, err)
+	} else if l.HasLedger {
+		cashPaidCollectedCents = int64(l.Paid)
 		if order.CashPaid != l.Net {
 			log.Printf("[Ledger] cash_paid(%d) != ledger net(%d) for order %s, using ledger", order.CashPaid, l.Net, order.ID)
 		}
@@ -1063,6 +1295,13 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 			damageDeducted = report.DepositDeducted.ToYuan()
 		}
 	}
+	if damageOverrideCents != nil {
+		if *damageOverrideCents < 0 {
+			return settlementResult{}, fmt.Errorf("compute settlement order %s: %w: negative damage override %d",
+				order.ID, services.ErrSettlementInvalidInput, *damageOverrideCents)
+		}
+		damageDeducted = float64(*damageOverrideCents) / 100
+	}
 	if damageDeducted < 0 {
 		damageDeducted = 0
 	}
@@ -1070,22 +1309,26 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 	// #3291：P6/§8 争议金额隔离——申诉中的定损金额挂起，不进入本期扣款与退款。
 	// 判定依据是 appeals 行（不是 order.status）：pending_damage_response 且无申诉
 	// 的订单仍按全额扣款（#1852 B2 口径不变，R5 负例守护）。
-	dispute, disputeErr := loadOrderDispute(db, order.ID)
+	dispute := orderDispute{}
 	disputeStatus := ""
 	disputeRef := ""
 	disputedYuan := 0.0
-	if disputeErr != nil {
-		// fail-closed（D-4）：查询失败按「定损全额挂起」，绝不当作无争议放行。
-		log.Printf("[computeSettlement] #3291 dispute lookup failed for order %s: %v — holding full damage fee", order.ID, disputeErr)
-		dispute = orderDispute{Status: services.DisputeStatusLookupError, DisputedCents: int64(math.Round(damageDeducted * 100))}
-	}
-	if dispute.Pending() {
-		disputeStatus = dispute.Status
-		disputeRef = dispute.AppealID
-		disputedYuan = float64(dispute.DisputedCents) / 100
-		if disputedYuan > damageDeducted {
-			// 多条申诉求和后的封顶：争议额不可能超过定损全额。
-			disputedYuan = damageDeducted
+	if damageOverrideCents == nil {
+		var disputeErr error
+		dispute, disputeErr = loadOrderDispute(db, order.ID)
+		if disputeErr != nil {
+			// fail-closed（D-4）：查询失败按「定损全额挂起」，绝不当作无争议放行。
+			log.Printf("[computeSettlement] #3291 dispute lookup failed for order %s: %v — holding full damage fee", order.ID, disputeErr)
+			dispute = orderDispute{Status: services.DisputeStatusLookupError, DisputedCents: int64(math.Round(damageDeducted * 100))}
+		}
+		if dispute.Pending() {
+			disputeStatus = dispute.Status
+			disputeRef = dispute.AppealID
+			disputedYuan = float64(dispute.DisputedCents) / 100
+			if disputedYuan > damageDeducted {
+				// 多条申诉求和后的封顶：争议额不可能超过定损全额。
+				disputedYuan = damageDeducted
+			}
 		}
 	}
 	undisputedCents, splitErr := services.SplitDisputedDeductions(
@@ -1317,12 +1560,16 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 	if afterCouponYuan < 0 {
 		afterCouponYuan = 0
 	}
+	// #1728 P3：breakdown JSONB 金额存分（元 ×100）；比例（pay_ratio）保持小数。
+	c := func(v float64) int64 { return int64(math.Round(v * 100)) }
+	afterCouponCents := c(afterCouponYuan)
 	netCashPaid := order.CashPaid - supplementCashPaid
 	if netCashPaid < 0 {
 		netCashPaid = 0
 	}
 	specInput, err := deriveRefundSpecInput(refundSpecInputParams{
 		AfterCouponYuan:     afterCouponYuan,
+		AfterCouponCents:    &afterCouponCents,
 		CashPaidCents:       int64(netCashPaid),
 		DepositCents:        int64(order.Deposit),
 		ContractListCents:   contractListCents,
@@ -1351,8 +1598,57 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 	totalRefund := (float64(spec.PRefundPoints)*100 + float64(spec.CashRefundableCents)) / 100
 	remainingDeposit = float64(spec.DepositRefundCents) / 100
 
-	// #1728 P3：breakdown JSONB 金额存分（元 ×100）；比例（pay_ratio）保持小数。
-	c := func(v float64) int64 { return int64(math.Round(v * 100)) }
+	// #3709 分账户（唯一来源 = ComputeRefundSpec 结果）。
+	pointsUsedCents := services.StoredCentsFromPoints(spec.PUsedPoints)
+	pointsConsumedCents := services.StoredCentsFromPoints(spec.PConsumedPoints)
+	pointsRefundedCents := services.StoredCentsFromPoints(spec.PRefundPoints)
+	cashRefundableExecCents := int64(0)
+	if spec.NetCashCents > 0 {
+		cashRefundableExecCents = spec.NetCashCents
+	}
+	cashShortfallExecCents := int64(0)
+	if spec.NetCashCents < 0 {
+		cashShortfallExecCents = -spec.NetCashCents
+	}
+	netCashDir := netCashDirection(spec.NetCashCents)
+	rentListCents := c(rentPayable)
+	couponDiscountCents := rentListCents - afterCouponCents
+	if couponDiscountCents < 0 {
+		couponDiscountCents = 0
+	}
+	overdueCents := c(overdueFee)
+	shippingCents := c(shippingFee)
+	damageFeeCents := c(undisputedDamage)
+	payableTotalCents := afterCouponCents + overdueCents + shippingCents + damageFeeCents
+	pointsAccount := map[string]interface{}{
+		"used_points":     spec.PUsedPoints,
+		"cap_points":      spec.PCapPoints,
+		"consumed_points": spec.PConsumedPoints,
+		"refund_points":   spec.PRefundPoints,
+		"used_cents":      pointsUsedCents,
+		"consumed_cents":  pointsConsumedCents,
+		"refund_cents":    pointsRefundedCents,
+	}
+	cashAccount := map[string]interface{}{
+		"cash_paid_collected_cents":     cashPaidCollectedCents,
+		"cash_paid_net_cents":           specInput.CashPaidNetCents,
+		"cash_refundable_cents":         cashRefundableExecCents,
+		"cash_shortfall_cents":          cashShortfallExecCents,
+		"net_cash_cents":                spec.NetCashCents,
+		"net_cash_direction":            netCashDir,
+		"cash_refundable_gross_cents":   spec.CashRefundableCents,
+		"payable_shortfall_gross_cents": spec.PayableShortfallCents,
+	}
+	payableAccount := map[string]interface{}{
+		"rent_list_cents":         rentListCents,
+		"coupon_discount_cents":   couponDiscountCents,
+		"rent_after_coupon_cents": afterCouponCents,
+		"overdue_fee_cents":       overdueCents,
+		"shipping_fee_cents":      shippingCents,
+		"damage_fee_cents":        damageFeeCents,
+		"disputed_amount_cents":   disputedCents,
+		"payable_total_cents":     payableTotalCents,
+	}
 	tierSegsCents := make([]map[string]interface{}, 0, len(tierSegments))
 	for _, ts := range tierSegments {
 		tierSegsCents = append(tierSegsCents, map[string]interface{}{
@@ -1494,7 +1790,6 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		}
 		cursor += ts.Days
 	}
-	payableSubtotal := rentPayable + overdueFee + shippingFee
 	payableBlock := map[string]interface{}{
 		"actual_rent": map[string]interface{}{
 			"amount": c(rentPayable), "days": actualDays, "tiers": payableTiers,
@@ -1505,13 +1800,14 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		"shipping_fee": map[string]interface{}{
 			"amount": c(shippingFee),
 		},
-		"subtotal": c(payableSubtotal),
+		// #3709: 损坏赔偿行（未争议/已裁决部分；争议金额按 #3291 隔离，不入本行）。
+		"damage_fee": map[string]interface{}{
+			"amount": damageFeeCents,
+		},
+		"subtotal": payableTotalCents,
 	}
-	if useDiscounted {
-		payableDiscount := c(rentPayable) - c(discountedRent)
-		if payableDiscount > 0 {
-			payableBlock["discount_amount"] = payableDiscount
-		}
+	if couponDiscountCents > 0 {
+		payableBlock["discount_amount"] = couponDiscountCents
 	}
 
 	// #1803 T2: settled = 非进行中状态（与 fee_summary 的 unsettled 集合互补）。
@@ -1522,26 +1818,14 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		models.OrderStatusDepositRefunding:      true,
 	}
 
-	// 净额段：补缴/退款。
-	netDirection := "none"
-	netAmount := float64(0)
-	if totalRefund > 0 {
-		netDirection = "refund"
-		netAmount = totalRefund
-	} else if payableShortfall > 0 {
-		netDirection = "shortfall"
-		netAmount = payableShortfall
-	} else if !unsettledStatus[order.Status] {
-		// settled 且无差额 → none（净额段不展示）。
-		netDirection = "none"
-	} else {
-		// unsettled 且无差额（0 元）→ 保持 refund 方向兼容旧 expected 行为。
-		netDirection = "refund"
-		netAmount = 0
+	// 净额段：方向/金额唯一由 net_cash 执行口径决定（refund|shortfall|none）。
+	netAmountCents := spec.NetCashCents
+	if netAmountCents < 0 {
+		netAmountCents = -netAmountCents
 	}
 	netBlock := map[string]interface{}{
-		"direction": netDirection,
-		"amount":    c(netAmount),
+		"direction": netCashDir,
+		"amount":    netAmountCents,
 		"items":     feeItems,
 	}
 
@@ -1579,6 +1863,7 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		"gift_cap":                    int64(spec.PCapPoints),
 		"gift_points_refunded":        c(giftPointsRefunded),
 		"cash_paid":                   int64(order.CashPaid),
+		"cash_paid_collected":         cashPaidCollectedCents,
 		"pay_ratio":                   payRatio,
 		"tier_segments":               tierSegsCents,
 		"fee_items":                   feeItems,
@@ -1586,6 +1871,12 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		"net_cash":                c(netCash),
 		"cash_refundable_gross":   c(cashRefundableGross),
 		"payable_shortfall_gross": c(payableShortfallGross),
+		// #3709: 统一分账户对象（金额分、乐币点/面值分，绝不混加）。
+		"points_account":     pointsAccount,
+		"cash_account":       cashAccount,
+		"payable_account":    payableAccount,
+		"net_cash_cents":     spec.NetCashCents,
+		"net_cash_direction": netCashDir,
 	}
 
 	// #1803 T2: 三段统一费用明细（实付段/应付段/净额段）——单一数据源，
@@ -1645,11 +1936,36 @@ func computeSettlement(order models.Order, db *gorm.DB) (settlementResult, error
 		DiscountedRent:            discountedRent,
 		DiscountedDue:             discountedDue,
 		SegmentModel:              useDiscounted,
-		PaidTotalCents:            c(paidTotal),
+		PaidTotalCents:            cashPaidCollectedCents,
 		ShippingFeeCents:          c(shippingFee),
 		PayscoreAction:            payAction.PayscoreAction,
 		PayscoreDeductCents:       payAction.PayscoreDeductCents,
 		Breakdown:                 breakdown,
+		// #3709 分账户字段
+		CashPaidCollectedCents:     cashPaidCollectedCents,
+		PointsUsedPoints:           spec.PUsedPoints,
+		PointsCapPoints:            spec.PCapPoints,
+		PointsConsumedPoints:       spec.PConsumedPoints,
+		PointsRefundPoints:         spec.PRefundPoints,
+		PointsUsedCents:            pointsUsedCents,
+		PointsConsumedCents:        pointsConsumedCents,
+		PointsRefundedCents:        pointsRefundedCents,
+		CashPaidNetCents:           specInput.CashPaidNetCents,
+		CashRefundableCents:        cashRefundableExecCents,
+		CashShortfallCents:         cashShortfallExecCents,
+		NetCashCents:               spec.NetCashCents,
+		NetCashDirection:           netCashDir,
+		CashRefundableGrossCents:   spec.CashRefundableCents,
+		PayableShortfallGrossCents: spec.PayableShortfallCents,
+		RentListCents:              rentListCents,
+		CouponDiscountCents:        couponDiscountCents,
+		AfterCouponRentCents:       afterCouponCents,
+		PayableOverdueFeeCents:     overdueCents,
+		PayableShippingFeeCents:    shippingCents,
+		PayableDamageFeeCents:      damageFeeCents,
+		PayableDisputedCents:       disputedCents,
+		PayableTotalCents:          payableTotalCents,
+		DepositDeductionsCents:     spec.DepositDeductionsCents,
 	}, nil
 }
 
@@ -1686,6 +2002,45 @@ func buildRefundReceipt(db *gorm.DB, order models.Order, s *settlementResult) st
 		}
 	}
 
+	rentCents := s.AfterCouponRentCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "rent_after_coupon_cents"); ok {
+		rentCents = v
+	} else if !s.hasAccounts() {
+		rentCents = int64(math.Round(s.RentPayable * 100))
+	}
+	shippingCents := s.PayableShippingFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "shipping_fee_cents"); ok {
+		shippingCents = v
+	} else if !s.hasAccounts() {
+		if s.ShippingFeeCents > 0 {
+			shippingCents = s.ShippingFeeCents
+		} else {
+			shippingCents = int64(order.ShippingFee)
+		}
+	}
+	overdueCents := s.PayableOverdueFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "overdue_fee_cents"); ok {
+		overdueCents = v
+	} else if !s.hasAccounts() {
+		overdueCents = int64(math.Round(s.OverdueChargesTotal * 100))
+	}
+	damageCents := s.PayableDamageFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "damage_fee_cents"); ok {
+		damageCents = v
+	} else if !s.hasAccounts() {
+		damageCents = int64(math.Round(s.DamageDeducted * 100))
+	}
+	payableTotalCents := s.payableTotalCentsValue(order)
+	pointsConsumed := s.pointsConsumedValue()
+	pointsConsumedCents := s.PointsConsumedCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "consumed_cents"); ok {
+		pointsConsumedCents = v
+	} else if !s.hasAccounts() {
+		pointsConsumedCents = 0
+	}
+	pointsRefund := s.pointsRefundValue()
+	pointsRefundCents := s.pointsRefundCentsValue()
+
 	var sb strings.Builder
 	sb.WriteString("租赁结算明细\n")
 	if instrumentLabel != "" {
@@ -1693,24 +2048,29 @@ func buildRefundReceipt(db *gorm.DB, order models.Order, s *settlementResult) st
 	}
 	sb.WriteString(fmt.Sprintf("实际租期：%d 天\n", s.ActualDays))
 	sb.WriteString("——\n")
-	sb.WriteString(fmt.Sprintf("租金：¥%.2f\n", s.RentPayable))
-	if order.ShippingFee > 0 {
-		sb.WriteString(fmt.Sprintf("物流费：¥%.2f\n", order.ShippingFee.ToYuan()))
+	sb.WriteString(fmt.Sprintf("租金：¥%.2f\n", float64(rentCents)/100))
+	if shippingCents > 0 {
+		sb.WriteString(fmt.Sprintf("物流费：¥%.2f\n", float64(shippingCents)/100))
 	}
-	if s.OverdueChargesTotal > 0 {
-		sb.WriteString(fmt.Sprintf("逾期费：¥%.2f\n", s.OverdueChargesTotal))
+	if overdueCents > 0 {
+		sb.WriteString(fmt.Sprintf("逾期费：¥%.2f\n", float64(overdueCents)/100))
 	}
-	if s.DamageDeducted > 0 {
-		sb.WriteString(fmt.Sprintf("损坏赔偿：¥%.2f\n", s.DamageDeducted))
+	if damageCents > 0 {
+		sb.WriteString(fmt.Sprintf("损坏赔偿：¥%.2f\n", float64(damageCents)/100))
 	}
 	if renewalTotal > 0 {
 		sb.WriteString(fmt.Sprintf("续期费用：¥%.2f\n", renewalTotal))
 	}
 	sb.WriteString("——\n")
-	sb.WriteString(fmt.Sprintf("应付合计：¥%.2f\n", s.TotalRefund+s.RentPayable+s.DamageDeducted+s.OverdueChargesTotal))
-	sb.WriteString(fmt.Sprintf("其中赠点抵扣：%.0f 点\n", order.GiftPointsUsed.ToYuan()))
-	sb.WriteString(fmt.Sprintf("现金应付：¥%.2f\n", s.CashBasis))
-	sb.WriteString(fmt.Sprintf("已收（含押金）：¥%.2f\n", (order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed + order.Deposit).ToYuan()))
+	sb.WriteString(fmt.Sprintf("应付合计：¥%.2f\n", float64(payableTotalCents)/100))
+	if pointsConsumed > 0 {
+		sb.WriteString(fmt.Sprintf("乐币消耗：%d 点（面值 ¥%.2f）\n", pointsConsumed, float64(pointsConsumedCents)/100))
+	}
+	receivedCash := float64(s.receivedCashCollectedCents()) / 100
+	if !s.hasAccounts() {
+		receivedCash = (order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed + order.Deposit).ToYuan()
+	}
+	sb.WriteString(fmt.Sprintf("已收（含押金）：¥%.2f\n", receivedCash))
 	sb.WriteString(fmt.Sprintf("押金退还：¥%.2f\n", s.RemainingDeposit))
 	// #1747 L-04 流程 5：收支明细（支付记录/退款记录逐条，颗粒度 = 订单详情）
 	var payments []struct {
@@ -1743,13 +2103,16 @@ func buildRefundReceipt(db *gorm.DB, order models.Order, s *settlementResult) st
 		}
 	}
 	sb.WriteString("——\n")
-	if s.GiftPointsRefunded > 0 {
-		sb.WriteString(fmt.Sprintf("退回赠点：%.0f 点\n", s.GiftPointsRefunded))
+	if pointsRefund > 0 {
+		sb.WriteString(fmt.Sprintf("乐币退还：%d 点（面值 ¥%.2f）\n", pointsRefund, float64(pointsRefundCents)/100))
 	}
-	// #2453 D1：用户面实际退款/合计必须用执行净额（毛额可能含未抵消的补缴）。
-	netRefund := math.Max(0, s.NetCash)
-	sb.WriteString(fmt.Sprintf("退回微信：¥%.2f\n", netRefund))
-	sb.WriteString(fmt.Sprintf("实际退款合计：¥%.2f\n", netRefund+s.GiftPointsRefunded))
+	// #3709：现金执行方向唯一由 net_cash 决定；退回现金与应补缴互斥分列。
+	netCents := s.netCashCentsValue()
+	if netCents > 0 {
+		sb.WriteString(fmt.Sprintf("退回微信：¥%.2f\n", float64(netCents)/100))
+	} else if netCents < 0 {
+		sb.WriteString(fmt.Sprintf("应补缴现金：¥%.2f\n", float64(-netCents)/100))
+	}
 	sb.WriteString("返点赠点到账：详见会员中心\n")
 	// #1747 L-04 流程 5：三路径通知统一含感谢语
 	sb.WriteString("感谢您的租赁，欢迎再次光临！")
@@ -1765,10 +2128,39 @@ func buildRefundActionData(db *gorm.DB, order models.Order, s *settlementResult)
 		"membership": true,
 	}
 	if s != nil {
-		// #2453 D2：退款/补缴金额一律取执行净额；毛额仅用于分账户展示。
-		ad["refund_cents"] = int64(models.FromYuan(math.Max(0, s.NetCash)))
-		ad["shortfall_cents"] = int64(models.FromYuan(math.Max(0, -s.NetCash)))
-		ad["gift_refund_cents"] = int64(models.FromYuan(s.GiftPointsRefunded))
+		// #3709：退款/补缴金额取执行净额（分），乐币与现金分列（毛额仅展示兼容）。
+		netCents := s.netCashCentsValue()
+		refundCents := int64(0)
+		shortfallCents := int64(0)
+		if netCents > 0 {
+			refundCents = netCents
+		} else if netCents < 0 {
+			shortfallCents = -netCents
+		}
+		ad["refund_cents"] = refundCents
+		ad["shortfall_cents"] = shortfallCents
+		ad["gift_refund_cents"] = s.pointsRefundCentsValue()
+		ad["points_refunded_points"] = s.pointsRefundValue()
+		ad["net_cash_direction"] = s.netCashDirectionValue()
+		grossRefund := s.CashRefundableGrossCents
+		if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "cash_refundable_gross_cents"); ok {
+			grossRefund = v
+		} else if !s.hasAccounts() {
+			grossRefund = int64(models.FromYuan(s.CashRefundable))
+		}
+		grossShortfall := s.PayableShortfallGrossCents
+		if v, ok := breakdownAccountInt(s.Breakdown, "cash_account", "payable_shortfall_gross_cents"); ok {
+			grossShortfall = v
+		} else if !s.hasAccounts() {
+			grossShortfall = int64(models.FromYuan(s.PayableShortfall))
+		}
+		ad["cash_refundable_gross_cents"] = grossRefund
+		ad["payable_shortfall_gross_cents"] = grossShortfall
+		// Compatibility aliases consumed by appeal/notification detail views.
+		ad["pay_amount"] = shortfallCents
+		ad["net_cash"] = netCents
+		ad["points_refund"] = s.pointsRefundValue()
+		ad["direction"] = s.netCashDirectionValue()
 	}
 	ad["payments"] = buildPaymentRecordsJSON(db, order.ID)
 	ad["refunds"] = buildRefundRecordsJSON(db, order.ID)
@@ -1826,23 +2218,72 @@ func nilStr(s *string) string {
 }
 
 // buildShortfallBreakdownText (#1747 L-04C)：补缴通知文本明细（元展示）。
+// #3709：按分账户口径输出（现金/乐币分列），只围绕补缴义务，不出现退款进度。
 func buildShortfallBreakdownText(order models.Order, s *settlementResult) string {
+	rentCents := s.AfterCouponRentCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "rent_after_coupon_cents"); ok {
+		rentCents = v
+	} else if !s.hasAccounts() {
+		rentCents = int64(math.Round(s.RentPayable * 100))
+	}
+	overdueCents := s.PayableOverdueFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "overdue_fee_cents"); ok {
+		overdueCents = v
+	} else if !s.hasAccounts() {
+		overdueCents = int64(math.Round(s.OverdueChargesTotal * 100))
+	}
+	shippingCents := s.PayableShippingFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "shipping_fee_cents"); ok {
+		shippingCents = v
+	} else if !s.hasAccounts() {
+		if s.ShippingFeeCents > 0 {
+			shippingCents = s.ShippingFeeCents
+		} else {
+			shippingCents = int64(order.ShippingFee)
+		}
+	}
+	damageCents := s.PayableDamageFeeCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "payable_account", "damage_fee_cents"); ok {
+		damageCents = v
+	} else if !s.hasAccounts() {
+		damageCents = int64(math.Round(s.DamageDeducted * 100))
+	}
+	payableTotalCents := s.payableTotalCentsValue(order)
+	cashPaidCollected := s.receivedCashCollectedCents()
+	if !s.hasAccounts() {
+		cashPaidCollected = int64(order.CashPaid)
+	}
+	pointsConsumed := s.pointsConsumedValue()
+	pointsConsumedCents := s.PointsConsumedCents
+	if v, ok := breakdownAccountInt(s.Breakdown, "points_account", "consumed_cents"); ok {
+		pointsConsumedCents = v
+	} else if !s.hasAccounts() {
+		pointsConsumedCents = 0
+	}
+	netCents := s.netCashCentsValue()
+
 	var sb strings.Builder
 	sb.WriteString("结算明细：\n")
-	sb.WriteString(fmt.Sprintf("租金：¥%.2f\n", s.RentPayable))
-	if order.ShippingFee > 0 {
-		sb.WriteString(fmt.Sprintf("物流费：¥%.2f\n", order.ShippingFee.ToYuan()))
+	sb.WriteString(fmt.Sprintf("租金：¥%.2f\n", float64(rentCents)/100))
+	if shippingCents > 0 {
+		sb.WriteString(fmt.Sprintf("物流费：¥%.2f\n", float64(shippingCents)/100))
 	}
-	if s.OverdueChargesTotal > 0 {
-		sb.WriteString(fmt.Sprintf("逾期费：¥%.2f\n", s.OverdueChargesTotal))
+	if overdueCents > 0 {
+		sb.WriteString(fmt.Sprintf("逾期费：¥%.2f\n", float64(overdueCents)/100))
 	}
-	if s.DamageDeducted > 0 {
-		sb.WriteString(fmt.Sprintf("损坏赔偿：¥%.2f\n", s.DamageDeducted))
+	if damageCents > 0 {
+		sb.WriteString(fmt.Sprintf("损坏赔偿：¥%.2f\n", float64(damageCents)/100))
 	}
-	sb.WriteString(fmt.Sprintf("应付合计：¥%.2f\n", s.RentPayable+s.OverdueChargesTotal+s.DamageDeducted+order.ShippingFee.ToYuan()))
-	sb.WriteString(fmt.Sprintf("已付总额：¥%.2f\n", (order.CashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed).ToYuan()))
-	// #2453 D1：补缴结论用执行净额（毛额会高估实际应补）。
-	sb.WriteString(fmt.Sprintf("需补缴：¥%.2f", math.Max(0, -s.NetCash)))
+	sb.WriteString(fmt.Sprintf("应付合计：¥%.2f\n", float64(payableTotalCents)/100))
+	if pointsConsumed > 0 {
+		sb.WriteString(fmt.Sprintf("乐币消耗：%d 点（面值 ¥%.2f）\n", pointsConsumed, float64(pointsConsumedCents)/100))
+	}
+	sb.WriteString(fmt.Sprintf("已收现金：¥%.2f\n", float64(cashPaidCollected)/100))
+	shortfallCents := int64(0)
+	if netCents < 0 {
+		shortfallCents = -netCents
+	}
+	sb.WriteString(fmt.Sprintf("需补缴：¥%.2f", float64(shortfallCents)/100))
 	return sb.String()
 }
 

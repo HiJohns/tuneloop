@@ -340,16 +340,25 @@ func loadDamagePayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) e
 	}
 
 	resp.Title = "定损赔偿"
+	// #3709: resp.Amount = 现金应补缴（net_cash<0 的部分）；现金方向为退款/零时为 0，
+	// prepay 的 <=0 拒绝逻辑保持不变。
 	resp.Amount = float64(bd.PayCents)
 	resp.Details = map[string]interface{}{
-		"rent_subtotal":     models.Cents(bd.RentCents),
-		"deposit":           models.Cents(bd.DepositCents),
-		"shipping_fee":      models.Cents(bd.ShippingCents),
-		"paid_total":        models.Cents(bd.PaidTotalCents),
-		"damage_amount":     models.Cents(bd.DamageCents),
-		"deposit_deduction": models.Cents(bd.DepositDeductionCents),
-		"pay_amount":        models.Cents(bd.PayCents),
-		"refund_amount":     models.Cents(bd.RefundCents),
+		"rent_subtotal":       models.Cents(bd.RentCents),
+		"deposit":             models.Cents(bd.DepositCents),
+		"shipping_fee":        models.Cents(bd.ShippingCents),
+		"paid_total":          models.Cents(bd.PaidTotalCents),
+		"damage_amount":       models.Cents(bd.DamageCents),
+		"deposit_deduction":   models.Cents(bd.DepositDeductionCents),
+		"pay_amount":          models.Cents(bd.PayCents),
+		"refund_amount":       models.Cents(bd.RefundCents),
+		"points_used":         bd.PointsUsed,
+		"points_cap":          bd.PointsCap,
+		"points_consumed":     bd.PointsConsumed,
+		"points_refund":       bd.PointsRefund,
+		"points_refund_cents": models.Cents(bd.PointsRefundCents),
+		"net_cash":            models.Cents(bd.NetCashCents),
+		"net_cash_direction":  bd.NetDirection,
 	}
 	return nil
 }
@@ -366,9 +375,12 @@ func loadRefundPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
 	// #1758: cents contract (previously ToYuan → yuan).
 	resp.Amount = float64(settlement.CashRefundable)
 	details := map[string]interface{}{
-		"cash_refundable":  float64(settlement.CashRefundable),
-		"prepaid_refunded": float64(settlement.PrepaidRefunded),
-		"gift_refunded":    float64(settlement.GiftPointsRefunded),
+		"cash_refundable":       float64(settlement.CashRefundable),
+		"prepaid_refunded":      float64(settlement.PrepaidRefunded),
+		"gift_refunded":         float64(settlement.GiftPointsRefunded),
+		"points_refunded":       float64(settlement.GiftPointsRefunded) / 100,
+		"points_refunded_cents": float64(settlement.GiftPointsRefunded),
+		"net_cash_direction":    "refund",
 	}
 	// Pass through gift policy info from the settlement breakdown for
 	// receipt display: A1 (gift cap at refund time) and pay_ratio (L-06).
@@ -380,6 +392,11 @@ func loadRefundPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse) {
 			}
 			if v, ok := bd["pay_ratio"].(float64); ok {
 				details["pay_ratio"] = v
+			}
+			if ca, ok := bd["cash_account"].(map[string]interface{}); ok {
+				if dir, ok := ca["net_cash_direction"].(string); ok && dir != "" {
+					details["net_cash_direction"] = dir
+				}
 			}
 		}
 	}
@@ -398,18 +415,28 @@ func loadCancelledOrderRefund(db *gorm.DB, id string, resp *PaymentCalculateResp
 	// #2281：现金部分以账本净额为准（无流水旧单回退缓存）。
 	cashPaid := effectiveCashPaid(db, order)
 	total := float64(cashPaid + order.PrepaidPointsUsed + order.GiftPointsUsed)
+	pointsUsed, ptErr := services.PointsFromStoredCents(int64(order.GiftPointsUsed))
+	if ptErr != nil {
+		log.Printf("[loadCancelledOrderRefund] order %s invalid gift_points_used=%d: %v", order.ID, int64(order.GiftPointsUsed), ptErr)
+		pointsUsed = 0
+	}
 	resp.Title = "取消订单退款"
-	resp.Amount = total
+	// #3709: 现金执行额 = cash_paid（乐币退还单独列示，不混入现金金额）。
+	resp.Amount = float64(cashPaid)
 	resp.Details = map[string]interface{}{
-		"total_paid":       total,
-		"cash_paid":        float64(cashPaid),
-		"prepaid_used":     float64(order.PrepaidPointsUsed),
-		"gift_used":        float64(order.GiftPointsUsed),
-		"total_refund":     total,
-		"cash_refundable":  float64(cashPaid),
-		"prepaid_refunded": float64(order.PrepaidPointsUsed),
-		"gift_refunded":    float64(order.GiftPointsUsed),
-		"cancel_refund":    true,
+		// deprecated 兼容键：total_paid/total_refund 为旧混合语义，不得用于新逻辑。
+		"total_paid":            total,
+		"total_refund":          total,
+		"gift_used":             float64(order.GiftPointsUsed),
+		"gift_refunded":         float64(order.GiftPointsUsed),
+		"cash_paid":             float64(cashPaid),
+		"cash_refundable":       float64(cashPaid),
+		"prepaid_used":          float64(order.PrepaidPointsUsed),
+		"prepaid_refunded":      float64(order.PrepaidPointsUsed),
+		"points_used":           float64(pointsUsed),
+		"points_refunded":       float64(pointsUsed),
+		"points_refunded_cents": float64(order.GiftPointsUsed),
+		"cancel_refund":         true,
 	}
 }
 
@@ -477,20 +504,25 @@ func loadShortfallPayment(db *gorm.DB, id string, resp *PaymentCalculateResponse
 	if err != nil {
 		return "结算计算失败，请稍后重试"
 	}
-	if result.PayableShortfall <= 0 {
+	// #3709: 现金执行方向唯一由 net_cash 决定（<0 需补缴）。
+	if result.NetCashCents >= 0 {
 		return "无需补缴"
 	}
 	resp.Title = "补缴差额"
-	// #1758: cents contract — record.Amount and settlement fields are Cents;
-	// payable shortfall from computeSettlement is yuan → convert to cents.
+	// #1758: cents contract — record.Amount and settlement fields are Cents.
 	resp.Amount = float64(record.Amount)
 	resp.Details = map[string]interface{}{
-		"shortfall_amount": float64(record.Amount),
-		"rent":             result.RentPayable * 100,
-		"shipping_fee":     float64(order.ShippingFee),
-		"overdue_fee":      result.OverdueChargesTotal * 100,
-		"damage_amount":    result.DamageDeducted * 100,
-		"paid_total":       float64(effectiveCashPaid(db, order) + order.PrepaidPointsUsed + order.GiftPointsUsed),
+		"shortfall_amount":    float64(record.Amount),
+		"rent":                float64(result.AfterCouponRentCents),
+		"shipping_fee":        float64(result.PayableShippingFeeCents),
+		"overdue_fee":         float64(result.PayableOverdueFeeCents),
+		"damage_amount":       float64(result.PayableDamageFeeCents),
+		"payable_total":       float64(result.PayableTotalCents),
+		"paid_total":          float64(result.CashPaidCollectedCents),
+		"cash_paid_collected": float64(result.CashPaidCollectedCents),
+		"points_consumed":     result.PointsConsumedPoints,
+		"points_refund":       result.PointsRefundPoints,
+		"net_cash":            float64(result.NetCashCents),
 	}
 	return ""
 }
