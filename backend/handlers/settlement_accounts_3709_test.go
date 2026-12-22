@@ -594,6 +594,22 @@ func TestShortfallAndCancelAccounts_3709(t *testing.T) {
 	sfSuccessOnce := boolInt3709(sfSuccessCount2 == 1)
 	require.EqualValues(t, 1, sfSuccessOnce)
 
+	// #3709 B5 red-green: the notification gate must be the pending-record
+	// closure RowsAffected (not a pre-insert count). Delete the notification and
+	// replay the same (already closed) record: a count-only gate would re-create
+	// it; the RowsAffected gate keeps the count at 0.
+	require.NoError(t, db.Where("ref_id = ? AND title = ?", fx.Order.ID, "补缴成功").
+		Delete(&models.Notification{}).Error)
+	replayAfterDelete := pendingRec
+	replayAfterDelete.Amount = 0
+	require.NoError(t, applySideEffects(db, &replayAfterDelete, time.Now()))
+	var sfSuccessCount3 int64
+	require.NoError(t, db.Model(&models.Notification{}).
+		Where("ref_id = ? AND title = ?", fx.Order.ID, "补缴成功").
+		Count(&sfSuccessCount3).Error)
+	require.EqualValues(t, 0, sfSuccessCount3, "replay after closure must not re-create notification (RowsAffected gate)")
+	fmt.Printf("ASSERT shortfall_success_rows_affected_gate=1\n")
+
 	var allNotifs []models.Notification
 	require.NoError(t, db.Where("user_id = ?", fx.UserID).Find(&allNotifs).Error)
 	notifyNoJin := int64(1)

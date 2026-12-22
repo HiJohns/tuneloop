@@ -1610,6 +1610,18 @@ API 来源：
 
 ---
 
+### 2.14a 结算/定损/补缴分账户展示契约（#3709）
+
+> 本单只同步口径，不改前端页面代码；后续前端改版按本节实现，后端已统一输出 `points_account` / `cash_account` / `payable_account` 与 `net_cash` 执行方向。
+
+- **定损通知 / 确认框 / 消息详情**（`ref.damage`、订单详情 `damage` 面板）：`refund` / `shortfall` 仅表示**现金**应退 / 应补缴（按 `net_cash_direction` 互斥），乐币退还由 `points_refund`（点）与 `points_refund_cents`（面值分）单列；按实际存在项分列展示「应退现金 ¥X」/「需补缴 ¥X」/「乐币退还 X 点（面值 ¥Y）」，**不得出现旧混合数字「应退 ¥7」「应退款 ¥9」**，不得把乐币面值与现金退补混成单一退款/补缴金额；接受定损后的 `amount` / `pay_amount` = `shortfall`（现金补缴），现金方向为退款/零时不得引导付款。
+- **收据 / 结算通知**：应付合计取 `payable_account.payable_total_cents`（券后实际租金 + 物流 + 逾期 + 未争议损坏赔偿）；显示租金（券后）/物流/逾期/损坏分项，乐币行显示「乐币消耗：N 点（面值 ¥X）」（`points_account.consumed_points`，不得用使用点数顶替）与「乐币退还：N 点（面值 ¥X）」（`refund_points > 0` 时）；「押金退还」沿用 `remaining_deposit`；现金行按 `net_cash` 互斥显示「退回微信：¥X」（`net_cash > 0`）或「应补缴现金：¥X」（`net_cash < 0`）；不得出现混合「实际退款合计」「其中赠点抵扣」「现金应付」旧行，不得把乐币+现金相加为单一合计，通知文案不写「仅」字，有几项写几项。
+- **补缴页 / 补缴通知**：补缴确认页按服务端 `payment_shortfall` details 展示补缴义务（券后租金、物流、逾期、损坏、应付合计 `payable_total`、已收现金 `paid_total`/`cash_paid_collected`（不含乐币）、乐币消耗 `points_consumed`、乐币退还 `points_refund` 分列）；补缴通知只描述补缴义务与金额，**不引用退款进度/退款金额**；补缴完成（`payment_shortfall` 回调首次闭环）单独发送「补缴成功」通知（仅陈述补缴完成/订单结清，幂等：重放与并发回调不重发），与退款通知分离。
+- **退款确认页 / 取消退款页**：现金退款（`cash_refundable`，现金执行净额）与乐币退还（`points_refunded` / `points_refunded_cents`）分列，现金与乐币不混加；旧 `total_paid` / `total_refund` 为 deprecated 兼容字段，仅兼容展示，不作为新页面金额合计或方向判定。
+- **净额段 / 分账户段**：净额方向使用 `net_block.direction`（`refund|shortfall|none`，唯一由 `net_cash` 决定）；`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；毛额 `*_gross_cents` 仅对账/明细，不得作为并存的用户动作下发。
+
+---
+
 ### 2.15 电子合同 (LeaseContract)
 
 **路由**: `/user/contracts/:id`

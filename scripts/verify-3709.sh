@@ -161,7 +161,7 @@ run_row() {
       local build_log="$WORK/r4-build.log" reg_log="$WORK/r4-reg.log"
       local build_rc=0 reg_rc=0 failed=0
       ( cd "$REPO/backend" && heavy go build ./... ) > "$build_log" 2>&1 || build_rc=$?
-      ( cd "$REPO/backend" && heavy go test ./handlers -count=1 -run '^(TestGetOrder_FeeDetail_Unsettled|TestGetOrder_FeeDetail_Settled|TestBuildRefundReceipt_NetCash_2453|TestBuildRefundActionData_NetCash_2453|TestBuildShortfallBreakdownText_NetCash_2453|TestBuildRefundReceipt_IncludesAllLines|TestResolveAppeal_Final_RefundReceiptAndStaffNotify|TestInspectReturn_Good_RefundReceiptNotification|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestShortfallNotification_Structured|TestCalculatePayment_Shortfall|TestRefundReceipt_ThankYouAndPayments|TestExecuteRefund_ShortfallCreatesPaymentRecord|TestExecuteRefund_ShortfallIdempotent|TestApplySideEffects_ShortfallClosesLoop|TestGetNotificationDetail_DamageRef_RefundShape|TestGetNotificationDetail_DamageRef_ShortfallShape|TestAgreeDamage_IdempotentGuard|TestSubmitAppeal_GuardPendingOnly|TestAgreeDamage_CustomerNoTenant|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestDeriveRefundSpecInput_2424)$' ) > "$reg_log" 2>&1 || reg_rc=$?
+      ( cd "$REPO/backend" && heavy go test ./handlers -count=1 -run '^(TestGetOrder_FeeDetail_Unsettled|TestGetOrder_FeeDetail_Settled|TestBuildRefundReceipt_NetCash_2453|TestBuildRefundActionData_NetCash_2453|TestBuildShortfallBreakdownText_NetCash_2453|TestBuildRefundReceipt_IncludesAllLines|TestResolveAppeal_Final_RefundReceiptAndStaffNotify|TestInspectReturn_Good_RefundReceiptNotification|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestDamagePayment3551_NoAutoRefund|TestShortfallNotification_Structured|TestCalculatePayment_Shortfall|TestRefundReceipt_ThankYouAndPayments|TestExecuteRefund_ShortfallCreatesPaymentRecord|TestExecuteRefund_ShortfallIdempotent|TestApplySideEffects_ShortfallClosesLoop|TestGetNotificationDetail_DamageRef_RefundShape|TestGetNotificationDetail_DamageRef_ShortfallShape|TestAgreeDamage_IdempotentGuard|TestSubmitAppeal_GuardPendingOnly|TestAgreeDamage_CustomerNoTenant|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestDeriveRefundSpecInput_2424|TestSettlement1836_.*)$' ) > "$reg_log" 2>&1 || reg_rc=$?
       local build_exit=0
       if [ "$build_rc" -eq 0 ]; then build_exit=0; else build_exit=1; fi
       local targeted=1 test_exit=0 legacy=0
@@ -188,22 +188,46 @@ run_row() {
     r5)
       local failed=0
       local api_accounts=0 api_netblock=0 api_payable=0 ui_accounts=0 cases_accounts=0 spec_accounts=0 endpoints_ok=0
-      if grep -Fq 'points_account' docs/spec/api/api.md && grep -Fq 'cash_account' docs/spec/api/api.md && grep -Fq 'payable_account' docs/spec/api/api.md; then
+      if grep -Fq 'points_account' docs/spec/api/api.md && grep -Fq 'cash_account' docs/spec/api/api.md && grep -Fq 'payable_account' docs/spec/api/api.md \
+        && grep -Fq '`details` 分账户字段（#3709' docs/spec/api/api.md \
+        && grep -Fq 'shortfall_amount' docs/spec/api/api.md \
+        && grep -Fq 'points_refund_cents' docs/spec/api/api.md \
+        && grep -Fq 'deposit_deduction' docs/spec/api/api.md \
+        && grep -Fq 'ref.damage' docs/spec/api/api.md; then
         api_accounts=1
       fi
-      if grep -Fq 'net_cash_direction' docs/spec/api/api.md && grep -Fq 'net_block' docs/spec/api/api.md; then
+      if grep -Fq 'net_cash_direction' docs/spec/api/api.md && grep -Fq 'net_block' docs/spec/api/api.md \
+        && grep -Fq 'netCashDirection' docs/spec/api/api.md \
+        && grep -Fq 'deprecated' docs/spec/api/api.md \
+        && ! grep -Fq '总方向与 `total_refund`/`payable_shortfall` 判定一致' docs/spec/api/api.md; then
         api_netblock=1
       fi
-      if grep -Fq 'damage_fee' docs/spec/api/api.md && grep -Fq 'payable_block' docs/spec/api/api.md; then
+      if grep -Fq 'damage_fee' docs/spec/api/api.md && grep -Fq 'payable_block' docs/spec/api/api.md \
+        && grep -Fq '券后实际租金 + 逾期费 + 物流费 + 损坏赔偿' docs/spec/api/api.md; then
         api_payable=1
       fi
-      if grep -Fq 'points_account' docs/spec/ui/ui.md && grep -Fq 'cash_account' docs/spec/ui/ui.md && grep -Fq '分账户' docs/spec/ui/ui.md; then
+      if grep -Fq 'points_account' docs/spec/ui/ui.md && grep -Fq 'cash_account' docs/spec/ui/ui.md && grep -Fq '分账户' docs/spec/ui/ui.md \
+        && grep -Fq '定损通知' docs/spec/ui/ui.md \
+        && grep -Fq '补缴成功' docs/spec/ui/ui.md \
+        && grep -Fq '应补缴现金：¥X' docs/spec/ui/ui.md \
+        && grep -Fq 'payable_account.payable_total_cents' docs/spec/ui/ui.md \
+        && grep -Fq '应退 ¥7' docs/spec/ui/ui.md; then
         ui_accounts=1
       fi
-      if grep -Fq '分账户' docs/cases/cases.md && grep -Fq '补缴成功' docs/cases/cases.md; then
+      if grep -Fq '分账户' docs/cases/cases.md && grep -Fq '补缴成功' docs/cases/cases.md \
+        && grep -Fq '使用 10 点' docs/cases/cases.md \
+        && grep -Fq '消耗 1 点' docs/cases/cases.md \
+        && grep -Fq '退还 9 点' docs/cases/cases.md \
+        && grep -Fq '应补缴现金 2 元' docs/cases/cases.md \
+        && grep -Fq '3 元（300 分' docs/cases/cases.md \
+        && grep -Fq '应退 ¥7' docs/cases/cases.md; then
         cases_accounts=1
       fi
-      if grep -Fq 'points_account' docs/cases/settlement-refund-spec-v2.md && grep -Fq 'cash_account' docs/cases/settlement-refund-spec-v2.md; then
+      if grep -Fq 'points_account' docs/cases/settlement-refund-spec-v2.md && grep -Fq 'cash_account' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'payable_account' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'net_cash_direction' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'deprecated' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq '禁止各写第二套混合公式' docs/cases/settlement-refund-spec-v2.md; then
         spec_accounts=1
       fi
       local ep_out
