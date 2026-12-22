@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3700,
+  "build": "1.0.c2e167ef29fd",
+  "commit": "c2e167ef29fd095e6d57d3b6c6fc45016a720910",
+  "plan_sha256": "0bbe1bfc85760427601ae76c3c9f2db48834801284b672b9a72ffbc670b73238",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3700, base origin/develop); Node 22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3700.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R1-safe-area-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；SAFE_AREA_RENDER_EXIT=0 CLASSIC_NAV_INSET=48 DIFFERENT_DEVICE_INSET=60 GESTURE_NAV_ZERO=0 INVALID_INFO_ZERO=0 NO_HARDCODED_PIXEL=1 SAFE_PADDING_HELPER=1 PLATFORM_WEAPP_INSET=48 BOTTOMNAV_CLASSIC_PADDING=54 BOTTOMNAV_GESTURE_PADDING=6 BOTTOMNAV_TABS_CLICKABLE=1 PAGESHELL_VAR_CLASSIC=48 PAGESHELL_VAR_GESTURE=0 HOME_CART_BOTTOM_CLASSIC=144 HOME_CART_BOTTOM_GESTURE=96 HOME_VIEWPORT_EXCLUDES_NAV=1 NEGATIVE_OLD_LAYOUT_REJECTED=1",
+      "actual": "RESULT: PASS; CLASSIC_NAV_INSET=48; DIFFERENT_DEVICE_INSET=60; GESTURE_NAV_ZERO=0; INVALID_INFO_ZERO=0; NO_HARDCODED_PIXEL=1; SAFE_PADDING_HELPER=1; PLATFORM_WEAPP_INSET=48; BOTTOMNAV_CLASSIC_PADDING=54; BOTTOMNAV_GESTURE_PADDING=6; BOTTOMNAV_TABS_CLICKABLE=1; PAGESHELL_VAR_CLASSIC=48; PAGESHELL_VAR_GESTURE=0; HOME_CART_BOTTOM_CLASSIC=144; HOME_CART_BOTTOM_GESTURE=96; HOME_VIEWPORT_EXCLUDES_NAV=1; NEGATIVE_OLD_LAYOUT_REJECTED=1; SAFE_AREA_RENDER_EXIT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "expected": "同左",
+      "negative": "BottomNav 仍固定 paddingBottom:6；Home 购物车仍固定 bottom:96 或未扣安全区视口；PageShell 未下发 CSS var；手势 inset 仍加空白；硬编码机型像素导致两机型同值；非法输入抛错或非 0；共享页 helper/类/CSS/viewport-fit 缺失；旧形态未被拒；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：旧固定 paddingBottom:6 / cart bottom:96 被 NEGATIVE_OLD_LAYOUT_REJECTED=1 的同一判据拒绝（BOTTOMNAV_CLASSIC_PADDING=54、HOME_CART_BOTTOM_CLASSIC=144 方可判绿）；手势 inset=0 时 padding=6 且 cart=96，不额外留白；非法/越界信息归 0；两机型 inset 不同证明无硬编码像素；runner 对任一 token 不符或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3700.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_SAFE_AREA_CSS=1 H5_SAFE_AREA_CSS=1 WEAPP_RAW_HTML_COUNT=0",
+      "actual": "RESULT: PASS; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_SAFE_AREA_CSS=1; H5_SAFE_AREA_CSS=1; WEAPP_RAW_HTML_COUNT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/定向回归/构建非 0；no-undef>0；构建 CSS 缺 .safe-area-pb 或安全区变量/env；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 npm run smoke 或全量后端测试作为行级命令（不允许，由批次 gate 承担）；任一 token 不符",
+      "negative_result": "R2 可证伪负例：ESLint no-undef=0；9 个定向 vitest（安全区新测试 + 首页滚动/排序/默认分类/缓存 + 滚动契约/桥接 + profile 滚动/角标）全绿；fresh build:h5/build:weapp exit 0；构建 CSS 命中 .safe-area-pb 与安全区 var/env；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；runner 对任一非 0、no-undef>0、CSS 缺失或计数>0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3700.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3700/R3-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_UI_SAFE_AREA=1 DOC_H5_WEAPP_SAFE_AREA=1 DOCS_CHECK_EXIT=0",
+      "actual": "RESULT: PASS; DOC_UI_SAFE_AREA=1; DOC_H5_WEAPP_SAFE_AREA=1; DOCS_CHECK_EXIT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c2e167ef29fd dirty=false",
+      "expected": "同左",
+      "negative": "ui.md 缺 #3700/--safe-area-bottom/safe-area-inset-bottom/经典三键导航/手势导航/禁止硬编码；h5-weapp-differences.md 缺 A36/#3700/safeArea/PageShell；任一 token 0",
+      "negative_result": "R3 可证伪负例：ui.md 必须含 #3700/--safe-area-bottom/safe-area-inset-bottom/经典三键导航/手势导航/禁止硬编码，h5-weapp-differences.md 必须含 A36/#3700/safeArea/PageShell；缺任一词对应 token 为 0 则 FAIL，本轮两文档断言均为 1",
+      "pass": true
+    }
+  ]
+}
