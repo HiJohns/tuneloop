@@ -174,7 +174,10 @@ run_row() {
         && grep -Fq 'require.EqualValues(t, 10000, refundB' backend/handlers/settlement_dispute_3291_test.go \
         && grep -Fq '#3709' backend/handlers/settlement_dispute_3291_test.go \
         && ! grep -Fq 'require.EqualValues(t, 50000, refundA' backend/handlers/settlement_dispute_3291_test.go \
-        && ! grep -Fq 'require.EqualValues(t, 20000, refundB' backend/handlers/settlement_dispute_3291_test.go; then
+        && ! grep -Fq 'require.EqualValues(t, 20000, refundB' backend/handlers/settlement_dispute_3291_test.go \
+        && grep -Fq 'refundFlowScanTime' backend/handlers/refund_flow_test.go \
+        && grep -Fq '2026-07-30T12:00:00Z' backend/handlers/refund_flow_test.go \
+        && ! grep -Fq '"scan_time": time.Now().UTC()' backend/handlers/refund_flow_test.go; then
         legacy=1
       fi
       info "r4 build_rc=$build_rc regression_rc=$reg_rc legacy=$legacy"

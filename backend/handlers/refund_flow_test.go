@@ -18,6 +18,13 @@ import (
 	"tuneloop-backend/testutil"
 )
 
+// refundFlowScanTime pins the return inspection scan time inside the seeded
+// 30-day lease window (StartDate 2026-07-01, EndDate 2026-07-30) at
+// 2026-07-30T12:00:00Z so no overdue fee accrues. Unified account settlement
+// (#3709) includes overdue fees in net_cash; using time.Now() would drift past
+// the lease window and flip the accept-damage path into cash shortfall.
+var refundFlowScanTime = time.Date(2026, 7, 30, 12, 0, 0, 0, time.UTC)
+
 // refundFlowRouter builds a router with the given actor and the L-04
 // endpoints: InspectReturn (damaged), AgreeDamage, SubmitAppeal,
 // StaffRefundOrder.
@@ -96,7 +103,7 @@ func TestRefundPath2_AcceptThenStaffRefund(t *testing.T) {
 	staffActor := testutil.MakeSiteMember(tenantID, orgID, uuid.New().String())
 	router := refundFlowRouter(staffActor)
 	inspectBody, _ := json.Marshal(map[string]interface{}{
-		"instrument_sn": "RF-A", "scan_time": time.Now().UTC(),
+		"instrument_sn": "RF-A", "scan_time": refundFlowScanTime,
 		"condition": "damaged", "damage_amount": 200, "notes": "划痕",
 		"photos": []string{"/uploads/media/test-inspect.jpg"}, // #1806: #1720 验收必须上传照片
 	})
@@ -177,7 +184,7 @@ func TestDamageNotificationRefID(t *testing.T) {
 	staffActor := testutil.MakeSiteMember(tenantID, orgID, uuid.New().String())
 	router := refundFlowRouter(staffActor)
 	inspectBody, _ := json.Marshal(map[string]interface{}{
-		"instrument_sn": "RF-D", "scan_time": time.Now().UTC(),
+		"instrument_sn": "RF-D", "scan_time": refundFlowScanTime,
 		"condition": "damaged", "damage_amount": 150, "notes": "划痕",
 		"photos": []string{"/uploads/media/test-inspect.jpg"}, // #1806: #1720 验收必须上传照片
 	})
@@ -208,7 +215,7 @@ func TestAssessDamage_StatePreserved(t *testing.T) {
 	staffActor := testutil.MakeSiteMember(tenantID, orgID, uuid.New().String())
 	router := refundFlowRouter(staffActor)
 	inspectBody, _ := json.Marshal(map[string]interface{}{
-		"instrument_sn": "RF-E", "scan_time": time.Now().UTC(),
+		"instrument_sn": "RF-E", "scan_time": refundFlowScanTime,
 		"condition": "damaged", "damage_amount": 200, "notes": "划痕",
 		"photos": []string{"/uploads/media/test-inspect.jpg"}, // #1806: #1720 验收必须上传照片
 	})
