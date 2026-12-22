@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3697,
+  "build": "1.0.34ebee744346",
+  "commit": "34ebee7443465a23e86d490a64a32cda1cfb12c9",
+  "plan_sha256": "3708bda28df6ee6c698fa8fab92cec3dd1655d50d5c154ec532ebdfe4198aca0",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3697, base origin/develop); Node 22.23.4; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3697.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3697/R1-mobile-detail-refresh-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REFRESH_RENDER_TEST_EXIT=0` `H5_VISIBILITY_REFRESH=1` `H5_PAGESHOW_REFRESH=1` `H5_MOUNT_GET_ONCE=1` `H5_STALE_REJECT_GONE=1` `H5_ACCEPTED_PAY_VISIBLE=1` `H5_DIRECT_DECLINE_OK=1` `H5_DIRECT_DECLINE_POST_OK=1` `WEAPP_DIDSHOW_REFRESH=1` `WEAPP_MOUNT_GET_ONCE=1` `WEAPP_STALE_REJECT_GONE=1` `WEAPP_ACCEPTED_PAY_VISIBLE=1` `PLATFORM_IMPORT_USE_DIDSHOW=1` `TARO_IMPORT_NO_DIDSHOW=1` `NEGATIVE_MOUNT_ONLY_STALE=1`",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; REFRESH_RENDER_TEST_EXIT=0; H5_VISIBILITY_REFRESH=1; H5_PAGESHOW_REFRESH=1; H5_MOUNT_GET_ONCE=1; H5_STALE_REJECT_GONE=1; H5_ACCEPTED_PAY_VISIBLE=1; H5_DIRECT_DECLINE_OK=1; H5_DIRECT_DECLINE_POST_OK=1; WEAPP_DIDSHOW_REFRESH=1; WEAPP_MOUNT_GET_ONCE=1; WEAPP_STALE_REJECT_GONE=1; WEAPP_ACCEPTED_PAY_VISIBLE=1; PLATFORM_IMPORT_USE_DIDSHOW=1; TARO_IMPORT_NO_DIDSHOW=1; NEGATIVE_MOUNT_ONLY_STALE=1; provenance commit=34ebee744346 dirty=false",
+      "expected": "同左",
+      "negative": "仍仅挂载拉取（未触发页面显示事件/修复后无 useDidShow）→ GET 仍为 1、拒绝按钮仍在；从 `@tarojs/taro` 导入 `useDidShow`；初次挂载双请求；刷新后仍显示拒绝报价；去支付不可见；直接拒绝失败或 POST body 错；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：触发刷新前断言旧 pending 状态仅 1 次 GET 且「拒绝报价」仍可见（NEGATIVE_MOUNT_ONLY_STALE=1）；源码导入来源静态断言 platform 导入含 useDidShow 且 @tarojs/taro 不含（PLATFORM_IMPORT_USE_DIDSHOW=1 / TARO_IMPORT_NO_DIDSHOW=1）；runner 对任一 token != 期望值或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3697.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3697/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; provenance commit=34ebee744346 dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/定向回归/构建非 0；`no-undef>0`；`dist-weapp` 非 `base.wxml` 含原生 HTML 交互/媒体标签；以全量 `npm run smoke` 或全量后端测试作为行级命令（不允许，由批次 gate 承担）；任一 token 不符",
+      "negative_result": "ESLint no-undef=0；11 个维修服务定向 vitest render 回归（含 #3661 挂载 GET=1 与 #3657/#3689/#3673/#3677/#3680/#3622/#3662/#3681）全部通过；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；runner 对任一非 0 或计数>0 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3697.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3697/R3-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_DETAIL_RESUME_REFRESH=1` `DOC_CASE_REPAIR_ACCEPT_REFRESH=1` `DOCS_CHECK_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; DOC_UI_DETAIL_RESUME_REFRESH=1; DOC_CASE_REPAIR_ACCEPT_REFRESH=1; DOCS_CHECK_EXIT=0; provenance commit=34ebee744346 dirty=false",
+      "expected": "同左",
+      "negative": "ui.md/cases 缺 #3697 刷新口径或未说明旧拒绝按钮不再出现；任一 token 0",
+      "negative_result": "docs/spec/ui/ui.md §3.25 含 #3697/useDidShow/去支付/拒绝报价/再次显示；docs/cases/repair-service.md RS-03 含 #3697/再次显示/重新拉取/拒绝报价/去支付；两文档任一断言失败则 runner 判 FAIL，本轮均 1/0",
+      "pass": true
+    }
+  ]
+}
