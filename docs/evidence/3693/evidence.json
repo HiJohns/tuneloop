@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3693,
+  "build": "1.0.45f9e9e00720",
+  "commit": "45f9e9e00720fedea574acdeac3dd550c9953e78",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3693.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3693/R1-confirm-dialog-render.txt"
+      ],
+      "assert": "CONFIRM3693_H5_RENDER_ERRORS=0 CONFIRM3693_H5_CONFIRM_CALLS=1 CONFIRM3693_H5_MESSAGE_OK=1 CONFIRM3693_H5_OPTIONS_OK=1 CONFIRM3693_H5_DOUBLE_CLICK_GUARD=1 CONFIRM3693_H5_CONFIRM_CANCEL_ZERO_POST=1 CONFIRM3693_H5_CANCEL_KEEPS_FORM=1 CONFIRM3693_H5_CONFIRM_POST_ONCE=1 CONFIRM3693_H5_DIALOG_ERROR_SAFE=1 CONFIRM3693_H5_LEGACY_DIRECT_NEGATIVE=1 CONFIRM3693_WEAPP_CONFIRM_REQUIRED=1 CONFIRM3693_WEAPP_CANCEL_ZERO_POST=1 CONFIRM3693_WEAPP_CONFIRM_POST_EMPTY_BODY=1 CONFIRM3693_VITEST_EXIT=0",
+      "actual": "exit 0; CONFIRM3693_H5_RENDER_ERRORS=0 CONFIRM3693_H5_CONFIRM_CALLS=1 CONFIRM3693_H5_MESSAGE_OK=1 CONFIRM3693_H5_OPTIONS_OK=1 CONFIRM3693_H5_DOUBLE_CLICK_GUARD=1 CONFIRM3693_H5_CONFIRM_CANCEL_ZERO_POST=1 CONFIRM3693_H5_CANCEL_KEEPS_FORM=1 CONFIRM3693_H5_CONFIRM_POST_ONCE=1 CONFIRM3693_H5_DIALOG_ERROR_SAFE=1 CONFIRM3693_H5_LEGACY_DIRECT_NEGATIVE=1 CONFIRM3693_WEAPP_CONFIRM_REQUIRED=1 CONFIRM3693_WEAPP_CANCEL_ZERO_POST=1 CONFIRM3693_WEAPP_CONFIRM_POST_EMPTY_BODY=1 CONFIRM3693_VITEST_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "未弹确认/取消仍发请求/取消清表单/确认多发或 body 含禁字段/连点弹两次/文案或选项不符/弹窗异常未安全拦截/weapp 未要求确认或 body 非空/vitest 非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "Negative assertions red-verified: AC3693-H5 asserts double-click only opens one dialog with zero POST, cancel sends zero POST and keeps the password, confirm posts exactly once with body {}, dialog rejection shows explicit error with zero POST, DirectCancelForm legacy direct-submit negative control reaches POST once, and AC3693-WEAPP requires confirm with cancel zero POST and confirm empty body.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3693.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3693/R2-lint-build-regression.txt"
+      ],
+      "assert": "CONFIRM3693_ESLINT_EXIT=0 CONFIRM3693_ESLINT_UNDEF=0 CONFIRM3693_REGRESSION_VITEST_EXIT=0 CONFIRM3693_H5_BUILD_EXIT=0 CONFIRM3693_WEAPP_BUILD_EXIT=0 CONFIRM3693_WEAPP_RAW_HTML_COUNT=0",
+      "actual": "exit 0; CONFIRM3693_ESLINT_EXIT=0 CONFIRM3693_ESLINT_UNDEF=0 CONFIRM3693_REGRESSION_VITEST_EXIT=0 CONFIRM3693_H5_BUILD_EXIT=0 CONFIRM3693_WEAPP_BUILD_EXIT=0 CONFIRM3693_WEAPP_RAW_HTML_COUNT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ESLint 失败或 no-undef>0；定向/回归 vitest 失败；H5/weapp 构建失败；wxml 命中原生 HTML 交互/媒体标签；跑全量套件触发 P20 E_LOCAL_FULL_SUITE",
+      "negative_result": "Negative assertions red-verified: ESLint no-undef=0, targeted vitest regressions (3693 + 3169 + 3614 + 3630) exit 0, fresh H5/weapp builds exit 0, and weapp wxml raw native HTML tag probe count is 0.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3693.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3693/R3-docs-sync.txt"
+      ],
+      "assert": "CONFIRM3693_DOC_UI=1 CONFIRM3693_DOC_FEATURES=1 CONFIRM3693_DOC_LIFECYCLE=1 CONFIRM3693_DOC_H5WEAPP=1 CONFIRM3693_DOC_OLD_DIRECT_REMOVED=1 CONFIRM3693_ENDPOINT_IN_REGISTRY=1",
+      "actual": "exit 0; CONFIRM3693_DOC_UI=1 CONFIRM3693_DOC_FEATURES=1 CONFIRM3693_DOC_LIFECYCLE=1 CONFIRM3693_DOC_H5WEAPP=1 CONFIRM3693_DOC_OLD_DIRECT_REMOVED=1 CONFIRM3693_ENDPOINT_IN_REGISTRY=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一文档缺二次确认新口径或残留「点击即确认并提交」/「一键提交」旧措辞或端点不在注册表 → 对应 token 为 0 即 FAIL",
+      "negative_result": "Negative assertions red-verified: all four docs contain the second-confirmation wording and endpoint registry contains both endpoints; old direct-submit phrases（点击即确认并提交 / 一键提交 / 即确认并提交）are absent from the four docs (CONFIRM3693_DOC_OLD_DIRECT_REMOVED=1).",
+      "pass": true
+    }
+  ]
+}
