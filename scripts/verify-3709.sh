@@ -161,7 +161,7 @@ run_row() {
       local build_log="$WORK/r4-build.log" reg_log="$WORK/r4-reg.log"
       local build_rc=0 reg_rc=0 failed=0
       ( cd "$REPO/backend" && heavy go build ./... ) > "$build_log" 2>&1 || build_rc=$?
-      ( cd "$REPO/backend" && heavy go test ./handlers -count=1 -run '^(TestGetOrder_FeeDetail_Unsettled|TestGetOrder_FeeDetail_Settled|TestBuildRefundReceipt_NetCash_2453|TestBuildRefundActionData_NetCash_2453|TestBuildShortfallBreakdownText_NetCash_2453|TestBuildRefundReceipt_IncludesAllLines|TestResolveAppeal_Final_RefundReceiptAndStaffNotify|TestInspectReturn_Good_RefundReceiptNotification|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestDamagePayment3551_NoAutoRefund|TestShortfallNotification_Structured|TestCalculatePayment_Shortfall|TestRefundReceipt_ThankYouAndPayments|TestExecuteRefund_ShortfallCreatesPaymentRecord|TestExecuteRefund_ShortfallIdempotent|TestApplySideEffects_ShortfallClosesLoop|TestGetNotificationDetail_DamageRef_RefundShape|TestGetNotificationDetail_DamageRef_ShortfallShape|TestAgreeDamage_IdempotentGuard|TestSubmitAppeal_GuardPendingOnly|TestAgreeDamage_CustomerNoTenant|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestDeriveRefundSpecInput_2424|TestSettlement1836_.*)$' ) > "$reg_log" 2>&1 || reg_rc=$?
+      ( cd "$REPO/backend" && heavy go test ./handlers -count=1 -run '^(TestGetOrder_FeeDetail_Unsettled|TestGetOrder_FeeDetail_Settled|TestBuildRefundReceipt_NetCash_2453|TestBuildRefundActionData_NetCash_2453|TestBuildShortfallBreakdownText_NetCash_2453|TestBuildRefundReceipt_IncludesAllLines|TestResolveAppeal_Final_RefundReceiptAndStaffNotify|TestInspectReturn_Good_RefundReceiptNotification|TestDamageShortfall3602_SingleSource|TestDamageReceipt3602_DepositBreakdown|TestDamagePrepay3602_ServerPriced|TestDamagePayment3551_NoAutoRefund|TestShortfallNotification_Structured|TestCalculatePayment_Shortfall|TestRefundReceipt_ThankYouAndPayments|TestExecuteRefund_ShortfallCreatesPaymentRecord|TestExecuteRefund_ShortfallIdempotent|TestApplySideEffects_ShortfallClosesLoop|TestGetNotificationDetail_DamageRef_RefundShape|TestGetNotificationDetail_DamageRef_ShortfallShape|TestAgreeDamage_IdempotentGuard|TestSubmitAppeal_GuardPendingOnly|TestAgreeDamage_CustomerNoTenant|TestDamagePanel_DisputeIsolation_3291|TestComputeSettlement_DisputeIsolation_3291|TestComputeSettlement_NoAppealFullDeduction_3291|TestExecuteRefund_DisputePendingBlocked_3291|TestGetOrder_DamagePanel|TestGetOrder_DamagePanel_FromDamageReport|TestRefundPath2_AcceptThenStaffRefund|TestDamagePhotos3617_.*|TestSettlementSpecPreview_2424|TestSettlementSpecSwitch_2424|TestDeriveRefundSpecInput_2424|TestSettlement1836_.*)$' ) > "$reg_log" 2>&1 || reg_rc=$?
       local build_exit=0
       if [ "$build_rc" -eq 0 ]; then build_exit=0; else build_exit=1; fi
       local targeted=1 test_exit=0 legacy=0
@@ -169,7 +169,12 @@ run_row() {
       if grep -Fq 'require.Equal(t, "none", fd.NetBlock.Direction)' backend/handlers/fee_summary_1756_test.go \
         && grep -Fq '乐币退还：160 点' backend/handlers/settlement_notify_net_2453_test.go \
         && grep -Fq 'net_cash_cents' backend/handlers/damage_shortfall_3602_test.go \
-        && grep -Fq '应付合计：¥3130.50' backend/handlers/refund_appeal_notify_test.go; then
+        && grep -Fq '应付合计：¥3130.50' backend/handlers/refund_appeal_notify_test.go \
+        && grep -Fq 'require.EqualValues(t, 40000, refundA' backend/handlers/settlement_dispute_3291_test.go \
+        && grep -Fq 'require.EqualValues(t, 10000, refundB' backend/handlers/settlement_dispute_3291_test.go \
+        && grep -Fq '#3709' backend/handlers/settlement_dispute_3291_test.go \
+        && ! grep -Fq 'require.EqualValues(t, 50000, refundA' backend/handlers/settlement_dispute_3291_test.go \
+        && ! grep -Fq 'require.EqualValues(t, 20000, refundB' backend/handlers/settlement_dispute_3291_test.go; then
         legacy=1
       fi
       info "r4 build_rc=$build_rc regression_rc=$reg_rc legacy=$legacy"
@@ -187,7 +192,7 @@ run_row() {
       ;;
     r5)
       local failed=0
-      local api_accounts=0 api_netblock=0 api_payable=0 ui_accounts=0 cases_accounts=0 spec_accounts=0 endpoints_ok=0
+      local api_accounts=0 api_netblock=0 api_payable=0 ui_accounts=0 cases_accounts=0 spec_accounts=0 doc_panel=0 endpoints_ok=0
       if grep -Fq 'points_account' docs/spec/api/api.md && grep -Fq 'cash_account' docs/spec/api/api.md && grep -Fq 'payable_account' docs/spec/api/api.md \
         && grep -Fq '`details` 分账户字段（#3709' docs/spec/api/api.md \
         && grep -Fq 'shortfall_amount' docs/spec/api/api.md \
@@ -230,19 +235,33 @@ run_row() {
         && grep -Fq '禁止各写第二套混合公式' docs/cases/settlement-refund-spec-v2.md; then
         spec_accounts=1
       fi
+      if ! grep -Fq '面板预览沿用 #3291 D-9 不扣逾期' docs/cases/settlement-accounting-rules.md \
+        && grep -Fq '#3709' docs/cases/settlement-accounting-rules.md \
+        && grep -Fq 'supersede #3291 D-9 / #3602 D2' docs/cases/settlement-accounting-rules.md \
+        && grep -Fq '面板口径 supersede（#3709' docs/cases/cases.md \
+        && grep -Fq 'supersede #3291 D-9 / #3602 D2' docs/cases/cases.md \
+        && grep -Fq 'PANEL_REFUND=40000' docs/cases/cases.md \
+        && grep -Fq 'PANEL_PENDING_REFUND=10000' docs/cases/cases.md \
+        && grep -Fq '面板口径 supersede（#3709' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'supersede #3291 D-9 / #3602 D2' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'PANEL_REFUND=40000' docs/cases/settlement-refund-spec-v2.md \
+        && grep -Fq 'PANEL_PENDING_REFUND=10000' docs/cases/settlement-refund-spec-v2.md; then
+        doc_panel=1
+      fi
       local ep_out
       ep_out="$(bash scripts/api-endpoint-check.sh --extract 2>/dev/null || true)"
       if printf '%s\n' "$ep_out" | grep -Fq 'GET /api/orders/:id' \
         && printf '%s\n' "$ep_out" | grep -Fq 'GET /api/user/settlements/:id/calculate'; then
         endpoints_ok=1
       fi
-      info "r5 api_accounts=$api_accounts api_netblock=$api_netblock api_payable=$api_payable ui_accounts=$ui_accounts cases_accounts=$cases_accounts spec_accounts=$spec_accounts endpoints_ok=$endpoints_ok"
+      info "r5 api_accounts=$api_accounts api_netblock=$api_netblock api_payable=$api_payable ui_accounts=$ui_accounts cases_accounts=$cases_accounts spec_accounts=$spec_accounts doc_panel=$doc_panel endpoints_ok=$endpoints_ok"
       emit R5_API_ACCOUNTS "$api_accounts"
       emit R5_API_NETBLOCK "$api_netblock"
       emit R5_API_PAYABLE "$api_payable"
       emit R5_UI_ACCOUNTS "$ui_accounts"
       emit R5_CASES_ACCOUNTS "$cases_accounts"
       emit R5_SPEC_ACCOUNTS "$spec_accounts"
+      emit R5_DOC_PANEL "$doc_panel"
       emit R5_ENDPOINTS_OK "$endpoints_ok"
       expect R5_API_ACCOUNTS "$api_accounts" 1 || failed=1
       expect R5_API_NETBLOCK "$api_netblock" 1 || failed=1
@@ -250,6 +269,7 @@ run_row() {
       expect R5_UI_ACCOUNTS "$ui_accounts" 1 || failed=1
       expect R5_CASES_ACCOUNTS "$cases_accounts" 1 || failed=1
       expect R5_SPEC_ACCOUNTS "$spec_accounts" 1 || failed=1
+      expect R5_DOC_PANEL "$doc_panel" 1 || failed=1
       expect R5_ENDPOINTS_OK "$endpoints_ok" 1 || failed=1
       return "$failed"
       ;;

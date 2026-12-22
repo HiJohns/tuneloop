@@ -266,11 +266,13 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	fmt.Printf("PANEL_PENDING_DISPUTED=%d\n", disputedB)
 	fmt.Printf("PANEL_STATE_DIFF=%d\n", refundA-refundB)
 
-	// 面板公式（order.go）不含逾期：paid_total(60000) − 未争议定损(0) − 实际租金(10000)
-	// = 50000；待回应期按全额定损 30000 → 20000。差额恰为争议金额 30000。
-	require.EqualValues(t, 50000, refundA, "申诉期退款预览（不扣逾期、只扣未争议定损）")
+	// 面板口径（#3709，supersede #3291 D-9 / #3602 D2 的“面板不扣逾期”旧口径）：
+	// 面板与结算同源，refund 取统一账户 net_cash 执行口径（含逾期/物流/未争议损坏）。
+	// 申诉期 net_cash = 60000 − (10000 租金 + 10000 逾期 + 0 未争议定损) = 40000；
+	// 待回应期 net_cash = 60000 − (10000 + 10000 + 30000) = 10000。差额恰为争议金额 30000。
+	require.EqualValues(t, 40000, refundA, "申诉期退款预览（统一账户 net_cash 含逾期）")
 	require.EqualValues(t, 30000, disputedA)
-	require.EqualValues(t, 20000, refundB, "待回应期退款预览（全额定损）")
+	require.EqualValues(t, 10000, refundB, "待回应期退款预览（全额定损 + 逾期）")
 	require.EqualValues(t, 0, disputedB)
 	require.EqualValues(t, 30000, refundA-refundB, "两态差额 = 争议金额")
 
