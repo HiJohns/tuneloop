@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, getCartKey, redirectToLogin, resolveLogin } from '../services/api'
-import { env, dialog, getWindowSize, storage, session } from '../platform'
+import { env, dialog, getWindowSize, storage, session, getSafeAreaBottomInset, getViewportHeight } from '../platform'
 import { isStaffRole } from '../utils/role'
 import { NAV_FALLBACK_HEIGHT, computeBottomInset, computeContentMinHeight, shouldLoadMore } from '../utils/scrollLayout'
 import {
@@ -53,7 +53,7 @@ function parseImages(images) {
 // If image W/H >= screen W/H → fill height, center (aspectFill)
 // If image W/H < screen W/H → fill width, top align (widthFix)
 function BannerImage({ src, aspectRatio, onClick }) {
-  const scrW = getWindowSize().width, scrH = getWindowSize().height
+  const scrW = getWindowSize().width, scrH = getViewportHeight()
   const scrRatio = scrW / scrH
   const isWide = aspectRatio && aspectRatio >= scrRatio
 
@@ -207,7 +207,8 @@ export default function Home() {
   const menuTop = navBar.menuTop + navBar.menuHeight + 8
   const stickyMenuHeight = 48 // MenuContent: outer padding 4×2 + item padding 10×2 + text 18 + border 2
   const contentTop = menuTop + stickyMenuHeight
-  const viewportHeight = useMemo(() => getWindowSize().height - contentTop, [contentTop])
+  const safeBottom = useMemo(() => getSafeAreaBottomInset(), [])
+  const viewportHeight = useMemo(() => Math.max(0, getViewportHeight() - contentTop), [contentTop])
 
   const [bottomInset, setBottomInset] = useState(NAV_FALLBACK_HEIGHT)
 
@@ -253,7 +254,7 @@ export default function Home() {
   const bannerBottom = useMemo(() => {
     if (banners.length === 0) return menuTop + 100 + stickyMenuHeight
     const bw = getWindowSize().width
-    const bh = getWindowSize().height
+    const bh = getViewportHeight()
     const ratio = banners[normalizedBannerIdx]?.aspect_ratio
     if (ratio) {
       const isWide = ratio >= bw / bh
@@ -691,7 +692,7 @@ export default function Home() {
       </ScrollView>
       {/* #2962：员工身份不渲染购物车入口（顾客/游客可见）。 */}
       {!isStaff && (
-      <View data-testid="home-cart-entry" onClick={handleCartClick} style={{ position: 'fixed', bottom: 96, right: 16, backgroundColor: '#002140', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px rgba(0,0,0,0.1)', zIndex: 50 }}>
+      <View data-testid="home-cart-entry" onClick={handleCartClick} style={{ position: 'fixed', bottom: 96 + safeBottom, right: 16, backgroundColor: '#002140', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px rgba(0,0,0,0.1)', zIndex: 50 }}>
         <Text style={{ fontSize: 20 }}>🛒</Text>
         {cartItemCount > 0 && (
           <Text style={{ position: 'absolute', top: -4, right: -4, backgroundColor: '#ef4444', color: '#fff', fontSize: 10, width: 20, height: 20, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>

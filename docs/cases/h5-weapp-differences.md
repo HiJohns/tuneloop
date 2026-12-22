@@ -59,6 +59,7 @@
 | A33 | 担保合同模板下载（#3520） | 点击「下载担保合同模板」→ `window.open(url, '_blank')` 新窗口打开/下载静态 PDF | 点击「下载担保合同模板」→ `Taro.downloadFile` 获取临时文件 → `Taro.openDocument({fileType:'pdf'})` 打开；失败（含 downloadFile 域名未白名单）→ `Taro.setClipboardData({data:url})` 复制链接 + toast 提示，不静默 | 平台机制差异、**两端用户可见结果等价**：均可取得模板或可访问链接，失败显式提示；模板路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf` |
 | A34 | 注销账号页密码框（#3614） | H5 保留可选登录密码输入框（占位「登录密码（微信登录账户可留空）」）做额外二次确认 | weapp 不显示密码输入框，避免小程序注册用户无用户可感知密码/不知道密码形成注销死胡同 | 可接受平台差异（Owner Decision 2026-12-18）；两端均不展示确认输入框、均只读展示脱敏手机号（`GET /api/users/me`）+ 确认提示、点击「注销账号」先经平台二次确认弹窗（H5/weapp 均使用 `dialog.confirm`，标题「确认注销账号」，确认按钮「确认注销」），确认后提交（weapp `{}`，H5 可带可选 `password`） |
 | A35 | 确认订单页担保人表单布局（#3631） | 三上传槽保持现有同行 `flex gap-2` + 三个 `flex-1` 包装；「已选」位于担保人信息区顶部 | weapp 三上传槽纵向逐行（容器 `flexDirection: column`、每槽 `width:100%`），「已选 X/2…」独立 block 行位于「+ 新增担保人 / − 收起」切换行上方 | 平台渲染差异（weapp `<text>` 默认 inline、上传框固定 128×80，30% 同行容器会遮挡）；两端功能/交互语义等价：三槽可见可点、上传/删除/预览/保存与 ≥2 位选择逻辑一致，H5 不回归 |
+| A36 | 底部系统安全区（#3700） | H5 使用 CSS `env(safe-area-inset-bottom)` + `viewport-fit=cover` 避开底部安全区 | weapp 由平台层从 `getWindowInfo`/`getSystemInfoSync` 的 `safeArea`/`safeAreaInsets` 运行时计算 bottom inset，经 `PageShell` 下发 CSS 变量 `--safe-area-bottom` 与平台 helper 供 `BottomNav`/固定底栏消费 | 机制不同（可接受），两端用户可见结果等价：经典三键导航时自定义 TabBar/固定操作区位于系统导航栏上方、图标文字可见可点；手势导航无多余空白；禁止硬编码机型像素 |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 

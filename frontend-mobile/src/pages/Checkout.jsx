@@ -22,6 +22,7 @@ import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { computeBarClearance, CHECKOUT_BAR_MIN_CLEARANCE } from '../utils/scrollLayout'
+import { safeBottomPadding } from '../utils/safeArea'
 import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
@@ -1410,7 +1411,7 @@ function BatchCheckout({ navigate }) {
         </View>
       </ScrollView>
 
-      <View ref={barRef} data-testid="checkout-batch-bar" className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center">
+      <View ref={barRef} data-testid="checkout-batch-bar" className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center" style={{ paddingBottom: safeBottomPadding(24) }}>
         <Text style={{ ...NOTICE_LEGAL, padding: '0 8px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>

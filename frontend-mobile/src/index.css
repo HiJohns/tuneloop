@@ -27,3 +27,11 @@ body {
   background-color: #fff;
   min-height: 100vh;
 }
+
+/* #3700: 固定底部操作区避开系统底部安全区（weapp 由 PageShell 下发 CSS 变量，
+   H5 回退 env(safe-area-inset-bottom)；手势导航无安全区时与原 16px 一致）。 */
+.safe-area-pb {
+  padding-bottom: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(16px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+}
