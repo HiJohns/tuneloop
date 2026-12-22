@@ -92,7 +92,7 @@ afterEach(() => {
 })
 
 describe('#3661 顾客返回维修列表入口', () => {
-  it('paid 支付成功落点：可见入口且点击直达 /my-repairs（位于基础信息与费用明细之间）', async () => {
+  it('paid 支付成功落点：可见入口且点击直达 /my-repairs（位于页面内容最顶部、基础信息之前）', async () => {
     vi.spyOn(dialog, 'alert').mockResolvedValue(undefined)
     setToken(customerToken())
     const landing = { path: '' }
@@ -106,7 +106,7 @@ describe('#3661 顾客返回维修列表入口', () => {
     const idxBase = text.indexOf('R3661')
     const idxBtn = text.indexOf('返回维修列表')
     const idxFee = text.indexOf('费用明细')
-    const orderOk = idxBase >= 0 && idxBtn > idxBase && idxFee > idxBtn
+    const orderOk = idxBtn >= 0 && idxBase >= 0 && idxBtn < idxBase && idxFee > idxBase
     emit(`CUSTOMER_RETURN_ENTRY_VISIBLE=${bit(visible && orderOk)}`)
     expect(visible).toBe(true)
     expect(orderOk).toBe(true)
