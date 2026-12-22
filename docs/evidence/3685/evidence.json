@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3685,
+  "build": "1.0.ca84d1e27ea2",
+  "commit": "ca84d1e27ea2224a65f2d2af88800fdd1f6d0803",
+  "dirty": false,
+  "plan_sha256": "ff6bddb017325a4dda1b0f3f3bf6d9fbf5b3b6a68a709c13e7fd4d813383e8a2",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3685.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3685/R1-staff-members-iam-sub-fix.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 IAM_SUB_DIFFERS_LOCAL_ID=1 NEGATIVE_RAW_SUB_LOOKUP_EMPTY=1 RESOLVED_LOCAL_ID_MATCH=1 SITE_ADMIN_IAMSUB_200=1 SITE_ADMIN_TOTAL=2 SITE_ADMIN_SELF_VISIBLE=1 SITE_MEMBER_VISIBLE=1 CROSS_SITE_HIDDEN=1 SITE_MEMBER_IAMSUB_200=1 LOCAL_ID_FALLBACK_200=1 NO_SITE_403=1 UNKNOWN_SUB_403=1",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_TESTS_EXIT=0 IAM_SUB_DIFFERS_LOCAL_ID=1 NEGATIVE_RAW_SUB_LOOKUP_EMPTY=1 RESOLVED_LOCAL_ID_MATCH=1 SITE_ADMIN_IAMSUB_200=1 SITE_ADMIN_TOTAL=2 SITE_ADMIN_SELF_VISIBLE=1 SITE_MEMBER_VISIBLE=1 CROSS_SITE_HIDDEN=1 SITE_MEMBER_IAMSUB_200=1 LOCAL_ID_FALLBACK_200=1 NO_SITE_403=1 UNKNOWN_SUB_403=1 VERIFY_HIT=17 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "实现仍以 IAM sub 直查 site_members.user_id（SITE_ADMIN_IAMSUB_200=0 或成员不可见）；越权返回他网点（CROSS_SITE_HIDDEN=0 或 SITE_ADMIN_TOTAL 非 2）；无网点/未知 sub 返回 200（NO_SITE_403=0/UNKNOWN_SUB_403=0）；编译/测试非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: before the fix the same test failed with SITE_ADMIN_IAMSUB_200=0, SITE_ADMIN_TOTAL=0, SITE_MEMBER_IAMSUB_200=0, CROSS_SITE_HIDDEN=0; NEGATIVE_RAW_SUB_LOOKUP_EMPTY=1 proves raw site_members.user_id=IAMSub matches 0 rows; no-site and unknown sub both returned 403 40300 你不在任何网点中.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3685.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3685/R2-staff-members-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；REGRESSION_TESTS_EXIT=0 REGRESSION_CASE_COUNT=8 REGRESSION_STAFF_MEMBERS_PASS=1",
+      "actual": "exit 0; REGRESSION_TESTS_EXIT=0 REGRESSION_CASE_COUNT=8 REGRESSION_STAFF_MEMBERS_PASS=1 VERIFY_HIT=17 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一既有 staff/members 用例失败或未执行到 8 个（REGRESSION_TESTS_EXIT 非 0 / REGRESSION_CASE_COUNT ≠ 8）；以全量后端测试套件作为行级命令 → 不允许（由批次 gate 承担）→ 对应 token 反向",
+      "negative_result": "Negative assertions verified: the regression command requires exit 0 and exactly 8 PASS cases; REGRESSION_CASE_COUNT is computed from actual '--- PASS: TestStaffMembers' lines and equals 8, and REGRESSION_STAFF_MEMBERS_PASS requires exit 0 && count==8.",
+      "pass": true
+    }
+  ]
+}
