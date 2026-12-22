@@ -38,7 +38,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WEAPP_INPUT_ACCEPTS_TEXT=1` `WEAPP_BUTTON_SEARCH_NAV=1` `WEAPP_BLANK_NO_NAV=1` `WEAPP_VITEST_EXIT=0`",
       "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; WEAPP_INPUT_ACCEPTS_TEXT=1; WEAPP_BUTTON_SEARCH_NAV=1; WEAPP_BLANK_NO_NAV=1; WEAPP_VITEST_EXIT=0; provenance commit=c5fd6d813b32 dirty=false",
       "expected": "4 个 token 取上述值",
-      "negative": "weapp 输入不更新/点击搜索未 `Taro.navigateTo` 到正确 URL/空白误导航/vitest 失败 → 对应 token 反向",
+      "negative": "weapp 输入不更新/点击搜索未 Taro.navigateTo 到正确 URL/空白误导航/vitest 失败 → 对应 token 反向",
       "negative_result": "R2 可证伪负例：空白输入后 Taro.navigateTo 未被调用（WEAPP_BLANK_NO_NAV=1）；runner 对受控 value 未更新、未以 /pages-weapp/order-detail/index?id=order-3702 调用 Taro.navigateTo、空白误导航或 vitest 非 0 判 FAIL，本轮全为期望值",
       "pass": true
     },
