@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3709,
-  "build": "1.0.7e8b4da7390a",
-  "commit": "7e8b4da7390a86aadecb8795a5b34428cecd57ce",
+  "build": "1.0.a6c412b38f8f",
+  "commit": "a6c412b38f8f98ab864f9769d808bc135f704147",
   "dirty": false,
   "plan_sha256": "8656a21a4c6511052abb525c2388bb358b49453be5e7f0cc368912e92ffab0a1",
   "environment": "heavy node worktree (branch issue-3709, base origin/develop 29e3f71f5)；定向 Go handler tests on PostgreSQL 127.0.0.1:15433 (tuneloop_test_3709)；重命令经 heavy-run.sh --scope host",
@@ -52,7 +52,7 @@
       "actual": "PASS：exit 0；R3_SF_CALC_AMOUNT=200 R3_SF_DETAILS_OK=1 R3_REFUND_SPLIT_OK=1 R3_CANCEL_SPLIT_OK=1 R3_SF_SUCCESS_SENT=1 R3_SF_SUCCESS_ONCE=1 R3_SF_NO_REFUND_PROGRESS=1 R3_NOTIFY_NO_JIN=1 R3_TEST_EXIT=0；VERIFY: PASS；RESULT: PASS",
       "expected": "9 项 token 全为期望值",
       "negative": "补缴详情混入乐币/金额错 → `R3_SF_DETAILS_OK=0` 或 `R3_SF_CALC_AMOUNT` 非 200；未发/重复发补缴成功通知 → `R3_SF_SUCCESS_SENT=0`/`R3_SF_SUCCESS_ONCE=0`；补缴通知引用退款 → `R3_SF_NO_REFUND_PROGRESS=0`；出现“仅” → `R3_NOTIFY_NO_JIN=0`；取消/退款未分列 → `R3_CANCEL_SPLIT_OK=0`/`R3_REFUND_SPLIT_OK=0`",
-      "negative_result": "已执行负例检测：补缴详情金额=200 且 paid_total 仅现金实收、points_consumed=1/points_refund=9；补缴通知不含“退款”；applySideEffects 首次恰 1 条“补缴成功”且重放不新增；退款/取消详情现金与乐币分列；所有通知无“仅”字。",
+      "negative_result": "已执行负例检测：补缴详情金额=200 且 paid_total 仅现金实收、points_consumed=1/points_refund=9；补缴通知不含“退款”；applySideEffects 首次恰 1 条“补缴成功”且重放不新增；退款/取消详情现金与乐币分列；所有通知无“仅”字。 新增 RowsAffected 门控断言：删除通知后重放已关闭补缴记录不重新创建（ASSERT shortfall_success_rows_affected_gate=1）。",
       "pass": true
     },
     {
@@ -80,7 +80,7 @@
       "actual": "PASS：exit 0；R5_API_ACCOUNTS=1 R5_API_NETBLOCK=1 R5_API_PAYABLE=1 R5_UI_ACCOUNTS=1 R5_CASES_ACCOUNTS=1 R5_SPEC_ACCOUNTS=1 R5_ENDPOINTS_OK=1；VERIFY: PASS；RESULT: PASS",
       "expected": "7 项 token 全为期望值",
       "negative": "任一文档未同步/缺锚点 → 对应 token 为 0；端点未注册 → `R5_ENDPOINTS_OK=0`",
-      "negative_result": "已执行负例检测：4 份文档均存在分账户/net_block 执行方向/payable damage 行/通知收据规则锚点；api-endpoint-check --extract 含 GET /api/orders/:id 与 GET /api/user/settlements/:id/calculate。",
+      "negative_result": "已执行负例检测：api.md 分账户 details/ref.damage/净额方向（旧 total_refund 方向表述已移除）、ui.md 定损通知/收据/补缴页契约、cases.md 截图订单期望数字与组合规则、spec 分账户契约与 deprecated 说明均命中；端点 extract 含 orders/:id 与 settlements/:id/calculate。",
       "pass": true
     }
   ]
