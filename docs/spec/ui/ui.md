@@ -3194,7 +3194,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **功能点**:
 - 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
-- 状态筛选 Tab：全部 / 待发货 / 运输中 / 租赁中 / 归还验收
+- 状态筛选 Tab：分「进行中」「已完成」两个主 Tab；「进行中·全部」包含 reserved/paid/pending_shipment/in_transit/shipped/in_lease/expired/returning/pending_damage_response/damage_appealing/deposit_refunding；「待发货」同时含 paid 与 pending_shipment；「已完成」含「全部」子筛，范围 returned/completed/cancelled/transferred；分页按服务端过滤后的 `total` 触底加载
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
 
