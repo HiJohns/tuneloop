@@ -5,6 +5,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Button } from '@tarojs/components'
 import { apiFetch } from '../services/api'
 import { dialog, env, toWeappRoute } from '../platform'
+import { safeBottomPadding } from '../utils/safeArea'
 import RichContent from '../components/RichContent'
 
 // #1977 T3 师傅详情页（样式参照乐器详情页）：
@@ -65,7 +66,7 @@ export default function TechDetail() {
 
       <ScrollView data-testid="tech-detail-scroll" scrollY
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <View style={{ padding: '12px 16px 120px', boxSizing: 'border-box' }}>
+        <View style={{ padding: '12px 16px', paddingBottom: safeBottomPadding(120), boxSizing: 'border-box' }}>
           {loading ? (
             <Text style={{ fontSize: 13, color: '#A1A1AA' }}>加载中...</Text>
           ) : !tech ? (
@@ -109,7 +110,7 @@ export default function TechDetail() {
 
       {/* 底部固定：创建维修订单（师傅锁定） */}
       {tech && (
-        <View style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: '#FDFBF7', boxSizing: 'border-box' }}>
+        <View style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: safeBottomPadding(16), backgroundColor: '#FDFBF7', boxSizing: 'border-box' }}>
           <Button onClick={() => nav(`/repair-service-create?technician_id=${tech.technician_id}`)} style={btnPrimaryStyle}>
             创建维修订单
           </Button>
