@@ -39,7 +39,7 @@ vi.mock('../../src/platform', () => ({
   storage: h.storage,
   session: h.session,
   request: h.request,
-  dialog: { toast: h.toast, alert: vi.fn(), confirm: vi.fn() },
+  dialog: { toast: h.toast, alert: vi.fn(), confirm: vi.fn(() => Promise.resolve(true)) },
   navigation: {
     resetToHome: h.resetToHome,
     redirect: vi.fn(),
