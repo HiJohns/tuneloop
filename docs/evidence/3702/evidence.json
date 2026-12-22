@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3702,
+  "build": "1.0.c5fd6d813b32",
+  "commit": "c5fd6d813b322dcdca98427bfe25821b6c67f945",
+  "plan_sha256": "bc7e2a262da9b09c5402ed92ff4dd5a1aa8d15f2ec7786c940eae6a7ec2121fe",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3702, base origin/develop); Node 22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3702.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3702/R1-h5-search.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_INPUT_ACCEPTS_TEXT=1` `H5_BUTTON_SEARCH_NAV=1` `H5_ENTER_SEARCH_NAV=1` `H5_BLANK_NO_NAV=1` `H5_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; H5_INPUT_ACCEPTS_TEXT=1; H5_BUTTON_SEARCH_NAV=1; H5_ENTER_SEARCH_NAV=1; H5_BLANK_NO_NAV=1; H5_VITEST_EXIT=0; provenance commit=c5fd6d813b32 dirty=false",
+      "expected": "5 个 token 取上述值",
+      "negative": "H5 输入受控失效/按钮或 Enter 未跳转/空白仍导航/vitest 失败 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：空白输入点击搜索与 Enter 后仍停留 /staff/orders 且无 detail-probe（H5_BLANK_NO_NAV=1）；runner 对受控 value 未更新、按钮/Enter 未跳转、空白误导航或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3702.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3702/R2-weapp-search.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WEAPP_INPUT_ACCEPTS_TEXT=1` `WEAPP_BUTTON_SEARCH_NAV=1` `WEAPP_BLANK_NO_NAV=1` `WEAPP_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; WEAPP_INPUT_ACCEPTS_TEXT=1; WEAPP_BUTTON_SEARCH_NAV=1; WEAPP_BLANK_NO_NAV=1; WEAPP_VITEST_EXIT=0; provenance commit=c5fd6d813b32 dirty=false",
+      "expected": "4 个 token 取上述值",
+      "negative": "weapp 输入不更新/点击搜索未 Taro.navigateTo 到正确 URL/空白误导航/vitest 失败 → 对应 token 反向",
+      "negative_result": "R2 可证伪负例：空白输入后 Taro.navigateTo 未被调用（WEAPP_BLANK_NO_NAV=1）；runner 对受控 value 未更新、未以 /pages-weapp/order-detail/index?id=order-3702 调用 Taro.navigateTo、空白误导航或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3702.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3702/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_VITEST_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; provenance commit=c5fd6d813b32 dirty=false",
+      "expected": "6 个 token 取上述值",
+      "negative": "ESLint/no-undef/vitest/双端构建失败或 wxml 含原生 HTML 交互媒体标签 → 对应 token 非 0",
+      "negative_result": "ESLint no-undef=0；定向 vitest 新测试 + #3476 scrollx + #3372 触底分页全绿；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；runner 对任一非 0、no-undef>0 或计数>0 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3702.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3702/R4-static-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`STAFF_ORDERS_RAW_INPUT_TAGS=0` `STAFF_ORDERS_TARO_INPUT_IMPORT=1` `STAFF_ORDERS_GET_INPUT_VALUE=1` `STAFF_ORDERS_ON_CONFIRM=1` `BASELINE_RAW_INPUT_TAGS=1` `DOC_UI_3702=1`",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; STAFF_ORDERS_RAW_INPUT_TAGS=0; STAFF_ORDERS_TARO_INPUT_IMPORT=1; STAFF_ORDERS_GET_INPUT_VALUE=1; STAFF_ORDERS_ON_CONFIRM=1; BASELINE_RAW_INPUT_TAGS=1; DOC_UI_3702=1; provenance commit=c5fd6d813b32 dirty=false",
+      "expected": "6 个 token 取上述值",
+      "negative": "修后残留原生 `<input>`/缺 Taro Input 或 getInputValue/onConfirm/基线红样失效/ui.md 未同步 → 对应 token 反向",
+      "negative_result": "R4 可证伪负例：基线 origin/develop merge-base 的 StaffOrders.jsx 仍含 1 处原生 <input（BASELINE_RAW_INPUT_TAGS=1 证明探针可判红）；修后源码原生 <input 计数 0；runner 对任一 token 不等于期望值判 FAIL，本轮全为期望值",
+      "pass": true
+    }
+  ]
+}
