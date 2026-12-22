@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3699,
+  "build": "1.0.d37d0d738edf",
+  "commit": "d37d0d738edf24ef1b1818ce7fffe47585c5f6c7",
+  "plan_sha256": "665a0a5fb1817a2023a050e3c5a4ee50bfef20e8f2c282f8cdc0c9960dd474b4",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3699.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3699/R1-backend-status-filter.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 BACKEND_BUILD_EXIT=0、BACKEND_STATUS_CSV_TEST_EXIT=0、BACKEND_STATUS_CSV_TEST_PASS=1；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; BACKEND_BUILD_EXIT=0; BACKEND_STATUS_CSV_TEST_EXIT=0; BACKEND_STATUS_CSV_TEST_PASS=1; provenance commit=d37d0d738edf dirty=false",
+      "expected": "3 项 token 全为期望值",
+      "negative": "多状态未过滤/total 非过滤后数量/单值不兼容/负例返回 paid/go build 或测试非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when multi-state filter/total/single compatibility/negative case/build/test token differs from expected; none observed",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3699.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3699/R2-frontend-pagination-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 STAFF_ORDERS_ACTIVE_STATUS_PARAM=1、STAFF_ORDERS_INITIAL_PAGE1_REQUESTS=1、STAFF_ORDERS_DAMAGE_STATUS_VISIBLE=1、STAFF_ORDERS_ACTIVE_UNIQUE=45、STAFF_ORDERS_COMPLETED_ALL_CHIP=1、STAFF_ORDERS_COMPLETED_STATUS_PARAM=1、STAFF_ORDERS_STALE_RACE_LEAK=0、STAFF_ORDERS_LOADMORE_SAME_PAGE_RETRY=1、STAFF_ORDERS_RENDER_ERRORS=0、STAFF_ORDERS_RENDER_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; STAFF_ORDERS_ACTIVE_STATUS_PARAM=1; STAFF_ORDERS_INITIAL_PAGE1_REQUESTS=1; STAFF_ORDERS_DAMAGE_STATUS_VISIBLE=1; STAFF_ORDERS_ACTIVE_UNIQUE=45; STAFF_ORDERS_COMPLETED_ALL_CHIP=1; STAFF_ORDERS_COMPLETED_STATUS_PARAM=1; STAFF_ORDERS_STALE_RACE_LEAK=0; STAFF_ORDERS_LOADMORE_SAME_PAGE_RETRY=1; STAFF_ORDERS_RENDER_ERRORS=0; STAFF_ORDERS_RENDER_TEST_EXIT=0; provenance commit=d37d0d738edf dirty=false",
+      "expected": "10 项 token 全为期望值",
+      "negative": "无 status 或状态缺失/首屏重复请求/分页漏重/无完成全部 chip/竞态泄漏/失败后跳页/渲染错误/vitest 非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails on missing/wrong status param, duplicate page1, page dedupe fault, missing completed all chip, stale race leak, page3 skip, render error, or vitest nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3699.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3699/R3-regression-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 STAFF_ORDERS_ESLINT_EXIT=0、STAFF_ORDERS_ESLINT_UNDEF=0、STAFF_ORDERS_REGRESSION_TESTS=2、STAFF_ORDERS_REGRESSION_EXIT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; STAFF_ORDERS_ESLINT_EXIT=0; STAFF_ORDERS_ESLINT_UNDEF=0; STAFF_ORDERS_REGRESSION_TESTS=2; STAFF_ORDERS_REGRESSION_EXIT=0; provenance commit=d37d0d738edf dirty=false",
+      "expected": "4 项 token 全为期望值",
+      "negative": "ESLint 失败或 no-undef>0；既有 #3372/#3476 回归失败或未跑满 2 文件 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails on ESLint nonzero, no-undef>0, regression nonzero, or regression file count != 2; none observed",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3699.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3699/R4-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 STAFF_ORDERS_H5_BUILD_EXIT=0、STAFF_ORDERS_WEAPP_BUILD_EXIT=0、STAFF_ORDERS_WEAPP_PAGE_JS_PRESENT=1、STAFF_ORDERS_WEAPP_RAW_HTML_COUNT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; STAFF_ORDERS_H5_BUILD_EXIT=0; STAFF_ORDERS_WEAPP_BUILD_EXIT=0; STAFF_ORDERS_WEAPP_PAGE_JS_PRESENT=1; STAFF_ORDERS_WEAPP_RAW_HTML_COUNT=0; provenance commit=d37d0d738edf dirty=false",
+      "expected": "4 项 token 全为期望值",
+      "negative": "H5/weapp 构建失败或复用旧 dist；staff-orders 页面 JS 缺失；wxml 含原生 HTML 标签 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails on H5/weapp build nonzero, missing staff-orders page JS, or weapp raw HTML count>0; none observed",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3699.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3699/R5-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 DOC_API_STATUS_CSV=1、DOC_UI_STAFF_ORDERS_STATUS=1、ENDPOINT_WAREHOUSE_ORDERS_REGISTERED=1；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; DOC_API_STATUS_CSV=1; DOC_UI_STAFF_ORDERS_STATUS=1; ENDPOINT_WAREHOUSE_ORDERS_REGISTERED=1; provenance commit=d37d0d738edf dirty=false",
+      "expected": "3 项 token 全为期望值",
+      "negative": "任一核心文档未同步/路由未注册 → 对应 token 为 0 即 FAIL",
+      "negative_result": "runner fails when api.md/ui.md doc assertions or endpoint registry assertion return 0; none observed",
+      "pass": true
+    }
+  ]
+}
