@@ -31,10 +31,11 @@ import (
 //	→ 用户寄出（shipping）→ 分段物流实填 → 师傅完工（complete → done_repair）
 //	→ 网点员工发回并结算（closed，多退少补）→ 用户评价
 //
-// 加价（docs/cases/repair-service.md RS-06，#3622）：repairing → adjust_pending
-//   - `new_quote_cents` = 新修理费**总价**；`adjust_type` = mandatory（必选加价）| optional（可选增项）
+// 加价（docs/cases/repair-service.md RS-06，#3622/#3681）：repairing → adjust_pending
+//   - `new_quote_cents` = 新修理费**总价**（全量含原价）；`adjust_type` = mandatory（必选加价）| optional（可选增项）
 //   - `adjust_note` = 费用依据/说明；`incurred_cents` = 已产生检测/前置工时费（必选必填 >0）
-//   - accept → 补差 = 新总价 − 原报价修理费（虚拟商品支付，回调 → repairing）
+//   - #3681：新总价为全量绝对值（含原价），不得低于原报价合计；已接受过加价后禁止再次 adjust
+//   - accept → 补差 = 新总价 − 原报价合计（虚拟商品支付，回调 → repairing）
 //   - decline：optional → 继续按原报价维修（repairing）；mandatory → done_repair，结算基准 = incurred
 //
 // 结算（RS-08）：actual = 修理费基准（accept→新总价 / optional decline→原报价 /
@@ -158,6 +159,19 @@ func repairServiceMaterialCents(rr *models.RepairRequest) models.Cents {
 		return 0
 	}
 	return *rr.QuoteMaterialCents
+}
+
+// #3681：原报价合计（当前有效基准 = 工时费 + 物料费）
+func repairServiceOriginalTotal(rr *models.RepairRequest) int64 {
+	if rr.QuoteRepairCents == nil {
+		return 0
+	}
+	return int64(*rr.QuoteRepairCents) + int64(repairServiceMaterialCents(rr))
+}
+
+// #3681：是否已接受过加价（初始报价 accept 也会置 quote_status=accepted，但 adjusted_quote_cents 为空）
+func repairServiceHasAcceptedAdjust(rr *models.RepairRequest) bool {
+	return rr.QuoteStatus == "accepted" && rr.AdjustedQuoteCents != nil
 }
 
 // repairServiceActualCents 结算实际应付 = 修理费基准 + 料钱 + Σ物流段实填（#2085）
@@ -1617,6 +1631,23 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	}
 	if rr.QuoteRepairCents == nil {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "缺少报价"})
+		return
+	}
+	// #3681：已接受过加价（初始报价接受时 adjusted_quote_cents 为 NULL，不误封首轮）后禁止再次 adjust。
+	if repairServiceHasAcceptedAdjust(rr) {
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该维修单已接受过加价，不能再次发起加价"})
+		return
+	}
+	// #3681：新总价不得低于当前有效基准（原报价合计）；等于允许，允许内部结构调整。
+	baseTotal := repairServiceOriginalTotal(rr)
+	if splitPresent {
+		if *body.AdjustLaborCents+*body.AdjustMaterialCents < baseTotal {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": fmt.Sprintf("新总价不能低于原报价合计（¥%s）", yuanCents(baseTotal))})
+			return
+		}
+	} else if body.NewQuoteCents+int64(repairServiceMaterialCents(rr)) < baseTotal {
+		// 旧 payload：new_quote_cents 为新修理费（不含原物料费），结算仍加原物料费；等价于 new_quote_cents < quote_repair_cents。
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": fmt.Sprintf("新总价不能低于原报价合计（¥%s）", yuanCents(baseTotal))})
 		return
 	}
 	updates := map[string]interface{}{

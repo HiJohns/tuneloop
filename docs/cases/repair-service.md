@@ -152,8 +152,11 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 - **可选增项（`adjust_type=optional`）**：发现额外问题，不加价仍可按原定已付费范围继续完成基础维修。
   - 不填写 `incurred_cents`（须省略或 0）；须填写加价说明。
   - 用户拒绝 → 不执行增项，维修师**继续按原报价 `repairing` 维修**，完工后正常发回并按原报价结算。
-- **加价金额拆分（#3662，与初始报价一致：新工时费 + 新物料费）**：请求字段 `{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}`。
-  - `adjust_labor_cents`（**新工时费**，绝对新值，> 0）与 `adjust_material_cents`（**新物料费**，绝对新值，≥ 0）成对必填；`new_quote_cents` 必须等于 `adjust_labor_cents + adjust_material_cents`。
+- **加价金额拆分（#3662/#3681，与初始报价一致：新工时费 + 新物料费，全量绝对值口径）**：请求字段 `{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}`。
+  - `adjust_labor_cents`（**新工时费（全量，含原价）**，绝对新值，> 0）与 `adjust_material_cents`（**新物料费（全量，含原价，可空）**，绝对新值，≥ 0）成对必填；`new_quote_cents` 必须等于 `adjust_labor_cents + adjust_material_cents`。
+  - **全量口径与基准（#3681）**：表单字段标签 `新工时费（全量，含原价）` / `新物料费（全量，含原价，可空）`，placeholder `全量，如 250` / `全量，如 30`；表单顶部显示当前基准 `原报价：工时费 ¥X + 物料费 ¥Y = ¥Z`；输入时实时显示 `新总价（全量）` 与 `本次增加`（`+¥X` / `-¥X`）。
+  - **下限校验（#3681）**：当前有效基准 = 原报价合计 `quote_repair_cents + quote_material_cents`；新总价不得低于原报价合计（等于允许），低于时前端红字 `新总价不能低于原报价合计（¥Z）` 并禁用提交，后端返回 40002 `新总价不能低于原报价合计（¥Z）`；允许内部结构调整（单项低于原报价仅提示 `工时费低于原报价 ¥X` / `物料费低于原报价 ¥X`，不拦截）。旧 payload 等价于 `new_quote_cents >= quote_repair_cents`。
+  - **已接受后禁止再次加价（#3681）**：已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空；初始报价接受时 `adjusted_quote_cents` 为 NULL，不误封首轮）后禁止再次 adjust，后端返回 40900 `该维修单已接受过加价，不能再次发起加价`；前端两入口隐藏「发起加价」并显示 `已接受过加价，不能再次发起加价`。可选增项被拒（`quote_status=declined`）后可再次发起，基准仍为原报价。
   - 旧 payload（两拆分字段均省略）保持 #3622 旧语义兼容（`adjusted_quote_cents = new_quote_cents`，两个拆分列落 NULL）；历史记录（两列为 NULL）不回填、按旧口径计算与展示。
   - 拆分请求落库 `adjust_labor_cents`（新工时费）/ `adjust_material_cents`（新物料费）/ `adjusted_quote_cents`（新总价 = 两者之和）；详情响应返回两新字段。
 - **加价说明（`adjust_note`）必填**（trim 后 1–200 字）；必选加价 `incurred_cents`（已产生检测/前置工时费）> 0 且 ≤ 新总价；可选增项省略或 0。
@@ -168,7 +171,8 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
   - 维修师：`POST /api/repair-services/:id/adjust {new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}` → `{id, status, payable_cents(差价), adjust_type, adjust_note, incurred_cents, new_quote_cents, adjust_labor_cents, adjust_material_cents}`
   - 用户接受：`POST /api/user/repair-services/:id/adjust/accept` → `{payable_cents(差价)}`，随后 `POST /api/pay/prepay {order_type:"repair", order_id}` → 回调 `repairing`
   - 用户拒绝：`POST /api/user/repair-services/:id/adjust/decline` → `{status, action}`：可选增项 `{status:"repairing", action:"continue"}`；必选加价 `{status:"done_repair", action:"stopped"}`
-  - 校验（40002）：缺类型、缺说明、说明超 200 字、必选缺已产生工时费/为 0/超过新报价、可选携带非零工时费、拆分字段只填其一、工时费或物料费为负、工时费 ≤ 0、`new_quote_cents` 与工时费+物料费之和不一致。
+  - 校验（40002）：缺类型、缺说明、说明超 200 字、必选缺已产生工时费/为 0/超过新报价、可选携带非零工时费、拆分字段只填其一、工时费或物料费为负、工时费 ≤ 0、`new_quote_cents` 与工时费+物料费之和不一致、新总价低于原报价合计（`新总价不能低于原报价合计（¥X）`）。
+  - 校验（40900）：非 `repairing` 或缺少报价；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后再次发起加价（`该维修单已接受过加价，不能再次发起加价`）。
 
 ## RS-07 完成修理（维修师，weapp 工作台）
 
@@ -257,7 +261,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 1. **状态时间线**：按时间展示全部状态迁移（含操作者/动作/备注），数据来源 = 维修单时间线记录（**当前缺失，需后端补**）
 2. **费用明细**：报价（修理费/物料费/物流预估）→ 加价（**加价类型** `必选加价`/`可选增项`、**加价说明**、拆分记录展示 `加价后工时费`/`加价后物料费`/`新总价`，历史记录保留 `加价后修理费`/`新修理费总价`、必选时的已产生检测/前置工时费、实际补差；可选拒绝不展示工时费扣减行）→ 分段物流费逐段（段号/金额/经手人/时间）→ **已付合计**（= 实付现金 + 优惠码抵扣；`coupon_discount_cents > 0` 时展示「实付现金 / 优惠码抵扣 / 已付合计」三行，全额优惠已支付不得显示 ¥0.00；PC 服务单列表「已付」同口径并附「优惠抵扣 ¥X」；PC 详情支付汇总与移动端详情一致）→ 结算结果（退款/补缴额）→ 待补缴（若有）
 3. **物流明细**：用户寄出（公司/单号）→ 各段实填（含中转段）→ 发回（公司/单号/时间）
-4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）；用户 `adjust_pending` 响应卡展示加价类型（必选加价/可选增项）、说明、拆分记录的 `加价后工时费`/`加价后物料费`/`新总价`（历史记录保留 `新修理费总价`）、必选已产生工时费与拒绝后果，按钮文案按类型区分（可选 `不继续增项，继续原报价维修`；必选 `拒绝加价，终止维修并安排发回`；接受 `继续修理并补差价 ¥X`）；维修师 `repairing` 卡片可展开「发起加价」共享表单（拆分 `工时费（元）`/`物料费（元；材料/配件费，可空）` + 只读 `新总价（工时费+物料费）`），`adjust_pending` 提示类型
+4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）；用户 `adjust_pending` 响应卡展示加价类型（必选加价/可选增项）、说明、拆分记录的 `加价后工时费`/`加价后物料费`/`新总价`（历史记录保留 `新修理费总价`）、必选已产生工时费与拒绝后果，按钮文案按类型区分（可选 `不继续增项，继续原报价维修`；必选 `拒绝加价，终止维修并安排发回`；接受 `继续修理并补差价 ¥X`）；维修师 `repairing` 卡片可展开「发起加价」共享表单（标签 `新工时费（全量，含原价）`/`新物料费（全量，含原价，可空）`，顶部 `原报价：工时费 ¥X + 物料费 ¥Y = ¥Z`，实时 `新总价（全量）` 与 `本次增加`，低于基准红字并禁用提交，单项低于原报价提示不拦截）；已接受过加价后隐藏「发起加价」并显示 `已接受过加价，不能再次发起加价`；`adjust_pending` 提示类型
 5. 编码/描述/照片/**视频（试奏，可播放，#2060）**/寄件网点地址
 
 ### 分状态列表（不再扁平）

@@ -522,8 +522,14 @@ func TestRepairService_DetailSite(t *testing.T) {
 	assert.Equal(t, "测试商户", merchantBlock["name"])
 	assert.NotNil(t, merchantBlock["address"])
 
-	// 本网点员工 → 可读
-	code, _ = getDetail(staff)
+	// 网点上下文员工 → 403（#3656 Rev3：网点级无服务单能力）
+	code, deniedOut := getDetail(staff)
+	assert.Equal(t, http.StatusForbidden, code)
+	assert.Equal(t, float64(40300), deniedOut["code"])
+
+	// 商户上下文员工 → 可读（#3656 Rev3：商户级员工可读本商户服务单）
+	merchantStaff := testutil.TestActor{TenantID: f.tenantID, OrgID: f.orgID, UserID: f.techID, Role: "merchant_admin"}
+	code, _ = getDetail(merchantStaff)
 	assert.Equal(t, http.StatusOK, code)
 
 	// #1974 T1：未选师（无 site）单 → 返回【商户】寄件地址（新设计来源）
@@ -543,9 +549,10 @@ func TestRepairService_DetailSite(t *testing.T) {
 	assert.Equal(t, "测试商户", merchant["name"])
 	assert.Equal(t, "北京市朝阳区 XX 路 1 号", merchant["address"])
 
-	// 跨租户员工 → 404（#688/#2338：读路径 org 锚定后不可见，不暴露存在性）
-	code, _ = getDetail(otherStaff)
-	assert.Equal(t, http.StatusNotFound, code)
+	// 跨租户员工 → 403/40300（#3656 Rev3 fail-closed，不按租户存在性返回 404）
+	code, otherOut := getDetail(otherStaff)
+	assert.Equal(t, http.StatusForbidden, code)
+	assert.Equal(t, float64(40300), otherOut["code"])
 }
 
 // TestRepairService_Timeline（RS-API-4）：全流程各迁移点均写时间线且按序返回。
