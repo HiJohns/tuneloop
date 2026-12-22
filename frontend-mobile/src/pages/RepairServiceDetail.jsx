@@ -57,6 +57,13 @@ const btnSecondaryStyle = {
   justifyContent: 'center', backgroundColor: '#F4F4F5', color: '#3F3F46',
   borderRadius: 10, fontSize: 13, fontWeight: 'bold',
 }
+// #3689：顾客返回维修列表入口（白底描边+深色文字，显式 solid 边框确保 weapp 渲染）
+const btnReturnListStyle = {
+  width: '100%', margin: 0, height: 40, display: 'flex', alignItems: 'center',
+  justifyContent: 'center', backgroundColor: '#FFFFFF', color: '#18181B',
+  borderWidth: 1, borderStyle: 'solid', borderColor: '#D97706',
+  borderRadius: 10, fontSize: 14, fontWeight: 'bold', boxSizing: 'border-box',
+}
 const inputStyle = {
   width: '100%', height: 38, boxSizing: 'border-box', backgroundColor: '#FAFAFA',
   border: '1px solid #E4E4E7', borderRadius: 8, padding: '0 10px', fontSize: 13,
@@ -503,6 +510,13 @@ export default function RepairServiceDetail() {
       )}
 
       <View style={{ padding: 16, display: 'flex', flexDirection: 'column' }}>
+        {/* #3689 顾客返回维修列表入口：置顶于基础信息卡之前，白底描边更显眼；全状态可见；员工视角不渲染 */}
+        {!isStaffView && (
+          <Button onClick={() => nav('/my-repairs')} style={{ ...btnReturnListStyle, marginBottom: 12 }}>
+            返回维修列表
+          </Button>
+        )}
+
         {/* 基础信息 */}
         <View style={cardStyle}>
           <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -535,13 +549,6 @@ export default function RepairServiceDetail() {
             创建于 {rr.created_at ? formatBeijingDate(rr.created_at) : '-'}
           </Text>
         </View>
-
-        {/* #3661 顾客返回维修列表入口（全状态可见；员工视角不渲染） */}
-        {!isStaffView && (
-          <Button onClick={() => nav('/my-repairs')} style={{ ...btnSecondaryStyle, marginBottom: 12 }}>
-            返回维修列表
-          </Button>
-        )}
 
         {/* RS-12 费用明细 */}
         <View style={cardStyle}>
