@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3679,
+  "build": "1.0.8521cfb50557",
+  "commit": "8521cfb505573a57edaf90a5be8e376b856babfe",
+  "dirty": false,
+  "plan_sha256": "d693594c634e8aca89aede719fb795bd36f3d7ba0a4044b4e8edd59dbd128268",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3679.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3679/R1-profile-repair-group-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`GROUP_RENDER_TEST_EXIT=0` `PROFILE_H5_GROUP_PENDING_QUOTE=1` `PROFILE_H5_GROUP_WORKING=1` `PROFILE_H5_GROUP_DONE=1` `PROFILE_H5_EMPLOYEE_TECH_PENDING_QUOTE=1` `PROFILE_WEAPP_GROUP_PENDING_QUOTE=1` `PROFILE_WEAPP_GROUP_WORKING=1` `PROFILE_WEAPP_GROUP_DONE=1` `PROFILE_WEAPP_EMPLOYEE_TECH_PENDING_QUOTE=1` `MYREPAIRS_GROUP_PENDING_QUOTE_SELECTED=1` `MYREPAIRS_GROUP_WORKING_SELECTED=1` `MYREPAIRS_GROUP_DONE_SELECTED=1` `NEGATIVE_OLD_FIRST_NONEMPTY=1` `NO_GROUP_FIRST_NONEMPTY_PRESERVED=1` `INVALID_GROUP_FALLBACK_FIRST_NONEMPTY=1` `MANUAL_PICK_NOT_OVERRIDDEN=1`",
+      "actual": "exit 0; GROUP_RENDER_TEST_EXIT=0 PROFILE_H5_GROUP_PENDING_QUOTE=1 PROFILE_H5_GROUP_WORKING=1 PROFILE_H5_GROUP_DONE=1 PROFILE_H5_EMPLOYEE_TECH_PENDING_QUOTE=1 PROFILE_WEAPP_GROUP_PENDING_QUOTE=1 PROFILE_WEAPP_GROUP_WORKING=1 PROFILE_WEAPP_GROUP_DONE=1 PROFILE_WEAPP_EMPLOYEE_TECH_PENDING_QUOTE=1 MYREPAIRS_GROUP_PENDING_QUOTE_SELECTED=1 MYREPAIRS_GROUP_WORKING_SELECTED=1 MYREPAIRS_GROUP_DONE_SELECTED=1 NEGATIVE_OLD_FIRST_NONEMPTY=1 NO_GROUP_FIRST_NONEMPTY_PRESERVED=1 INVALID_GROUP_FALLBACK_FIRST_NONEMPTY=1 MANUAL_PICK_NOT_OVERRIDDEN=1 VERIFY_HIT=27 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "入口 URL 缺 `group`；`group=working` 仍选 `R-PQ`/`R-SHIP`；无/非法 group 不选首个非空 `R-SHIP`；手动点选后被刷新覆盖；仅改 H5 未改 weapp；vitest 非 0 → 对应 token 反向",
+      "negative_result": "Negative/render red paths verified in jsdom: group=working shows only R-WORK and neither old-first R-PQ nor R-SHIP; entry URL assertions require group=pending_quote|working|done on both H5 and weapp; invalid group falls back to first non-empty R-SHIP; manual pick of 已完成 survives refresh (R-DONE remains, R-WORK absent). Old implementation (no group) would fail NEGATIVE_OLD_FIRST_NONEMPTY and MYREPAIRS_GROUP_* assertions.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3679.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3679/R2-mobile-regression-builds.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 VERIFY_HIT=27 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；`no-undef>0`；`dist-weapp` 含原生 HTML 交互/媒体标签；以全量 `npm run smoke`/全量后端测试为行级命令 → 不允许（由批次 gate 承担）；任一 token 不符",
+      "negative_result": "Negative guards verified: any non-zero ESLint/no-undef>0/vitest/build exit or non-base.wxml raw HTML count > 0 emits a non-zero token and fails the row; provenance dirty=false on the clean post-fix tree.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3679.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3679/R3-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_PROFILE_GROUPS=1` `DOC_UI_MYREPAIRS_GROUP=1` `DOC_CASE_WORKBENCH_GROUP=1` `DOC_NAV_PROFILE_GROUPS=1` `DOCS_CHECK_EXIT=0`",
+      "actual": "exit 0; DOC_UI_PROFILE_GROUPS=1 DOC_UI_MYREPAIRS_GROUP=1 DOC_CASE_WORKBENCH_GROUP=1 DOC_NAV_PROFILE_GROUPS=1 DOCS_CHECK_EXIT=0 VERIFY_HIT=27 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ui.md 保留旧无 group 三入口同目标或缺少初始分组/回退说明；repair-service.md/navigation.md 缺映射；任一 token 0",
+      "negative_result": "Negative guards verified: missing group=pending_quote|working|done or missing 初始分组/首个非空 semantics in ui.md/repair-service.md/navigation.md flips the corresponding doc token to 0 and fails the row.",
+      "pass": true
+    }
+  ]
+}

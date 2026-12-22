@@ -72,7 +72,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 - **右上角『我的维修』链接**（维修师视角）：
   - **无活跃维修会话 → 置灰（仍可点击）**；**有活跃会话 → 点亮并显示个数**
   - 点击进入「**我的维修**」= **现存维修页（维修师工作台，TechRepairWorkbench）**，查看自己的维修会话
-  - **#2084 内联收敛**：工作台区块抽取为共享组件 `TechRepairSections`——① `MyRepairs`「维修服务」Tab 对师傅**直接内联渲染**（**#2148 状态网格看板：顶部 flex-wrap 六 chip 含计数——待报价 / 已报价·待付款(#2088) / 已寄出·待收货(#2116) / 维修中 / 待发回(#2091) / 已完成；默认选中首个非空组，用户点选后不再自动切换；下方仅渲染选中组列表** + 报价/加价/完成，省一跳）；② 独立页 `/tech-repair-workbench` 保留（本深链不回归）
+  - **#2084 内联收敛**：工作台区块抽取为共享组件 `TechRepairSections`——① `MyRepairs`「维修服务」Tab 对师傅**直接内联渲染**（**#2148 状态网格看板：顶部 flex-wrap 六 chip 含计数——待报价 / 已报价·待付款(#2088) / 已寄出·待收货(#2116) / 维修中 / 待发回(#2091) / 已完成；#3679 初始分组：个人中心入口映射 待报价→`group=pending_quote`、维修中→`group=working`、已完成→`group=done`（H5/weapp 同参数）；显式 group 白名单（pending_quote / pending_payment / shipping / working / pending_return / done）优先，无/非法 group 保留首个非空组默认逻辑；用户点选后不再自动切换；下方仅渲染选中组列表** + 报价/加价/完成，省一跳）；② 独立页 `/tech-repair-workbench` 保留（本深链不回归）
   - **入口判定（#2082）**：`GET /site-members/me` 的 `roles` = 网点角色 ∪ **JWT `fn_roles`**（过滤顾客角色）；#1974 T1 后维修师傅**直属商户、可无 site_members 行**，不能仅凭网点角色判定 → 否则师傅工作台入口被隐藏（令狐七案例）
 - 咨询能力 → #1943（holdon）
 
@@ -269,7 +269,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 > **#2128 角色×面板矩阵与时间窗**：
 > - **顾客**「我的维修服务」= **顾客专属**（数据源 `/user/repair-services` 按本人 user_id；员工/技师**不显示**该面板）
 > - **技师/员工**任务列表（`scope=mine|site`）**默认近 30 天**：执行端前端传 `start = now-30d`（`end` 省略=至今）；纯维修师 PC `/repair/requests` 服务单列表不传 `start`/`end`（展示本人全部服务单）；后端仅做通用区间过滤——扩展筛选只改前端
-> - 技师工作台分组：待报价 / 已报价·待付款 / 已寄出·待收货 / 维修中（含 adjust_pending）/ 待发回 / **已完成（已结算）**——各分组同一时间窗
+> - 技师工作台分组：待报价 / 已报价·待付款 / 已寄出·待收货 / 维修中（含 adjust_pending）/ 待发回 / **已完成（已结算）**——各分组同一时间窗；分组键白名单 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`，显式 `?group=<key>` 决定初始分组（可为空组），无/非法 group 回退首个非空组（`pending_quote → pending_payment → shipping → working → pending_return → done`），用户手动点选后锁定不再自动切换
 - **用户**「我的维修服务」：按状态分组（进行中 / 待我处理 / 已完成）+ 状态筛选；每项含编码、状态、关键金额、待办提示（如「待补差价 ¥100」/「待支付」/「待评价」）；拒绝报价后为「**已取消**」（终态，#2093）。列表待补差与详情/后端同口径（`adjust_pending` 拆分记录 = 新总价 −（原修理费 + 原物料费）；历史记录 = 新修理费总价 − 原修理费），不允许列表沿用旧公式
 - **维修师**工作台：待报价 / **已报价·待付款**（`pending_payment`，#2088）/ 维修中（含 `adjust_pending`）/ **待发回**（`done_repair`，#2091，只读「待网点发回结算」）/ 已完成（自己相关）
 - **用户详情页评价卡**：仅「真结算」态显示评价表单——`closed` **且时间线含 `settled`**；拒绝报价取消（`cancelled`，#2093）或 `closed` 无 `settled`（存量异常）→ 显示关闭信息卡（无评价表单）

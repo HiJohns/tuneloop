@@ -483,20 +483,20 @@ export default function Profile() {
               {isPureTech ? (
                 <>
                   {/* #2089 纯维修师：待报价（角标）/ 维修中 / 已完成 / 系统通知 */}
-              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service')}>
+              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service&group=pending_quote')}>
                 <View style={{ fontSize: 24, marginBottom: 4, position: 'relative' }}>
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}
                 </View>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>待报价</Text>
               </View>
-              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service')}>
+              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service&group=working')}>
                 <View style={{ fontSize: 24, marginBottom: 4, position: 'relative' }}>
                   🛠️
                 </View>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>维修中</Text>
               </View>
-              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service')}>
+              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service&group=done')}>
                 <View style={{ fontSize: 24, marginBottom: 4, position: 'relative' }}>
                   ✅
                 </View>
@@ -537,7 +537,7 @@ export default function Profile() {
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>发货</Text>
               </View>
               {isTech && (
-              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service')}>
+              <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => nav('/pages-weapp/my-repairs/index?tab=service&group=pending_quote')}>
                 <View style={{ fontSize: 24, marginBottom: 4, position: 'relative' }}>
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}
