@@ -145,7 +145,14 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "no caller identity"})
 			return
 		}
-		db.Table("site_members").Where("user_id = ?", callerID).Pluck("site_id", &scopedSiteIDs)
+		// #3685：JWT sub 是 IAM 主体，site_members.user_id 存本地 users.id；
+		// 复用统一 helper 先按 users.iam_sub 解析，再回退 users.id。
+		localUserID := resolveLocalUserIDForScope(ctx, db, callerID)
+		if localUserID == "" {
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "你不在任何网点中"})
+			return
+		}
+		db.Table("site_members").Where("user_id = ?", localUserID).Pluck("site_id", &scopedSiteIDs)
 		if len(scopedSiteIDs) == 0 {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "你不在任何网点中"})
 			return
