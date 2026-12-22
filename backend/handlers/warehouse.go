@@ -73,7 +73,7 @@ func NewWarehouseHandler() *WarehouseHandler {
 func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	status := c.Query("status")
+	statusParam := strings.TrimSpace(c.Query("status"))
 	siteID := c.Query("site_id")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
@@ -96,8 +96,22 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 	if siteID != "" {
 		query = query.Joins("JOIN instruments ON orders.instrument_id = instruments.id").Where("instruments.site_id = ?", siteID)
 	}
-	if status != "" {
-		query = query.Where("status = ?", status)
+	if statusParam != "" {
+		rawStatuses := strings.Split(statusParam, ",")
+		statuses := make([]string, 0, len(rawStatuses))
+		for _, raw := range rawStatuses {
+			if trimmed := strings.TrimSpace(raw); trimmed != "" {
+				statuses = append(statuses, trimmed)
+			}
+		}
+		switch len(statuses) {
+		case 0:
+			// All fragments blank: treat as no status filter.
+		case 1:
+			query = query.Where("status = ?", statuses[0])
+		default:
+			query = query.Where("status IN ?", statuses)
+		}
 	}
 	// #1965：关键字检索（订单号 / 乐器 SN / 客户姓名 / 电话）
 	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
@@ -115,7 +129,7 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 
 	offset := (page - 1) * pageSize
 	var orders []models.Order
-	query.Offset(offset).Limit(pageSize).Order("updated_at DESC").Find(&orders)
+	query.Offset(offset).Limit(pageSize).Order("updated_at DESC, id DESC").Find(&orders)
 
 	type warehouseOrder struct {
 		models.Order
