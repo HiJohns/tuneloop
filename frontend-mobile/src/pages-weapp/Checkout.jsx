@@ -4,7 +4,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Picker } from '@tarojs/components'
 import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
 import dayjs from 'dayjs'
-import { dialog, env, session, storage, eventBus, toWeappRoute } from '../platform'
+import { dialog, env, session, storage, eventBus, toWeappRoute, getSafeAreaBottomInset } from '../platform'
 import { getAppConfig } from '../platform/init'
 import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
@@ -112,6 +112,7 @@ function getItemPricing(item) {
 }
 
 function SingleCheckout({ id, nav, resumePending = '' }) {
+  const safeBottom = getSafeAreaBottomInset()
   const [instrument, setInstrument] = useState(null)
   const [pricingV2, setPricingV2] = useState(null)
   const [addresses, setAddresses] = useState([])
@@ -845,7 +846,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         </View>
       </View>
 
-      <View id="checkout-single-bar" data-testid="checkout-single-bar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
+      <View id="checkout-single-bar" data-testid="checkout-single-bar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16, paddingBottom: 16 + safeBottom }}>
         <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <Text style={{ fontSize: 14, color: '#a1a1aa' }}>{t("应付总额")}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
@@ -869,6 +870,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
 }
 
 function BatchCheckout({ nav }) {
+  const safeBottom = getSafeAreaBottomInset()
   const [submitting, setSubmitting] = useState(false)
   const [cartItems, setCartItems] = useState([])
   const [addresses, setAddresses] = useState([])
@@ -1366,7 +1368,7 @@ function BatchCheckout({ nav }) {
         <View data-testid="checkout-batch-bottom-spacer" style={{ width: '100%', height: barClearance }} />
       </ScrollView>
 
-      <View id="checkout-batch-bar" data-testid="checkout-batch-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <View id="checkout-batch-bar" data-testid="checkout-batch-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24 + safeBottom, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <View style={{ paddingLeft: 8, paddingRight: 8 }}>
           <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}

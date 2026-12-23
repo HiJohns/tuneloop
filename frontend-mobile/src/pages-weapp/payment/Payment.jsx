@@ -6,7 +6,7 @@ import { NOTICE_WARNING } from '../../utils/noticeStyles.mjs'
 import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { View, Text, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, resolveLogin, resolveErrorMessage, guarantorsApi } from '../../services/api'
-import {dialog, env, session, storage, wxLogin } from '../../platform'
+import {dialog, env, session, storage, wxLogin, getSafeAreaBottomInset } from '../../platform'
 import { getAppConfig } from '../../platform/init'
 import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../../utils/creditFlow.mjs'
 import { t } from '../../i18n'
@@ -25,6 +25,7 @@ function clampPoints(raw, max) {
 }
 
 export default function Payment() {
+  const safeBottom = getSafeAreaBottomInset()
   const params = Taro.getCurrentInstance().router?.params || {}
   // #1785: weapp router params may be empty on first render. Keep type/id in
   // state so a delayed parameter delivery (re-read in useDidShow) triggers a
@@ -747,11 +748,11 @@ export default function Payment() {
         )}
 
         {/* Bottom padding for button */}
-        <View style={{ height: 80 }} />
+        <View style={{ height: 80 + safeBottom }} />
       </ScrollView>
 
       {/* Pay/Confirm button */}
-      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
+      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16, paddingBottom: 16 + safeBottom }}>
         {rebindNeeded ? (
           <Button style={btnStyle('#B98E5F')} onClick={doRebind} disabled={rebindBusy}>
             {rebindBusy ? t('处理中...') : t('重新授权微信并完成注册')}

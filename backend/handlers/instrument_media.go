@@ -104,9 +104,14 @@ func CreateInstrumentMedia(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	storage := services.MediaStorageFromContext(c)
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	// #3246 D4/D18: sentinel after bind/enum/file validation, before any write.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		return
 	}
 
@@ -301,6 +306,17 @@ func SetMediaDisplay(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
 
+	// #3246 D4/D18: sentinel after request binding, before the media transaction.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
+	}
+
 	tx := db.Begin()
 	if err := tx.Model(&models.InstrumentMedia{}).
 		Where("instrument_id = ? AND tenant_id = ?", instrumentID, tenantID).
@@ -336,6 +352,17 @@ func DeleteMediaBatch(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
 	storage := services.MediaStorageFromContext(c)
+
+	// #3246 D4: by-ID visibility sentinel before touching media/files.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
+	}
 
 	var mediaList []models.InstrumentMedia
 	if err := db.Where("instrument_id = ? AND tenant_id = ? AND batch_id = ?", instrumentID, tenantID, batchID).
@@ -387,6 +414,17 @@ func DeleteSingleMedia(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	storage := services.MediaStorageFromContext(c)
 
+	// #3246 D4: by-ID visibility sentinel before touching the media row/file.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
+	}
+
 	var media models.InstrumentMedia
 	if err := db.Where("instrument_id = ? AND tenant_id = ? AND storage_key = ?", instrumentID, tenantID, storageKey).First(&media).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "media not found"})
@@ -421,6 +459,17 @@ func GetInstrumentMedia(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
 	storage := services.MediaStorageFromContext(c)
+
+	// #3246 D6: read path uses the same by-ID visibility sentinel.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
+		return
+	}
 
 	var mediaList []models.InstrumentMedia
 	if err := db.Where("tenant_id = ? AND (instrument_id = ? OR (object_type = 'instrument' AND object_id = ?))", tenantID, instrumentID, instrumentID).
@@ -550,9 +599,14 @@ func UploadDisplayImage(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	// #3246 D4/D18: sentinel replaces the original instrument row load.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		return
 	}
 
@@ -718,10 +772,14 @@ func UploadCoverImage(c *gin.Context) {
 	instrumentID := c.Param("id")
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
-	// #2276：显式模式必须先校验乐器归属
-	var owned models.Instrument
-	if err := db.Select("id").Where("id = ? AND tenant_id = ?", instrumentID, middleware.GetTenantID(ctx)).First(&owned).Error; err != nil {
+	// #2276/#3246 D4: by-ID visibility sentinel replaces the original ownership check.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, middleware.GetTenantID(ctx), instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		return
 	}
 

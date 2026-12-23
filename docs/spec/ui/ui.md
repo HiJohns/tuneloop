@@ -69,6 +69,7 @@
 - **大 Tab + 状态金刚区**：复杂历史和状态追踪页面采用一级双轨制大 Tab + 下方图标过滤层，路径扁平化。
 - **无缝条件渲染**：有数据时精美卡片、无数据时极简插画 + 跳转链接，闭环写在同一页面，保证视觉饱满度。
 - **常驻功能绝对脱离**：底部导航条/结算面板作为独立 DOM 节点（`absolute bottom-0 z-50`），锁定外层视口（`h-screen overflow-hidden`），确保滚动时底盘不动。
+- **底部安全区（#3700）**：底部自定义 TabBar / 固定操作区 / 底部弹层必须避开运行时底部系统安全区（Android 经典三键导航栏、iOS home indicator），功能区完整显示在系统导航栏上方、图标文字可见可点。weapp 由平台层从 `safeArea`/`safeAreaInsets` 运行时计算 bottom inset，经 `PageShell` 下发 CSS 变量 `--safe-area-bottom`，供 `BottomNav` 内联 padding 与 `.safe-area-pb` 底栏类（`calc(16px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))`）消费；H5 使用 `env(safe-area-inset-bottom)`（`viewport-fit=cover`）。手势导航（无三键导航栏）下 inset=0，禁止额外留白；禁止硬编码机型像素，必须按运行时可获得的窗口/安全区信息计算。使用 `100vh` / 固定高度容器 / 底部定位 / 自定义 TabBar 的页面必须同步扣除或补偿底部安全区，保证底部控件可见可点、页面内容可达。
 - **内部滚动容器显式可滚动契约（#3370，用户可见契约；族清单单一来源见 #3370）**：凡在「固定视口高度 + `overflow:hidden`」根层（`h-screen` / `height:100vh`）内承载滚动内容的容器，必须在**容器自身**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`，三项缺一即不可滚。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`vite.config.mjs` 的 alias 生效），`scrollY` / `showScrollbar` 不生效；`minHeight: 0` 不可省（flex 列子项默认 `min-height: auto`，只加 `overflowY` 仍会被内容撑高）。weapp 侧用原生 `<ScrollView scrollY>` 自带滚动，**两端用户可见结果须等价**（内容区滚动、页首/底栏不动；机制差异登记见 `docs/cases/h5-weapp-differences.md` §7）。
 
 ### 1.6 日期与时间显示规范（强制）
@@ -1387,7 +1388,8 @@ API 来源：
 - 扫码入口：员工/维修师视图提供扫码按钮 → `/receiving-repair-scan` 或 `/repair?instrument_id=`
 - 列表项文本分行：SN / 状态各自 `<View>` 包裹（ui.md:110）
 
-**底部导航（#2083 统一约定）**：
+**底部导航（#2083 统一约定；底部安全区 #3700）**：
+- **底部安全区**：`components-weapp/BottomNav.jsx` 的 `paddingBottom = 6 + getSafeAreaBottomInset()`（背景铺底、图标文字位于系统经典三键导航栏上方）；H5 `components/BottomNav.jsx` 使用 `env(safe-area-inset-bottom)`；手势导航 inset=0 时保持原 padding，不额外留白。
 - **tabs 一律由 `components/BottomNav.jsx`（H5）/ `components-weapp/BottomNav.jsx`（weapp）按当前账户角色构造**，页面只传 `active` / `badges`（H5 另传 `navigate`；weapp Home 另传 `tenant` 以透传 `tab_params`）。**禁止页面自行拼 `tabs` 数组**（#2083 事故根因：各页显隐口径漂移，Profile 漏过滤导致纯师傅仍见租赁）。
 - 判定统一 `utils/role.js` 的 `isPureTechnician(roles)`（roles 来自 `GET /site-members/me` = 网点角色 ∪ JWT `fn_roles`）：纯维修师（无 `site_admin`/`site_member`）隐藏「商城」tab（H5 + weapp 一致，#1884；#2175 由原「租赁」tab 更名）。
 - 导航语义统一：首页/商城/我的用 tab 切换（weapp `switchTab`）；维修 tab 员工 → `my-repairs`、顾客 → `tech-list`（weapp 以 `navigateTo`，栈深 ≥9 时 `reLaunch`；同一 tab 重复点击 no-op）。
@@ -1607,6 +1609,18 @@ API 来源：
   - **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
 - 在途订单不受影响：**服务端支付链路不加身份门控**（同一自然人切回顾客身份可继续支付，见 `api.md` §6.2 说明与本页既有语义）
 
+
+---
+
+### 2.14a 结算/定损/补缴分账户展示契约（#3709）
+
+> 本单只同步口径，不改前端页面代码；后续前端改版按本节实现，后端已统一输出 `points_account` / `cash_account` / `payable_account` 与 `net_cash` 执行方向。
+
+- **定损通知 / 确认框 / 消息详情**（`ref.damage`、订单详情 `damage` 面板）：`refund` / `shortfall` 仅表示**现金**应退 / 应补缴（按 `net_cash_direction` 互斥），乐币退还由 `points_refund`（点）与 `points_refund_cents`（面值分）单列；按实际存在项分列展示「应退现金 ¥X」/「需补缴 ¥X」/「乐币退还 X 点（面值 ¥Y）」，**不得出现旧混合数字「应退 ¥7」「应退款 ¥9」**，不得把乐币面值与现金退补混成单一退款/补缴金额；接受定损后的 `amount` / `pay_amount` = `shortfall`（现金补缴），现金方向为退款/零时不得引导付款。
+- **收据 / 结算通知**：应付合计取 `payable_account.payable_total_cents`（券后实际租金 + 物流 + 逾期 + 未争议损坏赔偿）；显示租金（券后）/物流/逾期/损坏分项，乐币行显示「乐币消耗：N 点（面值 ¥X）」（`points_account.consumed_points`，不得用使用点数顶替）与「乐币退还：N 点（面值 ¥X）」（`refund_points > 0` 时）；「押金退还」沿用 `remaining_deposit`；现金行按 `net_cash` 互斥显示「退回微信：¥X」（`net_cash > 0`）或「应补缴现金：¥X」（`net_cash < 0`）；不得出现混合「实际退款合计」「其中赠点抵扣」「现金应付」旧行，不得把乐币+现金相加为单一合计，通知文案不写「仅」字，有几项写几项。
+- **补缴页 / 补缴通知**：补缴确认页按服务端 `payment_shortfall` details 展示补缴义务（券后租金、物流、逾期、损坏、应付合计 `payable_total`、已收现金 `paid_total`/`cash_paid_collected`（不含乐币）、乐币消耗 `points_consumed`、乐币退还 `points_refund` 分列）；补缴通知只描述补缴义务与金额，**不引用退款进度/退款金额**；补缴完成（`payment_shortfall` 回调首次闭环）单独发送「补缴成功」通知（仅陈述补缴完成/订单结清，幂等：重放与并发回调不重发），与退款通知分离。
+- **退款确认页 / 取消退款页**：现金退款（`cash_refundable`，现金执行净额）与乐币退还（`points_refunded` / `points_refunded_cents`）分列，现金与乐币不混加；旧 `total_paid` / `total_refund` 为 deprecated 兼容字段，仅兼容展示，不作为新页面金额合计或方向判定。
+- **净额段 / 分账户段**：净额方向使用 `net_block.direction`（`refund|shortfall|none`，唯一由 `net_cash` 决定）；`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；毛额 `*_gross_cents` 仅对账/明细，不得作为并存的用户动作下发。
 
 ---
 
@@ -3193,8 +3207,8 @@ const handleSyncUsersFromIAM = async () => {
 #### 订单列表页 (`/staff/orders`)
 
 **功能点**:
-- 顶部搜索栏：手动输入订单号 + 扫码按钮（调用 `BarcodeDetector` API 识别二维码）
-- 状态筛选 Tab：全部 / 待发货 / 运输中 / 租赁中 / 归还验收
+- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
+- 状态筛选 Tab：分「进行中」「已完成」两个主 Tab；「进行中·全部」包含 reserved/paid/pending_shipment/in_transit/shipped/in_lease/expired/returning/pending_damage_response/damage_appealing/deposit_refunding；「待发货」同时含 paid 与 pending_shipment；「已完成」含「全部」子筛，范围 returned/completed/cancelled/transferred；分页按服务端过滤后的 `total` 触底加载
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
 
@@ -3210,8 +3224,9 @@ const handleSyncUsersFromIAM = async () => {
 - 租期信息：租期起点、预计天数、预计到期日
 - 费用信息（#1800 单一口径三段，后端 fee_detail 服务端计算，前端只读渲染；金额全部分）：
   - **实付段**：合同租金（含下单日期）→ 各阶梯明细（`第N阶梯 ¥x/天 × D天 = ¥y`，缩进）→ 优惠券抵扣（`discount_amount > 0` 时显示，绿色）→ 押金（amount=0 时文案「押金：免押金」）→ 各次续费（含阶梯明细 + 各段优惠券抵扣）→ 合计实付
-  - **应付段**：实际租金（含阶梯明细，**阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致**，#1850）→ 优惠券抵扣（`payable_block.discount_amount > 0` 时显示，绿色）→ 逾期费（含天数）→ 物流费 → 实际应付 → （折后）应付（数据源 `fee_detail.segment_model`/`fee_detail.discounted_due` 透传，#1850；`segment_model=true` 且 `discounted_due > 0` 时显示，绿色）
-  - **净额段**：应退款 / 应补缴（无差额时不显示）
+  - **应付段**：实际租金（含阶梯明细，**阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致**，#1850）→ 优惠券抵扣（`payable_block.discount_amount > 0` 时显示，绿色）→ 逾期费（含天数）→ 物流费 → 损坏赔偿（`payable_block.damage_fee.amount`，未争议/已裁决，#3709）→ 实际应付（`payable_block.subtotal` 与 `payable_account.payable_total_cents` 逐分一致）→ （折后）应付（数据源 `fee_detail.segment_model`/`fee_detail.discounted_due` 透传，#1850；`segment_model=true` 且 `discounted_due > 0` 时显示，绿色）
+  - **分账户段（#3709）**：`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；乐币按点数（used/cap/consumed/refund）与面值分分列；现金按已收现金/应退现金/应补缴现金/`net_cash_cents`/`net_cash_direction` 分列，方向唯一由 `net_cash` 决定（>0 退、<0 补、=0 无动作），毛额（`*_gross_cents`）仅用于对账/明细，不得作为并存动作下发；乐币与现金不得混加为单一净额/退款合计
+  - **净额段**：应退款 / 应补缴（`net_block.direction` 采用执行口径 refund/shortfall/none，无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
 - 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
@@ -3630,6 +3645,7 @@ const handleSyncUsersFromIAM = async () => {
 > - **#3622/#3662 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`新总价`（历史记录保留 `新修理费总价`），补差按 `新总价 −（原修理费 + 原物料费）`；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
+> - **#3697 维修服务详情再次显示刷新**：详情页通过 platform `useDidShow` 在首次挂载及每次再次显示（weapp `onShow`；H5 `visibilitychange` 可见 / `pageshow(persisted)`）重新拉取 `GET /api/user/repair-services/:id`；刷新期间显示加载态避免旧操作区可点击；接受报价后从支付页返回显示已接受/待支付（`去支付`），不再显示 `拒绝报价`；初次挂载仅 1 次 GET；直接拒绝待处理报价流程不变。
 > - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；#3679 初始分组：有 `?group=` 时按白名单（pending_quote / pending_payment / shipping / working / pending_return / done）选中指定初始组，无/非法时默认首个非空组；用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「新工时费（全量，含原价）」「新物料费（全量，含原价，可空）」（placeholder `全量，如 250` / `全量，如 30`）+ 顶部基准 `原报价：工时费 ¥X + 物料费 ¥Y = ¥Z` + 实时只读「新总价（全量）」与「本次增加」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；新总价低于基准时红字 `新总价不能低于原报价合计（¥Z）` 并禁用提交；单项低于原报价提示 `工时费低于原报价 ¥X`/`物料费低于原报价 ¥X` 但不拦截；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`new_quote_cents`；初始报价物料费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后隐藏「发起加价」并显示「已接受过加价，不能再次发起加价」；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）

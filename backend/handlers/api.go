@@ -48,21 +48,23 @@ func GetInstrumentByID(c *gin.Context) {
 	// Get tenant_id from context
 	tenantID := middleware.GetTenantID(ctx)
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{
-				"code":    40400,
-				"message": "instrument not found",
-			})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "failed to fetch instrument: " + err.Error(),
+	// #3246 D6: by-ID read uses the same visibility sentinel as writes.
+	loaded, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40400,
+			"message": "instrument not found",
+		})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
 		})
 		return
 	}
+	instrument := *loaded
 
 	// Parse JSON fields
 	var specsArray []interface{}

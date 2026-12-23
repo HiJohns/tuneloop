@@ -352,7 +352,7 @@ export default function Payment() {
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4">
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4 safe-area-pb">
         {isRefund ? (
           data.details?.cancel_refund ? (
             <div style={{ display: 'flex', gap: 8 }}>

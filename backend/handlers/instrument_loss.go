@@ -38,36 +38,27 @@ type InstrumentLossHandler struct{}
 
 func NewInstrumentLossHandler() *InstrumentLossHandler { return &InstrumentLossHandler{} }
 
-// loadLossInstrument 加载乐器并校验操作者归属：JWT tid 必须匹配乐器租户；
-// 有 oid（网点级）时要求乐器**当前物理位置**的站点属于该 oid 组织（#2510）。
-//
-// ID 域（权威：docs/cases/cases.md:289）：JWT oid = sites.org_id；instruments.current_site_id = sites.id。
-// 两者是不同主键域，绝不能字符串比较（旧实现即因此把网点账号全部拒掉）。
+// loadLossInstrument 加载乐器并校验操作者归属（#3246 D5）：复用 by-ID 写路径
+// 的单一可见性谓词 resolveInstrumentScope（site_members 多网点 / 商户子树）。
+// 未知 id、跨租户与越权统一返回 false（调用方回 403 / 40300，不泄露存在性）；
+// NULL current_site_id 不再 fail-open。
 func loadLossInstrument(c *gin.Context, db *gorm.DB, id string) (*models.Instrument, bool) {
 	ctx := c.Request.Context()
-	var inst models.Instrument
-	if err := db.Where("id = ?", id).First(&inst).Error; err != nil {
-		log.Printf("[InstrumentLoss] WARN: instrument %s not found: %v", id, err)
-		return nil, false
-	}
 	tid := middleware.GetTenantID(ctx)
-	if tid == "" || inst.TenantID != tid {
-		log.Printf("[InstrumentLoss] WARN: tenant mismatch instrument=%s (tenant=%s, operator=%s)", inst.ID, inst.TenantID, tid)
+	if tid == "" || id == "" {
+		log.Printf("[InstrumentLoss] WARN: missing tenant or instrument id (operator tenant=%s)", tid)
 		return nil, false
 	}
-	if oid := middleware.GetOrgID(ctx); oid != "" && inst.CurrentSiteID != nil {
-		// 网点判定 = 「current_site_id 是 oid 组织下的站点之一」（集合成员，非字符串相等）。
-		var n int64
-		if err := db.Model(&models.Site{}).
-			Where("id = ? AND org_id = ?", *inst.CurrentSiteID, oid).
-			Count(&n).Error; err != nil {
-			log.Printf("[InstrumentLoss] ERROR: resolve site org failed (site=%s, org=%s): %v", *inst.CurrentSiteID, oid, err)
-			return nil, false // fail-closed
-		}
-		if n == 0 {
-			log.Printf("[InstrumentLoss] WARN: access denied — instrument %s at site %s is not in operator org %s", inst.ID, *inst.CurrentSiteID, oid)
-			return nil, false
-		}
+	scope := resolveInstrumentScope(db, ctx)
+	if scope.Deny {
+		log.Printf("[InstrumentLoss] WARN: cannot resolve visibility scope for operator tenant=%s", tid)
+		return nil, false
+	}
+	var inst models.Instrument
+	query := db.Where("id = ? AND tenant_id = ?", id, tid)
+	if err := scope.apply(query).First(&inst).Error; err != nil {
+		log.Printf("[InstrumentLoss] WARN: instrument %s not visible (tenant=%s, operator=%s): %v", id, tid, middleware.GetOrgID(ctx), err)
+		return nil, false
 	}
 	return &inst, true
 }

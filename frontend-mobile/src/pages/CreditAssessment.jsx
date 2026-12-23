@@ -304,7 +304,7 @@ export default function CreditAssessment() {
         </View>
       )}
 
-      <View className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4">
+      <View className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4 safe-area-pb">
         {state === CREDIT_STATE.APPROVED ? (
           <Button
             style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}

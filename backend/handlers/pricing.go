@@ -388,16 +388,18 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 	failed := make([]gin.H, 0)
 
 	for _, item := range req.Items {
-		var instrument models.Instrument
-		if err := db.Where("id = ? AND tenant_id = ?", item.ID, tenantID).First(&instrument).Error; err != nil {
-			reason := "not_found_or_forbidden"
-			if !errors.Is(err, gorm.ErrRecordNotFound) {
-				log.Printf("[BatchSetPricing] load instrument %s failed: %v", item.ID, err)
-				reason = "query_failed"
-			}
-			failed = append(failed, gin.H{"id": item.ID, "reason": reason})
+		// #3246 D3: same by-ID visibility sentinel as single writes; same-tenant
+		// out-of-scope rows fail explicitly with zero writes.
+		loaded, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, item.ID)
+		switch scopeStatus {
+		case writeScopeForbidden:
+			failed = append(failed, gin.H{"id": item.ID, "reason": "access denied"})
+			continue
+		case writeScopeNotFound:
+			failed = append(failed, gin.H{"id": item.ID, "reason": "not_found_or_forbidden"})
 			continue
 		}
+		instrument := *loaded
 
 		// #3183 D1 兼容层：把旧客户端的 overrides 展开为显式字段 / 残余键。
 		// 显式字段优先：同一条里两者并存时用显式值，override 侧只计入 WARN 键名。
@@ -916,15 +918,23 @@ func GetInstrumentPricingV2(c *gin.Context) {
 
 	db := database.GetDB().WithContext(ctx)
 
-	// Fetch instrument for base price
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	// Fetch instrument for base price（#3246 D6：by-ID 读取走可见性哨兵）
+	loaded, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
 			"message": "instrument not found",
 		})
 		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
+		})
+		return
 	}
+	instrument := *loaded
 
 	// #2047: 统一用 resolveDailyRateCents 单点解析（>0 才认定）。
 	// ≤0 时回退 pricing JSONB daily_rent（元语义），语义与列表端对齐。

@@ -7,11 +7,12 @@ import { View, Text, Image } from '@tarojs/components'
 import { Home, Wrench, User } from 'lucide-react' // #2151 统一图标（weapp 构建别名 → stubs）
 import mallPng from '../assets/mall.png' // #2175 商城 tab 图标
 import { apiFetch, getToken } from '../services/api'
-import { env } from '../platform'
+import { env, getSafeAreaBottomInset } from '../platform'
 import { isStaffRole, isPureTechnician } from '../utils/role'
 
 export default function BottomNav({ active = '', badges = {}, tenant }) {
   const [roles, setRoles] = useState(null)
+  const safeBottom = getSafeAreaBottomInset()
 
   useEffect(() => {
     if (!getToken()) return
@@ -54,7 +55,7 @@ export default function BottomNav({ active = '', badges = {}, tenant }) {
   ]
 
   return (
-    <View id="bottom-nav" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#5A3B24', borderTop: '1px solid #4E321E', paddingTop: 6, paddingBottom: 6, display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 50 }}>
+    <View id="bottom-nav" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#5A3B24', borderTop: '1px solid #4E321E', paddingTop: 6, paddingBottom: 6 + safeBottom, display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 50 }}>
       {tabs.map((tab, i) => {
         const isActive = active === tab.key
         const badge = badges[tab.key]

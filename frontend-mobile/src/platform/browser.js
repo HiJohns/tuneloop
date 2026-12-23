@@ -43,6 +43,11 @@ export const getWindowSize = () => ({ width: window.innerWidth || 375, height: w
 
 export const getStatusBarHeight = () => 0
 
+// #3700: H5 的安全区由 CSS env(safe-area-inset-bottom) 承担（A15 平台层对称导出）。
+export const getSafeAreaBottomInset = () => 0
+
+export const getViewportHeight = () => (window.innerHeight || 667)
+
 export const session = {
   getItem: (key) => sessionStorage.getItem(key),
   setItem: (key, value) => sessionStorage.setItem(key, value),

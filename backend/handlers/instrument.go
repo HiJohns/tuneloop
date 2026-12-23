@@ -668,6 +668,14 @@ func UpdateInstrument(c *gin.Context) {
 	if req.SiteID != nil {
 		if siteUUID, err := uuid.Parse(*req.SiteID); err == nil {
 			instrument.SiteID = &siteUUID
+			// #3246 D8: keep org_id aligned with the target site's org so the
+			// org-level visibility predicate does not drift after a move.
+			var site models.Site
+			if err := db.Where("id = ?", siteUUID).First(&site).Error; err == nil && site.OrgID != "" {
+				instrument.OrgID = &site.OrgID
+			} else if operatorOrg := middleware.GetOrgID(ctx); operatorOrg != "" {
+				instrument.OrgID = &operatorOrg
+			}
 		}
 	}
 
@@ -821,6 +829,9 @@ func UpdateInstrument(c *gin.Context) {
 	if req.SiteID != nil && *req.SiteID != "" {
 		if siteUUID, err := uuid.Parse(*req.SiteID); err == nil {
 			updates["site_id"] = siteUUID
+			if instrument.OrgID != nil {
+				updates["org_id"] = *instrument.OrgID
+			}
 		}
 	}
 
@@ -1029,6 +1040,17 @@ func BatchUpdateInstrumentStatus(c *gin.Context) {
 			failed = append(failed, gin.H{"id": id, "reason": "invalid_status"})
 			continue
 		}
+		// #3246 D3: same predicate as the by-ID write sentinel; invisible rows
+		// fail explicitly in failed[] without touching the database.
+		_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, id)
+		switch scopeStatus {
+		case writeScopeForbidden:
+			failed = append(failed, gin.H{"id": id, "reason": "access denied"})
+			continue
+		case writeScopeNotFound:
+			failed = append(failed, gin.H{"id": id, "reason": "not_found_or_forbidden"})
+			continue
+		}
 		result := db.Model(&models.Instrument{}).
 			Where("id = ? AND tenant_id = ?", id, tenantID).
 			Update("stock_status", req.Status)
@@ -1088,8 +1110,26 @@ func UpdateInstrumentStatus(c *gin.Context) {
 		return
 	}
 
-	db := database.GetDB().WithContext(c.Request.Context())
-	tenantID := middleware.GetTenantID(c.Request.Context())
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	tenantID := middleware.GetTenantID(ctx)
+
+	// #3246 D2/D18: sentinel after request validation, before the write.
+	_, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40400,
+			"message": "instrument not found",
+		})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
+		})
+		return
+	}
 
 	// Update the instrument
 	result := db.Model(&models.Instrument{}).

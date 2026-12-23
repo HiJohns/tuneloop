@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Textarea } from '@tarojs/components'
 import { apiFetch } from '../services/api'
-import { dialog, env, scanQRCode } from '../platform'
+import { dialog, env, getInputValue, scanQRCode } from '../platform'
 import { formatBeijingDate } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { Package, Search, Scan } from 'lucide-react'
@@ -17,11 +17,21 @@ const MAIN_TABS = [
   { key: 'completed', label: '已完成' },
 ]
 
+const PAGE_SIZE = 20
+
+const TAB_STATUSES = {
+  active: [
+    'reserved', 'paid', 'pending_shipment', 'in_transit', 'shipped', 'in_lease',
+    'expired', 'returning', 'pending_damage_response', 'damage_appealing', 'deposit_refunding',
+  ],
+  completed: ['returned', 'completed', 'cancelled', 'transferred'],
+}
+
 const SUB_FILTERS = {
   active: [
     { key: '', label: '全部' },
     { key: 'reserved', label: '未支付' },
-    { key: 'paid', label: '待发货' },
+    { key: 'paid', label: '待发货', statuses: ['paid', 'pending_shipment'] },
     { key: 'shipped', label: '已发货' },
     { key: 'in_transit', label: '运输中' },
     { key: 'in_lease', label: '租赁中' },
@@ -29,6 +39,7 @@ const SUB_FILTERS = {
     { key: 'returning', label: '归还中' },
   ],
   completed: [
+    { key: '', label: '全部' },
     { key: 'completed', label: '已完成' },
     { key: 'cancelled', label: '已取消' },
     { key: 'transferred', label: '已过户' },
@@ -56,9 +67,29 @@ const STATUS_COLORS = {
   deposit_refunding: 'bg-amber-100 text-amber-700',
 }
 
-const MAIN_INCLUDE = {
-  active: ['reserved', 'paid', 'pending_shipment', 'in_transit', 'shipped', 'in_lease', 'expired', 'returning'],
-  completed: ['returned', 'completed', 'cancelled', 'transferred'],
+const statusesForFilter = (mainTab, subFilter) => {
+  const filters = SUB_FILTERS[mainTab] || []
+  const matched = filters.find(f => f.key === subFilter)
+  if (matched?.statuses) return matched.statuses
+  if (matched?.key) return [matched.key]
+  return TAB_STATUSES[mainTab] || []
+}
+
+const buildOrdersUrl = (baseUrl, mainTab, subFilter, pageNum) => {
+  const statuses = statusesForFilter(mainTab, subFilter)
+  return `${baseUrl}/warehouse/orders?page=${pageNum}&pageSize=${PAGE_SIZE}&status=${encodeURIComponent(statuses.join(','))}`
+}
+
+const mergeUniqueOrders = (prev, incoming) => {
+  const seen = new Set(prev.map(o => String(o.id)))
+  const merged = [...prev]
+  for (const order of incoming) {
+    const key = String(order.id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(order)
+  }
+  return merged
 }
 
 export default function StaffOrders() {
@@ -68,51 +99,87 @@ export default function StaffOrders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(true)
+  const [, setHasMore] = useState(true)
   const [searchInput, setSearchInput] = useState('')
   const baseUrl = env.apiBaseUrl
 
-  const fetchOrders = useCallback(async (pageNum = 1, append = false) => {
-    if (!append) setLoading(true)
-    else setLoadingMore(true)
-    try {
-      const params = { page: pageNum, pageSize: 20 }
-      if (subFilter) {
-        params.status = subFilter
-      }
-      const resp = await apiFetch(`${baseUrl}/warehouse/orders?page=${params.page}&pageSize=${params.pageSize}${params.status ? '&status=' + params.status : ''}`)
-      const result = await resp.json()
-      let list = []
-      if (result.code === 20000) {
-        list = result.data?.list || []
-      } else if (Array.isArray(result)) {
-        list = result.filter(o => MAIN_INCLUDE[mainTab]?.includes(o.status))
-      }
-      if (!subFilter) {
-        list = list.filter(o => MAIN_INCLUDE[mainTab]?.includes(o.status))
-      }
-      if (append) {
-        setOrders(prev => [...prev, ...list])
-      } else {
-        setOrders(list)
-      }
-      setHasMore(result.data?.total > (pageNum * 20))
-    } catch (err) {
-      console.error('Failed to fetch orders:', err)
-    }
-    setLoading(false)
-    setLoadingMore(false)
-  }, [mainTab, subFilter, baseUrl])
-
-  useEffect(() => { setPage(1); setOrders([]); setHasMore(true); fetchOrders(1, false) }, [mainTab, subFilter])
+  const reqSeqRef = useRef(0)
+  const pageRef = useRef(1)
+  const loadingRef = useRef(false)
+  const loadingMoreRef = useRef(false)
+  const hasMoreRef = useRef(true)
 
   useEffect(() => {
-    fetchOrders(page, page > 1)
-  }, [page])
+    const seq = ++reqSeqRef.current
+    pageRef.current = 1
+    loadingRef.current = true
+    loadingMoreRef.current = false
+    hasMoreRef.current = true
+    setOrders([])
+    setLoading(true)
+    setLoadingMore(false)
+    setHasMore(true)
 
-  const handleSearch = () => {
-    const id = searchInput.trim()
+    const fetchFirstPage = async () => {
+      try {
+        const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, 1))
+        const result = await resp.json()
+        if (reqSeqRef.current !== seq) return
+        let list = []
+        if (result.code === 20000) {
+          list = result.data?.list || []
+        } else if (Array.isArray(result)) {
+          list = result
+        }
+        const total = Number(result.data?.total) || 0
+        setOrders(mergeUniqueOrders([], list))
+        hasMoreRef.current = total > PAGE_SIZE
+        setHasMore(total > PAGE_SIZE)
+      } catch (err) {
+        if (reqSeqRef.current !== seq) return
+        console.error('Failed to fetch orders:', err)
+        hasMoreRef.current = false
+        setHasMore(false)
+      } finally {
+        if (reqSeqRef.current === seq) {
+          loadingRef.current = false
+          setLoading(false)
+        }
+      }
+    }
+    fetchFirstPage()
+  }, [mainTab, subFilter, baseUrl])
+
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
+    const seq = reqSeqRef.current
+    const nextPage = pageRef.current + 1
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, nextPage))
+      const result = await resp.json()
+      if (reqSeqRef.current !== seq) return
+      if (result.code !== 20000) return
+      const list = result.data?.list || []
+      const total = Number(result.data?.total) || 0
+      pageRef.current = nextPage
+      setOrders(prev => mergeUniqueOrders(prev, list))
+      hasMoreRef.current = nextPage * PAGE_SIZE < total
+      setHasMore(nextPage * PAGE_SIZE < total)
+    } catch (err) {
+      if (reqSeqRef.current !== seq) return
+      console.error('Failed to load more orders:', err)
+    } finally {
+      if (reqSeqRef.current === seq) {
+        loadingMoreRef.current = false
+        setLoadingMore(false)
+      }
+    }
+  }, [baseUrl, mainTab, subFilter])
+
+  const handleSearch = (rawValue) => {
+    const id = String(rawValue ?? searchInput).trim()
     if (!id) return
     if (env.isMiniProgram) {
       Taro.navigateTo({ url: `/pages-weapp/order-detail/index?id=${id}` })
@@ -141,12 +208,7 @@ export default function StaffOrders() {
       </View>
 
       <ScrollView scrollY className="flex-1 min-h-0 overflow-y-auto"
-        onScrollToLower={() => {
-          if (!loadingMore && hasMore) {
-            setLoadingMore(true)
-            setPage(p => p + 1)
-          }
-        }}
+        onScrollToLower={loadMore}
         lowerThreshold={50}
         enableBackToTop
       >
@@ -157,7 +219,7 @@ export default function StaffOrders() {
           {MAIN_TABS.map(tab => (
             <View
               key={tab.key}
-              onClick={() => { setMainTab(tab.key); setPage(1); setSubFilter('') }}
+              onClick={() => { setMainTab(tab.key); setSubFilter('') }}
               className={`flex-1 py-2 rounded-lg text-sm font-black text-center ${
                 mainTab === tab.key ? 'bg-black text-white' : 'bg-zinc-100 text-zinc-500'
               }`}
@@ -171,7 +233,7 @@ export default function StaffOrders() {
             {SUB_FILTERS[mainTab].map(f => (
               <View
                 key={f.key}
-                onClick={() => { setSubFilter(f.key); setPage(1) }}
+                onClick={() => { setSubFilter(f.key) }}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
                   subFilter === f.key ? 'bg-black text-white' : 'bg-zinc-100 text-zinc-600'
                 }`}
@@ -188,14 +250,21 @@ export default function StaffOrders() {
         <View className="flex gap-2">
           <View className="flex-1 relative">
             <Search size={16} className="text-zinc-400" style={{ position: 'absolute', left: 12, top: 12 }} />
-            <input
-              type="text"
+            <Input
               value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
+              onInput={e => setSearchInput(getInputValue(e))}
               placeholder="输入订单号搜索"
               className="w-full pl-9 pr-3 py-2 bg-zinc-50 rounded-lg text-sm"
-              onKeyDown={e => e.key === 'Enter' && handleSearch()}
+              {...(env.isMiniProgram
+                ? { confirmType: 'search', onConfirm: e => handleSearch(getInputValue(e)) }
+                : { onKeyDown: e => e.key === 'Enter' && handleSearch() })}
             />
+          </View>
+          <View
+            onClick={() => handleSearch()}
+            className="px-3 py-2 bg-black rounded-lg flex items-center justify-center flex-shrink-0"
+          >
+            <Text className="text-xs font-bold text-white">搜索</Text>
           </View>
           {env.isWechatBrowser && (
             <View onClick={handleQRScan} className="px-3 py-2 bg-zinc-50 rounded-lg flex items-center gap-1">

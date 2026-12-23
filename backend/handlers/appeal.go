@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -249,22 +251,21 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 	now := time.Now()
 	userID := middleware.GetUserID(ctx)
 
-	// Calculate final amount and next state
+	// Calculate final amount, then use the unified split-account breakdown for
+	// ALL state/notification/amount decisions (#3709; no deposit-diff formula).
 	var finalAmount float64
+	var finalPrefix, notifTitle string
 	var nextOrderStatus string
-	var notifType, notifTitle, notifContent, notifActionType string
+	var notifType, notifContent, notifActionType string
 	var notifActionData string
 
 	switch req.Decision {
 	case "no_damage":
 		finalAmount = 0
-		nextOrderStatus = models.OrderStatusDepositRefunding
 		damageReport.Status = "cancelled"
 		damageReport.DepositDeducted = 0
-		notifType = "appeal"
-		notifActionType = "info"
+		finalPrefix = "经理判定无损坏"
 		notifTitle = "申诉结果：无损坏"
-		notifContent = "经理判定无损坏，订单将关闭"
 
 	case "adjust":
 		if req.AdjustAmount <= 0 {
@@ -273,33 +274,9 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 		}
 		finalAmount = req.AdjustAmount
 		damageReport.DepositDeducted = models.FromYuan(req.AdjustAmount)
-
-		if models.FromYuan(req.AdjustAmount) < order.Deposit {
-			nextOrderStatus = models.OrderStatusDepositRefunding
-			notifType = "refund"
-			notifActionType = "info"
-			notifTitle = "申诉结果：金额调整"
-			notifContent = fmt.Sprintf("调整后金额 ¥%.2f，押金 ¥%.2f，将退还差额 ¥%.2f", req.AdjustAmount, order.Deposit.ToYuan(), order.Deposit.ToYuan()-req.AdjustAmount)
-		} else if models.FromYuan(req.AdjustAmount) == order.Deposit {
-			nextOrderStatus = models.OrderStatusDepositRefunding
-			notifType = "appeal"
-			notifActionType = "info"
-			notifTitle = "申诉结果"
-			notifContent = fmt.Sprintf("调整后金额等于押金，订单关闭")
-		} else {
-			// Payment needed: adjusted amount > deposit
-			nextOrderStatus = order.Status // keep current, wait for payment
-			notifType = "payment"
-			notifActionType = "payment"
-			notifTitle = "申诉结果：需支付"
-			notifContent = fmt.Sprintf("调整后金额 ¥%.2f，押金 ¥%.2f，需支付差额 ¥%.2f", req.AdjustAmount, order.Deposit.ToYuan(), req.AdjustAmount-order.Deposit.ToYuan())
-
-			payDiff := models.FromYuan(req.AdjustAmount) - order.Deposit
-			outTradeNo := fmt.Sprintf("dm_%s_%d", order.ID[:8], time.Now().Unix())
-
-			notifActionData = fmt.Sprintf(`{"payment_required":true,"amount":%d,"out_trade_no":"%s"}`, int64(payDiff), outTradeNo)
-		}
 		damageReport.Status = "resolved"
+		finalPrefix = fmt.Sprintf("调整后金额 ¥%.2f", req.AdjustAmount)
+		notifTitle = "申诉结果：金额调整"
 
 	case "confirm":
 		if damageReport.DamageAmount == nil {
@@ -308,33 +285,59 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 		}
 		finalAmount = (*damageReport.DamageAmount).ToYuan()
 		damageReport.DepositDeducted = models.FromYuan(finalAmount)
-
-		if models.FromYuan(finalAmount) < order.Deposit {
-			nextOrderStatus = models.OrderStatusDepositRefunding
-			notifType = "refund"
-			notifActionType = "info"
-			notifTitle = "申诉结果：金额确认"
-			notifContent = fmt.Sprintf("确认定损金额 ¥%.2f，押金 ¥%.2f，将退还差额 ¥%.2f", finalAmount, order.Deposit.ToYuan(), order.Deposit.ToYuan()-finalAmount)
-		} else if models.FromYuan(finalAmount) == order.Deposit {
-			nextOrderStatus = models.OrderStatusDepositRefunding
-			notifType = "appeal"
-			notifActionType = "info"
-			notifTitle = "申诉结果"
-			notifContent = fmt.Sprintf("确认金额等于押金，订单关闭")
-		} else {
-			nextOrderStatus = models.OrderStatusCompleted
-			notifType = "payment"
-			notifActionType = "payment"
-			notifTitle = "申诉结果：需支付"
-			notifContent = fmt.Sprintf("确认金额 ¥%.2f，押金 ¥%.2f，需支付差额 ¥%.2f", finalAmount, order.Deposit.ToYuan(), finalAmount-order.Deposit.ToYuan())
-		}
 		damageReport.Status = "resolved"
+		finalPrefix = fmt.Sprintf("确认定损金额 ¥%.2f", finalAmount)
+		notifTitle = "申诉结果：金额确认"
+	}
+
+	finalCents := models.FromYuan(finalAmount)
+	finalCentsInt := int64(finalCents)
+	bd, bdErr := computeDamageBreakdown(db, order, &finalCentsInt)
+	if bdErr != nil {
+		log.Printf("[ResolveAppeal] compute damage breakdown failed for order %s: %v", order.ID, bdErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+		return
+	}
+	if bd.NetCashCents < 0 {
+		// 需补缴现金：adjust 保持当前状态；confirm 沿用既有 completed（由
+		// executeRefund 在缺额时回退 returning）。
+		if req.Decision == "confirm" {
+			nextOrderStatus = models.OrderStatusCompleted
+		} else {
+			nextOrderStatus = order.Status
+		}
+		notifType = "payment"
+		notifActionType = "payment"
+		parts := []string{finalPrefix}
+		if bd.PointsRefund > 0 {
+			parts = append(parts, fmt.Sprintf("乐币退还 %d 点（面值 ¥%.2f）", bd.PointsRefund, float64(bd.PointsRefundCents)/100))
+		}
+		parts = append(parts, fmt.Sprintf("需补缴 ¥%.2f", float64(bd.PayCents)/100))
+		notifContent = strings.Join(parts, "，")
+	} else {
+		nextOrderStatus = models.OrderStatusDepositRefunding
+		if bd.RefundCents > 0 || bd.PointsRefund > 0 {
+			notifType = "refund"
+		} else {
+			notifType = "appeal"
+		}
+		notifActionType = "info"
+		parts := []string{finalPrefix}
+		if bd.PointsRefund > 0 {
+			parts = append(parts, fmt.Sprintf("乐币退还 %d 点（面值 ¥%.2f）", bd.PointsRefund, float64(bd.PointsRefundCents)/100))
+		}
+		if bd.RefundCents > 0 {
+			parts = append(parts, fmt.Sprintf("应退现金 ¥%.2f", float64(bd.RefundCents)/100))
+		}
+		if bd.RefundCents == 0 && bd.PointsRefund == 0 {
+			parts = append(parts, "无现金与乐币退补")
+		}
+		notifContent = strings.Join(parts, "，")
 	}
 
 	// Update appeal
 	appeal.Status = "resolved"
 	appeal.Resolution = req.Decision
-	finalCents := models.FromYuan(finalAmount)
 	appeal.FinalAmount = &finalCents
 	appeal.ManagerComment = req.Comment
 	appeal.ResolvedAt = &now
@@ -400,8 +403,30 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 		log.Printf("[ResolveAppeal] Failed to record status history: %v", err)
 	}
 
-	// Create notification
-	notifActionData = fmt.Sprintf(`{"final_amount":%d,"deposit":%d,"order_id":"%s","membership":true}`, int64(models.FromYuan(finalAmount)), int64(order.Deposit), order.ID)
+	// Create notification — action_data carries split-account fields (#3709).
+	adMap := map[string]interface{}{
+		"final_amount":        int64(finalCents),
+		"deposit":             int64(order.Deposit),
+		"order_id":            order.ID,
+		"membership":          true,
+		"pay_amount":          bd.PayCents,
+		"refund_amount":       bd.RefundCents,
+		"shortfall_cents":     bd.PayCents,
+		"points_refund":       bd.PointsRefund,
+		"points_refund_cents": bd.PointsRefundCents,
+		"net_cash":            bd.NetCashCents,
+		"direction":           bd.NetDirection,
+		"net_cash_direction":  bd.NetDirection,
+	}
+	if bd.NetCashCents < 0 {
+		adMap["payment_required"] = true
+		adMap["amount"] = bd.PayCents
+	}
+	if adBytes, mErr := json.Marshal(adMap); mErr == nil {
+		notifActionData = string(adBytes)
+	} else {
+		log.Printf("[ResolveAppeal] marshal action_data failed for order %s: %v", order.ID, mErr)
+	}
 
 	// If the order completed (refund triggered), enhance the customer
 	// notification with the standard receipt breakdown (#1603) + thank-you
@@ -666,29 +691,40 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "定损结算计算失败，请稍后重试"})
 		return
 	}
-	rentYuan := float64(bd.RentCents) / 100
 	payYuan := float64(bd.PayCents) / 100
-	refund := float64(bd.RefundCents) / 100
-	if bd.PayCents > 0 {
-		// 需补缴：净缺口
+	refundYuan := float64(bd.RefundCents) / 100
+	pointsRefundYuan := float64(bd.PointsRefundCents) / 100
+	if bd.NetCashCents < 0 {
+		// 需补缴现金（现金执行方向唯一由 net_cash 决定）。
 		nextOrderStatus = order.Status // keep current status, wait for payment
 		damageReport.DepositDeducted = damageAmount
 		notifType = "payment"
 		notifActionType = "payment"
 		notifTitle = "定损付款通知"
-		notifContent = fmt.Sprintf("定损金额 ¥%.2f，实际租期租金 ¥%.2f，需补缴 ¥%.2f", damageYuan, rentYuan, payYuan)
+		parts := []string{fmt.Sprintf("定损金额 ¥%.2f", damageYuan)}
+		if bd.PointsRefund > 0 {
+			parts = append(parts, fmt.Sprintf("乐币退还 %d 点（面值 ¥%.2f）", bd.PointsRefund, pointsRefundYuan))
+		}
+		parts = append(parts, fmt.Sprintf("需补缴 ¥%.2f", payYuan))
+		notifContent = strings.Join(parts, "，")
 	} else {
-		// 押金/余额退还（含恒等 0）：refund 已是最终净额，不再二次减 damage。
+		// 押金/余额退还（含恒等 0；也涵盖仅乐币退还）：按实际存在项分列。
 		nextOrderStatus = models.OrderStatusDepositRefunding
 		damageReport.DepositDeducted = damageAmount
 		notifType = "refund"
 		notifActionType = "info"
 		notifTitle = "押金退还通知"
-		if bd.RefundCents > 0 {
-			notifContent = fmt.Sprintf("定损金额 ¥%.2f，应退 ¥%.2f", damageYuan, refund)
-		} else {
-			notifContent = fmt.Sprintf("定损金额 ¥%.2f，无额外补缴或退还", damageYuan)
+		parts := []string{fmt.Sprintf("定损金额 ¥%.2f", damageYuan)}
+		if bd.PointsRefund > 0 {
+			parts = append(parts, fmt.Sprintf("乐币退还 %d 点（面值 ¥%.2f）", bd.PointsRefund, pointsRefundYuan))
 		}
+		if bd.RefundCents > 0 {
+			parts = append(parts, fmt.Sprintf("应退现金 ¥%.2f", refundYuan))
+		}
+		if bd.RefundCents == 0 && bd.PointsRefund == 0 {
+			parts = append(parts, "无额外补缴或退还")
+		}
+		notifContent = strings.Join(parts, "，")
 	}
 
 	// Update damage report
@@ -711,8 +747,9 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	// #1724：customer 无 org → OrgID 用 order.OrgID，空串 uuid 报 22P02
 	// #1742: notification.user_id must be the LOCAL users.id so the customer
 	// query side resolves it; skip when no local user exists.
-	ad := fmt.Sprintf(`{"damage_amount":%d,"deposit":%d,"order_id":"%s","pay_amount":%d,"refund_amount":%d}`,
-		int64(damageAmount), int64(order.Deposit), order.ID, bd.PayCents, bd.RefundCents)
+	ad := fmt.Sprintf(`{"damage_amount":%d,"deposit":%d,"order_id":"%s","pay_amount":%d,"refund_amount":%d,"net_cash":%d,"net_cash_direction":"%s","points_refund":%d,"points_refund_cents":%d}`,
+		int64(damageAmount), int64(order.Deposit), order.ID, bd.PayCents, bd.RefundCents,
+		bd.NetCashCents, bd.NetDirection, bd.PointsRefund, bd.PointsRefundCents)
 	notifOrgID := middleware.GetOrgID(ctx)
 	if notifOrgID == "" {
 		notifOrgID = order.OrgID
@@ -786,9 +823,10 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 		}
 	}
 
-	// Execute final settlement + refund (#1530): damage >= deposit completes
-	// the order when no additional payment is needed.
-	if damageYuan > refund {
+	// Execute final settlement + refund (#1530/#3709): 仅当无需现金补缴
+	// （net_cash >= 0）时执行，使乐币退还/押金退还闭环；需补缴路径与支付
+	// 回调保持一致（不提前结算）。
+	if bd.NetCashCents >= 0 {
 		var completedOrder models.Order
 		if err := db.Where("id = ?", order.ID).First(&completedOrder).Error; err != nil {
 			log.Printf("[AgreeDamage] Failed to reload order for settlement: %v", err)

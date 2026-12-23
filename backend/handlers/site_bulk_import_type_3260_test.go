@@ -27,15 +27,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type fakeIAMImport3260 struct {
-	srv  *httptest.Server
-	mu   sync.Mutex
-	hits int
+type fakeOrgCreate3260 struct {
+	Name        string
+	ParentID    string
+	OperatorID  string
+	NamespaceID string
+	CallbackURL string
+	Auth        string
 }
 
-func newFakeIAMImport3260(t *testing.T) *fakeIAMImport3260 {
+type fakeIAMImport3260 struct {
+	srv         *httptest.Server
+	mu          sync.Mutex
+	hits        int
+	anchorOrg   string
+	orgIDByName map[string]string
+	reqs        []fakeOrgCreate3260
+}
+
+func newFakeIAMImport3260(t *testing.T, anchorOrg string) *fakeIAMImport3260 {
 	t.Helper()
-	f := &fakeIAMImport3260{}
+	f := &fakeIAMImport3260{anchorOrg: anchorOrg, orgIDByName: map[string]string{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -44,10 +56,43 @@ func newFakeIAMImport3260(t *testing.T) *fakeIAMImport3260 {
 				"access_token": "svc-token-3260", "expires_in": 3600, "token_type": "Bearer",
 			})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/organizations"):
+			var body struct {
+				Name        string `json:"name"`
+				ParentID    string `json:"parent_id"`
+				OperatorID  string `json:"operator_id"`
+				NamespaceID string `json:"namespace_id"`
+				CallbackURL string `json:"callback_url"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			auth := r.Header.Get("Authorization")
 			f.mu.Lock()
 			f.hits++
+			f.reqs = append(f.reqs, fakeOrgCreate3260{
+				Name: body.Name, ParentID: body.ParentID, OperatorID: body.OperatorID,
+				NamespaceID: body.NamespaceID, CallbackURL: body.CallbackURL, Auth: auth,
+			})
+			anchor := f.anchorOrg
 			f.mu.Unlock()
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{"org_id": uuid.NewString()})
+			if strings.TrimSpace(body.ParentID) == "" || body.ParentID != anchor {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"error": "organization kind tenant requires exactly one owner; provide admin_info.username and admin_info.email",
+				})
+				return
+			}
+			if auth != "Bearer user-token-3260" || body.OperatorID != "operator-3260" {
+				w.WriteHeader(http.StatusForbidden)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{"error": "access denied"})
+				return
+			}
+			f.mu.Lock()
+			id, ok := f.orgIDByName[body.Name]
+			if !ok {
+				id = uuid.NewString()
+				f.orgIDByName[body.Name] = id
+			}
+			f.mu.Unlock()
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"org_id": id})
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/namespaces/"):
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"id": "ns-3260"})
 		default:
@@ -58,6 +103,18 @@ func newFakeIAMImport3260(t *testing.T) *fakeIAMImport3260 {
 	services.SetIAMInternalURLForTesting(f.srv.URL)
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
 	return f
+}
+
+func (f *fakeIAMImport3260) orgIDFor(name string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.orgIDByName[name]
+}
+
+func (f *fakeIAMImport3260) requestSnapshot() (hits int, reqs []fakeOrgCreate3260) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.hits, append([]fakeOrgCreate3260(nil), f.reqs...)
 }
 
 const importCSV3260 = `name,type,parent_name,address,phone
@@ -73,12 +130,12 @@ const importCSV3260 = `name,type,parent_name,address,phone
 
 func TestSiteTypeBulkImport_3260(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	newFakeIAMImport3260(t)
 	t.Setenv("IAM_NAMESPACE", "test-ns")
 	t.Setenv("IAM_SECRET", "test-secret-3260")
 
 	tenantID := uuid.NewString()
 	testfixtures.SeedTenantFK(t, db, tenantID)
+	fakeIAM := newFakeIAMImport3260(t, tenantID)
 
 	// 存量 franchise 网点：导入 direct 行不得把它降级。
 	require.NoError(t, db.Create(&models.Site{
@@ -92,6 +149,7 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 	// 类型降级判定是单一判定点（位于 `if dryRun` 之前），预览也报 failed。
 	dryResult, err := services.ImportOrganizationsCSV(
 		context.Background(), strings.NewReader(importCSV3260), tenantID, iam, true, false, "zh-CN",
+		services.OrgImportIAMOptions{AnchorOrgID: tenantID, UserToken: "user-token-3260", OperatorID: "operator-3260", NamespaceID: "test-ns"},
 	)
 	require.NoError(t, err)
 	require.NotNil(t, dryResult)
@@ -111,8 +169,10 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 	require.NoError(t, db.Model(&models.Site{}).Where("tenant_id = ?", tenantID).Count(&dryRunSiteCount).Error)
 	require.EqualValues(t, 1, dryRunSiteCount, "dry-run 不得写库（只有种子里的存量加盟网点）")
 
+	dryHits, _ := fakeIAM.requestSnapshot()
 	result, err := services.ImportOrganizationsCSV(
 		context.Background(), strings.NewReader(importCSV3260), tenantID, iam, false, false, "zh-CN",
+		services.OrgImportIAMOptions{AnchorOrgID: tenantID, UserToken: "user-token-3260", OperatorID: "operator-3260", NamespaceID: "test-ns"},
 	)
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -191,6 +251,27 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 		templateDirectOnly = 1
 	}
 
+	acceptedOrgIDsFromIAM := 0
+	for _, name := range acceptedNames {
+		var site models.Site
+		if err := db.Where("tenant_id = ? AND name = ?", tenantID, name).First(&site).Error; err == nil {
+			if want := fakeIAM.orgIDFor(name); want != "" && site.OrgID == want {
+				acceptedOrgIDsFromIAM++
+			}
+		}
+	}
+	_, reqs := fakeIAM.requestSnapshot()
+	parentAnchorOK := 1
+	if len(reqs) != len(acceptedNames) {
+		parentAnchorOK = 0
+	}
+	for _, req := range reqs {
+		if req.ParentID != tenantID {
+			parentAnchorOK = 0
+		}
+	}
+	dryRunIamCalls := dryHits
+
 	fmt.Printf("IMPORT_ACCEPT_ROWS=%d\n", acceptedRows)
 	fmt.Printf("IMPORT_ACCEPT_TYPES_DIRECT=%d\n", acceptedDirect)
 	fmt.Printf("IMPORT_REJECT_ROWS=%d\n", rejectRows)
@@ -200,4 +281,7 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 	fmt.Printf("IMPORT_DRYRUN_DOWNGRADE_FAILED=%d\n", dryRunDowngradeFailed)
 	fmt.Printf("IMPORT_DRYRUN_MATCHES_RUN=%d\n", dryRunMatchesRun)
 	fmt.Printf("TEMPLATE_TYPE_DIRECT_ONLY=%d\n", templateDirectOnly)
+	fmt.Printf("IMPORT_DRYRUN_IAM_CALLS=%d\n", dryRunIamCalls)
+	fmt.Printf("IMPORT_ACCEPT_ORG_IDS_FROM_IAM=%d\n", acceptedOrgIDsFromIAM)
+	fmt.Printf("IMPORT_ACCEPT_PARENT_ANCHOR_OK=%d\n", parentAnchorOK)
 }

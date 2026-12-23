@@ -2088,6 +2088,32 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 
+#### 4.5.4 批量导入网点
+
+**接口**: `POST /api/admin/bulk-import/organizations`（可选 `?dry_run=true` 预览）
+
+**权限**: `organization:create`（沿用 `RequireSysPerm(SysPermOrganizationCreate)`；仅服务有商户归属的商户 OWNER/ADMIN）
+
+**请求**: multipart `file` 字段（`.csv`，UTF-8），CSV 表头 `name,type,parent_name,address,phone`；`type` 与 §4.5.1 同口径（当前仅 `direct` 缺省/空/直营店）。
+
+**归属与 parent**:
+- `sites.tenant_id` = 商户根 org（服务端按操作者解析商户归属；无商户归属 → `403/40301`，商户 org 非法 → `400/40002`）。
+- 顶层网点（`parent_name` 为空或 `-`）：IAM 组织 `parent_id` = 商户根 org。
+- 子网点：IAM 组织 `parent_id` = 父网点的真实 IAM `org_id`（含同批新建父行返回的 `org_id`）；本地 `sites.parent_id` 仍为父网点本地 `id`。
+
+**IAM-first 与失败语义**:
+- 新建行先调用 IAM `CreateOrganizationWithToken`（携带调用者 token、`operator_id`、命名空间/语言/地址/CallbackURL），取返回的真实 `org_id` 写入 `sites.org_id`，再落本地；`sites.org_id` 不得本地随机生成。
+- IAM 400/403/409 等失败 → 该行 `failed`、`summary.failed` 增加、`summary.created` 不增加、本地不落行；409 同名冲突映射中文原因「该商户下已存在同名网点」，403 映射「权限不足：当前账号无权在该商户下创建网点」。
+- IAM 创建成功但本地落库失败 → best-effort 补偿停用/删除刚创建的 IAM 组织（先用调用者 token，403 升服务凭据一次）；补偿失败记 `CRITICAL: orphan org compensation failed` 日志并在该行 `reason` 明确标注「补偿失败」。
+- 既有网点按名称匹配更新 `type/address/phone`，不修改 `org_id`/`parent_id`；拓扑不匹配（请求 parent 与现有 parent 不同）→ 该行 `failed`。
+
+**dry-run**:
+- `dry_run=true` 不调用 IAM 创建/删除、不写本地库；类型/降级/父级拓扑/归属锚等确定性校验与实跑共用同一判定点，并模拟批内虚拟父站点解析；行级结论（created/updated/failed）与实跑一致。
+
+**响应**: `{code: 20000, data: {summary: {total, created, updated, skipped, failed}, details: [{row, key, action, reason}]}}`。
+
+**原因/范围（#3690）**: 修复旧实现先写本地随机 `org_id`、忽略 IAM 失败导致本地与 IAM 组织权威分裂的问题；批量导入是 tuneloop 组合能力，逐行复用既有 IAM 组织创建语义，不修改 beaconiam。
+
 ---
 
 ## 五、乐器租赁模块
@@ -2406,6 +2432,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:read`。#3568：`!middleware.CanViewInstrumentPrice(ctx)` 时不返回 `base_daily_rate`、`total_price`、`pricing`（也不计算 fallback pricing，不返回 `pricing` 键）；其余字段/媒体/关联订单摘要保持。管理角色与系统级角色保持既有全量字段。
 
+**数据范围**: 详情读取按乐器可见范围判定（#3246），复用 by-ID 写哨兵（本网点 / 本商户子树；`system_admin`/`platform_staff` 不限）：同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）且不返回数据；跨租户/不存在 → `404 / 40400`（不泄露存在性）。
+
 **响应**:
 ```json
 {
@@ -2559,6 +2587,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫；非管理角色 → `403/40300`）。
 
+**数据范围**: 本端点是静态桩（返回硬编码套餐，不读取任何乐器行），不参与乐器可见范围判定（#3246）：始终 `200 / 20000`，不因乐器不存在或越权变 `403 / 404`。
+
 **响应**:
 ```json
 {
@@ -2588,6 +2618,8 @@ POST /api/confirmation-sessions/:id/reject
 ### 5.6.1 阶梯定价方案 V2（含分阶段计价）
 
 **接口**: `GET /api/public/instruments/:id/pricing-v2`（公开只读投影）；管理端 `GET /api/instruments/:id/pricing-v2` 另需 `instrument:read` + `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 管理角色守卫）。
+
+**数据范围（管理端，#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）；跨租户/不存在 → `404 / 40400`。
 
 > **#1755/#2321 单位**：响应金额字段（`base_daily_rate` / `tiers[].daily_rate` / `deposit` / `deposit_reduced` / `shipping_fee` / `overdue_daily_fee`）为**分**（前端 /100 显示）；`deposit` 为权威全额（`instruments.deposit` 优先，含 0），`deposit_reduced` 为 null（无差额档）或分。
 
@@ -2627,6 +2659,8 @@ POST /api/confirmation-sessions/:id/reject
 **接口**: `PUT /api/instruments/batch-pricing`
 
 **权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole("ADMIN","OWNER","site_admin")`；租户范围由 JWT 作用域限定；#3568 保持既有管理角色守卫，非管理角色 403）
+
+**数据范围（#3246）**: 逐条乐器按可见范围判定（本网点 / 本商户子树）；同租户越权条目进 `failed[]`，`reason = "access denied"` 且零写库；跨租户/不存在保持 `reason = "not_found_or_forbidden"`（不泄露存在性）。整批仍返回 `200 / 20000` 部分成功语义（越界不返回整批 `403 / 40300`）
 
 **请求 Body**（#2519 Rev.5 + #2711：四个显式字段，金额单位**元**）:
 ```json
@@ -2714,6 +2748,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:update`（cus_perm，租户作用域由 JWT 限定）。单条 `PUT /api/instruments/:id/status` 自 #2519 起不再要求 DebugMode。
 
+**数据范围（#3246）**: 逐条按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `failed[].reason = "access denied"` 且零写库；跨租户/不存在保持 `not_found_or_forbidden`；批量端点仍为 `200 / 20000` 部分成功（超出范围不返回整批 `403 / 40300`）。
+
 **请求 Body**:
 ```json
 { "ids": ["instr-001", "instr-002"], "status": "maintenance" }
@@ -2730,8 +2766,9 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 - 单条不存在或跨租户 → `failed[]` 的 `reason=not_found_or_forbidden`（不泄漏其它租户的存在性）。
+- 同租户但超出乐器可见范围 → `failed[]` 的 `reason=access denied`（对应单条 `403 / 40300`，零写库，#3246）。
 - 非法 `status` **不整体报错**：HTTP 200 / `code=20000`，逐项进 `failed[]{ "reason": "invalid_status" }`（#2519 Rev.7 D13，与实现一致）。
-- `failed[]` reason 全集（5 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `invalid_id` / `duplicate_id` / `update_failed`。
+- `failed[]` reason 全集（6 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `access denied` / `invalid_id` / `duplicate_id` / `update_failed`。
   - `invalid_id`：id 为空串；`duplicate_id`：同一请求内重复 id（只处理首次，其余显式上报）。
 - `ids` 为空或超过 500 → `400 40002`。
 
@@ -2817,6 +2854,10 @@ POST /api/confirmation-sessions/:id/reject
 #### 5.7.2 更新乐器状态
 
 **接口**: `PUT /api/instruments/:id/status`
+
+**权限与数据范围（#3246）**: `instrument:update`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`（文案「无权操作该乐器：超出当前账号的数据范围」）且零写库；跨租户/不存在 → `404 / 40400`。
+
+**报废说明（#3246）**: `POST /api/instruments/:id/scrap`（`instrument:update`）同样按乐器可见范围判定（本网点 / 本商户子树）：同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
 
 **请求 Body**:
 ```json
@@ -2915,6 +2956,8 @@ POST /api/confirmation-sessions/:id/reject
 **权限**: `instrument:create`（cus_perm；无该位 → `403/40305`，见 #2586）+ `middleware.RequireRole("ADMIN","OWNER","site_admin")`（#3568 导入族仅管理角色；`import/template`、`batch-import`、`batch-import/template`、`batch-import/preview`、`batch-import/media` 同口径）
 
 **Content-Type**: `multipart/form-data`
+
+**数据完整性（#3246）**: 导入模板无站点列，导入乐器的 `org_id` 取操作者 org（为空时回退 `tenant_id`），避免 org 级可见性失配。
 
 **表单字段**:
 - `file`: Excel文件 (.xlsx, .xls)
@@ -3111,6 +3154,8 @@ Content-Disposition: attachment; filename="instrument_import_template.xlsx"
 
 **认证**: 需要 `Authorization: Bearer <JWT_TOKEN>`
 
+**权限与数据范围（#3246）**: `instrument:media_upload`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 **请求示例**:
 ```bash
 curl -X POST http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-426614174000/photos/upload \
@@ -3182,6 +3227,8 @@ photos:
 - `id`: 乐器ID (UUID)
 
 **认证**: 需要 `Authorization: Bearer <JWT_TOKEN>`
+
+**权限与数据范围（#3246）**: `instrument:read`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`。
 
 **请求示例**:
 ```bash
@@ -3330,6 +3377,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **错误**: `40002`（请求体绑定失败，字段点名）/ `40003`（`批次类型不能为空` / `批次类型取值不正确`）
 
+**数据范围（#3246）**: `instrument:media_upload`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 **行为说明**:
 - `is_display=true` 时自动重置同乐器的其他展示批次
 - 视频唯一性：后上传的视频自动替换旧视频（删除旧视频 + 缩略图 + DB 记录）
@@ -3345,6 +3394,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 设置后自动同步到 `Instrument.Images`/`Video` 字段以保持向后兼容。
 
+**数据范围（#3246）**: `instrument:media_display`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
 #### 5.10.4 删除媒体批次
 
 **接口**: `DELETE /api/instruments/:id/media/:batch_id`
@@ -3353,9 +3404,13 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **单条删除**: `DELETE /api/instruments/:id/media/key/*storage_key` —— `storage_key` 为结构化路径（如 `{tenant}/{org}/{uuid}_display_*.webp`，含 `/`），通配符路由匹配整段路径；删除对应物理文件 + `instrument_media` 记录，并同步 `media_assets` 引用状态（#1646/#1692）。
 
+**数据范围（#3246）**: 两个删除端点均按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库（媒体行与文件均保留）；跨租户/不存在 → `404 / 40400`。
+
 #### 5.10.5 获取乐器媒体列表
 
 **接口**: `GET /api/instruments/:id/media`
+
+**数据范围（#3246）**: `instrument:read`；按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`（#3246 D17 翻转旧「200 空集」行为）。可见范围内无媒体仍返回 `200 / 20000` 与空列表。
 
 **成功响应**:
 ```json
@@ -3432,11 +3487,17 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **行为**: 上传后自动清除此乐器的所有 `is_display` 标记，新图像设为当前展示。
 
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`。
+
+**封面图**: `POST /api/instruments/:id/cover-image`（`instrument:media_upload`）同样按乐器可见范围判定（本网点 / 本商户子树）：同租户越权 → `403 / 40300` 且零写库；跨租户/不存在 → `404 / 40400`（#3246）。
+
 #### 5.10.8 乐器活动日志
 
 **接口**: `GET /api/instruments/:id/activity-log`
 
-**权限**: 认证用户
+**权限**: 认证用户（`instrument:read`）
+
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`（D17 翻转旧隐式 200）。
 
 **成功响应**:
 ```json
@@ -3492,6 +3553,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **说明**: 返回指定乐器的所有促销覆盖配置（discount/rebate/rent_to_own）。
 
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300`；跨租户/不存在 → `404 / 40400`。
+
 **响应**:
 ```json
 {
@@ -3517,6 +3580,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | override_type | string | 是 | `discount` / `rebate` / `rent_to_own` |
 | enabled | bool | 否 | 是否启用（不传则不更新现有值；新建设备默认 true） |
 | content | string | 否 | 自定义文案（rent_to_own 类型；**不传则不更新现有值**，传空串=重置为默认文案） |
+
+**数据范围（#3246）**: 按乐器可见范围判定（本网点 / 本商户子树）；同租户越权 → `403 / 40300` 且零写库（override 行不变）；跨租户/不存在 → `404 / 40400`。
 
 **说明**: `enabled` 使用 `*bool` 类型，`false` 可正常保存（不被零值覆盖）。`rent_to_own` 类型控制移动端乐器详情页的租购转化模块：
 - `enabled: true`（默认）→ 显示租购转化模块
@@ -3591,6 +3656,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 |---|---|---|
 | `POST /api/instruments/:id/lost` | `{description*, responsible_party*, user_ratio, compensation_cents, user_burden_cents?, photos[]}` | LS-01；`responsible_party` ∈ `user/logistics/platform/site`，`user_ratio` 0–100；已丢失或存在未恢复记录 → `409/40900` |
 | `POST /api/instruments/:id/restore` | `{damaged, description, photos[]}` | LS-05 仅「恢复上架 + 留痕」（无冲正、无重结算）；无未恢复记录 → `404/40400` |
+
+**数据范围（#3246）**: lost/restore 收敛为复用 by-ID 写哨兵（`resolveInstrumentScope`：本网点 / 本商户子树）；未知 id、跨租户与同租户越权统一 `403 / 40300`（`historical_baseline`，不泄露存在性）；`current_site_id` 为 NULL 的乐器不再 fail-open。
 
 ---
 
@@ -3945,15 +4012,36 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
         "subtotal": 500               // 合计实付 = 合同租金 + 押金 + Σ续费
       },
       "payable_block": { // 应付段
-        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（含阶梯）
+        "actual_rent": { "amount": 300, "days": 3, "tiers": [] }, // 实际租金（标价/阶梯展示）
+        "discount_amount": 0,                                     // 优惠券抵扣（分；= actual_rent − 券后租金）
         "overdue_fee": { "amount": 0, "days": 0 },                // 逾期费（含天数）
         "shipping_fee": { "amount": 100 },                        // 物流费
-        "subtotal": 400               // 实际应付 = 实际租金 + 逾期费 + 物流费
+        "damage_fee": { "amount": 0 },                            // #3709 损坏赔偿（未争议/已裁决；争议按 #3291 隔离）
+        "subtotal": 400               // #3709 实际应付合计 = 券后实际租金 + 逾期费 + 物流费 + 损坏赔偿（与 payable_account.payable_total_cents 逐分相等）
       },
-      "net_block": { // 净额段
-        "direction": "refund",        // refund | shortfall | none（settled 且无差额为 none）
-        "amount": 100,                // 应退/应补金额（分，正数）
-        "items": []                   // fee_items 明细（与 settlement.breakdown.fee_items 同源）
+      "net_block": { // 净额段（执行口径）
+        "direction": "refund",        // #3709 唯一由 net_cash 决定：refund | shortfall | none（=0 为 none，不再回退 refund）
+        "amount": 100,                // abs(net_cash_cents)（分，正数）
+        "items": []                   // legacy fee_items 明细（仅展示，不再作为方向判定源）
+      },
+      "points_account": { // #3709 乐币分账户（点数/面值分列）
+        "used_points": 0, "cap_points": 0, "consumed_points": 0, "refund_points": 0,
+        "used_cents": 0, "consumed_cents": 0, "refund_cents": 0
+      },
+      "cash_account": { // #3709 现金分账户（全部为分）
+        "cash_paid_collected_cents": 400,  // 支付时实收现金（账本 Paid，不因退款回调归零）
+        "cash_paid_net_cents": 400,        // 现金净实收（spec 输入）
+        "cash_refundable_cents": 100,      // 执行应退现金 = max(0, net_cash_cents)
+        "cash_shortfall_cents": 0,         // 执行应补缴现金 = max(0, -net_cash_cents)
+        "net_cash_cents": 100,             // 执行净额（唯一现金方向判定源）
+        "net_cash_direction": "refund",    // refund | shortfall | none
+        "cash_refundable_gross_cents": 100, // 毛额（对账/明细，不得作为并存动作下发；deprecated cash_refundable 同口径）
+        "payable_shortfall_gross_cents": 0  // 毛额（deprecated payable_shortfall 同口径）
+      },
+      "payable_account": { // #3709 应付分账户（全部为分）
+        "rent_list_cents": 300, "coupon_discount_cents": 0, "rent_after_coupon_cents": 300,
+        "overdue_fee_cents": 0, "shipping_fee_cents": 100, "damage_fee_cents": 0,
+        "disputed_amount_cents": 0, "payable_total_cents": 400
       }
     },
     "settlement": { // 结算信息（有 settlement 记录时返回；#1785 补缴字段见下）
@@ -4308,10 +4396,12 @@ GET /api/warehouse/orders
 **查询参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| status | string | 订单状态 (preparing/shipped/in_lease/returning) |
+| status | string | 订单状态；支持单个状态或逗号分隔多状态（如 `paid,pending_shipment,damage_appealing`），前导/尾随空格与空片段忽略；状态条件同时作用于 `data.total` 与分页 `data.list`，单值保持兼容 |
 | site_id | string | 网点 ID |
 | page | int | 页码 |
 | pageSize | int | 每页数量 |
+
+**排序**: 按 `updated_at DESC, id DESC` 稳定排序，确保同一 `updated_at` 下分页不重复、不漏项。
 
 **响应**:
 ```json
@@ -5740,7 +5830,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
 | wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（订单快照比例，`ratio_num/ratio_den`）、`max_gift_amount`（本单可抵上限，分，整点 cap × 100 分）。**仅 `rent`/`renewal` 可使用乐币**：优先读取订单 `points_policy_snapshot` 的 `ratio_num`/`ratio_den`（旧快照仅 `pay_ratio` 时归一化为整数比；缺失/无效才按 `gift_policies → points_policies → 0.3` 只读回退，`pay_ratio=0` 为合法 0/1 禁止抵扣），`capPoints = services.CalcPointsCap(R_after_coupon_cents, ratio_num, ratio_den)`（等价 `floor(R_after_coupon_cents × ratio_num / (100 × ratio_den))`，1 乐币 = 1 元、整点），`max_gift_amount = capPoints × 100` 分；基数仅券后租金（`rent` 取订单 `pricing_breakdown.total_amount`，`renewal` 取续期券后金额），不含押金/物流/其他费用；非 `rent`/`renewal` 类型 `max_gift_amount = 0`、`max_gift_ratio = 0`（前端据此隐藏乐币入口）。 |
-| details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
+| details | object | 明细（各字段分契约；rent 含 pricing_breakdown；damage / payment_shortfall / refund 的分账户键见下方「`details` 分账户字段（#3709）」；refund 的 `cash_refundable` 读取落库 `settlements.cash_refundable` = 实际现金净退款） |
+
+**`details` 分账户字段（#3709，金额分 / 乐币点分列）**:
+
+| type | 关键字段 | 说明 |
+|------|----------|------|
+| `damage` | `rent_subtotal` / `deposit` / `shipping_fee` / `paid_total` / `damage_amount` / `deposit_deduction` / `pay_amount` / `refund_amount` / `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` | `paid_total` = 支付期实收**现金**（不含乐币面值）；`pay_amount` = 现金应补缴（`cash_shortfall_cents`）、`refund_amount` = 现金应退（`cash_refundable_cents`），两者按 `net_cash` 互斥；`points_*` 为乐币点数、`points_refund_cents` 为乐币退还面值（分）；响应 `amount` = `pay_amount`（仅现金补缴，方向为退款/零时为 0）；`net_cash_direction` ∈ `refund\|shortfall\|none` |
+| `payment_shortfall` | `shortfall_amount` / `rent` / `shipping_fee` / `overdue_fee` / `damage_amount` / `payable_total` / `paid_total` / `cash_paid_collected` / `points_consumed` / `points_refund` / `net_cash` | `rent` = 券后实际租金；`payable_total` = 券后租金+物流+逾期+未争议损坏；`paid_total` = `cash_paid_collected` = 支付期实收现金（不含乐币）；`shortfall_amount` = 现金补缴额；仅当 `net_cash < 0` 时返回补缴单数据（否则 40002「无需补缴」） |
+| `refund` | `cash_refundable` / `prepaid_refunded` / `gift_refunded` / `points_refunded` / `points_refunded_cents` / `net_cash_direction`（可选 `gift_cap` / `pay_ratio`） | `cash_refundable` = 实际现金净退款（落库 `settlements.cash_refundable` = `max(0, net_cash)`）；`points_refunded`（点）/ `points_refunded_cents`（分）单列乐币退还；`net_cash_direction` 从落库 breakdown `cash_account` 读取（旧记录回退 `refund`）；不再把乐币退还与现金退款混为单一金额 |
+| `refund`（取消订单回退） | `cash_paid` / `cash_refundable` / `prepaid_used` / `prepaid_refunded` / `points_used` / `points_refunded` / `points_refunded_cents` / `cancel_refund`；旧 `total_paid` / `total_refund` / `gift_used` / `gift_refunded` | 响应 `amount` = 现金执行额 `cash_paid`；`cash_refundable` 与乐币 `points_refunded` 分列；`total_paid` / `total_refund` 为旧混合语义，**deprecated**，仅兼容展示，不得用于方向判定/新页面金额合计 |
+
+> **分账户方向规则（#3709）**：现金执行方向唯一由 `net_cash`（分）决定（>0 应退现金、<0 应补缴现金、=0 无资金动作），`net_cash_direction` 同口径；乐币点数/面值始终与现金分列，不得混加为单一「退款合计/净额」；旧 `total_refund` / `total_paid` / `cash_refundable`（毛额旧义）/ `payable_shortfall` 兼容字段标注 deprecated，新逻辑与前端新口径不读取。
 
 ### 8.11.2a 优惠码校验（预览，#2291）
 
@@ -6476,10 +6577,10 @@ JWT claims，不读该列）。
 
 **接口**: `GET /api/user/settlements/:orderId/calculate`
 
-**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/cases.md §2.7（#1743 业务口径：Re 按覆盖天数 C 封顶、逾期 = Ro×(Ca−C)、退款 = 应退原价 × 优惠比例 r、补缴 = 原价差额）。
+**说明**: 结算预览（不创建记录）。金额均为**分**（#1728 P3 契约，前端 /100 显示）。公式见 docs/cases/settlement-refund-spec-v2.md v2.3（#3709 分账户统一口径：乐币按点/面值分列，现金执行方向唯一由 `net_cash_cents` 决定，`payable_block.damage_fee` / `payable_total_cents` 逐分一致）。`points_account` / `cash_account` / `payable_account` 与 `GET /api/orders/:id` 的 `fee_detail` 同名对象逐字段一致；旧字段 `total_refund` / `cash_refundable` / `payable_shortfall` / `net_block` / `fee_items` 保留兼容但标注 deprecated（`net_block` 已改用执行口径）。
 
 > #1764: `fee_items` 为逐项方向化金额（分），前端只读禁止自算：
-> 每项 amount = 该项目「已付/可抵 − 应付」；>0 → `direction: "refund"`（待退，绿），<0 → `direction: "pay"`（待补缴，红），=0 前端隐藏。总方向与 `total_refund`/`payable_shortfall` 判定一致（#1745 L-04C）。
+> 每项 amount = 该项目「已付/可抵 − 应付」；>0 → `direction: "refund"`（待退，绿），<0 → `direction: "pay"`（待补缴，红），=0 前端隐藏。`fee_items` 仅保留 legacy 展示，**不再作为方向判定源**；总方向唯一由 `net_block.direction`（`refund|shortfall|none`）= `net_cash_direction` 决定（`net_cash_cents` 经 `netCashDirection()` 产出，#3709 取代 #1745 L-04C 的旧混合判定）；旧混合 `total_refund` 为 deprecated 展示字段，不得用于方向/通知/收据。
 
 **响应**:
 ```json
@@ -6499,6 +6600,9 @@ JWT claims，不读该列）。
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
     "breakdown": {
+      "points_account": {"used_points":200,"cap_points":75,"consumed_points":75,"refund_points":125,"used_cents":20000,"consumed_cents":7500,"refund_cents":12500},
+      "cash_account": {"cash_paid_collected_cents":100000,"cash_paid_net_cents":100000,"cash_refundable_cents":4000,"cash_shortfall_cents":0,"net_cash_cents":4000,"net_cash_direction":"refund","cash_refundable_gross_cents":45000,"payable_shortfall_gross_cents":41000},
+      "payable_account": {"rent_list_cents":70000,"coupon_discount_cents":0,"rent_after_coupon_cents":70000,"overdue_fee_cents":0,"shipping_fee_cents":0,"damage_fee_cents":0,"disputed_amount_cents":0,"payable_total_cents":70000},
       "tier_segments": [{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}],
       // #3291 定损争议隔离（P6/§8）：申诉待裁决期间，争议金额挂起、不进入本期扣款。
       // 数量关系：undisputed_deductions_cents = deductions_total_cents − disputed_amount_cents；
@@ -6820,7 +6924,7 @@ POST /api/appeals/:id/agree
 
 | 接口 | 说明 |
 |------|------|
-| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858，字段与订单详情 `damage` 对象同源：damage_amount/refund/shortfall/actual_rent_amount/paid_total/status 等，金额全部分；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流 |
+| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858/#3709，字段与订单详情 `damage` 面板同源：`damage_amount` / `actual_rent_amount` / `shipping_fee` / `deposit` / `paid_total`（支付期实收现金，不含乐币）/ `payable_total` / `refund`（现金应退）/ `shortfall`（现金应补缴）/ `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` / `cash_refundable_gross` / `payable_shortfall_gross` / `status` 等，金额全部分、乐币点分列；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流；`refund`/`shortfall` 仅现金，乐币退还由 `points_refund`/`points_refund_cents` 单列，不得混加为「应退 ¥7/应退款 ¥9」类混合数字 |
 | `POST /api/repair-appeals` | 顾客维修工单申诉（列表/关闭/审核等仍为员工接口） |
 | `POST /api/appeals`、`POST /api/appeals/:id/agree` | 顾客定损申诉/同意 |
 | `GET /api/orders/by-instrument-sn` | 乐器详情页"当前租赁中"（顾客/员工共用） |

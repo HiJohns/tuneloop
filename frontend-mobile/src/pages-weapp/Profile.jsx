@@ -3,7 +3,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, notificationApi, resolveLogin , resolveErrorMessage } from '../services/api'
 import { identityBadgeText, roleBadgeTextFromRoles, isStaffBadgeVisible } from '../utils/identity'
-import { env, storage, session, eventBus, wxLogin, dialog } from '../platform'
+import { env, storage, session, eventBus, wxLogin, dialog, getSafeAreaBottomInset } from '../platform'
 import { parseJWT } from '../platform/init'
 import BottomNav from '../components-weapp/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
@@ -19,6 +19,7 @@ function Badge({ count }) {
 }
 
 function EditProfileModal({ visible, user, onClose, onSave, baseUrl }) {
+  const safeBottom = getSafeAreaBottomInset()
   const [form, setForm] = useState({ name: '', phone: '', email: '' })
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -56,7 +57,7 @@ function EditProfileModal({ visible, user, onClose, onSave, baseUrl }) {
 
   return (
     <View style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 50, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, width: '100%', maxWidth: 480, padding: 24 }}>
+      <View data-testid="edit-profile-sheet" style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, width: '100%', maxWidth: 480, padding: 24, paddingBottom: 24 + safeBottom }}>
         <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 16 }}>编辑资料</Text>
         <View>
           <View style={{ marginBottom: 16 }}>
@@ -83,6 +84,7 @@ function EditProfileModal({ visible, user, onClose, onSave, baseUrl }) {
 }
 
 export default function Profile() {
+  const safeBottom = getSafeAreaBottomInset()
   const nav = (url) => {
     if (Taro.getCurrentPages().length >= 9) {
       Taro.reLaunch({ url })
@@ -692,14 +694,14 @@ export default function Profile() {
         )}
         {/* 底部垫片：BottomNav 为 absolute 覆盖层，滚到底时需 ≥nav 高度的
             内边距才能让版本号浮在导航上方可见（菜单加长后曾遮挡） */}
-        <View style={{ height: 120 }} />
+        <View style={{ height: 120 + safeBottom }} />
       </ScrollView>
 
       {/* 待提交订单弹层（#2041/#2053 整改） */}
       {showPending && (
         <View style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, zIndex: 50, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'flex-end' }}
           onClick={() => setShowPending(false)}>
-          <View style={{ backgroundColor: '#fff', width: '100%', minHeight: 120, maxHeight: '70vh', borderRadius: '16px 16px 0 0', padding: 16, overflow: 'scroll' }}
+          <View style={{ backgroundColor: '#fff', width: '100%', minHeight: 120, maxHeight: '70vh', borderRadius: '16px 16px 0 0', padding: 16, paddingBottom: 16 + safeBottom, overflow: 'scroll' }}
             onClick={e => e.stopPropagation()}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block', marginBottom: 12 }}>待提交订单</Text>
             {pendingLoading ? (

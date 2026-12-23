@@ -220,7 +220,7 @@ func TestInspectReturn_Good_RefundReceiptNotification(t *testing.T) {
 	require.Contains(t, notif.Content, "续期费用：¥120.00")
 	require.Contains(t, notif.Content, "押金退还：¥500.00")
 	require.Contains(t, notif.Content, "退回微信：¥600.00")
-	require.Contains(t, notif.Content, "实际退款合计：¥600.00")
+	require.NotContains(t, notif.Content, "实际退款合计", "乐币与现金不得混加为退款合计")
 }
 
 // TestBuildRefundReceipt_IncludesAllLines is a pure unit test of
@@ -259,15 +259,27 @@ func TestBuildRefundReceipt_IncludesAllLines(t *testing.T) {
 	}).Error)
 
 	s := &settlementResult{
-		RentPayable:         3000,
-		TotalRentPaid:       3000,
-		RemainingDeposit:    500,
-		DamageDeducted:      100,
-		OverdueChargesTotal: 30,
-		TotalRefund:         400,
-		CashRefundable:      400,
-		NetCash:             400, // #2453 D5：手工构造必须显式设置执行净额
-		ActualDays:          30,
+		RentPayable:             3000,
+		TotalRentPaid:           3000,
+		RemainingDeposit:        500,
+		DamageDeducted:          100,
+		OverdueChargesTotal:     30,
+		AfterCouponRentCents:    300000,
+		PayableShippingFeeCents: 50,
+		PayableOverdueFeeCents:  3000,
+		PayableDamageFeeCents:   10000,
+		PayableTotalCents:       313050,
+		PointsConsumedPoints:    1,
+		PointsConsumedCents:     100,
+		PointsUsedPoints:        1,
+		CashPaidCollectedCents:  53500,
+		TotalRefund:             400,
+		CashRefundable:          400,
+		CashRefundableCents:     40000,
+		NetCash:                 400,
+		NetCashCents:            40000,
+		NetCashDirection:        "refund",
+		ActualDays:              30,
 	}
 	receipt := buildRefundReceipt(db, order, s)
 
@@ -281,11 +293,14 @@ func TestBuildRefundReceipt_IncludesAllLines(t *testing.T) {
 	require.Contains(t, receipt, "逾期费：¥30.00")
 	require.Contains(t, receipt, "损坏赔偿：¥100.00")
 	require.Contains(t, receipt, "续期费用：¥120.00")
-	require.Contains(t, receipt, "应付合计：¥3530.00")
-	require.Contains(t, receipt, "已收（含押金）：¥536.00")
+	require.Contains(t, receipt, "应付合计：¥3130.50")
+	require.Contains(t, receipt, "乐币消耗：1 点（面值 ¥1.00）")
+	require.Contains(t, receipt, "已收（含押金）：¥535.00")
 	require.Contains(t, receipt, "押金退还：¥500.00")
 	require.Contains(t, receipt, "退回微信：¥400.00")
-	require.Contains(t, receipt, "实际退款合计：¥400.00")
+	require.NotContains(t, receipt, "实际退款合计")
+	require.NotContains(t, receipt, "其中赠点抵扣")
+	require.NotContains(t, receipt, "现金应付")
 	require.Contains(t, receipt, "返点赠点到账")
 
 	// #1747 audit Round 3: receipt must include a refund line when an
@@ -545,22 +560,26 @@ func TestResolveAppeal_Final_RefundReceiptAndStaffNotify(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 
-	// Customer notification carries the refund receipt.
+	// #3709：cash net_cash=0 → 进入 deposit_refunding；通知按分账户分列，
+	// 不出现押金差 / 混合应退款文案。
 	var customerNotif models.Notification
 	require.NoError(t, db.Where("user_id = ? AND ref_type = ?", userID, "appeal").
 		Order("created_at desc").First(&customerNotif).Error)
-	require.Contains(t, customerNotif.Content, "租赁结算明细")
-	require.Contains(t, customerNotif.Content, "实际退款")
+	require.Contains(t, customerNotif.Content, "确认定损金额 ¥600.00")
+	require.Contains(t, customerNotif.Content, "无现金与乐币退补")
+	require.NotContains(t, customerNotif.Content, "将退还差额")
+	require.NotContains(t, customerNotif.Content, "需支付差额")
+	require.NotContains(t, customerNotif.Content, "应退款")
+	require.NotContains(t, customerNotif.Content, "仅")
+	require.NotNil(t, customerNotif.ActionData)
+	var adMap map[string]interface{}
+	require.NoError(t, json.Unmarshal([]byte(*customerNotif.ActionData), &adMap))
+	require.Equal(t, "none", adMap["net_cash_direction"])
+	require.EqualValues(t, 0, adMap["net_cash"])
 
-	// Staff notification: actionType='order' → 查看退款详情 button.
-	var staffNotif models.Notification
-	require.NoError(t, db.Where("user_id = ? AND title = ?", staffMember, "申诉终审：退款完成").
-		Order("created_at desc").First(&staffNotif).Error)
-	require.Equal(t, "order", staffNotif.ActionType)
-	require.Equal(t, "order", staffNotif.RefType)
-	require.Equal(t, order.ID, staffNotif.RefID)
-	require.NotNil(t, staffNotif.ActionData)
-	require.Contains(t, *staffNotif.ActionData, `"order_id"`)
+	var completed models.Order
+	require.NoError(t, db.Where("id = ?", order.ID).First(&completed).Error)
+	require.Equal(t, models.OrderStatusDepositRefunding, completed.Status)
 }
 
 // TestRequiredPhotos_Missing (#1720): 收货/归还/验收三个操作照片必填——

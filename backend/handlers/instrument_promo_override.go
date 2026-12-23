@@ -12,21 +12,19 @@ import (
 	"gorm.io/gorm"
 )
 
-// resolveOverrideAnchor（#2260）：促销覆盖的归属 = **乐器商户 org**（数据归属）。
-// 可见范围按乐器 tenant（= 商户 org）过滤；操作者 tid 为空（平台管理员）时不加范围，
-// 避免历史 instrumentation 行（org_id 为 NULL）被 org-scope 误排除。
-// 返回 ("", false) → 404（跨商户不可见）。
-func resolveOverrideAnchor(c *gin.Context, db *gorm.DB, instrumentID string) (string, bool) {
-	tenantID := middleware.GetTenantID(c.Request.Context())
-	q := db.Model(&models.Instrument{}).Where("id = ?", instrumentID)
-	if tenantID != "" {
-		q = q.Where("tenant_id = ?", tenantID)
+// resolveOverrideAnchor（#2260 / #3246 D7）：促销覆盖的归属 = **乐器商户 org**（数据归属）。
+// 可见范围统一走 by-ID 哨兵 loadInstrumentForWrite（同租户越权 403、跨租户/不存在 404）。
+// 返回 (anchor, scopeStatus)：仅 writeScopeOK 时 anchor 有效。
+func resolveOverrideAnchor(c *gin.Context, db *gorm.DB, instrumentID string) (string, int) {
+	ctx := c.Request.Context()
+	loaded, scopeStatus := loadInstrumentForWrite(db, ctx, middleware.GetTenantID(ctx), instrumentID)
+	if scopeStatus != writeScopeOK {
+		return "", scopeStatus
 	}
-	var inst models.Instrument
-	if err := q.Select("tenant_id").First(&inst).Error; err != nil || inst.TenantID == "" {
-		return "", false
+	if loaded.TenantID == "" {
+		return "", writeScopeNotFound
 	}
-	return inst.TenantID, true
+	return loaded.TenantID, writeScopeOK
 }
 
 func GetInstrumentPromoOverrides(c *gin.Context) {
@@ -36,9 +34,13 @@ func GetInstrumentPromoOverrides(c *gin.Context) {
 		return
 	}
 	db := database.GetDB().WithContext(c.Request.Context())
-	anchor, ok := resolveOverrideAnchor(c, db, instrumentID)
-	if !ok {
+	anchor, scopeStatus := resolveOverrideAnchor(c, db, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		return
 	}
 	var overrides []models.InstrumentPromoOverride
@@ -70,9 +72,13 @@ func UpdateInstrumentPromoOverride(c *gin.Context) {
 	}
 	db := database.GetDB().WithContext(c.Request.Context())
 	// #2260：归属 = 乐器商户 org（写入数据归属，不用操作者 tid）
-	anchor, ok := resolveOverrideAnchor(c, db, instrumentID)
-	if !ok {
+	anchor, scopeStatus := resolveOverrideAnchor(c, db, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		return
 	}
 

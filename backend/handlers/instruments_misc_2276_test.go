@@ -51,21 +51,33 @@ func TestInstrumentMisc_ExplicitScope_2276(t *testing.T) {
 		r.POST("/instruments/:id/scrap", ScrapInstrument)
 		return r
 	}
-	logCount := func(explicit bool, id string) int {
+	logCall := func(explicit bool, id string) (int, int, int) {
 		w := httptest.NewRecorder()
 		router(explicit).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/instruments/"+id+"/activity-log", nil))
 		var resp struct {
+			Code int `json:"code"`
 			Data struct {
 				Sessions []interface{} `json:"sessions"`
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
-		return len(resp.Data.Sessions)
+		return w.Code, resp.Code, len(resp.Data.Sessions)
 	}
-	assert.GreaterOrEqual(t, logCount(false, instA), 1)
-	assert.Equal(t, 0, logCount(false, instB))
-	assert.GreaterOrEqual(t, logCount(true, instA), 1, "on/off 等价（本商户）")
-	assert.Equal(t, 0, logCount(true, instB), "显式模式跨商户日志不得可见")
+	code, _, n := logCall(false, instA)
+	assert.Equal(t, http.StatusOK, code)
+	assert.GreaterOrEqual(t, n, 1)
+	// #3246 D6/D17: cross-tenant activity-log flips from implicit 200 to 404.
+	code, bizCode, n := logCall(false, instB)
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Equal(t, 40400, bizCode)
+	assert.Equal(t, 0, n)
+	code, _, n = logCall(true, instA)
+	assert.Equal(t, http.StatusOK, code)
+	assert.GreaterOrEqual(t, n, 1, "on/off 等价（本商户）")
+	code, bizCode, n = logCall(true, instB)
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Equal(t, 40400, bizCode)
+	assert.Equal(t, 0, n, "显式模式跨商户日志不得可见")
 
 	scrap := func(explicit bool, id string) int {
 		req := httptest.NewRequest(http.MethodPost, "/instruments/"+id+"/scrap", strings.NewReader(`{"reason":"test"}`))

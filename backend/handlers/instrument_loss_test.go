@@ -84,7 +84,9 @@ func mkLossInstrument(t *testing.T, f lossFixture, stockStatus string, withOrder
 	instID := uuid.New().String()
 	siteUUID, _ := uuid.Parse(f.siteID)
 	require.NoError(t, f.db.Create(&models.Instrument{
-		ID: instID, TenantID: f.tenantID, OrgID: &f.tenantID,
+		// #3246 D17: the by-ID sentinel resolves site staff through org_id (actor
+		// OrgID=siteOrg with no site_members row), matching production rows.
+		ID: instID, TenantID: f.tenantID, OrgID: &f.siteOrg,
 		CurrentSiteID: &siteUUID, SN: "LOSS-" + instID[:8], StockStatus: stockStatus,
 	}).Error)
 	orderID := ""

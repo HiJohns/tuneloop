@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3690,
+  "build": "1.0.17341c55b627",
+  "commit": "17341c55b627a96cf3f548ffda84463812d6dc4a",
+  "dirty": false,
+  "plan_sha256": "454a05c7c034a4ec92bed4fd6d61706466469a7f581b0d569d4e53a776adece1",
+  "environment": "heavy node worktree (branch issue-3690, base origin/develop); disposable PostgreSQL 18 @127.0.0.1:15433; Go httptest real handler route + fake IAM + GORM create callback; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3690.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3690/R1-bulk-import-iam-first.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BULK_IAM_HTTP=200` `BULK_IAM_DRYRUN_HTTP=200` `BULK_IAM_DRYRUN_CREATED=2` `BULK_IAM_DRYRUN_FAILED=0` `BULK_IAM_DRYRUN_DB_ROWS=0` `BULK_IAM_DRYRUN_CREATE_CALLS=0` `BULK_IAM_DRYRUN_MATCHES_RUN=1` `BULK_IAM_CREATED=2` `BULK_IAM_FAILED=0` `BULK_IAM_DB_ROWS=2` `BULK_IAM_ORG_ID_FROM_IAM=2` `BULK_IAM_TOP_PARENT_ANCHOR_OK=1` `BULK_IAM_CHILD_PARENT_ORG_OK=1` `BULK_IAM_USER_TOKEN_OK=1` `BULK_IAM_OPERATOR_ID_OK=1` `BULK_IAM_SITE_TENANT_ANCHOR_OK=1` `BULK_IAM_TEST_EXIT=0`",
+      "actual": "PASS：exit 0; BULK_IAM_HTTP=200 BULK_IAM_DRYRUN_HTTP=200 BULK_IAM_DRYRUN_CREATED=2 BULK_IAM_DRYRUN_FAILED=0 BULK_IAM_DRYRUN_DB_ROWS=0 BULK_IAM_DRYRUN_CREATE_CALLS=0 BULK_IAM_DRYRUN_MATCHES_RUN=1 BULK_IAM_CREATED=2 BULK_IAM_FAILED=0 BULK_IAM_DB_ROWS=2 BULK_IAM_ORG_ID_FROM_IAM=2 BULK_IAM_TOP_PARENT_ANCHOR_OK=1 BULK_IAM_CHILD_PARENT_ORG_OK=1 BULK_IAM_USER_TOKEN_OK=1 BULK_IAM_OPERATOR_ID_OK=1 BULK_IAM_SITE_TENANT_ANCHOR_OK=1 BULK_IAM_TEST_EXIT=0; VERIFY_HIT=60 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS；provenance commit=17341c55b627 dirty=false",
+      "expected": "同左",
+      "negative": "继续本地随机 org_id → `BULK_IAM_ORG_ID_FROM_IAM=0`；顶层缺 parent/商户锚 → `BULK_IAM_TOP_PARENT_ANCHOR_OK=0`；服务凭据/缺 operator → `BULK_IAM_USER_TOKEN_OK=0` 或 `BULK_IAM_OPERATOR_ID_OK=0`；子行 parent 非真实 org_id → `BULK_IAM_CHILD_PARENT_ORG_OK=0`；dry-run 调 IAM 或写库 → `BULK_IAM_DRYRUN_CREATE_CALLS>0` 或 `BULK_IAM_DRYRUN_DB_ROWS>0`；tenant_id 非商户锚 → `BULK_IAM_SITE_TENANT_ANCHOR_OK=0`；测试非 0 → `BULK_IAM_TEST_EXIT=1`",
+      "negative_result": "Go 真实 handler 路由测试通过：dry-run 无 IAM create（0）且 DB 0 行；实跑两行 created、sites.org_id 等于 fake IAM 返回 org_id、顶层 IAM parent_id=商户根 org、子行 IAM parent_id=顶层真实 org_id 且本地 parent_id=顶层本地 site.id、token/operator 校验通过；fake IAM 对缺失 parent 返回 400 并拒绝错误 token/operator，负例路径由 fake 强制失败捕获",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3690.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3690/R2-bulk-import-iam-failures.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BULK_IAMFAIL_HTTP=200` `BULK_IAMFAIL_TOTAL=4` `BULK_IAMFAIL_CREATED=1` `BULK_IAMFAIL_FAILED=3` `BULK_IAMFAIL_DB_ROWS=1` `BULK_IAMFAIL_REJECTED_DB_ROWS=0` `BULK_IAMFAIL_DETAIL_ACTION_OK=1` `BULK_IAMFAIL_REASON_NONEMPTY=1` `BULK_IAMFAIL_CREATE_ATTEMPTS=4` `BULK_IAMFAIL_OK_ORG_ID_FROM_IAM=1` `BULK_IAMFAIL_TEST_EXIT=0`",
+      "actual": "PASS：exit 0; BULK_IAMFAIL_HTTP=200 BULK_IAMFAIL_TOTAL=4 BULK_IAMFAIL_CREATED=1 BULK_IAMFAIL_FAILED=3 BULK_IAMFAIL_DB_ROWS=1 BULK_IAMFAIL_REJECTED_DB_ROWS=0 BULK_IAMFAIL_DETAIL_ACTION_OK=1 BULK_IAMFAIL_REASON_NONEMPTY=1 BULK_IAMFAIL_CREATE_ATTEMPTS=4 BULK_IAMFAIL_OK_ORG_ID_FROM_IAM=1 BULK_IAMFAIL_TEST_EXIT=0; VERIFY_HIT=60 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS；provenance commit=17341c55b627 dirty=false",
+      "expected": "同左",
+      "negative": "恢复本地先插/忽略 IAM 错误 → `BULK_IAMFAIL_DB_ROWS=4`、`BULK_IAMFAIL_CREATED=4`、`BULK_IAMFAIL_FAILED=0`、`BULK_IAMFAIL_DETAIL_ACTION_OK=0`；失败行 reason 空 → `BULK_IAMFAIL_REASON_NONEMPTY=0`；未调 IAM → `BULK_IAMFAIL_CREATE_ATTEMPTS=0`；ok-row 随机 org_id → `BULK_IAMFAIL_OK_ORG_ID_FROM_IAM=0`；测试非 0 → `BULK_IAMFAIL_TEST_EXIT=1`",
+      "negative_result": "IAM 400/403/409 三行分别 failed（reason 非空，409 含同名中文原因、403 含权限不足中文原因），本地仅 ok-row 1 行且失败三行 0 行，summary total=4/created=1/failed=3，fake create 尝试 4 次，ok-row org_id 等于 IAM 返回值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3690.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3690/R3-bulk-import-compensation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BULK_COMP_OK_HTTP=200` `BULK_COMP_OK_CREATED=0` `BULK_COMP_OK_FAILED=1` `BULK_COMP_OK_DB_ROWS=0` `BULK_COMP_OK_DELETE_CALLS=1` `BULK_COMP_OK_DELETE_PATH_OK=1` `BULK_COMP_OK_REMOTE_ORGS=0` `BULK_COMP_ERR_LOGGED=1` `BULK_COMP_ERR_ROW_FAILED=1` `BULK_COMP_ERR_REMOTE_ORGS=1` `BULK_COMP_ERR_REASON_RECORDED=1` `BULK_COMP_TEST_EXIT=0`",
+      "actual": "PASS：exit 0; BULK_COMP_OK_HTTP=200 BULK_COMP_OK_CREATED=0 BULK_COMP_OK_FAILED=1 BULK_COMP_OK_DB_ROWS=0 BULK_COMP_OK_DELETE_CALLS=1 BULK_COMP_OK_DELETE_PATH_OK=1 BULK_COMP_OK_REMOTE_ORGS=0 BULK_COMP_ERR_LOGGED=1 BULK_COMP_ERR_ROW_FAILED=1 BULK_COMP_ERR_REMOTE_ORGS=1 BULK_COMP_ERR_REASON_RECORDED=1 BULK_COMP_TEST_EXIT=0; VERIFY_HIT=60 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS；provenance commit=17341c55b627 dirty=false",
+      "expected": "同左",
+      "negative": "不补偿 → `BULK_COMP_OK_DELETE_CALLS=0`、`BULK_COMP_OK_REMOTE_ORGS=1`；删除路径错 → `BULK_COMP_OK_DELETE_PATH_OK=0`；补偿失败吞日志 → `BULK_COMP_ERR_LOGGED=0`；补偿失败不写 reason → `BULK_COMP_ERR_REASON_RECORDED=0`；失败仍计 created → `BULK_COMP_OK_CREATED>0`；测试非 0 → `BULK_COMP_TEST_EXIT=1`",
+      "negative_result": "comp-ok：本地 sites Create 失败注入命中 1 次，summary created=0/failed=1/DB 0 行，fake DELETE 调用 1 次且路径=/api/v1/organizations/<orgID>（用户 token），存活组织 0；comp-err：DELETE 返回 500，行 failed 且 reason 含「补偿失败」，日志含 CRITICAL: orphan org compensation failed，存活组织 1（显式记录孤儿）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3690.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3690/R4-regression-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REGRESSION_BUILD_EXIT=0` `REGRESSION_TEST_EXIT=0` `FIXTURE_GUARD_EXIT=0` `IMPORT_ACCEPT_ROWS=3` `IMPORT_ACCEPT_TYPES_DIRECT=3` `IMPORT_REJECT_ROWS=4` `IMPORT_REJECT_DB_ROWS=0` `IMPORT_REJECT_REASON_OK=1` `IMPORT_NO_DOWNGRADE_FAILED=1` `IMPORT_DRYRUN_DOWNGRADE_FAILED=1` `IMPORT_DRYRUN_MATCHES_RUN=1` `IMPORT_DRYRUN_IAM_CALLS=0` `IMPORT_ACCEPT_ORG_IDS_FROM_IAM=3` `IMPORT_ACCEPT_PARENT_ANCHOR_OK=1` `TEMPLATE_TYPE_DIRECT_ONLY=1` `DOC_BULK_IMPORT_IAM_FIRST=1` `DOC_BULK_IMPORT_PARENT_ANCHOR=1` `DOC_BULK_IMPORT_ROW_FAILURE=1` `DOC_BULK_IMPORT_DRYRUN=1` `DOCS_CHECK_EXIT=0`",
+      "actual": "PASS：exit 0; REGRESSION_BUILD_EXIT=0 REGRESSION_TEST_EXIT=0 FIXTURE_GUARD_EXIT=0 IMPORT_ACCEPT_ROWS=3 IMPORT_ACCEPT_TYPES_DIRECT=3 IMPORT_REJECT_ROWS=4 IMPORT_REJECT_DB_ROWS=0 IMPORT_REJECT_REASON_OK=1 IMPORT_NO_DOWNGRADE_FAILED=1 IMPORT_DRYRUN_DOWNGRADE_FAILED=1 IMPORT_DRYRUN_MATCHES_RUN=1 IMPORT_DRYRUN_IAM_CALLS=0 IMPORT_ACCEPT_ORG_IDS_FROM_IAM=3 IMPORT_ACCEPT_PARENT_ANCHOR_OK=1 TEMPLATE_TYPE_DIRECT_ONLY=1 DOC_BULK_IMPORT_IAM_FIRST=1 DOC_BULK_IMPORT_PARENT_ANCHOR=1 DOC_BULK_IMPORT_ROW_FAILURE=1 DOC_BULK_IMPORT_DRYRUN=1 DOCS_CHECK_EXIT=0; VERIFY_HIT=60 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS；provenance commit=17341c55b627 dirty=false",
+      "expected": "同左",
+      "negative": "任一 build/回归测试/夹具守卫非 0；#3260 旧 token 漂移；更新夹具未断言 IAM 返回 org_id 或 parent 锚 → `IMPORT_ACCEPT_ORG_IDS_FROM_IAM<3` 或 `IMPORT_ACCEPT_PARENT_ANCHOR_OK=0`；dry-run 调 IAM → `IMPORT_DRYRUN_IAM_CALLS>0`；文档缺 §4.5.4 关键句 → 对应 `DOC_BULK_IMPORT_*=0` 或 `DOCS_CHECK_EXIT=1`",
+      "negative_result": "go build ./... exit 0；定向回归（#3260 导入/创建/更新 + #2266 锚 + #2649 补偿）exit 0，IMPORT_* 既有 9 token + 新增 3 token 全期望值、TEMPLATE_TYPE_DIRECT_ONLY=1；check-test-fixtures.sh VIOLATIONS=0；docs/spec/api/api.md §4.5.4 四个 DOC_BULK_IMPORT_* 断言均 1",
+      "pass": true
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { View, Text, Button, ScrollView } from '@tarojs/components'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../services/api'
 import { env, dialog, toWeappRoute } from '../platform'
+import { safeBottomPadding } from '../utils/safeArea'
 import { formatBeijingDate } from '../utils/format'
 import { formatCents } from '../utils/money'
 
@@ -98,7 +99,7 @@ export default function Invoice() {
 
           {/* Bottom bar — 提出申请 → 独立确认页（#2218） */}
           {selectedOrders.length > 0 && (
-            <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff', padding: 16, borderTop: '1px solid #f4f4f5', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff', padding: 16, paddingBottom: safeBottomPadding(16), borderTop: '1px solid #f4f4f5', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <View>
                 <Text style={{ fontSize: 14, color: '#666' }}>已选 {selectedOrders.length} 项</Text>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: '#D97706', marginLeft: 8 }}>¥{formatCents(selectedTotal)}</Text>

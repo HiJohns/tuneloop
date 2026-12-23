@@ -4,7 +4,7 @@ import { formatRefundMethodLabel } from '../../utils/refundDisplay'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView, Image, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError, downloadOrderAgreement } from '../../services/api'
-import {dialog, env, uploadFile } from '../../platform'
+import {dialog, env, uploadFile, getSafeAreaBottomInset } from '../../platform'
 import { formatDeliveryAddress, formatBeijingDate, formatBeijingDateTimeShort, formatPayMethod } from '../../utils/format'
 import LeaseInfo from '../../components/LeaseInfo'
 import VerifyWarningBar from '../../components/VerifyWarningBar'
@@ -67,6 +67,7 @@ const AGREEMENT_STATUS_TEXT = {
 }
 
 export default function OrderDetail() {
+  const safeBottom = getSafeAreaBottomInset()
   const router = Taro.useRouter()
   const [id, setId] = useState(router.params?.id || null)
   const [order, setOrder] = useState(null)
@@ -468,7 +469,7 @@ export default function OrderDetail() {
   const orderLogs = allLogs
 
   return (
-    <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 120 }}>
+    <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 120 + safeBottom }}>
       <ScrollView style={{ width: '100%' }}>
         {/* Order ID + Status */}
         <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 16, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
@@ -1079,7 +1080,7 @@ export default function OrderDetail() {
       )}
 
       {/* Action Buttons */}
-      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
+      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16, paddingBottom: 16 + safeBottom }}>
         {isStaff ? (
           <>
             {showStaffShip && (
