@@ -16,6 +16,7 @@ backend/handlers/refund_appeal_notify_test.go
 backend/handlers/refund_flow_test.go
 backend/handlers/renewal.go
 backend/handlers/repair_1866_test.go
+backend/handlers/repair_request_auth_1881_test.go
 backend/handlers/settlement_accounts_3709_test.go
 backend/handlers/settlement_calculation_1738_test.go
 backend/handlers/settlement_flow_test.go

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3710,
-  "build": "1.0.07b5c994c807",
-  "commit": "07b5c994c8076de11578e24d0b27e7773b4f592c",
+  "build": "1.0.67c80a24c0fc",
+  "commit": "67c80a24c0fc1250d3eda5cf589863c75f0e2eaf",
   "dirty": false,
   "plan_sha256": "dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4",
   "environment": "heavy node worktree (branch issue-3710, base origin/develop 9f137a0b0, includes #3709 merge 82c1f9ffb)；定向 Go handler/services tests on PostgreSQL 127.0.0.1:15433；Node v22.23.4；重命令经 heavy-run.sh --scope host",

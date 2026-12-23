@@ -3,8 +3,8 @@
 ### Build & Gate
 
 - evidence: `docs/evidence/3710/evidence.json`
-- build: 1.0.07b5c994c807
-- commit: 07b5c994c8076de11578e24d0b27e7773b4f592c
+- build: 1.0.67c80a24c0fc
+- commit: 67c80a24c0fc1250d3eda5cf589863c75f0e2eaf
 - dirty: false
 - gate: PENDING (pre-ready-3710.json 将在提交证据包后生成)
 - evidence rows: 9/9 PASS
@@ -83,8 +83,8 @@
 
 ### Provenance
 
-- build: 1.0.07b5c994c807
-- commit: 07b5c994c8076de11578e24d0b27e7773b4f592c
+- build: 1.0.67c80a24c0fc
+- commit: 67c80a24c0fc1250d3eda5cf589863c75f0e2eaf
 - dirty: false
 - plan_sha256: dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4
 - head: 待证据提交后更新
@@ -98,7 +98,7 @@
 
 ### Changed Files Note
 
-- 计划外必要文件（`--allow-file`）：`backend/handlers/repair_1866_test.go`、`backend/handlers/settlement_accounts_3709_test.go`、`backend/handlers/settlement_spec_preview_2424_test.go`（被翻转旧语义断言/fixture 遗漏的必要同步，否则新语义下全量 gate 新增红）、`frontend-mobile/src/pages/Detail.jsx`、`frontend-mobile/src/pages-weapp/Detail.jsx`（清理用户面禁用文案「押金已退还」）、`docs/evidence/3710/work-summary.md`、`docs/evidence/3710/changed-files.txt`（证据元数据）。
+- 计划外必要文件（`--allow-file`）：`backend/handlers/repair_1866_test.go`、`backend/handlers/settlement_accounts_3709_test.go`、`backend/handlers/settlement_spec_preview_2424_test.go`（被翻转旧语义断言/fixture 遗漏的必要同步，否则新语义下全量 gate 新增红）、`backend/handlers/repair_request_auth_1881_test.go`（消除多站点同 org 夹具 First() 任意站点导致的既有 flaky）、`frontend-mobile/src/pages/Detail.jsx`、`frontend-mobile/src/pages-weapp/Detail.jsx`（清理用户面禁用文案「押金已退还」）、`docs/evidence/3710/work-summary.md`、`docs/evidence/3710/changed-files.txt`（证据元数据）。
 - 其余改动均在 Accepted Plan Files 清单内。
 
 ### Conclusion
