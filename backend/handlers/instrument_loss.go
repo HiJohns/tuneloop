@@ -297,9 +297,12 @@ func (h *InstrumentLossHandler) Register(c *gin.Context) {
 		}
 		if order != nil {
 			updates := map[string]interface{}{"status": models.OrderStatusCancelled, "updated_at": now}
-			// 押金口径（LS-03b）：仅在结算已结清（无补缴欠款）时视为押金已处置
-			if diff, ok := breakdown["diff_cents"].(models.Cents); ok && diff >= 0 {
-				updates["deposit_refunded"] = true
+			// #3710：仅无退款（diff==0）或无需微信异步退款时视为押金已处置；
+			// 现金退款 pending/refunding 时保持 false，待 REFUND.SUCCESS 回调置位。
+			if diff, ok := breakdown["diff_cents"].(models.Cents); ok {
+				if diff == 0 || (diff > 0 && refundRec != nil && refundRec.Status == "refunded") {
+					updates["deposit_refunded"] = true
+				}
 			}
 			if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(updates).Error; err != nil {
 				return err

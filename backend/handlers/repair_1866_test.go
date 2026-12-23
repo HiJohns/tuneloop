@@ -179,11 +179,11 @@ func TestAgreeDamage_StockGuard_NoRepairStatus(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code, "body: %s", w.Body.String())
 
-	// Verify instrument stock_status IS changed to available (no repair_status guard)
+	// #3710: financial/settlement paths must not mutate instrument stock_status.
 	var inst models.Instrument
 	require.NoError(t, db.Where("id = ?", instID).First(&inst).Error)
-	assert.Equal(t, "available", inst.StockStatus,
-		"T2: stock_status must become available when no repair_status is set")
+	assert.Equal(t, "rented", inst.StockStatus,
+		"T2: AgreeDamage must not rewrite stock_status")
 }
 
 // T3: ListRecords returns damage object when damage_report exists, null when not.

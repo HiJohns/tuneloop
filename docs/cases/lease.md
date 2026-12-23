@@ -612,17 +612,17 @@ steps:
 ## 三路径总览
 | 路径 | 触发 | 退款发起 | 汇聚点 |
 |------|------|---------|--------|
-| (1) 无损坏 | 验收 good | 系统自动（InspectReturn 内 executeRefund） | seq 8 收据 |
-| (2) 损坏-用户接受 | 定损通知 → 接受 | 系统自动（AgreeDamage → deposit_refunding → 5min scheduler 自动退款） | seq 8 收据 |
-| (3) 损坏-用户申诉 | 定损通知 → 拒绝 → 申诉 → 经理终审 | 系统自动（ResolveAppeal 内 executeRefund） | seq 8 收据 |
+| (1) 无损坏 | 验收 good | 定稿即结算：净退现金 → deposit_refunding（结算处理中）等 `REFUND.SUCCESS`；补缴/仅乐币 → completed | seq 8 收据 |
+| (2) 损坏-用户接受 | 定损通知 → 接受 | AgreeDamage 同链路 finalizeSettlementTx：净退现金 → deposit_refunding 等回调；净补缴立即 pending `payment_shortfall` 且 completed | seq 8 收据 |
+| (3) 损坏-用户申诉 | 定损通知 → 拒绝 → 申诉 → 经理终审 | ResolveAppeal 同链路 finalizeSettlementTx，按 `net_cash` 分流（现金退款等回调 / 补缴立即 completed） | seq 8 收据 |
 
 ## 流程
 1. 员工验收 damaged → 订单 pending_damage_response，乐器进维修 → 通知顾客
 2. 顾客在通知详情选择：
-   - **接受** → 系统自动结算：付款足够 → deposit_refunding → 自动退款；不足 → 补缴（L-04C）
+   - **接受** → 定稿即落最终结算快照：`net_cash>0` → 发起现金退款（`refund_status=refunding`，订单 `deposit_refunding`「结算处理中」）→ `REFUND.SUCCESS` 回调 → completed；`net_cash<0` → 立即 pending `payment_shortfall`（L-04C）且订单 completed；仅乐币/无现金退款 → completed
    - **拒绝** → 申诉创建页（填写原因/照片）→ 订单 damage_appealing
 3. 申诉 → 网点或商户管理员在 PC 申诉管理页打开 → 修改赔偿额（可选）→ 提交终审 → 系统通知顾客与员工
-4. 终审后系统自动执行差额结算（L-06）：付款足够 → 自动退款 + 退款通知（感谢 + 收据明细）；不足 → 补缴通知（L-04C）
+4. 终审后系统自动执行差额结算（L-06）：净退现金 → 发起退款 + 结算通知（标题「结算通知」，按账户分列）；净补缴 → 立即 pending `payment_shortfall` + 「订单需补缴」通知（L-04C）；仅乐币/无现金退款直接 completed
 5. 三路径最终都呈现标准退款收据（seq 8），差额 = 最初实付 − 实需付款；**三路径退款/补缴通知统一含感谢语 + 收据明细（颗粒度 = 订单详情费用明细：实付金额 / 实际租期与租金 / 结算行（原始租金、实收租金、实际天数、可退现金、退款方式状态）/ 收支明细）**
 
 ## 关键规则
@@ -630,10 +630,10 @@ steps:
   - `net_cash > 0` → **自动退款**（净额一次退回；账本保留租金/押金两条分录）
   - `net_cash < 0` → **补缴**（净额一次收取，差额 = `rent_shortfall + other_fee_shortfall`）
   - 申诉进行中的争议金额**挂起不抵扣**，仅结清无争议部分
-- 员工退款按钮保留为 `deposit_refunding` 状态的兜底入口（自动流程失败时人工触发，POST /orders/:id/refund）
+- 员工退款按钮保留为 `deposit_refunding` 状态的兜底/重试入口（自动发起失败 `failed` 或历史单人工触发，POST /orders/:id/refund；`refunding` 时禁用不重复提交）
 - 终审后通知**同时**发顾客（结果）与员工（待退款链接）
 - 支付页收据必须含「乐器 SN（分类）」行与乐币/现金分账明细（L-06）
-- 退款执行后订单关单 `completed`（已完成/done），累计花销按 C1 累计（L-06）
+- 退款回调 `REFUND.SUCCESS` 后订单关单 `completed`（已完成/done），`deposit_refunded=true` 仅当无真实 pending shortfall；累计花销按 C1 累计（L-06）；财务/结算路径不写 `instruments.stock_status`（#3710）
 - AcceptDamage/RejectDamage 旧端点废弃：前端统一走 `POST /appeals/:id/agree` 与 `POST /appeals`
 - #1707 静态检查点：
   - 待回应定损/定损申诉态订单详情（weapp+h5）渲染定损面板：定损金额、说明、照片缩略图（点击 `previewImage` 放大/多幅轮换）、接受/拒绝按钮
@@ -645,7 +645,7 @@ steps:
   - **静态检查必须验证数据源而非仅 JSX**：displays 的"定损照片"需交叉核对 GetOrder 的 photos 组装（两个来源），防止"前端有渲染、后端无数据"的脱节
 
 ## 验收
-- `go test` 覆盖：路径(2) 接受 → 自动结算（AgreeDamage → deposit_refunding → scheduler 自动退款 → settlement 生成 + 退款通知）；路径(3) 申诉 → resolve → 自动退款 → 收据含 SN 行
+- `go test` 覆盖：路径(2) 接受 → 定稿即 settlement 快照（净退现金 → deposit_refunding → REFUND.SUCCESS → completed；净补缴 → pending payment_shortfall 且 completed）；路径(3) 申诉 → resolve 同链路；scheduler 只读不提前改状态/押金/库存/通知
 - `go test` 覆盖：退款分流判定（应付 ≤ 已付 → 退款 / 应付 > 已付 → 补缴，含免押金场景）
 - `go test` 覆盖：GetOrder 待回应定损态返回 `damage` 对象（TestGetOrder_DamagePanel：金额/描述/照片/退款公式）
 - checklist-verify.py：L-04 seq 2（订单详情入口）+ seq 3/4/7/8 的 displays 与 MessageDetail/OrderDetail/Payment JSX 交叉验证
@@ -874,10 +874,10 @@ steps:
 # L-06 退款差额结算
 
 ## 前置条件
-- 订单处于 deposit_refunding（员工已点退款触发）
+- 金额定稿（InspectReturn good / AgreeDamage / ResolveAppeal / ConfirmSettlement）自动发起；员工可在 `deposit_refunding`（结算处理中）兜底/失败重试
 
 ## 流程
-1. 员工触发退款 → `POST /orders/:id/refund`
+1. 定稿自动调用 `finalizeSettlementTx`；员工兜底/重试 → `POST /orders/:id/refund`（`refunding` 时幂等不重复发起，`failed` 可重试）
 2. **差额结算（v2 分账户，2026-11 评审后）**：
    - **乐币**：仅 `rent`/`renewal` 可使用乐币；`ratio_snapshot` 取下单快照 `points_policy_snapshot`；`cap_actual = floor(R_after_coupon_actual_cents × ratio_num / (100 × ratio_den))`；`p_consumed = min(p_used, cap_actual)`；`p_refund = p_used − p_consumed`（现金一律分、乐币一律点/整点）
      （**提前归还**超额退点，回原批次并保留原到期日；少用不补发、不折现）
@@ -891,8 +891,8 @@ steps:
      `net_cash_cents = cash_refundable_cents − cash_payable_cents`（**执行层按净额一次收/付**；渠道/资金来源/协议不允许时按原交易分笔执行，账务合计仍等于 net_cash_cents；账本保留分账户分录）
    - 校验（守恒）：`net_cash_cents + PointsToCashCents(p_refund) = cash_paid_cents + PointsToCashCents(p_used) − R_after_coupon_actual_cents − deductions_cents`；`现金退款 ≤ 实收现金`、`退款合计 ≤ 实付总额`
    - **押金不得抵扣租金缺口**；**争议金额不抵扣**（申诉中原额挂起，仅结清无争议部分）
-3. **关单**：订单状态 → `completed`（已完成/done）；`total_spending += C1`（实付现金口径）
-4. **通知**：发送订单完成通知——完整收据 + 感谢语 + 提前归还超额乐币退回（仅 `p_refund > 0` 时显示；正常返还只退押金，不涉及退乐币）+ 现金退款/乐币退还/退款合计分列 + 会员中心链接
+3. **状态与关单**：`net_cash>0` 发起现金退款后 `settlement.refund_status=refunding`、订单 `deposit_refunding`（「结算处理中」）、`deposit_refunded=false`；`REFUND.SUCCESS` 回调置 `refund_status=completed`、订单 `completed`、无真实 pending shortfall 时 `deposit_refunded=true`；`net_cash<0` 立即 pending `payment_shortfall` 且订单 `completed`（补缴不阻塞完成）；`net_cash=0`/仅乐币恢复成功直接 `completed`；`total_spending += C1`（实付现金口径）；财务路径不写 `instruments.stock_status`
+4. **通知**：结算/退款通知标题统一「结算通知」，按实际账户分列 `退乐币`/`退现金`/`补现金`（有几项写几项，不写「仅」）；补缴义务通知标题「订单需补缴」仅围绕义务；补缴成功「补缴成功」、退款成功/失败通知各自独立幂等；保留收据明细 + 感谢语 + 会员中心链接
 
 ## 关键规则
 - **三条不可违反的口径（v2）**：① 押金 ≠ 折扣（独立账户、独立退还）；② 应付租金按标价重算（禁止用实付/标价倒推日租）；③ 乐币只退超额（`p_refund = max(0, p_used − cap)`）
@@ -905,7 +905,7 @@ steps:
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio`/`refund_rebate` 已移除）
 - 支付快照必须存 `points_policy_snapshot`（含 `ratio_num/ratio_den`，修复此前仅存 scope_type/scope_id 导致比例缺失）
 - 支付回调使用乐币后必须同步扣减 `cash_paid`（防结算双计）
-- `ConfirmSettlement` 手动确认路径同样置 `completed` 并走同一差额结算
+- `ConfirmSettlement` 手动确认路径同样走 `finalizeSettlementTx`；`deposit_refunded` 仅在退款侧完成且无 pending shortfall 时置 true；乐币恢复 fail-closed（不足/失败回滚事务）；`DepositRefundScheduler` 仅只读观察，不提前改订单/押金/库存/通知
 
 ## 验收
 - `go test` 覆盖：正常返还只退押金（p_refund=0）/ 提前归还超额乐币分账退回 / 取消订单全额退实际使用乐币 / total_spending=C1 / 无 refund_rebate 产生 / 完成通知含收据+会员中心链接
@@ -1039,13 +1039,13 @@ steps:
 | 员工 | paid/pending_shipment | 发货 | 跳转发货页 | **跳转独立页** `/staff/shipping` |
 | 员工 | in_transit | 接收并转发 | 跳转发货页 | **跳转独立页** `/staff/shipping` |
 | 员工 | returning | 收货验收 | 跳转收货页 | **跳转独立页** `/staff/receiving` |
-| 员工 | deposit_refunding | 退款 | POST /orders/:id/refund → 收据 | 订单详情内嵌（跳收据） |
+| 员工 | deposit_refunding | 退款/重试退款 | POST /orders/:id/refund（提交后保持「结算处理中/退款处理中」，等 REFUND.SUCCESS 回调后完成；不本地强制 completed） | 订单详情内嵌 |
 | 员工 | deposit_waived | 取消订单 | staff-cancel（reason=担保人不符合要求） | 担保人卡片内嵌 |
 
 ## 关键规则（决策记录）
 - **发货/收货采用跳转独立页模式**（订单详情页只放入口按钮，业务操作在独立页完成）——H5 现行模式，weapp 需对齐（当前 weapp 是内嵌表单，需改造为跳转，见 #1610/#1611）
 - 员工取消订单按钮仅出现在免押金订单（deposit_waived）担保人卡片内（#1557）
-- 退款按钮仅 deposit_refunding 状态（#1607）
+- 退款按钮仅 deposit_refunding 状态（#1607）；`settlement.refund_status=refunding` 时禁用显示处理中，`failed` 可重试；完成后订单详情仍展示需补缴/去补缴（若存在 pending shortfall）
 - weapp 的 OrderDetail 独立副本（pages-weapp/order-detail）需与共享版行为一致——最终目标：**weapp 薄壳引用共享 OrderDetail.jsx**（消除双代码库）
 
 ## 押金三态与信用评测导入流程（#2327 S4 / #2352，**取代 #2321 的确认页选择器方案**）

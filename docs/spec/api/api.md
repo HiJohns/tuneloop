@@ -725,6 +725,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - 差额档（`reduced`，仅该档位）第二证件未审核 → `403` + `40313 second_doc_not_verified` + `data.reasons=["second_doc_not_verified"]`（#3161）；顺序固定：`40310` 先于 `40313`，`40313` 先于担保人校验 `40002`；`zero` 档的 `40301` 由 #3171 登记，本码不用于零押金档
 - **前端行为约束（#3004）**：前端**不得**因 `40310` 触发全局跳转（禁止 `navigation.redirect` 到核身页）；`request()` 必须抛出携带 `code=40310` 与 `data.reasons` 的 Error（禁止返回 `[]` 等静默吞错形态），`apiFetch()` 原样返回该响应；调用点必须以**可关闭对话框**处理，并保留 `pending_orders` 暂存（`#3005`）；`40313` 同样以可关闭对话框展示后端原文，不新增全局跳转
 - 免押叠加校验仍为 `40301`（与 40310 并存，40310 先于 40301）
+- **待补缴/逾期义务门禁（#3710）**：`POST /api/user/orders` 与 `POST /api/user/orders/batch` 在身份校验后、任何写入前调用统一义务谓词 `services.ListPendingObligations`（仅 `payment_shortfall` pending 与 `overdue_order` 两类）；命中返回 HTTP `409` + `code=40922` + `data={"reason":"pending_obligations","count":N,"items":[{"type":"payment_shortfall|overdue_order","order_id","order_no","amount","status","end_date"}]}`，零写入；查询失败 fail-closed 返回 500/50000。`renewal`/`damage`/`loss`/`repair`/普通未支付 pending 不纳入。
 
 **待提交订单 `pending_orders`**（`userOptionalAuth`，仅本人）
 | 方法 | 路径 | 说明 |
@@ -1004,9 +1005,12 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 `reserved`、`paid`、`pending_shipment`、`in_transit`、`shipped`、`in_lease`、`returning`、`returned`、`deposit_refunding`、`damage_appealing`、`pending_damage_response`。
 终态 `completed` / `cancelled` / `expired` / `transferred` **不阻塞**。
 
-**`40922` 未结清账单来源**（不设时限，两源合并计数）：
-- `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
+**`40922` 未结清账单来源**（不设时限；#3710 统一义务 + 在途退款合并计数）：
+- `order_payment_records`：`order_type='payment_shortfall' AND status='pending'` 且按 `orders.user_id` 关联本人（不按 `order_payment_records.user_id`，覆盖历史 IAM-sub/local-id 混存）→ `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；历史残留（后续 paid/closed 记录、结算 `net_cash_cents>=0` 或 cancelled/transferred）由统一 reaper 关闭后不暴露；旧 `renewal` pending 欠款不再纳入；
+- `orders`：`status='expired'` 或 `status='in_lease' AND end_date < 今天` → `items[].type="overdue_order"`（`amount=0`、`status="expired"`、含 `end_date`）；
 - `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = 落库列 `settlements.cash_refundable`（实际现金净退款），单位分）。
+
+统一义务查询失败时 fail-closed（500/50000，不执行注销/下单写入）；`count = len(items)`。
 
 `count = len(items)`。
 
@@ -4054,10 +4058,12 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "total_refund": 0,                  // #3584 订单详情实际退还合计（分）= settlements.cash_refundable（实际现金净退款）+ prepaid_refunded + gift_points_refunded；区别于归还结算预览/确认接口的毛额 total_refund 与 breakdown.total_refund（v2.3 记账毛额口径）
       "prepaid_refunded": 0,
       "refund_method": "wechat",
-      "refund_status": "pending",         // pending=处理中 / completed=已退回 / failed=失败
+      "refund_status": "pending",         // #3710 枚举：pending=处理中 / refunding=退款处理中（等待 REFUND.SUCCESS）/ completed=已退回或无需退款 / failed=退款失败可重试
       "overdue_charges_total": 0,         // 分
-      "payable_shortfall": 98             // 分；#1785 存在 pending payment_shortfall 记录时返回，仅补缴场景存在
+      "payable_shortfall": 98             // 分；#3710 按统一义务谓词暴露真实 pending payment_shortfall，任意订单状态（含 completed）均返回
     },
+    // #3710: orders.deposit_refunded 仅在退款侧 completed（REFUND.SUCCESS 或仅乐币恢复成功/无现金退款）
+    // 且该订单无真实 pending shortfall 时置 true；现金退款 pending/failed 时保持 false。
     "damage": { // #1707/#1708：仅待回应定损/定损申诉态返回（pending_damage_response / damage_appealing）；金额全部分（#1728 P3 契约）
       "report_id": "uuid",
       "damage_amount": 10000,     // 定损金额（分；迁移后统一来自 damage_reports，见 #1708/#1711）
@@ -4516,11 +4522,11 @@ PUT /api/warehouse/orders/:id/return-inspect
 }
 ```
 
-**shortfall_amount**: 单位分。>0 表示补缴场景（executeRefund 创建了 payment_shortfall 待补缴记录，订单已回退 returning），前端应提示「已发起结算，待顾客补缴 ¥x.xx，补缴完成后订单自动完成」。
+**shortfall_amount**: 单位分。#3710 起 good 验收在定稿同一链路落最终结算快照与唯一 pending `payment_shortfall` 记录；`net_cash<0` 时订单直接 `completed`（补缴不阻塞完成，完成后仍可查看/支付补缴），`net_cash>0` 时订单进入 `deposit_refunding` 等待 `REFUND.SUCCESS`，仅乐币/无现金退款直接 `completed`。响应 `status` 为 `completed` 或 `deposit_refunding`。
 
-**重复接收防御 (#1799)**:
-- 当订单存在 pending 状态的 `payment_shortfall` 记录时，拒绝重复接收
-- 错误码 `40002`，message: `订单待顾客补缴，补缴完成后将自动完成，请勿重复接收`
+**重复接收防御 (#1799 / #3710)**:
+- pending `payment_shortfall` 不再阻止完成；重复接收因订单已不在 `returning` 状态而返回 `40002`
+- 错误码 `40002`，message: `订单状态不允许归还验收`
 
 ### 6.17 开始定损
 ```
@@ -6899,7 +6905,7 @@ POST /api/appeals
 POST /api/appeals/:id/agree
 ```
 
-**响应**（#1858 语义补录；金额全部分）:
+**响应**（#1858 / #3710 语义补录；金额全部分）:
 ```json
 {
   "code": 20000,
@@ -6907,16 +6913,25 @@ POST /api/appeals/:id/agree
   "data": {
     "damage_report": { "id": "uuid", "status": "agreed" },
     "order_status": "deposit_refunding",
-    "deposit_deducted": 100
+    "deposit_deducted": 100,
+    "payment_required": false,
+    "amount": 0,
+    "payment_type": "payment_shortfall"
   }
 }
 ```
-- `order_status` 为**分流依据**：`deposit_refunding` = 净方向为退款（应退金额由
-  定损 preview/refund 给出，前端不得引导付款）；保持原状态（如
-  pending_damage_response）= 需补缴，前端才进入付款页
+- #3710 定稿即落最终 settlement 快照：`net_cash<0` 立即创建唯一 pending `payment_shortfall`（不再创建 pending `damage` 记录），返回 `payment_required=true`、`amount`（元，= `-net_cash`）、`payment_type:"payment_shortfall"`，订单 `completed`（补缴不阻塞完成）；`net_cash>0` 订单 `deposit_refunding`、`settlement.refund_status=refunding` 等待 `REFUND.SUCCESS`；仅乐币/无现金退款直接 `completed`；不再写 `instruments.stock_status`
+- `order_status` 仍为前端分流依据：`deposit_refunding` = 现金退款处理中（不得引导付款）；`completed` 且 `payment_required=true` 才进入补缴支付页
 - 幂等（#1858）：定损已处理（非 `pending`）时重复同意返回
   `code: 40900, message: "定损已处理，请勿重复操作"`——不重复落账/不重复发通知
 - `POST /api/appeals`（申诉）同守卫：非 `pending` → `code: 40900`
+
+### 8.17.1 #3710 退款回调、续租提示与统一义务补充
+
+- **退款回调** `POST /api/wechatpay/notify`：`REFUND.SUCCESS` 更新 `order_refund_records` 与 `settlements.refund_status=completed`，推进订单 `completed`，并在无真实 pending shortfall 时置 `orders.deposit_refunded=true`；发送标题为「结算通知」的幂等通知（`action_data.event="settlement_refund_success"`）。发起失败置 `settlement.refund_status=failed` 并发送独立失败通知（`event="settlement_refund_failed"`），保留员工重试入口。补缴到账独立发送「补缴成功」，不依赖退款是否发起/完成；`deposit_refund_scheduler` 仅只读观察，不再提前改订单/押金/库存/通知。
+- **续租提示** `POST /api/orders/:id/renewal/calculate` 返回 `pending_obligations`（同统一义务结构）与 `has_pending_obligations` 提示但不阻断；`POST /api/orders/:id/renewal/confirm` 不拦截；续租成功 `expired→in_lease` 自然清除逾期义务。
+- **通知文案**：结算/退款通知标题统一「结算通知」，正文按实际账户分列 `退乐币`/`退现金`/`补现金`（有几项写几项，不写「仅」）；补缴义务通知标题「订单需补缴」，仅围绕补缴义务，不引用退款进度；补缴成功通知标题「补缴成功」。
+- **乐币恢复 fail-closed**：`ConfirmSettlement`/`executeRefund`/`refundOrderPoints` 校验实际恢复额 == 应退点数，不足/失败返回 error 并回滚整个事务（不落 settlement/退款/取消/状态变更）。
 
 ### 8.18 顾客（无组织绑定）可调用的接口（#1579）
 

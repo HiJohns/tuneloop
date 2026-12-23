@@ -39,7 +39,7 @@ const STATUS_LABELS = {
   transferred: t('已过户'),
   damage_appealing: t('定损申诉'),
   pending_damage_response: t('待回应定损'),
-  deposit_refunding: t('押金退款中'),
+  deposit_refunding: t('结算处理中'),
 }
 
 const LIFECYCLE_ORDER = [
@@ -70,7 +70,7 @@ const EVENT_LABELS = {
   // 状态机事件（order_status_history StatusTo 并入动态时以状态码为 event，
   // #1856 教训：缺映射会原样输出 deposit_refunding 等英文码）
   reserved: t('未支付'),
-  deposit_refunding: t('押金退款中'),
+  deposit_refunding: t('结算处理中'),
   damage_appealing: t('定损申诉'),
   pending_damage_response: t('待回应定损'),
   transferred: t('已过户'),
@@ -284,19 +284,14 @@ export default function OrderDetail() {
       })
       const result = await resp.json()
       if (result.code === 20000) {
-        dialog.toast('退款成功')
-        let refreshed = false
+        dialog.toast('退款已提交，处理中')
         try {
           const reload = await apiFetch(`${baseUrl}/orders/${orderId}`)
           const reloadData = await reload.json()
           if (reloadData.code === 20000 && reloadData.data) {
             setOrder(reloadData.data)
-            refreshed = true
           }
-        } catch { /* fall back to local completed state below */ }
-        if (!refreshed) {
-          setOrder(prev => (prev ? { ...prev, status: 'completed' } : prev))
-        }
+        } catch { /* keep server-confirmed state; do not fake completed */ }
       } else {
         dialog.alert('退款失败: ' + (resolveErrorMessage(result, '请重试')))
       }
@@ -978,9 +973,11 @@ export default function OrderDetail() {
            {settlement.refund_status && (
            <View className="flex justify-between text-sm">
              <Text className="text-zinc-500 font-medium">退款状态</Text>
-             <Text className={`font-black flex-shrink-0 ml-auto whitespace-nowrap ${settlement.refund_status === 'completed' ? 'text-green-600' : 'text-orange-500'}`}>
+             <Text className={`font-black flex-shrink-0 ml-auto whitespace-nowrap ${settlement.refund_status === 'completed' ? 'text-green-600' : settlement.refund_status === 'failed' ? 'text-red-600' : 'text-orange-500'}`}>
                {settlement.refund_status === 'completed'
                  ? (Number(settlement.total_refund) > 0 ? '已退款' : '无需退款')
+                 : settlement.refund_status === 'refunding' ? '退款处理中'
+                 : settlement.refund_status === 'failed' ? '退款失败'
                  // #1785: show "待补缴" when shortfall is pending (not generic "处理中")
                  : settlement.refund_status === 'pending' && settlement.payable_shortfall > 0 ? '待补缴'
                  : settlement.refund_status === 'pending' ? '处理中' : settlement.refund_status}
@@ -1250,9 +1247,9 @@ export default function OrderDetail() {
                 </View>
               )}
               {showStaffRefund && (
-                <View data-testid="staff-refund-btn" onClick={refunding ? undefined : handleStaffRefund}
+                <View data-testid="staff-refund-btn" onClick={refunding || settlement?.refund_status === 'refunding' ? undefined : handleStaffRefund}
                   className="w-full py-3 bg-amber-600 text-white rounded-2xl font-black flex items-center justify-center gap-2 cursor-pointer">
-                  <Banknote size={20} /><Text>{refunding ? '退款处理中...' : '退款'}</Text>
+                  <Banknote size={20} /><Text>{refunding || settlement?.refund_status === 'refunding' ? '退款处理中...' : settlement?.refund_status === 'failed' ? '重试退款' : '退款'}</Text>
                 </View>
               )}
               {(status === 'reserved' || status === 'cancelled' || status === 'shipped' ||

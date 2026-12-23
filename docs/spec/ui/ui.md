@@ -2118,7 +2118,7 @@ API 来源：
 | 响应 | 展示 |
 |------|------|
 | 409 / `40921` 进行中订单 | 「存在进行中的订单，暂时无法注销」+ `order_no · 状态中文` + 「去处理订单」跳转；按钮恢复可点 |
-| 409 / `40922` 未结清账单 | 「存在未结清的账单，暂时无法注销」+ `类型中文 ¥金额 状态中文` + 「去处理账单」跳转（金额按分转元两位小数） |
+| 409 / `40922` 未结清账单 | 「存在未结清的账单，暂时无法注销」+ `类型中文 ¥金额 状态中文` + 「去处理账单」跳转（金额按分转元两位小数）；#3710 类型含 `payment_shortfall`=欠款 / `overdue_order`=逾期未还 / `settlement_refund`=退款待处理，状态含 `pending`=待处理 / `expired`=已逾期 |
 | 400 / `40002` 确认文本不匹配（防御性） | 顶部错误区显示服务端文案；页面不再产生该字段错误 |
 | 409 / `40923` 密码不正确 | H5（有密码框）：密码框下行内错误，表单保留，可立即重试；weapp（无密码框）：顶部错误区（防御性，仅旧客户端/测试携带密码时可能返回） |
 | 429 / `42900` 凭据频控 | 顶部错误「操作过于频繁，请稍后再试（剩余 N 秒）」，`N` 取 `data.retry_after_seconds`（缺省 60），倒计时内提交按钮禁用 |
@@ -3229,7 +3229,7 @@ const handleSyncUsersFromIAM = async () => {
   - **净额段**：应退款 / 应补缴（`net_block.direction` 采用执行口径 refund/shortfall/none，无差额时不显示）
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
-- 结算状态（已完成/归还中订单，金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（已退款/无需退款/待补缴/处理中）、需补缴金额；员工侧仅只读展示需补缴金额与「待顾客补缴」说明，不渲染顾客侧「去补缴」按钮；顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）
+- 结算状态（金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（#3710：`completed` → `total_refund>0` 显示「已退款」否则「无需退款」；`refunding` →「退款处理中」；`failed` →「退款失败」并保留员工重试；`pending` + `payable_shortfall>0` →「待补缴」；`pending` 其他 →「处理中」）、需补缴金额；`payable_shortfall>0` 在任意订单状态（含 `completed`）均展示「需补缴」，员工侧只读「待顾客补缴」、顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）；`deposit_refunding` 状态标签统一为「结算处理中」
 - 退款区（#3584）按行分列「现金退款」「退回预付点」「乐币退还」「退款合计」（同顾客订单详情 §2.11：退款合计只读 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；收支记录逐条渲染拆分的 `refund_records` 并按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
@@ -3250,7 +3250,9 @@ const handleSyncUsersFromIAM = async () => {
 
 > 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
 
-> 员工退款成功（#3619）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面提示「退款成功」并刷新订单详情（`GET /api/orders/:id`，失败时本地收口为 `completed`）为「该订单已完成」，退款按钮消失；**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
+> 员工退款（#3619 / #3710）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面 toast「退款已提交，处理中」并重新 `GET /api/orders/:id`；此时订单仍 `deposit_refunding`（「结算处理中」）、`settlement.refund_status=refunding`（「退款处理中」），退款按钮显示处理中并禁用，**不得本地强制 `completed`**；待 `REFUND.SUCCESS` 回调后刷新为「该订单已完成」/「已退款」，退款按钮消失；`failed` 状态保留可点击「重试退款」。**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
+>
+> 续租页（H5/weapp，`Renewal.jsx`）：`POST /api/orders/:id/renewal/calculate` 返回 `has_pending_obligations=true` 时显示非阻断提示「存在待补缴或逾期未归还义务，建议先处理；不影响续租」，仍允许提交续租。
 
 #### 发货界面 (`/staff/shipping`)
 
@@ -4558,7 +4560,7 @@ components/
 | `returned` | 已归还 | 已归还，待结算 | 结算状态块、收支明细（存在记录时） |
 | `completed` | 已完成 | 已完成 | 结算状态块、收支明细（存在记录时） |
 | `cancelled` | 已取消 | 已取消 | 全部通用区块 |
-| `deposit_refunding` | 押金退款中 | 押金退款中 | 结算状态块 |
+| `deposit_refunding` | 结算处理中 | 结算处理中 | 结算状态块 |
 | `damage_appealing` | 定损申诉 | 定损申诉中 | 定损信息块（只读） |
 | `pending_damage_response` | 待回应定损 | 待回应定损 | 定损信息块（只读） |
 | `expired` | 超期 | 已超期 | 逾期判定可触发 |

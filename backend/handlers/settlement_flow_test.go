@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 )
 
@@ -242,7 +243,7 @@ func TestSettlementFlow(t *testing.T) {
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "return inspect: %s", w.Body.String())
-	testutil.AssertState(t, orderID, models.OrderStatusCompleted)
+	testutil.AssertState(t, orderID, models.OrderStatusDepositRefunding)
 
 	// ------------------------------------------------------------------
 	// Step 7: Verify settlement math end-to-end.
@@ -272,14 +273,25 @@ func TestSettlementFlow(t *testing.T) {
 	require.NoError(t, db.Where("order_id = ?", orderID).First(&settlementReload).Error)
 	require.Equal(t, "refunding", settlementReload.RefundStatus)
 
-	// Order marked deposit refunded.
+	// #3710: deposit_refunded stays false until REFUND.SUCCESS callback.
 	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
-	require.True(t, order.DepositRefunded, "deposit_refunded must be true after refund")
+	require.False(t, order.DepositRefunded, "deposit_refunded must wait for REFUND.SUCCESS")
 
-	// Instrument returned to available.
+	// Instrument returned to available by physical inspection (allowed path).
 	var instrument models.Instrument
 	require.NoError(t, db.Where("id = ?", instrumentID).First(&instrument).Error)
 	assert.Equal(t, models.StockStatusAvailable, instrument.StockStatus)
+
+	// Simulate REFUND.SUCCESS callback → settlement/order/deposit complete.
+	require.NotNil(t, refundRecord.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *refundRecord.OutRefundNo, RefundID: "wx-settlement-flow", EventType: "REFUND.SUCCESS",
+	}))
+	testutil.AssertState(t, orderID, models.OrderStatusCompleted)
+	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
+	require.True(t, order.DepositRefunded, "deposit_refunded true after REFUND.SUCCESS")
 
 	// ------------------------------------------------------------------
 	// Step 8: Idempotency — a second inspect on a completed order fails.

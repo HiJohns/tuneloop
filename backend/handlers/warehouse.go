@@ -573,19 +573,6 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		return
 	}
 
-	// #1799: Block duplicate receive when a pending payment_shortfall exists.
-	// First receive creates the shortfall record and rolls back order to returning;
-	// a second receive would bypass the shortfall and mark the order completed
-	// while the customer still owes money.
-	var pendingShortfall int64
-	db.Model(&models.OrderPaymentRecord{}).
-		Where("order_id = ? AND order_type = ? AND status = ?", orderID, "payment_shortfall", "pending").
-		Count(&pendingShortfall)
-	if pendingShortfall > 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "订单待顾客补缴，补缴完成后将自动完成，请勿重复接收"})
-		return
-	}
-
 	// Create the unified damage report (#1708): every acceptance — including
 	// good (no damage) — writes one row (the legacy assessment table is gone).
 	// The report also backs the damage notification's accept/reject buttons
@@ -768,10 +755,9 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	// the order, so compute actual rent and refund the difference.
 	notificationContent := ""
 	var completedOrder models.Order
-	var shortfallAmount int64 // #1799: >0 → 补缴场景（executeRefund 创建了 pending shortfall）
+	var finalResult *settlementResult
+	var shortfallAmount int64
 	if req.Condition == "good" {
-		// #1934: 受控商户链路 —— 归还给员工验收 good = return 会话送达完成
-		// audit #1934 Bug4: 回写失败必须留痕
 		if err := db.Model(&models.ForwardingSession{}).
 			Where("order_id = ? AND direction = ?", orderID, models.ForwardingDirectionReturn).
 			Where("status IN ?", []string{models.ForwardingStatusLastMile, models.ForwardingStatusDelivered}).
@@ -781,24 +767,25 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 			}).Error; err != nil {
 			log.Printf("[InspectReturn] complete return session failed: %v", err)
 		}
-
-		// Re-read the order so computeSettlement sees the completed status
-		// and updated returned_at.
 		if err := db.Where("id = ?", orderID).First(&completedOrder).Error; err != nil {
 			log.Printf("[InspectReturn] Failed to reload order for settlement: %v", err)
-		} else {
-			if result, err := executeRefund(db, completedOrder); err != nil {
-				log.Printf("[InspectReturn] Settlement failed for order %s: %v", orderID, err)
-			} else {
-				notificationContent = buildRefundReceipt(db, completedOrder, result)
-				// #1799: take shortfall from the settlement result — the pending
-				// shortfall record is created inside executeRefund, so querying
-				// the DB afterwards (or before) cannot reliably see it here.
-				// #2424 Phase B：补缴取净额（-NetCash），与执行器一致。
-				if result.NetCash < 0 {
-					shortfallAmount = int64(models.FromYuan(-result.NetCash))
-				}
-			}
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+			return
+		}
+		result, st, err := finalizeSettlementTx(db, completedOrder, nil, "inspect-return-good")
+		if err != nil {
+			log.Printf("[InspectReturn] finalize failed for order %s: %v", orderID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
+			return
+		}
+		finalResult = result
+		shortfallAmount = result.cashShortfallValue()
+		if err := db.Where("id = ?", orderID).First(&completedOrder).Error; err == nil {
+			newStatus = completedOrder.Status
+		}
+		notificationContent = buildRefundReceipt(db, completedOrder, result)
+		if st != nil {
+			notificationContent += "\n" + settlementAccountLines(result, st.RefundStatus)
 		}
 	}
 
@@ -820,9 +807,9 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 
 	// Send notification to user
 	orgID := middleware.GetOrgID(ctx)
-	notificationTitle := "租赁完成"
+	notificationTitle := settlementNotificationTitle
 	if notificationContent == "" {
-		notificationContent = "您的乐器租赁订单已完成，押金将退还至您的账户。"
+		notificationContent = settlementNotificationContent("", finalResult, "")
 	}
 	actionType := "order"
 	refType := "order"
@@ -841,9 +828,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 			refID = damageReportID
 		}
 	} else {
-		// Completion notification (L-06): thank-you + membership center link
-		// (#1747: 感谢语统一进 buildRefundReceipt；action_data 结构化收支明细)
-		actionData = strPtr(buildRefundActionData(db, completedOrder, nil))
+		actionData = strPtr(buildRefundActionData(db, completedOrder, finalResult))
 	}
 	notification := models.Notification{
 		TenantID:   tenantID,

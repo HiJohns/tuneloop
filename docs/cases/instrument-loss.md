@@ -33,6 +33,7 @@ source: 用户需求（任何状态下乐器都可能丢失：物流途中/天�
 - **应付（用户）** = **租金（按场景，见下表）** + 用户承担赔偿
   - 租期中（场景②）等价形式：`应付 = 已付租金（全额不退）+ 用户承担赔偿` → 差额 = **押金 − 用户承担赔偿**（押金抵扣赔偿，余额退 / 不足补缴）
 - 判定：应付 > 已付 → **补缴**（`order_payment_records(order_type='loss', status='pending')` + 系统通知 → **未支付阻止会员升级**，membership.md M-08）；应付 < 已付 → **退款**（微信原路 + 系统通知）
+- **#3710 押金口径与回调**：丢失退款 `diff_cents>0` 发起微信原路退款后 `order_refund_records.status=refunding`、`orders.deposit_refunded=false`；`REFUND.SUCCESS` 回调置 `deposit_refunded=true`（无 pending shortfall）；`diff_cents=0` 直接结清 `true`；`order_terminate` 不再无条件写 `deposit_refunded=true`；财务路径不改 `instruments.stock_status`（丢失仍按物理生命周期置 `lost`）
 - 无租约（纯库存/无会话）→ 无用户结算，仅记录留痕
 
 ### LS-03a 租金口径（按丢失所处阶段，用户 2026-09-17 决策）
@@ -53,7 +54,7 @@ source: 用户需求（任何状态下乐器都可能丢失：物流途中/天�
 | 对象 | 落点 | 说明 |
 |------|------|------|
 | 订单 | `orders.status = 'cancelled'` | 强调**非正常终止**；**不得**用 `expired`（会触发 M-08 第 1 项误判且补缴清了仍阻塞） |
-| 押金 | `orders.deposit_refunded` | **仅在实际退押金（或结清）时置 true**；⚠️ 与 `order_terminate` 的"无条件全额退"是**两种财务口径**，非丢失场景不得假定 |
+| 押金 | `orders.deposit_refunded` | **仅在实际退押金（或结清）时置 true**：#3710 起 `diff_cents=0`（无退款直接结清）可置 true；`diff_cents>0` 且现金退款走微信异步（`order_refund_records.status=refunding`/pending）时保持 `false`，待 `REFUND.SUCCESS` 回调后置 true；`order_terminate` 不再无条件置 true（同族守卫） |
 | 租约会话 | `lease_sessions.status = 'cancelled'` | 现有 `order_terminate` 漏关会话（不一致），丢失流程必须显式关闭 |
 | 乐器 | `instruments.stock_status = 'lost'` | 防再租 |
 | 状态历史 | `order_status_history`：`in_lease`(或前置) → `cancelled` | 与现有取消路径一致，便于审计 |

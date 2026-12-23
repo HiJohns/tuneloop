@@ -42,7 +42,7 @@
 * **支付记录**：每笔支付记录写入 `order_payment_records` 表，含 `out_trade_no`、`transaction_id`、金额、方式、状态，支持 PC 端 `/admin/payments` 页面对账。
 * **退款处理**：押金退还和结算退款通过微信退款 API 原路退回，记录写入 `order_refund_records`。
   * **订单完成触发结算**（#1537）：`InspectReturn` good 验收 → `completed`，自动调用 `computeSettlement` 退款。**正常返还只退押金**（押金不含乐币，不涉及退乐币）；**提前归还**按券后实际租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 比例重算上限，超额乐币退回原批次，再按分账户退现金；**取消订单**全额退还实际使用乐币为独立合法路径。展示与账本必须分列现金退款/乐币退还/退款合计，`refund_records` 的 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，禁止把两者混加为「退款·微信」。
-  * **损坏流程**（#1544）：`InspectReturn` damaged → `pending_damage_response`（客户必须响应）。接受 → `deposit_refunding` → 退款确认 → `completed`。拒绝 → `damage_appealing` → 商户管理员调整 → `deposit_refunding` → `completed`。
+  * **损坏流程**（#1544 / #3710）：`InspectReturn` damaged → `pending_damage_response`（客户必须响应）。接受 → 定稿即落结算/补缴；净退现金 → `deposit_refunding`（「结算处理中」）等待 `REFUND.SUCCESS` → `completed`，净补缴 → 立即 pending `payment_shortfall` 且 `completed`。拒绝 → `damage_appealing` → 商户管理员终裁 → 同上分流。
 * **协议签署**：集成在线租用协议，确保租赁合规。
 
 ### 4. 维保服务门户
@@ -261,7 +261,7 @@
 
 **逾期费收取**：逾期费在**归还验收时统一收取**（`InspectReturn` 计算，`overdue_daily_fee` 或默认 1.5× 日租金），从押金扣除。不再有每日 01:00 自动扣款（`OverdueDeductionScheduler` 仅做 `expired` 状态转移），不产生 `overdue_charges` 挂账。详见 `docs/cases/cases.md §2.5`。
 
-**订单完成结算**：订单进入 `completed` 状态时（good 验收自动、damaged 接受/申诉后员工点退款、损坏赔偿支付回调），执行差额结算：**正常返还只退押金**（押金不含乐币，不涉及退乐币，`p_refund = 0`）；**提前归还**按券后实际租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 的 `ratio_snapshot` 重算上限 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`，`p_refund = p_used − min(p_used, p_cap)`（整点），超额乐币退回原批次（保留原到期日），剩余现金按分账户走微信原路退款；取消订单全额退还实际使用乐币为独立合法路径；展示/账本分列现金退款/乐币退还/退款合计，`refund_records` 的 `method=wechat_pay` 仅含实际微信现金退款、乐币退还单列 `method=gift_points`；关单后 `total_spending += C1`（实付现金口径）；**不再发放退款返点**（#1945 取消"返点给自己"）。最后发送完成通知（标准收据 + 感谢 + 会员中心链接）。`DepositRefundScheduler` 仅作 `deposit_refunding` 超时兜底。详见 `docs/cases/cases.md §2.7` 与 `docs/cases/lease.md L-06`。
+**订单完成结算（#3710 状态机与义务解耦）**：金额定稿入口（`AgreeDamage` / `ResolveAppeal` / `InspectReturn(good)` / `ConfirmSettlement` / `StaffRefundOrder`）在同一链路落最终结算快照 `settlements`：`net_cash<0` 立即幂等创建唯一 pending `payment_shortfall`（不再创建 pending `damage`），订单直接 `completed`（补缴不阻塞完成，完成后仍可见可付）；`net_cash>0` 发起现金退款后 `settlement.refund_status=refunding`、订单 `deposit_refunding`（「结算处理中」）等待 `REFUND.SUCCESS` 回调置 `completed`；仅乐币恢复成功/无现金退款直接 `completed`。`orders.deposit_refunded` 仅在退款侧完成且无真实 pending shortfall 时置 true。**正常返还只退押金**（押金不含乐币，不涉及退乐币，`p_refund = 0`）；**提前归还**按券后实际租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 的 `ratio_snapshot` 重算上限 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`，`p_refund = p_used − min(p_used, p_cap)`（整点），超额乐币退回原批次（保留原到期日），乐币恢复 fail-closed（恢复额必须等于应退点数，失败回滚整个事务）；剩余现金按分账户走微信原路退款；取消订单全额退还实际使用乐币为独立合法路径；展示/账本分列现金退款/乐币退还/退款合计，`refund_records` 的 `method=wechat_pay` 仅含实际微信现金退款、乐币退还单列 `method=gift_points`；关单后 `total_spending += C1`（实付现金口径）；**不再发放退款返点**（#1945 取消"返点给自己"）。通知标题统一「结算通知」并按实际账户分列退乐币/退现金/补现金（不写「仅」），补缴通知仅围绕补缴义务、补缴成功独立幂等；财务/结算路径不再改写 `instruments.stock_status`（库存只由物理生命周期控制）；统一义务谓词仅含 pending `payment_shortfall` 与 `overdue_order`，账号注销 40922、新租/批量下单 409/40922 硬拦截，续租仅提示不阻断。`DepositRefundScheduler` 仅只读观察，不提前改订单/押金/库存/通知。详见 `docs/cases/cases.md §2.7` 与 `docs/cases/lease.md L-06`。
 
 ---
 

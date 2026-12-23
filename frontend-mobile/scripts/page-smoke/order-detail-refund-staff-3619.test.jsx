@@ -38,17 +38,26 @@ const setIdentity = () => {
 const queryTestId = (id) => document.body.querySelector(`[data-testid="${id}"]`)
 const bodyText = () => document.body.textContent || ''
 
-const orderState = (refundDone) => ({
+const orderState = (callbackDone, postSubmitted) => ({
   ...fixtures.order,
   id: ORDER_ID,
   order_no: 'ORDER-3619',
-  status: refundDone ? 'completed' : 'deposit_refunding',
-  settlement: null,
+  status: callbackDone ? 'completed' : 'deposit_refunding',
+  settlement: {
+    refund_method: 'wechat_pay',
+    refund_status: callbackDone ? 'completed' : (postSubmitted ? 'refunding' : 'pending'),
+    total_refund: 50000,
+    payable_shortfall: 0,
+    cash_refundable: 50000,
+    gift_points_refunded: 0,
+  },
 })
 
 const installRefundFetchMock = () => {
   const base = installFetchMock()
-  const state = { refundDone: false, postCount: 0, getCount: 0 }
+  // #3710: POST only submits the refund (refunding); order completes on
+  // REFUND.SUCCESS callback, simulated by flipping state.callbackDone.
+  const state = { callbackDone: false, postCount: 0, getCount: 0 }
   const fetchMock = vi.fn(async (input, init) => {
     const url = String(input)
     const method = String((init && init.method) || 'GET').toUpperCase()
@@ -56,12 +65,11 @@ const installRefundFetchMock = () => {
     if (url.includes(`/orders/${ORDER_ID}/agreement`)) return jsonPayload({ required: false })
     if (url.endsWith(`/orders/${ORDER_ID}/refund`) && method === 'POST') {
       state.postCount += 1
-      state.refundDone = true
       return jsonPayload(null)
     }
     if (url.endsWith(`/orders/${ORDER_ID}`) && method === 'GET') {
       state.getCount += 1
-      return jsonPayload(orderState(state.refundDone))
+      return jsonPayload(orderState(state.callbackDone, state.postCount > 0))
     }
     return base(input, init)
   })
@@ -117,7 +125,7 @@ const renderWeappOrderDetail = async () => {
 }
 
 describe('OD3619-H5 员工退款成功不跳顾客支付页', () => {
-  it('员工退款成功：POST 1 次、toast、刷新为已完成、留在订单详情且无阻断文案', async () => {
+  it('员工提交退款：toast 退款已提交处理中、保持结算处理中、回调后已完成且无阻断文案', async () => {
     const state = installRefundFetchMock()
     const nav = { pathname: '', search: '', visited: [], enteredPayment: false }
     await renderH5OrderDetail(nav)
@@ -131,30 +139,50 @@ describe('OD3619-H5 员工退款成功不跳顾客支付页', () => {
 
     fireEvent.click(btn)
     await waitFor(() => {
-      expect(state.refundDone).toBe(true)
-      expect(bodyText()).toContain('该订单已完成')
+      expect(state.postCount).toBe(1)
+      expect(state.getCount).toBeGreaterThan(getCountBefore)
+      expect(toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款已提交，处理中'))).toBe(true)
     }, { timeout: 20000 })
 
     const text = bodyText()
     const postOk = state.postCount === 1
-    const toastOk = toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款成功'))
+    const toastOk = toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款已提交，处理中'))
+    const noOldToast = !toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款成功'))
     const noPaymentNav = nav.pathname === `/staff/orders/${ORDER_ID}` && !nav.enteredPayment
-    const reloadedCompleted = state.getCount > getCountBefore
-      && text.includes('该订单已完成')
-      && queryTestId('staff-refund-btn') === null
+    const stillSettling = text.includes('结算处理中')
+      && text.includes('退款处理中')
+      && !text.includes('该订单已完成')
+      && queryTestId('staff-refund-btn') !== null
+    const processingBtn = (queryTestId('staff-refund-btn')?.textContent || '').includes('退款处理中')
     const noBlockedText = !text.includes('员工账户不支持支付') && !text.includes('暂无权限')
 
     emit(`H5_REFUND_POST=${bit(postOk)}`)
     emit(`H5_TOAST=${bit(toastOk)}`)
+    emit(`H5_NO_OLD_TOAST=${bit(noOldToast)}`)
     emit(`H5_NO_PAYMENT_NAV=${bit(noPaymentNav)}`)
-    emit(`H5_RELOADED_COMPLETED=${bit(reloadedCompleted)}`)
+    emit(`H5_STILL_SETTLING=${bit(stillSettling)}`)
+    emit(`H5_PROCESSING_BTN=${bit(processingBtn)}`)
     emit(`H5_NO_BLOCKED_TEXT=${bit(noBlockedText)}`)
 
     expect(postOk).toBe(true)
     expect(toastOk).toBe(true)
+    expect(noOldToast).toBe(true)
     expect(noPaymentNav).toBe(true)
-    expect(reloadedCompleted).toBe(true)
+    expect(stillSettling).toBe(true)
+    expect(processingBtn).toBe(true)
     expect(noBlockedText).toBe(true)
+
+    // Simulate REFUND.SUCCESS callback: next load is completed, button gone.
+    cleanup()
+    state.callbackDone = true
+    await renderH5OrderDetail(nav)
+    await waitFor(() => {
+      expect(bodyText()).toContain('该订单已完成')
+      expect(queryTestId('staff-refund-btn')).toBeNull()
+    }, { timeout: 20000 })
+    const completedOk = bodyText().includes('该订单已完成') && bodyText().includes('已退款')
+    emit(`H5_CALLBACK_COMPLETED=${bit(completedOk)}`)
+    expect(completedOk).toBe(true)
   })
 
   it('可证伪负例：修前形态跳转 /payment 命中员工阻断文案', async () => {
@@ -191,7 +219,7 @@ describe('OD3619-H5 员工退款成功不跳顾客支付页', () => {
 })
 
 describe('OD3619-WEAPP 员工退款成功不重定向顾客支付页', () => {
-  it('员工退款成功：POST 1 次、toast、不调用 redirectTo、刷新为已完成且无阻断文案', async () => {
+  it('员工提交退款：toast 退款已提交处理中、保持结算处理中、回调后已完成且不重定向', async () => {
     const state = installRefundFetchMock()
     const taro = (await import('@tarojs/taro')).default
     const redirectSpy = vi.spyOn(taro, 'redirectTo').mockImplementation(() => {})
@@ -206,31 +234,51 @@ describe('OD3619-WEAPP 员工退款成功不重定向顾客支付页', () => {
 
     fireEvent.click(btn)
     await waitFor(() => {
-      expect(state.refundDone).toBe(true)
-      expect(bodyText()).toContain('该订单已完成')
+      expect(state.postCount).toBe(1)
+      expect(state.getCount).toBeGreaterThan(getCountBefore)
+      expect(toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款已提交，处理中'))).toBe(true)
     }, { timeout: 20000 })
 
     const text = bodyText()
     const postOk = state.postCount === 1
-    const toastOk = toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款成功'))
+    const toastOk = toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款已提交，处理中'))
+    const noOldToast = !toastSpy.mock.calls.some((args) => String(args[0] || '').includes('退款成功'))
     const noPaymentRedirect = redirectSpy.mock.calls.length === 0
       && !redirectSpy.mock.calls.some((args) => String(args?.[0]?.url || args?.[0] || '').includes('/pages-weapp/payment/index?type=refund'))
-    const reloadedCompleted = state.getCount > getCountBefore
-      && text.includes('该订单已完成')
-      && queryTestId('staff-refund-btn') === null
+    const stillSettling = text.includes('结算处理中')
+      && text.includes('退款处理中')
+      && !text.includes('该订单已完成')
+      && queryTestId('staff-refund-btn') !== null
+    const processingBtn = (queryTestId('staff-refund-btn')?.textContent || '').includes('退款处理中')
     const noBlockedText = !text.includes('员工账户不支持支付') && !text.includes('暂无权限')
 
     emit(`WEAPP_REFUND_POST=${bit(postOk)}`)
     emit(`WEAPP_TOAST=${bit(toastOk)}`)
+    emit(`WEAPP_NO_OLD_TOAST=${bit(noOldToast)}`)
     emit(`WEAPP_NO_PAYMENT_REDIRECT=${bit(noPaymentRedirect)}`)
-    emit(`WEAPP_RELOADED_COMPLETED=${bit(reloadedCompleted)}`)
+    emit(`WEAPP_STILL_SETTLING=${bit(stillSettling)}`)
+    emit(`WEAPP_PROCESSING_BTN=${bit(processingBtn)}`)
     emit(`WEAPP_NO_BLOCKED_TEXT=${bit(noBlockedText)}`)
 
     expect(postOk).toBe(true)
     expect(toastOk).toBe(true)
+    expect(noOldToast).toBe(true)
     expect(noPaymentRedirect).toBe(true)
-    expect(reloadedCompleted).toBe(true)
+    expect(stillSettling).toBe(true)
+    expect(processingBtn).toBe(true)
     expect(noBlockedText).toBe(true)
+
+    // Simulate REFUND.SUCCESS callback: next load is completed, button gone.
+    cleanup()
+    state.callbackDone = true
+    await renderWeappOrderDetail()
+    await waitFor(() => {
+      expect(bodyText()).toContain('该订单已完成')
+      expect(queryTestId('staff-refund-btn')).toBeNull()
+    }, { timeout: 20000 })
+    const completedOk = bodyText().includes('该订单已完成') && bodyText().includes('已退款')
+    emit(`WEAPP_CALLBACK_COMPLETED=${bit(completedOk)}`)
+    expect(completedOk).toBe(true)
   })
 
   it('可证伪负例：修前形态触发 Taro.redirectTo 到顾客支付页', async () => {

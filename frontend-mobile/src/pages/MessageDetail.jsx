@@ -120,10 +120,11 @@ export default function MessageDetail() {
       }
       // 需补缴：跳付款（H5/weapp 入口与 OrderDetail「去支付」一致）
       const orderId = actionData.order_id || order?.id || ''
+      const payType = result.data?.payment_type === 'payment_shortfall' ? 'payment_shortfall' : 'damage'
       if (env.isMiniProgram) {
-        Taro.redirectTo({ url: `/pages-weapp/payment/index?type=damage&id=${orderId}` })
+        Taro.redirectTo({ url: `/pages-weapp/payment/index?type=${payType}&id=${orderId}` })
       } else {
-        navigate(`/payment?type=damage&id=${orderId}`)
+        navigate(`/payment?type=${payType}&id=${orderId}`)
       }
     } catch (err) {
       dialog.toast('操作失败: ' + (err.message || '未知错误'))

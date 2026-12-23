@@ -27,15 +27,17 @@ type RenewalCalculateRequest struct {
 }
 
 type RenewalCalculateResponse struct {
-	RenewalCost       float64                `json:"renewal_cost"`
-	OverdueBalance    float64                `json:"overdue_balance"`
-	TotalAmount       float64                `json:"total_amount"`
-	NewEndDate        string                 `json:"new_end_date"`
-	MinAdditionalDays int                    `json:"min_additional_days"`
-	TierBreakdown     []services.TierSegment `json:"tier_breakdown"`
-	DailyRate         float64                `json:"daily_rate"`
-	OverdueDailyRate  float64                `json:"overdue_daily_rate"`
-	OverdueDays       int                    `json:"overdue_days"`
+	RenewalCost           float64                      `json:"renewal_cost"`
+	OverdueBalance        float64                      `json:"overdue_balance"`
+	TotalAmount           float64                      `json:"total_amount"`
+	NewEndDate            string                       `json:"new_end_date"`
+	MinAdditionalDays     int                          `json:"min_additional_days"`
+	TierBreakdown         []services.TierSegment       `json:"tier_breakdown"`
+	DailyRate             float64                      `json:"daily_rate"`
+	OverdueDailyRate      float64                      `json:"overdue_daily_rate"`
+	OverdueDays           int                          `json:"overdue_days"`
+	PendingObligations    []services.PendingObligation `json:"pending_obligations,omitempty"`
+	HasPendingObligations bool                         `json:"has_pending_obligations"`
 }
 
 type RenewalConfirmRequest struct {
@@ -148,6 +150,12 @@ func CalculateRenewal(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": err.Error()})
 		return
 	}
+	obligations, oblErr := services.ListPendingObligations(db, order.UserID, time.Now())
+	if oblErr != nil {
+		log.Printf("[CalculateRenewal] obligation lookup failed for order %s: %v", orderID, oblErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询待补缴义务失败，请稍后重试"})
+		return
+	}
 
 	startDate := parseDatePtr(order.StartDate)
 	endDate := parseDatePtr(order.EndDate)
@@ -211,15 +219,17 @@ func CalculateRenewal(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
 		"data": RenewalCalculateResponse{
-			RenewalCost:       renewalCost,
-			OverdueBalance:    overdueBalance,
-			TotalAmount:       renewalCost + overdueBalance,
-			NewEndDate:        newEndDate.Format("2006-01-02"),
-			MinAdditionalDays: minAdditionalDays,
-			TierBreakdown:     tierBreakdown,
-			DailyRate:         baseRate,
-			OverdueDailyRate:  0,
-			OverdueDays:       overdueDays,
+			RenewalCost:           renewalCost,
+			OverdueBalance:        overdueBalance,
+			TotalAmount:           renewalCost + overdueBalance,
+			NewEndDate:            newEndDate.Format("2006-01-02"),
+			MinAdditionalDays:     minAdditionalDays,
+			TierBreakdown:         tierBreakdown,
+			DailyRate:             baseRate,
+			OverdueDailyRate:      0,
+			OverdueDays:           overdueDays,
+			PendingObligations:    obligations,
+			HasPendingObligations: len(obligations) > 0,
 		},
 	})
 }

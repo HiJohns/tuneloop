@@ -14,6 +14,7 @@ import (
 	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 )
 
@@ -56,6 +57,13 @@ func staffOrdersSeed(t *testing.T, tenantID, orgID, userID string) (string, stri
 	}
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
+	tno := "stafforders" + uuid.NewString()[:10]
+	require.NoError(t, db.Create(&models.OrderPaymentRecord{
+		ID: uuid.NewString(), TenantID: tenantID, OrgID: &orgID, UserID: userID,
+		OrderID: &order.ID, OrderType: "rent", OutTradeNo: &tno,
+		Amount: order.CashPaid, Type: "payment", Status: "paid", Method: strPtr("mock"),
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}).Error)
 	return order.ID, inst.ID
 }
 
@@ -127,6 +135,9 @@ func TestStaffOrderDetail_RoleGate(t *testing.T) {
 // TestStaffOrderActions verifies the deposit_refunding → staff refund →
 // completed flow (#1611 regression of #1607).
 func TestStaffOrderActions(t *testing.T) {
+	stub := &refundStub3710{}
+	wechatpay.SetClientForTesting(stub, &wechatpay.Config{NotifyURL: "http://localhost/notify", RefundNotifyURL: "http://localhost/notify"})
+	t.Cleanup(wechatpay.ResetGlobalForTesting)
 	tenantID := "00000000-0000-4000-8000-0000000000d1"
 	orgID := "00000000-0000-4000-8000-0000000000d2"
 	customerID := "00000000-0000-4000-8000-0000000000d3"
@@ -152,5 +163,19 @@ func TestStaffOrderActions(t *testing.T) {
 
 	var updated models.Order
 	require.NoError(t, db.First(&updated, "id = ?", orderID).Error)
-	require.Equal(t, models.OrderStatusCompleted, updated.Status, "refund closes the order (L-04)")
+	require.Equal(t, models.OrderStatusDepositRefunding, updated.Status, "cash refund pending keeps order deposit_refunding")
+	require.False(t, updated.DepositRefunded)
+	var st models.Settlement
+	require.NoError(t, db.Where("order_id = ?", orderID).First(&st).Error)
+	require.Equal(t, refundStatusRefunding, st.RefundStatus)
+	var rr models.OrderRefundRecord
+	require.NoError(t, db.Where("order_id = ?", orderID).Order("created_at DESC").First(&rr).Error)
+	require.NotNil(t, rr.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *rr.OutRefundNo, RefundID: "wx-staff-orders", EventType: "REFUND.SUCCESS",
+	}))
+	require.NoError(t, db.First(&updated, "id = ?", orderID).Error)
+	require.Equal(t, models.OrderStatusCompleted, updated.Status, "REFUND.SUCCESS closes the order")
 }

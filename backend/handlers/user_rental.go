@@ -25,6 +25,31 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// rejectPendingObligations enforces the #3710 platform-wide new-lease gate:
+// pending payment_shortfall or overdue unreturned orders block new orders with
+// the unified 409/40922 structured obligation list; query failure is fail-closed.
+func rejectPendingObligations(c *gin.Context, db *gorm.DB, localUserID string) bool {
+	obligations, err := services.ListPendingObligations(db, localUserID, time.Now())
+	if err != nil {
+		log.Printf("[order-gate] pending obligation query failed user=%s: %v", localUserID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询待补缴义务失败，请稍后重试"})
+		return true
+	}
+	if len(obligations) == 0 {
+		return false
+	}
+	c.JSON(http.StatusConflict, gin.H{
+		"code":    40922,
+		"message": "您存在待补缴或逾期未归还义务，请先处理后再下单",
+		"data": gin.H{
+			"reason": "pending_obligations",
+			"count":  len(obligations),
+			"items":  obligations,
+		},
+	})
+	return true
+}
+
 type pointsUsageError struct {
 	Code    int
 	Message string
@@ -555,6 +580,9 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
+		return
+	}
+	if rejectPendingObligations(c, db, userID) {
 		return
 	}
 
@@ -1157,6 +1185,9 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
+		return
+	}
+	if rejectPendingObligations(c, db, userID) {
 		return
 	}
 

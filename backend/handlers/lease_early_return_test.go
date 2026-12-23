@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 )
 
@@ -177,7 +178,7 @@ func TestLeaseEarlyReturn(t *testing.T) {
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code)
-	testutil.AssertState(t, orderID, models.OrderStatusCompleted)
+	testutil.AssertState(t, orderID, models.OrderStatusDepositRefunding)
 
 	// Step 7: Settlement — actual days = delivered..scan (28 days),
 	// rent payable = 28×100 = 2800, refund = 3000+500-2800 = 700.
@@ -196,10 +197,22 @@ func TestLeaseEarlyReturn(t *testing.T) {
 	assert.Equal(t, "pending", refundRecord.Status)           // #1806: async refund → pending until callback
 	assert.Equal(t, models.Cents(70000), refundRecord.Amount) // #1806
 
-	// Step 9: Instrument returned to available.
+	// Step 9: Instrument returned to available by physical inspection.
 	var instrument models.Instrument
 	require.NoError(t, db.Where("id = ?", instrumentID).First(&instrument).Error)
 	assert.Equal(t, models.StockStatusAvailable, instrument.StockStatus)
+
+	// Step 10: REFUND.SUCCESS callback completes settlement/order/deposit.
+	require.NotNil(t, refundRecord.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *refundRecord.OutRefundNo, RefundID: "wx-lease-early", EventType: "REFUND.SUCCESS",
+	}))
+	testutil.AssertState(t, orderID, models.OrderStatusCompleted)
+	var after models.Order
+	require.NoError(t, db.Where("id = ?", orderID).First(&after).Error)
+	assert.True(t, after.DepositRefunded)
 }
 
 // Ensure unused imports compile even when the test DB is skipped.
