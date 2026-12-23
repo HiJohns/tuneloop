@@ -469,8 +469,27 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 				tx.Model(&report).Update("deposit_deducted", gorm.Expr("deposit"))
 			}
 		}
+		var existingSt models.Settlement
+		hasSt := tx.Where("order_id = ?", orderID).First(&existingSt).Error == nil
 		if err := settleShortfallPaymentTx(tx, orderID, record.Amount, record.UserID); err != nil {
 			return fmt.Errorf("settle damage payment: %w", err)
+		}
+		if !hasSt {
+			var rentPaid int64
+			if err := tx.Model(&models.OrderPaymentRecord{}).
+				Where("order_id = ? AND order_type = ? AND status = ?", orderID, "rent", "paid").
+				Count(&rentPaid).Error; err != nil {
+				return fmt.Errorf("count rent paid for damage settlement: %w", err)
+			}
+			if rentPaid > 0 {
+				var order models.Order
+				if err := tx.Where("id = ?", orderID).First(&order).Error; err != nil {
+					return err
+				}
+				if _, _, err := finalizeSettlementTx(tx, order, nil, "damage-payment"); err != nil {
+					return fmt.Errorf("finalize damage payment: %w", err)
+				}
+			}
 		}
 		return nil
 	case "loss":
