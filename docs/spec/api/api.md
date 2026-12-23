@@ -6905,23 +6905,38 @@ POST /api/appeals
 POST /api/appeals/:id/agree
 ```
 
-**响应**（#1858 / #3710 语义补录；金额全部分）:
+**响应**（#1858 / #3710 语义补录；金额全部分；两类互斥分支）:
+
+分支 A（`net_cash < 0`，需补缴；订单 `completed` 不阻塞完成）:
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "请完成支付",
   "data": {
-    "damage_report": { "id": "uuid", "status": "agreed" },
-    "order_status": "deposit_refunding",
-    "deposit_deducted": 100,
-    "payment_required": false,
-    "amount": 0,
-    "payment_type": "payment_shortfall"
+    "payment_required": true,
+    "amount": 140.0,
+    "payment_type": "payment_shortfall",
+    "damage_report_id": "uuid"
   }
 }
 ```
-- #3710 定稿即落最终 settlement 快照：`net_cash<0` 立即创建唯一 pending `payment_shortfall`（不再创建 pending `damage` 记录），返回 `payment_required=true`、`amount`（元，= `-net_cash`）、`payment_type:"payment_shortfall"`，订单 `completed`（补缴不阻塞完成）；`net_cash>0` 订单 `deposit_refunding`、`settlement.refund_status=refunding` 等待 `REFUND.SUCCESS`；仅乐币/无现金退款直接 `completed`；不再写 `instruments.stock_status`
-- `order_status` 仍为前端分流依据：`deposit_refunding` = 现金退款处理中（不得引导付款）；`completed` 且 `payment_required=true` 才进入补缴支付页
+
+分支 B（`net_cash >= 0`，无需补缴；无现金退款或仅乐币 → `order_status=completed`；`net_cash > 0` 现金退款处理中 → `order_status=deposit_refunding`）:
+```json
+{
+  "code": 20000,
+  "message": "操作成功",
+  "data": {
+    "damage_report": { "id": "uuid", "status": "agreed" },
+    "order_status": "completed",
+    "deposit_deducted": 100,
+    "payment_required": false,
+    "amount": 0
+  }
+}
+```
+- #3710 定稿即落最终 settlement 快照：`net_cash<0` 立即创建唯一 pending `payment_shortfall`（不再创建 pending `damage` 记录），返回分支 A：`payment_required=true`、`amount`（元，= `-net_cash`）、`payment_type:"payment_shortfall"`，订单 `completed`（补缴不阻塞完成）；`net_cash>0` 返回分支 B 且订单 `deposit_refunding`、`settlement.refund_status=refunding` 等待 `REFUND.SUCCESS`；仅乐币/无现金退款返回分支 B 且直接 `completed`；不再写 `instruments.stock_status`
+- 前端分流以 `payment_required` 为准：仅 `payment_required=true` 进入补缴支付页（`payment_type="payment_shortfall"`）；`payment_required=false` 时 toast 后返回，`order_status=deposit_refunding` 表示现金退款处理中（不得引导付款），`order_status=completed` 表示已完成（也不得引导付款）
 - 幂等（#1858）：定损已处理（非 `pending`）时重复同意返回
   `code: 40900, message: "定损已处理，请勿重复操作"`——不重复落账/不重复发通知
 - `POST /api/appeals`（申诉）同守卫：非 `pending` → `code: 40900`

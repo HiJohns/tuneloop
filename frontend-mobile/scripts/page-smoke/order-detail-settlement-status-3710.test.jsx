@@ -1,13 +1,14 @@
 // #3710 R7：前端标签 / 退款状态 / 完成后补缴 / 注销逾期标签（H5 + weapp + PC 静态）。
 // 证据 token 走 process.stdout（setup.js 已 mock console.log）。
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { render, cleanup, fireEvent, waitFor, screen } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import Taro from '@tarojs/taro'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { installFetchMock, makeToken, customerToken } from './mock-platform'
 import { fixtures } from './fixtures'
-import { dialog } from '../../src/platform'
+import { dialog, env } from '../../src/platform'
 
 const emit = (token) => process.stdout.write(`${token}\n`)
 const bit = (v) => (v ? '1' : '0')
@@ -222,6 +223,93 @@ describe('AC3710 账号注销 40922 逾期未还标签', () => {
     const ok = bodyText().includes('逾期未还') && bodyText().includes('已逾期')
     emit(`ACCOUNT_CANCEL_OVERDUE_LABEL=${bit(ok)}`)
     expect(ok).toBe(true)
+  })
+})
+
+describe('AC3710 定损通知同意分流（H5 + weapp）', () => {
+  it('completed + payment_required=false 不跳转支付页', async () => {
+    const REPORT_ID = 'report-3710-accept'
+    const NOTIF_ID = 'n-3710-accept'
+    const base = installFetchMock()
+    const fetchMock = vi.fn(async (input, init) => {
+      const url = String(input)
+      const method = String((init && init.method) || 'GET').toUpperCase()
+      if (url.endsWith(`/notifications/${NOTIF_ID}`)) {
+        return jsonPayload({
+          notification: {
+            id: NOTIF_ID, type: 'damage', title: '定损通知', content: '验收发现损坏',
+            created_at: '2026-12-23T00:00:00Z', action_type: 'damage_accept_reject',
+            ref_type: 'damage_report', ref_id: REPORT_ID, status: 'read',
+            action_data: JSON.stringify({ damage_amount: 0, deposit: 0, order_id: ORDER_ID }),
+          },
+          ref: {
+            damage_report: { id: REPORT_ID, damage_amount: 0, damage_description: '无', status: 'pending' },
+            order: { id: ORDER_ID, deposit: 0 },
+            damage: { report_id: REPORT_ID, damage_amount: 0, shortfall: 0, refund: 0, actual_rent_amount: 0, status: 'pending' },
+          },
+        })
+      }
+      if (url.includes('/notifications/') && url.endsWith('/read') && method === 'POST') return jsonPayload(null)
+      if (url.includes('/appeals/') && url.endsWith('/agree') && method === 'POST') {
+        return jsonPayload({
+          damage_report: { id: REPORT_ID, status: 'agreed' },
+          order_status: 'completed', deposit_deducted: 0, payment_required: false, amount: 0,
+        })
+      }
+      return base(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { default: MessageDetail } = await import('../../src/pages/MessageDetail')
+    let landing = { path: '/message-detail' }
+    function Probe() {
+      const loc = useLocation()
+      landing = { path: loc.pathname }
+      return <div>{loc.pathname}</div>
+    }
+    window.history.replaceState({}, '', `/message-detail?id=${NOTIF_ID}`)
+    render(
+      <MemoryRouter initialEntries={[`/message-detail?id=${NOTIF_ID}`]}>
+        <Routes>
+          <Route path="/message-detail" element={<MessageDetail />} />
+          <Route path="/messages" element={<Probe />} />
+          <Route path="/payment" element={<Probe />} />
+          <Route path="*" element={<Probe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const acceptH5 = await waitFor(() => screen.getByText('接受'), { timeout: 20000 })
+    fireEvent.click(acceptH5)
+    await waitFor(() => expect(landing.path).toBe('/messages'), { timeout: 10000 })
+    const h5Ok = landing.path !== '/payment'
+    cleanup()
+
+    const originalMiniProgram = env.isMiniProgram
+    const redirectSpy = vi.spyOn(Taro, 'redirectTo').mockImplementation(() => {})
+    let weappOk = false
+    try {
+      env.isMiniProgram = true
+      fetchMock.mockClear()
+      window.history.replaceState({}, '', `/message-detail?id=${NOTIF_ID}`)
+      render(
+        <MemoryRouter initialEntries={[`/message-detail?id=${NOTIF_ID}`]}>
+          <Routes>
+            <Route path="/message-detail" element={<MessageDetail />} />
+            <Route path="*" element={<div>OTHER</div>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const acceptWeapp = await waitFor(() => screen.getByText('接受'), { timeout: 10000 })
+      fireEvent.click(acceptWeapp)
+      await waitFor(() => expect(redirectSpy).toHaveBeenCalled(), { timeout: 10000 })
+      const urls = redirectSpy.mock.calls.map((call) => String(call[0]?.url || ''))
+      weappOk = urls.includes('/pages-weapp/messages/index')
+        && urls.every((url) => !url.includes('/payment'))
+    } finally {
+      env.isMiniProgram = originalMiniProgram
+      redirectSpy.mockRestore()
+    }
+    emit(`ACCEPT_COMPLETED_NO_PAY_NAV=${bit(h5Ok && weappOk)}`)
+    expect(h5Ok && weappOk).toBe(true)
   })
 })
 

@@ -573,6 +573,22 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		return
 	}
 
+	// #3710 Bug2: good inspection finalizes settlement/shortfall/points restore
+	// in the same transaction as the return writes. Any failure rolls back
+	// completely (order stays returning, stock unchanged, no report/log/
+	// settlement/shortfall/history/notification residue).
+	tx := db.Begin()
+	if tx.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to start transaction: " + tx.Error.Error()})
+		return
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			tx.Rollback()
+		}
+	}()
+
 	// Create the unified damage report (#1708): every acceptance — including
 	// good (no damage) — writes one row (the legacy assessment table is gone).
 	// The report also backs the damage notification's accept/reject buttons
@@ -606,7 +622,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	if req.AdditionalShippingFee > 0 {
 		report.AdditionalShippingFee = models.FromYuan(req.AdditionalShippingFee)
 	}
-	if err := db.Create(&report).Error; err != nil {
+	if err := tx.Create(&report).Error; err != nil {
 		// Red line: never swallow — the damage report backs the
 		// accept/reject notification; a silent failure leaves the
 		// customer without the damage notice (#1706).
@@ -635,7 +651,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 				SortOrder:    i,
 				CreatedAt:    time.Now(),
 			}
-			if err := db.Create(&media).Error; err != nil {
+			if err := tx.Create(&media).Error; err != nil {
 				log.Printf("[InspectReturn] Failed to save photo %d: %v", i, err)
 			}
 		}
@@ -651,7 +667,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	}
 	// deposit_refunded is set true by executeRefund after the actual refund
 	// runs (not at status change time) — see #1530.
-	if err := db.Model(&models.Order{}).Where("id = ?", orderID).Updates(updateFields).Error; err != nil {
+	if err := tx.Model(&models.Order{}).Where("id = ?", orderID).Updates(updateFields).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update order status: " + err.Error()})
 		return
 	}
@@ -661,7 +677,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	if req.Condition == "damaged" {
 		logEvent = "已定损，等待顾客确认"
 	}
-	if err := db.Create(&models.OrderLog{
+	if err := tx.Create(&models.OrderLog{
 		OrderID:      orderID,
 		Event:        logEvent,
 		OperatorID:   stringPtr(middleware.GetUserID(ctx)),
@@ -709,7 +725,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		}
 	}
 	if overdueDays > 0 {
-		overdueDailyRate = loadOverdueDailyRate(db, order.InstrumentID, order)
+		overdueDailyRate = loadOverdueDailyRate(tx, order.InstrumentID, order)
 		overdueFee = math.Round(overdueDailyRate*float64(overdueDays)*100) / 100
 	}
 
@@ -722,7 +738,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		overdueFee = req.OverdueFee
 	}
 	if overdueDays > 0 || overdueFee > 0 {
-		db.Model(&models.DamageReport{}).Where("id = ?", report.ID).
+		tx.Model(&models.DamageReport{}).Where("id = ?", report.ID).
 			Updates(map[string]interface{}{"overdue_days": overdueDays, "overdue_fee": models.FromYuan(overdueFee)})
 	}
 
@@ -735,9 +751,9 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		// site; otherwise resolve the order's org to a site primary key.
 		// #2511: the fallback must never write the org ID (cross-domain) —
 		// keep the previous value and WARN when nothing resolves.
-		if siteID := resolveOperatorSiteID(db, userID); siteID != nil {
+		if siteID := resolveOperatorSiteID(tx, userID); siteID != nil {
 			updates["current_site_id"] = *siteID
-		} else if resolved := resolveSiteIDByOrg(db, order.OrgID); resolved != "" {
+		} else if resolved := resolveSiteIDByOrg(tx, order.OrgID); resolved != "" {
 			updates["current_site_id"] = resolved
 		} else {
 			log.Printf("[WARN] #1889/#2511: no site resolved for instrument %s entering repair (operator has no site membership; order org %q maps to no site)", order.InstrumentID, order.OrgID)
@@ -745,7 +761,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	} else {
 		updates = map[string]interface{}{"stock_status": models.StockStatusAvailable, "repair_status": nil}
 	}
-	if err := db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
+	if err := tx.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
 		Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update instrument status: " + err.Error()})
 		return
@@ -758,7 +774,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	var finalResult *settlementResult
 	var shortfallAmount int64
 	if req.Condition == "good" {
-		if err := db.Model(&models.ForwardingSession{}).
+		if err := tx.Model(&models.ForwardingSession{}).
 			Where("order_id = ? AND direction = ?", orderID, models.ForwardingDirectionReturn).
 			Where("status IN ?", []string{models.ForwardingStatusLastMile, models.ForwardingStatusDelivered}).
 			Updates(map[string]interface{}{
@@ -767,12 +783,12 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 			}).Error; err != nil {
 			log.Printf("[InspectReturn] complete return session failed: %v", err)
 		}
-		if err := db.Where("id = ?", orderID).First(&completedOrder).Error; err != nil {
+		if err := tx.Where("id = ?", orderID).First(&completedOrder).Error; err != nil {
 			log.Printf("[InspectReturn] Failed to reload order for settlement: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
 			return
 		}
-		result, st, err := finalizeSettlementTx(db, completedOrder, nil, "inspect-return-good")
+		result, st, err := finalizeSettlementTx(tx, completedOrder, nil, "inspect-return-good")
 		if err != nil {
 			log.Printf("[InspectReturn] finalize failed for order %s: %v", orderID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
@@ -780,10 +796,10 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		}
 		finalResult = result
 		shortfallAmount = result.cashShortfallValue()
-		if err := db.Where("id = ?", orderID).First(&completedOrder).Error; err == nil {
+		if err := tx.Where("id = ?", orderID).First(&completedOrder).Error; err == nil {
 			newStatus = completedOrder.Status
 		}
-		notificationContent = buildRefundReceipt(db, completedOrder, result)
+		notificationContent = buildRefundReceipt(tx, completedOrder, result)
 		if st != nil {
 			notificationContent += "\n" + settlementAccountLines(result, st.RefundStatus)
 		}
@@ -800,7 +816,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		ChangedBy:  stringPtr(userID),
 		ChangedAt:  time.Now(),
 	}
-	if err := db.Create(&history).Error; err != nil {
+	if err := tx.Create(&history).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to record status history: " + err.Error()})
 		return
 	}
@@ -828,7 +844,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 			refID = damageReportID
 		}
 	} else {
-		actionData = strPtr(buildRefundActionData(db, completedOrder, finalResult))
+		actionData = strPtr(buildRefundActionData(tx, completedOrder, finalResult))
 	}
 	notification := models.Notification{
 		TenantID:   tenantID,
@@ -843,12 +859,17 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 		ActionData: actionData,
 		Status:     "unread",
 	}
-	if err := db.Create(&notification).Error; err != nil {
+	if err := tx.Create(&notification).Error; err != nil {
 		// Red line: never swallow — the customer must receive the damage /
 		// completion notice; a silent failure hides it (#1706).
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "通知创建失败，请重试"})
 		return
 	}
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交验收结果失败，请重试"})
+		return
+	}
+	committed = true
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,

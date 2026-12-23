@@ -54,11 +54,14 @@ func asInt64(v interface{}) (int64, bool) {
 }
 
 // isStaleShortfallRow implements the #1838 residue predicate: a pending
-// payment_shortfall row is historical residue when a later paid/closed
+// payment_shortfall obligation row is historical residue when a later settled
 // shortfall/damage record exists for the same order, when the latest
 // settlement snapshot says net_cash >= 0 (no current cash shortfall), or when
-// the order is cancelled/transferred. Legacy pending rows without a settlement
-// snapshot are treated as real unless a later paid/closed record exists.
+// the order is cancelled/transferred. A timeout-closed prepay attempt carries
+// out_trade_no and is NOT settlement evidence; only paid records (including a
+// waived payment) or a later closed obligation row (no out_trade_no) count.
+// Legacy pending rows without a settlement snapshot are treated as real
+// unless such settled evidence exists.
 func isStaleShortfallRow(db *gorm.DB, row pendingShortfallRow) (bool, error) {
 	if row.OrderID == nil || *row.OrderID == "" {
 		return true, nil
@@ -68,8 +71,8 @@ func isStaleShortfallRow(db *gorm.DB, row pendingShortfallRow) (bool, error) {
 	}
 	var later int64
 	if err := db.Model(&models.OrderPaymentRecord{}).
-		Where("order_id = ? AND id <> ? AND order_type IN ? AND status IN ? AND created_at >= ?",
-			*row.OrderID, row.ID, []string{"payment_shortfall", "damage"}, []string{"paid", "closed"}, row.CreatedAt).
+		Where("order_id = ? AND id <> ? AND order_type IN ? AND created_at >= ? AND (status = ? OR (status = ? AND (out_trade_no IS NULL OR out_trade_no = '')))",
+			*row.OrderID, row.ID, []string{"payment_shortfall", "damage"}, row.CreatedAt, "paid", "closed").
 		Count(&later).Error; err != nil {
 		return false, fmt.Errorf("check later settled shortfall records: %w", err)
 	}

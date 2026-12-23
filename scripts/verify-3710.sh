@@ -156,9 +156,9 @@ run_row() {
   local row="$1"
   case "$row" in
     r1)
-      run_go_tokens r1 ./handlers '^(Test3710_FinalizeCreatesShortfallImmediately|Test3710_CompletedOrderExposesPendingShortfall|Test3710_StaleShortfallReaped)$' \
+      run_go_tokens r1 ./handlers '^(Test3710_FinalizeCreatesShortfallImmediately|Test3710_CompletedOrderExposesPendingShortfall|Test3710_StaleShortfallReaped|Test3710_ClosedPrepayAttemptKeepsObligation)$' \
         SETTLEMENT_FINALIZE_TEST_EXIT \
-        IMMEDIATE_SHORTFALL COMPLETED_VISIBLE_SHORTFALL STALE_SHORTFALL_REAPED SHORTFALL_IDEMPOTENT
+        IMMEDIATE_SHORTFALL COMPLETED_VISIBLE_SHORTFALL STALE_SHORTFALL_REAPED SHORTFALL_IDEMPOTENT CLOSED_ATTEMPT_KEEPS_OBLIGATION
       ;;
     r2)
       run_go_tokens r2 ./handlers '^(Test3710_RefundLifecycleCallback|Test3710_RefundFailureRetry|Test3710_PointsOnlyCompletes|Test3710_DepositRefundedGuarded)$' \
@@ -194,9 +194,9 @@ run_row() {
       return "$failed"
       ;;
     r5)
-      run_go_tokens r5 ./handlers '^(Test3710_PointsRestoreFailClosedConfirmAndExecute|Test3710_CancelOrderPointsRestoreFailClosed)$' \
+      run_go_tokens r5 ./handlers '^(Test3710_PointsRestoreFailClosedConfirmAndExecute|Test3710_CancelOrderPointsRestoreFailClosed|Test3710_InspectReturnPointsRestoreRollback)$' \
         POINTS_FAILCLOSED_TEST_EXIT \
-        CONFIRM_POINTS_ROLLBACK EXECUTE_POINTS_ROLLBACK CANCEL_POINTS_ROLLBACK NO_PARTIAL_SETTLEMENT
+        CONFIRM_POINTS_ROLLBACK EXECUTE_POINTS_ROLLBACK CANCEL_POINTS_ROLLBACK NO_PARTIAL_SETTLEMENT INSPECT_RETURN_POINTS_ROLLBACK
       ;;
     r6)
       run_go_tokens r6 ./handlers '^Test3710_NotificationsIndependent$' \
@@ -215,13 +215,14 @@ run_row() {
       [ "$rc" -eq 0 ] || exit_val=1
       emit MOBILE_SETTLEMENT_UI_TEST_EXIT "$exit_val"
       expect MOBILE_SETTLEMENT_UI_TEST_EXIT "$exit_val" 0 || failed=1
-      local status_label refund_proc refund_fail shortfall_visible cancel_label pc_label
+      local status_label refund_proc refund_fail shortfall_visible cancel_label pc_label accept_no_pay
       status_label="$(tok "$log" STATUS_LABEL_SETTLING)"
       refund_proc="$(tok "$log" REFUND_STATUS_PROCESSING)"
       refund_fail="$(tok "$log" REFUND_STATUS_FAILED)"
       shortfall_visible="$(tok "$log" SHORTFALL_VISIBLE_COMPLETED)"
       cancel_label="$(tok "$log" ACCOUNT_CANCEL_OVERDUE_LABEL)"
       pc_label="$(tok "$log" PC_LABEL_SETTLING)"
+      accept_no_pay="$(tok "$log" ACCEPT_COMPLETED_NO_PAY_NAV)"
       local staff_proc=0
       if [ "$(tok "$log" H5_STILL_SETTLING)" = "1" ] && [ "$(tok "$log" WEAPP_STILL_SETTLING)" = "1" ] \
         && [ "$(tok "$log" H5_PROCESSING_BTN)" = "1" ] && [ "$(tok "$log" WEAPP_PROCESSING_BTN)" = "1" ] \
@@ -236,6 +237,7 @@ run_row() {
       emit SHORTFALL_VISIBLE_COMPLETED "$shortfall_visible"
       emit ACCOUNT_CANCEL_OVERDUE_LABEL "$cancel_label"
       emit PC_LABEL_SETTLING "$pc_label"
+      emit ACCEPT_COMPLETED_NO_PAY_NAV "$accept_no_pay"
       expect STATUS_LABEL_SETTLING "$status_label" 1 || failed=1
       expect REFUND_STATUS_PROCESSING "$refund_proc" 1 || failed=1
       expect REFUND_STATUS_FAILED "$refund_fail" 1 || failed=1
@@ -243,6 +245,7 @@ run_row() {
       expect SHORTFALL_VISIBLE_COMPLETED "$shortfall_visible" 1 || failed=1
       expect ACCOUNT_CANCEL_OVERDUE_LABEL "$cancel_label" 1 || failed=1
       expect PC_LABEL_SETTLING "$pc_label" 1 || failed=1
+      expect ACCEPT_COMPLETED_NO_PAY_NAV "$accept_no_pay" 1 || failed=1
       if [ "$rc" -ne 0 ]; then tail -n 80 "$log" >&2 || true; fi
       return "$failed"
       ;;

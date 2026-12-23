@@ -246,3 +246,52 @@ func Test3710_RenewalPromptDoesNotBlock(t *testing.T) {
 	fmt.Printf("RENEWAL_PROMPT_NO_BLOCK=1\n")
 	fmt.Printf("RENEWAL_CLEARS_EXPIRED=1\n")
 }
+
+func Test3710_ClosedPrepayAttemptKeepsObligation(t *testing.T) {
+	db, user, inst := seedBase3710(t, "available")
+	order := seedShortfallOrder3710(t, db, user, inst, models.OrderStatusCompleted)
+	obligationCreated := time.Now().Add(-2 * time.Hour)
+	obligation := models.OrderPaymentRecord{
+		ID: uuid.NewString(), TenantID: user.TenantID, OrgID: &user.OrgID, UserID: user.ID,
+		OrderID: &order.ID, OrderType: "payment_shortfall", Amount: models.FromYuan(140),
+		Type: "payment", Status: "pending", CreatedAt: obligationCreated, UpdatedAt: obligationCreated,
+	}
+	require.NoError(t, db.Create(&obligation).Error)
+	// A later prepay attempt (out_trade_no set) timed out and the scheduler
+	// marked it closed. It is not settlement evidence and must not reap the
+	// real pending obligation.
+	outTradeNo := "paymentshortf" + uuid.NewString()[:8]
+	attempt := models.OrderPaymentRecord{
+		ID: uuid.NewString(), TenantID: user.TenantID, OrgID: &user.OrgID, UserID: user.ID,
+		OrderID: &order.ID, OrderType: "payment_shortfall", OutTradeNo: &outTradeNo,
+		Amount: models.FromYuan(140), Type: "payment", Status: "closed",
+		CreatedAt: time.Now().Add(-time.Hour), UpdatedAt: time.Now(),
+	}
+	require.NoError(t, db.Create(&attempt).Error)
+
+	items, err := services.ListPendingObligations(db, user.ID, time.Now())
+	require.NoError(t, err)
+	require.Len(t, items, 1, "timeout-closed prepay attempt must not hide the real obligation")
+	require.Equal(t, "payment_shortfall", items[0].Type)
+	require.Equal(t, order.ID, items[0].OrderID)
+	require.Equal(t, int64(14000), items[0].Amount)
+	var reloaded models.OrderPaymentRecord
+	require.NoError(t, db.Where("id = ?", obligation.ID).First(&reloaded).Error)
+	require.Equal(t, "pending", reloaded.Status, "real pending obligation must not be reaped")
+
+	handler := NewUserRentalHandler()
+	router := router3710(testutil.MakeOrderingCustomer(user.IAMSub), func(r *gin.Engine) {
+		r.POST("/api/user/orders", handler.CreateOrder)
+	})
+	body := map[string]interface{}{
+		"instrument_id": uuid.NewString(), "start_date": "2026-12-24", "end_date": "2026-12-26",
+		"rent_days": 3, "deposit_tier": "full", "deposit_credit_path": "internal",
+	}
+	raw, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest("POST", "/api/user/orders", bytes.NewReader(raw)))
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"code":40922`)
+	require.Contains(t, w.Body.String(), `"pending_obligations"`)
+	fmt.Printf("CLOSED_ATTEMPT_KEEPS_OBLIGATION=1\n")
+}

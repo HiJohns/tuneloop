@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -95,4 +96,39 @@ func Test3710_CancelOrderPointsRestoreFailClosed(t *testing.T) {
 	require.NoError(t, fx.db.Model(&models.OrderRefundRecord{}).Where("order_id = ?", order.ID).Count(&refunds).Error)
 	require.Zero(t, refunds)
 	fmt.Printf("CANCEL_POINTS_ROLLBACK=1\n")
+}
+
+func Test3710_InspectReturnPointsRestoreRollback(t *testing.T) {
+	fx, order, inst := seedPointsFailFixture3710(t, models.OrderStatusReturning)
+	staffID := uuid.NewString()
+	actor := testutil.MakeSiteMember(fx.user.TenantID, fx.user.OrgID, staffID)
+	r := router3710(actor, func(r *gin.Engine) {
+		r.PUT("/api/warehouse/orders/:id/return-inspect", (&WarehouseHandler{}).InspectReturn)
+	})
+	body, _ := json.Marshal(map[string]interface{}{
+		"instrument_sn": inst.SN, "scan_time": "2026-08-01T12:00:00Z",
+		"condition": "good", "notes": "ok", "photos": []string{"/uploads/media/x.jpg"},
+	})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("PUT", "/api/warehouse/orders/"+order.ID+"/return-inspect", bytes.NewReader(body)))
+	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+
+	var after models.Order
+	require.NoError(t, fx.db.Where("id = ?", order.ID).First(&after).Error)
+	require.Equal(t, models.OrderStatusReturning, after.Status, "good inspect must roll back to returning")
+	var instAfter models.Instrument
+	require.NoError(t, fx.db.Where("id = ?", inst.ID).First(&instAfter).Error)
+	require.Equal(t, models.StockStatusRented, instAfter.StockStatus, "stock status must roll back")
+	var settlementCount, shortfallCount, reportCount, historyCount, notifCount int64
+	require.NoError(t, fx.db.Model(&models.Settlement{}).Where("order_id = ?", order.ID).Count(&settlementCount).Error)
+	require.Zero(t, settlementCount, "failed points restore must roll back settlement")
+	require.NoError(t, fx.db.Model(&models.OrderPaymentRecord{}).Where("order_id = ? AND order_type = ?", order.ID, "payment_shortfall").Count(&shortfallCount).Error)
+	require.Zero(t, shortfallCount, "failed points restore must not leave pending shortfall")
+	require.NoError(t, fx.db.Model(&models.DamageReport{}).Where("lease_id = ?", order.ID).Count(&reportCount).Error)
+	require.Zero(t, reportCount, "damage report must roll back with transaction")
+	require.NoError(t, fx.db.Model(&models.OrderStatusHistory{}).Where("order_id = ?", order.ID).Count(&historyCount).Error)
+	require.Zero(t, historyCount, "status history must roll back with transaction")
+	require.NoError(t, fx.db.Model(&models.Notification{}).Where("ref_id = ?", order.ID).Count(&notifCount).Error)
+	require.Zero(t, notifCount, "notification must roll back with transaction")
+	fmt.Printf("INSPECT_RETURN_POINTS_ROLLBACK=1\n")
 }
