@@ -3,8 +3,8 @@
 ### Build & Gate
 
 - evidence: `docs/evidence/3710/evidence.json`
-- build: 1.0.a167b31af41b
-- commit: a167b31af41b3a81d4ffd958e5ba9ccf03c77160
+- build: 1.0.07b5c994c807
+- commit: 07b5c994c8076de11578e24d0b27e7773b4f592c
 - dirty: false
 - gate: PENDING (pre-ready-3710.json 将在提交证据包后生成)
 - evidence rows: 9/9 PASS
@@ -83,8 +83,8 @@
 
 ### Provenance
 
-- build: 1.0.a167b31af41b
-- commit: a167b31af41b3a81d4ffd958e5ba9ccf03c77160
+- build: 1.0.07b5c994c807
+- commit: 07b5c994c8076de11578e24d0b27e7773b4f592c
 - dirty: false
 - plan_sha256: dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4
 - head: 待证据提交后更新

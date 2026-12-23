@@ -1,4 +1,4 @@
-# build=1.0.a167b31af41b # commit=a167b31af41b3a81d4ffd958e5ba9ccf03c77160 # dirty=false
+# build=1.0.07b5c994c807 # commit=07b5c994c8076de11578e24d0b27e7773b4f592c # dirty=false
 # r9 backend_build=0 backend_reg=0 eslint=0 mobile_reg=0 h5=0 weapp=0 raw_html=0
 BACKEND_BUILD_EXIT=0
 BACKEND_REGRESSION_EXIT=0
