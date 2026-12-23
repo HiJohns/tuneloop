@@ -55,6 +55,7 @@ docs/evidence/3710/R9-regression-build.txt
 docs/evidence/3710/changed-files.txt
 docs/evidence/3710/evidence.json
 docs/evidence/3710/plan.md
+docs/evidence/3710/pre-ready-3710.json
 docs/evidence/3710/work-summary.md
 docs/spec/api/api.md
 docs/spec/features.md
