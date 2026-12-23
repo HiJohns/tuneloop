@@ -1,4 +1,4 @@
-# build=1.0.67c80a24c0fc # commit=67c80a24c0fc1250d3eda5cf589863c75f0e2eaf # dirty=false
+# build=1.0.04582abff673 # commit=04582abff6732e6f171b7119d75edc14ca618529 # dirty=false
 # r8 api_obligation=1 api_refund=1 ui_label=1 features=1 cases=1 rules=1
 DOC_API_OBLIGATION=1
 DOC_API_REFUND_LIFECYCLE=1

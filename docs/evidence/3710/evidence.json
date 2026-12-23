@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3710,
-  "build": "1.0.67c80a24c0fc",
-  "commit": "67c80a24c0fc1250d3eda5cf589863c75f0e2eaf",
+  "build": "1.0.04582abff673",
+  "commit": "04582abff6732e6f171b7119d75edc14ca618529",
   "dirty": false,
   "plan_sha256": "dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4",
   "environment": "heavy node worktree (branch issue-3710, base origin/develop 9f137a0b0, includes #3709 merge 82c1f9ffb)；定向 Go handler/services tests on PostgreSQL 127.0.0.1:15433；Node v22.23.4；重命令经 heavy-run.sh --scope host",
@@ -22,7 +22,7 @@
         "docs/evidence/3710/R1-finalize-shortfall.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`SETTLEMENT_FINALIZE_TEST_EXIT=0` `IMMEDIATE_SHORTFALL=1` `COMPLETED_VISIBLE_SHORTFALL=1` `STALE_SHORTFALL_REAPED=1` `SHORTFALL_IDEMPOTENT=1`",
-      "actual": "PASS：exit 0；SETTLEMENT_FINALIZE_TEST_EXIT=0 IMMEDIATE_SHORTFALL=1 COMPLETED_VISIBLE_SHORTFALL=1 STALE_SHORTFALL_REAPED=1 SHORTFALL_IDEMPOTENT=1；VERIFY: PASS；RESULT: PASS",
+      "actual": "PASS：exit 0；SETTLEMENT_FINALIZE_TEST_EXIT=0 IMMEDIATE_SHORTFALL=1 COMPLETED_VISIBLE_SHORTFALL=1 STALE_SHORTFALL_REAPED=1 SHORTFALL_IDEMPOTENT=1 CLOSED_ATTEMPT_KEEPS_OBLIGATION=1；VERIFY: PASS；RESULT: PASS",
       "expected": "同左",
       "negative": "定稿不建 settlement/shortfall；重复创建；完成后隐藏 payable_shortfall；#1838 残留未关闭/仍暴露；任一 token 反向",
       "negative_result": "已执行负例检测：AgreeDamage/ResolveAppeal/InspectReturn(good) 定稿即落最终 settlement 与唯一 pending payment_shortfall；重复 agree 幂等；完成后 GetOrder 仍返回 payable_shortfall；历史残留 pending 行被 reaper 关闭不暴露。",
@@ -78,7 +78,7 @@
         "docs/evidence/3710/R5-points-failclosed.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`POINTS_FAILCLOSED_TEST_EXIT=0` `CONFIRM_POINTS_ROLLBACK=1` `EXECUTE_POINTS_ROLLBACK=1` `CANCEL_POINTS_ROLLBACK=1` `NO_PARTIAL_SETTLEMENT=1`",
-      "actual": "PASS：exit 0；POINTS_FAILCLOSED_TEST_EXIT=0 CONFIRM_POINTS_ROLLBACK=1 EXECUTE_POINTS_ROLLBACK=1 CANCEL_POINTS_ROLLBACK=1 NO_PARTIAL_SETTLEMENT=1；VERIFY: PASS；RESULT: PASS",
+      "actual": "PASS：exit 0；POINTS_FAILCLOSED_TEST_EXIT=0 CONFIRM_POINTS_ROLLBACK=1 EXECUTE_POINTS_ROLLBACK=1 CANCEL_POINTS_ROLLBACK=1 NO_PARTIAL_SETTLEMENT=1 INSPECT_RETURN_POINTS_ROLLBACK=1；VERIFY: PASS；RESULT: PASS",
       "expected": "同左",
       "negative": "恢复额不足/错误只 log 继续；失败后残留 settlement/refund/shortfall/取消状态；任一 token 反向",
       "negative_result": "已执行负例检测：乐币恢复不足/缺失时 ConfirmSettlement/executeRefund/CancelOrderByCustomer 返回显式错误并回滚，无 settlement/退款/短补缴/订单状态/库存半成功。",
@@ -106,7 +106,7 @@
         "docs/evidence/3710/R7-mobile-settlement-ui.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_SETTLEMENT_UI_TEST_EXIT=0` `STATUS_LABEL_SETTLING=1` `REFUND_STATUS_PROCESSING=1` `REFUND_STATUS_FAILED=1` `STAFF_REFUND_PROCESSING=1` `SHORTFALL_VISIBLE_COMPLETED=1` `ACCOUNT_CANCEL_OVERDUE_LABEL=1` `PC_LABEL_SETTLING=1`",
-      "actual": "PASS：exit 0；MOBILE_SETTLEMENT_UI_TEST_EXIT=0 STATUS_LABEL_SETTLING=1 REFUND_STATUS_PROCESSING=1 REFUND_STATUS_FAILED=1 STAFF_REFUND_PROCESSING=1 SHORTFALL_VISIBLE_COMPLETED=1 ACCOUNT_CANCEL_OVERDUE_LABEL=1 PC_LABEL_SETTLING=1；VERIFY: PASS；RESULT: PASS",
+      "actual": "PASS：exit 0；MOBILE_SETTLEMENT_UI_TEST_EXIT=0 STATUS_LABEL_SETTLING=1 REFUND_STATUS_PROCESSING=1 REFUND_STATUS_FAILED=1 STAFF_REFUND_PROCESSING=1 SHORTFALL_VISIBLE_COMPLETED=1 ACCOUNT_CANCEL_OVERDUE_LABEL=1 PC_LABEL_SETTLING=1 ACCEPT_COMPLETED_NO_PAY_NAV=1；VERIFY: PASS；RESULT: PASS",
       "expected": "同左",
       "negative": "仍显示押金退款中/押金退还中；refunding/failed 文案缺失；员工退款本地强制 completed/旧 toast；completed 隐藏去补缴；overdue_order 标签缺失；PC 标签未改；任一 token 反向",
       "negative_result": "已执行负例检测：H5/weapp 真实 render 显示「结算处理中」「退款处理中」「退款失败」；员工提交退款 toast「退款已提交，处理中」且保持结算处理中/按钮处理中，回调后完成；completed+pending shortfall 仍展示需补缴与去补缴；续租提示非阻断；注销 overdue_order 显示「逾期未还/已逾期」；PC/后端标签静态断言通过。",
