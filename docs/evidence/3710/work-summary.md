@@ -6,7 +6,7 @@
 - build: 1.0.ac2fe52711f1
 - commit: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
 - dirty: false
-- gate: PASS (pre-ready-3710.json @ 20261223-122527; P5 full gate HEAD failures subset of origin/develop)
+- gate: PASS (pre-ready-3710.json @ 20261223-172844; P5 full gate HEAD failures subset of origin/develop)
 - evidence rows: 9/9 PASS
 
 ### Selector / Checks
@@ -87,7 +87,7 @@
 - commit: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
 - dirty: false
 - plan_sha256: dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4
-- head: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
+- head: cec523043a36d0cb48b85998bad2c0b4d6b5cd60
 
 ### 契约三向核对
 
