@@ -620,25 +620,22 @@ func GetOrder(c *gin.Context) {
 	var settlementData map[string]interface{}
 	settlementData = fetchSettlementData(db, order.ID)
 
-	// #1785: query pending payment_shortfall record so the detail page can
-	// show "需补缴" and a payment button.
-	// #1838: 仅未结清订单暴露待补缴——completed/returned 等结清态可能残留
-	// 悬挂 pending 行（waived 结清前创建的），暴露会导致重复补缴入口。
-	shortfallUnsettled := map[string]bool{
-		models.OrderStatusReturning:             true,
-		models.OrderStatusPendingDamageResponse: true,
-		models.OrderStatusDamageAppealing:       true,
-		models.OrderStatusDepositRefunding:      true,
+	// #3710: expose real pending shortfall regardless of order status
+	// (completed orders keep the obligation visible/payable; stale #1838
+	// residue is reaped and never exposed).
+	obligations, oblErr := services.ListPendingObligations(db, order.UserID, time.Now())
+	if oblErr != nil {
+		log.Printf("[GetOrder] obligation lookup failed for order %s: %v", order.ID, oblErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询待补缴义务失败，请稍后重试"})
+		return
 	}
-	var shortfallRecord models.OrderPaymentRecord
-	if shortfallUnsettled[order.Status] {
-		if err := db.Where("order_id = ? AND order_type = ? AND status = ?",
-			order.ID, "payment_shortfall", "pending").
-			Order("created_at DESC").First(&shortfallRecord).Error; err == nil {
+	for _, obl := range obligations {
+		if obl.Type == "payment_shortfall" && obl.OrderID == order.ID {
 			if settlementData == nil {
 				settlementData = map[string]interface{}{}
 			}
-			settlementData["payable_shortfall"] = int64(shortfallRecord.Amount)
+			settlementData["payable_shortfall"] = obl.Amount
+			break
 		}
 	}
 
@@ -1379,7 +1376,6 @@ func CancelOrderByCustomer(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
 		return
 	}
-
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 
@@ -1388,12 +1384,6 @@ func CancelOrderByCustomer(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
-
-	// Verify ownership: resolve local user from IAM sub
-	// #2079: identity-keyed lookup must be tenant-scope-immune (#2078 family) —
-	// a staff-context JWT carries the org tenant while self-registered users
-	// have tenant_id=zero-UUID; the scoped query missed the row and the
-	// ownership check 403'd even for the order owner's own staff identity.
 	userID := middleware.GetUserID(ctx)
 	var localUser models.User
 	if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
@@ -1403,10 +1393,6 @@ func CancelOrderByCustomer(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该订单"})
 		return
 	}
-
-	// Only allow cancellation from cancellable states (aligned with frontend
-	// cancel button visibility in OrderDetail.jsx). in_transit is excluded —
-	// shipped orders must go through return/settlement instead.
 	switch order.Status {
 	case models.OrderStatusReserved, models.OrderStatusPaid,
 		models.OrderStatusPendingShipment:
@@ -1414,19 +1400,19 @@ func CancelOrderByCustomer(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "当前订单状态不允许取消"})
 		return
 	}
-
-	// Remember old status before updating
 	oldStatus := order.Status
-
-	// Restore instrument availability
-	db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).Update("stock_status", models.StockStatusAvailable)
-
-	if err := db.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
+	tx := db.Begin()
+	if err := tx.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
+		Update("stock_status", models.StockStatusAvailable).Error; err != nil {
+		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
 		return
 	}
-
-	// Record status history
+	if err := tx.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
 	history := models.OrderStatusHistory{
 		ID:         uuid.New().String(),
 		TenantID:   order.TenantID,
@@ -1437,12 +1423,22 @@ func CancelOrderByCustomer(c *gin.Context) {
 		ChangedBy:  stringPtr(userID),
 		ChangedAt:  time.Now(),
 	}
-	db.Create(&history)
+	if err := tx.Create(&history).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
+	if err := refundOrderPointsFailClosedTx(tx, &order); err != nil {
+		tx.Rollback()
+		log.Printf("[CancelOrderByCustomer] points restore failed for %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消失败，请稍后重试"})
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
 
-	// Refund prepaid points if used
-	refundOrderPoints(db, &order)
-
-	// For paid/pending_shipment orders, create refund session and return navigation
 	if oldStatus == models.OrderStatusPaid || oldStatus == models.OrderStatusPendingShipment {
 		refundAmount := effectiveCashPaid(db, order)
 		refundStatus := ""
@@ -1459,7 +1455,6 @@ func CancelOrderByCustomer(c *gin.Context) {
 				CreatedAt:   time.Now(),
 				UpdatedAt:   time.Now(),
 			}
-			// Initiate the original-path refund with WeChat Pay
 			var paymentRecord models.OrderPaymentRecord
 			if err := db.Where("order_id = ? AND order_type = ? AND status = ?", orderID, "rent", "paid").
 				First(&paymentRecord).Error; err == nil && paymentRecord.OutTradeNo != nil && paymentRecord.Amount > 0 {
@@ -1507,7 +1502,6 @@ func CancelOrderByCustomer(c *gin.Context) {
 		})
 		return
 	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
 		"data": gin.H{
@@ -1528,50 +1522,43 @@ func StaffCancelOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
 		return
 	}
-
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	// #2881：reason 可空（body 可选）。io.EOF = 未传 → 保持 reason 空；
-	// 坏 JSON / 类型错 → 400/40002 + bindmsg（禁止静默吞错）。
 	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
-
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
 		return
 	}
-
 	if order.Status != models.OrderStatusPaid && order.Status != models.OrderStatusPendingShipment {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅当订单状态为已支付或待发货时，员工才能取消订单"})
 		return
 	}
-
 	oldStatus := order.Status
-
-	// Restore instrument availability
-	db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).Update("stock_status", models.StockStatusAvailable)
-
-	if err := db.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
-		return
-	}
-
-	// Resolve operator identity (IAM sub → local user name)
 	operatorID := middleware.GetUserID(ctx)
 	operatorName := ""
 	var localUser models.User
 	if err := db.Where("iam_sub = ?", operatorID).First(&localUser).Error; err == nil && localUser.Name != "" {
 		operatorName = localUser.Name
 	}
-
-	// Record status history
+	tx := db.Begin()
+	if err := tx.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
+		Update("stock_status", models.StockStatusAvailable).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
+	if err := tx.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
 	history := models.OrderStatusHistory{
 		ID:         uuid.New().String(),
 		TenantID:   order.TenantID,
@@ -1582,39 +1569,42 @@ func StaffCancelOrder(c *gin.Context) {
 		ChangedBy:  stringPtr(operatorID),
 		ChangedAt:  time.Now(),
 	}
-	db.Create(&history)
-
-	// Record order log with reason
+	if err := tx.Create(&history).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
 	logEvent := "员工取消订单"
 	if req.Reason != "" {
 		logEvent = fmt.Sprintf("员工取消订单: %s", req.Reason)
 	}
-	db.Create(&models.OrderLog{
-		OrderID:      orderID,
-		Event:        logEvent,
-		OperatorID:   stringPtr(operatorID),
-		OperatorName: stringPtr(operatorName),
-		CreatedAt:    time.Now(),
-	})
+	if err := tx.Create(&models.OrderLog{
+		OrderID: orderID, Event: logEvent, OperatorID: stringPtr(operatorID),
+		OperatorName: stringPtr(operatorName), CreatedAt: time.Now(),
+	}).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
+	if err := refundOrderPointsFailClosedTx(tx, &order); err != nil {
+		tx.Rollback()
+		log.Printf("[StaffCancelOrder] points restore failed for %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消失败，请稍后重试"})
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
+		return
+	}
 
-	// Refund prepaid points if used
-	refundOrderPoints(db, &order)
-
-	// Initiate original-path refund with WeChat Pay（#2281：账本净额为唯一口径）
 	refundAmount := effectiveCashPaid(db, order)
 	refundStatus := ""
 	if refundAmount > 0 {
 		outRefundNo := fmt.Sprintf("scn_%s_%d", orderID[:8], time.Now().Unix())
 		refundRecord := models.OrderRefundRecord{
-			ID:          uuid.New().String(),
-			TenantID:    order.TenantID,
-			OrderID:     &orderID,
-			Amount:      refundAmount,
-			OutRefundNo: &outRefundNo,
-			Reason:      strPtr("员工取消订单"),
-			Status:      "pending",
-			CreatedAt:   time.Now(),
-			UpdatedAt:   time.Now(),
+			ID: uuid.New().String(), TenantID: order.TenantID, OrderID: &orderID,
+			Amount: refundAmount, OutRefundNo: &outRefundNo, Reason: strPtr("员工取消订单"),
+			Status: "pending", CreatedAt: time.Now(), UpdatedAt: time.Now(),
 		}
 		var paymentRecord models.OrderPaymentRecord
 		if err := db.Where("order_id = ? AND order_type = ? AND status = ?", orderID, "rent", "paid").
@@ -1623,12 +1613,9 @@ func StaffCancelOrder(c *gin.Context) {
 			cfg := wechatpay.GetConfig()
 			client := wechatpay.GetClient()
 			_, refundErr := client.Refund(context.Background(), wechatpay.RefundParams{
-				OutTradeNo:   *paymentRecord.OutTradeNo,
-				OutRefundNo:  outRefundNo,
-				TotalAmount:  int64(paymentRecord.Amount),
-				RefundAmount: int64(refundAmount),
-				Reason:       "员工取消订单",
-				NotifyURL:    cfg.RefundNotifyURL,
+				OutTradeNo: *paymentRecord.OutTradeNo, OutRefundNo: outRefundNo,
+				TotalAmount: int64(paymentRecord.Amount), RefundAmount: int64(refundAmount),
+				Reason: "员工取消订单", NotifyURL: cfg.RefundNotifyURL,
 			})
 			if refundErr != nil {
 				refundRecord.Status = "failed"
@@ -1640,15 +1627,11 @@ func StaffCancelOrder(c *gin.Context) {
 		db.Create(&refundRecord)
 		refundStatus = refundRecord.Status
 	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
 		"data": gin.H{
-			"order_id":      orderID,
-			"old_status":    oldStatus,
-			"new_status":    models.OrderStatusCancelled,
-			"refund_amount": refundAmount,
-			"refund_status": refundStatus,
+			"order_id": orderID, "old_status": oldStatus, "new_status": models.OrderStatusCancelled,
+			"refund_amount": refundAmount, "refund_status": refundStatus,
 		},
 	})
 }
@@ -2009,22 +1992,10 @@ func AdminUpdateOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "更新成功"})
 }
 
-// refundOrderPoints returns prepaid and gift points used in an order to the user's wallet.
-func refundOrderPoints(db *gorm.DB, order *models.Order) {
-	if order.PrepaidPointsUsed > 0 {
-		db.Model(&models.User{}).Where("id = ?", order.UserID).
-			Update("prepaid_points", gorm.Expr("prepaid_points + ?", order.PrepaidPointsUsed))
-	}
-	if order.GiftPointsUsed > 0 {
-		// #1947 Sub-D / #1983: 按消费逆序恢复原批次（transaction = 该订单 rent 支付记录 ID）；
-		// 批次 SUM 为余额唯一真源，不再写 promo_points 快照。
-		var refundPayRec models.OrderPaymentRecord
-		if err := db.Where("order_id = ? AND order_type = ? AND status = ?", order.ID, "rent", "paid").First(&refundPayRec).Error; err == nil && refundPayRec.ID != "" {
-			if _, rerr := services.RestorePointsByTransaction(db, order.UserID, refundPayRec.ID, order.GiftPointsUsed); rerr != nil {
-				log.Printf("[Order] restore points batches failed: %v", rerr)
-			}
-		}
-	}
+// refundOrderPoints restores prepaid/gift points and returns an explicit error
+// when the actual restoration does not match the expected amount (#3710 §5).
+func refundOrderPoints(db *gorm.DB, order *models.Order) error {
+	return refundOrderPointsFailClosedTx(db, order)
 }
 
 func GetOrdersByOutTradeNo(c *gin.Context) {

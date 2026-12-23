@@ -230,23 +230,26 @@ func runDamage3602Scenario(t *testing.T, db *gorm.DB, fx damage3602Fixture) dama
 
 	var rec models.OrderPaymentRecord
 	require.NoError(t, db.Where("order_id = ? AND order_type = ? AND status = ?",
-		fx.Order.ID, "damage", "pending").First(&rec).Error)
+		fx.Order.ID, "payment_shortfall", "pending").First(&rec).Error)
 	agreePending := int64(rec.Amount)
-	require.Equal(t, int64(11000), agreePending, "pending damage payment = 11000")
+	require.Equal(t, int64(11000), agreePending, "pending payment_shortfall = 11000")
 
 	// #3602 Bug1: AgreeDamage payment path must emit a payment notification
 	// whose action_data carries the single-source pay_amount, and
 	// GetNotificationDetail merges it into ref so MessageDetail's button shows
 	// ¥110.00 rather than the stale damage−deposit fallback (¥100.00).
 	var payNotif models.Notification
-	require.NoError(t, db.Where("user_id = ? AND type = ? AND ref_id = ?",
-		fx.UserID, "payment", fx.Order.ID).Order("created_at DESC").First(&payNotif).Error,
-		"AgreeDamage payment path must create a payment notification")
+	require.NoError(t, db.Where("user_id = ? AND action_type = ? AND ref_id = ?",
+		fx.UserID, "payment_shortfall", fx.Order.ID).Order("created_at DESC").First(&payNotif).Error,
+		"AgreeDamage shortfall path must create a shortfall obligation notification")
 	require.NotNil(t, payNotif.ActionData, "notification action_data present")
-	require.Equal(t, "payment", payNotif.ActionType, "notification action_type = payment")
+	require.Equal(t, "payment_shortfall", payNotif.ActionType, "notification action_type = payment_shortfall")
+	require.Equal(t, "订单需补缴", payNotif.Title)
 	var ad map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*payNotif.ActionData), &ad))
 	require.Equal(t, float64(11000), ad["pay_amount"], "notification action_data.pay_amount = 11000")
+	require.Equal(t, float64(11000), ad["shortfall_amount"], "notification action_data.shortfall_amount = 11000")
+	require.NotNil(t, ad["breakdown"], "notification action_data.breakdown present")
 
 	reqNotif := httptest.NewRequest("GET", "/api/user/notifications/"+payNotif.ID, nil)
 	wNotif := httptest.NewRecorder()

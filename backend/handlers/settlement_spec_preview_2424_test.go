@@ -6,9 +6,11 @@ package handlers
 // （666.67 / 506.67 / 0）同时成立；R2 由既有结算用例回归。
 
 import (
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm/clause"
@@ -16,6 +18,7 @@ import (
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
+	"tuneloop-backend/services/wechatpay"
 )
 
 // seedSpecPreviewFixture 复刻 #2339 fixture：cash 2000 / gift 1000 / deposit 500，
@@ -62,6 +65,27 @@ func seedSpecPreviewFixture(t *testing.T) models.Order {
 	}
 	testfixtures.SeedOrderParents(t, db, &order)
 	require.NoError(t, db.Create(&order).Error)
+	tradeNo := "spec2424" + uuid.NewString()[:10]
+	rentRecID := uuid.NewString()
+	require.NoError(t, db.Create(&models.OrderPaymentRecord{
+		ID: rentRecID, TenantID: tenantID, OrgID: &orgID, UserID: userID,
+		OrderID: &order.ID, OutTradeNo: &tradeNo, OrderType: "rent",
+		Amount: order.CashPaid, GiftPointsUsed: order.GiftPointsUsed,
+		Type: "payment", Status: "paid", Method: strPtr("mock"),
+		CreatedAt: returnedAt, UpdatedAt: returnedAt,
+	}).Error)
+	if order.GiftPointsUsed > 0 {
+		batchID := uuid.NewString()
+		require.NoError(t, db.Create(&models.PointBatch{
+			ID: batchID, UserID: userID, SourceType: "signup",
+			AmountCents: order.GiftPointsUsed, RemainingCents: 0,
+			AcquiredAt: returnedAt,
+		}).Error)
+		require.NoError(t, db.Create(&models.PointBatchConsumption{
+			ID: uuid.NewString(), TransactionID: rentRecID, BatchID: batchID,
+			AmountCents: order.GiftPointsUsed, ConsumedAt: returnedAt,
+		}).Error)
+	}
 	return order
 }
 
@@ -222,6 +246,9 @@ func seedNetCashOrder_2424(t *testing.T, cashYuan float64) models.Order {
 // DB settlements.cash_refundable 落实际退款净额（D3）。
 func TestExecuteRefundNet_2424(t *testing.T) {
 	t.Run("net_positive_refunds_4000_cents", func(t *testing.T) {
+		stub := &refundStub3710{}
+		wechatpay.SetClientForTesting(stub, &wechatpay.Config{NotifyURL: "http://localhost/notify", RefundNotifyURL: "http://localhost/notify"})
+		t.Cleanup(wechatpay.ResetGlobalForTesting)
 		order := seedSpecPreviewFixture(t)
 		db := testfixtures.GetTestDB(t)
 
@@ -233,11 +260,18 @@ func TestExecuteRefundNet_2424(t *testing.T) {
 		var settlement models.Settlement
 		require.NoError(t, db.Where("order_id = ?", order.ID).First(&settlement).Error)
 		require.Equal(t, models.FromYuan(40), settlement.CashRefundable, "DB 存净额 4000 分")
-		require.Equal(t, "completed", settlement.RefundStatus)
+		require.Equal(t, "refunding", settlement.RefundStatus, "cash refund waits for REFUND.SUCCESS")
 
 		var refund models.OrderRefundRecord
 		require.NoError(t, db.Where("order_id = ?", order.ID).First(&refund).Error)
 		require.Equal(t, models.FromYuan(40), refund.Amount, "实际退款 = net 4000 分")
+		require.Equal(t, "pending", refund.Status)
+		require.NotNil(t, refund.OutRefundNo)
+		cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+		cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+		require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{OutRefundNo: *refund.OutRefundNo, RefundID: "wx-spec-2424", EventType: "REFUND.SUCCESS"}))
+		require.NoError(t, db.Where("order_id = ?", order.ID).First(&settlement).Error)
+		require.Equal(t, "completed", settlement.RefundStatus)
 
 		var shortfallCount int64
 		db.Model(&models.OrderPaymentRecord{}).
@@ -261,7 +295,7 @@ func TestExecuteRefundNet_2424(t *testing.T) {
 
 		var settlement models.Settlement
 		require.NoError(t, db.Where("order_id = ?", order.ID).First(&settlement).Error)
-		require.Equal(t, "pending", settlement.RefundStatus)
+		require.Equal(t, "completed", settlement.RefundStatus, "pending shortfall does not block completion")
 		require.Equal(t, models.Cents(0), settlement.CashRefundable, "补缴场景无退款净额")
 
 		var refundCount int64

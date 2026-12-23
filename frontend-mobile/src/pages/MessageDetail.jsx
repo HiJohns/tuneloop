@@ -111,20 +111,26 @@ export default function MessageDetail() {
         goBack()
         return
       }
-      // #1858: 按服务端真实结果分流——order_status=deposit_refunding 即退款方向，
-      // 绝不再把退款单导向付款页（84ab8ebd 实证：应退 ¥0.34 却被引导付 ¥0.01）。
-      if (result.data?.order_status === 'deposit_refunding') {
-        dialog.toast('已接受定损，退款将在 3-5 个工作日内原路退回')
-        goBack()
+      const agreeData = result.data || {}
+      // #1858/#3710: 仅 payment_required=true 才进入付款页；completed/no-payment
+      // 与 deposit_refunding（现金退款处理中）都不得导向付款页。
+      if (agreeData.payment_required === true) {
+        // 需补缴：跳付款（H5/weapp 入口与 OrderDetail「去支付」一致）
+        const orderId = actionData.order_id || order?.id || ''
+        const payType = agreeData.payment_type === 'payment_shortfall' ? 'payment_shortfall' : 'damage'
+        if (env.isMiniProgram) {
+          Taro.redirectTo({ url: `/pages-weapp/payment/index?type=${payType}&id=${orderId}` })
+        } else {
+          navigate(`/payment?type=${payType}&id=${orderId}`)
+        }
         return
       }
-      // 需补缴：跳付款（H5/weapp 入口与 OrderDetail「去支付」一致）
-      const orderId = actionData.order_id || order?.id || ''
-      if (env.isMiniProgram) {
-        Taro.redirectTo({ url: `/pages-weapp/payment/index?type=damage&id=${orderId}` })
+      if (agreeData.order_status === 'deposit_refunding') {
+        dialog.toast('已接受定损，退款将在 3-5 个工作日内原路退回')
       } else {
-        navigate(`/payment?type=damage&id=${orderId}`)
+        dialog.toast('已接受定损，订单已完成')
       }
+      goBack()
     } catch (err) {
       dialog.toast('操作失败: ' + (err.message || '未知错误'))
       setAccepting(false)

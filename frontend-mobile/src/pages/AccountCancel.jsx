@@ -40,18 +40,20 @@ const ORDER_STATUS_LABELS = {
   in_lease: '租赁中',
   returning: '归还中',
   returned: '已归还',
-  deposit_refunding: '押金退款中',
+  deposit_refunding: '结算处理中',
   damage_appealing: '定损申诉',
   pending_damage_response: '待回应定损',
 }
 
 const BILL_TYPE_LABELS = {
   payment_shortfall: '欠款',
+  overdue_order: '逾期未还',
   settlement_refund: '退款待处理',
 }
 
 const BILL_STATUS_LABELS = {
   pending: '待处理',
+  expired: '已逾期',
 }
 
 // 主动注销复用既有退出登录的会话键集合（Profile.jsx），另加权限缓存；

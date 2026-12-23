@@ -191,7 +191,7 @@ func TestOrderDetailScope3515(t *testing.T) {
 		"returned": "已归还", "completed": "已完成", "cancelled": "已取消", "expired": "已超期",
 		"settlement_confirmed": "结算确认", "renewed": "已续期", "pickup_confirmed": "已提货",
 		"damage_assessed": "定损完成", "return_inspected": "验货完成", "reserved": "未支付",
-		"deposit_refunding": "押金退款中", "damage_appealing": "定损申诉",
+		"deposit_refunding": "结算处理中", "damage_appealing": "定损申诉",
 		"pending_damage_response": "待回应定损", "transferred": "已过户", "amount_edited": "修改金额",
 	}
 	eventLabelOK := true

@@ -42,7 +42,7 @@ func orderEventLabel(event string) string {
 	case "reserved":
 		return "未支付"
 	case "deposit_refunding":
-		return "押金退款中"
+		return "结算处理中"
 	case "damage_appealing":
 		return "定损申诉"
 	case "pending_damage_response":

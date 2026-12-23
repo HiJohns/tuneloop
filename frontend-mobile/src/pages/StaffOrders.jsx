@@ -53,7 +53,7 @@ const STATUS_LABELS = {
   returning: t('归还中'), returned: t('已归还'), completed: t('已完成'),
   cancelled: t('已取消'), expired: t('超期'), transferred: t('已过户'),
   damage_appealing: t('定损申诉'), pending_damage_response: t('待回应定损'),
-  deposit_refunding: t('押金退款中'),
+  deposit_refunding: t('结算处理中'),
 }
 
 const STATUS_COLORS = {

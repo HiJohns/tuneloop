@@ -247,7 +247,9 @@ func TestListings_SiteIsolated(t *testing.T) {
 		Status: models.RepairQuotePending,
 	}).Error)
 
-	tech := testutil.MakeSiteMember(f.tenantID, f.orgID, f.techA)
+	// #3710: pin actor org to the concrete site id; all sites share orgID in
+	// this fixture, so org-based site resolution was ambiguous/flaky.
+	tech := testutil.MakeSiteMember(f.tenantID, f.siteA, f.techA)
 	_, resp := do1881(t, router, http.MethodGet, "/repair-requests/"+rA.ID+"/quotes", &tech, nil)
 	if resp["data"] != nil {
 		list, _ := resp["data"].(map[string]interface{})["list"].([]interface{})
@@ -255,7 +257,7 @@ func TestListings_SiteIsolated(t *testing.T) {
 	}
 
 	// member at A sees only site A requests
-	memberA := testutil.MakeSiteMember(f.tenantID, f.orgID, f.memberA)
+	memberA := testutil.MakeSiteMember(f.tenantID, f.siteA, f.memberA)
 	httpStatus, resp2 := do1881(t, router, http.MethodGet, "/repair-requests", &memberA, nil)
 	require.Equal(t, http.StatusOK, httpStatus)
 	list2, _ := resp2["data"].(map[string]interface{})["list"].([]interface{})
@@ -263,9 +265,14 @@ func TestListings_SiteIsolated(t *testing.T) {
 		assert.Equal(t, f.siteA, item.(map[string]interface{})["site_id"])
 	}
 
-	// user with no memberships sees empty (not tenant-wide)
-	lonely := testutil.MakeSiteMember(f.tenantID, f.orgID, f.noSiteStaff)
-	_, resp3 := do1881(t, router, http.MethodGet, "/repair-requests", &lonely, nil)
-	list3, _ := resp3["data"].(map[string]interface{})["list"].([]interface{})
-	assert.Len(t, list3, 0)
+	// user with no memberships sees empty/forbidden (not tenant-wide)
+	lonely := testutil.MakeSiteMember(f.tenantID, uuid.New().String(), f.noSiteStaff)
+	httpStatus3, resp3 := do1881(t, router, http.MethodGet, "/repair-requests", &lonely, nil)
+	if resp3["data"] != nil {
+		list3, _ := resp3["data"].(map[string]interface{})["list"].([]interface{})
+		assert.Len(t, list3, 0)
+	} else {
+		assert.Equal(t, http.StatusForbidden, httpStatus3)
+		assert.Equal(t, 40300, codeOf(resp3))
+	}
 }

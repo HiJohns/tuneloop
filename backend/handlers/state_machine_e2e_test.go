@@ -14,6 +14,7 @@ import (
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 
 	"github.com/gin-gonic/gin"
@@ -372,6 +373,7 @@ func TestInspectReturn_OverdueFee(t *testing.T) {
 		LeaseTerm:        20,
 		Status:           models.OrderStatusReturning,
 		Deposit:          models.FromYuan(500),
+		CashPaid:         models.FromYuan(500),
 		PricingBreakdown: strPtr(`{"base_daily_rent":100000}`),
 	}
 	testfixtures.SeedOrderParents(t, db, &ord2443_1)
@@ -434,6 +436,7 @@ func TestInspectReturn_NoOverdue(t *testing.T) {
 		LeaseTerm:        15,
 		Status:           models.OrderStatusReturning,
 		Deposit:          models.FromYuan(500),
+		CashPaid:         models.FromYuan(500),
 		PricingBreakdown: strPtr(`{"base_daily_rent":100000}`),
 	}
 	testfixtures.SeedOrderParents(t, db, &ord2443_2)
@@ -468,6 +471,9 @@ func TestInspectReturn_NoOverdue(t *testing.T) {
 // return inspection auto-executes the settlement refund (#1530):
 // prepaid points refunded, deposit refunded, settlement record created.
 func TestInspectReturn_Good_ExecutesRefund(t *testing.T) {
+	stub := &refundStub3710{}
+	wechatpay.SetClientForTesting(stub, &wechatpay.Config{NotifyURL: "http://localhost/notify", RefundNotifyURL: "http://localhost/notify"})
+	t.Cleanup(wechatpay.ResetGlobalForTesting)
 	router, tenantID, userID, orgID, instrumentID := setupE2ETestEnv(t)
 	if router == nil {
 		return
@@ -551,10 +557,24 @@ func TestInspectReturn_Good_ExecutesRefund(t *testing.T) {
 	require.Equal(t, models.Cents(0), settlement.PrepaidRefunded, "prepaid refunded = 0 (prepaid removed #1531)")
 	require.True(t, settlement.CashRefundable > 0, "cash refund for remaining deposit + rent overpayment")
 
-	// Order marked deposit refunded
+	// #3710: cash refund pending → deposit_refunding, deposit_refunded=false;
+	// REFUND.SUCCESS callback completes order and sets deposit_refunded=true.
 	var order models.Order
 	require.NoError(t, db.First(&order, "id = ?", orderID).Error)
-	require.True(t, order.DepositRefunded, "deposit_refunded set after refund")
+	require.Equal(t, models.OrderStatusDepositRefunding, order.Status)
+	require.False(t, order.DepositRefunded, "deposit_refunded waits for REFUND.SUCCESS")
+	require.Equal(t, refundStatusRefunding, settlement.RefundStatus)
+	var rr models.OrderRefundRecord
+	require.NoError(t, db.Where("order_id = ?", orderID).Order("created_at DESC").First(&rr).Error)
+	require.NotNil(t, rr.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *rr.OutRefundNo, RefundID: "wx-e2e-good", EventType: "REFUND.SUCCESS",
+	}))
+	require.NoError(t, db.First(&order, "id = ?", orderID).Error)
+	require.Equal(t, models.OrderStatusCompleted, order.Status)
+	require.True(t, order.DepositRefunded, "deposit_refunded set after REFUND.SUCCESS")
 
 	// User prepaid points unchanged (prepaid removed #1531)
 	var user models.User

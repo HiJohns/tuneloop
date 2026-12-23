@@ -80,9 +80,9 @@ var accountCancelActiveOrderStatuses = []string{
 	models.OrderStatusPendingDamageResponse,
 }
 
-// accountCancelArrearsOrderTypes are the `order_type` values of
-// `order_payment_records` that represent money the user still owes (40922).
-var accountCancelArrearsOrderTypes = []string{"payment_shortfall", "renewal"}
+// accountCancelArrearsOrderTypes is retained for legacy documentation only:
+// the 40922 arrears source is now the unified pending-obligation service
+// (#3710) and no longer hand-queries payment_shortfall/renewal.
 
 // errAccountCancelBadPassword is the sentinel for "IAM rejected the password"
 // (HTTP 401 on the password grant). Only that case maps to 409/40923; every
@@ -482,27 +482,22 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 	})
 }
 
-// loadAccountCancelUnsettledBills collects both 40922 sources: unpaid arrears in
-// `order_payment_records` and pending settlement refunds.
+// loadAccountCancelUnsettledBills collects the 40922 sources: unified pending
+// obligations (payment_shortfall + overdue orders) and the retained pending
+// settlement_refund guard. Any query failure is returned fail-closed.
 func loadAccountCancelUnsettledBills(db *gorm.DB, localUserID string) ([]accountCancelBillItem, error) {
-	items := make([]accountCancelBillItem, 0, 2)
+	items := make([]accountCancelBillItem, 0, 4)
 
-	var arrears []models.OrderPaymentRecord
-	if err := db.Where("user_id = ? AND status = ? AND order_type IN ?",
-		localUserID, "pending", accountCancelArrearsOrderTypes).
-		Order("created_at ASC").Find(&arrears).Error; err != nil {
+	obligations, err := services.ListPendingObligations(db, localUserID, time.Now())
+	if err != nil {
 		return nil, err
 	}
-	for _, rec := range arrears {
-		orderID := ""
-		if rec.OrderID != nil {
-			orderID = *rec.OrderID
-		}
+	for _, obl := range obligations {
 		items = append(items, accountCancelBillItem{
-			Type:    "payment_shortfall",
-			OrderID: orderID,
-			Amount:  int64(rec.Amount),
-			Status:  rec.Status,
+			Type:    obl.Type,
+			OrderID: obl.OrderID,
+			Amount:  obl.Amount,
+			Status:  obl.Status,
 		})
 	}
 

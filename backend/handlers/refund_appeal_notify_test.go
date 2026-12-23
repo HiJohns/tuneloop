@@ -560,7 +560,7 @@ func TestResolveAppeal_Final_RefundReceiptAndStaffNotify(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 
-	// #3709：cash net_cash=0 → 进入 deposit_refunding；通知按分账户分列，
+	// #3710：无现金退款（仅乐币/无退补）→ 订单 completed；通知按分账户分列，
 	// 不出现押金差 / 混合应退款文案。
 	var customerNotif models.Notification
 	require.NoError(t, db.Where("user_id = ? AND ref_type = ?", userID, "appeal").
@@ -579,7 +579,10 @@ func TestResolveAppeal_Final_RefundReceiptAndStaffNotify(t *testing.T) {
 
 	var completed models.Order
 	require.NoError(t, db.Where("id = ?", order.ID).First(&completed).Error)
-	require.Equal(t, models.OrderStatusDepositRefunding, completed.Status)
+	require.Equal(t, models.OrderStatusCompleted, completed.Status)
+	var st models.Settlement
+	require.NoError(t, db.Where("order_id = ?", order.ID).First(&st).Error)
+	require.Equal(t, "completed", st.RefundStatus)
 }
 
 // TestRequiredPhotos_Missing (#1720): 收货/归还/验收三个操作照片必填——

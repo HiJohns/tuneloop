@@ -158,7 +158,7 @@ func TestInstrumentLoss_InLease_Settlement(t *testing.T) {
 // LS-03a 场景①：去程丢失（shipped，未签收）→ 租金 0，全退。
 func TestInstrumentLoss_PreLease_FullRefund(t *testing.T) {
 	f := setupLossFixture(t)
-	instID, _ := mkLossInstrument(t, f, models.StockStatusRented, true,
+	instID, orderID := mkLossInstrument(t, f, models.StockStatusRented, true,
 		models.OrderStatusShipped, "2026-09-01", "2026-09-20", 10, 5100)
 
 	code, resp := lossPost(t, f, "/instruments/"+instID+"/lost", gin.H{
@@ -176,6 +176,18 @@ func TestInstrumentLoss_PreLease_FullRefund(t *testing.T) {
 	var rr models.OrderRefundRecord
 	require.NoError(t, f.db.Where("out_refund_no LIKE ?", "loss_re_%").First(&rr).Error)
 	assert.Equal(t, models.Cents(models.FromYuan(5100)), rr.Amount)
+	assert.Equal(t, "refunding", rr.Status)
+	var order models.Order
+	require.NoError(t, f.db.Where("id = ?", orderID).First(&order).Error)
+	assert.False(t, order.DepositRefunded, "#3710 diff>0 pending cash refund must keep deposit_refunded false")
+	require.NotNil(t, rr.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *rr.OutRefundNo, RefundID: "wx-loss-3710", EventType: "REFUND.SUCCESS",
+	}))
+	require.NoError(t, f.db.Where("id = ?", orderID).First(&order).Error)
+	assert.True(t, order.DepositRefunded, "#3710 REFUND.SUCCESS sets deposit_refunded true")
 }
 
 // LS-03a 场景③：返程丢失（returning）→ 租金至归还寄出日。

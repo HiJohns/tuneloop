@@ -517,7 +517,7 @@ export default function Detail() {
                 租期：{formatBeijingDate(activeOrder.start_date)} 至 {formatBeijingDate(activeOrder.end_date)}
               </Text>
               {activeOrder.deposit_refunded && (
-                <Text style={{ color: '#16a34a', fontSize: 14, marginTop: 4 }}>押金已退还</Text>
+                <Text style={{ color: '#16a34a', fontSize: 14, marginTop: 4 }}>已结算</Text>
               )}
             </View>
           ) : activeOrder.order_status === 'reserved' && activeOrder.is_mine ? (

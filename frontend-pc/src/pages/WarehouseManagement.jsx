@@ -406,7 +406,7 @@ export default function WarehouseManagement() {
       'in_lease': { text: '已送达', color: 'green' },
       'returning': { text: '归还申请', color: 'orange' },
       'in_store': { text: '归还完成', color: 'green' },
-      'deposit_refunding': { text: '押金退还中', color: 'gold' },
+      'deposit_refunding': { text: '结算处理中', color: 'gold' },
       'completed': { text: '已完成', color: 'green' },
       'cancelled': { text: '已取消', color: 'default' },
       'expired': { text: '已逾期', color: 'red' },

@@ -185,6 +185,12 @@ export default function Renewal() {
           )}
         </View>
 
+        {calcResult?.has_pending_obligations && (
+          <View style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: 12, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: '#b45309', fontWeight: '600' }}>存在待补缴或逾期未归还义务，建议先处理；不影响续租</Text>
+          </View>
+        )}
+
         {calcResult && (
           <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 12 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', marginBottom: 8 }}>费用明细</Text>

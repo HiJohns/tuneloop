@@ -114,7 +114,7 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 	}
 
 	var totalRefundRecords, totalRefundCalls, totalCashRefundable, totalPending int
-	refundStatusCompleted, orderStatusCompleted, instrumentAvailable := 0, 0, 0
+	refundStatusCompleted, orderStatusCompleted, instrumentUnchanged := 0, 0, 0
 
 	for _, c := range cases {
 		c := c
@@ -133,7 +133,7 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 
 			var st models.Settlement
 			require.NoError(t, db.Where("order_id = ?", order.ID).First(&st).Error)
-			assert.Equal(t, "pending", st.RefundStatus, "补缴前 settlement 保持 pending")
+			assert.Equal(t, "completed", st.RefundStatus, "无现金退款侧 → refund_status completed; shortfall pending does not block")
 
 			var shortfall models.OrderPaymentRecord
 			require.NoError(t, db.Where("order_id = ? AND order_type = ?", order.ID, "payment_shortfall").
@@ -170,7 +170,7 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 
 			var inst models.Instrument
 			require.NoError(t, db.Where("id = ?", instrumentID).First(&inst).Error)
-			assert.Equal(t, models.StockStatusAvailable, inst.StockStatus)
+			assert.Equal(t, models.StockStatusRented, inst.StockStatus, "#3710 callback must not mutate stock_status")
 
 			totalRefundRecords += int(refunds)
 			totalRefundCalls += stub.calls
@@ -182,8 +182,8 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 			if after.Status == models.OrderStatusCompleted {
 				orderStatusCompleted++
 			}
-			if inst.StockStatus == models.StockStatusAvailable {
-				instrumentAvailable++
+			if inst.StockStatus == models.StockStatusRented {
+				instrumentUnchanged++
 			}
 		})
 	}
@@ -198,10 +198,10 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 	} else {
 		orderStatusCompleted = 0
 	}
-	if instrumentAvailable == len(cases) {
-		instrumentAvailable = 1
+	if instrumentUnchanged == len(cases) {
+		instrumentUnchanged = 1
 	} else {
-		instrumentAvailable = 0
+		instrumentUnchanged = 0
 	}
 
 	fmt.Printf("SHORTFALL_REFUND_RECORDS=%d\n", totalRefundRecords)
@@ -210,7 +210,7 @@ func TestShortfallSettlement3551_Flow(t *testing.T) {
 	fmt.Printf("ORDER_STATUS_COMPLETED=%d\n", orderStatusCompleted)
 	fmt.Printf("CASH_REFUNDABLE_CENTS=%d\n", totalCashRefundable)
 	fmt.Printf("PENDING_SHORTFALL_LEFT=%d\n", totalPending)
-	fmt.Printf("INSTRUMENT_AVAILABLE=%d\n", instrumentAvailable)
+	fmt.Printf("INSTRUMENT_UNCHANGED=%d\n", instrumentUnchanged)
 }
 
 func TestShortfallSettlement3551_Due(t *testing.T) {

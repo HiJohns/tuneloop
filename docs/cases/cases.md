@@ -354,12 +354,15 @@ flowchart TD
   in_transit -- 到达中转站 --> shipped[已发货 shipped]
   shipped -- 用户签收 --> in_lease[租赁中 in_lease]
    in_lease -- 用户申请归还 --> returning[归还中 returning]
-   returning -- 仓库验收完好 --> completed[已完成 completed]
+   returning -- 仓库验收完好/净现金退款 --> deposit_refunding[结算处理中 deposit_refunding]
+   returning -- 仓库验收完好/无现金退款或补缴 --> completed[已完成 completed]
    returning -- 仓库验收有损坏 --> pending_damage_response[待回复 pending_damage_response]
-   pending_damage_response -- 客户接受 --> deposit_refunding[退款中 deposit_refunding]
+   pending_damage_response -- 客户接受/净现金退款 --> deposit_refunding
+   pending_damage_response -- 客户接受/补缴或仅乐币 --> completed
    pending_damage_response -- 客户拒绝申诉 --> damage_appealing[申诉中 damage_appealing]
-   damage_appealing -- 商户管理员处理 --> deposit_refunding
-   deposit_refunding --> completed
+   damage_appealing -- 商户管理员终裁 --> deposit_refunding
+   damage_appealing -- 终裁补缴或仅乐币 --> completed
+   deposit_refunding -- REFUND.SUCCESS --> completed
    in_lease -- 租约超期 --> expired[超期 expired]
   expired -- 用户归还 --> returning
   expired -- 用户续期 --> in_lease
@@ -380,7 +383,7 @@ flowchart TD
 | `returning` | 归还中 | 用户已提交归还，返程物流中 |
 | `returned` | 已归还 | 已废弃（#1544），归还验收后直接进入 completed 或 pending_damage_response |
 | `damage_appealing` | 申诉中 | 客户拒绝赔偿后进入申诉，等待商户管理员处理 |
-| `deposit_refunding` | 退款中 | 赔偿确认/申诉调整后，**员工在订单详情点「退款」**触发差额结算后 → completed |
+| `deposit_refunding` | 结算处理中 | #3710：现金退款已提交（`settlement.refund_status=refunding`）等待 `REFUND.SUCCESS` 回调 → `completed`；`failed` 可由员工订单详情点「重试退款」；补缴 pending 不阻塞完成（订单直接 `completed`，补缴义务独立保留）；财务/结算路径不改 `instruments.stock_status` |
 
 ### 2.1a pending_damage_response（待回复）
 
@@ -804,16 +807,17 @@ flowchart TD
 仓库验收有损坏 → 员工设定赔偿金额 → 系统通知客户
 → 订单进入 pending_damage_response（客户必须响应）
 
-场景 A：客户接受
-  客户 → 接受赔偿 → 订单 → deposit_refunding
-  → 系统通知员工（含订单链接）
-  → 员工订单详情点「退款」→ 差额结算 → completed
+场景 A：客户接受（#3710 定稿即落最终结算快照）
+  客户 → 接受赔偿 → 同一链路 finalizeSettlementTx
+  → net_cash<0：立即幂等创建唯一 pending payment_shortfall（不再创建 pending damage 记录），订单 completed（补缴不阻塞完成，完成后仍可见可付）
+  → net_cash>0：现金退款提交后 settlement.refund_status=refunding、订单 deposit_refunding（结算处理中），等待 REFUND.SUCCESS 回调 → completed
+  → 仅乐币恢复成功/无现金退款：直接 completed
+  → 系统通知按实际账户分列（标题「结算通知」）；补缴义务单独发「订单需补缴」；员工通知保留待退款链接作为兜底/重试
 
 场景 B：客户拒绝
   客户 → 拒绝并填写申诉理由 → 订单 → damage_appealing
   → 网点或商户管理员（PC 端）处理申诉 → 可调整赔偿金额（可选）
-  → 通知客户与员工 → 订单 → deposit_refunding
-  → 员工订单详情点「退款」→ 差额结算 → completed
+  → 通知客户与员工 → 终裁同样调用 finalizeSettlementTx，按 net_cash 分流（补缴 → completed；现金退款 → deposit_refunding 等回调）
 ```
 
 #### 关键变化 vs 旧流程
@@ -821,10 +825,10 @@ flowchart TD
 | 项 | 旧 | 新 |
 |----|----|-----|
 | damaged 后状态 | returning（客户可不响应） | pending_damage_response（**必须响应**） |
-| 客户接受 | AgreeDamage → completed/deposit_refunding | /appeals/:id/agree → deposit_refunding → **员工点退款** → completed |
+| 客户接受 | AgreeDamage → completed/deposit_refunding | /appeals/:id/agree → 定稿即结算快照：补缴 pending 且 completed / 现金退款 deposit_refunding → REFUND.SUCCESS → completed |
 | 客户拒绝 | 可选 Appeal | POST /appeals → 申诉单 → damage_appealing |
 | 申诉处理者 | 平台管理员 | **网点或商户管理员**（可改赔偿额） |
-| 退款触发 | InspectReturn(good)自动 / 顾客退款确认页 | **员工在订单详情点「退款」**（deposit_refunding 状态） |
+| 退款触发 | InspectReturn(good)自动 / 顾客退款确认页 | 定稿（AgreeDamage/ResolveAppeal/InspectReturn good/ConfirmSettlement）自动发起；员工订单详情「退款」用于兜底/失败重试（deposit_refunding 状态） |
 
 #### 支付页信息布局
 
@@ -1022,17 +1026,19 @@ flowchart TD
 
 **阶段1（顾客点归还）**：`ReturnOrder` 更新订单为 `returning`，前端跳转结算通知页（预估明细 + 感谢语，**不立即退款**）
 **阶段2（网点验收+定损）**：`InspectReturn` 计算逾期费（Ca−C）并持久化到 `damage_reports`；damaged 时走申诉 → `ResolveAppeal`/`AgreeDamage`
-**阶段2a（补缴订单防重复接收，#1799）**：
-  - 阶段3 结算若产生补缴（PayableShortfall>0），订单回退 `returning`（补缴完成前不关单，L-04C）
-  - **员工不可重复接收待补缴订单**：存在 pending `payment_shortfall` 记录时，`InspectReturn` 返回 40002「订单待顾客补缴，补缴完成后将自动完成，请勿重复接收」
-  - 订单详情页 returning + 有 pending 补缴 → 不显示「接收」按钮（避免误操作）
-  - **补缴完成后订单自动 completed**（支付回调闭环，员工无需再次操作）
-**阶段3（最终退款）**：订单进入 `completed` 时**自动触发**（#1537）：
-  - 引擎：`computeSettlement` 按上述公式计算 → 退款（×r）或补缴
-  - 退款顺序：正常返还只退押金（不涉及退乐币）；提前归还超额乐币退回原批次 + 现金分账户退款；取消订单全额退还实际使用乐币为独立合法路径；现金退款与乐币退还分列展示
-  - 创建 `settlements` + `points_transactions`，`deposit_refunded=true`
-  - 触发路径：`InspectReturn`(good)、`ResolveAppeal`/`AgreeDamage`(completed)、damage 支付回调
-  - `ConfirmSettlement`（手动）与自动结算**统一走同一引擎**，避免双轨分歧
+**阶段2a（#3710 定稿即落补缴义务；#1838 历史残留 reaper）**：
+  - 金额定稿（AgreeDamage/ResolveAppeal/InspectReturn good/ConfirmSettlement）同一链路落最终 `settlements` 快照；`net_cash<0` 立即幂等创建唯一 pending `payment_shortfall`（金额 = `-net_cash` 分；不再创建 pending `damage` 记录）
+  - **补缴 pending 不阻塞完成**：订单直接 `completed`；重复接收因订单已非 `returning` 返回 40002；完成后 `GET /api/orders/:id` 仍返回真实 `settlement.payable_shortfall`，订单详情保留「需补缴」/顾客「去补缴」/员工「待顾客补缴」
+  - 历史残留 pending 行（后续有 paid/closed 记录、结算 `net_cash_cents>=0` 或订单 cancelled/transferred）由统一 reaper 幂等关闭，不暴露为义务
+  - 补缴到账（`payment_shortfall` 回调）关闭 pending 记录、重算超收退款、独立发送「补缴成功」通知（幂等），与退款是否发起/完成无关
+**阶段3（最终退款，refund_status 状态机）**：定稿即执行（#1537/#3710）：
+  - 引擎：`computeSettlement` 按上述公式计算 → 退款（×r）或补缴；`settlement.refund_status` 统一 `pending/refunding/completed/failed`
+  - `net_cash>0`：发起现金退款后 `refunding`、订单 `deposit_refunding`（结算处理中）、`deposit_refunded=false`；`REFUND.SUCCESS` 回调置 `completed`/订单 `completed`/无 pending shortfall 时 `deposit_refunded=true`，并发送幂等「结算通知」；发起失败置 `failed` 并保留重试入口/独立失败通知
+  - `net_cash<=0`：无现金退款，仅乐币恢复成功即 `completed`；`deposit_refunded=true` 仅当无真实 pending shortfall
+  - 乐币恢复 fail-closed：`RestorePointsByTransaction` 实际恢复额必须等于应退点数，不足/失败返回 error 并回滚整个事务（不落 settlement/退款/取消/状态变更）；取消订单/退款纳入同一事务
+  - 库存解耦：财务/结算路径（ConfirmSettlement/StaffRefundOrder/补缴回调/退款回调/AgreeDamage/ResolveAppeal/DepositRefundScheduler）不再写 `instruments.stock_status`；仅物理生命周期（InspectReturn good→available、damaged→maintenance、维修/上下架/取消/丢失）写库存
+  - 通知独立：结算/退款通知标题统一「结算通知」，按实际账户分列 `退乐币`/`退现金`/`补现金`（不写「仅」）；补缴通知仅围绕补缴义务不引用退款进度；退款成功/失败与补缴成功各自独立记录且幂等
+  - 触发路径：`InspectReturn`(good)、`ResolveAppeal`/`AgreeDamage`、`ConfirmSettlement`、`StaffRefundOrder`（兜底/重试）、damage 支付回调；全部统一走 `finalizeSettlementTx`，避免双轨分歧
   - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage)` 且**未裁决**（`status NOT IN ('resolved','closed')`，覆盖 pending/appealing/reviewing/forwarded/open）的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
 
 #### 分账户字段与执行方向（#3709）
@@ -1049,6 +1055,13 @@ flowchart TD
   - 现金：已收现金 0，`net_cash = -2 元`（-200 分）→ `net_cash_direction=shortfall`，应补缴现金 2 元、应退现金 0；支付构成为乐币消耗 1 点（面值 1 元）+ 现金补缴 2 元；
   - 定损通知 / 确认框不再出现「应退 ¥7」「应退款 ¥9」混合数字；收据显示应付合计 ¥3.00、乐币消耗 1 点（面值 ¥1.00）、乐币退还 9 点（面值 ¥9.00）、应补缴现金 ¥2.00；补缴页 `shortfall_amount=200`、`payable_total=300`、`paid_total`（现金）0、`points_consumed=1` 且数据自洽。
 - **组合覆盖**：退乐币+补现金、退乐币+退现金、仅退乐币、仅退现金、仅补现金、无资金动作，以及毛额两侧同时非零但轧差后单方向（如现金毛额 500 + 补缴毛额 300 → 净现金 200 refund）。
+
+#### 统一义务谓词与全平台门禁（#3710）
+
+- 唯一谓词/服务 `services.ListPendingObligations` 仅含两类：① `order_payment_records.order_type='payment_shortfall' AND status='pending'`（按 `orders.user_id` 关联用户，覆盖历史 IAM-sub/local-id 混存；历史残留由 reaper 关闭）；② `overdue_order` = `orders.status='expired'` 或 `status='in_lease' AND end_date < 今天`；排除普通未支付/damage/loss/repair/renewal pending；查询失败 fail-closed（500/50000）。
+- 账号注销 `POST /api/user/account/cancel`：40922 合并统一义务（`payment_shortfall` + `overdue_order`）并保留既有 pending `settlement_refund` 保护；旧 `renewal` 欠款不再拦截。
+- 新租 `POST /api/user/orders` / `POST /api/user/orders/batch`：存在义务返回 HTTP 409 + `code=40922` + `{reason:"pending_obligations",count,items:[{type,order_id,order_no,amount,status,end_date}]}`，零写入。
+- 续租 `POST /api/orders/:id/renewal/calculate` 返回 `pending_obligations`/`has_pending_obligations` 提示但不阻断，`confirm` 不拦截；续租成功 `expired→in_lease` 自然清除逾期义务。
 
 #### 示例
 

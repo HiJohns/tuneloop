@@ -54,15 +54,6 @@ func TerminateOrder(c *gin.Context) {
 		}
 	}
 
-	if order.Deposit > 0 {
-		order.DepositRefunded = true
-	}
-	if err := tx.WithContext(c.Request.Context()).Save(&order).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存押金退款记录失败，请稍后重试"})
-		return
-	}
-
 	tx.Commit()
 
 	c.JSON(http.StatusOK, gin.H{
