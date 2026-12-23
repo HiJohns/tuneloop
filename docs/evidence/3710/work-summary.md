@@ -12,7 +12,7 @@
 ### Selector / Checks
 
 - selector 命令：`bash scripts/select-checks.sh --tags "code:go,code:js,doc,ui,api-contract,status:todo" --files "<planned files>" --list`
-- 选中模块：`light-heavy.md` / `verification-matrix.md` / `plan-completeness.md` / `api-path-check.md` / `contract-check.md`
+- 选中模块：light-heavy.md / verification-matrix.md / plan-completeness.md / api-path-check.md / contract-check.md
 - `WARN:CHECK_UNKNOWN_TAG status:todo`（流程标签，计划 Decision Lock D12 已登记）
 - `WARN:CHECK_CAP dropped=external-api-check.md,enum-validation.md,import-removal.md,reachability.md,silent-error-check.md,test-and-audit-card.md,diag-feasibility.md,fn-contract-check.md,core-doc-check.md,core-update-audit.md,design-doc-coverage.md,frontend-ui-interaction-check.md,i18n-scan.md,presentation-contract.md,render-smoke-check.md,rich-content-check.md,ux-walkthrough.md,frontend-diag.md,e2e-replay-assertion.md,replay-equivalence.md,db-migration-check.md,migration-audit.md,evidence-provenance.md,multi-node-collaboration.md`
 - `SKIP:CHECK_NOT_SELECTED external-api-check.md`
@@ -39,7 +39,7 @@
 - `SKIP:CHECK_NOT_SELECTED migration-audit.md`
 - `SKIP:CHECK_NOT_SELECTED evidence-provenance.md`
 - `SKIP:CHECK_NOT_SELECTED multi-node-collaboration.md`
-- `checks_applied`: `light-heavy.md` / `verification-matrix.md` / `plan-completeness.md` / `api-path-check.md` / `contract-check.md`
+- checks_applied: light-heavy.md / verification-matrix.md / plan-completeness.md / api-path-check.md / contract-check.md
 - 端点静态核对：`bash scripts/api-endpoint-check.sh --check docs/evidence/3710/plan.md` → `OK=44 UNKNOWN=0 TOTAL=44`；`plan-lint` PASS（token conflict 警告为负例 token 0/1 文本引用）。
 
 ### Evidence Contract
@@ -92,13 +92,13 @@
 ### 契约三向核对
 
 - Plan/API：`docs/spec/api/api.md` 同步统一义务（`payment_shortfall` + `overdue_order`）、账号注销 40922、新租/批量 409/40922 `pending_obligations`、`GET /api/orders/:id` 完成后 `payable_shortfall`、`refund_status` 枚举与 `deposit_refunded` 时机、AgreeDamage/ResolveAppeal/InspectReturn 定稿即结算/补缴、REFUND.SUCCESS 回调、续租 calculate 提示。
-- Handler：`settlement_lifecycle.go` 统一 `finalizeSettlementTx`/`initiateSettlementCashRefundTx`/`settleShortfallPaymentTx`/`restoreGiftPointsFailClosedTx`；`settlement_obligations.go` 统一义务谓词/reaper；AgreeDamage/ResolveAppeal/InspectReturn/ConfirmSettlement/StaffRefundOrder/回调/scheduler 全部接线且不写库存。
+- Handler：`backend/handlers/settlement_lifecycle.go` 统一 `finalizeSettlementTx`/`initiateSettlementCashRefundTx`/`settleShortfallPaymentTx`/`restoreGiftPointsFailClosedTx`；`backend/services/settlement_obligations.go` 统一义务谓词/reaper；AgreeDamage/ResolveAppeal/InspectReturn/ConfirmSettlement/StaffRefundOrder/回调/scheduler 全部接线且不写库存。
 - 文档/通知/前端：ui.md/features.md/cases.md/settlement-accounting-rules.md/settlement-refund-spec-v2.md/lease.md/instrument-loss.md 同步新口径；H5/weapp/PC 标签、退款状态、员工退款交互、完成后补缴、续租提示、注销标签更新；通知标题「结算通知」/账户分列/补缴独立/无「仅」。
 - 核对结果：Plan / API / UI / cases / spec / handler / test 口径一致，由 R1–R9 覆盖。
 
 ### Changed Files Note
 
-- 计划外必要文件（`--allow-file`）：`backend/handlers/repair_1866_test.go`、`backend/handlers/settlement_accounts_3709_test.go`、`backend/handlers/settlement_spec_preview_2424_test.go`（被翻转旧语义断言/fixture 遗漏的必要同步，否则新语义下全量 gate 新增红）、`frontend-mobile/src/pages/Detail.jsx`、`frontend-mobile/src/pages-weapp/Detail.jsx`（清理用户面禁用文案「押金已退还」）、`docs/evidence/3710/{work-summary.md,changed-files.txt}`（证据元数据）。
+- 计划外必要文件（`--allow-file`）：`backend/handlers/repair_1866_test.go`、`backend/handlers/settlement_accounts_3709_test.go`、`backend/handlers/settlement_spec_preview_2424_test.go`（被翻转旧语义断言/fixture 遗漏的必要同步，否则新语义下全量 gate 新增红）、`frontend-mobile/src/pages/Detail.jsx`、`frontend-mobile/src/pages-weapp/Detail.jsx`（清理用户面禁用文案「押金已退还」）、`docs/evidence/3710/work-summary.md`、`docs/evidence/3710/changed-files.txt`（证据元数据）。
 - 其余改动均在 Accepted Plan Files 清单内。
 
 ### Conclusion

@@ -21,9 +21,9 @@
       "artifacts": [
         "docs/evidence/3710/R1-finalize-shortfall.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `SETTLEMENT_FINALIZE_TEST_EXIT=0`、`IMMEDIATE_SHORTFALL=1`、`COMPLETED_VISIBLE_SHORTFALL=1`、`STALE_SHORTFALL_REAPED=1`、`SHORTFALL_IDEMPOTENT=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`SETTLEMENT_FINALIZE_TEST_EXIT=0` `IMMEDIATE_SHORTFALL=1` `COMPLETED_VISIBLE_SHORTFALL=1` `STALE_SHORTFALL_REAPED=1` `SHORTFALL_IDEMPOTENT=1`",
       "actual": "PASS：exit 0；SETTLEMENT_FINALIZE_TEST_EXIT=0 IMMEDIATE_SHORTFALL=1 COMPLETED_VISIBLE_SHORTFALL=1 STALE_SHORTFALL_REAPED=1 SHORTFALL_IDEMPOTENT=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "5 项 token 全为期望值",
+      "expected": "同左",
       "negative": "定稿不建 settlement/shortfall；重复创建；完成后隐藏 payable_shortfall；#1838 残留未关闭/仍暴露；任一 token 反向",
       "negative_result": "已执行负例检测：AgreeDamage/ResolveAppeal/InspectReturn(good) 定稿即落最终 settlement 与唯一 pending payment_shortfall；重复 agree 幂等；完成后 GetOrder 仍返回 payable_shortfall；历史残留 pending 行被 reaper 关闭不暴露。",
       "pass": true
@@ -35,9 +35,9 @@
       "artifacts": [
         "docs/evidence/3710/R2-refund-lifecycle.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `REFUND_LIFECYCLE_TEST_EXIT=0`、`REFUND_PENDING_UNTIL_CALLBACK=1`、`REFUND_CALLBACK_COMPLETES=1`、`REFUND_FAILURE_RETRY=1`、`POINTS_ONLY_COMPLETED=1`、`DEPOSIT_REFUNDED_NOT_PREMATURE=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REFUND_LIFECYCLE_TEST_EXIT=0` `REFUND_PENDING_UNTIL_CALLBACK=1` `REFUND_CALLBACK_COMPLETES=1` `REFUND_FAILURE_RETRY=1` `POINTS_ONLY_COMPLETED=1` `DEPOSIT_REFUNDED_NOT_PREMATURE=1`",
       "actual": "PASS：exit 0；REFUND_LIFECYCLE_TEST_EXIT=0 REFUND_PENDING_UNTIL_CALLBACK=1 REFUND_CALLBACK_COMPLETES=1 REFUND_FAILURE_RETRY=1 POINTS_ONLY_COMPLETED=1 DEPOSIT_REFUNDED_NOT_PREMATURE=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "6 项 token 全为期望值",
+      "expected": "同左",
       "negative": "退款发起即 completed/deposit_refunded=true；回调不完成；失败不可重试；仅乐币不等恢复即完成/需现金回调；任一 token 反向",
       "negative_result": "已执行负例检测：现金退款提交后 refunding/deposit_refunding/deposit_refunded=false；REFUND.SUCCESS 回调置 completed/订单 completed/deposit_refunded=true 且通知幂等；API 失败置 failed 并可重试；仅乐币恢复成功直接 completed；shortfall/refund pending、loss diff>0 pending、terminate 均不提前置 deposit_refunded。",
       "pass": true
@@ -49,9 +49,9 @@
       "artifacts": [
         "docs/evidence/3710/R3-obligation-gates.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `OBLIGATION_GATE_TEST_EXIT=0`、`OBLIGATION_ONLY_TWO_TYPES=1`、`OBLIGATION_JOIN_BY_ORDER_USER=1`、`OBLIGATION_FAIL_CLOSED=1`、`ACCOUNT_CANCEL_BLOCKS=1`、`CREATE_ORDER_BLOCKS=1`、`BATCH_CREATE_BLOCKS=1`、`RENEWAL_PROMPT_NO_BLOCK=1`、`RENEWAL_CLEARS_EXPIRED=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`OBLIGATION_GATE_TEST_EXIT=0` `OBLIGATION_ONLY_TWO_TYPES=1` `OBLIGATION_JOIN_BY_ORDER_USER=1` `OBLIGATION_FAIL_CLOSED=1` `ACCOUNT_CANCEL_BLOCKS=1` `CREATE_ORDER_BLOCKS=1` `BATCH_CREATE_BLOCKS=1` `RENEWAL_PROMPT_NO_BLOCK=1` `RENEWAL_CLEARS_EXPIRED=1`",
       "actual": "PASS：exit 0；OBLIGATION_GATE_TEST_EXIT=0 OBLIGATION_ONLY_TWO_TYPES=1 OBLIGATION_JOIN_BY_ORDER_USER=1 OBLIGATION_FAIL_CLOSED=1 ACCOUNT_CANCEL_BLOCKS=1 CREATE_ORDER_BLOCKS=1 BATCH_CREATE_BLOCKS=1 RENEWAL_PROMPT_NO_BLOCK=1 RENEWAL_CLEARS_EXPIRED=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "9 项 token 全为期望值",
+      "expected": "同左",
       "negative": "纳入 damage/loss/repair/renewal/unpaid；漏 expired；按 record.user_id 过滤；查询错误放行/写库；注销/新租/批量未 40922；续租被拦/不清逾期；任一 token 反向",
       "negative_result": "已执行负例检测：义务仅含 payment_shortfall + overdue_order 且按 orders.user_id 关联（record.user_id 混存仍命中）；排除 damage/loss/repair/renewal/unpaid；查询失败 fail-closed；账号注销 40922、新租/批量 409/40922 结构化 items 且零写入；续租返回提示不阻断且续租后清逾期。",
       "pass": true
@@ -63,9 +63,9 @@
       "artifacts": [
         "docs/evidence/3710/R4-stock-decoupling.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `STOCK_DECOUPLING_TEST_EXIT=0`、`STOCK_UNCHANGED_ALL_PATHS=1`、`DAMAGE_NO_STOCK_WRITE=1`、`SCHEDULER_NO_PREMATURE_MUTATION=1`、`DEPOSIT_REFUNDED_GUARDED=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`STOCK_DECOUPLING_TEST_EXIT=0` `STOCK_UNCHANGED_ALL_PATHS=1` `DAMAGE_NO_STOCK_WRITE=1` `SCHEDULER_NO_PREMATURE_MUTATION=1` `DEPOSIT_REFUNDED_GUARDED=1`",
       "actual": "PASS：exit 0；STOCK_DECOUPLING_TEST_EXIT=0 STOCK_UNCHANGED_ALL_PATHS=1 DAMAGE_NO_STOCK_WRITE=1 SCHEDULER_NO_PREMATURE_MUTATION=1 DEPOSIT_REFUNDED_GUARDED=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "5 项 token 全为期望值",
+      "expected": "同左",
       "negative": "任一财务路径改写 stock_status；定损接受/申诉写 available；scheduler 提前 completed/deposit_refunded/stock/通知；任一 token 反向",
       "negative_result": "已执行负例检测：available/rented/maintenance/reserved 四态下 ConfirmSettlement/StaffRefundOrder/补缴回调/退款回调/AgreeDamage/ResolveAppeal 前后 stock_status 不变；scheduler 不写 status/deposit_refunded/stock/通知。",
       "pass": true
@@ -77,9 +77,9 @@
       "artifacts": [
         "docs/evidence/3710/R5-points-failclosed.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `POINTS_FAILCLOSED_TEST_EXIT=0`、`CONFIRM_POINTS_ROLLBACK=1`、`EXECUTE_POINTS_ROLLBACK=1`、`CANCEL_POINTS_ROLLBACK=1`、`NO_PARTIAL_SETTLEMENT=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`POINTS_FAILCLOSED_TEST_EXIT=0` `CONFIRM_POINTS_ROLLBACK=1` `EXECUTE_POINTS_ROLLBACK=1` `CANCEL_POINTS_ROLLBACK=1` `NO_PARTIAL_SETTLEMENT=1`",
       "actual": "PASS：exit 0；POINTS_FAILCLOSED_TEST_EXIT=0 CONFIRM_POINTS_ROLLBACK=1 EXECUTE_POINTS_ROLLBACK=1 CANCEL_POINTS_ROLLBACK=1 NO_PARTIAL_SETTLEMENT=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "5 项 token 全为期望值",
+      "expected": "同左",
       "negative": "恢复额不足/错误只 log 继续；失败后残留 settlement/refund/shortfall/取消状态；任一 token 反向",
       "negative_result": "已执行负例检测：乐币恢复不足/缺失时 ConfirmSettlement/executeRefund/CancelOrderByCustomer 返回显式错误并回滚，无 settlement/退款/短补缴/订单状态/库存半成功。",
       "pass": true
@@ -91,9 +91,9 @@
       "artifacts": [
         "docs/evidence/3710/R6-notifications.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `NOTIFICATIONS_TEST_EXIT=0`、`SETTLEMENT_TITLE_UNIFIED=1`、`ACCOUNT_LINES_PRESENT_ONLY=1`、`NO_JIN_ONLY=1`、`SHORTFALL_ONLY_OBLIGATION=1`、`SHORTFALL_SUCCESS_INDEPENDENT=1`、`REFUND_NOTIFY_INDEPENDENT=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`NOTIFICATIONS_TEST_EXIT=0` `SETTLEMENT_TITLE_UNIFIED=1` `ACCOUNT_LINES_PRESENT_ONLY=1` `NO_JIN_ONLY=1` `SHORTFALL_ONLY_OBLIGATION=1` `SHORTFALL_SUCCESS_INDEPENDENT=1` `REFUND_NOTIFY_INDEPENDENT=1`",
       "actual": "PASS：exit 0；NOTIFICATIONS_TEST_EXIT=0 SETTLEMENT_TITLE_UNIFIED=1 ACCOUNT_LINES_PRESENT_ONLY=1 NO_JIN_ONLY=1 SHORTFALL_ONLY_OBLIGATION=1 SHORTFALL_SUCCESS_INDEPENDENT=1 REFUND_NOTIFY_INDEPENDENT=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "7 项 token 全为期望值",
+      "expected": "同左",
       "negative": "标题仍混用；账户行错误/出现「仅」；补缴通知引用退款进度；补缴成功依赖退款；退款通知缺失/覆盖；任一 token 反向",
       "negative_result": "已执行负例检测：结算/退款通知标题统一「结算通知」且仅列实际退乐币/退现金/补现金、无「仅」；补缴通知标题「订单需补缴」仅围绕义务；补缴成功独立幂等；退款成功/失败事件独立。",
       "pass": true
@@ -105,9 +105,9 @@
       "artifacts": [
         "docs/evidence/3710/R7-mobile-settlement-ui.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `MOBILE_SETTLEMENT_UI_TEST_EXIT=0`、`STATUS_LABEL_SETTLING=1`、`REFUND_STATUS_PROCESSING=1`、`REFUND_STATUS_FAILED=1`、`STAFF_REFUND_PROCESSING=1`、`SHORTFALL_VISIBLE_COMPLETED=1`、`ACCOUNT_CANCEL_OVERDUE_LABEL=1`、`PC_LABEL_SETTLING=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_SETTLEMENT_UI_TEST_EXIT=0` `STATUS_LABEL_SETTLING=1` `REFUND_STATUS_PROCESSING=1` `REFUND_STATUS_FAILED=1` `STAFF_REFUND_PROCESSING=1` `SHORTFALL_VISIBLE_COMPLETED=1` `ACCOUNT_CANCEL_OVERDUE_LABEL=1` `PC_LABEL_SETTLING=1`",
       "actual": "PASS：exit 0；MOBILE_SETTLEMENT_UI_TEST_EXIT=0 STATUS_LABEL_SETTLING=1 REFUND_STATUS_PROCESSING=1 REFUND_STATUS_FAILED=1 STAFF_REFUND_PROCESSING=1 SHORTFALL_VISIBLE_COMPLETED=1 ACCOUNT_CANCEL_OVERDUE_LABEL=1 PC_LABEL_SETTLING=1；VERIFY: PASS；RESULT: PASS",
-      "expected": "8 项 token 全为期望值",
+      "expected": "同左",
       "negative": "仍显示押金退款中/押金退还中；refunding/failed 文案缺失；员工退款本地强制 completed/旧 toast；completed 隐藏去补缴；overdue_order 标签缺失；PC 标签未改；任一 token 反向",
       "negative_result": "已执行负例检测：H5/weapp 真实 render 显示「结算处理中」「退款处理中」「退款失败」；员工提交退款 toast「退款已提交，处理中」且保持结算处理中/按钮处理中，回调后完成；completed+pending shortfall 仍展示需补缴与去补缴；续租提示非阻断；注销 overdue_order 显示「逾期未还/已逾期」；PC/后端标签静态断言通过。",
       "pass": true
@@ -119,9 +119,9 @@
       "artifacts": [
         "docs/evidence/3710/R8-docs-sync.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `DOC_API_OBLIGATION=1`、`DOC_API_REFUND_LIFECYCLE=1`、`DOC_UI_SETTLEMENT_LABEL=1`、`DOC_FEATURES_SETTLEMENT=1`、`DOC_CASES_OBLIGATION=1`、`DOC_RULES_3710=1`、`DOCS_CHECK_EXIT=0`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_API_OBLIGATION=1` `DOC_API_REFUND_LIFECYCLE=1` `DOC_UI_SETTLEMENT_LABEL=1` `DOC_FEATURES_SETTLEMENT=1` `DOC_CASES_OBLIGATION=1` `DOC_RULES_3710=1` `DOCS_CHECK_EXIT=0`",
       "actual": "PASS：exit 0；DOC_API_OBLIGATION=1 DOC_API_REFUND_LIFECYCLE=1 DOC_UI_SETTLEMENT_LABEL=1 DOC_FEATURES_SETTLEMENT=1 DOC_CASES_OBLIGATION=1 DOC_RULES_3710=1 DOCS_CHECK_EXIT=0；VERIFY: PASS；RESULT: PASS",
-      "expected": "7 项 token 全为期望值",
+      "expected": "同左",
       "negative": "任一文档缺统一义务/40922/回调状态/结算处理中/通知/库存/乐币口径；任一 token 0",
       "negative_result": "已执行负例检测：8 份文档 grep 断言统一义务/40922/REFUND.SUCCESS/refunding/deposit_refunded/结算处理中/退款处理中/退款失败/去补缴/逾期未还/已逾期/库存解耦/乐币 fail-closed/通知规则均命中。",
       "pass": true
@@ -133,9 +133,9 @@
       "artifacts": [
         "docs/evidence/3710/R9-regression-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `BACKEND_BUILD_EXIT=0`、`BACKEND_REGRESSION_EXIT=0`、`MOBILE_ESLINT_EXIT=0`、`MOBILE_REGRESSION_EXIT=0`、`MOBILE_H5_BUILD_EXIT=0`、`MOBILE_WEAPP_BUILD_EXIT=0`、`WEAPP_RAW_HTML_COUNT=0`、`REGRESSION_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BUILD_EXIT=0` `BACKEND_REGRESSION_EXIT=0` `MOBILE_ESLINT_EXIT=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `REGRESSION_BUILD_EXIT=0`",
       "actual": "PASS：exit 0；BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 REGRESSION_BUILD_EXIT=0；VERIFY: PASS；RESULT: PASS",
-      "expected": "8 项 token 全为期望值",
+      "expected": "同左",
       "negative": "任一 build/回归/lint 非 0；no-undef>0；dist-weapp 非 base.wxml 含原生 HTML 标签；全量后端套件作为行级命令；任一 token 反向",
       "negative_result": "已执行负例检测：go build ./...、定向回归 go test、Node22 ESLint（0 errors）、H5/weapp fresh build 与 wxml 原生 HTML 探针计数 0 全部通过。",
       "pass": true
