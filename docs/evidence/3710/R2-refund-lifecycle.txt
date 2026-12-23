@@ -1,4 +1,4 @@
-# build=1.0.04582abff673 # commit=04582abff6732e6f171b7119d75edc14ca618529 # dirty=false
+# build=1.0.ac2fe52711f1 # commit=ac2fe52711f1a469ad5f109fcfb16a05054f1de7 # dirty=false
 # r2 go_test_exit=0
 REFUND_PENDING_UNTIL_CALLBACK=1
 # CHECK:REFUND_PENDING_UNTIL_CALLBACK=OK

@@ -3,8 +3,8 @@
 ### Build & Gate
 
 - evidence: `docs/evidence/3710/evidence.json`
-- build: 1.0.04582abff673
-- commit: 04582abff6732e6f171b7119d75edc14ca618529
+- build: 1.0.ac2fe52711f1
+- commit: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
 - dirty: false
 - gate: PASS (pre-ready-3710.json @ 20261223-122527; P5 full gate HEAD failures subset of origin/develop)
 - evidence rows: 9/9 PASS
@@ -83,11 +83,11 @@
 
 ### Provenance
 
-- build: 1.0.04582abff673
-- commit: 04582abff6732e6f171b7119d75edc14ca618529
+- build: 1.0.ac2fe52711f1
+- commit: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
 - dirty: false
 - plan_sha256: dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4
-- head: 04582abff6732e6f171b7119d75edc14ca618529
+- head: ac2fe52711f1a469ad5f109fcfb16a05054f1de7
 
 ### 契约三向核对
 

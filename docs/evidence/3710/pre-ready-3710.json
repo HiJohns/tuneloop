@@ -1,12 +1,12 @@
 {
   "issue": 3710,
-  "overall": "PASS",
+  "overall": "FAIL",
   "plan": "docs/evidence/3710/plan.md",
   "plan_sha256": "dc905bd9ce84480c4af114fe03be21bd226f5d8b9edf31b3b3ac44b2db29f8b4",
-  "config_sha": "bdba12ca31cdc9b34f3cdb8e8115e145a0924046",
+  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.67c80a24c0fc",
-    "commit": "67c80a24c0fc1250d3eda5cf589863c75f0e2eaf",
+    "build": "1.0.04582abff673",
+    "commit": "04582abff6732e6f171b7119d75edc14ca618529",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "docs/evidence/3710/work-summary.md",
-  "timestamp": "20261223-122527",
+  "summary": "tmp/fix-summary-3710.md",
+  "timestamp": "20261223-045341",
   "checks": [
     {
       "id": "P1",
@@ -38,13 +38,13 @@
     },
     {
       "id": "P3",
-      "status": "PASS",
-      "detail": "all referenced evidence paths exist and are durable"
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: MessageDetail.handleAccept"
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "N/A",
+      "detail": "--dry-run: skipped 1 affected command(s)"
     },
     {
       "id": "P12",
@@ -59,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=bdba12ca31cdc9b34f3cdb8e8115e145a0924046"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
     },
     {
       "id": "P15",
@@ -78,8 +78,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base 9f137a0 is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
@@ -93,8 +93,8 @@
     },
     {
       "id": "P22",
-      "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+      "status": "FAIL",
+      "detail": "E_ASCII_BASELINE_ATTRIBUTION branch_only=1; BRANCH_ONLY_NEW_ASCII=1 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -103,13 +103,13 @@
     },
     {
       "id": "P5",
-      "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=join command-source=explicit scope_head=none scope_baseline=none level=none"
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22/P23 static checks failed (static checks run first); source=none scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "FAIL",
+      "detail": "changed files not declared in the plan (Architect approval required): backend/handlers/repair_1866_test.go backend/handlers/repair_request_auth_1881_test.go backend/handlers/settlement_accounts_3709_test.go backend/handlers/settlement_spec_preview_2424_test.go docs/evidence/3710/changed-files.txt docs/evidence/3710/work-summary.md frontend-mobile/src/pages-weapp/Detail.jsx frontend-mobile/src/pages/Detail.jsx"
     },
     {
       "id": "P7",
@@ -134,7 +134,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3710; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3710"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3710; worktree guard: PASS isolated worktree=/home/coder/.cache/opencode-worktrees/tuneloop/wt-3710"
     },
     {
       "id": "P13",
