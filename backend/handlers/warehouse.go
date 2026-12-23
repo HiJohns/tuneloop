@@ -579,7 +579,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	// settlement/shortfall/history/notification residue).
 	tx := db.Begin()
 	if tx.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to start transaction: " + tx.Error.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "开启事务失败，请稍后重试"})
 		return
 	}
 	committed := false
