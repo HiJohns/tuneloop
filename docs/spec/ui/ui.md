@@ -3208,7 +3208,7 @@ const handleSyncUsersFromIAM = async () => {
 #### 订单列表页 (`/staff/orders`)
 
 **功能点**:
-- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
+- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮）。点击搜索按钮或键盘确认触发列表按订单号头部前缀匹配（`order_prefix`，作用于 `GET /api/warehouse/orders`）过滤，不跳转详情；空输入不触发搜索，清空输入（或空值搜索）恢复当前 Tab/子筛原列表；关键字与状态筛选、触底分页协同（切换 Tab/子筛保留当前关键字，后续页持续携带 `order_prefix` 与状态集合）；输入先 `trim` 并剥离开头可选 `#`（`#5b` 与 `5b` 等价，查询参数不携带 `#`）。搜索栏采用显式内联样式保证两端排版：行 `display:flex; align-items:center; box-sizing:border-box`，输入容器 `flex-grow:1; flex-shrink:1; flex-basis:0%; min-width:0` 可收缩且 `box-sizing:border-box`，输入框 `width:100%; height:40px; box-sizing:border-box`，按钮 `flex-shrink:0; height:40px; 黑色圆角; 左右内边距; 居中` 完整可见可点；扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）行为不变
 - 状态筛选 Tab：分「进行中」「已完成」两个主 Tab；「进行中·全部」包含 reserved/paid/pending_shipment/in_transit/shipped/in_lease/expired/returning/pending_damage_response/damage_appealing/deposit_refunding；「待发货」同时含 paid 与 pending_shipment；「已完成」含「全部」子筛，范围 returned/completed/cancelled/transferred；分页按服务端过滤后的 `total` 触底加载
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
@@ -4579,6 +4579,12 @@ components/
 - **编辑弹窗**：租金（元，2 位小数字符串 → 分，整数分校验）/ 押金（元）/ 物流费（元）3 个输入框（留空=不改）；实时展示各字段「修改前 → 修改后」（修改前取接口返回值，修改后取输入值）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`）；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
 - **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
 - **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
+
+### 3.34 PC 富文本编辑器共享组件（#3733）
+
+- **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
+- **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
