@@ -5256,6 +5256,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **参数**: `scope=all|mine`（商户员工仅 `all`；纯维修师仅 `mine`；组合 `all|mine`；越权 403/40305，非法值 400/40002）、`start`/`end`（ISO8601，可选；过滤 **`created_at ∈ [start,end)`**）、`page`、`page_size`（白名单 **25/50**，默认 25）、`status`（csv）
 **排序**: 固定 `created_at DESC`（不再按 `updated_at`）
 **返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, cash_paid_cents, coupon_discount_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
+**报价合计口径（#3718）**: `quote_total_cents = quote_repair_cents + quote_material_cents + quote_logistics_cents`（`quote_logistics_cents` 为物流费/上门费预估，空值按 0；字段结构不变）；PC 服务单列表列头 `报价合计（含物流费）` 按该值展示。
 **支付汇总口径（#3677）**: `paid_cents = Σ(amount + coupon_discount)`、`cash_paid_cents = Σ(amount)`、`coupon_discount_cents = Σ(coupon_discount)`，均取 `order_type='repair' AND type='payment' AND status='paid'`；全额优惠 waived（`amount=0, coupon_discount=原价`）`paid_cents=原价`（非 0），补缴已支付的新 paid 记录计入已付，未支付订单三者为 0。`shortfall_cents = Σ(amount)` 取 `order_type='repair' AND type='payment' AND status='pending' AND method='shortfall'`，与详情 `payments.pending_shortfall_cents` 同源同值。
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
 **维修师（#3656 Rev3）**: 纯维修师 `scope=mine` 仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一谓词 `allowsServiceOrder`，双键 Sub/本地 users.id）；网点上下文访问服务单列表/详情 → 403/40305 或 403/40300。
@@ -5286,6 +5287,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新总价 = 新工时费 + 新物料费；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`quote_status`；**#3727：`repair.service_address` 返回上门/发回地址（未填为空串 `""`；空值=默认物流送修）**
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
 **支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
+**报价展示口径（#3718）**: 客户端仅使用详情 `repair` 既有字段派生展示（后端字段/公式不变）：`报价合计（不含物流费） = quote_repair_cents + quote_material_cents`；`报价合计（含物流费） = 报价合计（不含物流费） + quote_logistics_cents`；拆分加价 `新总价（不含物流费） = adjusted_quote_cents`，历史加价 `新总价（不含物流费） = adjusted_quote_cents + quote_material_cents`；`加价后合计（含物流费） = 新总价（不含物流费） + quote_logistics_cents`（空值按 0）。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
