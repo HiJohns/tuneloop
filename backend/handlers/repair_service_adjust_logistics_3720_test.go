@@ -139,10 +139,23 @@ func TestRepairService3720_LogisticsOnlyDiffAndBounds(t *testing.T) {
 	// 可证伪负例：只比修理费+物料费的 naive 校验会放过 25000（23000+3000 >= 20000+3000 为 true）。
 	naiveCheckPasses := int64(23000) >= int64(20000+3000)
 	emit3720("ADJ_LOGISTICS_NEGATIVE_RED", naiveCheckPasses && lowOK)
+}
+
+func TestRepairService3720_NegativeLogisticsAndEqualBaseline(t *testing.T) {
+	f := setupRepairServiceFixture(t)
+
+	assertUnchanged := func(id, label string) {
+		var rr models.RepairRequest
+		require.NoError(t, f.db.First(&rr, "id = ?", id).Error)
+		require.Equal(t, models.RepairReqStatusRepairing, rr.Status, label+": status must stay repairing")
+		require.Equal(t, "", rr.AdjustType, label+": adjust_type must not persist")
+		require.Nil(t, rr.AdjustedQuoteCents, label+": adjusted_quote_cents must not persist")
+		require.Nil(t, rr.AdjustLogisticsCents, label+": adjust_logistics_cents must not persist")
+	}
 
 	// --- 负物流费 → 40002「物流费不能为负」，DB 零写入 ---
 	idNeg, _, staffNeg := setup3662RepairingOrder(t, f, 20000, 3000, 5000, "负物流费")
-	httpCode, resp = svcPost(t, f, staffNeg, "/repair-services/"+idNeg+"/adjust", gin.H{
+	httpCode, resp := svcPost(t, f, staffNeg, "/repair-services/"+idNeg+"/adjust", gin.H{
 		"new_quote_cents": 23000, "adjust_labor_cents": 20000, "adjust_material_cents": 3000,
 		"adjust_logistics_cents": -1,
 		"adjust_type":            "optional", "adjust_note": "负物流",
@@ -161,7 +174,7 @@ func TestRepairService3720_LogisticsOnlyDiffAndBounds(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, httpCode, resp)
 	require.Equal(t, float64(20000), resp["code"], resp)
-	stored = models.RepairRequest{}
+	var stored models.RepairRequest
 	require.NoError(t, f.db.First(&stored, "id = ?", idEq).Error)
 	eqOK := svcData(t, resp)["payable_cents"] == float64(0) &&
 		stored.AdjustLogisticsCents != nil && *stored.AdjustLogisticsCents == models.Cents(5000)
