@@ -1,12 +1,12 @@
 {
   "issue": 3720,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3720/tmp/pre-ready-3720.BdZxf7/plan.md",
-  "plan_sha256": "8e94c92b69a8d87c3d9b8214a23689e16541f290fd44ef584981e6cbcceeef70",
+  "plan": "docs/evidence/3720/plan.md",
+  "plan_sha256": "a8d625e3802a2ebf37e17d1ce0017104ef5afea430300700b9a6a69b87e85d35",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.a2c5fc454b56",
-    "commit": "a2c5fc454b56090df65230b3509a7a380e1a91b4",
+    "build": "1.0.46999fcd6bf5",
+    "commit": "46999fcd6bf525f737c36166139a4e79de3e617d",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3720.md",
-  "timestamp": "20261224-130605",
+  "timestamp": "20261224-160607",
   "checks": [
     {
       "id": "P1",
@@ -43,8 +43,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
