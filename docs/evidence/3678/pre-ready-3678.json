@@ -1,12 +1,12 @@
 {
   "issue": 3678,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3678/tmp/pre-ready-3678.fDMFXx/plan.md",
-  "plan_sha256": "52f7e39353b376c33cc2a088043c31c5f939de27d879a3282f8b668514aba399",
-  "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
+  "plan": "/tmp/opencode/tuneloop/wt-3678/tmp/pre-ready-3678.MjaulK/plan.md",
+  "plan_sha256": "00222db1430fcccab7ba7bd23695a8b541a7aba24aa917fa04028c073813551a",
+  "config_sha": "bdba12ca31cdc9b34f3cdb8e8115e145a0924046",
   "provenance": {
-    "build": "1.0.92baed784cc5",
-    "commit": "92baed784cc5553f217df32f87422a013dedcc99",
+    "build": "1.0.679e83653283",
+    "commit": "679e8365328382b8a6ba552e172c74cdbd91d498",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3678.md",
-  "timestamp": "20261221-105732",
+  "timestamp": "20261224-145149",
   "checks": [
     {
       "id": "P1",
@@ -59,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=d19b90d77e22657824b065c49342aed7444eaa44"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=bdba12ca31cdc9b34f3cdb8e8115e145a0924046"
     },
     {
       "id": "P15",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 6bd782e is an ancestor of HEAD"
+      "detail": "claim-time base 08e43f3 is an ancestor of HEAD"
     },
     {
       "id": "P20",

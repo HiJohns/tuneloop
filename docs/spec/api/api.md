@@ -397,7 +397,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
     - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，两端（移动端现状 / PC via beaconiam#534）与本契约同源
     - `accounts[]` 元素顺序沿用 IAM 返回序
     - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1）：仅 `rank == null`（`null`/`undefined`）或非法值走回退，**禁止** `Number(null) → 0` 把顾客判成组织档
-  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）；但 `role=ADMIN` 且 `functional_roles` 含 `merchant_admin`（且不含 `site_admin`）时归一到 `merchant_admin`，**不追加** `site_admin`（#3678：避免商户级管理员兼任误显「网点管理员」）
     - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工；`site_admin` 隐含 `site_member`（不并列「员工」）；未知 code 丢弃；组织登录点无已知 code → 「员工」；顾客 → 「顾客」
     - 前端只渲染 `role_badges.join(' · ')`；缺失时回退 `identityRoleText`（#2849 口径）
   - **合并规则（D1 登录点模型）**：同一账户内 `org_id` 相同的多条关系合并为**一条**登录点（角色集合取并集，徽标含全部角色），禁止按角色拆出多个选项；选择判定仍按 `context`（`org_id` / `customer`），签发路径不变
@@ -8587,13 +8587,16 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **写入语义（`roles` 路径）**:
 
-- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）；集合未变化时视为 no-op（不写角色、不调 IAM、不写审计）。
-- IAM 同步（`iam_sub` 非空）：关系角色按主角色映射（admin 组合 → `OWNER`；staff 组合 / 纯技师 → `STAFF`，经 `services.ToIAMRole`）；`services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；随后仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）；顺序固定「先 assign desired、再 remove stale」。
-- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；其余 IAM 失败进 `data.role_errors` 非阻断（#2375 D3）。
-- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`。
+- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）。
+- 关系角色映射（IAM 单 OWNER 不变量）：`merchant_admin` 兼任组合 → IAM 关系角色 **`ADMIN`**（`#2546 D2` 同源，不得向已有 OWNER 的商户授予第二个 OWNER）；目标当前关系角色已是 `OWNER` 时**保持 OWNER**（不降级）；staff 组合 / 纯技师 → `STAFF`；目标为 `OWNER` 且请求降级为非 admin 组合（本地集合变化）→ `400 40002` `负责人不能通过兼任角色降级，请先使用转让所有权`（零 IAM 写、零本地写）；本地镜像未变时按 no-op 跳过（不降级、不报错）。
+- IAM 快照、漂移自愈与同步（`iam_sub` 非空且非 pending）：先读 `GetUserRelations` 取当前 org 关系快照；本地镜像未变时仍比较关系角色与功能角色集合（漂移判定：`merchant_staff`/`merchant_admin` 精确匹配，其它历史功能角色码忽略），发现漂移按 IAM 权威收敛并写审计（半同步存量自愈）；集合与 IAM 均一致时视为 no-op（不写角色、不调 IAM 写、不写审计）。同步顺序：① 关系角色不同则 `UpdateUserRoleInOrgWithToken` 写目标关系角色（admin 组合 → `ADMIN`，绝不写 `OWNER` 除非已是 `OWNER`）；② `services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；③ 仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）。
+- IAM 失败语义（`roles` 通道）：快照读取或上述任一步写回失败 → 显式 `502` `code=50200` + 固定中文提示 `角色权限同步失败，未保存任何更改，请稍后重试`（不透传底层错误文案），**零本地写入、零审计、无 `data.role_errors`**；写回中途失败尽力补偿回滚到同步前 IAM 快照（恢复原关系角色、回收本次新增功能角色、恢复已回收的旧兼任码）。
+- 单值 `role` 通道保持既有 `#2375 D3` 语义（IAM 失败进 `data.role_errors` 非阻断，仍返回 200）；`roles` 通道不产生 `data.role_errors`。
+- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；本地写仅当本地集合发生变化。
+- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`（本地变更与漂移自愈均写；`roles_to` = 完整派生集合）；no-op 不写。
 - 该路径**不改** `site_members` / `merchant_members` 行（技师为商户级，不写 `merchant_members`，见 #3258 D-3）。
 
-**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标（`role_badges`，固定展示序含「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
+**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标 `role_badges`（`ADMIN + functional_roles[merchant_admin]` 归一为 `merchant_admin`，不追加 `site_admin`/「网点管理员」，固定展示序输出「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
 
 #### 10.18.7 激活员工（IAM 关系角色与权限模板，#2540）
 
