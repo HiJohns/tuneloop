@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { formatCents } from '../utils/money'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
@@ -88,6 +88,9 @@ export default function RepairServiceDetail() {
   ).get('order_id') || '')
   const [detail, setDetail] = useState(null) // {repair, logistics_fees, review?, site?}
   const [loading, setLoading] = useState(true)
+  // #3721：再次显示时的后台静默刷新标记；不触发整页 loading 分支
+  const [refreshing, setRefreshing] = useState(false)
+  const initialShowDoneRef = useRef(false)
   // #2119: 技师/员工加价（详情页入口）
   const [showAdj, setShowAdj] = useState(false)
   const [receiveFiles, setReceiveFiles] = useState([]) // #2121: 详情页收货拍照（多张）
@@ -122,12 +125,13 @@ export default function RepairServiceDetail() {
     if (!orderId && detail?.repair?.id) setOrderId(detail.repair.id)
   }, [detail, orderId])
 
-  const loadDetail = async () => {
+  const loadDetail = async ({ silent = false } = {}) => {
     if (!orderId) {
       setLoading(false)
       dialog.alert('维修单参数缺失，请返回重新进入')
       return
     }
+    if (silent) setRefreshing(true)
     try {
       const res = await apiFetch(`${baseUrl}/user/repair-services/${orderId}`)
       const result = await res.json()
@@ -136,7 +140,8 @@ export default function RepairServiceDetail() {
     } catch (e) {
       dialog.alert(resolveErrorMessage(e))
     }
-    setLoading(false)
+    if (silent) setRefreshing(false)
+    else setLoading(false)
   }
 
   // #2122: 寄回并结算（done_repair；技师/员工）——物流费可编辑为实际
@@ -219,11 +224,15 @@ export default function RepairServiceDetail() {
     setActBusy(false)
   }
 
-  // #3697：首次挂载及每次页面再次显示（weapp onShow / H5 visibilitychange·pageshow）重新拉取详情；
-  // 先置 loading 避免刷新窗口内旧状态按钮（如已接受报价后的「拒绝报价」）可点击。
+  // #3697/#3721：首次挂载及每次页面再次显示（weapp onShow / H5 visibilitychange·pageshow）重新拉取详情；
+  // 初次挂载显示加载态且仅 1 次 GET；再次显示采用后台静默刷新，不置整页 loading、不卸载表单。
   useDidShow(() => {
-    setLoading(true)
-    loadDetail()
+    if (!initialShowDoneRef.current) {
+      initialShowDoneRef.current = true
+      loadDetail()
+      return
+    }
+    loadDetail({ silent: true })
   })
   // #2122: 寄回物流费默认按预估（物流费预估分→元），可编辑为实际
   useEffect(() => {
@@ -322,6 +331,7 @@ export default function RepairServiceDetail() {
   }
 
   const acceptQuote = async () => {
+    if (refreshing) return
     setBusy(true)
     try {
       const res = await apiFetch(`${baseUrl}/user/repair-services/${orderId}/accept`, {
@@ -352,6 +362,7 @@ export default function RepairServiceDetail() {
 
   // #2093：提交拒绝报价 → 终态 cancelled
   const submitDecline = async () => {
+    if (refreshing) return
     if (!declineReason) return
     setDeclining(true)
     try {
@@ -722,7 +733,8 @@ export default function RepairServiceDetail() {
             {!isStaffView && rr.quote_status === 'accepted' && (
               <>
                 {/* #2113: 已接受未支付——恢复支付入口（此前该状态无任何按钮，死路） */}
-                <Button disabled={busy} onClick={() => {
+                <Button disabled={busy || refreshing} onClick={() => {
+                  if (busy || refreshing) return
                   if (env.isMiniProgram) {
                     Taro.navigateTo({ url: `/pages-weapp/payment/index?type=repair_service&order_id=${orderId}` })
                   } else {
@@ -735,11 +747,11 @@ export default function RepairServiceDetail() {
             )}
             {!isStaffView && rr.quote_status === 'pending' && (
               <>
-                <Button disabled={busy} onClick={acceptQuote} style={btnPrimaryStyle}>
+                <Button disabled={busy || refreshing} onClick={acceptQuote} style={btnPrimaryStyle}>
                   接受报价并支付 {yuan(quoteTotal)}
                 </Button>
                 {/* #2093：拒绝报价（理由选择） */}
-                <Button disabled={busy} onClick={() => { setDeclineReason(''); setDeclineNote(''); setShowDecline(true) }} style={btnSecondaryStyle}>
+                <Button disabled={busy || refreshing} onClick={() => { if (busy || refreshing) return; setDeclineReason(''); setDeclineNote(''); setShowDecline(true) }} style={btnSecondaryStyle}>
                   拒绝报价
                 </Button>
               </>
@@ -1145,8 +1157,8 @@ export default function RepairServiceDetail() {
               style={{ width: '100%', boxSizing: 'border-box', minHeight: 60, backgroundColor: '#FFFFFF', border: '1px solid #E4E4E7', borderRadius: 8, padding: 10, fontSize: 13 }} />
             <View style={{ display: 'flex', flexDirection: 'row', gap: 8 }}>
               <Button disabled={declining} onClick={() => setShowDecline(false)} style={{ ...btnSecondaryStyle, flex: 1 }}>取消</Button>
-              <Button disabled={declining || !declineReason} onClick={submitDecline}
-                style={{ ...btnPrimaryStyle, flex: 1, opacity: (declining || !declineReason) ? 0.5 : 1 }}>
+              <Button disabled={declining || !declineReason || refreshing} onClick={submitDecline}
+                style={{ ...btnPrimaryStyle, flex: 1, opacity: (declining || !declineReason || refreshing) ? 0.5 : 1 }}>
                 {declining ? '处理中...' : '确认拒绝报价'}
               </Button>
             </View>
