@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { View, Text, Input, Textarea, Button } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage } from '../services/api'
 import { dialog, env, getInputValue } from '../platform'
-import { formatCents, yuanToCents } from '../utils/money'
+import { formatCents, toYuan, yuanToCents } from '../utils/money'
 
 const baseUrl = env.apiBaseUrl
 const labelStyle = { fontSize: 12, color: '#52525B', marginTop: 4 }
@@ -31,13 +31,24 @@ const ADJUST_TYPES = [
   { value: 'optional', label: '可选增项', hint: '发现额外问题；用户不接受仍按原报价继续基础维修' },
 ]
 
+// #3719：打开表单时用当前原报价预填；0/缺失保持空串（可选物料费为空，兼容未传 base 的调用方）
+const prefillYuanText = (cents) => {
+  const c = Number(cents || 0)
+  if (!Number.isFinite(c) || c <= 0) return ''
+  return String(toYuan(c))
+}
+
 export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCancel, baseLaborCents = 0, baseMaterialCents = 0 }) {
   const [adjustType, setAdjustType] = useState('')
   const [adjustNote, setAdjustNote] = useState('')
-  const [laborYuan, setLaborYuan] = useState('')
-  const [materialYuan, setMaterialYuan] = useState('')
+  const [laborYuan, setLaborYuan] = useState(() => prefillYuanText(baseLaborCents))
+  const [materialYuan, setMaterialYuan] = useState(() => prefillYuanText(baseMaterialCents))
   const [incurredYuan, setIncurredYuan] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // #3719：H5 使用原生数字输入并带下限/步进约束；weapp 使用 digit 数字键盘
+  const amountInputProps = env.isMiniProgram
+    ? { type: 'digit' }
+    : { type: 'number', min: '0', step: '0.01', inputMode: 'decimal' }
 
   const safeCents = (v) => {
     const c = yuanToCents(v)
@@ -134,13 +145,13 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       <Textarea value={adjustNote} maxlength={200} onInput={e => setAdjustNote(getInputValue(e))}
         placeholder="请说明加价理由/费用依据" style={textareaStyle} />
       <Text style={labelStyle}>新工时费（全量，含原价）</Text>
-      <Input style={inputStyle} type="digit" value={laborYuan}
+      <Input style={inputStyle} {...amountInputProps} value={laborYuan}
         onInput={e => setLaborYuan(getInputValue(e))} placeholder="全量，如 250" />
       {laborBelowBase && (
         <Text style={{ fontSize: 11, color: '#B45309' }}>{`工时费低于原报价 ¥${formatCents(baseLabor)}`}</Text>
       )}
       <Text style={labelStyle}>新物料费（全量，含原价，可空）</Text>
-      <Input style={inputStyle} type="digit" value={materialYuan}
+      <Input style={inputStyle} {...amountInputProps} value={materialYuan}
         onInput={e => setMaterialYuan(getInputValue(e))} placeholder="全量，如 30" />
       {materialBelowBase && (
         <Text style={{ fontSize: 11, color: '#B45309' }}>{`物料费低于原报价 ¥${formatCents(baseMaterial)}`}</Text>
@@ -159,7 +170,7 @@ export default function RepairServiceAdjustForm({ serviceId, onSubmitted, onCanc
       {adjustType === 'mandatory' && (
         <>
           <Text style={labelStyle}>已产生检测/前置工时费（元，必填；用户拒绝时从退款扣除）</Text>
-          <Input style={inputStyle} type="digit" value={incurredYuan}
+          <Input style={inputStyle} {...amountInputProps} value={incurredYuan}
             onInput={e => setIncurredYuan(getInputValue(e))} placeholder="如 50" />
         </>
       )}

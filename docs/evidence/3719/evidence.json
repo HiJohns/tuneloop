@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3719,
+  "build": "1.0.5a3ab8c484ab",
+  "commit": "5a3ab8c484abf47742fe4ecd915514ef47e03006",
+  "plan_sha256": "6edb932afc1d53749463b4a8d58bb0d4831b6058512e6532818c3c7a2cb9f2d4",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3719, base origin/develop); Node 22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3719.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3719/R1-prefill-form-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PREFILL_FORM_TEST_EXIT=0` `UI_PREFILL_VALUES=1` `UI_NO_FIRST_OPEN_ERROR=1` `UI_NUMERIC_CONSTRAINTS=1` `UI_PREFILL_DELTA_UPDATE=1` `UI_BELOW_STILL_BLOCKED=1` `UI_ZERO_MATERIAL_PREFILL=1` `UI_ZERO_BASE_NO_PREFILL=1` `UI_WORKBENCH_PREFILL_NO_ERROR=1` `UI_DETAIL_PREFILL_NO_ERROR=1` `UI_PREFILL_NEGATIVE_RED=1`（vitest `render(` 真实 DOM 断言）",
+      "actual": "RESULT: PASS; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; PREFILL_FORM_TEST_EXIT=0; UI_PREFILL_VALUES=1; UI_NO_FIRST_OPEN_ERROR=1; UI_NUMERIC_CONSTRAINTS=1; UI_PREFILL_DELTA_UPDATE=1; UI_BELOW_STILL_BLOCKED=1; UI_ZERO_MATERIAL_PREFILL=1; UI_ZERO_BASE_NO_PREFILL=1; UI_WORKBENCH_PREFILL_NO_ERROR=1; UI_DETAIL_PREFILL_NO_ERROR=1; UI_PREFILL_NEGATIVE_RED=1; provenance commit=5a3ab8c484ab dirty=false",
+      "expected": "同左",
+      "negative": "首屏仍空初值红字/禁用（`UI_PREFILL_VALUES=0`/`UI_NO_FIRST_OPEN_ERROR=0`）；H5 仍 `type=digit` 无 min/step（`UI_NUMERIC_CONSTRAINTS=0`）；编辑后总价/本次增加不更新；低于基准仍可提交；零值 base 填 `0` 或报错；两入口未预填；负例不红；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：内联 oldEmptyInitialBelow=(0 < 23000) 为 true 且真实表单首屏无红字/可提交同时成立（UI_PREFILL_NEGATIVE_RED=1）；旧空初值实现会使 UI_PREFILL_VALUES=0/UI_NO_FIRST_OPEN_ERROR=0，H5 仍 type=digit 会使 UI_NUMERIC_CONSTRAINTS=0；低于基准 150/60 断言红字+禁用+点击零 HTTP 调用（UI_BELOW_STILL_BLOCKED=1）；零物料/零基准不填 0 不报错（两个 token=1）；工作台/详情入口均预填 200/30 无红字；runner 对任一 token 非期望或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3719.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3719/R2-regression-build-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `PREFILL_REGRESSION_INCLUDED=1` `DOC_UI_PREFILL=1` `DOC_CASE_PREFILL=1` `DOCS_CHECK_EXIT=0`（含 8 文件定向 vitest `render(` 回归与文档静态契约断言）",
+      "actual": "RESULT: PASS; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; PREFILL_REGRESSION_INCLUDED=1; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; DOC_UI_PREFILL=1; DOC_CASE_PREFILL=1; DOCS_CHECK_EXIT=0; provenance commit=5a3ab8c484ab dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/定向回归/构建非 0；`no-undef>0`；`dist-weapp` 非 `base.wxml` 含原生 HTML 交互/媒体标签；回归未包含 #3719 或 #3681 断言；ui.md/cases 缺 #3719 预填/首屏/数字输入/min/step 词或 #3681 已接受隐藏/3721 保留回归失败；以全量 `npm run smoke` 作为行级命令 → 对应 token 反向",
+      "negative_result": "R2 可证伪负例：ESLint no-undef=0；8 文件定向 vitest render 回归（含 #3719/#3681/#3622/#3662/#3657/#3661/#3721 双端）exit 0 且日志含 UI_PREFILL_VALUES=1/UI_FULL_VALUE_COPY_VISIBLE=1/UI_ACCEPTED_ENTRY_HIDDEN=1（PREFILL_REGRESSION_INCLUDED=1）；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；ui.md 与 cases 的 #3719 预填/首屏/数字输入/min/step 与既有 #3681 文案词齐全；任一失败 runner 判 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3719.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3719/R3-backend-baseline-authority.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_LOWER_BOUND_REGRESSION_EXIT=0`（既有 `TestRepairService3681_` 定向回归证明 40002/40900 后端权威）",
+      "actual": "RESULT: PASS; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0; BACKEND_LOWER_BOUND_REGRESSION_EXIT=0; provenance commit=5a3ab8c484ab dirty=false",
+      "expected": "同左",
+      "negative": "后端 40002 下限被放松、等于基准被误拒、旧 payload 下限绕过、已接受后再次 adjust 被接受、可选拒绝后不能重试；或本单修改 `backend/**` 生产文件 → 后端定向回归非 0 或 `BACKEND_LOWER_BOUND_REGRESSION_EXIT=1`",
+      "negative_result": "R3 可证伪负例：backend 生产文件零改动（git diff 不含 backend/**）；既有 TestRepairService3681_ 定向回归 exit 0，下限 40002/等于允许/旧 payload 下限/单项低于总价允许/可选拒绝重试/已接受后 40900 全部通过；后端测试非 0 则 runner 输出 BACKEND_LOWER_BOUND_REGRESSION_EXIT=1 并判 FAIL",
+      "pass": true
+    }
+  ]
+}
