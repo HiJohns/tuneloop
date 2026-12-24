@@ -42,8 +42,8 @@ const svcTimelineLabels = {
 }
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
-  shipping: '寄送中', repairing: '维修中', adjust_pending: '加价待确认',
-  done_repair: '待发回', closed: '已结算',
+  shipping: '寄送中', pending_repair: '待维修', repairing: '维修中', adjust_pending: '加价待确认',
+  done_repair: '待发回', closed: '已结算', cancelled: '已取消',
 }
 
 // #3673：服务单详情时间线照片解析（历史记录 photos='[]'/缺失 → []，不崩溃）。
@@ -60,8 +60,8 @@ function resolvePhotoUrl(p) {
 }
 const svcStatusColors = {
   pending_quote: 'orange', pending_payment: 'cyan', paid: 'blue',
-  shipping: 'geekblue', repairing: 'purple', adjust_pending: 'gold',
-  done_repair: 'lime', closed: 'green',
+  shipping: 'geekblue', pending_repair: 'cyan', repairing: 'purple', adjust_pending: 'gold',
+  done_repair: 'lime', closed: 'green', cancelled: 'default',
 }
 const yuan = (cents) => (cents == null ? '-' : `¥${formatCents(cents)}`)
 
