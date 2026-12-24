@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3721,
+  "build": "1.0.f3aead65c1b2",
+  "commit": "f3aead65c1b2de170df14ea9c9109f2da5678d67",
+  "plan_sha256": "cf91eb011f91d369643f1467418f260a2b17c5b03b8bcc9155cece9c798a57b2",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3721, base origin/develop); Node 22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3721.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3721/R1-h5-resume-preserve-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；H5_RESUME_PRESERVE_TEST_EXIT=0 H5_MOUNT_GET_ONCE=1 H5_ADJUST_FORM_PRESERVED=1 H5_ADJUST_SILENT_REFRESH=1 H5_RESHOW_NO_LOADING=1 H5_STALE_REJECT_DISABLED=1 H5_STALE_REJECT_GONE=1 H5_ACCEPTED_PAY_VISIBLE=1 H5_DECLINE_NOTE_PRESERVED=1 H5_QUOTE_FORM_PRESERVED=1 H5_REVIEW_DRAFT_PRESERVED=1 H5_RESHOW_GET_COUNT=2（vitest render( 真实 DOM 断言）",
+      "actual": "RESULT: PASS; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; H5_RESUME_PRESERVE_TEST_EXIT=0; H5_MOUNT_GET_ONCE=1; H5_ADJUST_FORM_PRESERVED=1; H5_ADJUST_SILENT_REFRESH=1; H5_RESHOW_NO_LOADING=1; H5_STALE_REJECT_DISABLED=1; H5_STALE_REJECT_GONE=1; H5_ACCEPTED_PAY_VISIBLE=1; H5_DECLINE_NOTE_PRESERVED=1; H5_QUOTE_FORM_PRESERVED=1; H5_REVIEW_DRAFT_PRESERVED=1; H5_RESHOW_GET_COUNT=2; provenance commit=f3aead65c1b2 dirty=false",
+      "expected": "同左",
+      "negative": "再次显示仍 setLoading(true) 导致「加载中...」出现与加价表单卸载（H5_ADJUST_FORM_PRESERVED/H5_RESHOW_NO_LOADING/H5_ADJUST_SILENT_REFRESH 为 0）；在途未禁用拒绝报价或点击仍弹层（H5_STALE_REJECT_DISABLED=0）；刷新 accepted 后拒绝报价仍在或去支付不可见；拒绝备注/报价表单/评价草稿清空；初次挂载双请求；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：H5 测试触发 visibilitychange(visible) 与 pageshow(persisted=true) 后断言表单/备注/草稿保留、无「加载中...」、初次 GET=1 且刷新后 GET=2；在途点击「拒绝报价」断言无弹层无 POST；负例旧实现（setLoading(true)）会令 FORM_PRESERVED/RESHOW_NO_LOADING/SILENT_REFRESH 为 0，当前均为 1；runner 对任一 token 非期望或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3721.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3721/R2-weapp-resume-preserve-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；WEAPP_RESUME_PRESERVE_TEST_EXIT=0 WEAPP_MOUNT_GET_ONCE=1 WEAPP_FORM_PRESERVED=1 WEAPP_NO_LOADING_ON_RESHOW=1 WEAPP_RESHOW_GET_COUNT=2 WEAPP_STALE_REJECT_DISABLED=1 WEAPP_STALE_REJECT_GONE=1 WEAPP_ACCEPTED_PAY_VISIBLE=1（vitest render( 真实 DOM 断言）",
+      "actual": "RESULT: PASS; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; WEAPP_RESUME_PRESERVE_TEST_EXIT=0; WEAPP_MOUNT_GET_ONCE=1; WEAPP_FORM_PRESERVED=1; WEAPP_NO_LOADING_ON_RESHOW=1; WEAPP_RESHOW_GET_COUNT=2; WEAPP_STALE_REJECT_DISABLED=1; WEAPP_STALE_REJECT_GONE=1; WEAPP_ACCEPTED_PAY_VISIBLE=1; provenance commit=f3aead65c1b2 dirty=false",
+      "expected": "同左",
+      "negative": "weapp onShow 仍整页 loading 导致表单卸载或「加载中...」（WEAPP_FORM_PRESERVED/WEAPP_NO_LOADING_ON_RESHOW 为 0）；在途未禁用拒绝报价或点击仍弹层；刷新 accepted 后拒绝报价仍在或去支付不可见；初次挂载双请求；vitest 非 0 → 对应 token 反向",
+      "negative_result": "R2 可证伪负例：weapp 测试通过 Taro.__fireDidShow() 触发 onShow 静默刷新，断言表单保留、无「加载中...」、初次 GET=1 且刷新后 GET=2、在途拒绝报价禁用且点击不弹层；负例旧实现（整页 loading）会令 FORM_PRESERVED/NO_LOADING_ON_RESHOW 为 0，当前为 1；runner 对任一 token 非期望或 vitest 非 0 判 FAIL，本轮全为期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3721.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3721/R3-regression-build-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 DOC_UI_RESUME_PRESERVE=1 DOC_CASE_RESUME_PRESERVE=1 DOCS_CHECK_EXIT=0（含 13 个定向 vitest render( 回归与文档静态契约断言）",
+      "actual": "RESULT: PASS; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; DOC_UI_RESUME_PRESERVE=1; DOC_CASE_RESUME_PRESERVE=1; DOCS_CHECK_EXIT=0; provenance commit=f3aead65c1b2 dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/回归/构建非 0；no-undef>0；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；ui.md 仍含旧加载态短语或缺新契约词；cases 缺新契约词；#3697 双端刷新或 #3661 回归失败；以全量 npm run smoke 或后端测试为行级命令；任一 token 不符",
+      "negative_result": "R3 可证伪负例：ESLint no-undef=0；13 个维修服务定向 vitest render 回归（含 #3697 双端刷新与 #3661 挂载 GET=1）全部通过；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 标签计数 0；ui.md 旧短语「刷新期间显示加载态避免旧操作区可点击」命中计数为 0（已移除）且新契约词齐全；cases 新契约词齐全；任一失败 runner 判 FAIL",
+      "pass": true
+    }
+  ]
+}
