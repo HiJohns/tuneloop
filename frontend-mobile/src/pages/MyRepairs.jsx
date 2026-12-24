@@ -373,8 +373,8 @@ export default function MyRepairs() {
   }
   const svcGroups = [
     { key: 'todo', label: '待我处理', match: s => ['pending_quote', 'pending_payment', 'adjust_pending'].includes(s.status) },
-    { key: 'doing', label: '进行中', match: s => ['paid', 'shipping', 'repairing', 'done_repair'].includes(s.status) },
-    { key: 'done', label: '已完成', match: s => s.status === 'closed' },
+    { key: 'doing', label: '进行中', match: s => ['paid', 'shipping', 'pending_repair', 'repairing', 'done_repair'].includes(s.status) },
+    { key: 'done', label: '已完成', match: s => ['closed', 'cancelled'].includes(s.status) },
   ]
 
   const openServiceTab = () => {
