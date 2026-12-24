@@ -15,6 +15,7 @@ import {
   resolveRepairListQuery,
   resolveScopeLabel,
   sumRepairServiceQuoteCents,
+  repairQuoteTotals,
 } from '../../../utils/repairAccess'
 
 const statusLabels = {
@@ -421,7 +422,7 @@ function ServiceList({ access, activeOrderId = '' }) {
     { title: '状态', dataIndex: 'status', key: 'status', render: (s) => <Tag color={svcStatusColors[s]}>{svcStatusLabels[s] || s}</Tag> },
     { title: '顾客', dataIndex: 'customer_name', key: 'customer_name', render: (v, r) => `${v || '-'}${r.customer_phone ? ` ${r.customer_phone}` : ''}` },
     { title: '维修师', dataIndex: 'technician_name', key: 'technician_name', render: (v) => v || '-' },
-    { title: '报价合计', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(quoteTotal(r)) },
+    { title: '报价合计（含物流费）', dataIndex: 'quote_total_cents', key: 'quote_total', render: (_, r) => yuan(quoteTotal(r)) },
     { title: '已付', dataIndex: 'paid_cents', key: 'paid_cents', render: (v, r) => {
       const coupon = Number(r.coupon_discount_cents || 0)
       if (coupon <= 0) return yuan(v)
@@ -446,6 +447,7 @@ function ServiceList({ access, activeOrderId = '' }) {
   const review = detail?.review
   const fees = detail?.logistics_fees || []
   const rr = detail?.repair || {}
+  const qt = repairQuoteTotals(rr)
   const timeline = detail?.timeline || []
   const payments = detail?.payments
 
@@ -500,9 +502,25 @@ function ServiceList({ access, activeOrderId = '' }) {
               {rr.service_address ? (
                 <Descriptions.Item label="上门/发回地址" span={2}>{rr.service_address}</Descriptions.Item>
               ) : null}
-              <Descriptions.Item label="报价修理费">{yuan(rr.quote_repair_cents)}</Descriptions.Item>
-              <Descriptions.Item label="物流费/上门费预估">{yuan(rr.quote_logistics_cents)}</Descriptions.Item>
-              <Descriptions.Item label="加价后修理费">{rr.adjusted_quote_cents == null ? '-' : yuan(rr.adjusted_quote_cents)}</Descriptions.Item>
+              <Descriptions.Item label="修理费">{yuan(qt.repairCents)}</Descriptions.Item>
+              <Descriptions.Item label="物料费">{yuan(qt.materialCents)}</Descriptions.Item>
+              <Descriptions.Item label="物流费/上门费预估">{yuan(qt.logisticsCents)}</Descriptions.Item>
+              <Descriptions.Item label="报价合计（不含物流费）">{yuan(qt.quoteSubtotalCents)}</Descriptions.Item>
+              <Descriptions.Item label="报价合计（含物流费）">{yuan(qt.quoteTotalCents)}</Descriptions.Item>
+              {qt.hasAdjust && qt.splitAdjust ? (
+                <>
+                  <Descriptions.Item label="加价后工时费">{yuan(rr.adjust_labor_cents)}</Descriptions.Item>
+                  <Descriptions.Item label="加价后物料费">{yuan(rr.adjust_material_cents)}</Descriptions.Item>
+                </>
+              ) : (
+                <Descriptions.Item label="加价后修理费">{qt.hasAdjust ? yuan(rr.adjusted_quote_cents) : '-'}</Descriptions.Item>
+              )}
+              {qt.hasAdjust && (
+                <>
+                  <Descriptions.Item label="新总价（不含物流费）">{yuan(qt.adjustedSubtotalCents)}</Descriptions.Item>
+                  <Descriptions.Item label="加价后合计（含物流费）">{yuan(qt.adjustedTotalCents)}</Descriptions.Item>
+                </>
+              )}
               <Descriptions.Item label="到此为止修理费">{rr.incurred_repair_cents == null ? '-' : yuan(rr.incurred_repair_cents)}</Descriptions.Item>
               <Descriptions.Item label="寄出物流" span={2}>
                 {rr.tracking_number ? `${rr.tracking_company || ''} ${rr.tracking_number}` : '-'}

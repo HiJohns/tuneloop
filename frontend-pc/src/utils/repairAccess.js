@@ -164,3 +164,36 @@ export function sumRepairServiceQuoteCents(row) {
     toCents(row.quote_logistics_cents)
   return Math.trunc(sum)
 }
+
+// #3718：维修服务报价展示派生口径（初始/加价后，不含/含物流费）。
+export function repairQuoteTotals(rr) {
+  const toCents = (v) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? Math.trunc(n) : 0
+  }
+  const repairCents = toCents(rr?.quote_repair_cents)
+  const materialCents = toCents(rr?.quote_material_cents)
+  const logisticsCents = toCents(rr?.quote_logistics_cents)
+  const quoteSubtotalCents = repairCents + materialCents
+  const quoteTotalCents = quoteSubtotalCents + logisticsCents
+  const hasAdjust = rr?.adjusted_quote_cents != null
+  const splitAdjust = rr?.adjust_labor_cents != null && rr?.adjust_material_cents != null
+  let adjustedSubtotalCents = null
+  if (hasAdjust) {
+    adjustedSubtotalCents = splitAdjust
+      ? toCents(rr.adjusted_quote_cents)
+      : toCents(rr.adjusted_quote_cents) + materialCents
+  }
+  const adjustedTotalCents = adjustedSubtotalCents == null ? null : adjustedSubtotalCents + logisticsCents
+  return {
+    repairCents,
+    materialCents,
+    logisticsCents,
+    quoteSubtotalCents,
+    quoteTotalCents,
+    hasAdjust,
+    splitAdjust,
+    adjustedSubtotalCents,
+    adjustedTotalCents,
+  }
+}
