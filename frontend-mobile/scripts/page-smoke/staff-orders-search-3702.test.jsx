@@ -1,13 +1,13 @@
-// #3702：订单管理搜索框跨端输入/提交 render 断言。
+// #3732：订单管理搜索框跨端输入/搜索语义 render 断言（翻转 #3702 的「搜索跳详情」旧期望）。
 //
-// R1（H5，env.isMiniProgram=false）：受控输入、点击「搜索」与 Enter 进入 H5 详情路由；
-//   空白输入不跳转（负例）。
-// R2（weapp，env.isMiniProgram=true）：受控输入、点击可见「搜索」按钮调用
-//   Taro.navigateTo('/pages-weapp/order-detail/index?id=order-3702')；空白输入不调用（负例）。
+// R5（H5，env.isMiniProgram=false）：受控输入、点击「搜索」/Enter 触发带
+//   order_prefix 的列表请求且不进入详情路由；空白输入不触发请求（负例）。
+// R5（weapp，env.isMiniProgram=true）：受控输入、点击可见「搜索」按钮触发
+//   order_prefix 列表请求且不调用 Taro.navigateTo；空白不触发（负例）。
 //
-// token（contract 唯一源 docs/evidence/3702/plan.md）：
-//   H5_INPUT_ACCEPTS_TEXT / H5_BUTTON_SEARCH_NAV / H5_ENTER_SEARCH_NAV / H5_BLANK_NO_NAV
-//   WEAPP_INPUT_ACCEPTS_TEXT / WEAPP_BUTTON_SEARCH_NAV / WEAPP_BLANK_NO_NAV
+// token（contract 唯一源 docs/evidence/3732/plan.md）：
+//   H5_INPUT_ACCEPTS_TEXT / H5_BUTTON_SEARCH_REQUEST / H5_ENTER_SEARCH_REQUEST / H5_BLANK_NO_SEARCH
+//   WEAPP_INPUT_ACCEPTS_TEXT / WEAPP_BUTTON_SEARCH_REQUEST / WEAPP_BLANK_NO_SEARCH
 import { appendFileSync } from 'node:fs'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, fireEvent, screen, waitFor, cleanup } from '@testing-library/react'
@@ -48,19 +48,24 @@ const setMiniProgram = (value) => {
   })
 }
 
-let originalFetch = null
+let restoreFetch = null
 
 const installStub = () => {
+  const requests = []
   const original = globalThis.fetch
   globalThis.fetch = vi.fn(async (input) => {
     const url = String(input)
+    requests.push(url)
     if (url.includes('/warehouse/orders')) {
       return jsonResponse({ code: 20000, data: { list: [], total: 0 } })
     }
     return jsonResponse({ code: 20000, data: { list: [], total: 0 } })
   })
-  originalFetch = original
+  restoreFetch = () => { globalThis.fetch = original }
+  return { requests }
 }
+
+const orderRequests = (requests) => requests.filter((u) => u.includes('/warehouse/orders'))
 
 const renderOrders = () => render(
   <MemoryRouter initialEntries={['/staff/orders']}>
@@ -81,14 +86,13 @@ beforeEach(() => {
   window.localStorage.clear()
   window.localStorage.setItem('token', makeToken())
   window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
-  installStub()
 })
 
 afterEach(() => {
   cleanup()
-  if (originalFetch) {
-    globalThis.fetch = originalFetch
-    originalFetch = null
+  if (restoreFetch) {
+    restoreFetch()
+    restoreFetch = null
   }
   setMiniProgram(false)
   vi.restoreAllMocks()
@@ -97,6 +101,7 @@ afterEach(() => {
 describe('#3702 H5', () => {
   it('H5-1 输入框受控接受文本输入', async () => {
     setMiniProgram(false)
+    installStub()
     renderOrders()
     const input = await waitForSearchInput()
     fireEvent.input(input, { target: { value: 'order-3702' } })
@@ -104,55 +109,62 @@ describe('#3702 H5', () => {
     emit('H5_INPUT_ACCEPTS_TEXT=1')
   })
 
-  it('H5-2 点击「搜索」按钮进入 H5 订单详情路由', async () => {
+  it('H5-2 点击「搜索」按钮触发列表前缀请求且不进入详情路由', async () => {
     setMiniProgram(false)
+    const { requests } = installStub()
     const view = renderOrders()
     const input = await waitForSearchInput()
     fireEvent.input(input, { target: { value: 'order-3702' } })
     await waitFor(() => expect(input.value).toBe('order-3702'), { timeout: 5000 })
     fireEvent.click(screen.getByText('搜索'))
     await waitFor(() => {
-      const probe = view.container.querySelector('[data-testid="detail-probe"]')
-      expect(probe).toBeTruthy()
-      expect(probe.textContent).toBe('order-3702')
+      expect(orderRequests(requests).some((u) => u.includes('order_prefix=order-3702'))).toBe(true)
     }, { timeout: 5000 })
-    emit('H5_BUTTON_SEARCH_NAV=1')
+    expect(view.container.querySelector('[data-testid="detail-probe"]')).toBeNull()
+    expect(requests.some((u) => u.includes('/staff/orders/'))).toBe(false)
+    emit('H5_BUTTON_SEARCH_REQUEST=1')
   })
 
-  it('H5-3 按 Enter 进入 H5 订单详情路由', async () => {
+  it('H5-3 按 Enter 触发列表前缀请求且不进入详情路由', async () => {
     setMiniProgram(false)
+    const { requests } = installStub()
     const view = renderOrders()
     const input = await waitForSearchInput()
     fireEvent.input(input, { target: { value: 'order-3702' } })
     await waitFor(() => expect(input.value).toBe('order-3702'), { timeout: 5000 })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => {
-      const probe = view.container.querySelector('[data-testid="detail-probe"]')
-      expect(probe).toBeTruthy()
-      expect(probe.textContent).toBe('order-3702')
+      expect(orderRequests(requests).some((u) => u.includes('order_prefix=order-3702'))).toBe(true)
     }, { timeout: 5000 })
-    emit('H5_ENTER_SEARCH_NAV=1')
+    expect(view.container.querySelector('[data-testid="detail-probe"]')).toBeNull()
+    emit('H5_ENTER_SEARCH_REQUEST=1')
   })
 
-  it('H5-4 负例：空白输入点击搜索/Enter 不跳转详情', async () => {
+  it('H5-4 负例：空白输入点击搜索/Enter 不请求、不跳详情', async () => {
     setMiniProgram(false)
+    const { requests } = installStub()
     const view = renderOrders()
     const input = await waitForSearchInput()
+    await waitFor(() => {
+      expect(orderRequests(requests).length).toBeGreaterThanOrEqual(1)
+    }, { timeout: 5000 })
+    const before = orderRequests(requests).length
     fireEvent.input(input, { target: { value: '   ' } })
     await waitFor(() => expect(input.value).toBe('   '), { timeout: 5000 })
     fireEvent.click(screen.getByText('搜索'))
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => {
-      expect(view.container.querySelector('[data-testid="detail-probe"]')).toBeNull()
-      expect(screen.getByPlaceholderText('输入订单号搜索')).toBeTruthy()
-    }, { timeout: 5000 })
-    emit('H5_BLANK_NO_NAV=1')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(orderRequests(requests).length).toBe(before)
+    expect(requests.some((u) => u.includes('order_prefix='))).toBe(false)
+    expect(view.container.querySelector('[data-testid="detail-probe"]')).toBeNull()
+    emit('H5_BLANK_NO_SEARCH=1')
   })
 })
 
 describe('#3702 WEAPP', () => {
   it('WEAPP-1 输入框受控接受文本输入', async () => {
     setMiniProgram(true)
+    installStub()
     renderOrders()
     const input = await waitForSearchInput()
     fireEvent.input(input, { target: { value: 'order-3702' } })
@@ -160,30 +172,41 @@ describe('#3702 WEAPP', () => {
     emit('WEAPP_INPUT_ACCEPTS_TEXT=1')
   })
 
-  it('WEAPP-2 点击可见「搜索」按钮调用 Taro.navigateTo 到 weapp 详情页', async () => {
+  it('WEAPP-2 点击可见「搜索」按钮触发列表前缀请求且不调用 Taro.navigateTo', async () => {
     setMiniProgram(true)
     const navigateTo = vi.spyOn(Taro, 'navigateTo').mockImplementation(() => {})
-    renderOrders()
+    const { requests } = installStub()
+    const view = renderOrders()
     const input = await waitForSearchInput()
     fireEvent.input(input, { target: { value: 'order-3702' } })
     await waitFor(() => expect(input.value).toBe('order-3702'), { timeout: 5000 })
     fireEvent.click(screen.getByText('搜索'))
     await waitFor(() => {
-      expect(navigateTo).toHaveBeenCalledWith({ url: '/pages-weapp/order-detail/index?id=order-3702' })
+      expect(orderRequests(requests).some((u) => u.includes('order_prefix=order-3702'))).toBe(true)
     }, { timeout: 5000 })
-    emit('WEAPP_BUTTON_SEARCH_NAV=1')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(view.container.querySelector('[data-testid="detail-probe"]')).toBeNull()
+    emit('WEAPP_BUTTON_SEARCH_REQUEST=1')
   })
 
-  it('WEAPP-3 负例：空白输入不调用 Taro.navigateTo', async () => {
+  it('WEAPP-3 负例：空白输入不请求且不调用 Taro.navigateTo', async () => {
     setMiniProgram(true)
     const navigateTo = vi.spyOn(Taro, 'navigateTo').mockImplementation(() => {})
+    const { requests } = installStub()
     renderOrders()
     const input = await waitForSearchInput()
+    await waitFor(() => {
+      expect(orderRequests(requests).length).toBeGreaterThanOrEqual(1)
+    }, { timeout: 5000 })
+    const before = orderRequests(requests).length
     fireEvent.input(input, { target: { value: '   ' } })
     await waitFor(() => expect(input.value).toBe('   '), { timeout: 5000 })
     fireEvent.click(screen.getByText('搜索'))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(orderRequests(requests).length).toBe(before)
+    expect(requests.some((u) => u.includes('order_prefix='))).toBe(false)
     expect(navigateTo).not.toHaveBeenCalled()
-    emit('WEAPP_BLANK_NO_NAV=1')
+    emit('WEAPP_BLANK_NO_SEARCH=1')
   })
 })

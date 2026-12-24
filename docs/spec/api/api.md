@@ -4405,6 +4405,8 @@ GET /api/warehouse/orders
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | status | string | 订单状态；支持单个状态或逗号分隔多状态（如 `paid,pending_shipment,damage_appealing`），前导/尾随空格与空片段忽略；状态条件同时作用于 `data.total` 与分页 `data.list`，单值保持兼容 |
+| order_prefix | string | 订单号头部前缀（`orders.id::text` 与 `orders.order_no` 头部匹配，`ILIKE prefix%`，不区分大小写；`%`/`_`/`\` 按字面量转义；空值忽略；与 `status`/`keyword` 同时出现时 AND，作用于 `data.total` 与分页 `data.list`；不带 `#`） |
+| keyword | string | 既有包含匹配（`%keyword%`）语义不变：同时匹配 `order_no`/`id`/乐器 SN/客户姓名/电话，PC 搜索/扫码保持兼容 |
 | site_id | string | 网点 ID |
 | page | int | 页码 |
 | pageSize | int | 每页数量 |
