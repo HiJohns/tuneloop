@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
-import { View, Text, Textarea, Image, Video, Button } from '@tarojs/components'
+import { View, Text, Textarea, Image, Video, Button, Input } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import { t } from '../i18n'
-
+import { NOTICE_BASE } from '../utils/noticeStyles.mjs'
 
 // #1955 阶段3a RS-01：创建维修服务单（描述 + 照片 ≤6 + 试奏视频可选 ≤1 段，#2060，不填识别码）
 // 提交后展示 6 位编码（repair_code），提示用户写在物流单信息栏。
@@ -80,7 +80,7 @@ export default function RepairServiceCreate() {
       .finally(() => setTechLoading(false))
   }, [paramTechnicianId])
   const baseUrl = env.apiBaseUrl
-
+  const [serviceAddress, setServiceAddress] = useState('')
   const goBack = () => nav(-1)
 
   const addPhotosH5 = (e) => {
@@ -143,7 +143,7 @@ export default function RepairServiceCreate() {
           description: description.trim(),
           photos: keys,
           ...(videoKey ? { video: videoKey } : {}),
-          technician_id: selectedId,
+          technician_id: selectedId, ...(serviceAddress.trim() ? { service_address: serviceAddress.trim() } : {}),
         }),
       })
       const result = await resp.json()
@@ -252,7 +252,8 @@ export default function RepairServiceCreate() {
               <Video src={env.isMiniProgram ? videoFile : URL.createObjectURL(videoFile)} controls
                 style={{ width: '100%', height: 180, backgroundColor: '#000000' }} />
               <View onClick={removeVideo}
-                style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11,
+                  backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 12, color: '#FFFFFF' }}>✕</Text>
               </View>
             </View>
@@ -262,13 +263,33 @@ export default function RepairServiceCreate() {
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 录制/选择试奏视频（≤60s）</Text>
             </View>
           ) : (
-            <View onClick={() => videoInputRef.current?.click()}
-              style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <View onClick={() => videoInputRef.current?.click()} style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 选择试奏视频</Text>
               <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
                 onChange={addVideoH5} />
             </View>
           ))}
+        </View>
+
+        {/* #3727: 乐器送修方式说明 + 可选上门/发回地址 */}
+        <View style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{t('乐器送修方式*')}</Text>
+          <Text style={{ fontSize: 12, color: '#71717A', lineHeight: '20px' }}>
+            {t('自行送修：支持自送或快递寄送，维修完成并验收确认后，可前来自取或快递')}
+            <Text style={{ color: NOTICE_BASE.color }}>{t('到付')}</Text>
+            {t('寄回。')}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#71717A', lineHeight: '20px' }}>
+            {t('预约上门：支持预约维修师上门服务。根据上门地址所在地的距离，超距产生额外的维修师交通费及住宿费，由')}
+            <Text style={{ color: NOTICE_BASE.color }}>{t('用户承担')}</Text>
+            {t('。')}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#52525B', fontWeight: '500' }}>{t('上门/发回地址（选填）')}</Text>
+          <Input
+            style={{ width: '100%', height: 40, boxSizing: 'border-box', backgroundColor: '#FFFFFF', border: '1px solid #E4E4E7', borderRadius: 10, padding: '0 10px', fontSize: 13 }}
+            value={serviceAddress}
+            onInput={e => setServiceAddress(getInputValue(e))}
+            placeholder={t('请填写（上门或发回地址）')} />
         </View>
 
         <Button disabled={submitting} onClick={submit}

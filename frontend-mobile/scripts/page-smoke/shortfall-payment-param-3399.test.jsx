@@ -27,14 +27,14 @@ const REPAIR_UUID = '7f3c1e2a-9d4b-4c8f-a1b2-3c4d5e6f7081'
 const RENT_UUID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const REPAIR_ITEM_LABEL = '物流费补缴'
+const REPAIR_ITEM_LABEL = '物流费/上门费补缴'
 const REPAIR_AMOUNT_TEXT = '¥15.00'
 const TERMINAL_40002 = '支付数据不存在'
 const TERMINAL_MISSING = '支付参数缺失，请从订单详情重新进入'
 const PAY_BUTTON_RE = /微信支付 ¥15\.00/
 
-// 服务端 `POST /api/pay/calculate`（type=repair_service）的返回口径（#3399 事实 #7）：
-// 补缴场景 `title="物流费补缴"`、`details.items` 单项同名、`total` = 补缴额（分）。
+// 服务端 `POST /api/pay/calculate`（type=repair_service）的返回口径（#3399 事实 #7，#3727 术语更新）：
+// 补缴场景 `title="物流费/上门费补缴"`、`details.items` 单项同名、`total` = 补缴额（分）。
 const REPAIR_DETAILS = {
   items: [{ label: REPAIR_ITEM_LABEL, amount: 1500 }],
   total: 1500,
@@ -284,6 +284,8 @@ describe('R2 H5 repair_service 补缴明细渲染', () => {
       ? 1
       : 0
     const payOk = screen.queryByRole('button', { name: PAY_BUTTON_RE }) ? 1 : 0
+    // #3727：旧标签「物流费补缴」不得再出现（新术语为「物流费/上门费补缴」）
+    const oldLabelAbsent = screen.queryAllByText('物流费补缴').length === 0 ? 1 : 0
     const calcBody = calcBodies.find((b) => b.type === 'repair_service') || {}
     const calcIdOk = calcBody.id === REPAIR_UUID ? 1 : 0
     cleanup()
@@ -299,6 +301,7 @@ describe('R2 H5 repair_service 补缴明细渲染', () => {
     emit(`P3399_DETAIL_ITEM=${itemOk}`)
     emit(`P3399_DETAIL_TOTAL=${totalOk}`)
     emit(`P3399_PAY_BUTTON=${payOk}`)
+    emit(`P3399_OLD_LABEL_ABSENT=${oldLabelAbsent}`)
     emit(`P3399_CALC_BODY_ID_OK=${calcIdOk}`)
     emit(`P3399_DETAIL_RED_PROOF=${redProof}`)
 
@@ -306,6 +309,7 @@ describe('R2 H5 repair_service 补缴明细渲染', () => {
     expect(itemOk).toBe(1)
     expect(totalOk).toBe(1)
     expect(payOk).toBe(1)
+    expect(oldLabelAbsent).toBe(1)
     expect(calcIdOk).toBe(1)
     expect(redProof).toBe(1)
   })

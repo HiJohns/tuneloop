@@ -955,6 +955,7 @@ tenants (1) ---> (N) clients
 | description | text | | 描述 |
 | photos | jsonb | DEFAULT '[]' | 照片 |
 | video_url | varchar(500) | | 视频 |
+| service_address | varchar(500) | NOT NULL, DEFAULT '' | #3727: 上门/发回地址（选填；空=默认物流送修） |
 | quote_amount | bigint | | 已废弃：v3 用 repair_quotes |
 | inspection_fee | bigint | | 已废弃：v3 用 check_fee_snapshot |
 | shipping_fee | bigint | | 物流费 |
