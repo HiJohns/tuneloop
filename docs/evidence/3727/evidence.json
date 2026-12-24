@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3727,
+  "build": "1.0.423c18bf0842",
+  "commit": "423c18bf0842f8771bf7f58ae7f6fe091a6369d3",
+  "plan_sha256": "96c12826d83d03954f0599f9398715d9c6230ddbd2f0f1dc4fb6a0beb0a125e4",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3727, base origin/develop 05bbe26fa); Node v22.23.5; Go go1.22.5; PG test db tuneloop_test_3727; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3727.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R1-backend-address-migration.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3727_ADDR_CREATE_TRIM=1` `T3727_ADDR_CREATE_EMPTY=1` `T3727_ADDR_CREATE_TOO_LONG_REJECTED=1` `T3727_ADDR_GET_RETURNS=1` `T3727_MIGRATION_ARTIFACT=1` `T3727_MIGRATION_MISSING_DETECTED=1` `T3727_MIGRATION_FILES_PAIRED=1` `R1_GO_BUILD_EXIT=0` `R1_GO_ADDRESS_TEST_EXIT=0` `R1_GO_MIGRATION_TEST_EXIT=0`",
+      "actual": "exit 0; R1_GO_BUILD_EXIT=0 R1_GO_ADDRESS_TEST_EXIT=0 T3727_ADDR_CREATE_TRIM=1 T3727_ADDR_CREATE_EMPTY=1 T3727_ADDR_CREATE_TOO_LONG_REJECTED=1 T3727_ADDR_GET_RETURNS=1 R1_GO_MIGRATION_TEST_EXIT=0 T3727_MIGRATION_ARTIFACT=1 T3727_MIGRATION_MISSING_DETECTED=1 T3727_MIGRATION_FILES_PAIRED=1 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "未 trim 落库；缺省/空白返回非空；>500 未拒绝；迁移工件未登记；缺列负例漏检；迁移文件缺失/不对称；编译或定向测试非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "负例由 Go 测试覆盖：未 trim/缺省非空/>500 未拒绝/迁移工件缺失或负例漏检/up-down 缺失均使对应 token 为 0 或测试失败；本轮 10 个 R1 token 全部 1、前缀 R1_GO_*_EXIT=0、provenance dirty=false。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3727.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R2-backend-terms-amounts.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3727_QUOTE_TIMELINE_TERM=1` `T3727_PAYMENT_PREPAY_TERM=1` `T3727_PAYMENT_SHORTFALL_TERM=1` `T3727_SHORTFALL_NOTIFY_TERM=1` `T3727_ADDLEG_MESSAGES_UNCHANGED=1` `T3727_QUOTE_ZERO_EMPTY_ACCEPTED=1` `T3727_QUOTE_NEGATIVE_REJECTED=1` `T3727_DISPATCH_ZERO_EMPTY_ACCEPTED=1` `T3727_DISPATCH_NEGATIVE_REJECTED=1` `T3727_ADDLEG_ZERO_EMPTY_ACCEPTED=1` `T3727_ADDLEG_NEGATIVE_REJECTED=1` `R2_GO_TEST_EXIT=0`",
+      "actual": "exit 0; R2_GO_TEST_EXIT=0 T3727_QUOTE_TIMELINE_TERM=1 T3727_PAYMENT_PREPAY_TERM=1 T3727_PAYMENT_SHORTFALL_TERM=1 T3727_SHORTFALL_NOTIFY_TERM=1 T3727_ADDLEG_MESSAGES_UNCHANGED=1 T3727_QUOTE_ZERO_EMPTY_ACCEPTED=1 T3727_QUOTE_NEGATIVE_REJECTED=1 T3727_DISPATCH_ZERO_EMPTY_ACCEPTED=1 T3727_DISPATCH_NEGATIVE_REJECTED=1 T3727_ADDLEG_ZERO_EMPTY_ACCEPTED=1 T3727_ADDLEG_NEGATIVE_REJECTED=1 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "旧术语残留；空值/null/\"\" 绑定失败；负数未拒绝或错误文案不符；AddLegFee 既有错误文案或 `第 N 段物流费` 被改；测试非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "负例由 Go 测试覆盖：旧术语残留、空值绑定失败、负数未拒绝或文案不符、AddLegFee 既有文案与第 N 段物流费被改均使对应 token 为 0 或测试失败；本轮 12 个 R2 token 全部 1、R2_GO_TEST_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3727.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R3-mobile-render-i18n.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3727_MOBILE_RENDER_OK=1` `T3727_CREATE_NOTICE_TEXT=1` `T3727_CREATE_HIGHLIGHT_COLOR=1` `T3727_CREATE_HIGHLIGHT_ONLY=1` `T3727_CREATE_ADDRESS_INPUT=1` `T3727_CREATE_ADDRESS_PAYLOAD=1` `T3727_CREATE_ADDRESS_EMPTY_OMIT=1` `T3727_DETAIL_TERMS_UPDATED=1` `T3727_DETAIL_OLD_TERMS_ABSENT=1` `T3727_DETAIL_ADDRESS_DISPLAY=1` `T3727_QUOTE_TERMS_UPDATED=1` `T3727_QUOTE_EMPTY_ZERO=1` `T3727_QUOTE_NEGATIVE_ALERT=1` `T3727_PAYMENT_LABEL_RENDER=1` `T3727_I18N_KEYS_PRESENT=1` `T3727_I18N_INVENTORY_VERIFY=1` `T3727_CREATE_LINES_263_267=1` `R3_VITEST_EXIT=0` `R3_I18N_SELF_TEST_EXIT=0`",
+      "actual": "exit 0; R3_VITEST_EXIT=0 T3727_MOBILE_RENDER_OK=1 T3727_CREATE_NOTICE_TEXT=1 T3727_CREATE_HIGHLIGHT_COLOR=1 T3727_CREATE_HIGHLIGHT_ONLY=1 T3727_CREATE_ADDRESS_INPUT=1 T3727_CREATE_ADDRESS_PAYLOAD=1 T3727_CREATE_ADDRESS_EMPTY_OMIT=1 T3727_DETAIL_TERMS_UPDATED=1 T3727_DETAIL_OLD_TERMS_ABSENT=1 T3727_DETAIL_ADDRESS_DISPLAY=1 T3727_QUOTE_TERMS_UPDATED=1 T3727_QUOTE_EMPTY_ZERO=1 T3727_QUOTE_NEGATIVE_ALERT=1 T3727_PAYMENT_LABEL_RENDER=1 T3727_I18N_KEYS_PRESENT=1 T3727_CREATE_LINES_263_267=1 R3_I18N_SELF_TEST_EXIT=0 T3727_I18N_INVENTORY_VERIFY=1 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "文案/高亮/地址 payload/旧术语/报价空值/i18n/行号任一不满足；vitest 或 i18n 校验非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "负例由 vitest 渲染测试覆盖：高亮颜色非 #C21838/整段高亮、空地址仍带 service_address、详情/支付仍显示旧术语、报价空值未发 0 或负数仍发请求、i18n key 缺失、263/267 行偏移均使对应 token 为 0 或测试失败；本轮 19 个 R3 token 全部 1、R3_VITEST_EXIT=0、R3_I18N_SELF_TEST_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3727.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R4-mobile-build-weapp.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3727_WEAPP_RENDER_PROBE=1` `T3727_MOBILE_ESLINT_UNDEF=0` `R4_MOBILE_ESLINT_EXIT=0` `R4_MOBILE_REGRESSION_EXIT=0` `R4_BUILD_H5_EXIT=0` `R4_BUILD_WEAPP_EXIT=0` `T3727_WEAPP_RAW_HTML_COUNT=0` `R4_CMD_EXIT=0`",
+      "actual": "exit 0; T3727_MOBILE_ESLINT_UNDEF=0 R4_MOBILE_ESLINT_EXIT=0 R4_MOBILE_REGRESSION_EXIT=0 R4_BUILD_H5_EXIT=0 R4_BUILD_WEAPP_EXIT=0 T3727_WEAPP_RENDER_PROBE=1 T3727_WEAPP_RAW_HTML_COUNT=0 R4_CMD_EXIT=0 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "ESLint no-undef>0 或失败；smoke 回归失败；build:h5/weapp 失败；wxml 原生 HTML 标签计数 >0 → 对应 token 反向即 FAIL",
+      "negative_result": "负例：ESLint no-undef>0 或失败、既有 smoke 回归失败、build:h5 或 build:weapp 失败、dist-weapp 非 base.wxml 原生 HTML 标签计数>0 均使对应 token 非 0 且 runner 判 FAIL；本轮全部 token 为期望值、provenance dirty=false。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3727.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R5-pc-render-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3727_PC_DOM_RENDER=1` `T3727_PC_LABEL_RENDER=1` `T3727_PC_ADDRESS_RENDER=1` `T3727_PC_ADDRESS_EMPTY_ABSENT=1` `T3727_PC_SEGMENT_LABEL_UNCHANGED=1` `T3727_PC_NO_JS_ERRORS=1` `R5_PC_ESLINT_UNDEF=0` `R5_PC_ESLINT_EXIT=0` `R5_PC_BUILD_EXIT=0` `R5_CMD_EXIT=0`",
+      "actual": "exit 0; T3727_PC_DOM_RENDER=1 T3727_PC_LABEL_RENDER=1 T3727_PC_ADDRESS_RENDER=1 T3727_PC_ADDRESS_EMPTY_ABSENT=1 T3727_PC_SEGMENT_LABEL_UNCHANGED=1 T3727_PC_NO_JS_ERRORS=1 R5_PC_ESLINT_UNDEF=0 R5_PC_ESLINT_EXIT=0 R5_PC_BUILD_EXIT=0 R5_CMD_EXIT=0 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "详情标签/地址显示/空值隐藏/分段标签/无 JS 错误/ESLint/build 任一失败；Chromium 缺失 → 对应 token 反向即 FAIL",
+      "negative_result": "负例：详情仍显示旧标签、有值不显示地址、空值显示空地址行/占位、分段标签被改、JS 错误、ESLint 或 build 失败、Chromium 缺失均使对应 token 反向或 exit 2 FAIL；本轮 10 个 R5 token 全部 1/0 期望值。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3727.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3727/R6-docs-scope-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC3727_API_CREATE_FIELD=1` `DOC3727_API_DETAIL_FIELD=1` `DOC3727_API_AMOUNT_TOLERANCE=1` `DOC3727_API_LABEL_TERMS=1` `DOC3727_UI_CREATE_NOTICE=1` `DOC3727_UI_ADDRESS_INPUT=1` `DOC3727_CASE_RS01=1` `DOC3727_CASE_RS12=1` `DOC3727_DB_COLUMN=1` `T3727_SCOPE_UNCHANGED=1` `R6_CMD_EXIT=0`",
+      "actual": "exit 0; DOC3727_API_CREATE_FIELD=1 DOC3727_API_DETAIL_FIELD=1 DOC3727_API_AMOUNT_TOLERANCE=1 DOC3727_API_LABEL_TERMS=1 DOC3727_UI_CREATE_NOTICE=1 DOC3727_UI_ADDRESS_INPUT=1 DOC3727_CASE_RS01=1 DOC3727_CASE_RS12=1 DOC3727_DB_COLUMN=1 T3727_SCOPE_UNCHANGED=1 R6_CMD_EXIT=0 VERIFY_HIT=70 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS; VERIFY: PASS; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance dirty=false",
+      "expected": "同左",
+      "negative": "文档缺新字段/术语/说明/列；排除文件被改；共享 `\"物流费\"` key/分段/寄递/AddLegFee 文案被改 → 对应 token 反向即 FAIL",
+      "negative_result": "负例：任一文档缺新字段/术语/说明/数据库列、共享 \"物流费\" key 或分段/寄递/AddLegFee 文案被改、变更文件包含排除范围均使对应 token 为 0；本轮 11 个 R6 token 全部为期望值。",
+      "pass": true
+    }
+  ]
+}
