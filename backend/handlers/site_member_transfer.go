@@ -452,12 +452,13 @@ func CreateSiteTransferRequest(c *gin.Context) {
 		"requested_by":    req.RequestedBy,
 	})
 
-	content := fmt.Sprintf("网点「%s」申请将 %s 从本网点转出，等待审批", site.Name, firstNonEmpty(target.Name, target.Phone, target.Email, target.ID))
+	siteName, targetName := transferNotificationSubject(idb, req)
+	content := fmt.Sprintf("网点「%s」申请将 %s 从本网点转出，等待审批", siteName, targetName)
 	actionData := fmt.Sprintf(`{"request_id":%q}`, req.ID)
 	services.NotifyMerchantAdmins(idb, tenantID, "member_transfer_application", "新的成员转出申请",
 		content, req.ID, transferRefTypeRequest, "invite_manage", &actionData)
 	services.Notify(idb, tenantID, req.UserID, "member_transfer_requested", "转出申请已提交",
-		fmt.Sprintf("网点「%s」已提交您的转出申请，等待商户管理员审批", site.Name), req.ID, transferRefTypeRequest, "invite_manage")
+		fmt.Sprintf("网点「%s」已提交成员 %s 的转出申请，等待商户管理员审批", siteName, targetName), req.ID, transferRefTypeRequest, "info")
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code": 20100,
@@ -932,22 +933,50 @@ func writeTransferDismissError(c *gin.Context, err error) {
 	}
 }
 
+// transferNotificationSubject 解析转出通知使用的网点名与目标成员展示名（#3724）。
+// 目标展示名沿用 services.ResolveDisplayName 的工作场景口径（组织昵称 → 姓名 → 用户名）；
+// 查询失败只回退 ID，不阻断审批主流程。
+func transferNotificationSubject(idb *gorm.DB, req models.SiteMemberTransferRequest) (siteName, targetName string) {
+	siteName = strings.TrimSpace(req.SiteID)
+	if siteID := strings.TrimSpace(req.SiteID); siteID != "" {
+		var site models.Site
+		if err := idb.Select("name").Where("id = ?", siteID).First(&site).Error; err == nil {
+			if v := strings.TrimSpace(site.Name); v != "" {
+				siteName = v
+			}
+		}
+	}
+	targetName = strings.TrimSpace(req.UserID)
+	if userID := strings.TrimSpace(req.UserID); userID != "" {
+		var user models.User
+		if err := idb.Select("id, name, nickname, username, phone, email").Where("id = ?", userID).First(&user).Error; err == nil {
+			orgNickname, err := lookupTenantNickname(idb, req.TenantID, userID)
+			if err != nil {
+				log.Printf("[SiteTransfer] org nickname lookup failed request=%s user=%s: %v", req.ID, userID, err)
+			}
+			display := services.ResolveDisplayName(user, orgNickname, services.AudienceStaff)
+			if v := firstNonEmpty(display, user.Phone, user.Email, user.ID, req.UserID); v != "" {
+				targetName = v
+			}
+		}
+	}
+	return siteName, targetName
+}
+
 func notifyTransferApproved(ctx context.Context, req models.SiteMemberTransferRequest, identities []models.MemberIdentity, scope string, unbindOrgs []string) {
 	db := database.GetDB().WithContext(ctx)
 	idb := db.WithContext(database.IdentityCtx(ctx))
-	title := "转出申请已通过"
-	content := "商户管理员已同意转出申请"
+	siteName, targetName := transferNotificationSubject(idb, req)
+	title := fmt.Sprintf("转出申请已通过：%s · %s", targetName, siteName)
+	content := fmt.Sprintf("商户管理员已同意「%s」成员 %s 的转出申请：已解除申请网点身份，其它身份保留", siteName, targetName)
 	if scope == transferScopeMerchantDismiss {
-		content = "商户管理员已同意转出申请：已执行商户级开除，账号保留为顾客"
-	} else {
-		content = "商户管理员已同意转出申请：已解除申请网点身份，其它身份保留"
+		content = fmt.Sprintf("商户管理员已同意「%s」成员 %s 的转出申请：已执行商户级开除，账号保留为顾客", siteName, targetName)
 	}
-	action := "invite_manage"
 	if req.RequestedBy != "" {
-		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, action)
+		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 	if req.UserID != "" {
-		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, action)
+		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 }
 
@@ -1024,15 +1053,17 @@ func RejectTransferRequest(c *gin.Context) {
 		return
 	}
 
-	content := "商户管理员已拒绝转出申请"
+	siteName, targetName := transferNotificationSubject(idb, req)
+	title := fmt.Sprintf("转出申请被拒绝：%s · %s", targetName, siteName)
+	content := fmt.Sprintf("商户管理员已拒绝「%s」成员 %s 的转出申请", siteName, targetName)
 	if reason != "" {
 		content += "：" + reason
 	}
 	if req.RequestedBy != "" {
-		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_rejected", "转出申请被拒绝", content, req.ID, transferRefTypeRequest, "invite_manage")
+		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 	if req.UserID != "" {
-		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_rejected", "转出申请被拒绝", content, req.ID, transferRefTypeRequest, "invite_manage")
+		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": transferStatusRejected}})

@@ -558,7 +558,9 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
 - **权限**：`siteRequired` 组 + `ExplicitTenantScope` + `RequireRole("ADMIN","OWNER","NAMESPACE_ADMIN")`，handler 业务门控 `business_role=site_admin` 且为目标网点 active `site_admin`；仅可对本网点 active 成员提交。
 - **请求 Body**：`{ "note": "可选备注" }`（空 body 合法）。
 - **成功**：`201` + code `20100`，`data = {request_id,status:"pending",site_id,user_id,created_at}`；同 `(site_id,user_id)` 已有 pending → `409/40900`「该成员已有待审批的转出申请」；非本网点管理员 → `403/40303`；非 site_admin → `403/40301`；非成员 → `404/40400`；非法 UUID → `400/40001`；商户解析失败 → `400/40002`。
-- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知商户管理员（`member_transfer_application`，`action_type=invite_manage` 直达 `/staff/invites`）与目标用户（`member_transfer_requested`）。
+- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知必须包含**目标成员姓名 + 申请网点名**（工作场景展示名按 `services.ResolveDisplayName`：组织昵称 → 姓名 → 用户名）：
+  - 商户管理员收到 `member_transfer_application`（`action_type=invite_manage`，`ref_type=site_member_transfer_request`，PC 消息中心直达 `/staff/invites?tab=transfer`）；
+  - 目标用户收到 `member_transfer_requested`（`action_type=info`，不展示「去处理」、点击不跳转）。
 
 **网点侧查看转出申请**：`GET /api/sites/:id/transfer-requests`
 - 权限同网点组；本网点 site_admin 仅见本网点，商户管理员校验本商户、系统管理员放行；分页 `page/page_size/status`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,requested_by_name,requested_at,status,reject_reason,decided_at,decision_scope,identity_result`）与 `total/page/page_size`。
@@ -579,10 +581,10 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 多身份 → 仅解绑申请网点 org、删除该网点 `site_members` 行，保留其它身份/权限/技师；`decision_scope=site_only`，`identity_result=multi`，审计 `SITE_MEMBER_TRANSFER_APPROVED`。
   - 单身份 → 商户级开除：先回收技师能力（失败 `500/50000`「解除维修师能力失败，请稍后重试」），再解绑商户 org + 全部网点 org（失败 `502/50000`「解除成员关系失败，请稍后重试」，无本地半态），单事务清理 `site_members`/`merchant_members`、`technician_profiles` 置 `inactive`、`reconcileUserCache`、保留 `users` active/不软删、更新申请 `decision_scope=merchant_dismiss/identity_result=single`、写审计 `OFFBOARD_MEMBER`（`source=site_transfer_request`、`request_id`、`operator_id`、`identity_result`、`identities`、`unbind_scope`、`local_removed`）。
   - IAM 解绑 404（已解绑/关系不存在）按幂等成功支持重试；其它 IAM 错误显式非 2xx，禁止静默吞错。
-- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`。
+- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`（`action_type=info`，不展示「去处理」、点击不跳转；标题与正文必须包含**目标成员姓名 + 申请网点名** + 审批结果「已执行商户级开除，账号保留为顾客」或「已解除申请网点身份，其它身份保留」）。
 
 **拒绝**：`POST /api/admin/member-transfer-requests/:id/reject`
-- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
+- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`（发给申请人+目标，`action_type=info`，不展示「去处理」、点击不跳转；标题与正文必须包含**目标成员姓名 + 申请网点名**，有拒绝原因时正文追加 `：<reason>`）；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
 
 #### 中转网点成员改角色（#2815）
 

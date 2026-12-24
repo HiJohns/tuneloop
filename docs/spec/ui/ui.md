@@ -4400,6 +4400,7 @@ components/
 #### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **#3623 Tabs**：卡片内分「加入申请」「转出申请」两个 Tab（默认「加入申请」，其默认筛选仍为 `pending_approval`，不破坏既有邀请流程）；「转出申请」Tab 承载 `MemberTransferApproval.jsx`：
+  - **URL 深链（#3724）**：`/staff/invites?tab=transfer` 直达「转出申请」Tab；缺省/非法 `tab` 回退「加入申请」；切换 Tab 用 `replace` 同步 URL query（不新增历史项）。
   - 列表列：提交网点 / 对象（姓名 + 手机/邮箱）/ 申请人 / 申请时间 / 状态（待审批橙、已通过绿、已拒绝红）/ 操作；默认筛选 `pending`，可按状态筛选、刷新、分页；
   - 行「审批」→ `GET /api/admin/member-transfer-requests/:id` 打开详情 Modal：展示申请网点、目标成员、**当前全部关联身份列表**（各网点角色/商户直属身份/维修师中文标签）与**批准前结果预告**（仅解除本网点 vs 商户级开除），`stale=true` 时显示「该成员已不在本网点，无法执行转出」并禁用同意；
   - Modal 操作「同意转出」（二次确认后 `POST .../approve`，不调用成员 DELETE）与「拒绝」（填写原因后 `POST .../reject`，body 含 `reason`）；
@@ -4438,6 +4439,7 @@ components/
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
 - **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
+- **转出申请通知（#3724）**：通知标题/正文必须包含**目标成员姓名 + 申请网点名**；`type=member_transfer_application` → 跳 `/staff/invites?tab=transfer`（转出申请 Tab）；`type=member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected` 为信息通知（`action_type=info`），不展示「去处理」、点击只标已读不跳转（兼容修复前旧数据 `action_type=invite_manage` 的三类结果通知同样不跳转）；`action_type=invite_manage` 的邀请申请仍跳 `/staff/invites`。
 - **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。
 - 复用既有 `notifications` 表与端点，未引入新表。
 
