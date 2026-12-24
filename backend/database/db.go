@@ -524,6 +524,8 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261219001, "repair_requests", "adjust_material_cents", "维修服务加价后新物料费列（#3662）"},
 	// #3656：维修工单创建人列（可空，历史不回填）。
 	{20261220001, "repair_requests", "created_by", "维修工单创建人列（#3656）"},
+	// #3720：维修服务加价后新物流费列（缺登记会让快照库缺列却启动通过，见 #1986）。
+	{20261224001, "repair_requests", "adjust_logistics_cents", "维修服务加价后新物流费列（#3720）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移

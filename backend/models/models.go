@@ -703,24 +703,25 @@ type RepairRequest struct {
 	WorkerID             *string    `gorm:"type:varchar(255)" json:"worker_id"`
 	CreatedBy            *string    `gorm:"type:varchar(255);index" json:"created_by"` // #3656 创建人 IAM sub（可空，历史不回填）
 	// #1942 维修服务（单项服务商品）：type='service' 分支字段
-	Type                string     `gorm:"type:varchar(20);default:'warranty';index" json:"type"`
-	RepairCode          *string    `gorm:"type:varchar(6);uniqueIndex" json:"repair_code"` // 6 位唯一编码（数字+大写字母），warranty 为 NULL
-	TechnicianID        *string    `gorm:"type:uuid;index" json:"technician_id"`           // 师傅指派
-	QuoteRepairCents    *Cents     `gorm:"type:bigint" json:"quote_repair_cents"`          // 报价：修理费
-	QuoteLogisticsCents *Cents     `gorm:"type:bigint" json:"quote_logistics_cents"`       // 报价：物流费预估
-	QuoteMaterialCents  *Cents     `gorm:"type:bigint" json:"quote_material_cents"`        // #2085 报价：料钱
-	QuoteDeclineReason  *string    `gorm:"type:varchar(30)" json:"quote_decline_reason"`   // #2093 拒绝报价理由（枚举 code）
-	QuoteDeclineNote    *string    `gorm:"type:text" json:"quote_decline_note"`            // #2093 拒绝报价备注
-	QuoteStatus         string     `gorm:"type:varchar(20);default:''" json:"quote_status"`
-	AdjustedQuoteCents  *Cents     `gorm:"type:bigint" json:"adjusted_quote_cents"`  // 加价后新总价
-	AdjustLaborCents    *Cents     `gorm:"type:bigint" json:"adjust_labor_cents"`    // #3662 加价后新工时费（拆分加价记录；历史/旧 payload 为 NULL）
-	AdjustMaterialCents *Cents     `gorm:"type:bigint" json:"adjust_material_cents"` // #3662 加价后新物料费（拆分加价记录；历史/旧 payload 为 NULL）
-	IncurredRepairCents *Cents     `gorm:"type:bigint" json:"incurred_repair_cents"` // 到此为止修理费
-	AdjustType          string     `gorm:"type:varchar(20)" json:"adjust_type"`      // #3622 加价类型 mandatory|optional（历史为空）
-	AdjustNote          string     `gorm:"type:text" json:"adjust_note"`             // #3622 加价说明/费用依据
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
-	ClosedAt            *time.Time `json:"closed_at"`
+	Type                 string     `gorm:"type:varchar(20);default:'warranty';index" json:"type"`
+	RepairCode           *string    `gorm:"type:varchar(6);uniqueIndex" json:"repair_code"` // 6 位唯一编码（数字+大写字母），warranty 为 NULL
+	TechnicianID         *string    `gorm:"type:uuid;index" json:"technician_id"`           // 师傅指派
+	QuoteRepairCents     *Cents     `gorm:"type:bigint" json:"quote_repair_cents"`          // 报价：修理费
+	QuoteLogisticsCents  *Cents     `gorm:"type:bigint" json:"quote_logistics_cents"`       // 报价：物流费预估
+	QuoteMaterialCents   *Cents     `gorm:"type:bigint" json:"quote_material_cents"`        // #2085 报价：料钱
+	QuoteDeclineReason   *string    `gorm:"type:varchar(30)" json:"quote_decline_reason"`   // #2093 拒绝报价理由（枚举 code）
+	QuoteDeclineNote     *string    `gorm:"type:text" json:"quote_decline_note"`            // #2093 拒绝报价备注
+	QuoteStatus          string     `gorm:"type:varchar(20);default:''" json:"quote_status"`
+	AdjustedQuoteCents   *Cents     `gorm:"type:bigint" json:"adjusted_quote_cents"`   // 加价后新总价
+	AdjustLaborCents     *Cents     `gorm:"type:bigint" json:"adjust_labor_cents"`     // #3662 加价后新工时费（拆分加价记录；历史/旧 payload 为 NULL）
+	AdjustMaterialCents  *Cents     `gorm:"type:bigint" json:"adjust_material_cents"`  // #3662 加价后新物料费（拆分加价记录；历史/旧 payload 为 NULL）
+	AdjustLogisticsCents *Cents     `gorm:"type:bigint" json:"adjust_logistics_cents"` // #3720 加价后新物流费（全量绝对值；历史/旧 payload 为 NULL）
+	IncurredRepairCents  *Cents     `gorm:"type:bigint" json:"incurred_repair_cents"`  // 到此为止修理费
+	AdjustType           string     `gorm:"type:varchar(20)" json:"adjust_type"`       // #3622 加价类型 mandatory|optional（历史为空）
+	AdjustNote           string     `gorm:"type:text" json:"adjust_note"`              // #3622 加价说明/费用依据
+	CreatedAt            time.Time  `json:"created_at"`
+	UpdatedAt            time.Time  `json:"updated_at"`
+	ClosedAt             *time.Time `json:"closed_at"`
 }
 
 // RepairLogisticsFee 维修服务分段物流费（#1942，RS-05）：每段发运时经手员工实填

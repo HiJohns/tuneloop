@@ -972,7 +972,12 @@ tenants (1) ---> (N) clients
 | quote_decline_reason | varchar(30) | | #2093: 拒绝报价理由（枚举 code） |
 | quote_decline_note | text | | #2093: 拒绝报价备注（≤200 字） |
 | quote_status | varchar(20) | DEFAULT '' | #1942: 报价状态 |
-| adjusted_quote_cents | bigint | | #1942: 加价后新总价（分） |
+| adjusted_quote_cents | bigint | | #1942: 加价后新修理费总价（工时费+物料费，不含物流；分） |
+| adjust_type | varchar(20) | | #3622: 加价类型 mandatory\|optional（历史为空） |
+| adjust_note | text | | #3622: 加价说明/费用依据 |
+| adjust_labor_cents | bigint | | #3662: 加价后新工时费（绝对值，分；拆分加价记录） |
+| adjust_material_cents | bigint | | #3662: 加价后新物料费（绝对值，分；拆分加价记录） |
+| adjust_logistics_cents | bigint | | #3720: 加价后新物流费（全量绝对值，分；NULL 回落 `quote_logistics_cents`，不回填） |
 | incurred_repair_cents | bigint | | #1942: 到此为止修理费（分） |
 | created_at | TIMESTAMP | | 创建时间 |
 | updated_at | TIMESTAMP | | 更新时间 |

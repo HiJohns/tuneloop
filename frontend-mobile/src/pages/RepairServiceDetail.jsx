@@ -10,7 +10,7 @@ import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc, parsePhotos } from '../utils/media'
-import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted } from '../utils/repairService'
+import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted, adjustLogisticsCents, adjustDisplayTotalCents } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
 
@@ -594,6 +594,10 @@ export default function RepairServiceDetail() {
                 <Text style={labelStyle}>加价后物料费</Text>
                 <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
               </View>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后物流费</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(adjustLogisticsCents(rr))}</Text>
+              </View>
             </>
           ) : (
             <View style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -826,8 +830,12 @@ export default function RepairServiceDetail() {
                     <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjust_material_cents)}</Text>
                   </View>
                   <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后物流费</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(adjustLogisticsCents(rr))}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Text style={labelStyle}>新总价</Text>
-                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(adjustDisplayTotalCents(rr))}</Text>
                   </View>
                 </>
               ) : (
@@ -1088,6 +1096,7 @@ export default function RepairServiceDetail() {
                           serviceId={orderId}
                           baseLaborCents={base.laborCents}
                           baseMaterialCents={base.materialCents}
+                          baseLogisticsCents={base.logisticsCents}
                           onSubmitted={() => { setShowAdj(false); loadDetail() }}
                           onCancel={() => setShowAdj(false)}
                         />
