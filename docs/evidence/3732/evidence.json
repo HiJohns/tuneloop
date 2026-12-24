@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3732,
+  "build": "1.0.fd21d450b717",
+  "commit": "fd21d450b71793bae599ea1fd177dec331474225",
+  "plan_sha256": "b4943b16c288de96d0d28a4c5b64790f81bd30747470ea14ba8bbeb6c5a10a45",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3732.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R1-backend-order-prefix.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BACKEND_BUILD_EXIT=0`、`BACKEND_ORDER_PREFIX_TEST_EXIT=0`、`BACKEND_ORDER_PREFIX_TEST_PASS=1`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; BACKEND_BUILD_EXIT=0; BACKEND_ORDER_PREFIX_TEST_EXIT=0; BACKEND_ORDER_PREFIX_TEST_PASS=1; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "3 项 token 全为期望值",
+      "negative": "前缀被忽略/当子串返回中间匹配、通配符未转义匹配全量、order_no 前缀失效、page 重复/漏项、`status` 与 prefix 不协同、`keyword` 语义被改、go build 或测试非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when prefix returns mid-string match or all rows, wildcards unescaped, order_no prefix/case fails, pagination duplicates/skips, status+prefix not combined, keyword semantics changed, or go build/test nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3732.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R2-h5-search-list.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `H5_PREFIX_REQUEST=1`、`H5_PREFIX_RESULTS_FILTERED=1`、`H5_ENTER_PREFIX_REQUEST=1`、`H5_SEARCH_NO_DETAIL_NAV=1`、`H5_EMPTY_NO_SEARCH=1`、`H5_CLEAR_RESTORES=1`、`H5_STATUS_PREFIX_COMBINED=1`、`H5_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; H5_PREFIX_REQUEST=1; H5_PREFIX_RESULTS_FILTERED=1; H5_ENTER_PREFIX_REQUEST=1; H5_SEARCH_NO_DETAIL_NAV=1; H5_EMPTY_NO_SEARCH=1; H5_CLEAR_RESTORES=1; H5_STATUS_PREFIX_COMBINED=1; H5_VITEST_EXIT=0; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "8 项 token 全为期望值",
+      "negative": "搜索仍跳详情/详情探针出现、未发 order_prefix 请求、未过滤子串卡片、空输入发请求、清空未恢复列表、状态筛选丢失 order_prefix、vitest 非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when search still navigates to detail, no order_prefix request, mid-string results leaked, blank input triggers request, clear does not restore, status filter loses order_prefix, or vitest nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3732.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R3-weapp-layout-search.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_LAYOUT_ROW_CONTRACT=1`、`WEAPP_LAYOUT_INPUT_SHRINKABLE=1`、`WEAPP_LAYOUT_BUTTON_INTACT=1`、`WEAPP_BUTTON_PREFIX_REQUEST=1`、`WEAPP_NO_DETAIL_NAV=1`、`WEAPP_EMPTY_NO_SEARCH=1`、`WEAPP_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; WEAPP_LAYOUT_ROW_CONTRACT=1; WEAPP_LAYOUT_INPUT_SHRINKABLE=1; WEAPP_LAYOUT_BUTTON_INTACT=1; WEAPP_BUTTON_PREFIX_REQUEST=1; WEAPP_NO_DETAIL_NAV=1; WEAPP_EMPTY_NO_SEARCH=1; WEAPP_VITEST_EXIT=0; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "7 项 token 全为期望值",
+      "negative": "搜索栏行/输入容器/输入框/按钮 style 契约任一缺失（缺 flexShrink/minWidth/boxSizing/固定高度/内边距/黑底）、weapp 搜索调用 navigateTo 或未发 order_prefix 请求、空白触发请求、vitest 非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when row/input-wrap/input/button inline style contract is missing (flexShrink/minWidth/boxSizing/height/padding/black bg), weapp search calls navigateTo or sends no order_prefix request, blank input requests, or vitest nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3732.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R4-prefix-pagination.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PREFIX_PAGINATION_FIRST_REQUESTS=1`、`PREFIX_PAGINATION_REQUESTS=3`、`PREFIX_PAGINATION_UNIQUE=45`、`PREFIX_PAGINATION_DUP=0`、`PREFIX_PAGINATION_STATUS_KEPT=1`、`PREFIX_PAGINATION_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; PREFIX_PAGINATION_FIRST_REQUESTS=1; PREFIX_PAGINATION_REQUESTS=3; PREFIX_PAGINATION_UNIQUE=45; PREFIX_PAGINATION_DUP=0; PREFIX_PAGINATION_STATUS_KEPT=1; PREFIX_PAGINATION_VITEST_EXIT=0; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "6 项 token 全为期望值",
+      "negative": "首屏双发、后续页丢 order_prefix/status、分页重复或漏项、混入非前缀订单、vitest 非 0 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when first page double-fires, later pages drop order_prefix/status, pagination duplicates/skips, non-prefix orders leak, or vitest nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3732.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R5-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MOBILE_ESLINT_EXIT=0`、`MOBILE_ESLINT_UNDEF=0`、`MOBILE_REGRESSION_TESTS=5`、`MOBILE_REGRESSION_EXIT=0`、`MOBILE_H5_BUILD_EXIT=0`、`MOBILE_WEAPP_BUILD_EXIT=0`、`STAFF_ORDERS_WEAPP_PAGE_JS_PRESENT=1`、`WEAPP_RAW_HTML_COUNT=0`、`FLIPPED_3702_DETAIL_NAV=0`、`WEAPP_CONFIRM_WIRED=1`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_TESTS=5; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; STAFF_ORDERS_WEAPP_PAGE_JS_PRESENT=1; WEAPP_RAW_HTML_COUNT=0; FLIPPED_3702_DETAIL_NAV=0; WEAPP_CONFIRM_WIRED=1; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "10 项 token 全为期望值",
+      "negative": "ESLint/no-undef 非 0、回归失败或少于 5 文件、H5/weapp 构建失败或复用旧 dist、页面 JS 缺失、wxml 含原生 HTML、旧 3702 详情导航断言残留、weapp confirm 接线缺失 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when ESLint/no-undef nonzero, regression fails or fewer than 5 files, H5/weapp build fails or reuses old dist, page JS missing, wxml raw HTML found, old 3702 nav assertions remain, or weapp confirm wiring missing; none observed",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3732.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3732/R6-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_UI_STAFF_ORDERS_SEARCH=1`、`DOC_API_ORDER_PREFIX=1`、`DOC_BASELINE_OLD_UI_RED=1`、`ENDPOINT_WAREHOUSE_ORDERS_REGISTERED=1`；末行 `RESULT: PASS`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; DOC_UI_STAFF_ORDERS_SEARCH=1; DOC_API_ORDER_PREFIX=1; DOC_BASELINE_OLD_UI_RED=1; ENDPOINT_WAREHOUSE_ORDERS_REGISTERED=1; provenance commit=fd21d450b71793bae599ea1fd177dec331474225 dirty=false",
+      "expected": "4 项 token 全为期望值",
+      "negative": "任一核心文档未同步（缺前缀匹配/不跳转详情/清空恢复/可收缩布局/order_prefix/keyword 兼容说明）、基线红样不成立、端点未注册 → 对应 token 非期望值即 FAIL",
+      "negative_result": "runner fails when any core doc assertion is 0 (prefix/no-detail/clear-restore/shrinkable/order_prefix/keyword compat), baseline red sample not established, or endpoint not registered; none observed",
+      "pass": true
+    }
+  ]
+}
