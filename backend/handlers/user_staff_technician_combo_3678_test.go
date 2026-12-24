@@ -4,6 +4,10 @@ package handlers
 // （repair_technician 可兼任 merchant_staff 或 merchant_admin，二者互斥；
 // 切换兼任保留 repair_technician 并回收旧兼任码）。
 //
+// Rev2（Owner 预生产复测）：IAM 单 OWNER 不变量（admin 兼任写 ADMIN，目标已是
+// OWNER 保持 OWNER / 降级拒绝）、IAM 失败显式 502 零本地写 + 补偿回滚、半同步
+// 漂移自愈、登录点徽标 ADMIN+merchant_admin 归一不追加 site_admin。
+//
 // 所有 token 输出由 scripts/verify-3678.sh r1 提取。
 
 import (
@@ -18,6 +22,7 @@ import (
 	"testing"
 
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 	"tuneloop-backend/testutil"
@@ -103,7 +108,7 @@ func equalStringSlice3678(value interface{}, want []string) bool {
 	return true
 }
 
-// --- 自包含 IAM fake（仅覆盖本单需要的外部端点） ---
+// --- 自包含 IAM fake（仅覆盖本单需要的外部端点；强制单 OWNER 不变量） ---
 
 type comboRel3678 struct {
 	Role  string
@@ -111,10 +116,16 @@ type comboRel3678 struct {
 }
 
 type iamCombo3678 struct {
-	mu           sync.Mutex
-	relations    map[string]map[string]*comboRel3678
-	removedCodes []string
-	requestCount int
+	mu             sync.Mutex
+	relations      map[string]map[string]*comboRel3678
+	removedCodes   []string
+	requestCount   int
+	roleWrites     int
+	assignCalls    int
+	removeCalls    int
+	failNextAssign bool
+	failNextRemove bool
+	ownerWriteSubs []string
 }
 
 func newComboFake3678(t *testing.T) *iamCombo3678 {
@@ -170,6 +181,13 @@ func newComboFake3678(t *testing.T) *iamCombo3678 {
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.assignCalls++
+			if f.failNextAssign {
+				f.failNextAssign = false
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "injected assign failure"})
+				return
+			}
 			rel := f.relLocked(sub, body.OrgID)
 			for _, raw := range body.RoleIDs {
 				code := strings.ToLower(strings.TrimSpace(raw))
@@ -187,7 +205,6 @@ func newComboFake3678(t *testing.T) *iamCombo3678 {
 					rel.Roles = append(rel.Roles, code)
 				}
 			}
-			f.mu.Unlock()
 			writeJSON(w, http.StatusCreated, map[string]interface{}{"ok": true})
 			return
 		}
@@ -195,6 +212,13 @@ func newComboFake3678(t *testing.T) *iamCombo3678 {
 			code := parts[5]
 			orgID := r.URL.Query().Get("org_id")
 			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.removeCalls++
+			if f.failNextRemove {
+				f.failNextRemove = false
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "injected remove failure"})
+				return
+			}
 			f.removedCodes = append(f.removedCodes, code)
 			if rel := f.relations[sub][orgID]; rel != nil {
 				kept := make([]string, 0, len(rel.Roles))
@@ -205,7 +229,6 @@ func newComboFake3678(t *testing.T) *iamCombo3678 {
 				}
 				rel.Roles = kept
 			}
-			f.mu.Unlock()
 			writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true})
 			return
 		}
@@ -222,9 +245,38 @@ func newComboFake3678(t *testing.T) *iamCombo3678 {
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			orgID, sub := parts[3], parts[5]
 			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.roleWrites++
+			switch body.Role {
+			case services.IAMRoleOwner, services.IAMRoleAdmin, services.IAMRoleStaff, services.IAMRoleMember:
+			default:
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid relation role"})
+				return
+			}
+			currentRole := ""
+			if rel := f.relations[sub][orgID]; rel != nil {
+				currentRole = rel.Role
+			}
+			if body.Role == services.IAMRoleOwner {
+				f.ownerWriteSubs = append(f.ownerWriteSubs, sub)
+				if !strings.EqualFold(currentRole, services.IAMRoleOwner) {
+					for otherSub, orgs := range f.relations {
+						if otherSub == sub || orgs == nil {
+							continue
+						}
+						if other := orgs[orgID]; other != nil && strings.EqualFold(other.Role, services.IAMRoleOwner) {
+							writeJSON(w, http.StatusConflict, map[string]string{"error": "organization already has an owner; use transfer-ownership"})
+							return
+						}
+					}
+				}
+			}
+			if strings.EqualFold(currentRole, services.IAMRoleOwner) && body.Role != services.IAMRoleOwner {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "cannot change the owner's role; transfer ownership instead"})
+				return
+			}
 			rel := f.relLocked(sub, orgID)
 			rel.Role = body.Role
-			f.mu.Unlock()
 			writeJSON(w, http.StatusOK, map[string]interface{}{"code": 20000})
 			return
 		}
@@ -278,6 +330,30 @@ func (f *iamCombo3678) requests() int {
 	return f.requestCount
 }
 
+func (f *iamCombo3678) writes() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.roleWrites + f.assignCalls + f.removeCalls
+}
+
+func (f *iamCombo3678) ownerWriteSubsSnapshot() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.ownerWriteSubs...)
+}
+
+func (f *iamCombo3678) setFailNextAssign(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failNextAssign = v
+}
+
+func (f *iamCombo3678) setFailNextRemove(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failNextRemove = v
+}
+
 func (f *iamCombo3678) removed() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -324,6 +400,51 @@ func TestTechCombo3678_NormalizeRoles(t *testing.T) {
 	}
 }
 
+func TestTechCombo3678_RelationRoleMapping(t *testing.T) {
+	role, msg := technicianComboRelationRole(services.RoleMerchantAdmin, services.IAMRoleStaff)
+	assert.Equal(t, services.IAMRoleAdmin, role)
+	assert.Empty(t, msg)
+
+	role, msg = technicianComboRelationRole(services.RoleMerchantAdmin, services.IAMRoleOwner)
+	assert.Equal(t, services.IAMRoleOwner, role)
+	assert.Empty(t, msg)
+
+	_, msg = technicianComboRelationRole(services.RoleRepairTechnician, services.IAMRoleOwner)
+	assert.Contains(t, msg, "负责人")
+	assert.Contains(t, msg, "转让所有权")
+
+	role, msg = technicianComboRelationRole(services.RoleRepairTechnician, services.IAMRoleStaff)
+	assert.Equal(t, services.IAMRoleStaff, role)
+	assert.Empty(t, msg)
+
+	role, msg = technicianComboRelationRole(services.RoleRepairTechnician, services.IAMRoleAdmin)
+	assert.Equal(t, services.IAMRoleStaff, role)
+	assert.Empty(t, msg)
+
+	_, msg = technicianComboRelationRole("unknown", services.IAMRoleStaff)
+	assert.NotEmpty(t, msg)
+
+	assert.True(t, technicianComboFuncsMatch(
+		[]string{"repair_technician", "merchant_staff", "site_admin"},
+		[]string{"repair_technician", "merchant_staff"}))
+	assert.False(t, technicianComboFuncsMatch(
+		[]string{"repair_technician"},
+		[]string{"repair_technician", "merchant_admin"}))
+	assert.False(t, technicianComboFuncsMatch(
+		[]string{"repair_technician", "merchant_staff"},
+		[]string{"repair_technician", "merchant_admin"}))
+	assert.True(t, technicianComboFuncsMatch(
+		[]string{"repair_technician", "merchant_admin", "namespace_admin"},
+		[]string{"repair_technician", "merchant_admin"}))
+
+	assert.Equal(t, []string{"merchant_staff"}, technicianComboStaleFuncs(
+		[]string{"repair_technician", "merchant_staff"},
+		[]string{"repair_technician", "merchant_admin"}))
+	assert.Empty(t, technicianComboStaleFuncs(
+		[]string{"repair_technician", "site_admin", "namespace_admin"},
+		[]string{"repair_technician"}))
+}
+
 // --- R1：roles 通道写路径 / 负例零写入 / 徽标与 repair_access ---
 
 func TestTechCombo3678_RolesUpdate(t *testing.T) {
@@ -351,11 +472,14 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 	}).Error)
 
 	fakeIAM := newComboFake3678(t)
-	fakeIAM.seed(techSub, tenantID, "STAFF", "repair_technician")
+	ownerSub := uuid.NewString()
+	fakeIAM.seed(ownerSub, tenantID, services.IAMRoleOwner)
+	fakeIAM.seed(techSub, tenantID, services.IAMRoleStaff, services.RoleRepairTechnician)
 
+	// 商户级 ADMIN 操作者（对应预生产 linwx1978@yahoo.com，不是 OWNER）。
 	actor := testutil.TestActor{
-		TenantID: tenantID, OrgID: tenantID, UserID: adminID, Role: "OWNER",
-		FunctionalRoles: []string{"merchant_admin"},
+		TenantID: tenantID, OrgID: tenantID, UserID: adminID, Role: "ADMIN",
+		FunctionalRoles: []string{services.RoleRepairTechnician, services.RoleMerchantAdmin},
 	}
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
@@ -386,20 +510,49 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 			Where("action = ? AND resource_id = ?", "user.role_update", id).Count(&n).Error)
 		return n
 	}
+	latestAuditDetails := func(id string) string {
+		var details string
+		require.NoError(t, db.Model(&models.AuditLog{}).
+			Where("action = ? AND resource_id = ?", "user.role_update", id).
+			Order("created_at DESC").Limit(1).Pluck("details", &details).Error)
+		return details
+	}
+	auditRolesTo := func(details string) interface{} {
+		var parsed map[string]interface{}
+		if err := json.Unmarshal([]byte(details), &parsed); err != nil {
+			return nil
+		}
+		return parsed["roles_to"]
+	}
+	noRoleErrors := func(resp map[string]interface{}) bool {
+		data, ok := resp["data"].(map[string]interface{})
+		if !ok {
+			return false
+		}
+		re, exists := data["role_errors"]
+		if !exists || re == nil {
+			return true
+		}
+		if arr, ok := re.([]interface{}); ok {
+			return len(arr) == 0
+		}
+		return false
+	}
+	setLocalCombo := func(id, primary string, roles []string) {
+		expr, err := userRolesExpr(roles)
+		require.NoError(t, err)
+		require.NoError(t, db.Model(&models.User{}).Where("id = ?", id).
+			Updates(map[string]interface{}{"role": primary, "roles": expr}).Error)
+	}
 
 	// 1) repair_technician + merchant_staff
 	status, resp := put(techID, map[string]interface{}{"roles": []string{"repair_technician", "merchant_staff"}})
 	require.Equal(t, http.StatusOK, status, "resp=%v", resp)
-	if re, ok := resp["data"].(map[string]interface{})["role_errors"]; ok {
-		require.Empty(t, re, "step1 must not report role_errors: %v", re)
-	}
 	u1 := loadUser(techID)
 	iamRole1, iamRoles1 := fakeIAM.snapshot(techSub, tenantID)
-	var auditDetails1 string
-	require.NoError(t, db.Model(&models.AuditLog{}).
-		Where("action = ? AND resource_id = ?", "user.role_update", techID).
-		Order("created_at DESC").Limit(1).Pluck("details", &auditDetails1).Error)
-	staffSetOK := u1.Role == "repair_technician" &&
+	auditDetails1 := latestAuditDetails(techID)
+	staffSetOK := noRoleErrors(resp) &&
+		u1.Role == "repair_technician" &&
 		roleSetEqual3678(u1.Roles, "repair_technician", "merchant_staff") &&
 		roleSetEqual3678(iamRoles1, "repair_technician", "merchant_staff") &&
 		iamRole1 == "STAFF" &&
@@ -409,7 +562,8 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 	assert.True(t, staffSetOK, "db_role=%s db_roles=%v iam_role=%s iam_roles=%v audit=%q",
 		u1.Role, u1.Roles, iamRole1, iamRoles1, auditDetails1)
 
-	// 2) 切换为 repair_technician + merchant_admin：保留维修师、回收 merchant_staff、relation=OWNER
+	// 2) 切换为 repair_technician + merchant_admin：保留维修师、回收 merchant_staff、
+	// 关系角色为 ADMIN（不向已有 OWNER 的商户授第二个 OWNER，不改既有 OWNER）。
 	fakeIAM.resetRemoved()
 	status, resp = put(techID, map[string]interface{}{"roles": []string{"repair_technician", "merchant_admin"}})
 	require.Equal(t, http.StatusOK, status, "resp=%v", resp)
@@ -422,14 +576,29 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 			noTechRemoved = false
 		}
 	}
-	adminSwitchOK := u2.Role == "merchant_admin" &&
+	adminSwitchOK := noRoleErrors(resp) &&
+		u2.Role == "merchant_admin" &&
 		roleSetEqual3678(u2.Roles, "repair_technician", "merchant_admin") &&
 		roleSetEqual3678(iamRoles2, "repair_technician", "merchant_admin") &&
-		iamRole2 == "OWNER" &&
 		noTechRemoved
 	emit3678("TECH_COMBO_ADMIN_SWITCH", boolInt3678(adminSwitchOK))
 	assert.True(t, adminSwitchOK, "db_role=%s db_roles=%v iam_role=%s iam_roles=%v removed=%v",
 		u2.Role, u2.Roles, iamRole2, iamRoles2, removed2)
+
+	relationAdminOK := iamRole2 == services.IAMRoleAdmin
+	emit3678("TECH_COMBO_ADMIN_RELATION_ADMIN", boolInt3678(relationAdminOK))
+	assert.True(t, relationAdminOK, "iam_role=%s (want ADMIN, not OWNER)", iamRole2)
+
+	ownerRole, _ := fakeIAM.snapshot(ownerSub, tenantID)
+	ownerWritesToTech := false
+	for _, sub := range fakeIAM.ownerWriteSubsSnapshot() {
+		if sub == techSub {
+			ownerWritesToTech = true
+		}
+	}
+	noSecondOwnerOK := ownerRole == services.IAMRoleOwner && !ownerWritesToTech
+	emit3678("TECH_COMBO_NO_SECOND_OWNER", boolInt3678(noSecondOwnerOK))
+	assert.True(t, noSecondOwnerOK, "owner_role=%s owner_writes=%v", ownerRole, fakeIAM.ownerWriteSubsSnapshot())
 
 	localMirrorOK := u2.Role == "merchant_admin" &&
 		roleSetEqual3678(u2.Roles, "repair_technician", "merchant_admin")
@@ -442,20 +611,114 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "resp=%v", resp)
 	u3 := loadUser(techID)
 	iamRole3, iamRoles3 := fakeIAM.snapshot(techSub, tenantID)
-	clearOK := u3.Role == "repair_technician" &&
+	auditDetails3 := latestAuditDetails(techID)
+	clearAuditOK := equalStringSlice3678(auditRolesTo(auditDetails3), []string{"repair_technician"})
+	clearOK := noRoleErrors(resp) &&
+		u3.Role == "repair_technician" &&
 		roleSetEqual3678(u3.Roles, "repair_technician") &&
 		roleSetEqual3678(iamRoles3, "repair_technician") &&
-		iamRole3 == "STAFF"
+		iamRole3 == "STAFF" &&
+		clearAuditOK
 	emit3678("TECH_COMBO_CLEAR", boolInt3678(clearOK))
-	assert.True(t, clearOK, "db_role=%s db_roles=%v iam_role=%s iam_roles=%v",
-		u3.Role, u3.Roles, iamRole3, iamRoles3)
+	assert.True(t, clearOK, "db_role=%s db_roles=%v iam_role=%s iam_roles=%v audit=%q",
+		u3.Role, u3.Roles, iamRole3, iamRoles3, auditDetails3)
+
+	// 4) 半同步自愈：本地已是 admin 组合但 IAM 关系仍 STAFF（Rev1 失败残留），
+	// 重存相同 roles 必须按 IAM 权威收敛并写审计。
+	setLocalCombo(techID, "merchant_admin", []string{"repair_technician", "merchant_admin"})
+	auditBeforeHeal := auditCount(techID)
+	status, resp = put(techID, map[string]interface{}{"roles": []string{"repair_technician", "merchant_admin"}})
+	require.Equal(t, http.StatusOK, status, "resp=%v", resp)
+	healRole, healFuncs := fakeIAM.snapshot(techSub, tenantID)
+	selfHealOK := noRoleErrors(resp) &&
+		healRole == services.IAMRoleAdmin &&
+		roleSetEqual3678(healFuncs, "repair_technician", "merchant_admin") &&
+		auditCount(techID) == auditBeforeHeal+1
+	emit3678("TECH_COMBO_SELF_HEAL", boolInt3678(selfHealOK))
+	assert.True(t, selfHealOK, "iam_role=%s iam_roles=%v audit=%d->%d", healRole, healFuncs, auditBeforeHeal, auditCount(techID))
+	// 复位纯维修师
+	status, resp = put(techID, map[string]interface{}{"roles": []string{"repair_technician"}})
+	require.Equal(t, http.StatusOK, status, "reset resp=%v", resp)
+
+	// 5) 目标已是 OWNER 的技师：兼任 admin 组合保持 OWNER；降级请求被 400 拒绝。
+	ownerTechID := uuid.NewString()
+	ownerTechSub := uuid.NewString()
+	require.NoError(t, db.Create(&models.User{
+		ID: ownerTechID, IAMSub: ownerTechSub, TenantID: tenantID, OrgID: tenantID,
+		Username: "ownertech3678", Name: "负责人技师3678", Role: "repair_technician",
+		Roles: []string{"repair_technician"}, Status: "active",
+	}).Error)
+	require.NoError(t, db.Create(&models.TechnicianProfile{
+		ID: uuid.NewString(), UserID: ownerTechID, TenantID: tenantID, Status: "active",
+	}).Error)
+	fakeIAM.seed(ownerTechSub, tenantID, services.IAMRoleOwner, services.RoleRepairTechnician)
+	status, resp = put(ownerTechID, map[string]interface{}{"roles": []string{"repair_technician", "merchant_admin"}})
+	require.Equal(t, http.StatusOK, status, "resp=%v", resp)
+	ownerKeepRole, ownerKeepFuncs := fakeIAM.snapshot(ownerTechSub, tenantID)
+	ownerTechLocal := loadUser(ownerTechID)
+	ownerPreservedOK := noRoleErrors(resp) &&
+		ownerKeepRole == services.IAMRoleOwner &&
+		roleSetEqual3678(ownerKeepFuncs, "repair_technician", "merchant_admin") &&
+		ownerTechLocal.Role == "merchant_admin" &&
+		roleSetEqual3678(ownerTechLocal.Roles, "repair_technician", "merchant_admin")
+	emit3678("TECH_COMBO_OWNER_PRESERVED", boolInt3678(ownerPreservedOK))
+	assert.True(t, ownerPreservedOK, "iam_role=%s iam_roles=%v local=%s/%v", ownerKeepRole, ownerKeepFuncs, ownerTechLocal.Role, ownerTechLocal.Roles)
+
+	writesBeforeDemote := fakeIAM.writes()
+	ownerBeforeDemote := loadUser(ownerTechID)
+	auditBeforeDemote := auditCount(ownerTechID)
+	status, resp = put(ownerTechID, map[string]interface{}{"roles": []string{"repair_technician"}})
+	codeVal, _ := resp["code"].(float64)
+	msgVal, _ := resp["message"].(string)
+	ownerAfterDemote := loadUser(ownerTechID)
+	ownerDemoteRejectedOK := status == http.StatusBadRequest &&
+		int(codeVal) == 40002 &&
+		strings.Contains(msgVal, "负责人") &&
+		strings.Contains(msgVal, "转让所有权") &&
+		fakeIAM.writes() == writesBeforeDemote &&
+		ownerAfterDemote.Role == ownerBeforeDemote.Role &&
+		roleSetEqual3678(ownerAfterDemote.Roles, ownerBeforeDemote.Roles...) &&
+		ownerAfterDemote.UpdatedAt.Equal(ownerBeforeDemote.UpdatedAt) &&
+		auditCount(ownerTechID) == auditBeforeDemote
+	emit3678("TECH_COMBO_OWNER_DEMOTE_REJECTED", boolInt3678(ownerDemoteRejectedOK))
+	assert.True(t, ownerDemoteRejectedOK, "status=%d resp=%v writes=%d->%d", status, resp, writesBeforeDemote, fakeIAM.writes())
+
+	// 6) IAM 失败原子性：复位纯 STAFF + repair_technician；注入 assign 失败 → 502 固定提示、
+	// 本地/审计零变化、IAM 回滚到 STAFF + repair_technician。
+	status, resp = put(techID, map[string]interface{}{"roles": []string{"repair_technician"}})
+	require.Equal(t, http.StatusOK, status, "pre-fail reset resp=%v", resp)
+	resetRole, resetFuncs := fakeIAM.snapshot(techSub, tenantID)
+	require.Equal(t, "STAFF", resetRole)
+	require.True(t, roleSetEqual3678(resetFuncs, "repair_technician"), "reset funcs=%v", resetFuncs)
+
+	beforeFailUser := loadUser(techID)
+	beforeFailAudit := auditCount(techID)
+	fakeIAM.setFailNextAssign(true)
+	status, resp = put(techID, map[string]interface{}{"roles": []string{"repair_technician", "merchant_admin"}})
+	failCode, _ := resp["code"].(float64)
+	failMsg, _ := resp["message"].(string)
+	afterFailUser := loadUser(techID)
+	afterFailRole, afterFailFuncs := fakeIAM.snapshot(techSub, tenantID)
+	iamFailAtomicOK := status == http.StatusBadGateway &&
+		int(failCode) == 50200 &&
+		strings.Contains(failMsg, "未保存任何更改") &&
+		afterFailUser.Role == beforeFailUser.Role &&
+		roleSetEqual3678(afterFailUser.Roles, beforeFailUser.Roles...) &&
+		afterFailUser.UpdatedAt.Equal(beforeFailUser.UpdatedAt) &&
+		auditCount(techID) == beforeFailAudit &&
+		afterFailRole == "STAFF" &&
+		roleSetEqual3678(afterFailFuncs, "repair_technician")
+	emit3678("TECH_COMBO_IAM_FAIL_ATOMIC", boolInt3678(iamFailAtomicOK))
+	assert.True(t, iamFailAtomicOK, "status=%d resp=%v db=%s/%v iam=%s/%v audit=%d->%d",
+		status, resp, afterFailUser.Role, afterFailUser.Roles, afterFailRole, afterFailFuncs, beforeFailAudit, auditCount(techID))
+	fakeIAM.setFailNextAssign(false)
 
 	// snapshot before negative cases
-	beforeTech := u3
+	beforeTech := loadUser(techID)
 	beforeAudit := auditCount(techID)
-	beforeIAMRequests := fakeIAM.requests()
+	beforeWrites := fakeIAM.writes()
 
-	expectReject := func(name string, id string, payload map[string]interface{}, wantSubstr string) (int, bool) {
+	expectReject := func(id string, payload map[string]interface{}, wantSubstr string) (int, bool) {
 		status, resp := put(id, payload)
 		codeOK := false
 		if code, ok := resp["code"].(float64); ok && int(code) == 40002 {
@@ -466,22 +729,22 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 		return status, codeOK && msgOK
 	}
 
-	// 4) 同时兼任 merchant_staff + merchant_admin → 400 40002 含「不能同时兼任」
-	status, rej := expectReject("both", techID,
+	// 7) 同时兼任 merchant_staff + merchant_admin → 400 40002 含「不能同时兼任」
+	status, rej := expectReject(techID,
 		map[string]interface{}{"roles": []string{"repair_technician", "merchant_staff", "merchant_admin"}},
 		"不能同时兼任")
 	bothRejected := status == http.StatusBadRequest && rej
 	emit3678("TECH_COMBO_BOTH_REJECTED", boolInt3678(bothRejected))
 	assert.True(t, bothRejected)
 
-	// 5) 含网点级角色 → 400 40002
-	status, rej = expectReject("site-role", techID,
+	// 8) 含网点级角色 → 400 40002
+	status, rej = expectReject(techID,
 		map[string]interface{}{"roles": []string{"repair_technician", "site_member"}}, "")
 	siteRoleRejected := status == http.StatusBadRequest && rej
 	emit3678("TECH_COMBO_SITE_ROLE_REJECTED", boolInt3678(siteRoleRejected))
 	assert.True(t, siteRoleRejected)
 
-	// 6) 非技师目标 → 400 40002
+	// 9) 非技师目标 → 400 40002
 	nonTechID := uuid.NewString()
 	require.NoError(t, db.Create(&models.User{
 		ID: nonTechID, IAMSub: uuid.NewString(), TenantID: tenantID, OrgID: tenantID,
@@ -489,14 +752,14 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 		Roles: []string{"merchant_staff"}, Status: "active",
 	}).Error)
 	beforeNonTech := loadUser(nonTechID)
-	status, rej = expectReject("non-tech", nonTechID,
+	status, rej = expectReject(nonTechID,
 		map[string]interface{}{"roles": []string{"repair_technician", "merchant_staff"}}, "")
 	nonTechRejected := status == http.StatusBadRequest && rej
 	emit3678("TECH_COMBO_NON_TECH_REJECTED", boolInt3678(nonTechRejected))
 	assert.True(t, nonTechRejected)
 	assert.Equal(t, beforeNonTech.Role, loadUser(nonTechID).Role)
 
-	// 7) 网点域目标 → 400 40002 含「维修师傅为商户级角色」
+	// 10) 网点域目标 → 400 40002 含「维修师傅为商户级角色」
 	siteOrg := uuid.NewString()
 	require.NoError(t, db.Create(&models.Site{
 		ID: uuid.NewString(), TenantID: tenantID, OrgID: siteOrg,
@@ -512,7 +775,7 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 		ID: uuid.NewString(), UserID: siteTechID, TenantID: tenantID, Status: "active",
 	}).Error)
 	beforeSiteTech := loadUser(siteTechID)
-	status, rej = expectReject("site-domain", siteTechID,
+	status, rej = expectReject(siteTechID,
 		map[string]interface{}{"roles": []string{"repair_technician", "merchant_staff"}},
 		"维修师傅为商户级角色")
 	siteDomainRejected := status == http.StatusBadRequest && rej
@@ -520,25 +783,25 @@ func TestTechCombo3678_RolesUpdate(t *testing.T) {
 	assert.True(t, siteDomainRejected)
 	assert.Equal(t, beforeSiteTech.Role, loadUser(siteTechID).Role)
 
-	// 9) 既有单值白名单守卫：role=merchant_admin 仍 403 40301 且零 IAM
+	// 11) 既有单值白名单守卫：role=merchant_admin 仍 403 40301 且零 IAM 写
 	status, resp = put(techID, map[string]interface{}{"role": "merchant_admin"})
 	roleCode, _ := resp["code"].(float64)
 	roleForbidden := status == http.StatusForbidden && int(roleCode) == 40301
 	emit3678("TECH_COMBO_ROLE_STILL_FORBIDDEN", boolInt3678(roleForbidden))
 	assert.True(t, roleForbidden, "status=%d resp=%v", status, resp)
 
-	// 8) 汇总：所有拒绝后 DB 行/审计未新增、IAM 调用零增量
+	// 12) 汇总：所有拒绝后 DB 行/审计未新增、IAM 写调用零增量
 	afterTech := loadUser(techID)
 	noHalfWrite := afterTech.Role == beforeTech.Role &&
 		roleSetEqual3678(afterTech.Roles, beforeTech.Roles...) &&
 		afterTech.OrgID == beforeTech.OrgID &&
 		afterTech.UpdatedAt.Equal(beforeTech.UpdatedAt) &&
 		auditCount(techID) == beforeAudit &&
-		fakeIAM.requests() == beforeIAMRequests
+		fakeIAM.writes() == beforeWrites
 	emit3678("TECH_COMBO_NO_HALF_WRITE_ON_REJECT", boolInt3678(noHalfWrite))
-	assert.True(t, noHalfWrite, "role=%s/%s roles=%v/%v audit=%d/%d iam=%d/%d",
+	assert.True(t, noHalfWrite, "role=%s/%s roles=%v/%v audit=%d/%d writes=%d/%d",
 		beforeTech.Role, afterTech.Role, beforeTech.Roles, afterTech.Roles,
-		beforeAudit, auditCount(techID), beforeIAMRequests, fakeIAM.requests())
+		beforeAudit, auditCount(techID), beforeWrites, fakeIAM.writes())
 }
 
 func TestTechCombo3678_BadgesAndRepairAccess(t *testing.T) {
@@ -562,7 +825,7 @@ func TestTechCombo3678_BadgesAndRepairAccess(t *testing.T) {
 	}).Error)
 
 	adminPayload := loginContextsPayload3565(db, userID, []services.WxContext{{
-		Type: "org", OrgID: tenantID, Role: "OWNER",
+		Type: "org", OrgID: tenantID, Role: "ADMIN",
 		FunctionalRoles: []string{"repair_technician", "merchant_admin"},
 	}})
 	staffPayload := loginContextsPayload3565(db, userID, []services.WxContext{{
@@ -570,14 +833,22 @@ func TestTechCombo3678_BadgesAndRepairAccess(t *testing.T) {
 		FunctionalRoles: []string{"repair_technician", "merchant_staff"},
 	}})
 	adminBadgesOK := len(adminPayload) == 1 &&
-		badgeContains3678(adminPayload[0]["role_badges"], "维修师傅") &&
-		badgeContains3678(adminPayload[0]["role_badges"], "商户管理员")
+		equalStringSlice3678(adminPayload[0]["role_badges"], []string{"维修师傅", "商户管理员"}) &&
+		!badgeContains3678(adminPayload[0]["role_badges"], "网点管理员")
 	staffBadgesOK := len(staffPayload) == 1 &&
 		badgeContains3678(staffPayload[0]["role_badges"], "维修师傅") &&
 		badgeContains3678(staffPayload[0]["role_badges"], "商户员工")
 	loginBadgeOK := adminBadgesOK && staffBadgesOK
 	emit3678("TECH_COMBO_LOGIN_BADGE", boolInt3678(loginBadgeOK))
 	assert.True(t, loginBadgeOK, "admin=%v staff=%v", adminPayload, staffPayload)
+
+	adminCtx := testutil.TestActor{
+		TenantID: tenantID, OrgID: tenantID, UserID: sub, Role: "ADMIN",
+		FunctionalRoles: []string{"repair_technician", "merchant_admin"},
+	}.InjectContext(context.Background())
+	businessRoleOK := middleware.GetBusinessRole(adminCtx) == middleware.BusinessRoleMerchantAdmin
+	emit3678("TECH_COMBO_BUSINESS_ROLE", boolInt3678(businessRoleOK))
+	assert.True(t, businessRoleOK, "business_role=%s", middleware.GetBusinessRole(adminCtx))
 
 	checkAccess := func(actor testutil.TestActor, label string) bool {
 		ctx := actor.InjectContext(context.Background())
@@ -594,7 +865,7 @@ func TestTechCombo3678_BadgesAndRepairAccess(t *testing.T) {
 		return ok
 	}
 	adminAccessOK := checkAccess(testutil.TestActor{
-		TenantID: tenantID, OrgID: tenantID, UserID: sub, Role: "OWNER",
+		TenantID: tenantID, OrgID: tenantID, UserID: sub, Role: "ADMIN",
 		FunctionalRoles: []string{"repair_technician", "merchant_admin"},
 	}, "admin")
 	staffAccessOK := checkAccess(testutil.TestActor{

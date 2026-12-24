@@ -284,6 +284,10 @@ func ensureUniqueWxIdentityLabels(entries []wxIdentityEntry) {
 // normalizeWxIdentityRoleCodes 返回归一后的角色集合（role ∪ functional_roles），
 // 顺序 = functional_roles 先、role 后，去重（徽标展示序由 wxIdentityRoleBadges
 // 固定，不经由本顺序）。
+//
+// #3678 Rev2：商户级 ADMIN 兼任 merchant_admin 时（ADMIN + functional_roles 含
+// merchant_admin 且不含 site_admin）归一到 merchant_admin，不追加 site_admin，
+// 避免登录点误显「网点管理员」；其它 ADMIN 保持 ADMIN→site_admin（#3243）。
 func normalizeWxIdentityRoleCodes(role string, functionalRoles []string) []string {
 	out := make([]string, 0, len(functionalRoles)+1)
 	seen := make(map[string]bool, len(functionalRoles)+1)
@@ -301,10 +305,25 @@ func normalizeWxIdentityRoleCodes(role string, functionalRoles []string) []strin
 		seen[code] = true
 		out = append(out, code)
 	}
+	hasFunc := func(want string) bool {
+		for _, raw := range functionalRoles {
+			if strings.EqualFold(strings.TrimSpace(raw), want) {
+				return true
+			}
+		}
+		return false
+	}
 	for _, code := range functionalRoles {
 		add(code)
 	}
-	add(role)
+	roleCode := strings.TrimSpace(role)
+	if normalized, ok := wxIdentityJWTRoleCodes[roleCode]; ok {
+		roleCode = normalized
+	}
+	if strings.EqualFold(strings.TrimSpace(role), "ADMIN") && hasFunc("merchant_admin") && !hasFunc("site_admin") {
+		roleCode = "merchant_admin"
+	}
+	add(roleCode)
 	return out
 }
 

@@ -1629,6 +1629,150 @@ func sameRoleSet(a, b []string) bool {
 	return true
 }
 
+// technicianComboRelationRole 返回维修师兼任组合应写入的 IAM 关系角色（#3678 Rev2）。
+//
+// 单 OWNER 不变量（beaconiam）：merchant_admin 兼任组合只能写 ADMIN（#2546 D2），
+// 除非目标当前已是 OWNER（保持 OWNER，绝不降级）；repair_technician 组合写 STAFF，
+// 但目标当前是 OWNER 时不得经兼任通道降级（返回错误文案）。纯函数、无 IO。
+func technicianComboRelationRole(primary, currentRelationRole string) (string, string) {
+	primary = strings.ToLower(strings.TrimSpace(primary))
+	current := strings.ToUpper(strings.TrimSpace(currentRelationRole))
+	switch primary {
+	case services.RoleMerchantAdmin:
+		if current == services.IAMRoleOwner {
+			return services.IAMRoleOwner, ""
+		}
+		return services.IAMRoleAdmin, ""
+	case services.RoleRepairTechnician:
+		if current == services.IAMRoleOwner {
+			return "", "负责人不能通过兼任角色降级，请先使用转让所有权"
+		}
+		return services.IAMRoleStaff, ""
+	default:
+		return "", "仅维修师傅支持配置兼任角色"
+	}
+}
+
+// technicianComboFuncsMatch 判定 IAM 当前功能角色集合是否已收敛到 desired（#3678）。
+//
+// desired 中每个码都必须存在（大小写不敏感）；当前集合中多余的
+// merchant_staff / merchant_admin 视为漂移；其它历史功能角色码忽略、不删除。
+func technicianComboFuncsMatch(current, desired []string) bool {
+	currentSet := make(map[string]bool, len(current))
+	for _, raw := range current {
+		if code := strings.ToLower(strings.TrimSpace(raw)); code != "" {
+			currentSet[code] = true
+		}
+	}
+	desiredSet := make(map[string]bool, len(desired))
+	for _, raw := range desired {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code == "" {
+			continue
+		}
+		desiredSet[code] = true
+		if !currentSet[code] {
+			return false
+		}
+	}
+	for _, raw := range current {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code != services.RoleMerchantStaff && code != services.RoleMerchantAdmin {
+			continue
+		}
+		if !desiredSet[code] {
+			return false
+		}
+	}
+	return true
+}
+
+// technicianComboStaleFuncs 返回需要回收的旧兼任功能角色码（#3678）。
+//
+// 仅返回 current ∩ {merchant_staff, merchant_admin} 且不在 desired 的码；
+// 永不返回 repair_technician / site_* / 平台码。
+func technicianComboStaleFuncs(current, desired []string) []string {
+	desiredSet := make(map[string]bool, len(desired))
+	for _, raw := range desired {
+		if code := strings.ToLower(strings.TrimSpace(raw)); code != "" {
+			desiredSet[code] = true
+		}
+	}
+	out := make([]string, 0, 2)
+	seen := make(map[string]bool, 2)
+	for _, raw := range current {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code != services.RoleMerchantStaff && code != services.RoleMerchantAdmin {
+			continue
+		}
+		if desiredSet[code] || seen[code] {
+			continue
+		}
+		seen[code] = true
+		out = append(out, code)
+	}
+	return out
+}
+
+// syncTechnicianComboIAM 把维修师兼任组合写入 IAM（#3678 Rev2）。
+//
+// 顺序：① 关系角色不同则更新关系角色；② 合并写功能角色（始终含
+// repair_technician）；③ 逐码回收不再需要的旧兼任码。任一步失败尽力补偿回滚到
+// 同步前快照，补偿自身失败只记日志；返回原始错误。
+func syncTechnicianComboIAM(iamClient *services.IAMClient, token, sub, orgID, currentRole string, currentFuncs []string, desiredRole string, desiredFuncs []string) error {
+	relationUpdated := false
+	assignSucceeded := false
+	removedCodes := make([]string, 0, 2)
+
+	rollback := func() {
+		originalSet := make(map[string]bool, len(currentFuncs))
+		for _, raw := range currentFuncs {
+			originalSet[strings.ToLower(strings.TrimSpace(raw))] = true
+		}
+		if len(removedCodes) > 0 {
+			if err := services.AssignFunctionalRolesWithToken(token, sub, orgID, removedCodes); err != nil {
+				log.Printf("[UpdateUser] WARN compensate restore removed functional roles sub=%s org=%s codes=%v: %v", sub, orgID, removedCodes, err)
+			}
+		}
+		if assignSucceeded {
+			for _, raw := range desiredFuncs {
+				code := strings.ToLower(strings.TrimSpace(raw))
+				if code == "" || originalSet[code] {
+					continue
+				}
+				if err := services.RemoveFunctionalRoleWithToken(token, sub, orgID, code); err != nil {
+					log.Printf("[UpdateUser] WARN compensate remove added functional role sub=%s org=%s code=%s: %v", sub, orgID, code, err)
+				}
+			}
+		}
+		if relationUpdated {
+			if err := iamClient.UpdateUserRoleInOrgWithToken(token, orgID, sub, currentRole); err != nil {
+				log.Printf("[UpdateUser] WARN compensate restore relation role sub=%s org=%s role=%s: %v", sub, orgID, currentRole, err)
+			}
+		}
+	}
+
+	if strings.TrimSpace(currentRole) != desiredRole {
+		if err := iamClient.UpdateUserRoleInOrgWithToken(token, orgID, sub, desiredRole); err != nil {
+			return err
+		}
+		relationUpdated = true
+	}
+	if err := services.AssignFunctionalRolesWithToken(token, sub, orgID, desiredFuncs); err != nil {
+		rollback()
+		return err
+	}
+	assignSucceeded = true
+	for _, code := range technicianComboStaleFuncs(currentFuncs, desiredFuncs) {
+		if err := services.RemoveFunctionalRoleWithToken(token, sub, orgID, code); err != nil {
+			rollback()
+			return err
+		}
+		removedCodes = append(removedCodes, code)
+	}
+	return nil
+}
+
 // normalizeRoleList 去空白 + 小写 + 去重保序（镜像原样保留，含历史码）。
 func normalizeRoleList(roles []string) []string {
 	cleaned := make([]string, 0, len(roles))
@@ -1967,63 +2111,102 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	// 不触发 IAM 角色同步（此前「只改职位」也会同步并失败）。
 	roleChanged := newRole != "" && newRole != existingUser.Role
 
-	// #3678：维修师兼任角色集合写入（roles 通道）。校验已在所有写之前完成；
-	// 集合未变化时保持既有 no-op 语义（不写角色、不调 IAM、不写审计）。
+	// #3678 Rev2：维修师兼任角色集合写入（roles 通道）。校验已在所有写之前完成。
+	// 本地镜像未变也要以 IAM 关系快照判定漂移（半同步存量自愈）；IAM 同步失败
+	// 必须显式中断且零本地写入 / 零审计（无半同步状态）。
 	var comboMirror services.DerivedRoles
 	var comboCurrentKnown []string
-	comboRolesChanged := false
+	comboWriteLocal := false
+	comboAudit := false
 	if req.Roles != nil {
 		comboCurrentKnown = services.FilterKnownRoleCodes(appendUniqueRoles(existingUser.Roles, existingUser.Role))
-		comboRolesChanged = !sameRoleSet(comboCurrentKnown, desiredComboRoles)
-		if comboRolesChanged {
-			comboMirror = services.DeriveRoles(services.OrgLevelMerchant, "", desiredComboRoles)
-			updates["role"] = comboMirror.Primary
-			if err := setUserRolesMirror(updates, comboMirror.All); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode user roles: " + err.Error()})
-				return
-			}
-			errorCode := comboMirror.Primary
-			// IAM 同步：失败进 role_errors（不阻断本地更新，D3/#2375）。
-			if existingUser.IAMSub != "" {
+		localComboChanged := !sameRoleSet(comboCurrentKnown, desiredComboRoles)
+		comboMirror = services.DeriveRoles(services.OrgLevelMerchant, "", desiredComboRoles)
+		const comboPayloadMessage = "角色权限同步失败，未保存任何更改，请稍后重试"
+
+		if existingUser.IAMSub == "" {
+			comboWriteLocal = localComboChanged
+			comboAudit = localComboChanged
+		} else {
+			userToken := services.ExtractUserToken(c)
+			iamClient := services.NewIAMClient()
+			if pendingActivationGuard(iamClient, existingUser.IAMSub) {
+				log.Printf("[UpdateUser] WARN role assignment deferred: pending activation user=%s roles=%v", existingUser.IAMSub, desiredComboRoles)
+				if localComboChanged {
+					for _, code := range desiredComboRoles {
+						deferredRoles = append(deferredRoles, deferredRoleEntry(userID, code))
+					}
+					comboWriteLocal = true
+					comboAudit = true
+				}
+			} else {
 				orgID, orgErr := effectiveOrgID(db, ctx, existingUser)
-				if orgErr != nil {
-					roleErrors = append(roleErrors, gin.H{"code": errorCode, "error": "derive IAM org: " + orgErr.Error()})
-				} else if orgID == "" {
-					roleErrors = append(roleErrors, gin.H{"code": errorCode, "error": "account attribution missing: IAM role not synced"})
+				if orgErr != nil || orgID == "" {
+					if localComboChanged {
+						if orgErr != nil {
+							log.Printf("[UpdateUser] ERROR derive IAM org user=%s: %v", userID, orgErr)
+						} else {
+							log.Printf("[UpdateUser] ERROR derive IAM org user=%s: account attribution missing", userID)
+						}
+						c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": comboPayloadMessage})
+						return
+					}
+					log.Printf("[UpdateUser] WARN roles channel skipped user=%s: IAM org unavailable (local unchanged)", userID)
 				} else {
-					userToken := services.ExtractUserToken(c)
-					iamClient := services.NewIAMClient()
-					if pendingActivationGuard(iamClient, existingUser.IAMSub) {
-						log.Printf("[UpdateUser] WARN role assignment deferred: pending activation user=%s org=%s roles=%v", existingUser.IAMSub, orgID, desiredComboRoles)
-						for _, code := range desiredComboRoles {
-							deferredRoles = append(deferredRoles, deferredRoleEntry(userID, code))
+					relations, relErr := iamClient.GetUserRelations(existingUser.IAMSub)
+					var relation *services.UserOrgRelation
+					if relErr == nil {
+						for i := range relations {
+							if strings.TrimSpace(relations[i].OrgID) == orgID {
+								relation = &relations[i]
+								break
+							}
 						}
+					}
+					if relErr != nil || relation == nil {
+						if localComboChanged {
+							if relErr != nil {
+								log.Printf("[UpdateUser] ERROR load IAM relations user=%s sub=%s org=%s: %v", userID, existingUser.IAMSub, orgID, relErr)
+							} else {
+								log.Printf("[UpdateUser] ERROR missing IAM relation user=%s sub=%s org=%s", userID, existingUser.IAMSub, orgID)
+							}
+							c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": comboPayloadMessage})
+							return
+						}
+						log.Printf("[UpdateUser] WARN roles channel skipped user=%s: IAM relation unavailable (local unchanged)", userID)
 					} else {
-						if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, services.ToIAMRole(comboMirror.Primary)); err != nil {
-							roleErrors = append(roleErrors, gin.H{"code": errorCode, "error": "update IAM role: " + err.Error()})
-						}
-						// 合并语义：desired 始终包含 repair_technician（切换兼任不覆盖维修师能力）。
-						if err := services.AssignFunctionalRolesWithToken(userToken, existingUser.IAMSub, orgID, desiredComboRoles); err != nil {
-							roleErrors = append(roleErrors, gin.H{"code": errorCode, "error": "assign functional roles: " + err.Error()})
-						}
-						// 仅回收不再在 desired 中的旧兼任码；永不回收 repair_technician。
-						desiredSet := make(map[string]bool, len(desiredComboRoles))
-						for _, code := range desiredComboRoles {
-							desiredSet[code] = true
-						}
-						for _, oldRole := range comboCurrentKnown {
-							if oldRole != services.RoleMerchantStaff && oldRole != services.RoleMerchantAdmin {
-								continue
+						desiredRelationRole, relMsg := technicianComboRelationRole(comboMirror.Primary, relation.Role)
+						if relMsg != "" {
+							if localComboChanged {
+								c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": relMsg})
+								return
 							}
-							if desiredSet[oldRole] {
-								continue
-							}
-							if err := services.RemoveFunctionalRoleWithToken(userToken, existingUser.IAMSub, orgID, oldRole); err != nil {
-								roleErrors = append(roleErrors, gin.H{"code": errorCode, "error": "remove stale functional role " + oldRole + ": " + err.Error()})
+							log.Printf("[UpdateUser] WARN roles channel skipped user=%s: relation role %s cannot downgrade (local unchanged)", userID, relation.Role)
+						} else {
+							iamDrifted := !strings.EqualFold(strings.TrimSpace(relation.Role), desiredRelationRole) ||
+								!technicianComboFuncsMatch(relation.FunctionalRoles, desiredComboRoles)
+							if localComboChanged || iamDrifted {
+								if err := syncTechnicianComboIAM(iamClient, userToken, existingUser.IAMSub, orgID,
+									relation.Role, relation.FunctionalRoles, desiredRelationRole, desiredComboRoles); err != nil {
+									log.Printf("[UpdateUser] ERROR IAM combo sync failed user=%s sub=%s org=%s roles=%v: %v",
+										userID, existingUser.IAMSub, orgID, desiredComboRoles, err)
+									c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": comboPayloadMessage})
+									return
+								}
+								comboWriteLocal = true
+								comboAudit = true
 							}
 						}
 					}
 				}
+			}
+		}
+
+		if comboWriteLocal {
+			updates["role"] = comboMirror.Primary
+			if err := setUserRolesMirror(updates, comboMirror.All); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode user roles: " + err.Error()})
+				return
 			}
 		}
 	}
@@ -2141,7 +2324,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 		})
 	}
 	// #3678：维修师兼任角色集合审计（roles 通道；不改 site_members / merchant_members 行）。
-	if comboRolesChanged {
+	if comboAudit {
 		writeAuditLog(db, tenantID, middleware.GetUserID(c.Request.Context()), "user.role_update", "user", userID, map[string]interface{}{
 			"from":       existingUser.Role,
 			"to":         comboMirror.Primary,
