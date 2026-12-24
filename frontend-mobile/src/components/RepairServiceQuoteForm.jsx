@@ -26,10 +26,10 @@ export default function RepairServiceQuoteForm({ serviceId, onSubmitted, default
   const submit = async () => {
     const repairCents = yuanToCents(repairYuan)
     const materialCents = yuanToCents(materialYuan === '' ? '0' : materialYuan)
-    const logiCents = yuanToCents(logiYuan === '' ? '0' : logiYuan)
+    const logiCents = yuanToCents(logiYuan.trim() === '' ? '0' : logiYuan)
     if (repairCents <= 0) { dialog.alert('请填写正确的修理费'); return }
     if (materialCents < 0) { dialog.alert('请填写正确的料钱'); return }
-    if (logiCents < 0) { dialog.alert('请填写正确的物流费预估'); return }
+    if (isNaN(logiCents) || logiCents < 0) { dialog.alert('请填写正确的物流费/上门费预估'); return }
     setSubmitting(true)
     try {
       const res = await apiFetch(`${baseUrl}/repair-services/${serviceId}/quote`, {
@@ -62,7 +62,7 @@ export default function RepairServiceQuoteForm({ serviceId, onSubmitted, default
       <Text style={labelStyle}>料钱（元；材料/配件费，可空）</Text>
       <Input style={inputStyle} type="digit" value={materialYuan}
         onInput={e => setMaterialYuan(getInputValue(e))} placeholder="如 30" />
-      <Text style={labelStyle}>物流费预估（元）</Text>
+      <Text style={labelStyle}>物流费/上门费预估（元）</Text>
       <Input style={inputStyle} type="digit" value={logiYuan}
         onInput={e => setLogiYuan(getInputValue(e))} placeholder="如 50" />
       <Button disabled={submitting} onClick={submit}

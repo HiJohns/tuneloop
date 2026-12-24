@@ -497,8 +497,11 @@ function ServiceList({ access, activeOrderId = '' }) {
                 <Tag color={svcStatusColors[rr.status]}>{svcStatusLabels[rr.status] || rr.status}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="描述" span={2}>{rr.description || '-'}</Descriptions.Item>
+              {rr.service_address ? (
+                <Descriptions.Item label="上门/发回地址" span={2}>{rr.service_address}</Descriptions.Item>
+              ) : null}
               <Descriptions.Item label="报价修理费">{yuan(rr.quote_repair_cents)}</Descriptions.Item>
-              <Descriptions.Item label="物流费预估">{yuan(rr.quote_logistics_cents)}</Descriptions.Item>
+              <Descriptions.Item label="物流费/上门费预估">{yuan(rr.quote_logistics_cents)}</Descriptions.Item>
               <Descriptions.Item label="加价后修理费">{rr.adjusted_quote_cents == null ? '-' : yuan(rr.adjusted_quote_cents)}</Descriptions.Item>
               <Descriptions.Item label="到此为止修理费">{rr.incurred_repair_cents == null ? '-' : yuan(rr.incurred_repair_cents)}</Descriptions.Item>
               <Descriptions.Item label="寄出物流" span={2}>

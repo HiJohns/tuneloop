@@ -5224,15 +5224,17 @@ POST /api/warehouse/orders/:id/assess-damage
 ### 7.15 维修服务（#1942，type='service' 分支）
 
 > 维修从「已出租乐器的维修工单」重构为「可独立购买的服务商品」：用户选维修师、可咨询、不绑租赁乐器。与 v3 维修工单（§7.12-7.14）并存，入口区分「维修工单」（存量，创建已废弃 #2055）/「维修服务」（本分支）。
+>
+> **#3727 术语范围**：仅维修服务线（`repair_requests.type='service'`）及员工后台对应展示统一为 `物流费/上门费*`（含时间线 `物流费/上门费预估`、补缴通知 `维修单需补缴物流费/上门费` / `实际物流费/上门费超出已付` / `action_data.label=物流费/上门费补缴`、支付明细 `物流费/上门费补缴` / `物流费/上门费预估`）；租赁、旧 v3 维修工单、分段物流费（`分段物流费登记` / `分段物流费（实填）` / `第 N 段物流费`）、寄递提示标签（`物流公司`/`物流单号`/`物流信息`/`寄出物流`/`发回物流`）与 AddLegFee 既有错误文案保持不变。
 
 #### 7.15.1 创建维修服务单（用户）
 **接口**: `POST /api/user/repair-services`
-**请求**: `{description, photos[], video?, user_instrument_id?, technician_id}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；不填识别码
+**请求**: `{description, photos[], video?, user_instrument_id?, technician_id, service_address?}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；**#3727：`service_address` 可选**（string，trim 后 ≤500 字符；空白归一为空/未填；不填、不传或空串按未填处理，落 `repair_requests.service_address=''`，空值=默认物流送修）；不填识别码
 **响应**: 返回 `repair_code`（6 位唯一编码，数字+大写字母，冲突重试）
 **说明**: 分配 6 位编码并展示「请将该编码写在物流单信息栏」
 **副作用（#2090）**: 通知锁定的维修师（`action_type=repair_svc_quote`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 用户本人
-**错误**: 40002 / 50000
+**错误**: 40002（含 #3727 `service_address` 超 500 字符「上门/发回地址过长（≤500）」）/ 50000
 
 #### 7.15.2 维修服务单列表（我的）
 **接口**: `GET /api/user/repair-services`
@@ -5279,7 +5281,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新总价 = 新工时费 + 新物料费；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`quote_status`
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新总价 = 新工时费 + 新物料费；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`quote_status`；**#3727：`repair.service_address` 返回上门/发回地址（未填为空串 `""`；空值=默认物流送修）**
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
 **支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
 **目标契约（#1942）**: 用户本人
@@ -5292,8 +5294,8 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.5 报价（维修师）
 **接口**: `POST /api/repair-services/:id/quote`
-**请求**: 修理费 + 料钱 + 物流费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0；初始报价物料费计入原总价并参与拆分加价补差基数（`quote_repair_cents + quote_material_cents`））
-**说明**: 直连 1 段受管物流；受控组合 3 段受管物流
+**请求**: 修理费 + 料钱 + 物流费/上门费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0；初始报价物料费计入原总价并参与拆分加价补差基数（`quote_repair_cents + quote_material_cents`））；**#3727：`quote_logistics_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「报价金额不正确」**（修理费/料钱校验不变）
+**说明**: 直连 1 段受管物流；受控组合 3 段受管物流；报价时间线文案 `物流费/上门费预估`
 **副作用（#2090）**: 通知顾客（`action_type=repair_svc_review`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
@@ -5310,8 +5312,8 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.8 分段物流费（网点/中转员工）
 **接口**: `POST /api/repair-services/:id/legs`
-**请求**: `{leg, amount_cents, from_site, to_site}`
-**说明**: 每段发运经手员工实填本段物流费，落库 `repair_logistics_fees`；末段触发结算
+**请求**: `{leg, logistics_fee_cents}`；**#3727：`logistics_fee_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「上门费金额不正确」**；既有「当前状态不允许收取上门费」/「添加上门费失败」文案保持不变
+**说明**: 每段发运经手员工实填本段物流费，落库 `repair_logistics_fees`；末段触发结算；时间线 `第 N 段物流费` 与分段物流费文案不变
 **目标契约（#1942）**: 经手网点/中转员工（repairReqRequired 组）
 
 #### 7.15.9 加价申请（维修师）
@@ -5351,7 +5353,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.12 网点发回（员工）
 **接口**: `POST /api/repair-services/:id/dispatch`
-**请求**: `{leg_fee}`
+**请求**: `{tracking_company, tracking_number, logistics_fee_cents}`（`tracking_number` 必填）；**#3727：`logistics_fee_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「物流费/上门费金额不正确」**；补缴通知标题 `维修单需补缴物流费/上门费`、正文含 `实际物流费/上门费超出已付`、补缴 `action_data.label=物流费/上门费补缴`
 **说明**: 网点员工联系物流、填本段实际物流费 → 发回 → 触发结算
 **目标契约（#1942）**: 经手网点员工（repairReqRequired 组）
 
@@ -5362,7 +5364,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.13a 支付明细查询（用户，#2096）
 **接口**: `POST /api/pay/calculate {type:"repair_service", id:<维修单id>}`
-**响应**: `{title:"维修服务支付", amount, details:{items:[修理费/料钱/物流费/加价补差], total}}`（金额分；repairServicePaymentAmount 服务端权威）
+**响应**: `{title:"维修服务支付", amount, details:{items:[修理费/料钱/物流费/上门费预估/加价补差], total}}`（金额分；repairServicePaymentAmount 服务端权威）；**#3727：`title`/`items[].label` 使用 `物流费/上门费补缴`（补缴）与 `物流费/上门费预估`（预付明细）；`GET /api/admin/repair-services` 服务单详情标签同步为 `物流费/上门费预估`**
 **说明**: 供标准支付页渲染明细与优惠码；coupon 走 prepay 通用分支（waive/percent）
 **目标契约（#1942）**: 用户本人
 

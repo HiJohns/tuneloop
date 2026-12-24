@@ -148,8 +148,8 @@ export default function RepairServiceDetail() {
   // #2122: 寄回并结算（done_repair；技师/员工）——物流费可编辑为实际
   const doDispatch = async () => {
     if (!retNumber.trim()) { dialog.alert('请填写物流单号'); return }
-    const fee = retFeeYuan === '' ? 0 : Math.round(parseFloat(retFeeYuan) * 100)
-    if (isNaN(fee) || fee < 0) { dialog.alert('请填写正确的物流费'); return }
+    const fee = retFeeYuan.trim() === '' ? 0 : Math.round(parseFloat(retFeeYuan) * 100)
+    if (isNaN(fee) || fee < 0) { dialog.alert('请填写正确的物流费/上门费'); return }
     setActBusy(true)
     try {
       const res = await apiFetch(`${baseUrl}/repair-services/${orderId}/dispatch`, {
@@ -545,6 +545,12 @@ export default function RepairServiceDetail() {
             </Text>
           </View>
           <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.description || '（无描述）'}</Text>
+          {rr.service_address ? (
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Text style={{ fontSize: 12, color: '#71717A' }}>{t('上门/发回地址')}</Text>
+              <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.service_address}</Text>
+            </View>
+          ) : null}
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (
@@ -581,7 +587,7 @@ export default function RepairServiceDetail() {
             </View>
           )}
           <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Text style={labelStyle}>物流费预估</Text>
+            <Text style={labelStyle}>物流费/上门费预估</Text>
             <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_logistics_cents)}</Text>
           </View>
           {rr.adjusted_quote_cents != null && (splitAdjust ? (
@@ -633,7 +639,7 @@ export default function RepairServiceDetail() {
             const sign = delta > 0 ? '+' : delta < 0 ? '−' : ''
             return (
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={labelStyle}>物流费校正</Text>
+                <Text style={labelStyle}>物流费/上门费校正</Text>
                 <Text style={{ fontSize: 12, color: delta > 0 ? '#D97706' : delta < 0 ? '#16A34A' : '#18181B' }}>
                   {sign}{yuan(Math.abs(delta))}
                 </Text>
@@ -1051,7 +1057,7 @@ export default function RepairServiceDetail() {
                 <Text style={labelStyle}>物流单号（必填）</Text>
                 <Input style={inputStyle} value={retNumber} onInput={e => setRetNumber(getInputValue(e))} placeholder="运单号" />
                 <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={labelStyle}>物流费（元）{retFeeEditing ? '· 实际' : '· 预估'}</Text>
+                  <Text style={labelStyle}>物流费/上门费（元）{retFeeEditing ? '· 实际' : '· 预估'}</Text>
                   <Text onClick={() => setRetFeeEditing(!retFeeEditing)} style={{ fontSize: 12, color: '#2563EB', fontWeight: 'bold' }}>
                     {retFeeEditing ? '取消编辑' : '编辑'}
                   </Text>
