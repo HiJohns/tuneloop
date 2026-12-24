@@ -204,6 +204,25 @@ func TestRepairService3720_LegacyFallbackAndDeclineSettlement(t *testing.T) {
 	}
 	emit3720("ADJ_LOGISTICS_LEGACY_FALLBACK", legacyOK)
 
+	// --- 旧 payload（非拆分）显式传入 adjust_logistics_cents → 落库非 NULL、两拆分列 NULL；全量=22000+3000+9000=34000 → payable 6000 ---
+	idExplicit, _, staffExplicit := setup3662RepairingOrder(t, f, 20000, 3000, 5000, "旧 payload 显式物流")
+	httpCode, resp = svcPost(t, f, staffExplicit, "/repair-services/"+idExplicit+"/adjust", gin.H{
+		"new_quote_cents": 22000, "adjust_logistics_cents": 9000,
+		"adjust_type": "optional", "adjust_note": "旧 payload 显式物流",
+	})
+	require.Equal(t, http.StatusOK, httpCode, resp)
+	require.Equal(t, float64(20000), resp["code"], resp)
+	var storedExplicit models.RepairRequest
+	require.NoError(t, f.db.First(&storedExplicit, "id = ?", idExplicit).Error)
+	explicitOK := svcData(t, resp)["payable_cents"] == float64(6000) &&
+		storedExplicit.AdjustLogisticsCents != nil && *storedExplicit.AdjustLogisticsCents == models.Cents(9000) &&
+		storedExplicit.AdjustLaborCents == nil && storedExplicit.AdjustMaterialCents == nil &&
+		storedExplicit.AdjustedQuoteCents != nil && *storedExplicit.AdjustedQuoteCents == models.Cents(22000)
+	if !explicitOK {
+		t.Errorf("legacy explicit logistics mismatch: resp=%v stored=%+v", resp, storedExplicit)
+	}
+	emit3720("ADJ_LOGISTICS_LEGACY_EXPLICIT_PERSIST", explicitOK)
+
 	// --- 可选拒绝（含新物流费 8000）：不收取调整后物流费；actual=20000+5000+4000=29000，prepaid=30000，refund=1000 ---
 	idOpt, customerOpt, staffOpt := setup3662RepairingOrder(t, f, 20000, 5000, 5000, "可选拒绝含物流费")
 	httpCode, resp = svcPost(t, f, staffOpt, "/repair-services/"+idOpt+"/adjust", gin.H{

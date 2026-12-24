@@ -34,7 +34,7 @@ import (
 // 加价（docs/cases/repair-service.md RS-06，#3622/#3681/#3720）：repairing → adjust_pending
 //   - `new_quote_cents` = 新修理费**总价**（全量含原价，= 新工时费 + 新物料费，不含物流）；`adjust_type` = mandatory（必选加价）| optional（可选增项）
 //   - `adjust_note` = 费用依据/说明；`incurred_cents` = 已产生检测/前置工时费（必选必填 >0）
-//   - #3720：`adjust_logistics_cents` = 加价后新物流费（全量绝对值，含原预估）；NULL 回落 `quote_logistics_cents`
+//   - #3720：`adjust_logistics_cents` = 加价后新物流费（全量绝对值，含原预估）；未传/历史 NULL 回落 `quote_logistics_cents`，旧 payload 显式传入时同样落库
 //   - 全量新总价 = `new_quote_cents + effectiveLogistics`；原报价全量合计 = 工时费 + 物料费 + 物流费预估
 //   - #3681：全量新总价不得低于原报价全量合计；已接受过加价后禁止再次 adjust
 //   - accept → 补差 = 全量新总价 − 原报价全量合计（虚拟商品支付，回调 → repairing）
@@ -1563,7 +1563,7 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 
 // Adjust POST /api/repair-services/:id/adjust （师傅加价）
 // 请求体（RS-06，#3622/#3720）：{new_quote_cents（新修理费总价，不含物流）, adjust_labor_cents?,
-// adjust_material_cents?, adjust_logistics_cents?（新物流费，全量含原预估，可空回落 quote_logistics_cents）,
+// adjust_material_cents?, adjust_logistics_cents?（新物流费，全量含原预估，可空回落 quote_logistics_cents；旧 payload 显式传入时同样落库）,
 // adjust_type（mandatory|optional）, adjust_note（加价说明，≤200 字）,
 // incurred_cents（必选必填：已产生检测/前置工时费；可选须省略或 0）}
 func (h *RepairServiceHandler) Adjust(c *gin.Context) {
@@ -1701,14 +1701,14 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		updates["adjust_labor_cents"] = models.Cents(*body.AdjustLaborCents)
 		updates["adjust_material_cents"] = models.Cents(*body.AdjustMaterialCents)
 	} else {
-		// 旧 payload：两拆分列保持 NULL，结算/展示走历史口径。
+		// 旧 payload：两拆分列保持 NULL，结算/展示走历史口径（显式 adjust_logistics_cents 仍落库）。
 		updates["adjust_labor_cents"] = nil
 		updates["adjust_material_cents"] = nil
 	}
 	if body.AdjustLogisticsCents != nil {
 		updates["adjust_logistics_cents"] = models.Cents(*body.AdjustLogisticsCents)
 	} else {
-		// 未传字段/旧 payload：保持 NULL，读取回落 quote_logistics_cents。
+		// 未传字段：保持 NULL，读取回落 quote_logistics_cents（显式传入时已落库，含旧 payload）。
 		updates["adjust_logistics_cents"] = nil
 	}
 	var incurredResp int64

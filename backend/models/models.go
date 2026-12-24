@@ -715,7 +715,7 @@ type RepairRequest struct {
 	AdjustedQuoteCents   *Cents     `gorm:"type:bigint" json:"adjusted_quote_cents"`   // 加价后新总价
 	AdjustLaborCents     *Cents     `gorm:"type:bigint" json:"adjust_labor_cents"`     // #3662 加价后新工时费（拆分加价记录；历史/旧 payload 为 NULL）
 	AdjustMaterialCents  *Cents     `gorm:"type:bigint" json:"adjust_material_cents"`  // #3662 加价后新物料费（拆分加价记录；历史/旧 payload 为 NULL）
-	AdjustLogisticsCents *Cents     `gorm:"type:bigint" json:"adjust_logistics_cents"` // #3720 加价后新物流费（全量绝对值；历史/旧 payload 为 NULL）
+	AdjustLogisticsCents *Cents     `gorm:"type:bigint" json:"adjust_logistics_cents"` // #3720 加价后新物流费（全量绝对值；未传该字段的历史/旧 payload 为 NULL，旧 payload 显式传入时落库）
 	IncurredRepairCents  *Cents     `gorm:"type:bigint" json:"incurred_repair_cents"`  // 到此为止修理费
 	AdjustType           string     `gorm:"type:varchar(20)" json:"adjust_type"`       // #3622 加价类型 mandatory|optional（历史为空）
 	AdjustNote           string     `gorm:"type:text" json:"adjust_note"`              // #3622 加价说明/费用依据

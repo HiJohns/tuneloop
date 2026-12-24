@@ -159,9 +159,9 @@ run_row() { # run_row <row> ; writes body to stdout
         ADJ_LOGISTICS_PERSIST_PAYABLE ADJ_LOGISTICS_ACCEPT_SETTLE_MATCH
         ADJ_LOGISTICS_ONLY_DIFF ADJ_LOGISTICS_BELOW_BASELINE_REJECTED
         ADJ_LOGISTICS_NEGATIVE_VALUE_REJECTED ADJ_LOGISTICS_EQUAL_BASELINE_ALLOWED
-        ADJ_LOGISTICS_LEGACY_FALLBACK ADJ_LOGISTICS_OPTIONAL_DECLINE_SETTLE
-        ADJ_LOGISTICS_MANDATORY_DECLINE_SETTLE ADJ_LOGISTICS_TIMELINE_NOTIFY
-        ADJ_LOGISTICS_NEGATIVE_RED
+        ADJ_LOGISTICS_LEGACY_FALLBACK ADJ_LOGISTICS_LEGACY_EXPLICIT_PERSIST
+        ADJ_LOGISTICS_OPTIONAL_DECLINE_SETTLE ADJ_LOGISTICS_MANDATORY_DECLINE_SETTLE
+        ADJ_LOGISTICS_TIMELINE_NOTIFY ADJ_LOGISTICS_NEGATIVE_RED
       )
       for token in "${tokens[@]}"; do
         local v
@@ -401,7 +401,8 @@ run_row() { # run_row <row> ; writes body to stdout
          grep -Fq '物料费 + 有效物流费' "$api" && \
          grep -Fq '新总价不能低于原报价合计' "$api" && \
          grep -Fq '物流费不能为负' "$api" && \
-         grep -Fq 'new_total_cents' "$api"; then
+         grep -Fq 'new_total_cents' "$api" && \
+         grep -Fq '旧 payload 显式传入' "$api"; then
         api_ok=1
       fi
       local ui_ok=0
