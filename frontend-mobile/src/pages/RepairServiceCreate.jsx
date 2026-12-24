@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Textarea, Image, Video, Button } from '@tarojs/components'
@@ -47,6 +47,8 @@ export default function RepairServiceCreate() {
   const [photos, setPhotos] = useState([])
   const [videoFile, setVideoFile] = useState(null) // #2060: 试奏视频（本地文件/临时路径，提交时才上传）
   const [submitting, setSubmitting] = useState(false)
+  const photoInputRef = useRef(null)
+  const videoInputRef = useRef(null)
   // #1977 T3：创建页**师傅锁定**（从师傅详情页带入 technician_id）——双源读取
   const paramTechnicianId = (() => {
     if (env.isMiniProgram) {
@@ -232,10 +234,11 @@ export default function RepairServiceCreate() {
                 <Text style={{ fontSize: 24, color: '#A1A1AA' }}>＋</Text>
               </View>
             ) : (
-              <View style={{ width: 84, height: 84, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <View onClick={() => photoInputRef.current?.click()}
+                style={{ width: 84, height: 84, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 24, color: '#A1A1AA' }}>＋</Text>
-                <input type="file" accept="image/*" capture="environment" multiple className="hidden"
-                  style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={addPhotosH5} />
+                <input ref={photoInputRef} type="file" accept="image/*" capture="environment" multiple className="hidden"
+                  onChange={addPhotosH5} />
               </View>
             ))}
           </View>
@@ -259,10 +262,11 @@ export default function RepairServiceCreate() {
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 录制/选择试奏视频（≤60s）</Text>
             </View>
           ) : (
-            <View style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+            <View onClick={() => videoInputRef.current?.click()}
+              style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 选择试奏视频</Text>
-              <input type="file" accept="video/*" className="hidden"
-                style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={addVideoH5} />
+              <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
+                onChange={addVideoH5} />
             </View>
           ))}
         </View>

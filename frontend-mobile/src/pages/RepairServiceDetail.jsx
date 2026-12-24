@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { formatCents } from '../utils/money'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
@@ -113,6 +113,7 @@ export default function RepairServiceDetail() {
   const [rating, setRating] = useState(0)
   const [reviewMsg, setReviewMsg] = useState('')
   const [reviewPhotos, setReviewPhotos] = useState([])
+  const reviewPhotoInputRef = useRef(null)
   const baseUrl = env.apiBaseUrl
   // #3657: 员工/技师视图判定统一复用 utils/role.js::isStaffRole（#2050/#2962 口径）
   const isStaffView = isStaffRole(getToken())
@@ -962,10 +963,10 @@ export default function RepairServiceDetail() {
                       <Text style={{ fontSize: 20, color: '#A1A1AA' }}>＋</Text>
                     </View>
                   ) : (
-                    <View style={{ width: 60, height: 60, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <View onClick={() => reviewPhotoInputRef.current?.click()}
+                      style={{ width: 60, height: 60, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Text style={{ fontSize: 20, color: '#A1A1AA' }}>＋</Text>
-                      <input type="file" accept="image/*" multiple className="hidden"
-                        style={{ position: 'absolute', inset: 0, opacity: 0 }}
+                      <input ref={reviewPhotoInputRef} type="file" accept="image/*" multiple className="hidden"
                         onChange={(e) => {
                           const files = Array.from(e.target.files || [])
                           setReviewPhotos(p => [...p, ...files].slice(0, MAX_PHOTOS))
