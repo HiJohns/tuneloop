@@ -1,4 +1,4 @@
-# build=1.0.9e2c5b1b9ec5 # commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 # dirty=false
+# build=1.0.a2c5fc454b56 # commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 # dirty=false
 DOCS_CASES_LOGISTICS=1
 DOCS_API_LOGISTICS=1
 DOCS_UI_LOGISTICS=1

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3720,
-  "build": "1.0.9e2c5b1b9ec5",
-  "commit": "9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078",
+  "build": "1.0.a2c5fc454b56",
+  "commit": "a2c5fc454b56090df65230b3509a7a380e1a91b4",
   "dirty": false,
   "plan_sha256": "8e94c92b69a8d87c3d9b8214a23689e16541f290fd44ef584981e6cbcceeef70",
   "environment": "heavy node worktree (branch issue-3720, base origin/develop); Node 22 vitest jsdom + fresh build:h5/build:weapp; Go httptest + handlers regression; heavy commands via heavy-run.sh --scope host",
@@ -24,7 +24,7 @@
         "docs/evidence/3720/R1-backend-adjust-logistics.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_LOGISTICS_TEST_EXIT=0` `ADJ_LOGISTICS_PERSIST_PAYABLE=1` `ADJ_LOGISTICS_ACCEPT_SETTLE_MATCH=1` `ADJ_LOGISTICS_ONLY_DIFF=1` `ADJ_LOGISTICS_BELOW_BASELINE_REJECTED=1` `ADJ_LOGISTICS_NEGATIVE_VALUE_REJECTED=1` `ADJ_LOGISTICS_EQUAL_BASELINE_ALLOWED=1` `ADJ_LOGISTICS_LEGACY_FALLBACK=1` `ADJ_LOGISTICS_OPTIONAL_DECLINE_SETTLE=1` `ADJ_LOGISTICS_MANDATORY_DECLINE_SETTLE=1` `ADJ_LOGISTICS_TIMELINE_NOTIFY=1` `ADJ_LOGISTICS_NEGATIVE_RED=1`",
-      "actual": "PASS：BACKEND_LOGISTICS_TEST_EXIT=0 ADJ_LOGISTICS_PERSIST_PAYABLE=1 ADJ_LOGISTICS_ACCEPT_SETTLE_MATCH=1 ADJ_LOGISTICS_ONLY_DIFF=1 ADJ_LOGISTICS_BELOW_BASELINE_REJECTED=1 ADJ_LOGISTICS_NEGATIVE_VALUE_REJECTED=1 ADJ_LOGISTICS_EQUAL_BASELINE_ALLOWED=1 ADJ_LOGISTICS_LEGACY_FALLBACK=1 ADJ_LOGISTICS_OPTIONAL_DECLINE_SETTLE=1 ADJ_LOGISTICS_MANDATORY_DECLINE_SETTLE=1 ADJ_LOGISTICS_TIMELINE_NOTIFY=1 ADJ_LOGISTICS_NEGATIVE_RED=1；首行 provenance build=1.0.9e2c5b1b9ec5 commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 dirty=false；VERIFY_HIT=39 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
+      "actual": "PASS：BACKEND_LOGISTICS_TEST_EXIT=0 ADJ_LOGISTICS_PERSIST_PAYABLE=1 ADJ_LOGISTICS_ACCEPT_SETTLE_MATCH=1 ADJ_LOGISTICS_ONLY_DIFF=1 ADJ_LOGISTICS_BELOW_BASELINE_REJECTED=1 ADJ_LOGISTICS_NEGATIVE_VALUE_REJECTED=1 ADJ_LOGISTICS_EQUAL_BASELINE_ALLOWED=1 ADJ_LOGISTICS_LEGACY_FALLBACK=1 ADJ_LOGISTICS_OPTIONAL_DECLINE_SETTLE=1 ADJ_LOGISTICS_MANDATORY_DECLINE_SETTLE=1 ADJ_LOGISTICS_TIMELINE_NOTIFY=1 ADJ_LOGISTICS_NEGATIVE_RED=1；首行 provenance build=1.0.a2c5fc454b56 commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 dirty=false；VERIFY_HIT=39 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "低基准被放行或写入 DB、负物流费被接受、等于基准被拒、未传物流字段不回落、拒绝分支误收物流调整、时间线/通知缺新物流费、负例不判红、测试非 0 → 对应 token 反向",
       "negative_result": "全部反例执行：物流 2000 全量 25000<28000 返回 40002 且 DB 零写入（naive 23000>=23000 为 true 而真实拒绝 → ADJ_LOGISTICS_NEGATIVE_RED=1）、物流 -1 返回 40002 物流费不能为负且 DB 零写入、等于基准 28000 允许 payable=0、未传物流字段落库 NULL 且 payable 回落 12000、可选/必选拒绝结算 actual 29000/15000 prepaid 30000 refund 1000/15000（不收取调整后物流费）；未出现反向结果",
@@ -38,7 +38,7 @@
         "docs/evidence/3720/R2-adjust-logistics-ui.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LOGISTICS_UI_TEST_EXIT=0` `UI_LOGISTICS_FIELD_PREFILL=1` `UI_LOGISTICS_BELOW_BLOCKED=1` `UI_LOGISTICS_NEGATIVE_RED=1` `UI_LOGISTICS_TOTAL_DELTA=1` `UI_LOGISTICS_PAYLOAD_OK=1` `UI_LOGISTICS_ITEM_BELOW_HINT=1` `UI_LOGISTICS_INVALID_BLOCKED=1` `UI_LOGISTICS_DETAIL_DIFF=1` `UI_LOGISTICS_FALLBACK=1` `UI_LOGISTICS_LEGACY_COMPAT=1` `UI_LOGISTICS_MYREPAIRS_DIFF=1`",
-      "actual": "PASS：LOGISTICS_UI_TEST_EXIT=0 UI_LOGISTICS_FIELD_PREFILL=1 UI_LOGISTICS_BELOW_BLOCKED=1 UI_LOGISTICS_NEGATIVE_RED=1 UI_LOGISTICS_TOTAL_DELTA=1 UI_LOGISTICS_PAYLOAD_OK=1 UI_LOGISTICS_ITEM_BELOW_HINT=1 UI_LOGISTICS_INVALID_BLOCKED=1 UI_LOGISTICS_DETAIL_DIFF=1 UI_LOGISTICS_FALLBACK=1 UI_LOGISTICS_LEGACY_COMPAT=1 UI_LOGISTICS_MYREPAIRS_DIFF=1；首行 provenance build=1.0.9e2c5b1b9ec5 commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 dirty=false；VERIFY_HIT=39 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
+      "actual": "PASS：LOGISTICS_UI_TEST_EXIT=0 UI_LOGISTICS_FIELD_PREFILL=1 UI_LOGISTICS_BELOW_BLOCKED=1 UI_LOGISTICS_NEGATIVE_RED=1 UI_LOGISTICS_TOTAL_DELTA=1 UI_LOGISTICS_PAYLOAD_OK=1 UI_LOGISTICS_ITEM_BELOW_HINT=1 UI_LOGISTICS_INVALID_BLOCKED=1 UI_LOGISTICS_DETAIL_DIFF=1 UI_LOGISTICS_FALLBACK=1 UI_LOGISTICS_LEGACY_COMPAT=1 UI_LOGISTICS_MYREPAIRS_DIFF=1；首行 provenance build=1.0.a2c5fc454b56 commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 dirty=false；VERIFY_HIT=39 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "无物流输入/未预填、基准或总价不含物流、低基准仍可提交、非法物流未拦截、payload 缺 `adjust_logistics_cents`、详情无加价后物流费或新总价未含物流、回落失效、历史非拆分误加新标签、列表补差仍为 `¥100.00`、Naive 负例未判红、既有 3622/3662/3681 回归失败 → 对应 token 反向",
       "negative_result": "全部反例执行：输入物流 20 使总价 25000<28000 红字禁用且无请求（naive 只比工时+物料为 true 而真实被禁 → UI_LOGISTICS_NEGATIVE_RED=1）、清空与 -1 物流均 alert 请填写正确的物流费且无请求、回落夹具沿用 quote_logistics 显示 ¥50.00/¥400.00/¥100.00、历史非拆分不出现加价后物流费且补差 ¥100.00、MyRepairs 列表显示 ¥130.00 且不出现 naive 旧公式 ¥100.00；未出现反向结果",
@@ -52,7 +52,7 @@
         "docs/evidence/3720/R3-mobile-build-regression.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_REGRESSION_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `LOGISTICS_REGRESSION_INCLUDED=1`",
-      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 LOGISTICS_REGRESSION_INCLUDED=1；首行 provenance build=1.0.9e2c5b1b9ec5 commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 dirty=false；VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
+      "actual": "PASS：MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 LOGISTICS_REGRESSION_INCLUDED=1；首行 provenance build=1.0.a2c5fc454b56 commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 dirty=false；VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "任一 ESLint/vitest/构建非 0、ESLint `no-undef` 非 0、定向回归未含 3720 测试、dist-weapp 非 base.wxml 含原生 HTML 标签、以全量 `npm run smoke` 作为行级命令 → 对应 token 反向",
       "negative_result": "ESLint no-undef=0；定向 vitest 18/18 通过且日志含 UI_LOGISTICS_FIELD_PREFILL=1 与 UI_LOGISTICS_FALLBACK=1；fresh build:h5/build:weapp 均 exit 0；dist-weapp 除 base.wxml 外原生 HTML 标签计数 0；无反向结果",
@@ -66,7 +66,7 @@
         "docs/evidence/3720/R4-backend-regression.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BUILD_EXIT=0` `BACKEND_REGRESSION_EXIT=0` `MIGRATION_ARTIFACT_TEST_EXIT=0`",
-      "actual": "PASS：BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0 MIGRATION_ARTIFACT_TEST_EXIT=0；首行 provenance build=1.0.9e2c5b1b9ec5 commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 dirty=false；VERIFY_HIT=9 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
+      "actual": "PASS：BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_EXIT=0 MIGRATION_ARTIFACT_TEST_EXIT=0；首行 provenance build=1.0.a2c5fc454b56 commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 dirty=false；VERIFY_HIT=9 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "编译失败、迁移工件登记缺列/负例未检出/文件不成对、既有 #3622/#3662/#3681/2116/bind 回归失败、#3681 金额未翻转或 #3720 测试失败 → 对应 token 反向",
       "negative_result": "go build ./... exit 0；TestMigrationArtifacts/Files3720 通过（含缺列负例 MIGRATION_NEGATIVE_MISSING_DETECTED=1）；handlers 定向回归（TestRepairService_/3622/3662/3681/3720、2116、bind）全部通过；无反向结果",
@@ -80,7 +80,7 @@
         "docs/evidence/3720/R5-docs-check.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOCS_CHECK_EXIT=0` `DOCS_CASES_LOGISTICS=1` `DOCS_API_LOGISTICS=1` `DOCS_UI_LOGISTICS=1` `DOCS_DB_COLUMN=1`",
-      "actual": "PASS：DOCS_CHECK_EXIT=0 DOCS_CASES_LOGISTICS=1 DOCS_API_LOGISTICS=1 DOCS_UI_LOGISTICS=1 DOCS_DB_COLUMN=1；首行 provenance build=1.0.9e2c5b1b9ec5 commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 dirty=false；VERIFY_HIT=15 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
+      "actual": "PASS：DOCS_CHECK_EXIT=0 DOCS_CASES_LOGISTICS=1 DOCS_API_LOGISTICS=1 DOCS_UI_LOGISTICS=1 DOCS_DB_COLUMN=1；首行 provenance build=1.0.a2c5fc454b56 commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 dirty=false；VERIFY_HIT=15 VERIFY_MISS=0 VERIFY_MISMATCH=0；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "任一文档缺新口径关键词、cases/api 仍写旧基准不含物流、ui 仍无物流费输入/加价后物流费、database 缺 `adjust_logistics_cents` → 对应 token 反向",
       "negative_result": "四份文档关键词全部命中；旧口径（当前有效基准不含物流 / 不得低于原报价合计仅 quote_repair+quote_material）均不存在；DOCS_CHECK_EXIT=0；无反向结果",

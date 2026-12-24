@@ -1,4 +1,4 @@
-# build=1.0.9e2c5b1b9ec5 # commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 # dirty=false
+# build=1.0.a2c5fc454b56 # commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 # dirty=false
 # r1 go_test_exit=0
 ADJ_LOGISTICS_PERSIST_PAYABLE=1
 # CHECK:ADJ_LOGISTICS_PERSIST_PAYABLE=OK

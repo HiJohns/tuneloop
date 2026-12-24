@@ -1,4 +1,4 @@
-# build=1.0.9e2c5b1b9ec5 # commit=9e2c5b1b9ec54c1ff3b69e0fb2e278ff53013078 # dirty=false
+# build=1.0.a2c5fc454b56 # commit=a2c5fc454b56090df65230b3509a7a380e1a91b4 # dirty=false
 # r4 go_build_exit=0
 BACKEND_BUILD_EXIT=0
 # CHECK:BACKEND_BUILD_EXIT=OK
