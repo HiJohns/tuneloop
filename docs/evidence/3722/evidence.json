@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3722,
+  "build": "1.0.1503c5962ebe",
+  "commit": "1503c5962ebe74590c8044a64a0b0d3677ec7ba5",
+  "dirty": false,
+  "plan_sha256": "e5748f416af4890936aee628533ebf5ca85d024bd0a4f37cbfffca2ce72311e1",
+  "environment": "heavy node worktree (branch issue-3722, base origin/develop); vitest jsdom real render (weapp pages-weapp/Home + components-weapp/BottomNav, H5 components/BottomNav); Node 22; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3722.sh r1",
+      "artifacts": [
+        "docs/evidence/3722/R1-weapp-bottom-nav-roles.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；WEAPP_ROLES_TEST_EXIT=0 WEAPP_TECH_HOME_LABELS=3 WEAPP_TECH_HOME_MALL=0 WEAPP_TECH_ACTIVE_PAGES_OK=1 WEAPP_GUEST_MALL=1 WEAPP_REFRESH_ON_LOGIN=1 WEAPP_REFRESH_ON_SHOW=1 WEAPP_LOGOUT_RESET=1 WEAPP_STALE_RESPONSE_DROPPED=1 WEAPP_STAFF_MALL=1 WEAPP_CUSTOMER_MALL=1",
+      "expected": "同左",
+      "negative": "guest→login/show 后仍 4 项；纯维修师仍含商城或标签非 3；员工兼师傅/顾客被误隐藏商城；旧 token 迟到响应覆盖新账号；登出后仍隐藏商城；vitest 非 0 → 对应 token 反向",
+      "exit": 0,
+      "actual": "PASS：exit 0; 首行 provenance commit=1503c5962ebe74590c8044a64a0b0d3677ec7ba5 dirty=false; WEAPP_ROLES_TEST_EXIT=0 WEAPP_TECH_HOME_LABELS=3 WEAPP_TECH_HOME_MALL=0 WEAPP_TECH_ACTIVE_PAGES_OK=1 WEAPP_GUEST_MALL=1 WEAPP_REFRESH_ON_LOGIN=1 WEAPP_REFRESH_ON_SHOW=1 WEAPP_LOGOUT_RESET=1 WEAPP_STALE_RESPONSE_DROPPED=1 WEAPP_STAFF_MALL=1 WEAPP_CUSTOMER_MALL=1; 末行 RESULT: PASS",
+      "negative_result": "vitest 14 用例全绿：纯维修师 Home 集成与 active=home/service/profile 均 3 项无商城；游客/员工兼师傅/顾客均含商城；loginSuccess 与 pageshow(persisted) 后 4 项变 3 项；删除 token + pageshow 恢复 4 项；A 挂起响应在 B 纯维修师生效后迟到返回 [] 被丢弃仍无商城（负例均被测试中的等待/act 断言强制执行，旧 mount-only 实现必红）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3722.sh r2",
+      "artifacts": [
+        "docs/evidence/3722/R2-h5-bottom-nav-roles.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；H5_ROLES_TEST_EXIT=0 H5_TECH_HOME_LABELS=3 H5_TECH_HOME_MALL=0 H5_TECH_ACTIVE_PAGES_OK=1 H5_GUEST_MALL=1 H5_REFRESH_ON_LOGIN=1 H5_REFRESH_ON_SHOW=1 H5_LOGOUT_RESET=1 H5_STALE_RESPONSE_DROPPED=1 H5_STAFF_MALL=1 H5_CUSTOMER_MALL=1",
+      "expected": "同左",
+      "negative": "只修 weapp 未修 H5（H5 token 0）；H5 未按 loginSuccess/useDidShow 刷新仍 4 项；员工/顾客被误隐藏商城；旧 token 响应覆盖；登出后未复位；vitest 非 0 → 对应 token 反向",
+      "exit": 0,
+      "actual": "PASS：exit 0; 首行 provenance commit=1503c5962ebe74590c8044a64a0b0d3677ec7ba5 dirty=false; H5_ROLES_TEST_EXIT=0 H5_TECH_HOME_LABELS=3 H5_TECH_HOME_MALL=0 H5_TECH_ACTIVE_PAGES_OK=1 H5_GUEST_MALL=1 H5_REFRESH_ON_LOGIN=1 H5_REFRESH_ON_SHOW=1 H5_LOGOUT_RESET=1 H5_STALE_RESPONSE_DROPPED=1 H5_STAFF_MALL=1 H5_CUSTOMER_MALL=1; 末行 RESULT: PASS",
+      "negative_result": "H5 同构 7 组用例全绿：纯维修师 active 三态 3 项无商城；游客/员工兼师傅/顾客含商城；loginSuccess/pageshow 刷新与登出复位；token A 迟到响应被丢弃；负例均由真实 render 断言覆盖，旧 mount-only H5 实现必红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3722.sh r3",
+      "artifacts": [
+        "docs/evidence/3722/R3-regression-build-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 STATIC_HOOK_WIRED=1 STATIC_BASELINE_OLD_SHAPE=1 DOC_UI_ROLE_REFRESH=1 DOC_NAV_ROLE_REFRESH=1 DOCS_CHECK_EXIT=0",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/构建非 0；no-undef>0；weapp 产物含原生 HTML 交互/媒体标签；BottomNav 未接共享 hook/仍含 apiFetch；hook 缺 useDidShow/loginSuccess/token 比对；基线旧形态缺失；ui.md/navigation.md 未同步（含旧「挂载时一次」）；以全量 npm run smoke/后端测试为行级命令 → 不允许（由批次 gate 承担）",
+      "exit": 0,
+      "actual": "PASS：exit 0; 首行 provenance commit=1503c5962ebe74590c8044a64a0b0d3677ec7ba5 dirty=false; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 STATIC_HOOK_WIRED=1 STATIC_BASELINE_OLD_SHAPE=1 DOC_UI_ROLE_REFRESH=1 DOC_NAV_ROLE_REFRESH=1 DOCS_CHECK_EXIT=0; 末行 RESULT: PASS",
+      "negative_result": "ESLint 5 变更文件 exit 0 / no-undef=0；定向 vitest 5 文件回归 exit 0；fresh build:h5 与 build:weapp exit 0；dist-weapp 原生 HTML 探针计数 0；hook 静态接线与基线旧 mount-only 形态/两端文档契约断言均成立（反例条件均不存在）",
+      "pass": true
+    }
+  ]
+}
