@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Card, Table, Button, Space, Tag, message, Modal, Input, Select, Typography, Tabs } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { invitesApi } from '../services/api'
@@ -41,7 +42,15 @@ export default function InviteManagement() {
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
   const [status, setStatus] = useState('pending_approval')
-  const [activeTab, setActiveTab] = useState('invites')
+  const [searchParams, setSearchParams] = useSearchParams()
+  // #3724：Tab 由 URL ?tab= 深链派生（缺省/非法值回退「加入申请」），切换时 replace 同步 query。
+  const activeTab = searchParams.get('tab') === 'transfer' ? 'transfer' : 'invites'
+  const handleTabChange = (key) => {
+    const next = new URLSearchParams(searchParams)
+    if (key === 'transfer') next.set('tab', 'transfer')
+    else next.delete('tab')
+    setSearchParams(next, { replace: true })
+  }
   const [transferRefreshKey, setTransferRefreshKey] = useState(0)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
@@ -210,7 +219,7 @@ export default function InviteManagement() {
       >
         <Tabs
           activeKey={activeTab}
-          onChange={(key) => setActiveTab(key)}
+          onChange={handleTabChange}
           items={[
             {
               key: 'invites',
