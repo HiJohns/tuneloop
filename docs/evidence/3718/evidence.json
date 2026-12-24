@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3718,
+  "build": "1.0.9a69635ae92a",
+  "commit": "9a69635ae92aca9981445e2855d9f0a8a1243de1",
+  "plan_sha256": "c265445fa73e4e9f6755e3aca3d03c01104c322fd20de26b9fb1549e806db48a",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3718, base origin/develop 98e131c06); Node 22.23.5; Chromium headless real DOM; vitest jsdom real render; node --test; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3718.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3718/R1-pc-list-detail-quote-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_RENDER_EXIT=0 PC_LIST_HEADER_QUOTE_TOTAL=1 PC_LIST_QUOTE_TOTAL_VISIBLE=1 PC_DETAIL_INITIAL_BREAKDOWN=1 PC_DETAIL_SPLIT_ADJUST_TOTAL=1 PC_DETAIL_LEGACY_ADJUST_TOTAL=1 NEGATIVE_BARE_TOTAL_LABEL=1 PC_RENDER_FATAL=0；Chromium DOM 渲染精确标签/金额",
+      "actual": "RESULT: PASS; PC_LIST_HEADER_QUOTE_TOTAL=1; PC_LIST_QUOTE_TOTAL_VISIBLE=1; PC_DETAIL_INITIAL_BREAKDOWN=1; PC_DETAIL_SPLIT_ADJUST_TOTAL=1; PC_DETAIL_LEGACY_ADJUST_TOTAL=1; NEGATIVE_BARE_TOTAL_LABEL=1; PC_RENDER_FATAL=0; PC_RENDER_EXIT=0; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=9a69635ae92a dirty=false",
+      "expected": "同左",
+      "negative": "详情缺物料费或报价合计（含物流费）行；列表旧精确表头 报价合计；拆分/历史公式错；无加价行渲染加价合计；Chromium 缺失当 SKIP；任一 token 不符",
+      "negative_result": "可证伪负例：NEGATIVE_BARE_TOTAL_LABEL 断言列表无旧精确表头 报价合计、Modal 无旧标签 报价修理费/旧子串 物流费预估 且保留 物流费/上门费预估；任何旧标签/旧表头回归即令 token=0 判 FAIL；legacy 夹具不渲染拆分行。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3718.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3718/R2-mobile-detail-quote-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DETAIL_RENDER_TEST_EXIT=0 DETAIL_INITIAL_BREAKDOWN=1 DETAIL_SPLIT_ADJUST_TOTAL=1 DETAIL_LEGACY_ADJUST_TOTAL=1 DETAIL_NULL_MATERIAL_TOTAL=1 NEGATIVE_OLD_MISSING_TOTAL_REJECTED=1；jsdom render( DOM 精确标签/金额",
+      "actual": "RESULT: PASS; DETAIL_INITIAL_BREAKDOWN=1; DETAIL_SPLIT_ADJUST_TOTAL=1; DETAIL_LEGACY_ADJUST_TOTAL=1; DETAIL_NULL_MATERIAL_TOTAL=1; NEGATIVE_OLD_MISSING_TOTAL_REJECTED=1; DETAIL_RENDER_TEST_EXIT=0; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=9a69635ae92a dirty=false",
+      "expected": "同左",
+      "negative": "初始缺 报价合计（含物流费）；拆分/历史合计错（历史未加原物料费）；null 物料总计错；历史误渲染拆分行；旧渲染负例不红；vitest 非 0；任一 token 不符",
+      "negative_result": "可证伪负例：旧版纯文本（仅 修理费/物流费/上门费预估）缺双合计行，新断言失败即 NEGATIVE_OLD_MISSING_TOTAL_REJECTED=1；历史夹具断言无 加价后工时费/加价后物料费 且新总价含原物料费；任一失败 vitest 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3718.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3718/R3-pc-quote-helper.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_HELPER_TEST_EXIT=0 PC_HELPER_INITIAL_TOTAL=1 PC_HELPER_SPLIT_ADJUST_TOTAL=1 PC_HELPER_LEGACY_ADJUST_TOTAL=1 PC_HELPER_NO_MATERIAL=1 NEGATIVE_NAIVE_LEGACY_REJECTED=1",
+      "actual": "RESULT: PASS; PC_HELPER_INITIAL_TOTAL=1; PC_HELPER_SPLIT_ADJUST_TOTAL=1; PC_HELPER_LEGACY_ADJUST_TOTAL=1; PC_HELPER_NO_MATERIAL=1; NEGATIVE_NAIVE_LEGACY_REJECTED=1; PC_HELPER_TEST_EXIT=0; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=9a69635ae92a dirty=false",
+      "expected": "同左",
+      "negative": "历史直接当 adjusted_quote_cents 已含物料（60000≠160000）；未加物流费；拆分/初始值错；null 未按 0；负例不红或 node --test 非 0；任一 token 不符",
+      "negative_result": "可证伪负例：历史直接以 adjusted_quote_cents(60000) 当不含物流费总价与期望 160000/165000 冲突，NEGATIVE_NAIVE_LEGACY_REJECTED=1；所有派生值精确断言失败即 node --test 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3718.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3718/R4-regression-builds.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_REGRESSION_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_UNDEF=0 PC_BUILD_EXIT=0",
+      "actual": "RESULT: PASS; MOBILE_ESLINT_EXIT=0; MOBILE_ESLINT_UNDEF=0; MOBILE_REGRESSION_EXIT=0; MOBILE_H5_BUILD_EXIT=0; MOBILE_WEAPP_BUILD_EXIT=0; WEAPP_RAW_HTML_COUNT=0; PC_ESLINT_EXIT=0; PC_ESLINT_UNDEF=0; PC_BUILD_EXIT=0; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=9a69635ae92a dirty=false",
+      "expected": "同左",
+      "negative": "任一 ESLint/vitest/node test/构建非 0；no-undef>0；dist-weapp 非 base.wxml 含原生 HTML 交互/媒体标签；以全量 smoke 套件作为行级命令；任一 token 不符",
+      "negative_result": "可证伪负例：任一 ESLint/vitest/node test/构建非 0、no-undef>0、或 dist-weapp 非 base.wxml 含原生 HTML 标签即对应 token 非 0 / 行失败；本轮所有 token 为期望零值。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3718.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3718/R5-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_UI_QUOTE_TOTAL=1 DOC_CASE_QUOTE_TOTAL=1 DOC_API_QUOTE_TOTAL=1 DOCS_CHECK_EXIT=0",
+      "actual": "RESULT: PASS; DOC_UI_QUOTE_TOTAL=1; DOC_CASE_QUOTE_TOTAL=1; DOC_API_QUOTE_TOTAL=1; DOCS_CHECK_EXIT=0; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=50; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=9a69635ae92a dirty=false",
+      "expected": "同左",
+      "negative": "ui.md 缺四个新合计/标签或列表列头；repair-service.md 缺 RS-12 双合计与公式；api.md 缺 quote_total_cents 三项和或 §7.15.3 派生口径；任一 token 0",
+      "negative_result": "可证伪负例：ui.md/cases/api.md 任一必需标签或公式缺失即对应 DOC_* token=0、DOCS_CHECK_EXIT=1 判 FAIL；本轮全为期望值。",
+      "pass": true
+    }
+  ]
+}
