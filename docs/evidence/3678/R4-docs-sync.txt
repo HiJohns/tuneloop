@@ -1,4 +1,4 @@
-# build=1.0.92baed784cc5 # commit=92baed784cc5553f217df32f87422a013dedcc99 # dirty=false
+# build=1.0.679e83653283 # commit=679e8365328382b8a6ba552e172c74cdbd91d498 # dirty=false
 # r4 api_doc=1 ui_doc=1 perm_doc=1 endpoint_unknown=0 endpoint_rc=0
 API_DOC_ANCHOR=1
 UI_DOC_ANCHOR=1
@@ -10,7 +10,7 @@ DOCS_CHECK_EXIT=0
 # CHECK:PERM_DOC_ANCHOR=OK
 # CHECK:ENDPOINT_UNKNOWN=OK
 # CHECK:DOCS_CHECK_EXIT=OK
-VERIFY_HIT=34
+VERIFY_HIT=41
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
