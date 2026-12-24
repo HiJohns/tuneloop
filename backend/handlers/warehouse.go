@@ -123,6 +123,12 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 				SELECT 1 FROM users u WHERE u.id = orders.user_id AND (u.name ILIKE ? OR u.phone ILIKE ?)
 			)`, like, like, like, like, like)
 	}
+	// #3732：订单号头部前缀匹配（orders.id 文本 / order_no），通配符按字面量转义。
+	if orderPrefix := strings.TrimSpace(c.Query("order_prefix")); orderPrefix != "" {
+		escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(orderPrefix)
+		like := escaped + "%"
+		query = query.Where("orders.id::text ILIKE ? OR orders.order_no ILIKE ?", like, like)
+	}
 
 	var total int64
 	query.Count(&total)

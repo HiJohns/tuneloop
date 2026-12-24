@@ -3208,7 +3208,7 @@ const handleSyncUsersFromIAM = async () => {
 #### 订单列表页 (`/staff/orders`)
 
 **功能点**:
-- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
+- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮）。点击搜索按钮或键盘确认触发列表按订单号头部前缀匹配（`order_prefix`，作用于 `GET /api/warehouse/orders`）过滤，不跳转详情；空输入不触发搜索，清空输入（或空值搜索）恢复当前 Tab/子筛原列表；关键字与状态筛选、触底分页协同（切换 Tab/子筛保留当前关键字，后续页持续携带 `order_prefix` 与状态集合）；输入先 `trim` 并剥离开头可选 `#`（`#5b` 与 `5b` 等价，查询参数不携带 `#`）。搜索栏采用显式内联样式保证两端排版：行 `display:flex; align-items:center; box-sizing:border-box`，输入容器 `flex-grow:1; flex-shrink:1; flex-basis:0%; min-width:0` 可收缩且 `box-sizing:border-box`，输入框 `width:100%; height:40px; box-sizing:border-box`，按钮 `flex-shrink:0; height:40px; 黑色圆角; 左右内边距; 居中` 完整可见可点；扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）行为不变
 - 状态筛选 Tab：分「进行中」「已完成」两个主 Tab；「进行中·全部」包含 reserved/paid/pending_shipment/in_transit/shipped/in_lease/expired/returning/pending_damage_response/damage_appealing/deposit_refunding；「待发货」同时含 paid 与 pending_shipment；「已完成」含「全部」子筛，范围 returned/completed/cancelled/transferred；分页按服务端过滤后的 `total` 触底加载
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
