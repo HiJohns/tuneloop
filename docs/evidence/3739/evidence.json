@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "issue": 3739,
+  "build": "1.0.4cc7e5e4491d",
+  "commit": "4cc7e5e4491d9cf738d58b30ee6702a5d232f20b",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3739.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3739/R1-customer-my-services-groups-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；CUSTOMER_PENDING_REPAIR_VISIBLE=1 CUSTOMER_CANCELLED_VISIBLE=1 CUSTOMER_GROUPS_ASSIGNED=1 CUSTOMER_GROUP_COUNTS_CORRECT=1 CUSTOMER_NO_RAW_STATUS_KEY=1 CUSTOMER_OLD_GROUPS_NEGATIVE_DETECTED=1 MY_SERVICES_GROUP_TEST_EXIT=0",
+      "actual": "exit 0; CUSTOMER_PENDING_REPAIR_VISIBLE=1 CUSTOMER_CANCELLED_VISIBLE=1 CUSTOMER_GROUPS_ASSIGNED=1 CUSTOMER_GROUP_COUNTS_CORRECT=1 CUSTOMER_NO_RAW_STATUS_KEY=1 CUSTOMER_OLD_GROUPS_NEGATIVE_DETECTED=1 MY_SERVICES_GROUP_TEST_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "DOM 缺「待维修」或「已取消」；R3739P/R3739C 不在预期分组；分组计数非 1/2/2；出现任一 raw status key；旧分组负例未丢行；vitest 非 0 → 对应 token 反向",
+      "negative_result": "Negative assertions red-verified: old svcGroups matcher drops R3739P (pending_repair) and R3739C (cancelled) from the same 5-row fixture while the current render shows both in 进行中/已完成; test fails if 待维修/已取消 are absent, group counts differ from 1/2/2, any of 10 raw status keys leaks, or vitest exits non-zero.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3739.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3739/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 ESLint/构建非 0；no-undef>0；dist-weapp 含原生 HTML 交互/媒体标签；以全量 npm run smoke / 后端测试作为行级命令 → 不允许（由批次 gate 承担）；任一 token 不符",
+      "negative_result": "Negative assertions red-verified: mobile ESLint no-undef=0 on MyRepairs.jsx, fresh H5 and weapp builds exit 0, and the wxml probe finds no raw native HTML tags outside base.wxml.",
+      "pass": true
+    }
+  ]
+}
