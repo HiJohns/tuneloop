@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3733,
+  "build": "1.0.e57eee357122",
+  "commit": "e57eee35712288e7df139af56a51976a3b599baf",
+  "plan_sha256": "3ec68dc8a31f261aacad8fe529dfa5de64e3067379f422b5c7fcff5bc678e25a",
+  "dirty": false,
+  "environment": "heavy node worktree /tmp/opencode/tuneloop/wt-3733 (branch issue-3733, base origin/develop e629fdafa); Node v22.23.4; headless Chromium DOM render with esbuild; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3733.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R1-richtext-helper-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3733_HANDLER_IGNORES_TOOLBAR_VALUE=1` `T3733_CURSOR_INSERT_AT_SELECTION=1` `T3733_CURSOR_FALLBACK_END=1` `T3733_UPLOAD_SUCCESS_NO_ERROR=1` `T3733_UPLOAD_FAIL_MESSAGE=1` `T3733_UPLOAD_FAIL_DEFAULT=1` `T3733_UPLOAD_THROW_DEFAULT=1` `T3733_EDITOR_MISSING_TOAST=1` `T3733_MULTI_INSTANCE_ISOLATED=1` `R1_NODE_TEST_EXIT=0`",
+      "actual": "R1_NODE_TEST_EXIT=0；T3733_HANDLER_IGNORES_TOOLBAR_VALUE=1；T3733_CURSOR_INSERT_AT_SELECTION=1；T3733_CURSOR_FALLBACK_END=1；T3733_UPLOAD_SUCCESS_NO_ERROR=1；T3733_UPLOAD_FAIL_MESSAGE=1；T3733_UPLOAD_FAIL_DEFAULT=1；T3733_UPLOAD_THROW_DEFAULT=1；T3733_EDITOR_MISSING_TOAST=1；T3733_MULTI_INSTANCE_ISOLATED=1；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "对应 token 归零（不忽略 toolbar value、光标不按 selection、失败静默、串实例、自检 FAIL/ERROR/MISMATCH/ANOMALY）→ FAIL",
+      "negative_result": "负例夹具可证伪：toolbar value=true 不得被当作 ref；缺失 editor/上传失败/异常必须 notifyError 且不静默；双实例互不串写。本轮 9 个行为 token 与 R1_NODE_TEST_EXIT 全部为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3733.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R2-handbook-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`UI3733_HANDBOOK_LOAD_RENDER=1` `UI3733_HANDBOOK_IMAGE_INSERTED=1` `UI3733_HANDBOOK_SAVE_PUT_HAS_IMAGE=1` `UI3733_HANDBOOK_RELOAD_RENDER_IMAGE=1` `UI3733_HANDBOOK_UPLOAD_FAIL_TOAST=1` `UI3733_HANDBOOK_SAVING_NO_BLANK=1` `UI3733_NO_JS_ERRORS=1` `R2_UI_EXIT=0`",
+      "actual": "R2_UI_EXIT=0；UI3733_HANDBOOK_LOAD_RENDER=1；UI3733_HANDBOOK_IMAGE_INSERTED=1；UI3733_HANDBOOK_SAVE_PUT_HAS_IMAGE=1；UI3733_HANDBOOK_RELOAD_RENDER_IMAGE=1；UI3733_HANDBOOK_UPLOAD_FAIL_TOAST=1；UI3733_HANDBOOK_SAVING_NO_BLANK=1；UI3733_NO_JS_ERRORS=1；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "图片未插入/未持久化/重载丢失/失败无 toast/保存后空白/JS 错误/Chromium 缺失或自检异常 → 对应 token 归零即 FAIL",
+      "negative_result": "负例反转：旧实现 JSX 内联 handlers.image=imageHandler 导致点击图片不插入（IMAGE_INSERTED=0）；失败静默无 toast；保存后 modules 重建空白。本轮真实 Chromium DOM 6 个行为 token + NO_JS_ERRORS 全部为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3733.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R3-content-tabs-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`UI3733_CONTENT_TAB_A_IMAGE=1` `UI3733_CONTENT_TAB_B_CLEAN_BEFORE_INSERT=1` `UI3733_CONTENT_TAB_B_IMAGE=1` `UI3733_CONTENT_TAB_A_ISOLATED=1` `UI3733_CONTENT_SAVE_A_PUT_KEY=1` `UI3733_CONTENT_SAVE_B_PUT_KEY=1` `UI3733_CONTENT_UPLOAD_FAIL_TOAST=1` `UI3733_CONTENT_SAVE_NO_BLANK=1` `UI3733_CONTENT_NO_JS_ERRORS=1` `R3_UI_EXIT=0`",
+      "actual": "R3_UI_EXIT=0；UI3733_CONTENT_TAB_A_IMAGE=1；UI3733_CONTENT_TAB_B_CLEAN_BEFORE_INSERT=1；UI3733_CONTENT_TAB_B_IMAGE=1；UI3733_CONTENT_TAB_A_ISOLATED=1；UI3733_CONTENT_SAVE_A_PUT_KEY=1；UI3733_CONTENT_SAVE_B_PUT_KEY=1；UI3733_CONTENT_UPLOAD_FAIL_TOAST=1；UI3733_CONTENT_SAVE_NO_BLANK=1；UI3733_CONTENT_NO_JS_ERRORS=1；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "tab 串图/保存 key 或 body 错/失败无 toast/保存后空白/JS 错误/Chromium 缺失或自检异常 → 对应 token 归零即 FAIL",
+      "negative_result": "负例反转：共享单一 ref/modules 会把图片串到其它 tab 或保存写错 key；保存 re-render 空白。本轮多 tab DOM 隔离/保存 key/失败 toast/不空白全部为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3733.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R4-single-source-guard.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3733_SHARED_COMPONENT_EXISTS=1` `T3733_PAGES_USE_SHARED_COMPONENT=1` `T3733_PAGES_NO_DUPLICATE_HANDLER=1` `T3733_PAGES_NO_INLINE_MODULES=1` `T3733_NO_THIRD_COPY=1` `T3733_SIMPLE_EDITORS_AUDITED=1` `T3733_NEGATIVE_COPY_DETECTED=1` `T3733_NEGATIVE_INLINE_MODULES_DETECTED=1` `R4_NODE_TEST_EXIT=0`",
+      "actual": "R4_NODE_TEST_EXIT=0；T3733_SHARED_COMPONENT_EXISTS=1；T3733_PAGES_USE_SHARED_COMPONENT=1；T3733_PAGES_NO_DUPLICATE_HANDLER=1；T3733_PAGES_NO_INLINE_MODULES=1；T3733_NO_THIRD_COPY=1；T3733_SIMPLE_EDITORS_AUDITED=1；T3733_NEGATIVE_COPY_DETECTED=1；T3733_NEGATIVE_INLINE_MODULES_DETECTED=1；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "页面仍有副本/第三份副本存在/负例注入未判红/自检异常 → 对应 token 归零即 FAIL",
+      "negative_result": "负例注入：向会员手册副本注入 imageHandler + 内联 modules、向内容编辑副本注入 uploadFile + insertEmbed，守卫 evaluatePage 均判 violation（NEGATIVE_*_DETECTED=1）；真实源码无第三份副本，简化 bio 编辑器审计通过。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3733.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R5-pc-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3733_PC_ESLINT_EXIT=0` `T3733_PC_ESLINT_UNDEF=0` `T3733_PC_BUILD_EXIT=0` `R5_CMD_EXIT=0`",
+      "actual": "T3733_PC_ESLINT_EXIT=0；T3733_PC_ESLINT_UNDEF=0；T3733_PC_BUILD_EXIT=0；R5_CMD_EXIT=0；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "ESLint 非 0 或 no-undef 非零、fresh build 非 0、命令非 0、自检异常 → 对应 token 归零即 FAIL",
+      "negative_result": "负例反转：新增/修改文件 ESLint 若产生 no-undef 错误（非 0）或 fresh build 失败则对应 exit/计数 token 非期望值；本轮两者均为 0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3733.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3733/R6-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC3733_SHARED_COMPONENT=1` `DOC3733_HANDBOOK_REUSE=1` `DOC3733_CONTENT_REUSE=1` `DOC3733_NO_DUPLICATE_RULE=1` `DOC3733_MOBILE_RICHCONTENT=1` `R6_DOCS_EXIT=0`",
+      "actual": "DOC3733_SHARED_COMPONENT=1；DOC3733_HANDBOOK_REUSE=1；DOC3733_CONTENT_REUSE=1；DOC3733_NO_DUPLICATE_RULE=1；DOC3733_MOBILE_RICHCONTENT=1；R6_DOCS_EXIT=0；VERIFY_HIT=47；VERIFY_MISS=0；VERIFY_MISMATCH=0；VERIFY_MANUAL=0；VERIFY: PASS；provenance commit=e57eee357122 dirty=false",
+      "expected": "同左",
+      "negative": "文档缺任一共享口径、移动端 RichContent 入口缺失、grep 失败、自检异常 → 对应 token 归零即 FAIL",
+      "negative_result": "负例反转：ui.md 缺任一共享组件/复用/禁复制口径或移动端入口被改则对应 DOC3733_* token 为 0；本轮 5 个静态 token 均为 1。",
+      "pass": true
+    }
+  ]
+}

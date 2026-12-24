@@ -4580,6 +4580,12 @@ components/
 - **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
 - **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
 
+### 3.34 PC 富文本编辑器共享组件（#3733）
+
+- **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
+- **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
+
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
 ### 8.1 结算页三档
