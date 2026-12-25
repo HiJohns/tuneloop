@@ -2,11 +2,11 @@
   "issue": 3720,
   "overall": "PASS",
   "plan": "docs/evidence/3720/plan.md",
-  "plan_sha256": "a8d625e3802a2ebf37e17d1ce0017104ef5afea430300700b9a6a69b87e85d35",
+  "plan_sha256": "cd6ef3bc0a87be8160723598eebea93216567bde6a8826530172d5cb2880cfd6",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.46999fcd6bf5",
-    "commit": "46999fcd6bf525f737c36166139a4e79de3e617d",
+    "build": "1.0.bddfb05b7710",
+    "commit": "bddfb05b7710fbb31d7f00a197bc9ca6b200b6ce",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3720.md",
-  "timestamp": "20261224-160607",
+  "summary": "tmp/fix-summary-3720.md",
+  "timestamp": "20261225-042451",
   "checks": [
     {
       "id": "P1",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=9e2466621ba0b03c6e83b3365fab0a15c5e3fec5 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=2585349d2d16bf789deba4a122085dcf3a8ee6af trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (9e2466621ba0b03c6e83b3365fab0a15c5e3fec5); source head=run baseline=cache command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (2585349d2d16bf789deba4a122085dcf3a8ee6af); source head=cache baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
