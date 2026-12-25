@@ -101,8 +101,9 @@ func TestCreateRepairService_WriteAnchoredToMerchantOrg_2248(t *testing.T) {
 	createRouter.POST("/user/repair-services", (&RepairServiceHandler{}).Create)
 
 	payload, _ := json.Marshal(map[string]interface{}{
-		"description":   "琴键异响（#2248 写入锚测试）",
-		"technician_id": techLocal,
+		"description":    "琴键异响（#2248 写入锚测试）",
+		"technician_id":  techLocal,
+		"return_address": "张三 13800000000 北京市东城区 某路1号",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/user/repair-services", bytes.NewReader(payload))
 	req.Header.Set("Content-Type", "application/json")

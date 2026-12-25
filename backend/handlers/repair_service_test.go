@@ -217,7 +217,7 @@ func TestRepairService_HappyPathSettlementRefund(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "琴颈修复", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "琴颈修复", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	require.NotEmpty(t, id)
 
@@ -276,7 +276,7 @@ func TestRepairService_AdjustAcceptPaysDifference(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-继续", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-继续", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 20000, "quote_logistics_cents": 5000})
@@ -323,7 +323,7 @@ func TestRepairService_AdjustDeclineSettlement(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-拒绝", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-拒绝", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 20000, "quote_logistics_cents": 5000})
@@ -359,7 +359,7 @@ func TestRepairService_SettlementShortfall(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 1000, "quote_logistics_cents": 0})
@@ -390,7 +390,7 @@ func TestRepairService_StatusGuardsAndTenantIsolation(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "守卫", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "守卫", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 
 	// #1974 T1：创建即锁定师傅（tenant 已回填）→ 本租户员工可操作；
@@ -428,7 +428,7 @@ func TestRepairService_TaskListScopes(t *testing.T) {
 	otherStaff := testutil.TestActor{TenantID: f.otherTenantID, OrgID: f.otherSiteID, UserID: f.otherStaffSub, Role: "site_member"}
 
 	mkSvc := func(desc string) string {
-		_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID})
+		_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 		return svcData(t, resp)["id"].(string)
 	}
 	idA := mkSvc("A-本网点")
@@ -497,7 +497,7 @@ func TestRepairService_DetailSite(t *testing.T) {
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 	otherStaff := testutil.TestActor{TenantID: f.otherTenantID, OrgID: f.otherSiteID, UserID: f.otherStaffSub, Role: "site_member"}
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "详情site", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "详情site", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 
@@ -535,6 +535,7 @@ func TestRepairService_DetailSite(t *testing.T) {
 	// #1974 T1：未选师（无 site）单 → 返回【商户】寄件地址（新设计来源）
 	_, resp2 := svcPost(t, f, customer, "/user/repair-services", gin.H{
 		"description": "无site单", "technician_id": f.techID,
+		"return_address": "张三 13800000000 北京市东城区 某路1号",
 	})
 	id2 := svcData(t, resp2)["id"].(string)
 	req2 := httptest.NewRequest(http.MethodGet, "/user/repair-services/"+id2, nil)
@@ -561,7 +562,7 @@ func TestRepairService_Timeline(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "时间线", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "时间线", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 20000, "quote_logistics_cents": 5000})
@@ -617,7 +618,7 @@ func TestRepairService_PaymentsSummary(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "汇总", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "汇总", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 1000, "quote_logistics_cents": 0})
@@ -666,9 +667,9 @@ func TestRepairService_ListMineStatusFilter(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "过滤A", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "过滤A", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	idA := svcData(t, resp)["id"].(string)
-	svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "过滤B", "technician_id": f.techID})
+	svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "过滤B", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	svcPost(t, f, customer, "/user/repair-services/"+idA+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+idA+"/quote", gin.H{"quote_repair_cents": 1000, "quote_logistics_cents": 0})
 
@@ -693,7 +694,7 @@ func TestRepairService_ShortfallPrepay(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴支付", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴支付", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 1000, "quote_logistics_cents": 0})
@@ -773,7 +774,7 @@ func TestRepairService_CreateVideo2060(t *testing.T) {
 	// 带视频 → video_url 落库
 	code, resp := svcPost(t, f, customer, "/user/repair-services", map[string]interface{}{
 		"description": "琴键异响", "photos": []string{"p/1.jpg"},
-		"video": "videos/take1.mp4", "technician_id": f.techID,
+		"video": "videos/take1.mp4", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号",
 	})
 	require.Equal(t, http.StatusOK, code, resp)
 	var rr models.RepairRequest
@@ -782,7 +783,7 @@ func TestRepairService_CreateVideo2060(t *testing.T) {
 
 	// 不带视频 → 空
 	_, resp2 := svcPost(t, f, customer, "/user/repair-services", map[string]interface{}{
-		"description": "无视频", "photos": []string{"p/2.jpg"}, "technician_id": f.techID,
+		"description": "无视频", "photos": []string{"p/2.jpg"}, "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号",
 	})
 	var rr2 models.RepairRequest
 	require.NoError(t, f.db.First(&rr2, "id = ?", svcData(t, resp2)["id"].(string)).Error)
@@ -791,7 +792,7 @@ func TestRepairService_CreateVideo2060(t *testing.T) {
 	// 超长（>500）→ 40002
 	code3, resp3 := svcPost(t, f, customer, "/user/repair-services", map[string]interface{}{
 		"description": "超长", "photos": []string{"p/3.jpg"},
-		"video": strings.Repeat("x", 501), "technician_id": f.techID,
+		"video": strings.Repeat("x", 501), "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号",
 	})
 	assert.Equal(t, http.StatusBadRequest, code3)
 	assert.Equal(t, float64(40002), resp3["code"])
@@ -815,7 +816,7 @@ func TestRepairService_CouponDispatchDeduction_2096(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "折扣结算", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "折扣结算", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"])
 	id := svcData(t, resp)["id"].(string)
 
@@ -863,7 +864,7 @@ func TestRepairService_DeclineQuote_2093(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "拒绝验证", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "拒绝验证", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"])
 	id := svcData(t, resp)["id"].(string)
 
@@ -933,7 +934,7 @@ func TestRepairRequestList_ExcludesService_2098(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 
 	// 造一条 service 单
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "service单", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "service单", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"])
 
 	// 造一条 v3 类型行（warranty，直属该顾客）
@@ -971,7 +972,7 @@ func TestRepairService_PaymentTimeout_PreservesPending_2097(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "超时保留验证", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "超时保留验证", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"])
 	id := svcData(t, resp)["id"].(string)
 
@@ -1019,7 +1020,7 @@ func TestRepairService_Notifications_2090(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "通知验证", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "通知验证", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"])
 	id := svcData(t, resp)["id"].(string)
 

@@ -141,7 +141,7 @@ func TestRepairService_CreateNormalizesTenant_2134(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 
 	_, resp := svcPost(t, f, customer, "/user/repair-services",
-		gin.H{"description": "规范化", "technician_id": f.techID})
+		gin.H{"description": "规范化", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"], resp)
 	id := svcData(t, resp)["id"].(string)
 

@@ -46,25 +46,22 @@ const DO_SUPP = flag('--check-supplemental')
 const DO_IDENTITY = flag('--check-name-identity')
 const DO_BLIND = flag('--check-blindspots')
 
-const EXPECT = { name_error: 8, requirement: 6, style: 5 }
+const EXPECT = { name_error: 6, requirement: 6, style: 5 }
 
 // 8 条 #NAME? 的 identity 真值：来自工作副本的 (file, 行号) + 与工作副本行号吻合的扫描快照。
 // 计数相等不代表内容正确（2026-11-11 审计 Bug 1：一条被改成 + 新增担保人、另一条丢失）。
 // 这里用 (file, text) 多重集比对；`pages-weapp/Checkout.jsx` 的两条都是 `+ 使用新地址`。
 // 三元表达式盲区：生成器抓不到但用户可见，按计划须显式登记且不计入 #NAME?。
 const TERNARY_EXPECT = [
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 615, text: '+ 新增担保人' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 1276, text: '+ 新增担保人' },
+  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 611, text: '+ 新增担保人' },
 ]
 
 const NAME_ERROR_EXPECT = [
   { file: 'frontend-mobile/src/components/AddressManager.jsx', text: '+ 新地址' },
+  { file: 'frontend-mobile/src/components/AddressSelector.jsx', text: '+ 新增地址' },
   { file: 'frontend-mobile/src/pages/Checkout.jsx', text: '+ 新增担保人' },
-  { file: 'frontend-mobile/src/pages/Checkout.jsx', text: '+ 使用新地址' },
   { file: 'frontend-mobile/src/pages/RepairServiceCreate.jsx', text: '＋ 录制/选择试奏视频（≤60s）' },
   { file: 'frontend-mobile/src/pages/RepairServiceCreate.jsx', text: '＋ 选择试奏视频' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', text: '+ 使用新地址' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', text: '+ 使用新地址' },
   { file: 'frontend-pc/src/pages/admin/instrument/Detail.jsx', text: '+ 新增' },
 ]
 

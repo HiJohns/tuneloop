@@ -111,11 +111,14 @@ describe('bottom-bar-3371: batch', () => {
     expect(keepsFloor).toBe(true)
   })
 
-  it('「+ 使用新地址」可点，展开后的详细地址/邮编是滚动容器后代', async () => {
+  it('「修改」打开共享弹窗并新增地址，详细地址/邮编是滚动容器后代', async () => {
     await renderCheckout('/checkout', '/checkout', () => import('../../src/pages-weapp/Checkout'))
     await screen.findByText('应付合计')
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
 
-    fireEvent.click(screen.getByText('+ 使用新地址'))
+    fireEvent.click(screen.getByText('修改'))
+    await waitFor(() => expect(screen.getByText('+ 新增地址')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByText('+ 新增地址'))
     const detail = await screen.findByPlaceholderText('详细地址')
     const postal = screen.getByPlaceholderText('邮编')
     expect(detail).toBeTruthy()
@@ -196,11 +199,14 @@ describe('bottom-bar-3371: single', () => {
     expect(keepsFloor).toBe(true)
   })
 
-  it('「+ 使用新地址」展开后详细地址/邮编在场', async () => {
+  it('「修改」打开共享弹窗并新增地址，详细地址/邮编在场', async () => {
     await renderCheckout('/checkout?id=inst-1', '/checkout', () => import('../../src/pages-weapp/Checkout'))
     await screen.findByText('应付总额')
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
 
-    fireEvent.click(screen.getByText('+ 使用新地址'))
+    fireEvent.click(screen.getByText('修改'))
+    await waitFor(() => expect(screen.getByText('+ 新增地址')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByText('+ 新增地址'))
     const detail = await screen.findByPlaceholderText('详细地址')
     const postal = screen.getByPlaceholderText('邮编')
     const present = Boolean(detail) && Boolean(postal)

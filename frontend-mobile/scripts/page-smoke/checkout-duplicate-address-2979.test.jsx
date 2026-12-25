@@ -1,16 +1,14 @@
-// #2979 R4：weapp 副本（pages-weapp/Checkout）的重复地址渲染与交互证据。
+// #2979 R4 / #3727 R7：weapp 副本（pages-weapp/Checkout）的重复地址渲染与交互证据。
 //
-// 与 H5 同一套判定（src/utils/addressFlow.mjs），但副本独立，必须单独证明：
+// 与 H5 同一套判定（共享 AddressSelector + src/utils/addressFlow.mjs），但副本独立，必须单独证明：
 //   - 409/40900 重复地址 → 弹窗文案「该地址已存在，已为您选中」；
-//   - 弹窗（Taro.showModal）**未确认前**不建单、也不提前选中（await 生效）；
-//   - 确认后自动选中既有地址（`+ 使用新地址` 出现 = 已回到地址选择态），仍不建单；
-//   - 按钮从「处理中...」恢复为「确认支付 ¥…」。
+//   - 弹窗（dialog.alert）**未确认前**不建单、也不提前选中（await 生效）；
+//   - 确认后自动选中既有地址（内联显示当前地址摘要 + 修改），仍不建单；
+//   - 按钮从「处理中...」恢复为「提交订单」。
 import { describe, it, expect, afterEach, beforeEach, vi, afterAll } from 'vitest'
-import { render, fireEvent, screen, waitFor, cleanup, act } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { render, fireEvent, screen, waitFor, cleanup } from '@testing-library/react'
 import { dialog } from '../../src/platform'
 import { installFetchMock, customerToken } from './mock-platform'
-import regions from '../../src/data/regions.json'
 
 const emit = (line) => process.stdout.write(`${line}\n`)
 const observed = {}
@@ -35,7 +33,6 @@ const existingAddress = () => ({
   is_default: false,
 })
 
-// fetch 打桩：地址读写 + 下单；其余交给 smoke 基线 mock。
 function stubApi({ onAddressPost, addressList = [] } = {}) {
   const calls = []
   const baseFetch = global.fetch
@@ -51,7 +48,7 @@ function stubApi({ onAddressPost, addressList = [] } = {}) {
       }
     }
     if (url.includes('/user/orders') && method === 'POST') {
-      return jsonResponse({ code: 20000, data: { order_id: 'order-1' } })
+      return jsonResponse({ code: 20000, data: { order_id: 'order-1', requires_assessment: false } })
     }
     return baseFetch(input, init)
   })
@@ -62,70 +59,34 @@ function stubApi({ onAddressPost, addressList = [] } = {}) {
   }
 }
 
-// taro-shim 下 Picker/Input 是原生 <select>/<input>，但 weapp 页面的回调读
-// `e.detail.value`（原生小程序事件语义）。React 合成事件不代理自定义字段，因此
-// 这里直接调用组件的 Taro 事件回调，喂真实事件形状（等价于真机 onInput/onChange）。
-const provinceIndex = (name) => regions.findIndex(r => r.name === name)
-const cityIndex = (province, name) => {
-  const prov = regions.find(r => r.name === province)
-  return prov ? prov.children.findIndex(c => c.name === name) : -1
-}
-const cityNameAt = (province, index) => {
-  const prov = regions.find(r => r.name === province)
-  return prov ? prov.children[index]?.name : ''
-}
-
-const reactProps = (el) => {
-  const key = Object.keys(el).find(k => k.startsWith('__reactProps$'))
-  return key ? el[key] : null
-}
-const taroInput = async (placeholder, value) => {
-  const el = screen.getByPlaceholderText(placeholder)
-  await act(async () => { reactProps(el).onInput({ detail: { value }, target: { value } }) })
-}
-const taroPick = async (selectIndex, optionIndex) => {
-  const el = document.querySelectorAll('select')[selectIndex]
-  await act(async () => { reactProps(el).onChange({ detail: { value: optionIndex } }) })
-}
-
 async function renderWeappCheckout() {
-  window.history.replaceState({}, '', '/weapp-checkout?id=inst-1')
+  window.history.replaceState({}, '', '/checkout?id=inst-1')
   const { default: Page } = await import('../../src/pages-weapp/Checkout')
-  const view = render(
-    <MemoryRouter initialEntries={['/weapp-checkout?id=inst-1']}>
-      <Page />
-    </MemoryRouter>
-  )
-  await waitFor(() => expect(screen.getByPlaceholderText('姓名')).toBeTruthy())
+  const view = render(<Page />)
+  await waitFor(() => expect(screen.getByText('选择收货地址')).toBeTruthy(), { timeout: 5000 })
   return view
 }
 
 const fillAddress = async () => {
-  await taroInput('姓名', '张三')
-  await taroInput('手机号', '13800000000')
-  // taro-shim 的 <select> 不渲染 option（子节点是 Picker 的 View），只能按顺序驱动
-  // 省 → 市；每次 act 后 React 会以新 state 重新渲染，回调闭包随之更新。
-  await taroPick(0, provinceIndex('北京市'))
-  await waitFor(() => expect(screen.getByText('北京市')).toBeTruthy())
-  await taroPick(1, cityIndex('北京市', cityNameAt('北京市', cityIndex('北京市', '东城区'))))
-  await waitFor(() => expect(screen.getByText(cityNameAt('北京市', cityIndex('北京市', '东城区')))).toBeTruthy())
-  await taroInput('详细地址', '某路1号')
+  fireEvent.change(screen.getByPlaceholderText('姓名'), { target: { value: '张三' } })
+  fireEvent.change(screen.getByPlaceholderText('手机号'), { target: { value: '13800000000' } })
+  const selects = () => Array.from(document.querySelectorAll('[data-testid="address-selector-modal"] select'))
+  fireEvent.change(selects()[0], { target: { value: '北京市' } })
+  await waitFor(() => expect(selects()[1].options.length).toBeGreaterThan(1), { timeout: 5000 })
+  fireEvent.change(selects()[1], { target: { value: '东城区' } })
+  fireEvent.change(screen.getByPlaceholderText('详细地址'), { target: { value: '某路1号' } })
 }
 
-// weapp SingleCheckout 的提交按钮文案是「提交订单」（批量页才是「确认支付 ¥…」）。
 const payButton = () => {
   const btns = Array.from(document.querySelectorAll('button'))
   const target = btns.find(b => String(b.textContent || '').includes('提交订单'))
   if (!target) throw new Error('BUTTONS=' + btns.map(b => JSON.stringify(b.textContent)).join('|'))
   return target
 }
-const clickPay = () => fireEvent.click(payButton())
 
 describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选中、不建单', () => {
   beforeEach(() => {
     installFetchMock()
-    // #3031：确认订单页属顾客域（#2964 员工门控）——本文件必须显式声明顾客令牌，
-    // 否则 setup.js 的全局员工令牌会让页面渲染 checkout-staff-blocked 阻断视图。
     window.localStorage.setItem('token', customerToken())
   })
   afterEach(() => {
@@ -143,9 +104,8 @@ describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选�
 
   it('409/40900（带 data.address_id）→ 弹窗等待确认 → 自动选中 → 不建单', async () => {
     const existing = existingAddress()
-    let listCalls = 0
     const api = stubApi({
-      addressList: () => (listCalls++ === 0 ? [] : [existing]),
+      addressList: [existing],
       onAddressPost: () => jsonResponse({
         code: 40900,
         message: '该收货地址已存在',
@@ -153,12 +113,13 @@ describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选�
       }, 409),
     })
 
-    const { container } = await renderWeappCheckout()
+    await renderWeappCheckout()
+    fireEvent.click(screen.getByText('选择收货地址'))
+    await waitFor(() => expect(screen.getByText('+ 新增地址')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByText('+ 新增地址'))
+    await waitFor(() => expect(screen.getByPlaceholderText('姓名')).toBeTruthy(), { timeout: 5000 })
     await fillAddress()
 
-    // 受控弹窗：alert 的 Promise 由用例决定何时 resolve（等价于用户点「确定」）。
-    // 注意：vitest 下平台层解析到 browser 实现（Taro 的 .weapp 变体是构建期替换），
-    // 因此这里控制 `dialog.alert` 本身而不是 Taro.showModal。
     const alertTexts = []
     let resolveAlert = null
     vi.spyOn(dialog, 'alert').mockImplementation((msg) => {
@@ -166,9 +127,9 @@ describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选�
       return new Promise((resolve) => { resolveAlert = resolve })
     })
 
-    clickPay()
+    fireEvent.click(screen.getByText('保存地址'))
 
-    await waitFor(() => expect(alertTexts.length).toBe(1))
+    await waitFor(() => expect(alertTexts.length).toBe(1), { timeout: 5000 })
     observed.alertText = alertTexts[0] === '该地址已存在，已为您选中'
 
     // 弹窗未确认：不得建单，也不得提前把表单换成已选地址
@@ -179,11 +140,13 @@ describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选�
 
     // 用户点「确定」→ 弹窗 Promise resolve → 自动选中既有地址
     resolveAlert()
-    await waitFor(() => expect(screen.queryByText('+ 使用新地址')).toBeTruthy())
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
 
-    observed.alertAwaited = noOrderWhilePending && Boolean(screen.queryByText('+ 使用新地址'))
+    observed.alertAwaited = noOrderWhilePending && Boolean(screen.queryByText('修改'))
     observed.noOrder = api.postCount('/user/orders') === 0
-    observed.selected = Boolean(screen.queryByText('+ 使用新地址')) && !screen.queryByPlaceholderText('姓名')
+    observed.selected = Boolean(screen.queryByText('修改')) &&
+      (document.body.textContent || '').includes('某路1号') &&
+      !screen.queryByPlaceholderText('姓名')
     observed.buttonRestored = String(payButton().textContent || '') === '提交订单'
 
     expect(api.postCount('/user/addresses')).toBe(1)
