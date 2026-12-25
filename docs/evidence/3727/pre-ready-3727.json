@@ -1,12 +1,12 @@
 {
   "issue": 3727,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3727/tmp/pre-ready-3727.9Gw9ys/plan.md",
-  "plan_sha256": "96c12826d83d03954f0599f9398715d9c6230ddbd2f0f1dc4fb6a0beb0a125e4",
+  "plan": "/tmp/opencode/tuneloop/wt-3727/tmp/pre-ready-3727.Oklcxo/plan.md",
+  "plan_sha256": "205449081f2a4598af62d358dba7489f3fa1a4a452188ecef5fa5693488423e1",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.423c18bf0842",
-    "commit": "423c18bf0842f8771bf7f58ae7f6fe091a6369d3",
+    "build": "1.0.e2608951401d",
+    "commit": "e2608951401d7c006ebe41d59900d75351504fc2",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3727.md",
-  "timestamp": "20261224-130413",
+  "timestamp": "20261225-005836",
   "checks": [
     {
       "id": "P1",
@@ -34,7 +34,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 6 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 7 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -49,12 +49,12 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 7 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (6 artifacts)"
+      "detail": "artifact provenance matches evidence (7 artifacts)"
     },
     {
       "id": "P18",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 05bbe26 is an ancestor of HEAD"
+      "detail": "claim-time base e1ea7ec is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=05bbe26fa trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=e1ea7ec38ddc655e4b51934eb1ea18a66a0b2a7f trunk=origin/develop"
     },
     {
       "id": "P23",
