@@ -262,8 +262,9 @@ release: release-preflight clean-prerelease
 	@echo "Deploy triggered on cadenza (download.sh $(PKG_NAME).zip)"
 	rm -f $(RELEASE_DIR)/.upload/test.zip
 
-# Backward-compatible alias
-prerelease: release
+# Full prerelease workflow (same implementation as /prerelease; runs make release internally).
+prerelease:
+	@bash scripts/prerelease.sh --apply
 
 # Debug build
 .PHONY: debug

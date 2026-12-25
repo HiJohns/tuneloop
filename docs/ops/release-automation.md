@@ -69,4 +69,7 @@ bash -n scripts/prerelease.sh scripts/release.sh scripts/wait-confirm-daemon.sh
 # 只读预览：
 bash scripts/prerelease.sh --dry-run
 bash scripts/release.sh
+
+# `make prerelease` 等价于 `bash scripts/prerelease.sh --apply`
+# （内部仍调用 `make release` 完成构建/预生产部署）
 ```
