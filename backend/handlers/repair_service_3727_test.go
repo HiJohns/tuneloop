@@ -1,6 +1,6 @@
 package handlers
 
-// #3727：维修服务线术语统一 + service_address + 金额字段宽容解析。
+// #3727：维修服务线术语统一 + return_address 必填快照 + 金额字段宽容解析。
 
 import (
 	"encoding/json"
@@ -38,64 +38,100 @@ func svcGet3727(t *testing.T, f svcFixture, actor testutil.TestActor, path strin
 	return resp
 }
 
-func TestRepairServiceAddress3727(t *testing.T) {
+func TestRepairServiceReturnAddress3727(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
 
-	// 1) 带首尾空白地址 → trim 落库并由 GET 返回
+	// 0) seed a default address book entry (local customer email row) so customer.address is populated
+	defaultAddr := models.UserAddress{
+		UserID:        f.customerID,
+		RecipientName: "默认收件人",
+		Phone:         "13900000000",
+		Province:      "北京市",
+		City:          "东城区",
+		Detail:        "默认地址 1 号",
+		IsDefault:     true,
+	}
+	require.NoError(t, f.db.Create(&defaultAddr).Error)
+
+	// 1) 带首尾空白 return_address → trim 落库并由 GET 返回
 	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{
-		"description": "地址 trim", "technician_id": f.techID,
-		"service_address": "  北京市朝阳区 1 号  ",
+		"description": "返程地址 trim", "technician_id": f.techID,
+		"return_address": "  张三 13800000000 北京市东城区 某路1号  ",
 	})
 	require.Equal(t, float64(20000), resp["code"], resp)
 	id := svcData(t, resp)["id"].(string)
 	var stored models.RepairRequest
 	require.NoError(t, f.db.First(&stored, "id = ?", id).Error)
-	trimOK := stored.ServiceAddress == "北京市朝阳区 1 号"
-	require.True(t, trimOK, "service_address must be trimmed, got %q", stored.ServiceAddress)
+	trimOK := stored.ReturnAddress == "张三 13800000000 北京市东城区 某路1号"
+	require.True(t, trimOK, "return_address must be trimmed, got %q", stored.ReturnAddress)
 	detail := svcGet3727(t, f, customer, "/user/repair-services/"+id)
 	rr, _ := svcData(t, detail)["repair"].(map[string]interface{})
 	require.NotNil(t, rr, "detail.repair missing: %v", detail)
-	getOK := rr["service_address"] == "北京市朝阳区 1 号"
-	require.True(t, getOK, "detail repair.service_address got %v", rr["service_address"])
+	getOK := rr["return_address"] == "张三 13800000000 北京市东城区 某路1号"
+	require.True(t, getOK, "detail repair.return_address got %v", rr["return_address"])
+	if _, legacy := rr["service_address"]; legacy {
+		require.Failf(t, "legacy service_address key must not be returned", "%v", rr)
+	}
 
-	// 2) 缺省 / 空串 / 纯空白 → 空串
-	emptyOK := true
+	// 2) 缺省 / 空串 / 纯空白 → 40002「请选择返程地址」且不创建行
+	var before int64
+	require.NoError(t, f.db.Model(&models.RepairRequest{}).Where("type = ?", "service").Count(&before).Error)
+	requiredOK := true
 	for _, tc := range []struct {
 		name string
 		body gin.H
 	}{
 		{"omitted", gin.H{"description": "无地址", "technician_id": f.techID}},
-		{"empty", gin.H{"description": "空地址", "technician_id": f.techID, "service_address": ""}},
-		{"blank", gin.H{"description": "空白地址", "technician_id": f.techID, "service_address": "   "}},
+		{"empty", gin.H{"description": "空地址", "technician_id": f.techID, "return_address": ""}},
+		{"blank", gin.H{"description": "空白地址", "technician_id": f.techID, "return_address": "   "}},
 	} {
-		_, r := svcPost(t, f, customer, "/user/repair-services", tc.body)
-		require.Equal(t, float64(20000), r["code"], tc.name, r)
-		cid := svcData(t, r)["id"].(string)
-		var s models.RepairRequest
-		require.NoError(t, f.db.First(&s, "id = ?", cid).Error)
-		d := svcGet3727(t, f, customer, "/user/repair-services/"+cid)
-		dr, _ := svcData(t, d)["repair"].(map[string]interface{})
-		require.NotNil(t, dr)
-		if s.ServiceAddress != "" || dr["service_address"] != "" {
-			emptyOK = false
+		code, r := svcPost(t, f, customer, "/user/repair-services", tc.body)
+		if code != http.StatusBadRequest || r["code"] != float64(40002) || fmt.Sprint(r["message"]) != "请选择返程地址" {
+			requiredOK = false
+			t.Logf("%s: code=%d resp=%v", tc.name, code, r)
 		}
 	}
-	require.True(t, emptyOK, "omitted/empty/blank service_address must persist and return empty string")
+	var after int64
+	require.NoError(t, f.db.Model(&models.RepairRequest{}).Where("type = ?", "service").Count(&after).Error)
+	if after != before {
+		requiredOK = false
+		t.Logf("rejected creates must not insert rows: before=%d after=%d", before, after)
+	}
+	require.True(t, requiredOK, "omitted/empty/blank return_address must be rejected with 40002 请选择返程地址 and not create rows")
 
 	// 3) 501 字符 → 40002 文案
 	longAddress := strings.Repeat("地", 501)
 	code, longResp := svcPost(t, f, customer, "/user/repair-services", gin.H{
-		"description": "超长地址", "technician_id": f.techID, "service_address": longAddress,
+		"description": "超长地址", "technician_id": f.techID, "return_address": longAddress,
 	})
 	tooLongOK := code == http.StatusBadRequest && longResp["code"] == float64(40002) &&
-		strings.Contains(fmt.Sprint(longResp["message"]), "上门/发回地址过长（≤500）")
-	require.True(t, tooLongOK, "501-char address must be rejected with 40002, got code=%d resp=%v", code, longResp)
+		strings.Contains(fmt.Sprint(longResp["message"]), "返程地址过长（≤500）")
+	require.True(t, tooLongOK, "501-char return_address must be rejected with 40002, got code=%d resp=%v", code, longResp)
 
-	fmt.Printf("T3727_ADDR_CREATE_TRIM=%d\n", bit3727(trimOK))
-	fmt.Printf("T3727_ADDR_CREATE_EMPTY=%d\n", bit3727(emptyOK))
-	fmt.Printf("T3727_ADDR_CREATE_TOO_LONG_REJECTED=%d\n", bit3727(tooLongOK))
-	fmt.Printf("T3727_ADDR_GET_RETURNS=%d\n", bit3727(getOK))
+	// 4) 快照不可变：修改/删除地址簿默认地址后，GET 的 repair.return_address 仍为原快照
+	require.NoError(t, f.db.Model(&models.UserAddress{}).
+		Where("id = ?", defaultAddr.ID).Updates(map[string]interface{}{"detail": "已修改地址 2 号"}).Error)
+	detail2 := svcGet3727(t, f, customer, "/user/repair-services/"+id)
+	data2 := svcData(t, detail2)
+	rr2, _ := data2["repair"].(map[string]interface{})
+	cust2, _ := data2["customer"].(map[string]interface{})
+	require.NoError(t, f.db.Delete(&models.UserAddress{}, "id = ?", defaultAddr.ID).Error)
+	detail3 := svcGet3727(t, f, customer, "/user/repair-services/"+id)
+	data3 := svcData(t, detail3)
+	rr3, _ := data3["repair"].(map[string]interface{})
+	cust3, _ := data3["customer"].(map[string]interface{})
+	snapshotOK := rr2 != nil && rr3 != nil && rr2["return_address"] == "张三 13800000000 北京市东城区 某路1号" &&
+		rr3["return_address"] == "张三 13800000000 北京市东城区 某路1号" &&
+		cust2 != nil && strings.Contains(fmt.Sprint(cust2["address"]), "已修改地址 2 号") &&
+		cust3 != nil && fmt.Sprint(cust3["address"]) == ""
+	require.True(t, snapshotOK, "return_address snapshot must not change when address book changes: cust2=%v cust3=%v rr2=%v rr3=%v", cust2, cust3, rr2, rr3)
+
+	fmt.Printf("T3727_RETURN_ADDR_CREATED=%d\n", bit3727(trimOK))
+	fmt.Printf("T3727_RETURN_ADDR_REQUIRED_REJECTED=%d\n", bit3727(requiredOK))
+	fmt.Printf("T3727_RETURN_ADDR_TOO_LONG_REJECTED=%d\n", bit3727(tooLongOK))
+	fmt.Printf("T3727_RETURN_ADDR_GET_RETURNS=%d\n", bit3727(getOK))
+	fmt.Printf("T3727_RETURN_ADDR_SNAPSHOT_IMMUTABLE=%d\n", bit3727(snapshotOK))
 }
 
 func TestRepairServiceTermsAndAmounts3727(t *testing.T) {
@@ -104,7 +140,7 @@ func TestRepairServiceTermsAndAmounts3727(t *testing.T) {
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
 	createOrder := func(desc string) string {
-		_, r := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID})
+		_, r := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 		require.Equal(t, float64(20000), r["code"], r)
 		return svcData(t, r)["id"].(string)
 	}

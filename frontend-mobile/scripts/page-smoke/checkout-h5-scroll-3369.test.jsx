@@ -169,8 +169,11 @@ describe('h5-scroll-3369: batch scroll contract', () => {
   it('h5-scroll-3369: 新地址表单逐字段在场，且详细地址 / 邮编可输入', async () => {
     await renderPage('/checkout', () => import('../../src/pages/Checkout'))
     await screen.findByText('应付合计')
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
 
-    fireEvent.click(screen.getByText('+ 使用新地址'))
+    fireEvent.click(screen.getByText('修改'))
+    await waitFor(() => expect(screen.getByText('+ 新增地址')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByText('+ 新增地址'))
 
     const recipient = await screen.findByPlaceholderText('姓名')
     const phone = screen.getByPlaceholderText('手机号')
@@ -273,6 +276,7 @@ describe('weapp-parity-3369: weapp copy equivalence', () => {
     await renderPage('/checkout', () => import('../../src/pages-weapp/Checkout'))
     await screen.findByText('应付合计')
     emit('WEAPP_RENDER_EXIT=0')
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
 
     const container = scrollEl()
     const spacer = document.querySelector('[data-testid="checkout-batch-bottom-spacer"]')
@@ -285,7 +289,9 @@ describe('weapp-parity-3369: weapp copy equivalence', () => {
     emit(`WEAPP_BAR_OUTSIDE_SCROLL=${barOutside}`)
     expect(barOutside, 'weapp 批量底栏必须在滚动容器之外').toBe(1)
 
-    fireEvent.click(screen.getByText('+ 使用新地址'))
+    fireEvent.click(screen.getByText('修改'))
+    await waitFor(() => expect(screen.getByText('+ 新增地址')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByText('+ 新增地址'))
 
     const recipient = await screen.findByPlaceholderText('姓名')
     const phone = screen.getByPlaceholderText('手机号')

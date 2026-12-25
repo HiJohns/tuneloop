@@ -29,9 +29,9 @@ type vis3656Fixture struct {
 	db *gorm.DB
 	r  *gin.Engine
 
-	tenantA, orgA string
-	tenantB, orgB string
-	siteA1, siteA2, siteB1 string
+	tenantA, orgA                   string
+	tenantB, orgB                   string
+	siteA1, siteA2, siteB1          string
 	siteOrgA1, siteOrgA2, siteOrgB1 string
 
 	merchantAdminSub string
@@ -55,31 +55,31 @@ type vis3656Fixture struct {
 	ensureSub        string
 	profileUserLocal string
 
-	wA1Unclaimed      string
-	wA1OwnWorker      string
-	wA1OtherAssigned  string
-	wA1Closed         string
-	wA1CreatedBySite  string
-	wCombinedOwn      string
-	wHistoricalNull   string
-	wA2Unclaimed      string
-	wNoSiteUnclaimed  string
-	wB1Unclaimed      string
-	wDirtySiteB       string
-	wCustomerOwn      string
-	wTimeOld          string
-	wTimeMid          string
-	wTimeNew          string
+	wA1Unclaimed     string
+	wA1OwnWorker     string
+	wA1OtherAssigned string
+	wA1Closed        string
+	wA1CreatedBySite string
+	wCombinedOwn     string
+	wHistoricalNull  string
+	wA2Unclaimed     string
+	wNoSiteUnclaimed string
+	wB1Unclaimed     string
+	wDirtySiteB      string
+	wCustomerOwn     string
+	wTimeOld         string
+	wTimeMid         string
+	wTimeNew         string
 
-	sAOwnSub       string
-	sAOwnLocal     string
-	sAOtherTechA   string
-	sAAssignedB    string
-	sBAssignedA    string
-	sCustomerOwn   string
-	sCombinedOwn   string
-	sTimeOld       string
-	sTimeNew       string
+	sAOwnSub     string
+	sAOwnLocal   string
+	sAOtherTechA string
+	sAAssignedB  string
+	sBAssignedA  string
+	sCustomerOwn string
+	sCombinedOwn string
+	sTimeOld     string
+	sTimeNew     string
 }
 
 func mkUser3656(t *testing.T, db *gorm.DB, tenant, org, name string) (localID, sub string) {
@@ -815,7 +815,7 @@ func TestRepair3656_DetailParityAndGuards(t *testing.T) {
 
 	// 新建服务单写 created_by = IAM sub（新创建路径）
 	customerCreate := testutil.TestActor{TenantID: "", OrgID: "", UserID: f.customerSub, Role: "USER"}
-	createBody := fmt.Sprintf(`{"description":"3656-created-by","technician_id":%q}`, f.pureTechLocal)
+	createBody := fmt.Sprintf(`{"description":"3656-created-by","technician_id":%q,"return_address":"张三 13800000000 北京市东城区 某路1号"}`, f.pureTechLocal)
 	req3 := httptest.NewRequest(http.MethodPost, "/user/repair-services", strings.NewReader(createBody))
 	req3.Header.Set("Content-Type", "application/json")
 	req3 = req3.WithContext(customerCreate.InjectContext(req3.Context()))

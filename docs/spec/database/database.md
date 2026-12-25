@@ -955,7 +955,7 @@ tenants (1) ---> (N) clients
 | description | text | | 描述 |
 | photos | jsonb | DEFAULT '[]' | 照片 |
 | video_url | varchar(500) | | 视频 |
-| service_address | varchar(500) | NOT NULL, DEFAULT '' | #3727: 上门/发回地址（选填；空=默认物流送修） |
+| return_address | varchar(500) | NOT NULL, DEFAULT '' | #3727: 返程地址快照（创建必填；历史老单为空） |
 | quote_amount | bigint | | 已废弃：v3 用 repair_quotes |
 | inspection_fee | bigint | | 已废弃：v3 用 check_fee_snapshot |
 | shipping_fee | bigint | | 物流费 |
@@ -987,6 +987,9 @@ tenants (1) ---> (N) clients
 **索引**:
 - `idx_repair_requests_status` (status)
 - `idx_repair_requests_type` (type)
+
+
+> **#3727 迁移说明**：保留 20261224001 历史迁移文件（先新增旧地址列），新增 20261224002 迁移（`up`/`down` 成对）将旧列重命名为 `return_address`（兼容已应用旧迁移的开发库）；`defaultMigrationArtifacts` 断言 `20261224002 repair_requests.return_address`，不得保留旧列断言。
 
 ---
 

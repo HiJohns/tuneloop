@@ -56,6 +56,13 @@ describe('#3723 H5 create file picker', () => {
       if (method === 'GET' && url.includes('/common/repair-technicians/tech-3723')) {
         return ok({ technician_id: 'tech-3723', name: '张师傅' })
       }
+      if (method === 'GET' && url.includes('/user/addresses')) {
+        return ok({ list: [{
+          id: 'addr-3723', recipient_name: '张三', phone: '13800000000',
+          province: '北京市', city: '东城区', district: '', detail: '某路1号',
+          postal_code: '', is_default: true,
+        }] })
+      }
       if (method === 'POST' && url.includes('/upload')) {
         uploadCount += 1
         return ok({ file_key: uploadCount === 1 ? 'photo_key_1' : 'video_key_1' })
@@ -118,6 +125,11 @@ describe('#3723 H5 create file picker', () => {
     emit(`H5_CREATE_VIDEO_SELECTED=${bit(videoSelected)}`)
     expect(videoSelected).toBe(true)
 
+    fireEvent.click(screen.getByText('选择返程地址'))
+    await waitFor(() => expect(screen.getByTestId('address-option-addr-3723')).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByTestId('address-option-addr-3723'))
+    fireEvent.click(screen.getByText('确认'))
+    await waitFor(() => expect(screen.queryByText('修改')).toBeTruthy(), { timeout: 5000 })
     fireEvent.input(screen.getByPlaceholderText('描述乐器问题（无需填写识别码）'), { target: { value: '琴键失灵' } })
     fireEvent.click(screen.getByText('提交维修服务单'))
     await waitFor(() => {
@@ -128,6 +140,7 @@ describe('#3723 H5 create file picker', () => {
     const payloadOk = payload.description === '琴键失灵' &&
       Array.isArray(payload.photos) && payload.photos.length === 1 && payload.photos[0] === 'photo_key_1' &&
       payload.video === 'video_key_1' &&
+      payload.return_address === '张三 13800000000 北京市东城区 某路1号' &&
       payload.technician_id === 'tech-3723'
     emit(`H5_CREATE_SUBMIT_PAYLOAD=${bit(payloadOk)}`)
     expect(payloadOk).toBe(true)

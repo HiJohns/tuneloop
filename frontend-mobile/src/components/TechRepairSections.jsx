@@ -14,6 +14,7 @@ import RepairServiceQuoteForm from './RepairServiceQuoteForm'
 import RepairServiceAdjustForm from './RepairServiceAdjustForm'
 import { adjustBaseCents, adjustAlreadyAccepted, adjustDisplayTotalCents } from '../utils/repairService'
 import SegmentedTabs from './SegmentedTabs'
+import { t } from '../i18n'
 
 // #3679：维修工作台初始分组白名单（与下方六 chip / groupDefs 键一致）
 const REPAIR_GROUP_KEYS = ['pending_quote', 'pending_payment', 'shipping', 'working', 'pending_return', 'done']
@@ -286,6 +287,7 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
       panel: !isOpen ? null : (
         <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid #f4f4f5' }}>
           <Text style={{ fontSize: 12, color: '#52525B' }}>{rr.description || '（无描述）'}</Text>
+          <Text style={{ fontSize: 12, color: '#52525B' }}>{t('返程地址')}：{rr.return_address || t('未填写')}</Text>
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (

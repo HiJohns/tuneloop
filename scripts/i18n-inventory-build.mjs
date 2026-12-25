@@ -37,12 +37,10 @@ const SOURCES = [
 // 禁止按 Issue 正文的散文描述臆测；每条的 wcLine 必须与工作副本 `#NAME?` 行号一致。
 const NAME_ERROR_REPAIRS = [
   { file: 'frontend-mobile/src/components/AddressManager.jsx', wcLine: 88, text: '+ 新地址' },
-  { file: 'frontend-mobile/src/pages/Checkout.jsx', wcLine: 1287, text: '+ 新增担保人' },
-  { file: 'frontend-mobile/src/pages/Checkout.jsx', wcLine: 1369, text: '+ 使用新地址' },
+  { file: 'frontend-mobile/src/components/AddressSelector.jsx', wcLine: 282, text: '+ 新增地址' },
+  { file: 'frontend-mobile/src/pages/Checkout.jsx', wcLine: 562, text: '+ 新增担保人' },
   { file: 'frontend-mobile/src/pages/RepairServiceCreate.jsx', wcLine: 263, text: '＋ 录制/选择试奏视频（≤60s）' },
   { file: 'frontend-mobile/src/pages/RepairServiceCreate.jsx', wcLine: 267, text: '＋ 选择试奏视频' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', wcLine: 749, text: '+ 使用新地址' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', wcLine: 1320, text: '+ 使用新地址' },
   { file: 'frontend-pc/src/pages/admin/instrument/Detail.jsx', wcLine: 531, text: '+ 新增' },
 ]
 
@@ -50,8 +48,7 @@ const NAME_ERROR_REPAIRS = [
 // 条件表达式（`cond ? '已收起' : '+ 新增'`）属 AST 盲区，`--report` 抓不到。
 // 计划（§3 工具盲区 / Out of Scope）要求「显式登记而非静默丢弃」→ 作为补充行登记，且**不计入** #NAME?。
 const TERNARY_BLINDSPOTS = [
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 615, text: '+ 新增担保人' },
-  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 1276, text: '+ 新增担保人' },
+  { file: 'frontend-mobile/src/pages-weapp/Checkout.jsx', line: 611, text: '+ 新增担保人' },
 ]
 
 const STYLE_NOTE_PREFIX_MIN = 20

@@ -140,7 +140,11 @@ async function main() {
       id: REPAIR_ID, repair_code: 'S3727', status: 'done_repair',
       description: '钢琴维修 3727',
       quote_repair_cents: 20000, quote_logistics_cents: 5000,
-      service_address: scenario === 'with_address' ? '北京市朝阳区 1 号' : '',
+      return_address: scenario === 'with_address' ? '北京市朝阳区 1 号' : '',
+    },
+    customer: {
+      name: '顾客甲', phone: '13800000001',
+      address: scenario === 'with_address' ? '默认地址（不应显示）' : (scenario === 'fallback' ? '默认地址' : ''),
     },
     logistics_fees: [{ id: 'f1', leg: 1, amount_cents: 5000, filled_by: 'abcdef123456', created_at: '2026-12-24T02:00:00Z' }],
     timeline: [
@@ -285,30 +289,46 @@ async function main() {
     "import MerchantRepairList from './src/pages/admin/repair/MerchantRepairList.jsx';",
   ], BODY), bundleFile);
   const withAddr = runChromium(writePage('with_address', './bundle.js', 'with_address'));
-  const emptyAddr = runChromium(writePage('empty_address', './bundle.js', 'empty_address'));
+  const fallback = runChromium(writePage('fallback_address', './bundle.js', 'fallback'));
+  const unfilled = runChromium(writePage('unfilled_address', './bundle.js', 'unfilled'));
 
   const waText = withAddr.modalText || '';
-  const eaText = emptyAddr.modalText || '';
-  const domRender = bit(withAddr.detailOpens === 1 && emptyAddr.detailOpens === 1);
-  const labelRender = bit(waText.includes('物流费/上门费预估') && !waText.includes('物流费预估'));
-  const addressRender = bit(waText.includes('上门/发回地址') && waText.includes('北京市朝阳区 1 号'));
-  const addressEmptyAbsent = bit(!eaText.includes('上门/发回地址') && !eaText.includes('北京市朝阳区 1 号'));
+  const fbText = fallback.modalText || '';
+  const ufText = unfilled.modalText || '';
+  const allTexts = [waText, fbText, ufText];
+  const domRender = bit(withAddr.detailOpens === 1 && fallback.detailOpens === 1 && unfilled.detailOpens === 1);
+  const labelRender = bit(
+    waText.includes('物流费/上门费预估') && !waText.includes('物流费预估') &&
+    fbText.includes('返程地址') && ufText.includes('返程地址'),
+  );
+  const addressRender = bit(
+    waText.includes('返程地址') && waText.includes('北京市朝阳区 1 号') &&
+    !waText.includes('默认地址（不应显示）'),
+  );
+  const addressFallback = bit(fbText.includes('返程地址') && fbText.includes('默认地址'));
+  const addressUnfilled = bit(ufText.includes('返程地址') && ufText.includes('未填写'));
+  const oldLabelAbsent = bit(allTexts.every((t) => !t.includes('上门/发回地址') && !t.includes('service_address')));
   const segmentLabelUnchanged = bit(
     waText.includes('分段物流费（实填）') && waText.includes('分段物流费登记') && waText.includes('第 1 段物流费 50.00 元'),
   );
-  const noJsErrors = bit((withAddr.errors || []).length === 0 && (emptyAddr.errors || []).length === 0);
+  const noJsErrors = bit(
+    (withAddr.errors || []).length === 0 && (fallback.errors || []).length === 0 && (unfilled.errors || []).length === 0,
+  );
 
   const ok = domRender === 1 && labelRender === 1 && addressRender === 1 &&
-    addressEmptyAbsent === 1 && segmentLabelUnchanged === 1 && noJsErrors === 1;
+    addressFallback === 1 && addressUnfilled === 1 && oldLabelAbsent === 1 &&
+    segmentLabelUnchanged === 1 && noJsErrors === 1;
   emit({
     T3727_PC_DOM_RENDER: domRender,
     T3727_PC_LABEL_RENDER: labelRender,
-    T3727_PC_ADDRESS_RENDER: addressRender,
-    T3727_PC_ADDRESS_EMPTY_ABSENT: addressEmptyAbsent,
+    T3727_PC_RETURN_ADDRESS_RENDER: addressRender,
+    T3727_PC_RETURN_ADDRESS_FALLBACK: addressFallback,
+    T3727_PC_RETURN_ADDRESS_UNFILLED: addressUnfilled,
+    T3727_PC_OLD_ADDRESS_LABEL_ABSENT: oldLabelAbsent,
     T3727_PC_SEGMENT_LABEL_UNCHANGED: segmentLabelUnchanged,
     T3727_PC_NO_JS_ERRORS: noJsErrors,
   });
-  console.error(JSON.stringify({ withAddr, emptyAddr }, null, 2));
+  console.error(JSON.stringify({ withAddr, fallback, unfilled }, null, 2));
   process.exit(ok ? 0 : 1);
 }
 

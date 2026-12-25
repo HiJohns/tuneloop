@@ -593,7 +593,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		Video            string   `json:"video"` // #2060: 试奏视频 file_key（可选，≤1 段）
 		UserInstrumentID string   `json:"user_instrument_id"`
 		TechnicianID     string   `json:"technician_id"`
-		ServiceAddress   string   `json:"service_address"` // #3727: 上门/发回地址（选填）
+		ReturnAddress    string   `json:"return_address"` // #3727: 返程地址快照（创建必填）
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
@@ -616,10 +616,14 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "video 链接过长（≤500）"})
 		return
 	}
-	// #3727: 上门/发回地址（选填）；trim 后空白归一为空（默认物流送修），>500 字符拒绝
-	serviceAddress := strings.TrimSpace(body.ServiceAddress)
-	if utf8.RuneCountInString(serviceAddress) > 500 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "上门/发回地址过长（≤500）"})
+	// #3727: 返程地址快照（创建必填）；trim 后为空拒绝，>500 字符拒绝
+	returnAddress := strings.TrimSpace(body.ReturnAddress)
+	if returnAddress == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择返程地址"})
+		return
+	}
+	if utf8.RuneCountInString(returnAddress) > 500 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "返程地址过长（≤500）"})
 		return
 	}
 	if body.UserInstrumentID != "" {
@@ -643,7 +647,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		RepairCode:       &code,
 		Description:      body.Description,
 		VideoURL:         strings.TrimSpace(body.Video), // #2060: 可选试奏视频
-		ServiceAddress:   serviceAddress,                // #3727: 可选上门/发回地址
+		ReturnAddress:    returnAddress,                 // #3727: 返程地址快照
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}

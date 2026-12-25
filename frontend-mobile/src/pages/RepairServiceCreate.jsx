@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
-import { View, Text, Textarea, Image, Video, Button, Input } from '@tarojs/components'
+import { View, Text, Textarea, Image, Video, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import { t } from '../i18n'
-import { NOTICE_BASE } from '../utils/noticeStyles.mjs'
+import { NOTICE_BASE } from '../utils/noticeStyles.mjs'; import AddressSelector from '../components/AddressSelector'; import { formatAddressSnapshot } from '../utils/addressFlow.mjs'
 
 // #1955 阶段3a RS-01：创建维修服务单（描述 + 照片 ≤6 + 试奏视频可选 ≤1 段，#2060，不填识别码）
 // 提交后展示 6 位编码（repair_code），提示用户写在物流单信息栏。
@@ -80,7 +80,7 @@ export default function RepairServiceCreate() {
       .finally(() => setTechLoading(false))
   }, [paramTechnicianId])
   const baseUrl = env.apiBaseUrl
-  const [serviceAddress, setServiceAddress] = useState('')
+  const [returnAddress, setReturnAddress] = useState(null)
   const goBack = () => nav(-1)
 
   const addPhotosH5 = (e) => {
@@ -126,7 +126,7 @@ export default function RepairServiceCreate() {
   }
 
   const submit = async () => {
-    if (!selectedId) { dialog.alert('请选择维修师'); return }
+    if (!selectedId || !returnAddress) { dialog.alert(!selectedId ? '请选择维修师' : '请选择返程地址'); return }
     if (!description.trim()) { dialog.alert('请填写问题描述'); return }
     if (photos.length === 0) { dialog.alert('请至少上传一张照片'); return }
     setSubmitting(true)
@@ -143,7 +143,7 @@ export default function RepairServiceCreate() {
           description: description.trim(),
           photos: keys,
           ...(videoKey ? { video: videoKey } : {}),
-          technician_id: selectedId, ...(serviceAddress.trim() ? { service_address: serviceAddress.trim() } : {}),
+          technician_id: selectedId, return_address: formatAddressSnapshot(returnAddress),
         }),
       })
       const result = await resp.json()
@@ -271,7 +271,7 @@ export default function RepairServiceCreate() {
           ))}
         </View>
 
-        {/* #3727: 乐器送修方式说明 + 可选上门/发回地址 */}
+        {/* #3727: 乐器送修方式说明 + 返程地址选择器 */}
         <View style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{t('乐器送修方式*')}</Text>
           <Text style={{ fontSize: 12, color: '#71717A', lineHeight: '20px' }}>
@@ -284,12 +284,7 @@ export default function RepairServiceCreate() {
             <Text style={{ color: NOTICE_BASE.color }}>{t('用户承担')}</Text>
             {t('。')}
           </Text>
-          <Text style={{ fontSize: 12, color: '#52525B', fontWeight: '500' }}>{t('上门/发回地址（选填）')}</Text>
-          <Input
-            style={{ width: '100%', height: 40, boxSizing: 'border-box', backgroundColor: '#FFFFFF', border: '1px solid #E4E4E7', borderRadius: 10, padding: '0 10px', fontSize: 13 }}
-            value={serviceAddress}
-            onInput={e => setServiceAddress(getInputValue(e))}
-            placeholder={t('请填写（上门或发回地址）')} />
+          <AddressSelector mode="return" required value={returnAddress} onChange={setReturnAddress} />
         </View>
 
         <Button disabled={submitting} onClick={submit}

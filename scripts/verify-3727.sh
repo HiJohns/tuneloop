@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # =============================================================================
 # scripts/verify-3727.sh — evidence runner for #3727
-#   维修服务线「物流费/上门费」术语统一 + 送修方式说明/地址输入 + service_address + 金额宽容解析
+#   维修服务线术语统一 + 送修方式说明 + return_address 必填快照/共享 AddressSelector + 金额宽容解析
 #
-# 用法：bash scripts/verify-3727.sh <r1|r2|r3|r4|r5|r6|all> [row ...]
+# 用法：bash scripts/verify-3727.sh <r1|r2|r3|r4|r5|r6|r7|all> [row ...]
 #   r1  docs/evidence/3727/R1-backend-address-migration.txt
 #   r2  docs/evidence/3727/R2-backend-terms-amounts.txt
 #   r3  docs/evidence/3727/R3-mobile-render-i18n.txt
 #   r4  docs/evidence/3727/R4-mobile-build-weapp.txt
 #   r5  docs/evidence/3727/R5-pc-render-build.txt
 #   r6  docs/evidence/3727/R6-docs-scope-static.txt
-#   all 顺序生成 r1..r6 并统一对账回写 RESULT 行
+#   r7  docs/evidence/3727/R7-address-selector-checkout.txt
+#   all 顺序生成 r1..r7 并统一对账回写 RESULT 行
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 RESULT: PASS|FAIL
@@ -26,10 +27,10 @@ while [ $# -gt 0 ]; do
       awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
       exit 0
       ;;
-    r1|r2|r3|r4|r5|r6) ROWS+=("$1"); shift ;;
-    all) ROWS+=(r1 r2 r3 r4 r5 r6); shift ;;
+    r1|r2|r3|r4|r5|r6|r7) ROWS+=("$1"); shift ;;
+    all) ROWS+=(r1 r2 r3 r4 r5 r6 r7); shift ;;
     *)
-      echo "usage: bash scripts/verify-3727.sh <r1|r2|r3|r4|r5|r6|all> [row ...]" >&2
+      echo "usage: bash scripts/verify-3727.sh <r1|r2|r3|r4|r5|r6|r7|all> [row ...]" >&2
       exit 2
       ;;
   esac
@@ -155,6 +156,7 @@ artifact_for() {
     r4) printf '%s\n' "$OUT_DIR/R4-mobile-build-weapp.txt" ;;
     r5) printf '%s\n' "$OUT_DIR/R5-pc-render-build.txt" ;;
     r6) printf '%s\n' "$OUT_DIR/R6-docs-scope-static.txt" ;;
+    r7) printf '%s\n' "$OUT_DIR/R7-address-selector-checkout.txt" ;;
   esac
 }
 
@@ -194,7 +196,7 @@ run_row() {
       local log="$WORK/r1-address.log" rc=0
       (
         cd "$REPO/backend" || exit 2
-        heavy go test ./handlers -run '^TestRepairServiceAddress3727$' -count=1 -v
+        heavy go test ./handlers -run '^TestRepairServiceReturnAddress3727$' -count=1 -v
       ) > "$log" 2>&1 || rc=$?
       local addr_exit=0
       [ "$rc" -eq 0 ] || addr_exit=1
@@ -202,16 +204,16 @@ run_row() {
       emit R1_GO_ADDRESS_TEST_EXIT "$addr_exit"
       expect R1_GO_ADDRESS_TEST_EXIT "$addr_exit" 0 || failed=1
       local tf="$WORK/r1-address-tokens.txt"
-      strip_ansi "$log" | grep -oE 'T3727_ADDR_[A-Z0-9_]+=[0-9-]+' > "$tf" || true
+      strip_ansi "$log" | grep -oE 'T3727_RETURN_ADDR_[A-Z0-9_]+=[0-9-]+' > "$tf" || true
       local t
-      for t in T3727_ADDR_CREATE_TRIM T3727_ADDR_CREATE_EMPTY T3727_ADDR_CREATE_TOO_LONG_REJECTED T3727_ADDR_GET_RETURNS; do
+      for t in T3727_RETURN_ADDR_CREATED T3727_RETURN_ADDR_REQUIRED_REJECTED T3727_RETURN_ADDR_TOO_LONG_REJECTED T3727_RETURN_ADDR_GET_RETURNS T3727_RETURN_ADDR_SNAPSHOT_IMMUTABLE; do
         local v; v="$(tok "$tf" "$t")"
         emit "$t" "$v"
         expect "$t" "$v" 1 || failed=1
       done
       if [ "$rc" -ne 0 ]; then
         echo "# address test failure tail:" >&2
-        strip_ansi "$log" | tail -n 80 >&2 || true
+        strip_ansi "$log" | tail -n 100 >&2 || true
       fi
 
       local dlog="$WORK/r1-migration.log" drc=0
@@ -226,14 +228,29 @@ run_row() {
       expect R1_GO_MIGRATION_TEST_EXIT "$mig_exit" 0 || failed=1
       local dtf="$WORK/r1-migration-tokens.txt"
       strip_ansi "$dlog" | grep -oE 'T3727_MIGRATION_[A-Z0-9_]+=[0-9-]+' > "$dtf" || true
-      for t in T3727_MIGRATION_ARTIFACT T3727_MIGRATION_MISSING_DETECTED T3727_MIGRATION_FILES_PAIRED; do
+      for t in T3727_MIGRATION_ARTIFACT T3727_MIGRATION_MISSING_DETECTED T3727_MIGRATION_RENAME_PAIRED T3727_MIGRATION_APPLIED_OLD_COMPAT; do
         local v; v="$(tok "$dtf" "$t")"
         emit "$t" "$v"
         expect "$t" "$v" 1 || failed=1
       done
       if [ "$drc" -ne 0 ]; then
         echo "# database test failure tail:" >&2
-        strip_ansi "$dlog" | tail -n 80 >&2 || true
+        strip_ansi "$dlog" | tail -n 100 >&2 || true
+      fi
+
+      local hlog="$WORK/r1-handler-regression.log" hrc=0
+      (
+        cd "$REPO/backend" || exit 2
+        heavy go test ./handlers -run '^(TestRepairService|TestCreateRepairService|TestRepair3656|TestReceive2116|TestStart2116|TestComplete2116|TestAdjust2116|TestListTasks2116|TestDispatch2122|TestSelectTechnician2122|TestListTasks2122|TestGet2125|TestListTasks2128|TestListMerchantRepairServices)' -count=1
+      ) > "$hlog" 2>&1 || hrc=$?
+      local reg_exit=0
+      [ "$hrc" -eq 0 ] || reg_exit=1
+      info "r1 go_handler_regression_exit=$hrc"
+      emit R1_GO_HANDLER_REGRESSION_EXIT "$reg_exit"
+      expect R1_GO_HANDLER_REGRESSION_EXIT "$reg_exit" 0 || failed=1
+      if [ "$hrc" -ne 0 ]; then
+        echo "# handler regression failure tail:" >&2
+        strip_ansi "$hlog" | tail -n 120 >&2 || true
       fi
       return "$failed"
       ;;
@@ -287,11 +304,13 @@ run_row() {
       strip_ansi "$vlog" | grep -oE 'T3727_[A-Z0-9_]+=[0-9-]+' > "$tf" || true
       local t
       for t in T3727_MOBILE_RENDER_OK T3727_CREATE_NOTICE_TEXT T3727_CREATE_HIGHLIGHT_COLOR \
-        T3727_CREATE_HIGHLIGHT_ONLY T3727_CREATE_ADDRESS_INPUT T3727_CREATE_ADDRESS_PAYLOAD \
-        T3727_CREATE_ADDRESS_EMPTY_OMIT T3727_DETAIL_TERMS_UPDATED T3727_DETAIL_OLD_TERMS_ABSENT \
-        T3727_DETAIL_ADDRESS_DISPLAY T3727_QUOTE_TERMS_UPDATED T3727_QUOTE_EMPTY_ZERO \
-        T3727_QUOTE_NEGATIVE_ALERT T3727_PAYMENT_LABEL_RENDER T3727_I18N_KEYS_PRESENT \
-        T3727_CREATE_LINES_263_267; do
+        T3727_CREATE_HIGHLIGHT_ONLY T3727_CREATE_RETURN_ADDRESS_INLINE T3727_CREATE_RETURN_ADDRESS_REQUIRED \
+        T3727_CREATE_RETURN_ADDRESS_PAYLOAD T3727_DETAIL_TERMS_UPDATED T3727_DETAIL_OLD_TERMS_ABSENT \
+        T3727_DETAIL_RETURN_ADDRESS_DISPLAY T3727_DETAIL_RETURN_ADDRESS_FALLBACK \
+        T3727_DETAIL_RETURN_ADDRESS_UNFILLED T3727_DETAIL_RETURN_ADDRESS_OLD_ABSENT \
+        T3727_STAFF_DISPATCH_RETURN_ADDRESS T3727_TECH_WORKBENCH_RETURN_ADDRESS \
+        T3727_QUOTE_TERMS_UPDATED T3727_QUOTE_EMPTY_ZERO T3727_QUOTE_NEGATIVE_ALERT \
+        T3727_PAYMENT_LABEL_RENDER T3727_I18N_KEYS_PRESENT T3727_CREATE_LINES_263_267; do
         local v; v="$(tok "$tf" "$t")"
         emit "$t" "$v"
         expect "$t" "$v" 1 || failed=1
@@ -343,11 +362,21 @@ run_row() {
       (
         cd "$MOBILE_DIR" || exit 2
         heavy ./node_modules/.bin/eslint --no-ignore -f json -o "$eslint_json" \
+          src/components/AddressSelector.jsx \
+          src/utils/addressFlow.mjs \
           src/pages/RepairServiceCreate.jsx \
           src/pages/RepairServiceDetail.jsx \
-          src/components/RepairServiceQuoteForm.jsx \
+          src/components/TechRepairSections.jsx \
+          src/pages/Checkout.jsx \
+          src/pages-weapp/Checkout.jsx \
           scripts/page-smoke/repair-service-3727.test.jsx \
-          scripts/page-smoke/shortfall-payment-param-3399.test.jsx
+          scripts/page-smoke/address-selector-3727.test.jsx \
+          scripts/page-smoke/repair-service-filepicker-3723.test.jsx \
+          scripts/page-smoke/checkout-address-save-2774.test.jsx \
+          scripts/page-smoke/checkout-duplicate-address-2979.test.jsx \
+          scripts/page-smoke/checkout-bottom-bar-3371.test.jsx \
+          scripts/page-smoke/checkout-h5-scroll-3369.test.jsx \
+          scripts/page-smoke/checkout-region-3558.test.jsx
       ) > "$eslint_log" 2>&1 || eslint_rc=$?
       local undef; undef="$(eslint_undef_count "$eslint_json")"
       local eslint_exit=0; [ "$eslint_rc" -eq 0 ] || eslint_exit=1
@@ -441,16 +470,28 @@ run_row() {
       local tf="$WORK/r5-pc-tokens.txt"
       grep -oE 'T3727_PC_[A-Z0-9_]+=[0-9-]+' "$pclog" > "$tf" || true
       local t
-      for t in T3727_PC_DOM_RENDER T3727_PC_LABEL_RENDER T3727_PC_ADDRESS_RENDER \
-        T3727_PC_ADDRESS_EMPTY_ABSENT T3727_PC_SEGMENT_LABEL_UNCHANGED T3727_PC_NO_JS_ERRORS; do
+      for t in T3727_PC_DOM_RENDER T3727_PC_LABEL_RENDER T3727_PC_RETURN_ADDRESS_RENDER \
+        T3727_PC_RETURN_ADDRESS_FALLBACK T3727_PC_RETURN_ADDRESS_UNFILLED \
+        T3727_PC_OLD_ADDRESS_LABEL_ABSENT T3727_PC_SEGMENT_LABEL_UNCHANGED T3727_PC_NO_JS_ERRORS; do
         local v; v="$(tok "$tf" "$t")"
         emit "$t" "$v"
         expect "$t" "$v" 1 || failed=1
       done
       if [ "$pcrc" -ne 0 ]; then
         echo "# pc render failure:" >&2
-        tail -n 60 "$WORK/r5-pc-render.err" >&2 || true
+        tail -n 80 "$WORK/r5-pc-render.err" >&2 || true
         failed=1
+      fi
+
+      local r18log="$WORK/r5-pc-3718.log" r18rc=0
+      heavy node scripts/verify-3718-pc.mjs > "$r18log" 2> "$WORK/r5-pc-3718.err" || r18rc=$?
+      local r18_exit=0; [ "$r18rc" -eq 0 ] || r18_exit=1
+      info "r5 pc_3718_regression_rc=$r18rc"
+      emit R5_PC_3718_REGRESSION_EXIT "$r18_exit"
+      expect R5_PC_3718_REGRESSION_EXIT "$r18_exit" 0 || failed=1
+      if [ "$r18rc" -ne 0 ]; then
+        echo "# pc 3718 regression failure:" >&2
+        tail -n 60 "$WORK/r5-pc-3718.err" >&2 || true
       fi
 
       local eslint_log="$WORK/r5-eslint.log" eslint_json="$WORK/r5-eslint.json" eslint_rc=0
@@ -490,12 +531,9 @@ run_row() {
       local v
 
       v=0
-      grep -qF 'POST /api/user/repair-services' "$api" && grep -qF 'service_address' "$api" && grep -qF '上门/发回地址过长（≤500）' "$api" && v=1
-      emit DOC3727_API_CREATE_FIELD "$v"; expect DOC3727_API_CREATE_FIELD "$v" 1 || failed=1
-
-      v=0
-      grep -qF 'repair.service_address' "$api" && grep -qF '未填为空串' "$api" && v=1
-      emit DOC3727_API_DETAIL_FIELD "$v"; expect DOC3727_API_DETAIL_FIELD "$v" 1 || failed=1
+      grep -qF 'return_address' "$api" && grep -qF '请选择返程地址' "$api" && \
+        grep -qF '返程地址过长（≤500）' "$api" && grep -qF 'repair.return_address' "$api" && v=1
+      emit DOC3727_API_RETURN_FIELD "$v"; expect DOC3727_API_RETURN_FIELD "$v" 1 || failed=1
 
       v=0
       grep -qF '并归一为 `0`' "$api" && grep -qF '报价金额不正确' "$api" && \
@@ -513,19 +551,28 @@ run_row() {
       emit DOC3727_UI_CREATE_NOTICE "$v"; expect DOC3727_UI_CREATE_NOTICE "$v" 1 || failed=1
 
       v=0
-      grep -qF '上门/发回地址（选填）' "$ui" && grep -qF '请填写（上门或发回地址）' "$ui" && v=1
-      emit DOC3727_UI_ADDRESS_INPUT "$v"; expect DOC3727_UI_ADDRESS_INPUT "$v" 1 || failed=1
+      grep -qF '返程地址 *' "$ui" && grep -qF '选择返程地址' "$ui" && \
+        grep -qF '用于维修完成后的寄回' "$ui" && grep -qF '地址加载失败，请重试' "$ui" && \
+        grep -qF '未填写' "$ui" && grep -qF 'done_repair' "$ui" && v=1
+      emit DOC3727_UI_RETURN_ADDRESS "$v"; expect DOC3727_UI_RETURN_ADDRESS "$v" 1 || failed=1
 
       v=0
-      grep -qF '乐器送修方式*' "$cases" && grep -qF 'service_address' "$cases" && v=1
+      grep -qF '共享地址选择器' "$ui" && grep -qF 'AddressSelector' "$ui" && \
+        grep -qF '选择收货地址' "$ui" && grep -qF 'autoSelectDefault' "$ui" && v=1
+      emit DOC3727_UI_CHECKOUT_SELECTOR "$v"; expect DOC3727_UI_CHECKOUT_SELECTOR "$v" 1 || failed=1
+
+      v=0
+      grep -qF '乐器送修方式*' "$cases" && grep -qF 'return_address' "$cases" && \
+        grep -qF '请选择返程地址' "$cases" && grep -qF '共享地址选择器' "$cases" && v=1
       emit DOC3727_CASE_RS01 "$v"; expect DOC3727_CASE_RS01 "$v" 1 || failed=1
 
       v=0
-      grep -qF '物流费/上门费预估' "$cases" && grep -qF '上门/发回地址' "$cases" && v=1
+      grep -qF '物流费/上门费预估' "$cases" && grep -qF '返程地址' "$cases" && \
+        grep -qF '未填写' "$cases" && grep -qF 'detail.customer.address' "$cases" && v=1
       emit DOC3727_CASE_RS12 "$v"; expect DOC3727_CASE_RS12 "$v" 1 || failed=1
 
       v=0
-      grep -qF "| service_address | varchar(500) | NOT NULL, DEFAULT '' | #3727" "$dbdoc" && v=1
+      grep -qF "| return_address | varchar(500) | NOT NULL, DEFAULT '' | #3727" "$dbdoc" && v=1
       emit DOC3727_DB_COLUMN "$v"; expect DOC3727_DB_COLUMN "$v" 1 || failed=1
 
       v=0
@@ -537,7 +584,13 @@ run_row() {
       grep -qF '上门费金额不正确' backend/handlers/repair_service.go || scope_ok=0
       grep -qF '当前状态不允许收取上门费' backend/handlers/repair_service.go || scope_ok=0
       grep -qF '添加上门费失败' backend/handlers/repair_service.go || scope_ok=0
-      local base changed forbidden
+      grep -qF '物流公司' frontend-mobile/src/pages/RepairServiceDetail.jsx || scope_ok=0
+      grep -qF '物流单号' frontend-mobile/src/pages/RepairServiceDetail.jsx || scope_ok=0
+      local doc old_doc_hit
+      for doc in "$api" "$ui" "$cases" "$dbdoc"; do
+        if grep -qF '上门/发回地址' "$doc" || grep -qF 'service_address' "$doc"; then scope_ok=0; fi
+      done
+      local base changed forbidden required_f
       base="$(git merge-base origin/develop HEAD 2>/dev/null || true)"
       if [ -n "$base" ]; then
         changed="$(git diff --name-only "$base" HEAD 2>/dev/null || true)"
@@ -546,10 +599,14 @@ run_row() {
           frontend-mobile/src/pages/RepairRequestDetail.jsx \
           frontend-mobile/src/pages/RepairQuote.jsx \
           frontend-pc/src/pages/admin/repair/RepairConfigPage.jsx \
-          frontend-mobile/src/pages/Checkout.jsx \
           frontend-mobile/src/pages/OrderDetail.jsx \
           frontend-mobile/src/pages/Payment.jsx; do
           printf '%s\n' "$changed" | grep -qxF "$forbidden" && scope_ok=0
+        done
+        for required_f in \
+          frontend-mobile/src/pages/Checkout.jsx \
+          frontend-mobile/src/pages-weapp/Checkout.jsx; do
+          printf '%s\n' "$changed" | grep -qxF "$required_f" || scope_ok=0
         done
       else
         scope_ok=0
@@ -559,6 +616,65 @@ run_row() {
 
       local cmd_exit=0; [ "$failed" -eq 0 ] || cmd_exit=1
       emit R6_CMD_EXIT "$cmd_exit"; expect R6_CMD_EXIT "$cmd_exit" 0 || failed=1
+      return "$failed"
+      ;;
+    r7)
+      if ! ensure_frontend_deps "$MOBILE_DIR"; then return 2; fi
+      if ! node22_env >/dev/null; then return 2; fi
+      local failed=0
+      local helper_log="$WORK/r7-helper.log" helper_rc=0
+      (
+        cd "$MOBILE_DIR" || exit 2
+        heavy node --test src/utils/addressFlow.test.mjs
+      ) > "$helper_log" 2>&1 || helper_rc=$?
+      local helper_exit=0; [ "$helper_rc" -eq 0 ] || helper_exit=1
+      info "r7 node_test_exit=$helper_rc"
+      emit R7_NODE_TEST_EXIT "$helper_exit"
+      expect R7_NODE_TEST_EXIT "$helper_exit" 0 || failed=1
+      local htf="$WORK/r7-helper-tokens.txt"
+      grep -oE 'T3727_ADDRESS_FLOW_HELPER=[0-9-]+' "$helper_log" > "$htf" || true
+      local hv; hv="$(tok "$htf" T3727_ADDRESS_FLOW_HELPER)"
+      emit T3727_ADDRESS_FLOW_HELPER "$hv"
+      expect T3727_ADDRESS_FLOW_HELPER "$hv" 1 || failed=1
+      if [ "$helper_rc" -ne 0 ]; then
+        echo "# helper test failure tail:" >&2
+        tail -n 80 "$helper_log" >&2 || true
+      fi
+
+      local vlog="$WORK/r7-vitest.log" vrc=0
+      (
+        cd "$MOBILE_DIR" || exit 2
+        heavy ./node_modules/.bin/vitest run --config vitest.config.js \
+          scripts/page-smoke/address-selector-3727.test.jsx \
+          scripts/page-smoke/checkout-address-save-2774.test.jsx \
+          scripts/page-smoke/checkout-duplicate-address-2979.test.jsx \
+          scripts/page-smoke/checkout-bottom-bar-3371.test.jsx \
+          scripts/page-smoke/checkout-h5-scroll-3369.test.jsx \
+          scripts/page-smoke/checkout-region-3558.test.jsx
+      ) > "$vlog" 2>&1 || vrc=$?
+      local vitest_exit=0; [ "$vrc" -eq 0 ] || vitest_exit=1
+      info "r7 vitest_exit=$vrc"
+      emit R7_VITEST_EXIT "$vitest_exit"
+      expect R7_VITEST_EXIT "$vitest_exit" 0 || failed=1
+      local tf="$WORK/r7-vitest-tokens.txt"
+      strip_ansi "$vlog" | grep -oE 'T3727_(SELECTOR|CHECKOUT)_[A-Z0-9_]+=[0-9-]+' > "$tf" || true
+      local t
+      for t in T3727_SELECTOR_RENDER_OK T3727_SELECTOR_INLINE_UNSELECTED T3727_SELECTOR_INLINE_SELECTED \
+        T3727_SELECTOR_MODAL_LIST T3727_SELECTOR_INTERNAL_SCROLL T3727_SELECTOR_DEFAULT_HIGHLIGHT \
+        T3727_SELECTOR_CONFIRM_DISABLED T3727_SELECTOR_CONFIRM_BACKFILL T3727_SELECTOR_CANCEL_KEEPS \
+        T3727_SELECTOR_ADD_VALIDATE T3727_SELECTOR_CREATE_AUTOSELECT T3727_SELECTOR_DUPLICATE_AUTOSELECT \
+        T3727_SELECTOR_ERROR_KEEPS_FORM T3727_SELECTOR_LIST_RETRY T3727_SELECTOR_NO_RAW_HTML \
+        T3727_CHECKOUT_DEFAULT_SELECTED T3727_CHECKOUT_SINGLE_ADDRESS T3727_CHECKOUT_BATCH_ADDRESS \
+        T3727_CHECKOUT_WEAPP_SINGLE T3727_CHECKOUT_WEAPP_BATCH T3727_CHECKOUT_DELIVERY_FORMAT \
+        T3727_CHECKOUT_REGRESSION_FIXED; do
+        local v; v="$(tok "$tf" "$t")"
+        emit "$t" "$v"
+        expect "$t" "$v" 1 || failed=1
+      done
+      if [ "$vrc" -ne 0 ]; then
+        echo "# selector/checkout vitest failure tail:" >&2
+        strip_ansi "$vlog" | tail -n 140 >&2 || true
+      fi
       return "$failed"
       ;;
     *)
@@ -574,7 +690,7 @@ strip_finish_lines() {
 
 all_artifacts_exist() {
   local m
-  for m in r1 r2 r3 r4 r5 r6; do
+  for m in r1 r2 r3 r4 r5 r6 r7; do
     [ -s "$(artifact_for "$m")" ] || return 1
   done
   return 0
@@ -582,7 +698,7 @@ all_artifacts_exist() {
 
 finalize() {
   local m target tmp rc=0 out
-  for m in r1 r2 r3 r4 r5 r6; do
+  for m in r1 r2 r3 r4 r5 r6 r7; do
     target="$(artifact_for "$m")"
     [ -s "$target" ] || { echo "MISSING_ARTIFACT:$target" >&2; rc=1; continue; }
     tmp="$WORK/fin-$m.txt"

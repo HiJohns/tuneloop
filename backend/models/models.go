@@ -690,9 +690,9 @@ type RepairRequest struct {
 	Description          string     `gorm:"type:text" json:"description"`
 	Photos               string     `gorm:"type:jsonb;default:'[]'" json:"photos"`
 	VideoURL             string     `gorm:"type:varchar(500)" json:"video_url"`
-	ServiceAddress       string     `gorm:"type:varchar(500);not null;default:''" json:"service_address"` // #3727: 上门/发回地址（选填；空=默认物流送修）
-	QuoteAmount          *Cents     `json:"quote_amount"`                                                 // Deprecated: v3, use repair_quotes
-	InspectionFee        *Cents     `json:"inspection_fee"`                                               // Deprecated: v3, use check_fee_snapshot
+	ReturnAddress        string     `gorm:"type:varchar(500);not null;default:''" json:"return_address"` // #3727: 返程地址快照（创建必填；历史老单为空）
+	QuoteAmount          *Cents     `json:"quote_amount"`                                                // Deprecated: v3, use repair_quotes
+	InspectionFee        *Cents     `json:"inspection_fee"`                                              // Deprecated: v3, use check_fee_snapshot
 	ShippingFee          *Cents     `json:"shipping_fee"`
 	TrackingCompany      string     `gorm:"type:varchar(100)" json:"tracking_company"`
 	TrackingNumber       string     `gorm:"type:varchar(100)" json:"tracking_number"`

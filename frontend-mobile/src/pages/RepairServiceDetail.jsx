@@ -253,6 +253,7 @@ export default function RepairServiceDetail() {
   }
 
   const rr = detail?.repair || {}
+  const returnAddress = String(rr.return_address || '').trim() || detail?.customer?.address || '未填写'
 
   const selectTechnician = async (techId) => {
     setBusy(true)
@@ -547,12 +548,10 @@ export default function RepairServiceDetail() {
             </Text>
           </View>
           <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.description || '（无描述）'}</Text>
-          {rr.service_address ? (
-            <View style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Text style={{ fontSize: 12, color: '#71717A' }}>{t('上门/发回地址')}</Text>
-              <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.service_address}</Text>
-            </View>
-          ) : null}
+          <View style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Text style={{ fontSize: 12, color: '#71717A' }}>{t('返程地址')}</Text>
+            <Text style={{ fontSize: 13, color: '#3F3F46' }}>{returnAddress}</Text>
+          </View>
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (
@@ -1088,10 +1087,10 @@ export default function RepairServiceDetail() {
             {rr.status === 'done_repair' && (
               <>
                 <Text style={labelStyle}>寄回物流（顾客收件信息）</Text>
-                {detail.customer ? (
+                {(detail.customer || rr.return_address) ? (
                   <View style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <Text style={labelStyle}>收件人：{detail.customer.name || '-'} {detail.customer.phone || ''}</Text>
-                    {detail.customer.address ? <Text style={labelStyle}>{detail.customer.address}</Text> : null}
+                    <Text style={labelStyle}>收件人：{detail.customer?.name || '-'} {detail.customer?.phone || ''}</Text>
+                    <Text style={labelStyle}>{returnAddress}</Text>
                   </View>
                 ) : null}
                 <Text style={labelStyle}>物流公司</Text>

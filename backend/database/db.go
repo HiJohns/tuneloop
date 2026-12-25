@@ -524,8 +524,8 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261219001, "repair_requests", "adjust_material_cents", "维修服务加价后新物料费列（#3662）"},
 	// #3656：维修工单创建人列（可空，历史不回填）。
 	{20261220001, "repair_requests", "created_by", "维修工单创建人列（#3656）"},
-	// #3727：维修服务上门/发回地址列（选填；空=默认物流送修）。
-	{20261224001, "repair_requests", "service_address", "维修服务上门/发回地址列（#3727）"},
+	// #3727：维修服务返程地址列（保留 001 历史迁移，002 将 service_address 重命名为 return_address）。
+	{20261224002, "repair_requests", "return_address", "维修服务返程地址列（#3727）"},
 	// #3720：维修服务加价后新物流费列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	// 版本号在集成合并时由 20261224001 顺延为 20261225001（20261224001 已被 #3727 占用）。
 	{20261225001, "repair_requests", "adjust_logistics_cents", "维修服务加价后新物流费列（#3720）"},

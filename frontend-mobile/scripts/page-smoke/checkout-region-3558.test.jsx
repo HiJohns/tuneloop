@@ -62,6 +62,9 @@ async function renderWithCapture(element, waitMs = 150) {
   window.addEventListener('unhandledrejection', onRejection)
   try {
     render(element)
+    // #3727：共享地址选择器内联态 → 打开弹窗（无地址时直接进入新建表单）
+    await screen.findByText('选择收货地址', {}, { timeout: 5000 })
+    fireEvent.click(screen.getByText('选择收货地址'))
     await screen.findByPlaceholderText('姓名', {}, { timeout: 5000 })
     await new Promise((resolve) => setTimeout(resolve, waitMs))
   } catch (error) {
@@ -129,10 +132,10 @@ beforeEach(() => {
     const grid = regionGrid()
     const gridTwo = grid && String(grid.className || '').includes('grid-cols-2') && !String(grid.className || '').includes('grid-cols-3') ? 1 : 0
 
-    fireEvent.input(screen.getByPlaceholderText('姓名'), { target: { value: '张三' } })
-    fireEvent.input(screen.getByPlaceholderText('手机号'), { target: { value: '13800000000' } })
-    fireEvent.input(screen.getByPlaceholderText('详细地址'), { target: { value: '某路1号' } })
-    fireEvent.click(screen.getByText('提交订单'))
+    fireEvent.change(screen.getByPlaceholderText('姓名'), { target: { value: '张三' } })
+    fireEvent.change(screen.getByPlaceholderText('手机号'), { target: { value: '13800000000' } })
+    fireEvent.change(screen.getByPlaceholderText('详细地址'), { target: { value: '某路1号' } })
+    fireEvent.click(screen.getByText('保存地址'))
 
     await waitFor(() => expect(api.captured.addressPost).toBeTruthy())
     const body = api.captured.addressPost

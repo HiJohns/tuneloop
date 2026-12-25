@@ -5231,12 +5231,12 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.1 创建维修服务单（用户）
 **接口**: `POST /api/user/repair-services`
-**请求**: `{description, photos[], video?, user_instrument_id?, technician_id, service_address?}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；**#3727：`service_address` 可选**（string，trim 后 ≤500 字符；空白归一为空/未填；不填、不传或空串按未填处理，落 `repair_requests.service_address=''`，空值=默认物流送修）；不填识别码
+**请求**: `{description, photos[], video?, user_instrument_id?, technician_id, return_address}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；**#3727：`return_address` 必填**（string，地址快照；trim 后缺失/空串/纯空白返回 `40002`「请选择返程地址」；>500 字符返回 `40002`「返程地址过长（≤500）」；落 `repair_requests.return_address`；快照格式 = 收件人 + 手机号 + 省市区 + 详细地址 + 可选邮编，与 `orders.delivery_address` 同一 helper）；不填识别码
 **响应**: 返回 `repair_code`（6 位唯一编码，数字+大写字母，冲突重试）
 **说明**: 分配 6 位编码并展示「请将该编码写在物流单信息栏」
 **副作用（#2090）**: 通知锁定的维修师（`action_type=repair_svc_quote`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 用户本人
-**错误**: 40002（含 #3727 `service_address` 超 500 字符「上门/发回地址过长（≤500）」）/ 50000
+**错误**: 40002（含 #3727 `return_address` 必填「请选择返程地址」/ 超 500 字符「返程地址过长（≤500）」）/ 50000
 
 #### 7.15.2 维修服务单列表（我的）
 **接口**: `GET /api/user/repair-services`
@@ -5284,7 +5284,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新修理费总价 = 新工时费 + 新物料费，不含物流；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`adjust_logistics_cents`（#3720 加价后新物流费，全量绝对值含原预估；未传该字段的历史/旧 payload 为 null，旧 payload 显式传入时落库非 NULL，读取回落 `quote_logistics_cents`）、`quote_status`；**#3727：`repair.service_address` 返回上门/发回地址（未填为空串 `""`；空值=默认物流送修）**
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新修理费总价 = 新工时费 + 新物料费，不含物流；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`adjust_logistics_cents`（#3720 加价后新物流费，全量绝对值含原预估；未传该字段的历史/旧 payload 为 null，旧 payload 显式传入时落库非 NULL，读取回落 `quote_logistics_cents`）、`quote_status`；**#3727：`repair.return_address` 返回创建时保存的返程地址快照（历史老单可能为空串 `""`；快照不随地址簿修改/删除变化）；`customer.address` 仍为默认地址供历史 fallback**
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
 **支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
 **报价展示口径（#3718/#3720）**: 客户端仅使用详情 `repair` 既有字段派生展示（后端字段/公式不变）：`报价合计（不含物流费） = quote_repair_cents + quote_material_cents`；`报价合计（含物流费） = 报价合计（不含物流费） + quote_logistics_cents`；拆分加价 `新总价（不含物流费） = adjusted_quote_cents`，历史加价 `新总价（不含物流费） = adjusted_quote_cents + quote_material_cents`；`加价后合计（含物流费） = 新总价（不含物流费） + 有效物流费`，有效物流费 = `adjust_logistics_cents ?? quote_logistics_cents`（未传/历史 NULL 回落 `quote_logistics_cents`，空值按 0）；拆分加价详情/响应卡另展示 `加价后物流费` 行（有效物流费）。
@@ -5634,6 +5634,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 ---
+
+> **前端共享选择器消费契约（#3727）**：`GET /api/user/addresses` 返回地址列表（共享 `AddressSelector` 弹窗内部滚动，自动高亮当前已选或 `is_default` 地址，用户确认后才回填）；`POST /api/user/addresses` 成功返回地址对象（HTTP 201 / `code:20000`，保存后自动选中并回填）；重复地址返回 HTTP 409 / `code:40900` + `data.address_id`（按 #2979 提示「该地址已存在，已为您选中」后自动选中既有地址）；`40002` 与网络错误保留表单并提示，不静默吞错。快照格式统一由 `formatAddressSnapshot` 生成（收件人 + 手机号 + 省市区 + 详细地址 + 可选邮编），与 `orders.delivery_address` 共用同一 helper。
 
 #### 8.10.2 新增地址
 
