@@ -283,7 +283,10 @@ class Worktree:
         self.repo = repo
         self.commit = commit
         self.name = name
-        base = os.environ.get("RELEASE_WORKTREE_BASE", "/tmp/opencode/tuneloop-release")
+        # /tmp is a small tmpfs on the build host; keep release worktrees on
+        # the root filesystem (configurable via RELEASE_WORKTREE_BASE).
+        default_base = str(Path.home() / ".cache" / "opencode-release")
+        base = os.environ.get("RELEASE_WORKTREE_BASE", default_base)
         Path(base).mkdir(parents=True, exist_ok=True)
         self.path = os.path.join(base, f"{name}-{utc_stamp()}-{os.getpid()}")
         self.created = False
@@ -295,7 +298,12 @@ class Worktree:
         if os.path.exists(self.path):
             raise ReleaseError(f"worktree path already exists: {self.path}")
         logger.info(f"creating build worktree at {self.path} ({self.commit[:12]})")
-        git(self.repo, "worktree", "add", "--detach", self.path, self.commit)
+        try:
+            git(self.repo, "worktree", "add", "--detach", self.path, self.commit)
+        except Exception:
+            git(self.repo, "worktree", "remove", "--force", self.path, check=False)
+            git(self.repo, "worktree", "prune", check=False)
+            raise
         self.created = True
         # Link node_modules (and other ignored dependency dirs) from the main checkout.
         hook = os.path.join(self.repo, "scripts", "worktree-post-create.sh")

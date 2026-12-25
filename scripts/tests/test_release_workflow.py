@@ -303,6 +303,7 @@ def run_core(fx: dict, script: str, args: list[str], extra_env: dict | None = No
         "OPENCODE_MODEL": "test",
         "RELEASE_POLL_ATTEMPTS": "1",
         "RELEASE_POLL_INTERVAL": "0",
+        "RELEASE_WORKTREE_BASE": str(fx["root"] / "wt"),
     })
     if extra_env:
         env.update(extra_env)

@@ -59,7 +59,7 @@
 
 ## 构建隔离
 
-`prerelease_core.py` / `release_prod.py` 通过 `git worktree add --detach` 在 `/tmp/opencode/tuneloop-release/` 创建临时 worktree，运行 `scripts/worktree-post-create.sh` 链接 `node_modules`，并软链 gitignored 的小程序私钥，结束后移除；当前开发分支/未提交改动不受影响。
+`prerelease_core.py` / `release_prod.py` 通过 `git worktree add --detach` 在 `~/.cache/opencode-release/`（可用 `RELEASE_WORKTREE_BASE` 覆盖；不用小容量 `/tmp` tmpfs）创建临时 worktree，运行 `scripts/worktree-post-create.sh` 链接 `node_modules`，并软链 gitignored 的小程序私钥，结束后移除；当前开发分支/未提交改动不受影响。
 
 ## 测试与本地检查
 
