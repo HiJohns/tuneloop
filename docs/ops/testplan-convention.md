@@ -1,6 +1,6 @@
 # TestPlan 约定（status:readyForConfirm → 测试计划）
 
-> 适用于 tuneloop 的正式验收状态机（`status:waitForConfirm` → `status:readyForConfirm`）。实现：`scripts/testplan_attach.py`（自动编组）+
+> 适用于 tuneloop 的正式验收状态机（`status:waitForConfirm` → `status:readyForConfirm`）。实现：`scripts/testplan_attach.py`（自动编组）、`scripts/testplan_result.py`（结果回评）+
 > `~/.config/opencode/scripts/ready-for-confirm.sh`（状态迁移）。本文件是两者的共同口径。
 
 ## C1 归属不变式（强制）
@@ -43,7 +43,7 @@
 
 ## C4 计划单内容
 
-沿用 `/testplan` 模板，并补充：
+沿用 testplan 模板，并补充：
 
 - `验收方式` 逐项标注：`auto`（可脚本化）/ `human`（UI/真机）/ `ops`（需授权）；
 - `阻塞归属`：`owner-auth` / `external:<单号>` / `device` / `none`（收口时据此判 `SKIP[external]` 或 `INVALID_SKIP`）；
@@ -54,13 +54,13 @@
 - 计划保持 open 直到 `MISSING=0`、`INVALID_SKIP=0` 且所有 FAIL 根因已交接；
   **FAIL 不阻止关闭计划**；
 - 计划 open 超过 **14 天**且有未结论项 → 每周一提醒（只评论，不新建 Issue）；
-- 计划关闭后，其 items 的 `grouped` 保留，直到 `/testplan result` 收口对应验收单。
+- 计划关闭后，其 items 的 `grouped` 保留，直到 `/prerelease result` 收口对应验收单。
 
 ## C6 与验收状态机的关系
 
 - 计划是验收容器，**不写 `status:*`**；
 - 组候选唯一口径为正式 `status:readyForConfirm`；旧 bare `readyForConfirm` 标签已废弃（见一次性迁移）；
-- `confirm pass|fail` 仍由 `/testplan result`（旧）或验收状态机（新）执行，二选一。
+- `confirm pass|fail` 仍由 `/prerelease result`（旧）或验收状态机（新）执行，二选一。
 
 ## C7 自动化
 
@@ -88,6 +88,6 @@ python3 scripts/testplan_attach.py --repo <repo> --apply
 - 计划关闭后不复活；后续发布/设备补测用**新的** testplan 覆盖。
 - 本次范例：#3141 关闭，iOS 未覆盖项转入 #3382 `weapp-ios-retest`，地址问题
   继续由 #3369 / #3371 跟踪。
-- `/testplan result` 支持 `PASS` / `FAIL` / `SKIP[external]` / `DEFER`（`BLOCKED` 同义）；
+- `/prerelease result` 支持 `PASS` / `FAIL` / `SKIP[external]` / `DEFER`（`BLOCKED` 同义）；
   `DEFER` 必须带 `blocked_by=` / `retest_plan=`，不改 Issue；`--no-issue-close`
   可只记录结果并关闭计划，实现“计划 / Issue 收口解耦”。（#3384）

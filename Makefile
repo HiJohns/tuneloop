@@ -129,7 +129,7 @@ weapp-upload-dev:
 	@test -d $(WEAPP_RELEASE_DIR)/weapp-pre/$(VERSION)/dist-weapp || (echo "ERROR: archive '$(WEAPP_RELEASE_DIR)/weapp-pre/$(VERSION)' not found — run 'make weapp-build-pre VERSION=$(VERSION)' first"; exit 1)
 	@cd frontend-mobile && \
 	node_modules/.bin/miniprogram-ci upload \
-		--pp ../$(WEAPP_RELEASE_DIR)/weapp-pre/$(VERSION)/dist-weapp \
+		--pp $(abspath $(WEAPP_RELEASE_DIR)/weapp-pre/$(VERSION)/dist-weapp) \
 		--pkp private.wxcb44a1be70e356ed.key \
 		--appid wxcb44a1be70e356ed \
 		--uv $(or $(APP_VERSION),1.0.0-dev) \
@@ -139,7 +139,7 @@ weapp-upload-prod:
 	@test -d $(WEAPP_RELEASE_DIR)/weapp-prod/$(VERSION)/dist-weapp || (echo "ERROR: archive '$(WEAPP_RELEASE_DIR)/weapp-prod/$(VERSION)' not found — run 'make weapp-build-prod VERSION=$(VERSION)' first"; exit 1)
 	@cd frontend-mobile && \
 	node_modules/.bin/miniprogram-ci upload \
-		--pp ../$(WEAPP_RELEASE_DIR)/weapp-prod/$(VERSION)/dist-weapp \
+		--pp $(abspath $(WEAPP_RELEASE_DIR)/weapp-prod/$(VERSION)/dist-weapp) \
 		--pkp private.wxcb44a1be70e356ed.key \
 		--appid wxcb44a1be70e356ed \
 		--uv $(or $(APP_VERSION),1.0.0) \
@@ -181,9 +181,12 @@ init: install
 TIMESTAMP := $(shell date +%Y%m%d-%H%M%S)
 GIT_HASH := $(shell git rev-parse --short HEAD)
 VERSION := $(shell cat VERSION 2>/dev/null || echo "dev")
-RELEASE_DIR := /opt/flow
+# Local staging only; the package is uploaded to Seafile and deployed on
+# cadenza (preprod). Defaults live under ignored repo-local dirs so `make
+# release` no longer assumes a local /opt/flow (which only exists on cadenza).
+RELEASE_DIR ?= $(CURDIR)/releases
 PKG_NAME := tuneloop-pre_$(TIMESTAMP)_$(GIT_HASH)
-RELEASE_BUILD := /tmp/release_build_$(TIMESTAMP)
+RELEASE_BUILD ?= $(CURDIR)/tmp/release_build_$(TIMESTAMP)
 
 # Release data-change static gate (#3305): release's first prerequisite; a FAIL
 # aborts packaging and deployment. The refusal policy lives only in the wrapper
@@ -246,16 +249,18 @@ release: release-preflight clean-prerelease
 	@echo "=========================================="
 	@echo "Uploading $(PKG_NAME).zip via Seafile (work-time safe)..."
 	@echo "=========================================="
-	# 1. Copy release package as test.zip (fixed name keeps the Seafile
-	#    share link stable so cadenza download.sh always fetches the newest)
-	cp $(RELEASE_DIR)/$(PKG_NAME).zip ~/test.zip
-	@echo "Prepared ~/test.zip (== $(PKG_NAME).zip)"
+	# 1. Stage a copy named test.zip (fixed name keeps the Seafile share link
+	#    stable so cadenza download.sh always fetches the newest).
+	mkdir -p $(RELEASE_DIR)/.upload
+	cp $(RELEASE_DIR)/$(PKG_NAME).zip $(RELEASE_DIR)/.upload/test.zip
+	@echo "Prepared $(RELEASE_DIR)/.upload/test.zip (== $(PKG_NAME).zip)"
 	# 2. Upload test.zip to Seafile (replaces existing file, share link unchanged)
-	bash ~/scripts/upload_to_seafile.sh ~/test.zip /debug/uem-core/5.2/test
+	bash ~/scripts/upload_to_seafile.sh $(RELEASE_DIR)/.upload/test.zip /debug/uem-core/5.2/test
 	@echo "Upload complete -> Seafile /debug/uem-core/5.2/test/test.zip"
 	# 3. Trigger prerelease deployment on cadenza (downloads + deploy.sh)
 	ssh cadenza "~/download.sh $(PKG_NAME).zip"
 	@echo "Deploy triggered on cadenza (download.sh $(PKG_NAME).zip)"
+	rm -f $(RELEASE_DIR)/.upload/test.zip
 
 # Backward-compatible alias
 prerelease: release

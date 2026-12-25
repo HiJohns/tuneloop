@@ -37,7 +37,8 @@ make weapp-build-prod VERSION=YYYYMMDD-HHMMSS_COMMITID   # 生成 releases/weapp
 make weapp-upload-prod VERSION=YYYYMMDD-HHMMSS_COMMITID APP_VERSION=1.0.<x> DESC="release note"
 # 注意：VERSION 必须命令行显式传（Makefile 的 $(origin VERSION) 判断，否则回退 1.0.0）
 
-# tuneloop（后端 + PC + H5）——make release 默认产出预生产包并自动部署到 pre！
+# tuneloop（后端 + PC + H5）——make release 默认产出到本地 releases/（ignored）并自动上传/部署到预生产；
+# 推荐直接用 /prerelease（bash scripts/prerelease.sh --apply，包含 weapp/健康检查/Dashboard/ready/testplan）
 make release
 # 注意：make release 不含 weapp（见上方单独构建/上传）；后端 VERSION 用 VERSION 文件，前端版本自动取 git 短码。
 # 注意：make release 已内置 release-preflight 静态门禁；失败即中止打包与部署

@@ -14,7 +14,7 @@
      `[TestPlan] <key> <YYYY-MM-DD>`（label 仅 testPlan）；
   5. 原单加 `grouped`（保留已有 status:readyForConfirm 状态），并留一条并入评论。
 
-约定：docs/ops/testplan-convention.md（本脚本与 `/testplan` 命令共用）。
+约定：docs/ops/testplan-convention.md（本脚本由 `/prerelease` 与 `scripts/testplan_result.py` 共用）。
 """
 from __future__ import annotations
 
@@ -206,7 +206,7 @@ def make_body(key: str, issues: list[dict]) -> str:
 
 ## 结果
 
-测试完成后在本单评论 `## Test Results`，然后执行 `/testplan result <本单号> apply`。
+测试完成后在本单评论 `## Test Results`，然后执行 `/prerelease result <本单号> apply`。
 
 ## Refs
 
@@ -389,7 +389,7 @@ def main() -> int:
                 continue
             run(["gh", "issue", "edit", str(it["number"]), "--add-label", "grouped"])
             run(["gh", "issue", "comment", str(it["number"]), "--body",
-                 "已并入测试计划（见对应 `[TestPlan]` 单）；结果由 `/testplan result` 处理。"])
+                 "已并入测试计划（见对应 `[TestPlan]` 单）；结果由 `/prerelease result` 处理。"])
             attached.append(it["number"])
 
     result = {
