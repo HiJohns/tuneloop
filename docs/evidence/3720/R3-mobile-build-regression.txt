@@ -1,4 +1,4 @@
-# build=1.0.46999fcd6bf5 # commit=46999fcd6bf525f737c36166139a4e79de3e617d # dirty=false
+# build=1.0.bddfb05b7710 # commit=bddfb05b7710fbb31d7f00a197bc9ca6b200b6ce # dirty=false
 # r3 eslint_rc=0 no_undef=0
 MOBILE_ESLINT_EXIT=0
 MOBILE_ESLINT_UNDEF=0
