@@ -12,7 +12,7 @@ import { photoSrc } from '../utils/media'
 import ImageUploader from './ImageUploader'
 import RepairServiceQuoteForm from './RepairServiceQuoteForm'
 import RepairServiceAdjustForm from './RepairServiceAdjustForm'
-import { adjustBaseCents, adjustAlreadyAccepted } from '../utils/repairService'
+import { adjustBaseCents, adjustAlreadyAccepted, adjustDisplayTotalCents } from '../utils/repairService'
 import SegmentedTabs from './SegmentedTabs'
 import { t } from '../i18n'
 
@@ -25,11 +25,7 @@ const svcStatusLabels = {
   done_repair: '待发回', closed: '已结算', cancelled: '已取消',
 }
 // RS-12：每项金额与待办提示
-const svcAmount = (rr) => {
-  const cents = rr.adjusted_quote_cents != null ? rr.adjusted_quote_cents
-    : (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
-  return `¥${formatCents(cents)}`
-}
+const svcAmount = (rr) => `¥${formatCents(adjustDisplayTotalCents(rr))}`
 const svcTodo = (rr) => ({
   pending_quote: '等待用户接受报价',
   pending_payment: '等待用户支付',
@@ -376,6 +372,7 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
                     serviceId={rr.id}
                     baseLaborCents={base.laborCents}
                     baseMaterialCents={base.materialCents}
+                    baseLogisticsCents={base.logisticsCents}
                     onSubmitted={() => { setExpanded(''); fetchLists() }}
                     onCancel={() => setExpanded('')}
                   />

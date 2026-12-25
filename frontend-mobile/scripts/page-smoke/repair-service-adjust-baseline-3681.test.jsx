@@ -44,7 +44,7 @@ describe('FORM 全量口径/基准/下限/本次增加/单项提示', () => {
     const alertSpy = vi.spyOn(dialog, 'alert').mockImplementation(() => {})
 
     render(<RepairServiceAdjustForm serviceId="svc-3681" baseLaborCents={20000} baseMaterialCents={3000} />)
-    const baseLine = !!screen.queryByText('原报价：工时费 ¥200.00 + 物料费 ¥30.00 = ¥230.00')
+    const baseLine = !!screen.queryByText('原报价：工时费 ¥200.00 + 物料费 ¥30.00 + 物流费 ¥0.00 = ¥230.00')
     const labels = !!screen.queryByText('新工时费（全量，含原价）') &&
       !!screen.queryByText('新物料费（全量，含原价，可空）') &&
       !!screen.queryByPlaceholderText('全量，如 250') &&

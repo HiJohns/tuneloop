@@ -49,7 +49,7 @@ describe('FORM 预填与数字约束', () => {
     const materialInput = screen.getByPlaceholderText('全量，如 30')
     const prefilled = laborInput.value === '200' &&
       materialInput.value === '30' &&
-      !!screen.queryByText('原报价：工时费 ¥200.00 + 物料费 ¥30.00 = ¥230.00')
+      !!screen.queryByText('原报价：工时费 ¥200.00 + 物料费 ¥30.00 + 物流费 ¥0.00 = ¥230.00')
     emit(`UI_PREFILL_VALUES=${bit(prefilled)}`)
     expect(prefilled).toBe(true)
 
@@ -144,8 +144,8 @@ describe('ENTRY 工作台/详情入口预填可达性', () => {
     const laborInput = screen.getByPlaceholderText('全量，如 250')
     const materialInput = screen.getByPlaceholderText('全量，如 30')
     const workbenchOk = laborInput.value === '200' && materialInput.value === '30' &&
-      !screen.queryByText('新总价不能低于原报价合计（¥230.00）') &&
-      (document.body.textContent || '').includes('¥230.00')
+      !screen.queryByText('新总价不能低于原报价合计（¥280.00）') &&
+      (document.body.textContent || '').includes('¥280.00')
     emit(`UI_WORKBENCH_PREFILL_NO_ERROR=${bit(workbenchOk)}`)
     expect(workbenchOk).toBe(true)
   })
@@ -189,8 +189,8 @@ describe('ENTRY 工作台/详情入口预填可达性', () => {
     const laborInput = screen.getByPlaceholderText('全量，如 250')
     const materialInput = screen.getByPlaceholderText('全量，如 30')
     const detailOk = laborInput.value === '200' && materialInput.value === '30' &&
-      !screen.queryByText('新总价不能低于原报价合计（¥230.00）') &&
-      (document.body.textContent || '').includes('¥230.00')
+      !screen.queryByText('新总价不能低于原报价合计（¥280.00）') &&
+      (document.body.textContent || '').includes('¥280.00')
     emit(`UI_DETAIL_PREFILL_NO_ERROR=${bit(detailOk)}`)
     expect(detailOk).toBe(true)
   })

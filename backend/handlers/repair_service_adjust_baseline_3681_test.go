@@ -52,7 +52,7 @@ func TestRepairService3681_LowerBoundValidation(t *testing.T) {
 		"adjust_type": "optional", "adjust_note": "低于基准",
 	})
 	belowOK := httpCode == http.StatusBadRequest && resp["code"] == float64(40002) &&
-		strings.Contains(msgOf(resp), "新总价不能低于原报价合计（¥230.00）")
+		strings.Contains(msgOf(resp), "新总价不能低于原报价合计（¥280.00）")
 	assertUnchanged("split below baseline")
 	emit3681("ADJ_BASELINE_BELOW_REJECTED", belowOK)
 
@@ -66,7 +66,7 @@ func TestRepairService3681_LowerBoundValidation(t *testing.T) {
 		"adjust_type": "mandatory", "adjust_note": "旧 payload 低于基准",
 	})
 	legacyOK := httpCode == http.StatusBadRequest && resp["code"] == float64(40002) &&
-		strings.Contains(msgOf(resp), "新总价不能低于原报价合计（¥230.00）")
+		strings.Contains(msgOf(resp), "新总价不能低于原报价合计（¥280.00）")
 	assertUnchanged("legacy below baseline")
 	emit3681("ADJ_LEGACY_BELOW_BASELINE_REJECTED", legacyOK)
 
