@@ -21,6 +21,7 @@
 #   WAIT_CONFIRM_MIN_COUNT       backlog count threshold (default 5)
 #   WAIT_CONFIRM_MAX_WAIT_MIN    oldest wait threshold minutes (default 10)
 #   WAIT_CONFIRM_COOLDOWN_MIN    min interval between automatic triggers (default 20)
+#   WAIT_CONFIRM_FAILURE_COOLDOWN_MIN min retry interval after a failed prerelease (default 5)
 #   WAIT_CONFIRM_QUIET_WINDOWS   peak quiet windows (default 09:00-12:00,14:00-18:00)
 #   WAIT_CONFIRM_QUIET_TZ        quiet timezone (default Asia/Shanghai)
 #   WAIT_CONFIRM_IGNORE_QUIET    1 = ignore quiet policy (default 0)
@@ -49,6 +50,7 @@ STATE_DIR="${WAIT_CONFIRM_STATE_DIR:-$HOME/.local/state/opencode/wait-confirm}"
 MIN_COUNT="${WAIT_CONFIRM_MIN_COUNT:-5}"
 MAX_WAIT_MIN="${WAIT_CONFIRM_MAX_WAIT_MIN:-10}"
 COOLDOWN_MIN="${WAIT_CONFIRM_COOLDOWN_MIN:-20}"
+FAILURE_COOLDOWN_MIN="${WAIT_CONFIRM_FAILURE_COOLDOWN_MIN:-5}"
 QUIET_WINDOWS="${WAIT_CONFIRM_QUIET_WINDOWS:-09:00-12:00,14:00-18:00}"
 QUIET_TZ="${WAIT_CONFIRM_QUIET_TZ:-Asia/Shanghai}"
 IGNORE_QUIET="${WAIT_CONFIRM_IGNORE_QUIET:-0}"
@@ -108,6 +110,13 @@ if [ "$FORCE" != "1" ] && [ -f "$STATE" ]; then
     log "SKIP:cooldown since=${since}m < ${COOLDOWN_MIN}m"
     exit 0
   fi
+  fail_epoch="$(jq -r '.last_failure_epoch // 0' "$STATE" 2>/dev/null || echo 0)"
+  [ "$fail_epoch" -gt 0 ] || fail_epoch=0
+  since_fail=$(( ( $(date +%s) - fail_epoch ) / 60 ))
+  if [ "$fail_epoch" -gt 0 ] && [ "$since_fail" -lt "$FAILURE_COOLDOWN_MIN" ]; then
+    log "SKIP:failure-cooldown since=${since_fail}m < ${FAILURE_COOLDOWN_MIN}m"
+    exit 0
+  fi
 fi
 
 [ -f "$PRERELEASE_BIN" ] || die "shared prerelease entry missing: $PRERELEASE_BIN"
@@ -127,7 +136,10 @@ if [ "$rc" = "75" ]; then
   exit 0
 fi
 if [ "$rc" != "0" ]; then
-  log "FAIL:prerelease rc=$rc (see log above / repo tmp/release)"
+  [ -f "$STATE" ] || echo '{}' > "$STATE"
+  jq --argjson at "$(date +%s)" --argjson rc "$rc"     '. + {last_failure_epoch:$at, last_failure_rc:$rc}' "$STATE" >"$STATE.tmp" 2>/dev/null \
+    && mv "$STATE.tmp" "$STATE" || rm -f "$STATE.tmp"
+  log "FAIL:prerelease rc=$rc (see log above / repo tmp/release); cooldown=${FAILURE_COOLDOWN_MIN}m"
   exit 2
 fi
 

@@ -10,6 +10,7 @@ Dashboard Issue release notes and clears the prerelease table.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -22,7 +23,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_lib import (  # noqa: E402
     Dashboard, Logger, ReleaseError, Worktree, build_matches_commit, clean_env,
-    collect_service_evidence, default_repo, format_weapp_state, git, git_text,
+    collect_service_evidence, default_repo, format_weapp_state, gh_issue_view, git, git_text,
     make_bin, remote_capture, remote_config, remote_snapshot,
     resolve_build_commit, rollback_environment, semver_tuple, service_health_check,
     utc_iso, utc_stamp, poll_attempts, poll_interval,
@@ -148,18 +149,25 @@ def main() -> int:
         try:
             d = dashboard or Dashboard.find(repo)
             if d is not None:
-                msg = [
-                    "## Production Release FAILED",
-                    "",
-                    f"- time: {utc_iso()}",
-                    f"- reason: {reason}",
-                    f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
-                ]
-                if problems:
-                    msg += ["", "### problems", *[f"- {x}" for x in problems]]
-                if need_rb:
-                    msg += [f"- rollback_ok: {int(rollback_ok)}"]
-                d.comment("\n".join(msg), logger)
+                key = hashlib.sha256((reason + "\n" + "\n".join(problems)).encode()).hexdigest()[:12]
+                marker = f"<!-- production-failure:v1 key={key} -->"
+                existing = gh_issue_view(repo, d.number, "comments").get("comments", []) or []
+                if any(marker in (c.get("body") or "") for c in existing):
+                    logger.info(f"duplicate dashboard failure comment suppressed (key={key})")
+                else:
+                    msg = [
+                        "## Production Release FAILED",
+                        "",
+                        f"- time: {utc_iso()}",
+                        f"- reason: {reason}",
+                        f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
+                    ]
+                    if problems:
+                        msg += ["", "### problems", *[f"- {x}" for x in problems]]
+                    if need_rb:
+                        msg += [f"- rollback_ok: {int(rollback_ok)}"]
+                    msg += ["", marker]
+                    d.comment("\n".join(msg), logger)
         except Exception as exc:  # noqa: BLE001
             logger.warn(f"could not post failure comment to dashboard: {exc}")
         for wt in (gate_wt, weapp_wt):

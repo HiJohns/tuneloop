@@ -18,6 +18,7 @@ This is the single implementation used by both `/prerelease` (manual) and
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -30,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_lib import (  # noqa: E402
     Dashboard, Logger, ReleaseError, Worktree, build_matches_commit, bump_patch_version,
     clean_env, collect_service_evidence, default_repo, diff_paths, docs_only, format_weapp_state,
-    gh_bin, gh_list_open_issues, git, git_text, is_ancestor, make_bin, preprod_health_snapshot,
+    gh_bin, gh_issue_view, gh_list_open_issues, git, git_text, is_ancestor, make_bin, preprod_health_snapshot,
     remote_config, remote_snapshot, resolve_build_commit, resolve_commit, rollback_environment,
     poll_attempts, poll_interval,
     server_relevant_paths, service_health_check, utc_iso, utc_now, utc_stamp, weapp_relevant_paths,
@@ -307,18 +308,25 @@ def main() -> int:
         try:
             dash = Dashboard.find(repo)
             if dash is not None:
-                msg = [
-                    "## Prerelease FAILED",
-                    "",
-                    f"- time: {utc_iso()}",
-                    f"- reason: {reason}",
-                    f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
-                ]
-                if problems:
-                    msg += ["", "### problems", *[f"- {x}" for x in problems]]
-                if server_deployed or deploy_started:
-                    msg += [f"- rollback: attempted={rollback_info.get('zip', '')}"]
-                dash.comment("\n".join(msg), logger)
+                key = hashlib.sha256((reason + "\n" + "\n".join(problems)).encode()).hexdigest()[:12]
+                marker = f"<!-- prerelease-failure:v1 key={key} -->"
+                existing = gh_issue_view(repo, dash.number, "comments").get("comments", []) or []
+                if any(marker in (c.get("body") or "") for c in existing):
+                    logger.info(f"duplicate dashboard failure comment suppressed (key={key})")
+                else:
+                    msg = [
+                        "## Prerelease FAILED",
+                        "",
+                        f"- time: {utc_iso()}",
+                        f"- reason: {reason}",
+                        f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
+                    ]
+                    if problems:
+                        msg += ["", "### problems", *[f"- {x}" for x in problems]]
+                    if server_deployed or deploy_started:
+                        msg += [f"- rollback: attempted={rollback_info.get('zip', '')}"]
+                    msg += ["", marker]
+                    dash.comment("\n".join(msg), logger)
         except Exception as exc:  # noqa: BLE001
             logger.warn(f"could not post failure comment to dashboard: {exc}")
         if worktree is not None:
