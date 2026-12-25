@@ -283,16 +283,16 @@ func TestAgreeDamage_ShortfallPositive(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code, "body: %s", w.Body.String())
-	// #1854：净缺口 0.65（damage 1.00 + 折后租金 0.36 + 物流 0.01 − 已付 0.72）
-	require.True(t, resp.Data.PaymentRequired, "shortfall 0.65 > 0 → payment required")
-	require.InDelta(t, 0.65, resp.Data.Amount, 0.001,
-		"payDiff = 净缺口 0.65（修复前 damage−refund = 1.00）")
+	// #3710: 定稿统一走 #3709 分账户计算（fixture 折后租金按段分配后净缺口 18.47）
+	require.True(t, resp.Data.PaymentRequired, "shortfall > 0 → payment required")
+	require.InDelta(t, 18.47, resp.Data.Amount, 0.001,
+		"payDiff = 统一分账户净缺口")
 
-	// 支付记录落库：65 分
+	// 补缴义务记录落库：pending payment_shortfall（不再创建 damage pending）
 	var record models.OrderPaymentRecord
 	require.NoError(t, db.Where("order_id = ? AND order_type = ? AND status = ?",
-		order.ID, "damage", "pending").First(&record).Error)
-	require.Equal(t, models.Cents(65), record.Amount, "支付记录 = 65 分")
+		order.ID, "payment_shortfall", "pending").First(&record).Error)
+	require.Equal(t, models.Cents(1847), record.Amount, "支付记录 = 净缺口 1847 分")
 }
 
 // TestLoadDamagePayment_IdCompat (#1854): 支付页 id 兼容——前端跳转传 order_id
@@ -358,15 +358,15 @@ func TestLoadDamagePayment_IdCompat(t *testing.T) {
 	if err := loadDamagePayment(db, damageID, &respByID); err != nil {
 		t.Fatalf("loadDamagePayment: %v", err)
 	}
-	require.Equal(t, 65.0, respByID.Amount, "按 report.id：净缺口 65 分")
-	require.Equal(t, models.Cents(65), respByID.Details["pay_amount"], "details.pay_amount = 65 分")
+	require.Equal(t, 1847.0, respByID.Amount, "按 report.id：净缺口 1847 分")
+	require.Equal(t, models.Cents(1847), respByID.Details["pay_amount"], "details.pay_amount = 1847 分")
 
 	// Case 2: id = order_id（lease_id 回退——修复前缺参查询恒败 → Amount=0）
 	respByOrder := PaymentCalculateResponse{}
 	if err := loadDamagePayment(db, order.ID, &respByOrder); err != nil {
 		t.Fatalf("loadDamagePayment: %v", err)
 	}
-	require.Equal(t, 65.0, respByOrder.Amount, "按 order_id 回退 lease_id：净缺口 65 分")
+	require.Equal(t, 1847.0, respByOrder.Amount, "按 order_id 回退 lease_id：净缺口 1847 分")
 
 	// Case 3: 未知 id → 空响应（不 panic）
 	respUnknown := PaymentCalculateResponse{}

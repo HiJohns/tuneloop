@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3723,
+  "build": "1.0.12f9a1c77861",
+  "commit": "12f9a1c77861bba8c8508c0c42fd60922c8017bd",
+  "plan_sha256": "2dfe62d6b434b487cda686430b8f77af5441354e41248f94433bfd404e282a3a",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3723, base origin/develop 31db6c676); Node v22.23.5; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3723.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3723/R1-h5-create-picker.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_CREATE_PHOTO_PLUS_OPENS_INPUT=1` `H5_CREATE_PHOTO_MULTI_SELECT=1` `H5_CREATE_PHOTO_MAX6=1` `H5_CREATE_PHOTO_REMOVE=1` `H5_CREATE_VIDEO_PLUS_OPENS_INPUT=1` `H5_CREATE_VIDEO_SELECTED=1` `H5_CREATE_SUBMIT_PAYLOAD=1` `H5_CREATE_VITEST_EXIT=0",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=25；VERIFY_MISS=0；VERIFY_MISMATCH=0；H5_CREATE_PHOTO_PLUS_OPENS_INPUT=1；H5_CREATE_PHOTO_MULTI_SELECT=1；H5_CREATE_PHOTO_MAX6=1；H5_CREATE_PHOTO_REMOVE=1；H5_CREATE_VIDEO_PLUS_OPENS_INPUT=1；H5_CREATE_VIDEO_SELECTED=1；H5_CREATE_SUBMIT_PAYLOAD=1；H5_CREATE_VITEST_EXIT=0；provenance commit=12f9a1c77861 dirty=false",
+      "expected": "8 个 token 取上述值",
+      "negative": "点击 `＋` 未触发 input.click / 计数/上限/预览/提交载荷不匹配 / vitest 失败 → 对应 token 反向",
+      "negative_result": "R1 可证伪负例：旧实现 <View> 无 onClick/ref 时点击照片 ＋ 的 input.click 调用 0 次（H5_CREATE_PHOTO_PLUS_OPENS_INPUT=0）且 toHaveBeenCalledTimes(1) 必红；runner 对任一 token 非 1 或 vitest 非 0 判 FAIL；R4 基线 BASELINE_TRIGGER_HITS=0 证明修前无触发机制。本轮 7 个 H5_CREATE_* 标志与 H5_CREATE_VITEST_EXIT 均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3723.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3723/R2-h5-review-picker.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_DETAIL_REVIEW_PLUS_OPENS_INPUT=1` `H5_DETAIL_REVIEW_PHOTO_PREVIEW=1` `H5_DETAIL_REVIEW_PHOTO_REMOVE=1` `H5_DETAIL_REVIEW_SUBMIT=1` `H5_DETAIL_VITEST_EXIT=0",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=25；VERIFY_MISS=0；VERIFY_MISMATCH=0；H5_DETAIL_REVIEW_PLUS_OPENS_INPUT=1；H5_DETAIL_REVIEW_PHOTO_PREVIEW=1；H5_DETAIL_REVIEW_PHOTO_REMOVE=1；H5_DETAIL_REVIEW_SUBMIT=1；H5_DETAIL_VITEST_EXIT=0；provenance commit=12f9a1c77861 dirty=false",
+      "expected": "5 个 token 取上述值",
+      "negative": "点击评价 `＋` 未触发 input.click / 预览删除失效 / 评价提交载荷不符 / vitest 失败 → 对应 token 反向",
+      "negative_result": "R2 可证伪负例：旧实现评价区 <View> 无 onClick/ref 时点击评价 ＋ 的 input.click 调用 0 次（H5_DETAIL_REVIEW_PLUS_OPENS_INPUT=0）；预览/删除或提交载荷不符对应 token 为 0；runner 对任一 token 非 1、vitest 非 0 判 FAIL；R4 基线 BASELINE_TRIGGER_HITS=0。本轮 4 个 H5_DETAIL_* 标志与 H5_DETAIL_VITEST_EXIT 均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3723.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3723/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_UNDEF=0` `MOBILE_VITEST_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=25；VERIFY_MISS=0；VERIFY_MISMATCH=0；MOBILE_ESLINT_EXIT=0；MOBILE_ESLINT_UNDEF=0；MOBILE_VITEST_EXIT=0；MOBILE_H5_BUILD_EXIT=0；MOBILE_WEAPP_BUILD_EXIT=0；WEAPP_RAW_HTML_COUNT=0；provenance commit=12f9a1c77861 dirty=false",
+      "expected": "6 个 token 取上述值",
+      "negative": "ESLint/no-undef/vitest/双端构建失败或 wxml 含原生 HTML 交互媒体标签 → 对应 token 非 0",
+      "negative_result": "R3 负例：ESLint 或 no-undef>0、定向 vitest 失败、fresh build:h5/build:weapp 失败、dist-weapp 非 base.wxml 原生 HTML 交互媒体标签计数>0 均使对应 token 非 0 并被 runner 判 FAIL；本轮 ESLint no-undef=0、5 个定向测试文件全绿、双端 fresh 构建 exit 0、wxml 探针计数 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3723.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3723/R4-static-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`CREATE_TRIGGER_HITS=2` `DETAIL_TRIGGER_HITS=1` `HIDDEN_INPUTS_KEPT=3` `POSTFIX_OVERLAY_HITS=0` `BASELINE_TRIGGER_HITS=0` `BASELINE_OVERLAY_HITS=3",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=25；VERIFY_MISS=0；VERIFY_MISMATCH=0；CREATE_TRIGGER_HITS=2；DETAIL_TRIGGER_HITS=1；HIDDEN_INPUTS_KEPT=3；POSTFIX_OVERLAY_HITS=0；BASELINE_TRIGGER_HITS=0；BASELINE_OVERLAY_HITS=3；provenance commit=12f9a1c77861 dirty=false",
+      "expected": "6 个 token 取上述值",
+      "negative": "修后 ref 触发缺失/hidden 丢失/overlay 残留/基线红样失效 → 对应 token 反向",
+      "negative_result": "R4 可证伪负例：基线 origin/develop merge-base 两文件 InputRef 触发计数 0 且 absolute/inset/opacity overlay 计数 3（BASELINE_TRIGGER_HITS=0、BASELINE_OVERLAY_HITS=3，证明探针可判红）；修后 ref 触发 create=2/detail=1、hidden 保留 3、overlay 清零 0；runner 对任一 token 不等于期望值判 FAIL。",
+      "pass": true
+    }
+  ]
+}

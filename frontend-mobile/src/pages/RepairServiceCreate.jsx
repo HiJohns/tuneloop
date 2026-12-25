@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Textarea, Image, Video, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import { t } from '../i18n'
-
+import { NOTICE_BASE } from '../utils/noticeStyles.mjs'; import AddressSelector from '../components/AddressSelector'; import { formatAddressSnapshot } from '../utils/addressFlow.mjs'
 
 // #1955 阶段3a RS-01：创建维修服务单（描述 + 照片 ≤6 + 试奏视频可选 ≤1 段，#2060，不填识别码）
 // 提交后展示 6 位编码（repair_code），提示用户写在物流单信息栏。
@@ -47,6 +47,8 @@ export default function RepairServiceCreate() {
   const [photos, setPhotos] = useState([])
   const [videoFile, setVideoFile] = useState(null) // #2060: 试奏视频（本地文件/临时路径，提交时才上传）
   const [submitting, setSubmitting] = useState(false)
+  const photoInputRef = useRef(null)
+  const videoInputRef = useRef(null)
   // #1977 T3：创建页**师傅锁定**（从师傅详情页带入 technician_id）——双源读取
   const paramTechnicianId = (() => {
     if (env.isMiniProgram) {
@@ -78,7 +80,7 @@ export default function RepairServiceCreate() {
       .finally(() => setTechLoading(false))
   }, [paramTechnicianId])
   const baseUrl = env.apiBaseUrl
-
+  const [returnAddress, setReturnAddress] = useState(null)
   const goBack = () => nav(-1)
 
   const addPhotosH5 = (e) => {
@@ -124,7 +126,7 @@ export default function RepairServiceCreate() {
   }
 
   const submit = async () => {
-    if (!selectedId) { dialog.alert('请选择维修师'); return }
+    if (!selectedId || !returnAddress) { dialog.alert(!selectedId ? '请选择维修师' : '请选择返程地址'); return }
     if (!description.trim()) { dialog.alert('请填写问题描述'); return }
     if (photos.length === 0) { dialog.alert('请至少上传一张照片'); return }
     setSubmitting(true)
@@ -141,7 +143,7 @@ export default function RepairServiceCreate() {
           description: description.trim(),
           photos: keys,
           ...(videoKey ? { video: videoKey } : {}),
-          technician_id: selectedId,
+          technician_id: selectedId, return_address: formatAddressSnapshot(returnAddress),
         }),
       })
       const result = await resp.json()
@@ -232,10 +234,11 @@ export default function RepairServiceCreate() {
                 <Text style={{ fontSize: 24, color: '#A1A1AA' }}>＋</Text>
               </View>
             ) : (
-              <View style={{ width: 84, height: 84, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <View onClick={() => photoInputRef.current?.click()}
+                style={{ width: 84, height: 84, borderRadius: 8, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 24, color: '#A1A1AA' }}>＋</Text>
-                <input type="file" accept="image/*" capture="environment" multiple className="hidden"
-                  style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={addPhotosH5} />
+                <input ref={photoInputRef} type="file" accept="image/*" capture="environment" multiple className="hidden"
+                  onChange={addPhotosH5} />
               </View>
             ))}
           </View>
@@ -249,7 +252,8 @@ export default function RepairServiceCreate() {
               <Video src={env.isMiniProgram ? videoFile : URL.createObjectURL(videoFile)} controls
                 style={{ width: '100%', height: 180, backgroundColor: '#000000' }} />
               <View onClick={removeVideo}
-                style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11,
+                  backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 12, color: '#FFFFFF' }}>✕</Text>
               </View>
             </View>
@@ -259,12 +263,28 @@ export default function RepairServiceCreate() {
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 录制/选择试奏视频（≤60s）</Text>
             </View>
           ) : (
-            <View style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+            <View onClick={() => videoInputRef.current?.click()} style={{ width: '100%', height: 56, borderRadius: 10, border: '1px dashed #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 13, color: '#A1A1AA' }}>＋ 选择试奏视频</Text>
-              <input type="file" accept="video/*" className="hidden"
-                style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={addVideoH5} />
+              <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
+                onChange={addVideoH5} />
             </View>
           ))}
+        </View>
+
+        {/* #3727: 乐器送修方式说明 + 返程地址选择器 */}
+        <View style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{t('乐器送修方式*')}</Text>
+          <Text style={{ fontSize: 12, color: '#71717A', lineHeight: '20px' }}>
+            {t('自行送修：支持自送或快递寄送，维修完成并验收确认后，可前来自取或快递')}
+            <Text style={{ color: NOTICE_BASE.color }}>{t('到付')}</Text>
+            {t('寄回。')}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#71717A', lineHeight: '20px' }}>
+            {t('预约上门：支持预约维修师上门服务。根据上门地址所在地的距离，超距产生额外的维修师交通费及住宿费，由')}
+            <Text style={{ color: NOTICE_BASE.color }}>{t('用户承担')}</Text>
+            {t('。')}
+          </Text>
+          <AddressSelector mode="return" required value={returnAddress} onChange={setReturnAddress} />
         </View>
 
         <Button disabled={submitting} onClick={submit}

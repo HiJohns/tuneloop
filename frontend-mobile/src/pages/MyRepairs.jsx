@@ -354,8 +354,8 @@ export default function MyRepairs() {
 
   const svcStatusLabels = {
     pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
-    shipping: '寄送中', repairing: '维修中', adjust_pending: '加价待确认',
-    done_repair: '待发回', closed: '已结算',
+    shipping: '寄送中', pending_repair: '待维修', repairing: '维修中', adjust_pending: '加价待确认',
+    done_repair: '待发回', closed: '已结算', cancelled: '已取消',
   }
   // RS-12：分状态分组 + 待办提示（金额/标志来自列表接口 reviewed/pending_shortfall_cents）
   const svcTodo = (s) => {
@@ -373,8 +373,8 @@ export default function MyRepairs() {
   }
   const svcGroups = [
     { key: 'todo', label: '待我处理', match: s => ['pending_quote', 'pending_payment', 'adjust_pending'].includes(s.status) },
-    { key: 'doing', label: '进行中', match: s => ['paid', 'shipping', 'repairing', 'done_repair'].includes(s.status) },
-    { key: 'done', label: '已完成', match: s => s.status === 'closed' },
+    { key: 'doing', label: '进行中', match: s => ['paid', 'shipping', 'pending_repair', 'repairing', 'done_repair'].includes(s.status) },
+    { key: 'done', label: '已完成', match: s => ['closed', 'cancelled'].includes(s.status) },
   ]
 
   const openServiceTab = () => {

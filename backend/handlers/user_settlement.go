@@ -159,8 +159,6 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	var req struct {
 		RefundMethod string `json:"refund_method"`
 	}
-	// #2881：body 可选。io.EOF = 未传 body → 保持原默认（refund_method=prepaid）；
-	// 坏 JSON / 类型错 → 400/40002 + bindmsg（禁止静默吞错，D2）。
 	if err := c.ShouldBindJSON(&req); err != nil {
 		if !errors.Is(err, io.EOF) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
@@ -175,9 +173,6 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		return
 	}
 
-	// #3291：定损申诉未裁决 → 争议金额挂起，不得结算（fail-closed）。
-	// 必须放在状态白名单**之前**：pending 申诉只产生于 damage_appealing，而该状态
-	// 不在白名单内；放在之后会得到不可达 guard（Rev 2 D-8）。无申诉时行为完全不变。
 	if err := holdForDispute(db, orderID); err != nil {
 		if errors.Is(err, ErrSettlementDisputePending) {
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
@@ -199,163 +194,35 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		return
 	}
 
-	result, err := computeSettlement(order, db)
+	tx := db.Begin()
+	result, settlement, err := finalizeSettlementTx(tx, order, nil, "confirm")
 	if err != nil {
-		log.Printf("[ConfirmSettlement] compute settlement failed for order %s: %v", orderID, err)
+		tx.Rollback()
+		if errors.Is(err, ErrSettlementDisputePending) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
+			return
+		}
+		log.Printf("[ConfirmSettlement] finalize failed for order %s: %v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算计算失败，请稍后重试"})
 		return
 	}
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算提交失败，请稍后重试"})
+		return
+	}
+	// Preserve the existing refund_method request field on the persisted row.
+	if req.RefundMethod != "" {
+		if err := db.Model(&models.Settlement{}).Where("id = ?", settlement.ID).
+			Update("refund_method", req.RefundMethod).Error; err != nil {
+			log.Printf("[ConfirmSettlement] update refund_method failed for %s: %v", orderID, err)
+		}
+	}
 
 	breakdownJSON, _ := json.Marshal(result.Breakdown)
-
-	tx := db.Begin()
-
-	settlement := models.Settlement{
-		ID:                 uuid.New().String(),
-		OrderID:            orderID,
-		ActualRentDays:     result.ActualDays,
-		ActualRentAmount:   models.FromYuan(result.RentPayable),
-		OriginalRentAmount: models.FromYuan(result.TotalRentPaid + order.GiftPointsUsed.ToYuan()),
-		GiftPointsRefunded: models.FromYuan(result.GiftPointsRefunded),
-		// #2424 Phase B（D3）：DB 落实际退款净额（支付页/对账与真实资金一致）。
-		CashRefundable:      models.FromYuan(math.Max(0, result.NetCash)),
-		RefundMethod:        req.RefundMethod,
-		RefundStatus:        "pending",
-		OverdueChargesTotal: models.FromYuan(result.OverdueChargesTotal),
-		Breakdown:           string(breakdownJSON),
-		CreatedAt:           time.Now(),
-		UpdatedAt:           time.Now(),
-	}
-
-	if err := tx.Create(&settlement).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建结算单失败"})
-		return
-	}
-
-	if result.GiftPointsRefunded > 0 {
-		// #1947 Sub-D: 按消费逆序恢复原批次（transaction = 该订单 rent 支付记录 ID）
-		var refundPayRec models.OrderPaymentRecord
-		if err := tx.Where("order_id = ? AND order_type = ? AND status = ?", orderID, "rent", "paid").First(&refundPayRec).Error; err == nil && refundPayRec.ID != "" {
-			if _, rerr := services.RestorePointsByTransaction(tx, userID, refundPayRec.ID, models.FromYuan(result.GiftPointsRefunded)); rerr != nil {
-				log.Printf("[Settlement] restore points batches failed: %v", rerr)
-			}
-		} else {
-			log.Printf("[Settlement] rent payment record not found for points restore (order %s)", orderID)
-		}
-		// #1983 阶段 2：不再写 users.promo_points 快照（上一步已按批次恢复）
-	}
-
-	// #2424 Phase B（D1）：净额执行——net<0 生成补缴记录，不发起退款。
-	if result.NetCash < 0 {
-		shortfallOrgID := order.OrgID
-		if shortfallOrgID == "" {
-			shortfallOrgID = "00000000-0000-0000-0000-000000000000"
-		}
-		var shortfallCount int64
-		tx.Model(&models.OrderPaymentRecord{}).
-			Where("order_id = ? AND order_type = ? AND status = ?", orderID, "payment_shortfall", "pending").
-			Count(&shortfallCount)
-		if shortfallCount == 0 {
-			shortfallRecord := models.OrderPaymentRecord{
-				ID:        uuid.New().String(),
-				TenantID:  order.TenantID,
-				OrgID:     &shortfallOrgID,
-				UserID:    order.UserID,
-				OrderID:   &order.ID,
-				OrderType: "payment_shortfall",
-				Amount:    models.FromYuan(-result.NetCash),
-				Type:      "payment",
-				Status:    "pending",
-				CreatedAt: time.Now(),
-				UpdatedAt: time.Now(),
-			}
-			if err := tx.Create(&shortfallRecord).Error; err != nil {
-				tx.Rollback()
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建欠款记录失败"})
-				return
-			}
-		}
-		if err := tx.Model(&settlement).Update("refund_status", "pending").Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
-			return
-		}
-		if order.Status == models.OrderStatusCompleted {
-			tx.Model(&models.Order{}).Where("id = ?", orderID).Update("status", models.OrderStatusReturning)
-		}
-	} else if result.NetCash == 0 {
-		if err := tx.Model(&settlement).Update("refund_status", "completed").Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
-			return
-		}
-	}
-
-	// Cash refund via WeChat Pay (if cash was paid on this order)
-	if result.NetCash > 0 {
-		rec, status, refundErr := initiateCashRefund(c.Request.Context(), tx, order, models.FromYuan(result.NetCash), "租赁结算退款")
-		settlement.RefundStatus = status
-		if refundErr != nil {
-			log.Printf("[ConfirmSettlement] refund failed for order %s: %v", orderID, refundErr)
-		}
-		if rec == nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建退款记录失败"})
-			return
-		}
-		if err := tx.Model(&settlement).Update("refund_status", settlement.RefundStatus).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
-			return
-		}
-	}
-
-	// Increment total spending by the CASH portion (C1, L-06); #1901: test
-	// coupons (points_basis=gross, non-production only) count the full rent.
-	spendingBasis := result.CashBasis
-	if couponCountsAsPaid(tx, order) || spendingBasis <= 0 {
-		spendingBasis = result.RentPayable
-	}
-	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
-		"total_spending": gorm.Expr("total_spending + ?", models.FromYuan(spendingBasis)),
-		"updated_at":     time.Now(),
-	}).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新累计消费失败"})
-		return
-	}
-
-	// Close the order (L-06): manual settlement confirmation marks the
-	// order completed, matching the auto-refund path.
-	if err := tx.Model(&models.Order{}).Where("id = ?", orderID).
-		Update("status", models.OrderStatusCompleted).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "关闭订单失败"})
-		return
-	}
-
-	// Restore instrument stock_status to available (#1767)
-	if err := tx.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
-		Update("stock_status", models.StockStatusAvailable).Error; err != nil {
-		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "恢复乐器状态失败"})
-		return
-	}
-
-	tx.Commit()
-
-	// #2327 S3b/D14: 现金结算落库后再收口支付分订单（complete/cancel）。
-	if err := settlePayscoreGuarantee(ctx, order, result.PayscoreAction); err != nil {
-		log.Printf("[ConfirmSettlement] %v", err)
-	}
-
-	// #1738 P2: audit the confirm-time recomputation (inputs + final numbers).
 	if _, err := recordSettlementCalculation(db, &order, "confirm", result.ActualDays, breakdownJSON); err != nil {
 		log.Printf("[SettlementAudit] confirm record failed for order %s: %v", order.ID, err)
 	}
 
-	// Check and upgrade membership level after settlement
 	if err := services.CheckAndUpgradeLevel(userID, nil); err != nil {
 		log.Printf("[WARN] Membership upgrade check failed for user %s: %v", userID, err)
 	}
@@ -367,6 +234,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 			"settlement_id":        settlement.ID,
 			"cash_refundable":      result.CashRefundable,
 			"gift_points_refunded": result.GiftPointsRefunded,
+			"refund_status":        settlement.RefundStatus,
 		},
 	})
 }
@@ -401,274 +269,11 @@ func couponCountsAsPaid(db *gorm.DB, order models.Order) bool {
 }
 
 func executeRefund(tx *gorm.DB, order models.Order) (*settlementResult, error) {
-	// #3291：争议未裁决不得执行资金动作——不建 settlements、不退款、不写
-	// order_refund_records；错误向上抛（调用方已 log.Printf，不静默）。
-	if err := holdForDispute(tx, order.ID); err != nil {
+	result, _, err := finalizeSettlementTx(tx, order, nil, "execute")
+	if err != nil {
 		return nil, err
 	}
-
-	var existing models.Settlement
-	existingFound := tx.Where("order_id = ?", order.ID).First(&existing).Error == nil
-	if existingFound && existing.RefundStatus != "failed" {
-		var result settlementResult
-		json.Unmarshal([]byte(existing.Breakdown), &result.Breakdown)
-		result.RentPayable = existing.ActualRentAmount.ToYuan()
-		result.TotalRentPaid = existing.OriginalRentAmount.ToYuan()
-		result.GiftPointsRefunded = existing.GiftPointsRefunded.ToYuan()
-		result.CashRefundable = existing.CashRefundable.ToYuan()
-		result.OverdueChargesTotal = existing.OverdueChargesTotal.ToYuan()
-		result.ActualDays = existing.ActualRentDays
-		// #2327 S3b: 幂等重入也必须补齐支付分收口（上次可能只完成了现金侧）。
-		result.PayscoreAction = payscoreActionForOrder(order)
-		if err := settlePayscoreGuarantee(context.Background(), order, result.PayscoreAction); err != nil {
-			log.Printf("[executeRefund] %v", err)
-		}
-		return &result, nil
-	}
-
-	// A previous attempt left a failed settlement — reuse its numbers and
-	// retry only the cash refund (do not double-credit gift points).
-	// Otherwise compute a fresh settlement.
-	var result settlementResult
-	var settlement *models.Settlement
-	if existingFound {
-		json.Unmarshal([]byte(existing.Breakdown), &result.Breakdown)
-		result.RentPayable = existing.ActualRentAmount.ToYuan()
-		result.TotalRentPaid = existing.OriginalRentAmount.ToYuan()
-		result.GiftPointsRefunded = existing.GiftPointsRefunded.ToYuan()
-		result.CashRefundable = existing.CashRefundable.ToYuan()
-		result.OverdueChargesTotal = existing.OverdueChargesTotal.ToYuan()
-		result.ActualDays = existing.ActualRentDays
-		result.PayscoreAction = payscoreActionForOrder(order)
-	} else {
-		var calcErr error
-		result, calcErr = computeSettlement(order, tx)
-		if calcErr != nil {
-			return nil, calcErr
-		}
-
-		breakdownJSON, _ := json.Marshal(result.Breakdown)
-
-		settlement = &models.Settlement{
-			ID:                 uuid.New().String(),
-			OrderID:            order.ID,
-			ActualRentDays:     result.ActualDays,
-			ActualRentAmount:   models.FromYuan(result.RentPayable),
-			OriginalRentAmount: models.FromYuan(result.TotalRentPaid + order.GiftPointsUsed.ToYuan()),
-			GiftPointsRefunded: models.FromYuan(result.GiftPointsRefunded),
-			// #2424 Phase B（D3）：DB 落实际退款净额（毛额见 breakdown）。
-			CashRefundable:      models.FromYuan(math.Max(0, result.NetCash)),
-			PrepaidRefunded:     0, // no prepaid-points deduction logic yet (#1636)
-			RefundMethod:        "wechat_pay",
-			RefundStatus:        "pending",
-			OverdueChargesTotal: models.FromYuan(result.OverdueChargesTotal),
-			Breakdown:           string(breakdownJSON),
-			CreatedAt:           time.Now(),
-			UpdatedAt:           time.Now(),
-		}
-
-		if err := tx.Create(settlement).Error; err != nil {
-			return nil, fmt.Errorf("failed to create settlement: %w", err)
-		}
-
-		// Refund gift points (over cap portion) to promo_points
-		if result.GiftPointsRefunded > 0 {
-			// #1947 Sub-D: 按消费逆序恢复原批次（transaction = 该订单 rent 支付记录 ID）
-			var refundPayRec models.OrderPaymentRecord
-			if err := tx.Where("order_id = ? AND order_type = ? AND status = ?", order.ID, "rent", "paid").First(&refundPayRec).Error; err == nil && refundPayRec.ID != "" {
-				if _, rerr := services.RestorePointsByTransaction(tx, order.UserID, refundPayRec.ID, models.FromYuan(result.GiftPointsRefunded)); rerr != nil {
-					log.Printf("[Settlement] restore points batches failed: %v", rerr)
-				}
-			}
-			// #1983 阶段 2：不再写 users.promo_points 快照（上方已按批次恢复）
-		}
-	}
-
-	// #1746 L-04C 总账补缴分流：应付 > 已付（含免押金/优惠码少付）→
-	// 不静默 clamp——生成补缴记录（pending），订单回退等待补缴，
-	// settlement 保持 pending 直至补缴支付回调闭环（L-04 关键规则：
-	// 补缴完成前订单不关单）。
-	if result.NetCash < 0 {
-		shortfallAmount := -result.NetCash
-		if settlement != nil {
-			settlement.RefundStatus = "pending"
-		}
-		// 幂等：同一订单未完成补缴不重复生成（out_trade_no 由 prepay 生成唯一）
-		var shortfallCount int64
-		tx.Model(&models.OrderPaymentRecord{}).
-			Where("order_id = ? AND order_type = ? AND status = ?", order.ID, "payment_shortfall", "pending").
-			Count(&shortfallCount)
-		if shortfallCount == 0 {
-			// 空 OrgID 防御（uuid 列不可为空串，参照 prepay 零 uuid 惯例）
-			shortfallOrgID := order.OrgID
-			if shortfallOrgID == "" {
-				shortfallOrgID = "00000000-0000-0000-0000-000000000000"
-			}
-			shortfallRecord := models.OrderPaymentRecord{
-				ID:        uuid.New().String(),
-				TenantID:  order.TenantID,
-				OrgID:     &shortfallOrgID,
-				UserID:    order.UserID,
-				OrderID:   &order.ID,
-				OrderType: "payment_shortfall",
-				Amount:    models.FromYuan(shortfallAmount),
-				Type:      "payment",
-				Status:    "pending",
-				CreatedAt: time.Now(),
-				UpdatedAt: time.Now(),
-			}
-			if err := tx.Create(&shortfallRecord).Error; err != nil {
-				log.Printf("[executeRefund] failed to create shortfall record for %s: %v", order.ID, err)
-			}
-			// #1747 L-04C 流程 2：补缴通知（结构化 action_data，
-			// MessageDetail 渲染「去补缴」按钮）。out_trade_no 在 prepay
-			// 时生成并回写记录——通知携带 order_id 由前端走 prepay。
-			shortfallContent := fmt.Sprintf(
-				"您的订单实际费用超出已付金额，需补缴 ¥%.2f。补缴完成后订单将自动完成结算。\n%s",
-				shortfallAmount,
-				buildShortfallBreakdownText(order, &result),
-			)
-			shortfallAD := map[string]interface{}{
-				"shortfall_amount": result.CashShortfallCents,
-				"order_id":         order.ID,
-				"breakdown": map[string]interface{}{
-					"rent_after_coupon_cents": result.AfterCouponRentCents,
-					"overdue_fee_cents":       result.PayableOverdueFeeCents,
-					"shipping_fee_cents":      result.PayableShippingFeeCents,
-					"damage_amount_cents":     result.PayableDamageFeeCents,
-					"payable_total_cents":     result.PayableTotalCents,
-					"cash_paid_cents":         result.CashPaidCollectedCents,
-					"points_used":             result.PointsUsedPoints,
-					"points_consumed":         result.PointsConsumedPoints,
-					"points_refund":           result.PointsRefundPoints,
-					"cash_shortfall_cents":    result.CashShortfallCents,
-					"net_cash_cents":          result.NetCashCents,
-				},
-			}
-			adJSON, _ := json.Marshal(shortfallAD)
-			notifOrgID := order.OrgID
-			if notifOrgID == "" {
-				notifOrgID = "00000000-0000-0000-0000-000000000000"
-			}
-			notif := models.Notification{
-				TenantID:   order.TenantID,
-				OrgID:      notifOrgID,
-				UserID:     order.UserID,
-				Type:       "payment_shortfall",
-				Title:      "订单需补缴",
-				Content:    shortfallContent,
-				RefID:      order.ID,
-				RefType:    "order",
-				ActionType: "payment_shortfall",
-				ActionData: strPtr(string(adJSON)),
-				Status:     "unread",
-				CreatedAt:  time.Now(),
-			}
-			if err := tx.Create(&notif).Error; err != nil {
-				log.Printf("[executeRefund] failed to create shortfall notification for %s: %v", order.ID, err)
-			}
-		}
-		// 补缴完成前订单不关单：completed → returning（等待补缴的
-		// 统一中间态；三路径均从 returning 系触发）
-		if order.Status == models.OrderStatusCompleted {
-			tx.Model(&models.Order{}).Where("id = ?", order.ID).
-				Update("status", models.OrderStatusReturning)
-		}
-	} else if result.NetCash <= 0 && settlement != nil {
-		// #1743: nothing cash-refundable → the settlement is DONE. Leaving
-		// "pending" kept the customer UI on 处理中 forever. (Guarded: the
-		// existingFound retry path has no fresh settlement row here.)
-		settlement.RefundStatus = "completed"
-	}
-
-	// Cash refund via WeChat Pay
-	if result.NetCash > 0 {
-		ctx := tx.Statement.Context
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		rec, status, refundErr := initiateCashRefund(ctx, tx, order, models.FromYuan(result.NetCash), "租赁结算退款")
-		if refundErr != nil {
-			log.Printf("[executeRefund] refund failed for order %s: %v", order.ID, refundErr)
-		}
-		if rec == nil {
-			return nil, fmt.Errorf("failed to create refund record for order %s", order.ID)
-		}
-		if settlement != nil {
-			settlement.RefundStatus = status
-		}
-	}
-	// 结算状态持久化（含零现金 → completed）
-	if settlement != nil {
-		if err := tx.Model(settlement).Update("refund_status", settlement.RefundStatus).Error; err != nil {
-			return nil, fmt.Errorf("failed to update settlement status: %w", err)
-		}
-	}
-	// 退款执行后标记押金已退（保持 #1743 旧语义）
-	if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Update("deposit_refunded", true).Error; err != nil {
-		return nil, fmt.Errorf("failed to mark deposit refunded: %w", err)
-	}
-
-	// Increment total spending by the CASH portion of actual rental amount
-	// (C1 = R1 − A1, gift points excluded — prevents gift-point feedback
-	// loops, L-06). Industry practice: growth values count real spend.
-	// #1901: test coupons count the full rent in non-production.
-	spendingBasis := result.CashBasis
-	if couponCountsAsPaid(tx, order) || spendingBasis <= 0 {
-		spendingBasis = result.RentPayable
-	}
-	if err := tx.Model(&models.User{}).Where("id = ?", order.UserID).Updates(map[string]interface{}{
-		"total_spending": gorm.Expr("total_spending + ?", models.FromYuan(spendingBasis)),
-		"updated_at":     time.Now(),
-	}).Error; err != nil {
-		return nil, fmt.Errorf("failed to update total spending: %w", err)
-	}
-
-	// #2282 P4c：返点按实收现金（CashBasis）、结算时点、order_id 幂等、等级取订单快照、0 现金不发。
-	var orderUser models.User
-	if err := tx.Where("id = ?", order.UserID).First(&orderUser).Error; err == nil {
-		if referrer := services.FindReferrer(order.UserID); referrer != nil {
-			levelID := 0
-			if order.ReferralLevelID != nil {
-				levelID = *order.ReferralLevelID
-			} else if referrer.MembershipLevelID != nil {
-				levelID = *referrer.MembershipLevelID
-			}
-			basis := result.CashBasis
-			if basis > 0 {
-				if policy := services.GetGiftPolicyByLevel(tx, levelID); policy != nil && policy.ReferralRatio > 0 {
-					refPoints := math.Floor(basis * policy.ReferralRatio)
-					if refPoints > 0 {
-						refCents := models.FromYuan(refPoints)
-						rc := models.ReferralCommission{
-							OrderID: order.ID, ReferrerID: referrer.ID, AmountCents: refCents,
-							LevelID: &levelID, BasisCents: models.FromYuan(basis), CreatedAt: time.Now(),
-						}
-						res := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "order_id"}}, DoNothing: true}).Create(&rc)
-						if res.Error == nil && res.RowsAffected > 0 {
-							if _, berr := services.CreatePointsBatch(tx, referrer.ID, services.PointBatchSourceFission, "referral_spend", refCents); berr != nil {
-								log.Printf("[executeRefund] create fission points batch failed: %v", berr)
-							}
-							tx.Create(&models.PointsTransaction{
-								ID: uuid.New().String(), UserID: referrer.ID, TenantID: order.TenantID,
-								Type: "referral", Amount: refCents, OrderID: &order.ID,
-								Description: fmt.Sprintf("介绍人返赠点: 实收现金 ¥%.2f × %.2f%%", basis, policy.ReferralRatio*100),
-								CreatedAt:   time.Now(),
-							})
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// #2327 S3b/D14: 现金退款执行完毕后再收口支付分订单（complete/cancel）。
-	// 只做支付分动作，不发起任何现金退款；失败不阻断现金结算（可重入补齐）。
-	if err := settlePayscoreGuarantee(context.Background(), order, result.PayscoreAction); err != nil {
-		log.Printf("[executeRefund] %v", err)
-	}
-
-	return &result, nil
+	return result, nil
 }
 
 func (h *UserSettlementHandler) GetSettlement(c *gin.Context) {
@@ -2296,13 +1901,10 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 
 	orderID := c.Param("id")
 
-	// Staff-only: site_admin / site_member (merchant_admin & system admin
-	// also allowed for platform-level operations).
 	role := middleware.GetBusinessRole(ctx)
 	switch role {
 	case middleware.BusinessRoleSiteAdmin, middleware.BusinessRoleSiteMember,
 		middleware.BusinessRoleMerchantAdmin, middleware.BusinessRoleSystemAdmin:
-		// allowed
 	default:
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有退款权限"})
 		return
@@ -2314,11 +1916,6 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 		return
 	}
 
-	// Org isolation: site staff may only refund orders whose instrument is
-	// under their visible orgs. order.OrgID inherits the instrument's
-	// TENANT-level org (#1860), so comparing it to the staff JWT oid (site
-	// org) structurally fails for site-based instruments. The authoritative
-	// bridge: instrument OrgID / its site(s) org_id ∈ GetVisibleOrgIDs.
 	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
 		orgID := middleware.GetOrgID(ctx)
 		if orgID == "" {
@@ -2326,8 +1923,6 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 			return
 		}
 		visible, visErr := middleware.GetVisibleOrgIDs(ctx)
-		// GetVisibleOrgIDs: site_member=[oid], site_admin=oid+descendants;
-		// err → 保守降级为 [oid]（与旧行为等价，仅兜底路径）。
 		if visErr != nil || len(visible) == 0 {
 			visible = []string{orgID}
 		}
@@ -2339,7 +1934,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 			}
 			return false
 		}
-		allowed := inVisible(order.OrgID) // 兼容：乐器挂在员工 org（老布局）
+		allowed := inVisible(order.OrgID)
 		if !allowed && order.InstrumentID != "" {
 			var inst models.Instrument
 			if err := db.Where("id = ?", order.InstrumentID).First(&inst).Error; err == nil {
@@ -2347,7 +1942,6 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 					allowed = true
 				}
 				if !allowed {
-					// 乐器所在网点桥：site.org_id = 员工可见 org
 					for _, sid := range []*uuid.UUID{inst.SiteID, inst.CurrentSiteID} {
 						if sid == nil {
 							continue
@@ -2367,9 +1961,6 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 		}
 	}
 
-	// #3291：定损申诉未裁决 → 争议金额挂起，不得发起退款（fail-closed）。
-	// 与 ConfirmSettlement 同序：guard 在状态白名单**之前**（Rev 2 D-8），
-	// 无申诉时行为完全不变（仍 409/40900「订单不在退款中状态」）。
 	if err := holdForDispute(db, orderID); err != nil {
 		if errors.Is(err, ErrSettlementDisputePending) {
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
@@ -2385,33 +1976,28 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 		return
 	}
 
-	result, err := executeRefund(db, order)
+	tx := db.Begin()
+	result, settlement, err := finalizeSettlementTx(tx, order, nil, "staff-refund")
 	if err != nil {
-		// #3291：争议挂起是**可行动**的业务分支，不是系统错误——必须 409/40900，
-		// 不能被下方通用 500 掩盖（executeRefund 首行也有同一 guard，防并发窗口）。
+		tx.Rollback()
 		if errors.Is(err, ErrSettlementDisputePending) {
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
 			return
 		}
-		log.Printf("[StaffRefundOrder] executeRefund failed for %s: %v", orderID, err)
+		log.Printf("[StaffRefundOrder] finalize failed for %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败，请稍后重试"})
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败，请稍后重试"})
 		return
 	}
 
-	// Close the order (L-04/L-06): deposit_refunding → completed
-	if err := db.Model(&models.Order{}).Where("id = ?", orderID).
-		Update("status", models.OrderStatusCompleted).Error; err != nil {
-		log.Printf("[StaffRefundOrder] failed to close order %s: %v", orderID, err)
-	}
-
-	// Restore instrument stock_status to available (#1767)
-	if err := db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
-		Update("stock_status", models.StockStatusAvailable).Error; err != nil {
-		log.Printf("[StaffRefundOrder] failed to restore instrument status %s: %v", order.InstrumentID, err)
-	}
-
 	receipt := buildRefundReceipt(db, order, result)
-
+	refundStatus := ""
+	if settlement != nil {
+		refundStatus = settlement.RefundStatus
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "退款已处理",
@@ -2419,6 +2005,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 			"order_id":             orderID,
 			"cash_refundable":      result.CashRefundable,
 			"gift_points_refunded": result.GiftPointsRefunded,
+			"refund_status":        refundStatus,
 			"receipt":              receipt,
 		},
 	})

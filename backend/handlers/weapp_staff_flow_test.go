@@ -140,17 +140,18 @@ func TestReceiveFlow_StaffToken(t *testing.T) {
 		start := now.AddDate(0, 0, -30).Format("2006-01-02")
 		end := now.AddDate(0, 0, -1).Format("2006-01-02")
 		o := models.Order{
-			ID:           uuid.New().String(),
-			TenantID:     tenantID,
-			OrgID:        orgID,
-			UserID:       userID,
-			InstrumentID: inst.ID,
-			Status:       status,
-			StartDate:    &start,
-			EndDate:      &end,
-			LeaseTerm:    30,
-			Deposit:      models.FromYuan(500),
-			CashPaid:     models.FromYuan(1000),
+			ID:               uuid.New().String(),
+			TenantID:         tenantID,
+			OrgID:            orgID,
+			UserID:           userID,
+			InstrumentID:     inst.ID,
+			Status:           status,
+			StartDate:        &start,
+			EndDate:          &end,
+			LeaseTerm:        30,
+			Deposit:          0,
+			CashPaid:         models.FromYuan(30),
+			PricingBreakdown: strPtr(`{"base_daily_rent":100,"rent_days":30,"tier_segments":[{"tier":1,"days":30,"rate":100,"discount":1,"subtotal":3000}],"total_amount":3000}`),
 		}
 		testfixtures.SeedOrderParents(t, db, &o) // #2443: strict schema order FKs
 		require.NoError(t, db.Create(&o).Error)

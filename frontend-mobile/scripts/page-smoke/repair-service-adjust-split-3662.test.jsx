@@ -158,8 +158,9 @@ describe('USER 详情页拆分加价展示与历史兼容', () => {
     await screen.findByText('维修师发起加价', {}, { timeout: 5000 })
     const text = document.body.textContent || ''
     const breakdownOk = text.includes('加价后工时费') && text.includes('加价后物料费') &&
+      text.includes('加价后物流费') && text.includes('¥50.00') &&
       text.includes('新总价') && text.includes('¥250.00') && text.includes('¥100.00') &&
-      text.includes('¥350.00')
+      text.includes('¥400.00')
     emit(`USER_SPLIT_BREAKDOWN_VISIBLE=${bit(breakdownOk)}`)
     expect(breakdownOk).toBe(true)
 

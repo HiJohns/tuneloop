@@ -12,8 +12,9 @@ import { photoSrc } from '../utils/media'
 import ImageUploader from './ImageUploader'
 import RepairServiceQuoteForm from './RepairServiceQuoteForm'
 import RepairServiceAdjustForm from './RepairServiceAdjustForm'
-import { adjustBaseCents, adjustAlreadyAccepted } from '../utils/repairService'
+import { adjustBaseCents, adjustAlreadyAccepted, adjustDisplayTotalCents } from '../utils/repairService'
 import SegmentedTabs from './SegmentedTabs'
+import { t } from '../i18n'
 
 // #3679：维修工作台初始分组白名单（与下方六 chip / groupDefs 键一致）
 const REPAIR_GROUP_KEYS = ['pending_quote', 'pending_payment', 'shipping', 'working', 'pending_return', 'done']
@@ -21,14 +22,10 @@ const REPAIR_GROUP_KEYS = ['pending_quote', 'pending_payment', 'shipping', 'work
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
   shipping: '寄送中', pending_repair: '待维修', repairing: '维修中', adjust_pending: '加价待确认',
-  done_repair: '待发回', closed: '已结算',
+  done_repair: '待发回', closed: '已结算', cancelled: '已取消',
 }
 // RS-12：每项金额与待办提示
-const svcAmount = (rr) => {
-  const cents = rr.adjusted_quote_cents != null ? rr.adjusted_quote_cents
-    : (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
-  return `¥${formatCents(cents)}`
-}
+const svcAmount = (rr) => `¥${formatCents(adjustDisplayTotalCents(rr))}`
 const svcTodo = (rr) => ({
   pending_quote: '等待用户接受报价',
   pending_payment: '等待用户支付',
@@ -290,6 +287,7 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
       panel: !isOpen ? null : (
         <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid #f4f4f5' }}>
           <Text style={{ fontSize: 12, color: '#52525B' }}>{rr.description || '（无描述）'}</Text>
+          <Text style={{ fontSize: 12, color: '#52525B' }}>{t('返程地址')}：{rr.return_address || t('未填写')}</Text>
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (
@@ -374,6 +372,7 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
                     serviceId={rr.id}
                     baseLaborCents={base.laborCents}
                     baseMaterialCents={base.materialCents}
+                    baseLogisticsCents={base.logisticsCents}
                     onSubmitted={() => { setExpanded(''); fetchLists() }}
                     onCancel={() => setExpanded('')}
                   />

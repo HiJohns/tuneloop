@@ -92,8 +92,9 @@ func seedAccountOrder3709(t *testing.T, db *gorm.DB, opts acct3709Opts) acct3709
 	require.NoError(t, db.Create(&order).Error)
 
 	tradeNo := "acct3709" + uuid.NewString()[:10]
+	rentRecID := uuid.NewString()
 	require.NoError(t, db.Create(&models.OrderPaymentRecord{
-		ID:             uuid.NewString(),
+		ID:             rentRecID,
 		TenantID:       tenantID,
 		OrgID:          &orgID,
 		UserID:         userID,
@@ -108,6 +109,24 @@ func seedAccountOrder3709(t *testing.T, db *gorm.DB, opts acct3709Opts) acct3709
 		CreatedAt:      delivered,
 		UpdatedAt:      delivered,
 	}).Error)
+	if opts.GiftPointsUsedCents > 0 {
+		batchID := uuid.NewString()
+		require.NoError(t, db.Create(&models.PointBatch{
+			ID:             batchID,
+			UserID:         userID,
+			SourceType:     "signup",
+			AmountCents:    models.Cents(opts.GiftPointsUsedCents),
+			RemainingCents: 0,
+			AcquiredAt:     delivered,
+		}).Error)
+		require.NoError(t, db.Create(&models.PointBatchConsumption{
+			ID:            uuid.NewString(),
+			TransactionID: rentRecID,
+			BatchID:       batchID,
+			AmountCents:   models.Cents(opts.GiftPointsUsedCents),
+			ConsumedAt:    delivered,
+		}).Error)
+	}
 
 	fx := acct3709Fixture{
 		TenantID: tenantID, OrgID: orgID, UserID: userID, InstID: instID, Order: order,
@@ -122,6 +141,7 @@ func seedAccountOrder3709(t *testing.T, db *gorm.DB, opts acct3709Opts) acct3709
 			InstrumentID:      instID,
 			UserID:            userID,
 			DamageAmount:      &dmg,
+			DepositDeducted:   dmg,
 			DamageDescription: "面板划痕",
 			Status:            "pending",
 		}

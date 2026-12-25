@@ -15,6 +15,7 @@ import (
 	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 )
 
@@ -93,6 +94,9 @@ func refundFlowSeed(t *testing.T, tenantID, orgID, userID string) (string, strin
 // TestRefundPath2_AcceptThenStaffRefund: damaged → customer agrees →
 // deposit_refunding → staff POST /orders/:id/refund → completed (#1607).
 func TestRefundPath2_AcceptThenStaffRefund(t *testing.T) {
+	stub := &refundStub3710{}
+	wechatpay.SetClientForTesting(stub, &wechatpay.Config{NotifyURL: "http://localhost/notify", RefundNotifyURL: "http://localhost/notify"})
+	t.Cleanup(wechatpay.ResetGlobalForTesting)
 	tenantID := "00000000-0000-4000-8000-0000000000a1"
 	orgID := "00000000-0000-4000-8000-0000000000a2"
 	userID := "00000000-0000-4000-8000-0000000000a3"
@@ -137,7 +141,20 @@ func TestRefundPath2_AcceptThenStaffRefund(t *testing.T) {
 	require.Equal(t, http.StatusOK, rw.Code, "refund: %s", rw.Body.String())
 
 	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
-	require.Equal(t, models.OrderStatusCompleted, order.Status, "refund closes order")
+	require.Equal(t, models.OrderStatusDepositRefunding, order.Status, "cash refund pending keeps deposit_refunding")
+	var st models.Settlement
+	require.NoError(t, db.Where("order_id = ?", orderID).First(&st).Error)
+	require.Equal(t, refundStatusRefunding, st.RefundStatus)
+	var rr models.OrderRefundRecord
+	require.NoError(t, db.Where("order_id = ?", orderID).Order("created_at DESC").First(&rr).Error)
+	require.NotNil(t, rr.OutRefundNo)
+	cb, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cb.Request = httptest.NewRequest("POST", "/api/wechatpay/notify", nil)
+	require.True(t, processRefundCallback(cb, &wechatpay.CallbackResult{
+		OutRefundNo: *rr.OutRefundNo, RefundID: "wx-refund-flow", EventType: "REFUND.SUCCESS",
+	}))
+	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
+	require.Equal(t, models.OrderStatusCompleted, order.Status, "REFUND.SUCCESS closes order")
 }
 
 // TestRefundStaffGate: customer cannot call /orders/:id/refund (403).

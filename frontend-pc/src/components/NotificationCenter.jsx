@@ -9,6 +9,8 @@ import { resolveNotificationRoute } from '../utils/notificationRoute'
 // 复用既有 /notifications 端点（notifications 表）。
 // #3656：维修服务通知（repair_svc_* / ref_type=repair_service）统一由
 // resolveNotificationRoute 解析并直达 /repair/requests?tab=service&order_id=...
+// #3724：member_transfer_application 由路由直达 /staff/invites?tab=transfer；
+// member_transfer_requested/approved/rejected 返回 null（信息通知不展示「去处理」、不跳转）。
 
 const TYPE_TAG = {
   invite_application: { color: 'orange', text: '邀请申请' },

@@ -33,6 +33,22 @@ export const ADDRESS_DUPLICATE_MESSAGE = '该地址已存在，已为您选中'
 // 后端漏给 id（结构不完整）时的兜底文案：仍然阻断本次提交，让用户手动选已有地址。
 export const ADDRESS_IS_EXISTS_FALLBACK = '该地址已存在，请选择已有地址'
 
+/**
+ * 生成统一地址快照字符串（与租赁 orders.delivery_address 模板逐字一致）：
+ * `${recipient_name} ${phone} ${province}${city}${district} ${detail}${postal_code ? ' ' + postal_code : ''}`
+ * 缺失字段按空串处理，不抛错。
+ */
+export function formatAddressSnapshot(address) {
+  const a = address || {}
+  const str = (v) => (v === undefined || v === null ? '' : String(v))
+  const recipient = str(a.recipient_name)
+  const phone = str(a.phone)
+  const region = `${str(a.province)}${str(a.city)}${str(a.district)}`
+  const detail = str(a.detail)
+  const postal = str(a.postal_code)
+  return `${recipient} ${phone} ${region} ${detail}${postal ? ` ${postal}` : ''}`
+}
+
 const isBlank = (value) => value === undefined || value === null || String(value).trim() === ''
 const hasCJK = (value) => /[\u4e00-\u9fff]/.test(String(value || ''))
 
@@ -71,8 +87,23 @@ export async function saveCheckoutAddress({ address, createAddress }) {
     throw new TypeError('saveCheckoutAddress requires a createAddress function')
   }
   try {
-    await createAddress(address)
-    return { blocked: false, duplicate: false, addressId: '', message: '', created: true }
+    const resp = await createAddress(address)
+    // 成功返回地址对象（优先 resp.data，兼容 resp.address / resp.id，回退输入地址）
+    let responseAddress = null
+    if (resp && typeof resp === 'object') {
+      if (resp.data && typeof resp.data === 'object' && !Array.isArray(resp.data)) responseAddress = resp.data
+      else if (resp.address && typeof resp.address === 'object' && !Array.isArray(resp.address)) responseAddress = resp.address
+      else if (resp.id) responseAddress = { id: resp.id }
+    }
+    const createdAddress = responseAddress ? { ...address, ...responseAddress } : { ...address }
+    return {
+      blocked: false,
+      duplicate: false,
+      addressId: '',
+      message: '',
+      created: true,
+      address: createdAddress,
+    }
   } catch (err) {
     const code = err && err.code
     // 请求层已把后端 message 解析为中文；ASCII 技术串（如浏览器 TypeError 的

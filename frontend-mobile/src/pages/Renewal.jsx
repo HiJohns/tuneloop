@@ -174,6 +174,12 @@ export default function Renewal() {
           )}
         </View>
 
+        {calcResult?.has_pending_obligations && (
+          <View className="mx-0 mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <Text className="text-xs font-medium text-amber-700">存在待补缴或逾期未归还义务，建议先处理；不影响续租</Text>
+          </View>
+        )}
+
         {calcResult && (
           <View className="bg-white rounded-2xl p-4 shadow-sm mb-3">
             <Text className="text-base font-bold mb-3">费用明细</Text>

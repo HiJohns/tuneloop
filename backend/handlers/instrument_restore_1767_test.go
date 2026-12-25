@@ -15,6 +15,7 @@ import (
 	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services/wechatpay"
 	"tuneloop-backend/testutil"
 )
 
@@ -51,21 +52,37 @@ func seedRestoreOrder(t *testing.T, status string, stockStatus string) (models.O
 	}
 	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
+	tno := "restore1767" + uuid.NewString()[:10]
+	require.NoError(t, db.Create(&models.OrderPaymentRecord{
+		ID: uuid.NewString(), TenantID: tenantID, OrgID: &orgID, UserID: userID,
+		OrderID: &order.ID, OrderType: "rent", OutTradeNo: &tno,
+		Amount: models.FromYuan(3500), Type: "payment", Status: "paid", Method: strPtr("mock"),
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}).Error)
 	return order, instrument, userID, db
 }
 
-// requireInstrumentRestored asserts the instrument row is back to available.
-func requireInstrumentRestored(t *testing.T, instrumentID string) {
+// requireInstrumentUnchanged asserts financial/settlement paths never rewrite
+// instrument stock_status (#3710).
+func requireInstrumentUnchanged(t *testing.T, instrumentID, want string) {
 	var updated models.Instrument
 	require.NoError(t, database.GetDB().Where("id = ?", instrumentID).First(&updated).Error)
-	require.Equal(t, models.StockStatusAvailable, updated.StockStatus,
-		"#1767 restore path must set instrument back to available")
+	require.Equal(t, want, updated.StockStatus,
+		"#3710 financial paths must not rewrite instrument stock_status")
+}
+
+func useSuccessRefundStub1767(t *testing.T) {
+	t.Helper()
+	stub := &refundStub3710{}
+	wechatpay.SetClientForTesting(stub, &wechatpay.Config{NotifyURL: "http://localhost/notify", RefundNotifyURL: "http://localhost/notify"})
+	t.Cleanup(wechatpay.ResetGlobalForTesting)
 }
 
 // TestConfirmSettlement_RestoresInstrument verifies #1767 through the real
 // ConfirmSettlement handler (HTTP): confirming settlement on a
 // deposit_refunding order closes it and restores the rented instrument.
 func TestConfirmSettlement_RestoresInstrument(t *testing.T) {
+	useSuccessRefundStub1767(t)
 	order, instrument, userID, _ := seedRestoreOrder(t, models.OrderStatusDepositRefunding, "rented")
 
 	gin.SetMode(gin.TestMode)
@@ -83,17 +100,21 @@ func TestConfirmSettlement_RestoresInstrument(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "confirm settlement: %s", w.Body.String())
 
-	requireInstrumentRestored(t, instrument.ID)
+	requireInstrumentUnchanged(t, instrument.ID, "rented")
 
-	var completed models.Order
-	require.NoError(t, database.GetDB().Where("id = ?", order.ID).First(&completed).Error)
-	require.Equal(t, models.OrderStatusCompleted, completed.Status, "settlement confirm closes the order")
+	var after models.Order
+	require.NoError(t, database.GetDB().Where("id = ?", order.ID).First(&after).Error)
+	require.Equal(t, models.OrderStatusDepositRefunding, after.Status, "cash refund pending keeps order deposit_refunding")
+	var st models.Settlement
+	require.NoError(t, database.GetDB().Where("order_id = ?", order.ID).First(&st).Error)
+	require.Equal(t, refundStatusRefunding, st.RefundStatus)
 }
 
 // TestStaffRefundOrder_RestoresInstrument verifies #1767 through the real
 // StaffRefundOrder handler (HTTP): staff refund on a deposit_refunding
 // order closes it and restores the rented instrument.
 func TestStaffRefundOrder_RestoresInstrument(t *testing.T) {
+	useSuccessRefundStub1767(t)
 	order, instrument, _, _ := seedRestoreOrder(t, models.OrderStatusDepositRefunding, "rented")
 
 	staffID := uuid.New().String()
@@ -111,11 +132,14 @@ func TestStaffRefundOrder_RestoresInstrument(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "staff refund: %s", w.Body.String())
 
-	requireInstrumentRestored(t, instrument.ID)
+	requireInstrumentUnchanged(t, instrument.ID, "rented")
 
-	var completed models.Order
-	require.NoError(t, database.GetDB().Where("id = ?", order.ID).First(&completed).Error)
-	require.Equal(t, models.OrderStatusCompleted, completed.Status, "refund closes the order")
+	var after models.Order
+	require.NoError(t, database.GetDB().Where("id = ?", order.ID).First(&after).Error)
+	require.Equal(t, models.OrderStatusDepositRefunding, after.Status, "cash refund pending keeps order deposit_refunding")
+	var st models.Settlement
+	require.NoError(t, database.GetDB().Where("order_id = ?", order.ID).First(&st).Error)
+	require.Equal(t, refundStatusRefunding, st.RefundStatus)
 }
 
 // TestPaymentShortfall_RestoresInstrument verifies #1767 through the real
@@ -126,7 +150,9 @@ func TestPaymentShortfall_RestoresInstrument(t *testing.T) {
 
 	require.NoError(t, db.Create(&models.Settlement{
 		ID: uuid.New().String(), OrderID: order.ID,
-		RefundStatus: "pending", CreatedAt: time.Now(), UpdatedAt: time.Now(),
+		RefundStatus: "pending",
+		Breakdown:    `{"cash_paid":300000,"net_cash":-10000}`,
+		CreatedAt:    time.Now(), UpdatedAt: time.Now(),
 	}).Error)
 
 	record := models.OrderPaymentRecord{
@@ -138,7 +164,7 @@ func TestPaymentShortfall_RestoresInstrument(t *testing.T) {
 	}
 	require.NoError(t, applySideEffects(db, &record, time.Now()))
 
-	requireInstrumentRestored(t, instrument.ID)
+	requireInstrumentUnchanged(t, instrument.ID, "maintenance")
 
 	var completed models.Order
 	require.NoError(t, db.Where("id = ?", order.ID).First(&completed).Error)

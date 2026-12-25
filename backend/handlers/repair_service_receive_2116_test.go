@@ -194,7 +194,7 @@ func TestAdjust2116_RejectedWhileShipping(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-未收货", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "加价-未收货", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 20000, "quote_logistics_cents": 5000})
@@ -213,7 +213,7 @@ func TestAdjust2116_RejectedWhileShipping(t *testing.T) {
 func TestListTasks2116_IncludesSubmitterName(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "名单", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "名单", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	svcData(t, resp)
 	svcPost(t, f, customer, "/user/repair-services/"+svcLastID(t, f)+"/select-technician", gin.H{"technician_id": f.techID})
 
@@ -299,7 +299,7 @@ func TestDispatch2122_ShortfallNotification(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴通知", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "补缴通知", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	svcPost(t, f, staff, "/repair-services/"+id+"/quote", gin.H{"quote_repair_cents": 1000, "quote_logistics_cents": 0})
@@ -322,7 +322,7 @@ func TestDispatch2122_ShortfallNotification(t *testing.T) {
 func TestSelectTechnician2122_NoSiteMerchantOnly(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "直属商户", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "直属商户", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	id := svcData(t, resp)["id"].(string)
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})
 	require.Equal(t, 20000, bodyCode2116(t, resp), resp)
@@ -339,7 +339,7 @@ func TestSelectTechnician2122_NoSiteMerchantOnly(t *testing.T) {
 func TestListTasks2122_SiteStaffInvisible(t *testing.T) {
 	f := setupRepairServiceFixture(t)
 	customer := testutil.MakeCustomer("", f.customerSub)
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "可见性", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "可见性", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, 20000, bodyCode2116(t, resp), resp)
 
 	list := func(actor testutil.TestActor, query string) (int, int) {

@@ -21,7 +21,7 @@ func TestRepairServiceQuoteFlow_2293(t *testing.T) {
 	customer := testutil.MakeCustomer("", f.customerSub)
 	tech := testutil.MakeSiteMember(f.orgID, f.orgID, f.techID)
 
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "琴键松动", "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": "琴键松动", "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"], resp)
 	id := svcData(t, resp)["id"].(string)
 

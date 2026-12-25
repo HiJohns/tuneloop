@@ -99,12 +99,50 @@ func processRefundCallback(c *gin.Context, result *wechatpay.CallbackResult) boo
 			return err
 		}
 		if payment.OrderID != nil {
-			// #2278：cash_paid 为净额（扣除已退款）
-			if err := addOrderCashPaid(tx, *payment.OrderID, -refundRecord.Amount); err != nil {
+			orderID := *payment.OrderID
+			if err := addOrderCashPaid(tx, orderID, -refundRecord.Amount); err != nil {
 				return err
 			}
-			if err := tx.Model(&models.Settlement{}).Where("order_id = ?", *payment.OrderID).
-				Updates(map[string]interface{}{"refund_status": "completed", "updated_at": now}).Error; err != nil {
+			if err := tx.Model(&models.Settlement{}).Where("order_id = ?", orderID).
+				Updates(map[string]interface{}{"refund_status": refundStatusCompleted, "updated_at": now}).Error; err != nil {
+				return err
+			}
+			var order models.Order
+			if err := tx.Where("id = ?", orderID).First(&order).Error; err != nil {
+				return err
+			}
+			var st models.Settlement
+			var result *settlementResult
+			if err := tx.Where("order_id = ?", orderID).Order("created_at DESC").First(&st).Error; err == nil {
+				result, _ = settlementResultFromExisting(tx, order, st, nil)
+				if err := applyOrderSettlementStateTx(tx, orderID, &st, false); err != nil {
+					return err
+				}
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			} else {
+				pendingShortfall, psErr := services.HasPendingShortfallForOrder(tx, orderID)
+				if psErr != nil {
+					return psErr
+				}
+				if !pendingShortfall {
+					if err := tx.Model(&models.Order{}).Where("id = ?", orderID).
+						Update("deposit_refunded", true).Error; err != nil {
+						return err
+					}
+				}
+			}
+			if result == nil {
+				amt := refundRecord.Amount
+				result = &settlementResult{
+					CashRefundable:      amt.ToYuan(),
+					CashRefundableCents: int64(amt),
+					NetCash:             amt.ToYuan(),
+					NetCashCents:        int64(amt),
+					NetCashDirection:    "refund",
+				}
+			}
+			if err := createSettlementNotificationTx(tx, order, "refund", "info", "", result, refundStatusCompleted, "settlement_refund_success"); err != nil {
 				return err
 			}
 		}
@@ -418,33 +456,38 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 		}
 		return nil
 	case "damage":
-		// #2279：定损赔付为实收现金，必须入账（不得仅 executeRefund）
-		if record.OrderID != nil {
-			if err := addOrderCashPaid(tx, *record.OrderID, record.Amount); err != nil {
-				return err
-			}
+		if record.OrderID == nil {
+			return nil
 		}
-		if err := tx.Model(&models.Order{}).Where("id = ?", record.OrderID).Update("status", models.OrderStatusCompleted).Error; err != nil {
+		orderID := *record.OrderID
+		if err := tx.Model(&models.Order{}).Where("id = ?", orderID).Update("status", models.OrderStatusCompleted).Error; err != nil {
 			return err
 		}
-		if record.OrderID != nil {
-			var report models.DamageReport
-			if err := tx.Where("lease_id = ?", *record.OrderID).First(&report).Error; err == nil {
-				if report.DepositDeducted <= 0 {
-					tx.Model(&report).Update("deposit_deducted", gorm.Expr("deposit"))
-				}
+		var report models.DamageReport
+		if err := tx.Where("lease_id = ?", orderID).First(&report).Error; err == nil {
+			if report.DepositDeducted <= 0 {
+				tx.Model(&report).Update("deposit_deducted", gorm.Expr("deposit"))
 			}
 		}
-		// Execute final settlement + refund (#1530): damage payment completes
-		// the order; compute actual rent and refund the difference
-		// (rent overpayment + remaining deposit after damage deduction).
-		if record.OrderID != nil {
-			var completedOrder models.Order
-			if err := tx.Where("id = ?", *record.OrderID).First(&completedOrder).Error; err != nil {
-				log.Printf("[applySideEffects] Failed to reload order for settlement: %v", err)
-			} else {
-				if _, err := executeRefund(tx, completedOrder); err != nil {
-					log.Printf("[applySideEffects] Settlement failed for order %s: %v", *record.OrderID, err)
+		var existingSt models.Settlement
+		hasSt := tx.Where("order_id = ?", orderID).First(&existingSt).Error == nil
+		if err := settleShortfallPaymentTx(tx, orderID, record.Amount, record.UserID); err != nil {
+			return fmt.Errorf("settle damage payment: %w", err)
+		}
+		if !hasSt {
+			var rentPaid int64
+			if err := tx.Model(&models.OrderPaymentRecord{}).
+				Where("order_id = ? AND order_type = ? AND status = ?", orderID, "rent", "paid").
+				Count(&rentPaid).Error; err != nil {
+				return fmt.Errorf("count rent paid for damage settlement: %w", err)
+			}
+			if rentPaid > 0 {
+				var order models.Order
+				if err := tx.Where("id = ?", orderID).First(&order).Error; err != nil {
+					return err
+				}
+				if _, _, err := finalizeSettlementTx(tx, order, nil, "damage-payment"); err != nil {
+					return fmt.Errorf("finalize damage payment: %w", err)
 				}
 			}
 		}
@@ -465,85 +508,15 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 		}
 		return nil
 	case "payment_shortfall":
-		// #2278：补缴到账必须入账（现金净额）
-		if record.OrderID != nil {
-			if err := addOrderCashPaid(tx, *record.OrderID, record.Amount); err != nil {
-				return err
-			}
+		if record.OrderID == nil {
+			return nil
 		}
-		// #1746 L-04C 流程 4/5：补缴支付成功 → 订单 completed → 结算闭环。
-		// settlement 已存在（shortfall 时创建，pending）→ 标记完成
-		// （此时已付 ≥ 应付，无退款/走幂等 executeRefund）。
-		// #1838：补缴结清（微信回调 / OREZ waived 均经此）→ 关闭该单所有
-		// 仍 pending 的补缴记录（幂等），防悬挂 pending 造成重复补缴入口。
-		var closedPending int64
-		if record.OrderID != nil {
-			res := tx.Model(&models.OrderPaymentRecord{}).
-				Where("order_id = ? AND order_type = ? AND status = ?", *record.OrderID, "payment_shortfall", "pending").
-				Update("status", "closed")
-			if res.Error != nil {
-				return res.Error
-			}
-			closedPending = res.RowsAffected
-		}
-		if err := tx.Model(&models.Order{}).Where("id = ?", record.OrderID).Update("status", models.OrderStatusCompleted).Error; err != nil {
+		orderID := *record.OrderID
+		if err := tx.Model(&models.Order{}).Where("id = ?", orderID).Update("status", models.OrderStatusCompleted).Error; err != nil {
 			return err
 		}
-		// Restore instrument stock_status to available (#1767)
-		if record.OrderID != nil {
-			if err := tx.Model(&models.Instrument{}).Where("id = (SELECT instrument_id FROM orders WHERE id = ? LIMIT 1)", *record.OrderID).
-				Update("stock_status", models.StockStatusAvailable).Error; err != nil {
-				log.Printf("[applySideEffects] Failed to restore instrument status for order %s: %v", *record.OrderID, err)
-			}
-		}
-		if record.OrderID != nil {
-			// #2278：重算结算并处理超收退款（executeRefund 对已存在 settlement 会提前返回）
-			if err := applyShortfallSettlement(tx, *record.OrderID); err != nil {
-				return fmt.Errorf("recompute shortfall settlement: %w", err)
-			}
-			// #3709 B5：补缴成功独立通知（幂等：仅首次把 pending 补缴记录关闭的那次
-			// 闭环发送；创建失败显式返回错误）。用 UPDATE 的 RowsAffected 门控：
-			// 并发/重放事务在 READ COMMITTED 下后到者 UPDATE 命中 0 行，不会重复插入。
-			if closedPending > 0 {
-				var existingCount int64
-				if err := tx.Model(&models.Notification{}).
-					Where("ref_id = ? AND title = ?", *record.OrderID, "补缴成功").
-					Count(&existingCount).Error; err != nil {
-					return fmt.Errorf("count shortfall success notification: %w", err)
-				}
-				if existingCount == 0 {
-					var order models.Order
-					if err := tx.Where("id = ?", *record.OrderID).First(&order).Error; err != nil {
-						return fmt.Errorf("load order for shortfall success notification: %w", err)
-					}
-					notifOrgID := order.OrgID
-					if notifOrgID == "" {
-						notifOrgID = "00000000-0000-0000-0000-000000000000"
-					}
-					notifUserID := order.UserID
-					if notifUserID == "" {
-						notifUserID = record.UserID
-					}
-					adBytes, _ := json.Marshal(map[string]interface{}{"order_id": order.ID})
-					notif := models.Notification{
-						TenantID:   order.TenantID,
-						OrgID:      notifOrgID,
-						UserID:     notifUserID,
-						Type:       "order",
-						Title:      "补缴成功",
-						Content:    "您的订单补缴已成功，订单已完成结算。",
-						RefID:      order.ID,
-						RefType:    "order",
-						ActionType: "order",
-						ActionData: strPtr(string(adBytes)),
-						Status:     "unread",
-						CreatedAt:  now,
-					}
-					if err := tx.Create(&notif).Error; err != nil {
-						return fmt.Errorf("create shortfall success notification: %w", err)
-					}
-				}
-			}
+		if err := settleShortfallPaymentTx(tx, orderID, record.Amount, record.UserID); err != nil {
+			return fmt.Errorf("settle shortfall payment: %w", err)
 		}
 		return nil
 	case "renewal":

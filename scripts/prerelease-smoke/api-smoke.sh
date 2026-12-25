@@ -6,6 +6,7 @@ set -uo pipefail
 
 INT="${1:-http://localhost:5563}"
 EXT="${2:-https://preweb.cadenzayueqi.com}"
+H5_EXT="${3:-https://prewx.cadenzayueqi.com}"
 FAIL=0
 tok() { printf '%s=%s\n' "$1" "$2"; }
 check() { # name expected actual
@@ -47,7 +48,7 @@ check UNKNOWN_ROUTE 404 "$(code "$INT/api/__smoke_unknown__")"
 
 # 5) 页面与静态资源
 check PC_HTML 200 "$(code -k "$EXT/")"
-check H5_HTML 200 "$(code -k "https://prewx.cadenzayueqi.com/")"
+check H5_HTML 200 "$(code -k "$H5_EXT/")"
 JSHASH="$(curl -sk "$EXT/" | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' | head -1)"
 check PC_JS 200 "$(code -k "$EXT/${JSHASH}")"
 

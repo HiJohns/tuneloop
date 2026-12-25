@@ -373,6 +373,8 @@ export default function OrderDetail() {
         ? '已退款'
         : '无需退款'
     }
+    if (settlement.refund_status === 'refunding') return '退款处理中'
+    if (settlement.refund_status === 'failed') return '退款失败'
     if (settlement.refund_status === 'pending' && Number(settlement.payable_shortfall) > 0) return '待补缴'
     if (settlement.refund_status === 'pending') return '处理中'
     return settlement.refund_status

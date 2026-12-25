@@ -955,6 +955,7 @@ tenants (1) ---> (N) clients
 | description | text | | 描述 |
 | photos | jsonb | DEFAULT '[]' | 照片 |
 | video_url | varchar(500) | | 视频 |
+| return_address | varchar(500) | NOT NULL, DEFAULT '' | #3727: 返程地址快照（创建必填；历史老单为空） |
 | quote_amount | bigint | | 已废弃：v3 用 repair_quotes |
 | inspection_fee | bigint | | 已废弃：v3 用 check_fee_snapshot |
 | shipping_fee | bigint | | 物流费 |
@@ -972,7 +973,12 @@ tenants (1) ---> (N) clients
 | quote_decline_reason | varchar(30) | | #2093: 拒绝报价理由（枚举 code） |
 | quote_decline_note | text | | #2093: 拒绝报价备注（≤200 字） |
 | quote_status | varchar(20) | DEFAULT '' | #1942: 报价状态 |
-| adjusted_quote_cents | bigint | | #1942: 加价后新总价（分） |
+| adjusted_quote_cents | bigint | | #1942: 加价后新修理费总价（工时费+物料费，不含物流；分） |
+| adjust_type | varchar(20) | | #3622: 加价类型 mandatory\|optional（历史为空） |
+| adjust_note | text | | #3622: 加价说明/费用依据 |
+| adjust_labor_cents | bigint | | #3662: 加价后新工时费（绝对值，分；拆分加价记录） |
+| adjust_material_cents | bigint | | #3662: 加价后新物料费（绝对值，分；拆分加价记录） |
+| adjust_logistics_cents | bigint | | #3720: 加价后新物流费（全量绝对值，分；NULL 回落 `quote_logistics_cents`，不回填） |
 | incurred_repair_cents | bigint | | #1942: 到此为止修理费（分） |
 | created_at | TIMESTAMP | | 创建时间 |
 | updated_at | TIMESTAMP | | 更新时间 |
@@ -981,6 +987,11 @@ tenants (1) ---> (N) clients
 **索引**:
 - `idx_repair_requests_status` (status)
 - `idx_repair_requests_type` (type)
+
+
+> **#3727 迁移说明**：保留 20261224001 历史迁移文件（先新增旧地址列），新增 20261224002 迁移（`up`/`down` 成对）将旧列重命名为 `return_address`（兼容已应用旧迁移的开发库）；`defaultMigrationArtifacts` 断言 `20261224002 repair_requests.return_address`，不得保留旧列断言。
+
+> **#3720 迁移说明**：新增 `20261225001_repair_service_adjust_logistics_3720`（`up`/`down` 成对，`ADD COLUMN IF NOT EXISTS adjust_logistics_cents bigint` / `DROP COLUMN IF EXISTS`），`defaultMigrationArtifacts` 登记 `20261225001 repair_requests.adjust_logistics_cents`；版本号在合并 #3727 后由 `20261224001` 顺延为 `20261225001`（避免 `golang-migrate` 重复版本）。
 
 ---
 

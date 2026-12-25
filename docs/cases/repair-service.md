@@ -51,6 +51,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 - **创建页要点**：**维修师锁定 = 刚才查看的维修师**（只读展示维修师头像/姓名）；**无需选择商户与网点**
 - **登录门禁（#2112，2026-09-30）**：未登录进入创建页 → 弹窗「请先登录后再提交维修服务单」→ 确认后**直跳个人中心**（weapp `Taro.switchTab` 清空页面栈 / H5 `navigate('/profile')` 走 ProtectedRoute 引导）；**不再压栈 account-select**（原链路登录成功仍需逐层退出，体验繁琐）
 - 表单：描述（必填）+ 照片（≤6）+ **视频（可选，≤1 段，试奏，#2060）**——**不填识别码**
+- **送修方式说明与返程地址（#3727）**：试奏视频块之后、`提交维修服务单` 按钮之前展示 `乐器送修方式*`：第一段 `自行送修：支持自送或快递寄送，维修完成并验收确认后，可前来自取或快递` + 高亮 `到付` + `寄回。`；第二段 `预约上门：支持预约维修师上门服务。根据上门地址所在地的距离，超距产生额外的维修师交通费及住宿费，由` + 高亮 `用户承担` + `。`；仅 `到付`/`用户承担` 用 `#C21838` 高亮。说明之后必须通过共享地址选择器选择 `返程地址`（内联未选 `返程地址 *` + `选择返程地址` + `用于维修完成后的寄回`；已选摘要 + `修改`；弹窗列表/新增/取消保留/确认回填，详见 `docs/spec/ui/ui.md` §3.25）；未选提交弹 `请选择返程地址` 并阻止创建；提交 `POST /api/user/repair-services` 带必填 `return_address` 快照（`formatAddressSnapshot` 生成，格式与租赁 `orders.delivery_address` 一致）。
 - **视频（试奏）规则（#2060，2026-09-24 用例先行）**：
   - **可选**（描述+照片已必填；视频为增强信息）；最多 **1 段**，复用 `repair_requests.video_url`（varchar(500)，legacy 列，零迁移）
   - 用途：试奏/故障复现录屏，供维修师接单前判断故障（比照片直观）
@@ -60,7 +61,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
   - 存储：沿用统一媒体管线（当前 LocalStorage；如启用 `STORAGE_MODE=dual/oss` 则视频同样进 OSS，无需改用例）
 - 提交后系统分配 **6 位唯一编码**（数字+大写字母，`repair_code` uniqueIndex，冲突重试），界面展示并提示「请将该编码写在物流单信息栏」
 - **调用 / 获取**
-  - `POST /api/user/repair-services {description, photos[], video?, technician_id}`（**创建即锁定维修师**）→ `{id, repair_code, status}`
+  - `POST /api/user/repair-services {description, photos[], video?, technician_id, return_address}`（**创建即锁定维修师**；`return_address` 必填快照，trim 后空/缺失返回 `40002`「请选择返程地址」，>500 返回 `40002`「返程地址过长（≤500）」；历史老单快照为空）→ `{id, repair_code, status}`
   - 照片上传：`POST /api/upload`（现有）→ 取返回 url 填入 `photos`
   - 服务单归属 = **维修师直属商户**（`tenant_id` 回填；**不再有 site 维度**，见 RS-13）
 - **兼容**：`POST …/select-technician` 保留（老数据/未锁定单补选），新流程创建时即锁定
@@ -111,7 +112,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 **支付走标准支付页（#2096）**：accept → 跳支付确认页（明细分项渲染 + 优惠码 waive/percent + 确认拉起），不再直拉微信支付；`/pay/calculate type=repair_service` 返回 items+total（服务端权威）。**不支付超时 → 订单保持待支付**（#2097，不自动取消，可稍后继续支付）
   - **结算折扣口径**：`Dispatch actual` 扣除已支付 records 的 `coupon_discount` 合计——否则优惠码在「多退少补」中被吞（白用）(#1853 逐笔折扣)
 - **支付成功落地（#3405）**：H5 与 weapp 均回维修单详情 `/repair-service-detail?order_id=<维修单id>`（H5 路由见 `App-H5.jsx`；weapp 为 `Taro.redirectTo pages-weapp/repair-service-detail`），**不落通用 `/success`**（该页是租赁口径文案 + 仅「返回首页」，维修单状态推进不可见）
-- **详情页再次显示刷新（#3697）**：顾客接受报价后进入支付页，从支付页返回维修服务详情页（weapp 返回栈 / H5 切回前台或 bfcache）必须重新拉取详情；`quote_status=accepted` 且待支付时显示「去支付」，不再显示「拒绝报价」，避免点击旧按钮触发 409「没有可拒绝的待处理报价」；初次挂载仅拉取一次；直接拒绝待处理报价流程保持正常
+- **详情页再次显示刷新（#3697/#3721）**：顾客接受报价后进入支付页，从支付页返回维修服务详情页（weapp 返回栈 / H5 切回前台或 bfcache）必须重新拉取详情；再次显示为后台静默刷新，不显示整页加载态、不卸载页面表单、保留未提交输入（加价表单/报价表单/拒绝报价备注/评价草稿）；刷新期间禁用陈旧报价操作（「拒绝报价」等）；`quote_status=accepted` 且待支付时显示「去支付」，不再显示「拒绝报价」，避免点击旧按钮触发 409「没有可拒绝的待处理报价」；初次挂载仅拉取一次；直接拒绝待处理报价流程保持正常
 - **拒绝报价（#2093）**：报价卡「拒绝报价」→ 理由选择（**太贵了 / 已找别人修了 / 问题已解决 / 其他**，备注可选 ≤200 字）
   - `POST /api/user/repair-services/:id/quote/decline {reason, note?}` → 终态 **`cancelled`**（此阶段无支付 → **无退款**；顾客可另建新单）
   - 理由枚举：`too_expensive` / `found_other` / `solved` / `other`；落 `quote_decline_reason` + `quote_decline_note`；时间线「拒绝报价」
@@ -153,26 +154,28 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 - **可选增项（`adjust_type=optional`）**：发现额外问题，不加价仍可按原定已付费范围继续完成基础维修。
   - 不填写 `incurred_cents`（须省略或 0）；须填写加价说明。
   - 用户拒绝 → 不执行增项，维修师**继续按原报价 `repairing` 维修**，完工后正常发回并按原报价结算。
-- **加价金额拆分（#3662/#3681，与初始报价一致：新工时费 + 新物料费，全量绝对值口径）**：请求字段 `{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}`。
-  - `adjust_labor_cents`（**新工时费（全量，含原价）**，绝对新值，> 0）与 `adjust_material_cents`（**新物料费（全量，含原价，可空）**，绝对新值，≥ 0）成对必填；`new_quote_cents` 必须等于 `adjust_labor_cents + adjust_material_cents`。
-  - **全量口径与基准（#3681）**：表单字段标签 `新工时费（全量，含原价）` / `新物料费（全量，含原价，可空）`，placeholder `全量，如 250` / `全量，如 30`；表单顶部显示当前基准 `原报价：工时费 ¥X + 物料费 ¥Y = ¥Z`；输入时实时显示 `新总价（全量）` 与 `本次增加`（`+¥X` / `-¥X`）。
-  - **下限校验（#3681）**：当前有效基准 = 原报价合计 `quote_repair_cents + quote_material_cents`；新总价不得低于原报价合计（等于允许），低于时前端红字 `新总价不能低于原报价合计（¥Z）` 并禁用提交，后端返回 40002 `新总价不能低于原报价合计（¥Z）`；允许内部结构调整（单项低于原报价仅提示 `工时费低于原报价 ¥X` / `物料费低于原报价 ¥X`，不拦截）。旧 payload 等价于 `new_quote_cents >= quote_repair_cents`。
+- **加价金额拆分（#3662/#3681/#3719/#3720，与初始报价一致：新工时费 + 新物料费 + 新物流费，全量绝对值口径）**：请求字段 `{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_logistics_cents?, adjust_type, adjust_note, incurred_cents?}`。
+  - `adjust_labor_cents`（**新工时费（全量，含原价）**，绝对新值，> 0）与 `adjust_material_cents`（**新物料费（全量，含原价，可空）**，绝对新值，≥ 0）成对必填；`new_quote_cents` 必须等于 `adjust_labor_cents + adjust_material_cents`（新修理费总价，不含物流费）。
+  - `adjust_logistics_cents`（#3720，**新物流费（全量，含原预估）**，绝对新值，≥ 0，可空）：加价后新物流费（全量绝对值，含原报价物流预估）；缺省/未传时**沿用**原 `quote_logistics_cents`（历史加价记录无该列值同样回落 `quote_logistics_cents`，不回填）。有效加价后物流费 `effectiveLogistics = adjust_logistics_cents ?? quote_logistics_cents`（nil→0）；全量新总价 = `new_quote_cents + effectiveLogistics`；原报价全量合计 = `quote_repair_cents + quote_material_cents + quote_logistics_cents`。
+  - **全量口径与基准（#3681/#3720）**：表单字段标签 `新工时费（全量，含原价）` / `新物料费（全量，含原价，可空）` / `新物流费（全量，含原预估）`，placeholder `全量，如 250` / `全量，如 30` / `全量，如 50`；表单顶部显示当前基准 `原报价：工时费 ¥X + 物料费 ¥Y + 物流费 ¥Z = ¥W`；输入时实时显示 `新总价（全量）`（含物流费）与 `本次增加`（`+¥X` / `-¥X`）。
+  - **下限校验（#3681/#3720）**：当前有效基准 = 原报价全量合计 `quote_repair_cents + quote_material_cents + quote_logistics_cents`；全量新总价不得低于原报价合计（等于允许），低于时前端红字 `新总价不能低于原报价合计（¥W）` 并禁用提交，后端返回 40002 `新总价不能低于原报价合计（¥W）`（金额含物流费）；允许内部结构调整（单项低于原报价/预估仅提示 `工时费低于原报价 ¥X` / `物料费低于原报价 ¥Y` / `物流费低于原报价 ¥Z`，不拦截）；`adjust_logistics_cents < 0` 返回 40002 `物流费不能为负`。旧 payload 未传 `adjust_logistics_cents` 时回落 `quote_logistics_cents`，等价于 `new_quote_cents >= quote_repair_cents`（拆分等价于 `>= quote_repair_cents + quote_material_cents`）。
+  - **表单预填与数字输入（#3719/#3720）**：打开加价表单时预填当前原报价工时费/物料费（金额元，零值可空；如 200/30）与物流费（元，两位小数，如 50.00；零值 0.00），首屏显示 `新总价（全量）` 等于原报价全量合计（含物流费）且 `本次增加` 为 `+¥0.00`，不展示首屏红字；金额输入为数字输入并带 `min=0`/`step=0.01`（H5 `type=number`，weapp `type=digit`），用户修改后低于基准仍红字并禁用提交；预填不放松后端 40002 校验（后端仍拒绝低于原报价合计）。
   - **已接受后禁止再次加价（#3681）**：已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空；初始报价接受时 `adjusted_quote_cents` 为 NULL，不误封首轮）后禁止再次 adjust，后端返回 40900 `该维修单已接受过加价，不能再次发起加价`；前端两入口隐藏「发起加价」并显示 `已接受过加价，不能再次发起加价`。可选增项被拒（`quote_status=declined`）后可再次发起，基准仍为原报价。
-  - 旧 payload（两拆分字段均省略）保持 #3622 旧语义兼容（`adjusted_quote_cents = new_quote_cents`，两个拆分列落 NULL）；历史记录（两列为 NULL）不回填、按旧口径计算与展示。
-  - 拆分请求落库 `adjust_labor_cents`（新工时费）/ `adjust_material_cents`（新物料费）/ `adjusted_quote_cents`（新总价 = 两者之和）；详情响应返回两新字段。
+  - 旧 payload（两拆分字段均省略）保持 #3622 旧语义兼容（`adjusted_quote_cents = new_quote_cents`，两个拆分列落 NULL；`adjust_logistics_cents` 未传时为 NULL 沿用 `quote_logistics_cents`，旧 payload 显式传入时落库非 NULL 并参与有效物流费计算）；历史记录（两列为 NULL）不回填、按旧口径计算与展示。
+  - 拆分请求落库 `adjust_labor_cents`（新工时费）/ `adjust_material_cents`（新物料费）/ `adjust_logistics_cents`（新物流费，未传保持 NULL 回落 `quote_logistics_cents`）/ `adjusted_quote_cents`（新修理费总价 = 工时费 + 物料费，不含物流）；详情响应返回新字段并含 `adjust_logistics_cents`；加价响应追加 `adjust_logistics_cents` 与 `new_total_cents`（全量含物流新总价）。
 - **加价说明（`adjust_note`）必填**（trim 后 1–200 字）；必选加价 `incurred_cents`（已产生检测/前置工时费）> 0 且 ≤ 新总价；可选增项省略或 0。
   - 例：报价 200（4h×50/h）+ 物料 0 + 物流预估 50 → 用户已付 250；干了 1h 后发现需加物料 100 → 必选加价：新工时费 200、新物料费 100、新总价 300、已产生检测/前置工时费 50；或可选增项：新工时费 200、新物料费 100、新总价 300、不填工时费。
 - 用户选择（两类通用接受）：
-  - **继续（接受）** → **立即补差价**：拆分记录 = `max(0, (adjust_labor_cents + adjust_material_cents) − (quote_repair_cents + quote_material_cents))`（新总价 − 原总价，原物料费计入基数）；旧 payload/历史记录保持 `max(0, adjusted_quote_cents − quote_repair_cents)`（= 100 示例）→ 虚拟商品支付 → 维修师继续修理（`repairing`）。
+  - **继续（接受）** → **立即补差价**：拆分记录 = `max(0, (adjust_labor_cents + adjust_material_cents + effectiveLogistics) − (quote_repair_cents + quote_material_cents + quote_logistics_cents))`（全量新总价 − 原报价全量合计，有效物流费含新物流费，未传回落 `quote_logistics_cents`）；旧 payload/历史记录 = `max(0, (adjusted_quote_cents + quote_material_cents + effectiveLogistics) − (quote_repair_cents + quote_material_cents + quote_logistics_cents))`（未传新物流字段时物流项抵消，等价于 `max(0, adjusted_quote_cents − quote_repair_cents)`）→ 虚拟商品支付 → 维修师继续修理（`repairing`）。
   - **拒绝**：
     - 可选增项 → **可选拒绝继续**：状态保持/回到 `repairing`，按原报价继续基础维修，结算基准 = **原报价修理费**；
     - 必选加价 → 维修师停止修理 → `done_repair`（待发回），结算修理费基准 = **已产生检测/前置工时费（`incurred_cents`）**。
-- 加价记录留痕（原报价/新报价/新工时费/新物料费/加价类型/说明/用户决定），时间线与通知含类型、说明与拒绝后果；拆分请求时间线/通知含 `新工时费`、`新物料费`、`新总价` 构成。
+- 加价记录留痕（原报价/新报价/新工时费/新物料费/新物流费/加价类型/说明/用户决定），时间线与通知含类型、说明与拒绝后果；拆分请求时间线/通知含 `新工时费`、`新物料费`、`新物流费`、`新总价`（全量含物流）构成。
 - **调用 / 获取**
-  - 维修师：`POST /api/repair-services/:id/adjust {new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}` → `{id, status, payable_cents(差价), adjust_type, adjust_note, incurred_cents, new_quote_cents, adjust_labor_cents, adjust_material_cents}`
+  - 维修师：`POST /api/repair-services/:id/adjust {new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_logistics_cents?, adjust_type, adjust_note, incurred_cents?}` → `{id, status, payable_cents(差价), adjust_type, adjust_note, incurred_cents, new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_logistics_cents, new_total_cents}`
   - 用户接受：`POST /api/user/repair-services/:id/adjust/accept` → `{payable_cents(差价)}`，随后 `POST /api/pay/prepay {order_type:"repair", order_id}` → 回调 `repairing`
   - 用户拒绝：`POST /api/user/repair-services/:id/adjust/decline` → `{status, action}`：可选增项 `{status:"repairing", action:"continue"}`；必选加价 `{status:"done_repair", action:"stopped"}`
-  - 校验（40002）：缺类型、缺说明、说明超 200 字、必选缺已产生工时费/为 0/超过新报价、可选携带非零工时费、拆分字段只填其一、工时费或物料费为负、工时费 ≤ 0、`new_quote_cents` 与工时费+物料费之和不一致、新总价低于原报价合计（`新总价不能低于原报价合计（¥X）`）。
+  - 校验（40002）：缺类型、缺说明、说明超 200 字、必选缺已产生工时费/为 0/超过新报价、可选携带非零工时费、拆分字段只填其一、工时费或物料费为负、物流费为负（`物流费不能为负`）、工时费 ≤ 0、`new_quote_cents` 与工时费+物料费之和不一致、全量新总价（含有效物流费）低于原报价全量合计（`新总价不能低于原报价合计（¥W）`）。
   - 校验（40900）：非 `repairing` 或缺少报价；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后再次发起加价（`该维修单已接受过加价，不能再次发起加价`）。
 
 ## RS-07 完成修理（维修师，weapp 工作台）
@@ -185,7 +188,8 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 ## RS-08 结算（系统，末段发回时触发）
 
 - 结算口径：**预付 vs 实际（修理费基准 + 料钱 + 各段实际物流费合计）**
-  - 修理费基准（#3622 四支路，#3662 拆分记录）：
+  - 物流费口径（#3720）：加价中的新物流费（`adjust_logistics_cents`，无值沿用 `quote_logistics_cents`）仅通过「全量新总价 − 原报价全量合计」补差进入预付（`prepaid`）；发回结算 `actual` 仍以实际分段物流费合计 `Σ物流段实填` 对账（多退少补），拒绝分支不收取调整后物流费。
+  - 修理费基准（#3622 四支路，#3662/#3720 拆分记录）：
     - 用户**接受**拆分加价（`quote_status=accepted` 且 `adjust_labor_cents`/`adjust_material_cents` 非空）→ 结算实际 = `adjust_labor_cents + adjust_material_cents + Σ物流段实填`（新总价已含新物料费，**不再重复加原 `quote_material_cents`**）；
     - 用户**接受**旧 payload/历史加价（`quote_status=accepted` 且两拆分列为 NULL）→ 旧口径 `adjusted_quote_cents + quote_material_cents + Σ物流段实填`；
     - 用户拒绝**可选增项**（`adjust_type=optional` 且 `quote_status=declined`）→ **原报价修理费 + 原物料费**（可选拒绝继续基础维修，不得用新总价或新物料费）；
@@ -242,8 +246,8 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | 4 | `pending_payment` | 接受报价 | 用户 | `quote_status=pending` → `accepted` | `pending_payment`（不变） |
 | 5 | `pending_payment` | 支付（初付，服务端重算） | 用户+系统回调 | prepay 仅允许 `pending_payment`/`adjust_pending` | `paid` |
 | 6 | `paid` | 寄出（运单号） | 用户 | 详情须展示寄件网点地址 | `shipping` |
-| 7 | `repairing` | 发起加价（必选加价/可选增项 + 说明 + 新工时费/新物料费/新总价；必选必填已产生检测/前置工时费） | 维修师/员工 | **收货之后维修中才可加价**（#2116 修订）；必须提交 `adjust_type`（`mandatory\|optional`）与 `adjust_note`（≤200 字）；拆分请求 `adjust_labor_cents > 0`、`adjust_material_cents >= 0` 且 `new_quote_cents = adjust_labor_cents + adjust_material_cents`（旧 payload 兼容）；必选 `incurred_cents > 0` 且 ≤ 新总价；可选 `incurred_cents` 省略或 0；`quote_status=pending` | `adjust_pending` |
-| 8 | `adjust_pending` | 继续并补差价（必选/可选通用） | 用户+系统回调 | 拆分补差 = `max(0, (adjust_labor_cents + adjust_material_cents) − (quote_repair_cents + quote_material_cents))`；旧记录补差 = `max(0, adjusted_quote_cents − quote_repair_cents)`；回调置 `quote_status=accepted` | `repairing` |
+| 7 | `repairing` | 发起加价（必选加价/可选增项 + 说明 + 新工时费/新物料费/新物流费/新总价；必选必填已产生检测/前置工时费） | 维修师/员工 | **收货之后维修中才可加价**（#2116 修订）；必须提交 `adjust_type`（`mandatory\|optional`）与 `adjust_note`（≤200 字）；拆分请求 `adjust_labor_cents > 0`、`adjust_material_cents >= 0`、`adjust_logistics_cents >= 0` 且 `new_quote_cents = adjust_labor_cents + adjust_material_cents`（旧 payload 兼容；未传 `adjust_logistics_cents` 沿用 `quote_logistics_cents`）；全量新总价（`new_quote_cents + effectiveLogistics`）不得低于原报价全量合计（`quote_repair_cents + quote_material_cents + quote_logistics_cents`）；必选 `incurred_cents > 0` 且 ≤ 新总价；可选 `incurred_cents` 省略或 0；`quote_status=pending` | `adjust_pending` |
+| 8 | `adjust_pending` | 继续并补差价（必选/可选通用） | 用户+系统回调 | 拆分补差 = `max(0, (adjust_labor_cents + adjust_material_cents + effectiveLogistics) − (quote_repair_cents + quote_material_cents + quote_logistics_cents))`；旧记录补差 = `max(0, (adjusted_quote_cents + quote_material_cents + effectiveLogistics) − (quote_repair_cents + quote_material_cents + quote_logistics_cents))`（未传新物流字段等价旧公式）；回调置 `quote_status=accepted` | `repairing` |
 | 9a | `adjust_pending` | 拒绝可选增项 | 用户 | `adjust_type=optional`；`quote_status=declined`；不执行增项，按原报价继续基础维修 | `repairing` |
 | 9b | `adjust_pending` | 拒绝必选加价（或历史空类型） | 用户 | `adjust_type=mandatory`（含历史空类型）；`quote_status=declined`；停修待发回，结算扣除已产生检测/前置工时费 | `done_repair` |
 | 6a | `shipping` | 确认收货（拍照留档） | **维修师本人** | 照片≥1；`TechnicianID==caller` | `repairing` |
@@ -260,10 +264,10 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 
 ### 详情页（须对齐订单详情的"信息完整度"）
 1. **状态时间线**：按时间展示全部状态迁移（含操作者/动作/备注），数据来源 = 维修单时间线记录（**当前缺失，需后端补**）
-2. **费用明细**：报价（修理费/物料费/物流预估）→ 加价（**加价类型** `必选加价`/`可选增项`、**加价说明**、拆分记录展示 `加价后工时费`/`加价后物料费`/`新总价`，历史记录保留 `加价后修理费`/`新修理费总价`、必选时的已产生检测/前置工时费、实际补差；可选拒绝不展示工时费扣减行）→ 分段物流费逐段（段号/金额/经手人/时间）→ **已付合计**（= 实付现金 + 优惠码抵扣；`coupon_discount_cents > 0` 时展示「实付现金 / 优惠码抵扣 / 已付合计」三行，全额优惠已支付不得显示 ¥0.00；PC 服务单列表「已付」同口径并附「优惠抵扣 ¥X」；PC 详情支付汇总与移动端详情一致）→ 结算结果（退款/补缴额）→ 待补缴（若有）
+2. **费用明细**：报价（修理费/物料费/物流费/上门费预估）→ `报价合计（不含物流费）`（= `quote_repair_cents + quote_material_cents`，空值按 0）与 `报价合计（含物流费）`（= 前者 + `quote_logistics_cents`）→ 加价（**加价类型** `必选加价`/`可选增项`、**加价说明**、拆分记录展示 `加价后工时费`/`加价后物料费`/`加价后物流费`（无 `adjust_logistics_cents` 沿用 `quote_logistics_cents`）/`新总价（不含物流费）`（= `adjusted_quote_cents`，不含物流）/`加价后合计（含物流费）`（= `新总价（不含物流费）` + 有效物流费 `adjust_logistics_cents ?? quote_logistics_cents`）；历史记录保留 `加价后修理费`/`新修理费总价`，并展示 `新总价（不含物流费）`（= `adjusted_quote_cents + quote_material_cents`）/`加价后合计（含物流费）`（= 前者 + 有效物流费）；必选时的已产生检测/前置工时费、实际补差；可选拒绝不展示工时费扣减行）→ 分段物流费逐段（段号/金额/经手人/时间）→ **已付合计**（= 实付现金 + 优惠码抵扣；`coupon_discount_cents > 0` 时展示「实付现金 / 优惠码抵扣 / 已付合计」三行，全额优惠已支付不得显示 ¥0.00；PC 服务单列表「已付」同口径并附「优惠抵扣 ¥X」；PC 详情支付汇总与移动端详情一致）→ 结算结果（退款/补缴额）→ 待补缴（若有）。**#3727 术语与地址**：服务线标签统一为 `物流费/上门费预估`、`物流费/上门费校正`、`物流费/上门费补缴`、`物流费/上门费（元）`；基础信息卡始终展示 `返程地址`（值顺序 `return_address` 快照 → 历史 fallback `detail.customer.address` → `未填写`）；员工 `done_repair` 发回面板与维修师工作台待报价卡片同步展示 `返程地址`（快照优先/历史 fallback/`未填写`）；PC `MerchantRepairList` 服务单详情同步 `物流费/上门费预估` 与 `返程地址`。**#3718/#3720 报价合计口径**：初始报价展示 3 分项（`修理费`/`物料费`/`物流费/上门费预估`）+ 双合计；加价后 `加价后合计（含物流费）` 按有效物流费 `adjust_logistics_cents ?? quote_logistics_cents` 计算（补差 `¥W` 同口径）；PC 服务单列表列头 `报价合计（含物流费）`（`quote_total_cents = quote_repair_cents + quote_material_cents + quote_logistics_cents`）与 PC 详情 Modal 同口径展示。范围排除：租赁业务线、旧 v3 维修工单、分段物流费（`分段物流费登记`/`分段物流费（实填）`/`第 N 段物流费`）、寄递提示标签（`物流公司`/`物流单号`/`物流信息`/`物流单信息栏`/`寄出物流`/`发回物流`）、共享 `zh-CN.json` 的 `"物流费"` key、AddLegFee 既有错误文案均不变。
 3. **物流明细**：用户寄出（公司/单号）→ 各段实填（含中转段）→ 发回（公司/单号/时间）
-4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）；用户 `adjust_pending` 响应卡展示加价类型（必选加价/可选增项）、说明、拆分记录的 `加价后工时费`/`加价后物料费`/`新总价`（历史记录保留 `新修理费总价`）、必选已产生工时费与拒绝后果，按钮文案按类型区分（可选 `不继续增项，继续原报价维修`；必选 `拒绝加价，终止维修并安排发回`；接受 `继续修理并补差价 ¥X`）；维修师 `repairing` 卡片可展开「发起加价」共享表单（标签 `新工时费（全量，含原价）`/`新物料费（全量，含原价，可空）`，顶部 `原报价：工时费 ¥X + 物料费 ¥Y = ¥Z`，实时 `新总价（全量）` 与 `本次增加`，低于基准红字并禁用提交，单项低于原报价提示不拦截）；已接受过加价后隐藏「发起加价」并显示 `已接受过加价，不能再次发起加价`；`adjust_pending` 提示类型
-5. 编码/描述/照片/**视频（试奏，可播放，#2060）**/寄件网点地址
+4. **操作区**：按状态 × 角色（用户/维修师/员工）显示可用动作（即 RS-11 转换表）；用户 `adjust_pending` 响应卡展示加价类型（必选加价/可选增项）、说明、拆分记录的 `加价后工时费`/`加价后物料费`/`加价后物流费`/`新总价（不含物流费）`/`加价后合计（含物流费）`（含有效物流费；历史记录保留 `新修理费总价`，并展示 `新总价（不含物流费）`/`加价后合计（含物流费）`）、必选已产生工时费与拒绝后果，按钮文案按类型区分（可选 `不继续增项，继续原报价维修`；必选 `拒绝加价，终止维修并安排发回`；接受 `继续修理并补差价 ¥X`）；维修师 `repairing` 卡片可展开「发起加价」共享表单（标签 `新工时费（全量，含原价）`/`新物料费（全量，含原价，可空）`/`新物流费（全量，含原预估）`，placeholder `全量，如 250`/`全量，如 30`/`全量，如 50`，顶部 `原报价：工时费 ¥X + 物料费 ¥Y + 物流费 ¥Z = ¥W`，实时 `新总价（全量）` 与 `本次增加`，低于基准红字并禁用提交，单项低于原报价/预估提示不拦截）；**#3719/#3720** 打开加价表单预填当前原报价工时费/物料费（金额元，零值可空）与物流费（两位小数，缺省 0.00），首屏显示 `新总价（全量）` 等于原报价全量合计（含物流费）且 `本次增加` 为 `+¥0.00`，不展示首屏红字；金额输入为数字输入并带 `min=0`/`step=0.01`（H5 `type=number`，weapp `type=digit`），用户修改后低于基准仍红字并禁用提交；预填不放松后端 40002 校验（后端仍拒绝低于原报价合计）；已接受过加价后隐藏「发起加价」并显示 `已接受过加价，不能再次发起加价`；`adjust_pending` 提示类型
+5. 编码/描述/照片/**视频（试奏，可播放，#2060）**/寄件网点地址/返程地址（`return_address` 快照优先，历史 fallback `customer.address`，仍无显示 `未填写`，#3727）
 
 ### 分状态列表（不再扁平）
 
@@ -271,7 +275,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 > - **顾客**「我的维修服务」= **顾客专属**（数据源 `/user/repair-services` 按本人 user_id；员工/技师**不显示**该面板）
 > - **技师/员工**任务列表（`scope=mine|site`）**默认近 30 天**：执行端前端传 `start = now-30d`（`end` 省略=至今）；纯维修师 PC `/repair/requests` 服务单列表不传 `start`/`end`（展示本人全部服务单）；后端仅做通用区间过滤——扩展筛选只改前端
 > - 技师工作台分组：待报价 / 已报价·待付款 / 已寄出·待收货 / 维修中（含 adjust_pending）/ 待发回 / **已完成（已结算）**——各分组同一时间窗；分组键白名单 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`，显式 `?group=<key>` 决定初始分组（可为空组），无/非法 group 回退首个非空组（`pending_quote → pending_payment → shipping → working → pending_return → done`），用户手动点选后锁定不再自动切换
-- **用户**「我的维修服务」：按状态分组（进行中 / 待我处理 / 已完成）+ 状态筛选；每项含编码、状态、关键金额、待办提示（如「待补差价 ¥100」/「待支付」/「待评价」）；拒绝报价后为「**已取消**」（终态，#2093）。列表待补差与详情/后端同口径（`adjust_pending` 拆分记录 = 新总价 −（原修理费 + 原物料费）；历史记录 = 新修理费总价 − 原修理费），不允许列表沿用旧公式
+- **用户**「我的维修服务」：按状态分组（进行中 / 待我处理 / 已完成）+ 状态筛选；每项含编码、状态、关键金额、待办提示（如「待补差价 ¥100」/「待支付」/「待评价」）；拒绝报价后为「**已取消**」（终态，#2093）。列表待补差与详情/后端同口径（`adjust_pending` 拆分记录 = 全量新总价（含有效物流费）− 原报价全量合计（含物流预估）；历史记录 = 新修理费总价 + 有效物流费 − 原修理费 − 原物流费，未传新物流字段等价旧公式），不允许列表沿用旧公式
 - **维修师**工作台：待报价 / **已报价·待付款**（`pending_payment`，#2088）/ 维修中（含 `adjust_pending`）/ **待发回**（`done_repair`，#2091，只读「待网点发回结算」）/ 已完成（自己相关）
 - **用户详情页评价卡**：仅「真结算」态显示评价表单——`closed` **且时间线含 `settled`**；拒绝报价取消（`cancelled`，#2093）或 `closed` 无 `settled`（存量异常）→ 显示关闭信息卡（无评价表单）
 - **员工**工作台：状态筛选（#2053）——「进行中」含待发回 / 进行中（分段实填）；「已完成」为本网点 `closed` 历史单
@@ -310,7 +314,7 @@ related: "#1943（咨询，holdon）｜docs/cases/repair.md（v3 维修工单，
 | #2116 | `POST /api/repair-services/:id/receive {photos[]}` | 维修师本人 / 商户直属员工（有 oid） | authRequired | 收货确认（拍照留档写时间线）：师傅→`repairing`；员工→`pending_repair` |
 | #2116 | `POST /api/repair-services/:id/start` | 维修师本人 | authRequired | `pending_repair`→`repairing` |
 | — | `POST /api/repair-services/:id/legs` | 员工（有 oid） | authRequired | 分段实填物流费 |
-| — | `POST /api/repair-services/:id/adjust` | 维修师（有 oid） | authRequired | 加价申请：`{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_type, adjust_note, incurred_cents?}`（拆分：新工时费/新物料费成对必填且新总价=两者之和；旧 payload 兼容；必选必填已产生检测/前置工时费；可选不填；响应含类型/说明/工时费及拆分字段） |
+| — | `POST /api/repair-services/:id/adjust` | 维修师（有 oid） | authRequired | 加价申请：`{new_quote_cents, adjust_labor_cents, adjust_material_cents, adjust_logistics_cents?, adjust_type, adjust_note, incurred_cents?}`（拆分：新工时费/新物料费成对必填且新总价=两者之和；新物流费可空，缺省沿用 `quote_logistics_cents`；全量新总价（含物流）不得低于原报价全量合计；旧 payload 兼容；必选必填已产生检测/前置工时费；可选不填；响应含类型/说明/工时费及拆分/物流字段与 `new_total_cents`） |
 | — | `POST /api/user/repair-services/:id/adjust/accept` | 顾客（无 oid） | userOptionalAuth | 同意加价（两类通用补差价 → 回调 `repairing`，结算按新总价） |
 | — | `POST /api/user/repair-services/:id/adjust/decline` | 顾客（无 oid） | userOptionalAuth | 拒绝加价：可选增项→`repairing` 继续原报价；必选加价→`done_repair` 扣除已产生工时费后结算 |
 

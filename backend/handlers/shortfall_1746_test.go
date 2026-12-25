@@ -67,15 +67,15 @@ func TestExecuteRefund_ShortfallCreatesPaymentRecord(t *testing.T) {
 	require.Equal(t, "pending", rec.Status)
 	require.Equal(t, models.Cents(14000), rec.Amount, "shortfall 140 元 = 14000 分")
 
-	// 订单回退等待补缴（不关单）
+	// #3710: pending shortfall does not block completion.
 	var after models.Order
 	require.NoError(t, db.Where("id = ?", order.ID).First(&after).Error)
-	require.Equal(t, models.OrderStatusReturning, after.Status, "补缴完成前订单不关单")
+	require.Equal(t, models.OrderStatusCompleted, after.Status, "pending shortfall does not block completion")
 
-	// settlement 保持 pending
+	// No cash refund side => settlement refund_status completed.
 	var settlement models.Settlement
 	require.NoError(t, db.Where("order_id = ?", order.ID).First(&settlement).Error)
-	require.Equal(t, "pending", settlement.RefundStatus)
+	require.Equal(t, "completed", settlement.RefundStatus)
 }
 
 // TestExecuteRefund_ShortfallIdempotent: 同一订单重复结算不重复生成补缴记录。
