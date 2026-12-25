@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_lib import (  # noqa: E402
     Dashboard, Logger, ReleaseError, Worktree, build_matches_commit, bump_patch_version,
     clean_env, collect_service_evidence, default_repo, diff_paths, docs_only, format_weapp_state,
-    gh_bin, gh_list_open_issues, git, git_text, is_ancestor, make_bin, preprod_health_snapshot,
+    gh_bin, gh_issue_view, gh_list_open_issues, git, git_text, is_ancestor, make_bin, preprod_health_snapshot,
     remote_config, remote_snapshot, resolve_build_commit, resolve_commit, rollback_environment,
     poll_attempts, poll_interval,
     server_relevant_paths, service_health_check, utc_iso, utc_now, utc_stamp, weapp_relevant_paths,
