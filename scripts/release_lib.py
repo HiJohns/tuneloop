@@ -110,6 +110,47 @@ def git_bin() -> str:
     return os.environ.get("GIT_BIN", "git")
 
 
+def _load_seafile_env(env: dict[str, str]) -> None:
+    """Fill SEAFILE_* from host-local user config when cron omitted them.
+
+    `make release` uploads through ~/scripts/upload_to_seafile.sh, which needs
+    SEAFILE_USERNAME / SEAFILE_PASSWORD / SEAFILE_SERVER_URL / SEAFILE_REPO_ID.
+    Interactive shells get them from ~/.bashrc, but cron/non-interactive shells
+    do not. Parse only these literal assignments (never execute the file) and
+    never log the values.
+    """
+    keys = ("SEAFILE_USERNAME", "SEAFILE_PASSWORD", "SEAFILE_SERVER_URL", "SEAFILE_REPO_ID")
+    if all(env.get(k) for k in keys):
+        return
+    candidates = [
+        Path.home() / ".config" / "opencode" / "seafile.env",
+        Path.home() / ".bashrc",
+        Path.home() / ".profile",
+    ]
+    pat = re.compile(r"^\s*(?:export\s+)?(SEAFILE_(?:USERNAME|PASSWORD|SERVER_URL|REPO_ID))=(.*)$")
+    for path in candidates:
+        try:
+            if not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                m = pat.match(line)
+                if not m:
+                    continue
+                key, raw = m.group(1), m.group(2).strip()
+                if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+                    val = raw[1:-1]
+                else:
+                    val = raw.split(" #", 1)[0].strip()
+                if val:
+                    env[key] = val
+        except OSError:
+            continue
+    missing = [k for k in keys if not env.get(k)]
+    if missing:
+        # Leave it to make/upload_to_seafile.sh to fail with its own message.
+        return
+
+
 def clean_env() -> dict[str, str]:
     env = os.environ.copy()
     for key in ("WARN_ONLY", "RELEASE_ENV"):
@@ -118,6 +159,7 @@ def clean_env() -> dict[str, str]:
     # `nvm use 22` exit 3 even when node 22 is installed under ~/.nvm.
     if not env.get("NVM_DIR"):
         env["NVM_DIR"] = str(Path.home() / ".nvm")
+    _load_seafile_env(env)
     return env
 
 
