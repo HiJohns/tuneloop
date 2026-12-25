@@ -991,6 +991,8 @@ tenants (1) ---> (N) clients
 
 > **#3727 迁移说明**：保留 20261224001 历史迁移文件（先新增旧地址列），新增 20261224002 迁移（`up`/`down` 成对）将旧列重命名为 `return_address`（兼容已应用旧迁移的开发库）；`defaultMigrationArtifacts` 断言 `20261224002 repair_requests.return_address`，不得保留旧列断言。
 
+> **#3720 迁移说明**：新增 `20261225001_repair_service_adjust_logistics_3720`（`up`/`down` 成对，`ADD COLUMN IF NOT EXISTS adjust_logistics_cents bigint` / `DROP COLUMN IF EXISTS`），`defaultMigrationArtifacts` 登记 `20261225001 repair_requests.adjust_logistics_cents`；版本号在合并 #3727 后由 `20261224001` 顺延为 `20261225001`（避免 `golang-migrate` 重复版本）。
+
 ---
 
 ### 2.33 repair_quotes - 报价单表

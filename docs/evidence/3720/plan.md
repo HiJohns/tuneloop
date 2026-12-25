@@ -11,7 +11,7 @@ Tags: enhancement, code:go, code:js, doc
 > **核心文档一致性**：已读 `AGENTS.md` `## Core Documents`、`docs/spec/features.md`（无维修服务加价字段描述）、`docs/spec/api/api.md` §7.15.3/§7.15.5/§7.15.9/§7.15.10、`docs/spec/ui/ui.md` §3.25、`docs/cases/repair-service.md` RS-06/RS-08/RS-11/RS-12/RS-API。任务 body 未含 `## Core Update` / `## 核心修改` 章节，但本单新增「加价后物流费」字段/界面输入与全量总价口径，会改变上述核心文档记录的口径 → 按 `[Core Update Required]` 处理，先改文档再改代码（见 `## Core Update`）。不改 `docs/topics/iam/iam.md`（symlink）与 `docs/cases/h5-weapp-differences.md`（两端共用同一 `.jsx`，无新增可接受差异）；`README.md` 无维修服务加价字段描述，无需同步。
 
 > Rev 2（plan_gap 修订，来自 Round 1 audit REJECT / FIXREVIEW_ESCALATION）：① 修正 R2 计划算术矛盾——详情拆分与 MyRepairs 补差由 `¥150.00` / `15000` 统一改为 `¥130.00` / `13000`（fixture `quote 20000/5000/5000` 原全量 30000 + `adjust 25000/10000/8000` + `adjusted_quote 35000` → 新全量 43000 − 原全量 30000 = 13000；回落仍 `¥100.00` / `10000`；**不改产品代码/测试中的 `¥130.00` 口径，不得改成 `¥150.00`**）。② 锁定 Bug 2 契约（选项 a，匹配当前 handler）：旧 payload（非拆分）**显式传入** `adjust_logistics_cents` 时落库非 NULL，未传时为 NULL 并回落 `quote_logistics_cents`；同步修正 API/cases 文档措辞、计划文案与 R1 显式覆盖断言（`ADJ_LOGISTICS_LEGACY_EXPLICIT_PERSIST=1`）。③ 同步 `docs/evidence/3720/plan.md` 到本 Rev 2，刷新 `plan_sha256` / `docs/evidence/3720/evidence.json` / `pre-ready-3720.json`，重生成 R1–R5 并重跑 pre-ready gate。Issue 预置 `size:M`，本计划按 `docs/ops/workload-sizing.md` rubric 重估为 **L**（数据库迁移 + API/DB 契约 + 多文件），`accept` 时由脚本更新 `size:*` 标签（见 Workload）。
-> Rev 3（merge 集成修复，Round 2 audit Merge Blocker）：合并 `origin/develop` 后重编号迁移 `20261224001` → `20261225001_repair_service_adjust_logistics_3720`（`20261224001` 已被 #3727 `repair_request_service_address_3727` 占用，避免 `golang-migrate` 版本冲突）；同步 `db.go` / `db_artifacts_3720_test.go` / plan / evidence / gate。集成 #3719 表单预填与数字输入（labor/material 保持 `prefillYuanText`、物流费 `formatCents` 两位小数、三个金额输入均用 `amountInputProps`）、#3718 双合计标签（`新总价（不含物流费）` / `加价后合计（含物流费）`，后者按有效物流费 `adjust_logistics_cents ?? quote_logistics_cents` 计算）与 #3727 地址/术语，保留全部既有行为；无验收矩阵行/Evidence Contract token 变更；刷新证据与 pre-ready gate。
+> Rev 3（merge 集成修复，Round 2 audit Merge Blocker）：合并 `origin/develop` 后重编号迁移 `20261224001` → `20261225001_repair_service_adjust_logistics_3720`（`20261224001` 已被 #3727 占用，避免 `golang-migrate` 版本冲突；#3727 最终为 `20261224001` + `20261224002_rename_service_address_to_return_address`）；同步 `db.go` / `db_artifacts_3720_test.go` / plan / evidence / gate。集成 #3719 表单预填与数字输入（labor/material 保持 `prefillYuanText`、物流费 `formatCents` 两位小数、三个金额输入均用 `amountInputProps`）、#3718 双合计标签（`新总价（不含物流费）` / `加价后合计（含物流费）`，后者按有效物流费 `adjust_logistics_cents ?? quote_logistics_cents` 计算）与 #3727 地址/术语，保留全部既有行为；无验收矩阵行/Evidence Contract token 变更；刷新证据与 pre-ready gate。
 
 ## 0. 现状与真值核对（只读，baseline `9e2466621` / `develop`）
 
@@ -412,5 +412,6 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 none
 
 *Model: DeepSeek V4.1 Flash 1214*
+
 
 
