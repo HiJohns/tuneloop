@@ -44,3 +44,39 @@ export function adjustBaseCents(rr) {
 export function adjustAlreadyAccepted(rr) {
   return rr?.quote_status === 'accepted' && rr?.adjusted_quote_cents != null
 }
+
+// #3718/#3720：维修服务报价展示派生口径（与 PC repairAccess.repairQuoteTotals 同语义/同键名；
+// 加价后合计（含物流费）按有效物流费 adjust_logistics_cents ?? quote_logistics_cents 计算）。
+export function repairQuoteTotals(rr) {
+  const toCents = (v) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? Math.trunc(n) : 0
+  }
+  const repairCents = toCents(rr?.quote_repair_cents)
+  const materialCents = toCents(rr?.quote_material_cents)
+  const logisticsCents = toCents(rr?.quote_logistics_cents)
+  const effectiveLogisticsCents = toCents(adjustLogisticsCents(rr))
+  const quoteSubtotalCents = repairCents + materialCents
+  const quoteTotalCents = quoteSubtotalCents + logisticsCents
+  const hasAdjust = rr?.adjusted_quote_cents != null
+  const splitAdjust = rr?.adjust_labor_cents != null && rr?.adjust_material_cents != null
+  let adjustedSubtotalCents = null
+  if (hasAdjust) {
+    adjustedSubtotalCents = splitAdjust
+      ? toCents(rr.adjusted_quote_cents)
+      : toCents(rr.adjusted_quote_cents) + materialCents
+  }
+  const adjustedTotalCents = adjustedSubtotalCents == null ? null : adjustedSubtotalCents + effectiveLogisticsCents
+  return {
+    repairCents,
+    materialCents,
+    logisticsCents,
+    effectiveLogisticsCents,
+    quoteSubtotalCents,
+    quoteTotalCents,
+    hasAdjust,
+    splitAdjust,
+    adjustedSubtotalCents,
+    adjustedTotalCents,
+  }
+}

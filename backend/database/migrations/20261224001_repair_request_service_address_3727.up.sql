@@ -1,0 +1,1 @@
+ALTER TABLE repair_requests ADD COLUMN IF NOT EXISTS service_address VARCHAR(500) NOT NULL DEFAULT '';

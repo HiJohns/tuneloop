@@ -12,6 +12,14 @@ export const REPAIR_SERVICE_ACTIONS = Object.freeze([
   'repair_svc_reassign',
 ])
 
+// #3724：转出申请审批结果/已提交通知为信息通知（前端不展示「去处理」、点击只标已读不跳转，
+// 兼容修复前库中旧 action_type=invite_manage 行）；待审批的转出申请直达 /staff/invites?tab=transfer。
+export const TRANSFER_INFO_TYPES = Object.freeze([
+  'member_transfer_requested',
+  'member_transfer_approved',
+  'member_transfer_rejected',
+])
+
 export function parseActionData(raw) {
   if (!raw) return null
   if (typeof raw === 'object') return Array.isArray(raw) ? null : raw
@@ -32,8 +40,12 @@ function nonEmptyId(value) {
 
 export function resolveNotificationRoute(item) {
   if (!item || typeof item !== 'object') return null
+  const type = typeof item.type === 'string' ? item.type.trim() : ''
   const actionType = typeof item.action_type === 'string' ? item.action_type.trim() : ''
   const refType = typeof item.ref_type === 'string' ? item.ref_type.trim() : ''
+
+  if (type === 'member_transfer_application') return '/staff/invites?tab=transfer'
+  if (TRANSFER_INFO_TYPES.includes(type)) return null
 
   if (actionType === 'invite_manage') return '/staff/invites'
 

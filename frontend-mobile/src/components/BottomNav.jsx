@@ -1,28 +1,15 @@
 // 统一底部导航（#2083）：tabs 由本组件按当前账户角色构造，各页只传 active/badges
 // 与 navigate（H5 页面注入 useNavigate；shared 页在两端分支渲染，weapp 分支不渲染本组件）。
-// tenant 可选：H5 首页白标透传。角色来源 GET /site-members/me（= 网点角色 ∪ JWT fn_roles）；
-// 纯维修师傅隐藏「租赁」（#1884）。
-import { useEffect, useState } from 'react'
+// tenant 可选：H5 首页白标透传。角色来源由共享 hooks/useSiteRoles.js 统一拉取
+//（= 网点角色 ∪ JWT fn_roles）；纯维修师傅隐藏「商城」（#1884）。
 import { View, Text, Image } from '@tarojs/components'
 import { Home, Wrench, User } from 'lucide-react' // #2151 统一图标（weapp 走 stubs 别名）
 import mallPng from '../assets/mall.png' // #2175 商城 tab 图标
-import { apiFetch, getToken } from '../services/api'
-import { env } from '../platform'
+import { useSiteRoles } from '../hooks/useSiteRoles'
 import { isStaffRole, isPureTechnician } from '../utils/role'
 
 export default function BottomNav({ active = '', badges = {}, tenant = '', navigate }) {
-  const [roles, setRoles] = useState(null)
-
-  useEffect(() => {
-    if (!getToken()) return
-    let cancelled = false
-    apiFetch(`${env.apiBaseUrl}/site-members/me`)
-      .then(r => r.json())
-      .then(res => { if (!cancelled && res.code === 20000) setRoles(res.data?.roles || []) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
-
+  const roles = useSiteRoles()
   const go = (url) => { if (typeof navigate === 'function') navigate(url) }
   const isStaff = isStaffRole()
   const isPureTech = roles ? isPureTechnician(roles) : false

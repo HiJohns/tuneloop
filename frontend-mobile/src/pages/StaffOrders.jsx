@@ -75,9 +75,13 @@ const statusesForFilter = (mainTab, subFilter) => {
   return TAB_STATUSES[mainTab] || []
 }
 
-const buildOrdersUrl = (baseUrl, mainTab, subFilter, pageNum) => {
+const normalizeOrderPrefix = (value) => String(value ?? '').trim().replace(/^#/, '').trim()
+
+const buildOrdersUrl = (baseUrl, mainTab, subFilter, pageNum, keyword = '') => {
   const statuses = statusesForFilter(mainTab, subFilter)
-  return `${baseUrl}/warehouse/orders?page=${pageNum}&pageSize=${PAGE_SIZE}&status=${encodeURIComponent(statuses.join(','))}`
+  const base = `${baseUrl}/warehouse/orders?page=${pageNum}&pageSize=${PAGE_SIZE}&status=${encodeURIComponent(statuses.join(','))}`
+  const prefix = normalizeOrderPrefix(keyword)
+  return prefix ? `${base}&order_prefix=${encodeURIComponent(prefix)}` : base
 }
 
 const mergeUniqueOrders = (prev, incoming) => {
@@ -101,6 +105,7 @@ export default function StaffOrders() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [, setHasMore] = useState(true)
   const [searchInput, setSearchInput] = useState('')
+  const [activeKeyword, setActiveKeyword] = useState('')
   const baseUrl = env.apiBaseUrl
 
   const reqSeqRef = useRef(0)
@@ -122,7 +127,7 @@ export default function StaffOrders() {
 
     const fetchFirstPage = async () => {
       try {
-        const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, 1))
+        const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, 1, activeKeyword))
         const result = await resp.json()
         if (reqSeqRef.current !== seq) return
         let list = []
@@ -148,7 +153,7 @@ export default function StaffOrders() {
       }
     }
     fetchFirstPage()
-  }, [mainTab, subFilter, baseUrl])
+  }, [mainTab, subFilter, activeKeyword, baseUrl])
 
   const loadMore = useCallback(async () => {
     if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
@@ -157,7 +162,7 @@ export default function StaffOrders() {
     loadingMoreRef.current = true
     setLoadingMore(true)
     try {
-      const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, nextPage))
+      const resp = await apiFetch(buildOrdersUrl(baseUrl, mainTab, subFilter, nextPage, activeKeyword))
       const result = await resp.json()
       if (reqSeqRef.current !== seq) return
       if (result.code !== 20000) return
@@ -176,16 +181,15 @@ export default function StaffOrders() {
         setLoadingMore(false)
       }
     }
-  }, [baseUrl, mainTab, subFilter])
+  }, [baseUrl, mainTab, subFilter, activeKeyword])
 
   const handleSearch = (rawValue) => {
-    const id = String(rawValue ?? searchInput).trim()
-    if (!id) return
-    if (env.isMiniProgram) {
-      Taro.navigateTo({ url: `/pages-weapp/order-detail/index?id=${id}` })
-    } else {
-      navigate(`/staff/orders/${id}`)
+    const next = normalizeOrderPrefix(rawValue ?? searchInput)
+    if (!next) {
+      if (activeKeyword) setActiveKeyword('')
+      return
     }
+    setActiveKeyword(next)
   }
 
   const handleQRScan = async () => {
@@ -247,22 +251,34 @@ export default function StaffOrders() {
 
       {/* Search Bar */}
       <View className="bg-white mt-3 rounded-2xl shadow-sm p-4">
-        <View className="flex gap-2">
-          <View className="flex-1 relative">
+        <View
+          data-testid="staff-orders-search-row"
+          style={{ display: 'flex', alignItems: 'center', width: '100%', boxSizing: 'border-box' }}
+        >
+          <View
+            data-testid="staff-orders-search-input-wrap"
+            style={{ flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0, position: 'relative', boxSizing: 'border-box' }}
+          >
             <Search size={16} className="text-zinc-400" style={{ position: 'absolute', left: 12, top: 12 }} />
             <Input
+              data-testid="staff-orders-search-input"
               value={searchInput}
-              onInput={e => setSearchInput(getInputValue(e))}
+              onInput={e => {
+                const value = getInputValue(e)
+                setSearchInput(value)
+                if (!normalizeOrderPrefix(value) && activeKeyword) setActiveKeyword('')
+              }}
               placeholder="输入订单号搜索"
-              className="w-full pl-9 pr-3 py-2 bg-zinc-50 rounded-lg text-sm"
+              style={{ width: '100%', height: '40px', boxSizing: 'border-box', paddingLeft: '36px', paddingRight: '12px', fontSize: '14px', backgroundColor: '#FAFAFA', borderRadius: '8px' }}
               {...(env.isMiniProgram
                 ? { confirmType: 'search', onConfirm: e => handleSearch(getInputValue(e)) }
                 : { onKeyDown: e => e.key === 'Enter' && handleSearch() })}
             />
           </View>
           <View
+            data-testid="staff-orders-search-submit"
             onClick={() => handleSearch()}
-            className="px-3 py-2 bg-black rounded-lg flex items-center justify-center flex-shrink-0"
+            style={{ marginLeft: '8px', height: '40px', paddingLeft: '14px', paddingRight: '14px', backgroundColor: '#000000', borderRadius: '8px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}
           >
             <Text className="text-xs font-bold text-white">搜索</Text>
           </View>

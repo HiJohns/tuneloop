@@ -1,28 +1,17 @@
 // 统一底部导航（#2083）：tabs 由本组件按当前账户角色构造，各页只传 active/badges。
-// 角色来源 GET /site-members/me（= 网点角色 ∪ JWT fn_roles）；纯维修师傅隐藏「租赁」
+// 角色来源由共享 hooks/useSiteRoles.js 统一拉取（= 网点角色 ∪ JWT fn_roles）；纯维修师傅隐藏「商城」
 //（#1884）。此前各页自行拼装 tabs 导致显隐口径不一致（Profile 漏过滤的事故根因）。
-import { useEffect, useState } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
 import { Home, Wrench, User } from 'lucide-react' // #2151 统一图标（weapp 构建别名 → stubs）
 import mallPng from '../assets/mall.png' // #2175 商城 tab 图标
-import { apiFetch, getToken } from '../services/api'
-import { env, getSafeAreaBottomInset } from '../platform'
+import { getSafeAreaBottomInset } from '../platform'
+import { useSiteRoles } from '../hooks/useSiteRoles'
 import { isStaffRole, isPureTechnician } from '../utils/role'
 
 export default function BottomNav({ active = '', badges = {}, tenant }) {
-  const [roles, setRoles] = useState(null)
+  const roles = useSiteRoles()
   const safeBottom = getSafeAreaBottomInset()
-
-  useEffect(() => {
-    if (!getToken()) return
-    let cancelled = false
-    apiFetch(`${env.apiBaseUrl}/site-members/me`)
-      .then(r => r.json())
-      .then(res => { if (!cancelled && res.code === 20000) setRoles(res.data?.roles || []) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
 
   const isStaff = isStaffRole()
   const isPureTech = roles ? isPureTechnician(roles) : false

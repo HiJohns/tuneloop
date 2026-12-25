@@ -1392,6 +1392,7 @@ API 来源：
 - **底部安全区**：`components-weapp/BottomNav.jsx` 的 `paddingBottom = 6 + getSafeAreaBottomInset()`（背景铺底、图标文字位于系统经典三键导航栏上方）；H5 `components/BottomNav.jsx` 使用 `env(safe-area-inset-bottom)`；手势导航 inset=0 时保持原 padding，不额外留白。
 - **tabs 一律由 `components/BottomNav.jsx`（H5）/ `components-weapp/BottomNav.jsx`（weapp）按当前账户角色构造**，页面只传 `active` / `badges`（H5 另传 `navigate`；weapp Home 另传 `tenant` 以透传 `tab_params`）。**禁止页面自行拼 `tabs` 数组**（#2083 事故根因：各页显隐口径漂移，Profile 漏过滤导致纯师傅仍见租赁）。
 - 判定统一 `utils/role.js` 的 `isPureTechnician(roles)`（roles 来自 `GET /site-members/me` = 网点角色 ∪ JWT `fn_roles`）：纯维修师（无 `site_admin`/`site_member`）隐藏「商城」tab（H5 + weapp 一致，#1884；#2175 由原「租赁」tab 更名）。
+- **角色刷新（#3722）**：`BottomNav` 角色来源统一由共享 `hooks/useSiteRoles.js` 拉取；挂载、平台 `useDidShow` 页面重新显示（weapp tab `switchTab` 复显 / H5 `pageshow`/`visibilitychange`）与 `loginSuccess`（登录/切换登录点/切换账号）时刷新；按当前 token 缓存角色，token 变化或清除时丢弃旧角色与在途过期响应；未登录/游客不拉取角色、按顾客显示「商城」；纯维修师在首页/维修/我的底栏均为三项（首页/维修/我的）并隐藏「商城」。
 - 导航语义统一：首页/商城/我的用 tab 切换（weapp `switchTab`）；维修 tab 员工 → `my-repairs`、顾客 → `tech-list`（weapp 以 `navigateTo`，栈深 ≥9 时 `reLaunch`；同一 tab 重复点击 no-op）。
 - **#2175 调整**：底条「租赁」tab 改为「商城」（`/mall`，图标 `assets/mall.png`）；「我的租赁」`/my-leases` 由 tab 降为**二级页**（weapp `navigateTo`），顾客入口 = 个人中心菜单「我的租赁」，员工入口 = 金刚区「订单管理」；页头带 `←` 返回。
 - **#2210 商城页内容**：`/mall` 读取 `GET /public/mall-images`（平台级全站配置，`mall_images` 表，与租户无关）竖排**无缝**展示图片列表（weapp `<Image mode="widthFix">`）；点击 `link_url` 非空则跳转、为空则**不跳转**（仅 `previewImage` 大图预览）；列表为空回退「建设中，敬请期待」；tabBar 页经 `useDidShow` 刷新，避免返回/切回后陈旧。
@@ -1942,7 +1943,7 @@ API 来源：
   - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，页面按它渲染，**不得**自写第二套排序或读 `sites` 表拼文本
   - **消歧的作用域是整次响应**：页面把 `accounts[].contexts[]` 平铺成同一个列表，因此服务端先合并**全部账户**的登录点条目（含 legacy 账户级 `label`）统一消歧，再按账户回填 `contexts[]`；按账户各算一次会出现重名 label（#3243 Round 1 审计）
   - `accounts[]` 的元素顺序沿用 IAM 返回序
-- **D4 角色徽标（`role_badges`，服务端唯一组合）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+- **D4 角色徽标（`role_badges`，服务端唯一组合）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）；`role=ADMIN` 且 `functional_roles` 含 `merchant_admin`（且不含 `site_admin`）时归一到 `merchant_admin`，**不追加** `site_admin`（#3678）
   - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工
   - `site_admin` 隐含 `site_member`（出现 `site_admin` 时丢弃 `site_member`）；未知 code 丢弃；组织登录点无已知 code → 员工；顾客 → 顾客
   - 前端只渲染 `role_badges.join(' · ')`；字段缺失（旧服务端 / legacy 响应）回退 `identityRoleText`（#2849 口径）
@@ -3207,7 +3208,7 @@ const handleSyncUsersFromIAM = async () => {
 #### 订单列表页 (`/staff/orders`)
 
 **功能点**:
-- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮，点击搜索按钮或键盘确认进入详情，空值不跳转）+ 扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）
+- 顶部搜索栏：手动输入订单号（H5/weapp 共用 Taro Input + 平台 `getInputValue` 的 `onInput`；weapp `confirmType="search"`/`onConfirm`，H5 保留 Enter；提供可见「搜索」按钮）。点击搜索按钮或键盘确认触发列表按订单号头部前缀匹配（`order_prefix`，作用于 `GET /api/warehouse/orders`）过滤，不跳转详情；空输入不触发搜索，清空输入（或空值搜索）恢复当前 Tab/子筛原列表；关键字与状态筛选、触底分页协同（切换 Tab/子筛保留当前关键字，后续页持续携带 `order_prefix` 与状态集合）；输入先 `trim` 并剥离开头可选 `#`（`#5b` 与 `5b` 等价，查询参数不携带 `#`）。搜索栏采用显式内联样式保证两端排版：行 `display:flex; align-items:center; box-sizing:border-box`，输入容器 `flex-grow:1; flex-shrink:1; flex-basis:0%; min-width:0` 可收缩且 `box-sizing:border-box`，输入框 `width:100%; height:40px; box-sizing:border-box`，按钮 `flex-shrink:0; height:40px; 黑色圆角; 左右内边距; 居中` 完整可见可点；扫码按钮（H5 微信浏览器调用 `scanQRCode` 识别二维码）行为不变
 - 状态筛选 Tab：分「进行中」「已完成」两个主 Tab；「进行中·全部」包含 reserved/paid/pending_shipment/in_transit/shipped/in_lease/expired/returning/pending_damage_response/damage_appealing/deposit_refunding；「待发货」同时含 paid 与 pending_shipment；「已完成」含「全部」子筛，范围 returned/completed/cancelled/transferred；分页按服务端过滤后的 `total` 触底加载
 - 订单卡片：订单号、下单人、乐器 SN、到期日、状态标签
 - 点击卡片 → 进入订单详情
@@ -3644,11 +3645,13 @@ const handleSyncUsersFromIAM = async () => {
 
 > 完整流程见 `docs/cases/repair-service.md`（RS-01~RS-10）。页面组：
 > - 用户（weapp）：创建维修单（描述/照片，提交后展示 **6 位唯一编码** 并提示写物流单）| 选维修师（维修师列表）| 报价接受/支付（虚拟商品）| 寄出填单 | 加价响应 | 评价（评分/留言/拍照）
-> - **#3622/#3662/#3720 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`加价后物流费`（无 `adjust_logistics_cents` 沿用 `quote_logistics_cents`）、`新总价`（全量含物流，`adjusted_quote_cents + 有效物流费`；历史记录保留 `新修理费总价`），补差按 `全量新总价（含有效物流费）− 原报价全量合计（工时费 + 物料费 + 物流费预估）`（未传新物流字段等价 `新总价 −（原修理费 + 原物料费）`）；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
+> - **#3622/#3662/#3718/#3720 加价类型与金额拆分（用户响应卡）**：`adjust_pending` 响应卡展示加价类型（`必选加价` / `可选增项`）、加价说明、金额/必选已产生检测/前置工时费与拒绝后果；拆分加价记录展示 `加价后工时费`、`加价后物料费`、`加价后物流费`（无 `adjust_logistics_cents` 沿用 `quote_logistics_cents`）、`新总价（不含物流费）`（= `adjusted_quote_cents`）与 `加价后合计（含物流费）`（= `新总价（不含物流费）` + 有效物流费；历史记录保留 `新修理费总价` 并展示双合计），补差按 `全量新总价（含有效物流费）− 原报价全量合计（工时费 + 物料费 + 物流费预估）`（未传新物流字段等价 `新总价 −（原修理费 + 原物料费）`）；接受按钮两类通用「继续修理并补差价 ¥X」；拒绝按钮按类型：可选增项「不继续增项，继续原报价维修」（继续基础维修），必选加价「拒绝加价，终止维修并安排发回」（结算扣除已产生工时费）。详情费用明细展示加价类型与说明，拆分行展示 `加价后工时费`/`加价后物料费`/`加价后物流费`，历史行保留 `加价后修理费`，必选拒绝展示已产生检测/前置工时费（可选拒绝不展示该行）
 > - **#2096 标准支付页**：accept → 跳支付确认页（`type=repair_service` 明细分项渲染 + 优惠码 waive/percent）→ 拉起微信支付；结算 actual 扣除已支付 coupon_discount（折扣不被吞）
+- **#3727 服务线术语统一与地址展示**：详情页费用明细/寄回面板标签统一为 `物流费/上门费预估`、`物流费/上门费校正`、`物流费/上门费补缴`、`物流费/上门费（元）`；有 `service_address` 时在信息卡展示 `上门/发回地址`（空值不渲染该行）；移动端员工/维修师详情与 PC `MerchantRepairList` 服务单详情同步标签与地址展示；分段物流费（`分段物流费登记` / `分段物流费（实填）` / `第 N 段物流费`）与寄递提示标签（`物流公司`/`物流单号`/`物流信息`/`寄出物流`/`发回物流`）保持不变。
+- **#3718 报价合计口径**：初始报价统一展示 `修理费` / `物料费` / `物流费/上门费预估` 及两个合计行：`报价合计（不含物流费）` = `quote_repair_cents + quote_material_cents`、`报价合计（含物流费）` = 前者 + `quote_logistics_cents`（空值按 0）；加价后统一展示 `新总价（不含物流费）`（拆分加价 = `adjusted_quote_cents`，历史加价 = `adjusted_quote_cents + quote_material_cents`，拆分记录保留 `加价后工时费`/`加价后物料费`，历史记录保留 `加价后修理费`/`新修理费总价`）与 `加价后合计（含物流费）` = `新总价（不含物流费）` + 有效物流费（`adjust_logistics_cents ?? quote_logistics_cents`，空值按 0）；PC 服务单列表列头改为 `报价合计（含物流费）`（值为 `quote_total_cents = quote_repair_cents + quote_material_cents + quote_logistics_cents`），PC 详情 Modal 补 `物料费` 并与移动端详情同标签/同口径；初始报价物流费按 `quote_logistics_cents` 预估口径，加价后按有效物流费口径，实际分段物流费另以物流费/上门费校正展示。
 > - **#2093 拒绝报价**：报价卡双按钮（接受报价并支付 / 拒绝报价）；拒绝弹层 = 理由单选（太贵了 / 已找别人修了 / 问题已解决 / 其他）+ 备注（可选 ≤200）→ 终态「已取消」
 > - **#3697/#3721 维修服务详情再次显示刷新**：详情页通过 platform `useDidShow` 在首次挂载及每次再次显示（weapp `onShow`；H5 `visibilitychange` 可见 / `pageshow(persisted)`）重新拉取 `GET /api/user/repair-services/:id`；初次挂载显示加载态且仅 1 次 GET；再次显示为后台静默刷新，不置整页 loading、不卸载页面/表单、保留未提交输入（加价/报价/拒绝备注/评价草稿）；刷新期间禁用陈旧报价操作（接受报价并支付 / 拒绝报价 / 确认拒绝报价），刷新返回后按最新状态渲染（接受报价后显示 `去支付`，不再显示 `拒绝报价`）；直接拒绝待处理报价流程不变。
-> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；#3679 初始分组：有 `?group=` 时按白名单（pending_quote / pending_payment / shipping / working / pending_return / done）选中指定初始组，无/非法时默认首个非空组；用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「新工时费（全量，含原价）」「新物料费（全量，含原价，可空）」「新物流费（全量，含原预估）」（placeholder `全量，如 250` / `全量，如 30` / `全量，如 50`，物流费预填 `quote_logistics_cents`、≥0 数字校验失败提示 `请填写正确的物流费`）+ 顶部基准 `原报价：工时费 ¥X + 物料费 ¥Y + 物流费 ¥Z = ¥W` + 实时只读「新总价（全量，含物流）」与「本次增加」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；全量新总价低于基准时红字 `新总价不能低于原报价合计（¥W）` 并禁用提交；单项低于原报价/预估提示 `工时费低于原报价 ¥X`/`物料费低于原报价 ¥Y`/`物流费低于原报价 ¥Z` 但不拦截；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`adjust_logistics_cents`/`new_quote_cents`；初始报价物料费与物流费计入原总价并参与拆分补差基数）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后隐藏「发起加价」并显示「已接受过加价，不能再次发起加价」；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
+> - 维修师（weapp 工作台，#2084 共享组件 `TechRepairSections`：MyRepairs 维修服务 Tab 内联 + 独立页 `/tech-repair-workbench` 复用；**#2148 状态网格看板：顶部 flex-wrap 六 chip（含计数）——待报价 / 已报价·待付款（#2088）/ 已寄出·待收货（#2116）/ 维修中 / 待发回（#2091）/ 已完成；#3679 初始分组：有 `?group=` 时按白名单（pending_quote / pending_payment / shipping / working / pending_return / done）选中指定初始组，无/非法时默认首个非空组；用户点选后不再自动切换；下方仅渲染选中组列表**）：报价（修理费+料钱+物流费预估，受控模式预估 3 段；料钱 #2085）| 加价表单（共享 `RepairServiceAdjustForm`：**类型单选「必选加价/可选增项」**、加价说明必填 ≤200 字、**拆分金额输入「新工时费（全量，含原价）」「新物料费（全量，含原价，可空）」「新物流费（全量，含原预估）」（placeholder `全量，如 250` / `全量，如 30` / `全量，如 50`，物流费预填 `quote_logistics_cents`（两位小数，缺省 0.00）、≥0 数字校验失败提示 `请填写正确的物流费`）+ 顶部基准 `原报价：工时费 ¥X + 物料费 ¥Y + 物流费 ¥Z = ¥W` + 实时只读「新总价（全量，含物流）」与「本次增加」**、**必选时显示并校验「已产生检测/前置工时费」**（>0 且 ≤ 新总价）、可选时提示不接受仍继续基础维修；全量新总价低于基准时红字 `新总价不能低于原报价合计（¥W）` 并禁用提交；单项低于原报价/预估提示 `工时费低于原报价 ¥X`/`物料费低于原报价 ¥Y`/`物流费低于原报价 ¥Z` 但不拦截；拆分请求提交 `adjust_labor_cents`/`adjust_material_cents`/`adjust_logistics_cents`/`new_quote_cents`；初始报价物料费与物流费计入原总价并参与拆分补差基数；**#3719 预填与数字输入**：打开加价表单时预填当前原报价工时费/物料费（如 200/30；零值可留空）与物流费（如 50.00），首屏即显示 `新总价（全量）` 等于原报价全量合计（含物流费）、`本次增加 +¥0.00`，不展示低于基准红字；金额输入为数字输入（H5 `type=number` + `min=0` + `step=0.01`，weapp `type=digit`），用户修改后低于基准仍显示 `新总价不能低于原报价合计（¥W）` 并禁用提交；单项低于原报价提示与已接受过加价隐藏入口保持不变；后端 40002 仍为权威）| 完成修理。**#3622 工作台入口**：`repairing` 卡片提供「发起加价/收起」切换展开共享表单；已接受过加价（`quote_status=accepted` 且 `adjusted_quote_cents` 非空）后隐藏「发起加价」并显示「已接受过加价，不能再次发起加价」；`adjust_pending` 卡片提示按类型显示「加价待用户确认（必选加价/可选增项）」
 > - 网点员工（weapp）：分段发运（实填本段物流费）| 待发回清单 | 发回（末段实填 → 触发结算）；「网点维修服务工作台」卡片仅 site 角色可见（#2084）
 > - **#2094 评价卡判定**：评价表单仅在 `closed` 且时间线含 `settled`（真结算）时显示；未支付超时置 `cancelled`（PaymentScheduler，时间线 `payment_timeout`）→ 详情显示「服务已关闭」信息卡（无误出的评价）
 > - **#2293 维修服务详情·维修师报价**：`/repair-service-detail` 在 `status='pending_quote' && technician_id` 且员工/技师视角时渲染「维修师报价」面板（修理费/料钱/物流费预估；共享 `RepairServiceQuoteForm`）；提交成功 → `pending_payment`，顾客侧「查看报价」可见。顾客视角不显示；无技师仍走「选择维修师」。
@@ -3669,6 +3672,7 @@ const handleSyncUsersFromIAM = async () => {
 > - **首屏 = 维修师列表**（`/tech-list`）：每张卡片 = 左侧 **108px 圆形头像**（无图 → 人像占位符「师」，`#F4F4F5` 底 + `#D4D4D8` 描边）+ 姓名（头像下方居中）；右栏 = **3 行 craft 固定槽位**（`experience` 前 3 条，不足留空槽、卡片不得塌陷）+ 简介（纯文本**按句截断，最多 4 行**）；卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=…`；**整卡不可点击**（无 onClick / 无右侧箭头）（#3227）
 > - 维修师详情「创建维修订单」→ `repair-service-create?technician_id=…`
 > - **创建页（`repair-service-create`）**：`technician_id` 存在 → **锁定卡**（照片 + `维修师：{name || '未选定'}` + 「已锁定，无需选择商户/网点」）；**缺失** → **维修师选择器**（同列表接口，选中即锁定）。提交无维修师 → `请选择维修师` 停留本页
+- **#3727 创建页送修方式说明与地址输入**：试奏视频块之后、`提交维修服务单` 按钮之前展示 `乐器送修方式*`：第一段 `自行送修：支持自送或快递寄送，维修完成并验收确认后，可前来自取或快递` + 高亮 `到付` + `寄回。`；第二段 `预约上门：支持预约维修师上门服务。根据上门地址所在地的距离，超距产生额外的维修师交通费及住宿费，由` + 高亮 `用户承担` + `。`。仅 `到付` 与 `用户承担` 用 `#C21838` 高亮（其余正文常规辅助色，禁止 `#DC2626`/`#D97706`）；下方新增可选输入 `上门/发回地址（选填）`（placeholder `请填写（上门或发回地址）`，Taro `Input` 跨端，可空；不填/纯空白提交不带 `service_address`）。仅使用 Taro `View`/`Text`/`Input`，禁止原生 HTML 控件。
 > - 创建成功页主按钮 = 「查看维修单」（不再出现「下一步：选择维修师」绕路）
 >
 > **#3227 维修师列表卡片布局**（`TechList.jsx`，H5 与 weapp 共用同一业务文件）：
@@ -4400,6 +4404,7 @@ components/
 #### 3.28.2 申请/邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **#3623 Tabs**：卡片内分「加入申请」「转出申请」两个 Tab（默认「加入申请」，其默认筛选仍为 `pending_approval`，不破坏既有邀请流程）；「转出申请」Tab 承载 `MemberTransferApproval.jsx`：
+  - **URL 深链（#3724）**：`/staff/invites?tab=transfer` 直达「转出申请」Tab；缺省/非法 `tab` 回退「加入申请」；切换 Tab 用 `replace` 同步 URL query（不新增历史项）。
   - 列表列：提交网点 / 对象（姓名 + 手机/邮箱）/ 申请人 / 申请时间 / 状态（待审批橙、已通过绿、已拒绝红）/ 操作；默认筛选 `pending`，可按状态筛选、刷新、分页；
   - 行「审批」→ `GET /api/admin/member-transfer-requests/:id` 打开详情 Modal：展示申请网点、目标成员、**当前全部关联身份列表**（各网点角色/商户直属身份/维修师中文标签）与**批准前结果预告**（仅解除本网点 vs 商户级开除），`stale=true` 时显示「该成员已不在本网点，无法执行转出」并禁用同意；
   - Modal 操作「同意转出」（二次确认后 `POST .../approve`，不调用成员 DELETE）与「拒绝」（填写原因后 `POST .../reject`，body 含 `reason`）；
@@ -4438,6 +4443,7 @@ components/
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
 - **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
+- **转出申请通知（#3724）**：通知标题/正文必须包含**目标成员姓名 + 申请网点名**；`type=member_transfer_application` → 跳 `/staff/invites?tab=transfer`（转出申请 Tab）；`type=member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected` 为信息通知（`action_type=info`），不展示「去处理」、点击只标已读不跳转（兼容修复前旧数据 `action_type=invite_manage` 的三类结果通知同样不跳转）；`action_type=invite_manage` 的邀请申请仍跳 `/staff/invites`。
 - **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。
 - 复用既有 `notifications` 表与端点，未引入新表。
 
@@ -4462,7 +4468,7 @@ components/
 - **认领**：`can_claim=true` 的维修师对 `worker_id` 为空且非 `closed/cancelled` 的行显示「认领」；调用 `POST /api/repair-requests/:id/claim`，成功 `认领成功` 并刷新，409（已被其他维修师认领/已结束）显示明确中文错误。
 - **错误显式化**：任何非 `20000`/网络异常（含 403/40300/40305）显示显式错误 Alert（如「当前账号无权执行此操作」/「加载维修工单失败」），不得以「暂无数据」空表掩盖。
 - **深链**：`/repair/requests?tab=service&order_id=<id>` 切服务单并直接 `GET /api/user/repair-services/:id` 打开详情 Modal（不受默认筛选/分页影响）；消息中心维修服务通知使用同一 URL。
-- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。**#3677 支付展示**：服务单列表「已付」列展示 `paid_cents` 合计；当 `coupon_discount_cents > 0` 时附行显示「优惠抵扣 ¥X」；详情 Modal「支付汇总」展示 `已付 ¥X`，优惠 >0 时附「（实付现金 ¥Y ｜ 优惠抵扣 ¥Z）」，并保留已退/待补缴。
+- **详情与列**：服务单列 维修编码/状态/顾客/维修师/报价合计（含物流费）/已付/待补缴/创建时间/更新时间/操作；详情 Modal 含维修编码/状态/描述/报价/时间线/评价；纯维修师只读（PC 不新增报价/加价/完成表单，开始/结束仍在微信小程序）。**#3677 支付展示**：服务单列表「已付」列展示 `paid_cents` 合计；当 `coupon_discount_cents > 0` 时附行显示「优惠抵扣 ¥X」；详情 Modal「支付汇总」展示 `已付 ¥X`，优惠 >0 时附「（实付现金 ¥Y ｜ 优惠抵扣 ¥Z）」，并保留已退/待补缴。**#3718 报价展示**：列表列头 `报价合计（含物流费）`；详情 Modal 展示 `修理费` / `物料费` / `物流费/上门费预估` / `报价合计（不含物流费）` / `报价合计（含物流费）`，有加价时按拆分/历史展示 `加价后工时费`/`加价后物料费` 或 `加价后修理费`，并追加 `新总价（不含物流费）` 与 `加价后合计（含物流费）`，与移动端详情同口径。
 - **移动端 `/my-repairs`**：只消费 `repair_access`；商户员工默认服务单（`GET /api/admin/repair-services?scope=all&page=1&page_size=25`）；纯维修师默认服务单工作台（`/repair-services?scope=mine`）；网点级仅维修工单且不请求服务单接口；组合身份同时显示本商户服务单列表与维修师工作台；工单按 `work_scopes` 请求 `scope=all` 或 `mine`+`unassigned`；403/异常中文错误+重试；顾客视图不变。
 
 ### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
@@ -4574,6 +4580,12 @@ components/
 - **编辑弹窗**：租金（元，2 位小数字符串 → 分，整数分校验）/ 押金（元）/ 物流费（元）3 个输入框（留空=不改）；实时展示各字段「修改前 → 修改后」（修改前取接口返回值，修改后取输入值）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`）；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
 - **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
 - **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
+
+### 3.34 PC 富文本编辑器共享组件（#3733）
+
+- **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
+- **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 

@@ -21,7 +21,7 @@ const REPAIR_GROUP_KEYS = ['pending_quote', 'pending_payment', 'shipping', 'work
 const svcStatusLabels = {
   pending_quote: '待报价', pending_payment: '待付款', paid: '已支付·待寄出',
   shipping: '寄送中', pending_repair: '待维修', repairing: '维修中', adjust_pending: '加价待确认',
-  done_repair: '待发回', closed: '已结算',
+  done_repair: '待发回', closed: '已结算', cancelled: '已取消',
 }
 // RS-12：每项金额与待办提示
 const svcAmount = (rr) => `¥${formatCents(adjustDisplayTotalCents(rr))}`

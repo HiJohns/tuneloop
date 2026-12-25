@@ -593,6 +593,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		Video            string   `json:"video"` // #2060: 试奏视频 file_key（可选，≤1 段）
 		UserInstrumentID string   `json:"user_instrument_id"`
 		TechnicianID     string   `json:"technician_id"`
+		ServiceAddress   string   `json:"service_address"` // #3727: 上门/发回地址（选填）
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
@@ -613,6 +614,12 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	// #2060: 试奏视频可选；仅做长度校验（与 photos 的宽松口径一致，不做存在性强校验）
 	if len(strings.TrimSpace(body.Video)) > 500 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "video 链接过长（≤500）"})
+		return
+	}
+	// #3727: 上门/发回地址（选填）；trim 后空白归一为空（默认物流送修），>500 字符拒绝
+	serviceAddress := strings.TrimSpace(body.ServiceAddress)
+	if utf8.RuneCountInString(serviceAddress) > 500 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "上门/发回地址过长（≤500）"})
 		return
 	}
 	if body.UserInstrumentID != "" {
@@ -636,6 +643,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		RepairCode:       &code,
 		Description:      body.Description,
 		VideoURL:         strings.TrimSpace(body.Video), // #2060: 可选试奏视频
+		ServiceAddress:   serviceAddress,                // #3727: 可选上门/发回地址
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}
@@ -1165,19 +1173,45 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	}})
 }
 
+// parseFlexibleCents accepts omitted/null/empty-string/0 as 0; integer JSON numbers otherwise.
+// Non-integer / non-empty-string forms return an error (mapped to the handler's 40002 message).
+func parseFlexibleCents(raw json.RawMessage) (int64, error) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return 0, nil
+	}
+	if strings.HasPrefix(s, "\"") {
+		var str string
+		if err := json.Unmarshal(raw, &str); err != nil {
+			return 0, err
+		}
+		if strings.TrimSpace(str) == "" {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("non-empty string amount")
+	}
+	var n int64
+	if err := json.Unmarshal(raw, &n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
 // Quote POST /api/repair-services/:id/quote （师傅/员工）
 func (h *RepairServiceHandler) Quote(c *gin.Context) {
 	var body struct {
-		QuoteRepairCents    int64 `json:"quote_repair_cents"`
-		QuoteLogisticsCents int64 `json:"quote_logistics_cents"`
-		QuoteMaterialCents  int64 `json:"quote_material_cents"` // #2085 料钱
+		QuoteRepairCents    int64           `json:"quote_repair_cents"`
+		QuoteLogisticsCents json.RawMessage `json:"quote_logistics_cents"`
+		QuoteMaterialCents  int64           `json:"quote_material_cents"` // #2085 料钱
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	if body.QuoteRepairCents < 0 || body.QuoteMaterialCents < 0 {
+	// #3727：物流费/上门费预估接受省略/null/""/0 并归一为 0；负数/非法类型拒绝
+	logisticsCents, logiErr := parseFlexibleCents(body.QuoteLogisticsCents)
+	if body.QuoteRepairCents < 0 || body.QuoteMaterialCents < 0 || logiErr != nil || logisticsCents < 0 {
 		// #2881：业务校验保持 40002 + 中文可行动文案（非绑定失败，不走 bindmsg）
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "报价金额不正确"})
 		return
@@ -1206,7 +1240,7 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 	now := time.Now()
 	updates := map[string]interface{}{
 		"quote_repair_cents":    models.Cents(body.QuoteRepairCents),
-		"quote_logistics_cents": models.Cents(body.QuoteLogisticsCents),
+		"quote_logistics_cents": models.Cents(logisticsCents),
 		"quote_material_cents":  models.Cents(body.QuoteMaterialCents), // #2085
 		"quote_status":          "pending",
 		"status":                models.RepairReqStatusPendingPay,
@@ -1225,7 +1259,7 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "quoted",
-		fmt.Sprintf("报价：修理费 %s 元，料钱 %s 元，物流预估 %s 元", yuanCents(body.QuoteRepairCents), yuanCents(body.QuoteMaterialCents), yuanCents(body.QuoteLogisticsCents)))
+		fmt.Sprintf("报价：修理费 %s 元，料钱 %s 元，物流费/上门费预估 %s 元", yuanCents(body.QuoteRepairCents), yuanCents(body.QuoteMaterialCents), yuanCents(logisticsCents)))
 	// #2090：通知顾客（报价已提交，请查看并支付）
 	if rr.TenantID != "" {
 		customerID := localUserIDBySub(db, rr.UserID)
@@ -1242,7 +1276,7 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"id":      rr.ID,
 		"status":  models.RepairReqStatusPendingPay,
-		"payable": body.QuoteRepairCents + body.QuoteMaterialCents + body.QuoteLogisticsCents,
+		"payable": body.QuoteRepairCents + body.QuoteMaterialCents + logisticsCents,
 	}})
 }
 
@@ -1510,15 +1544,17 @@ func (h *RepairServiceHandler) Start(c *gin.Context) {
 // 请求体：{leg, logistics_fee_cents}（契约见 RS-07）
 func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 	var body struct {
-		Leg               int   `json:"leg" binding:"required"`
-		LogisticsFeeCents int64 `json:"logistics_fee_cents"`
+		Leg               int             `json:"leg" binding:"required"`
+		LogisticsFeeCents json.RawMessage `json:"logistics_fee_cents"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg；段数/金额是业务校验（下一分支）
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	if body.Leg < 1 || body.LogisticsFeeCents < 0 {
+	// #3727：上门费金额接受省略/null/""/0 并归一为 0；负数/非法类型保持既有错误文案
+	legFeeCents, legFeeErr := parseFlexibleCents(body.LogisticsFeeCents)
+	if body.Leg < 1 || legFeeErr != nil || legFeeCents < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "上门费金额不正确"})
 		return
 	}
@@ -1547,7 +1583,7 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 		ID:          uuid.New().String(),
 		RepairID:    rr.ID,
 		Leg:         body.Leg,
-		AmountCents: models.Cents(body.LogisticsFeeCents),
+		AmountCents: models.Cents(legFeeCents),
 		FilledBy:    middleware.GetUserID(ctx),
 		CreatedAt:   time.Now(),
 	}
@@ -1557,7 +1593,7 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "leg_fee",
-		fmt.Sprintf("第 %d 段物流费 %s 元", body.Leg, yuanCents(body.LogisticsFeeCents)))
+		fmt.Sprintf("第 %d 段物流费 %s 元", body.Leg, yuanCents(legFeeCents)))
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": fee.ID}})
 }
 
@@ -1947,13 +1983,19 @@ func (h *RepairServiceHandler) Complete(c *gin.Context) {
 // Dispatch POST /api/repair-services/:id/dispatch （员工发回末段 + 结算，多退少补）
 func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 	var body struct {
-		TrackingCompany   string `json:"tracking_company"`
-		TrackingNumber    string `json:"tracking_number" binding:"required"`
-		LogisticsFeeCents int64  `json:"logistics_fee_cents"`
+		TrackingCompany   string          `json:"tracking_company"`
+		TrackingNumber    string          `json:"tracking_number" binding:"required"`
+		LogisticsFeeCents json.RawMessage `json:"logistics_fee_cents"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		// #2881：绑定失败统一走 bindmsg；发回物流单号必填由 binding tag 保证
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	// #3727：末段物流费/上门费接受省略/null/""/0 并归一为 0；负数/非法类型拒绝
+	dispatchFeeCents, dispatchFeeErr := parseFlexibleCents(body.LogisticsFeeCents)
+	if dispatchFeeErr != nil || dispatchFeeCents < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "物流费/上门费金额不正确"})
 		return
 	}
 	ctx := c.Request.Context()
@@ -1983,7 +2025,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 	var legsTotalInt int64
 	db.Model(&models.RepairLogisticsFee{}).Where("repair_id = ?", rr.ID).
 		Select("COALESCE(SUM(amount_cents), 0)").Scan(&legsTotalInt)
-	legsTotal := models.Cents(legsTotalInt) + models.Cents(body.LogisticsFeeCents)
+	legsTotal := models.Cents(legsTotalInt) + models.Cents(dispatchFeeCents)
 
 	var prepaidInt int64
 	db.Model(&models.OrderPaymentRecord{}).
@@ -2064,7 +2106,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 			ID:          uuid.New().String(),
 			RepairID:    rr.ID,
 			Leg:         maxLeg + 1,
-			AmountCents: models.Cents(body.LogisticsFeeCents),
+			AmountCents: models.Cents(dispatchFeeCents),
 			FilledBy:    middleware.GetUserID(ctx),
 			CreatedAt:   now,
 		}).Error; err != nil {
@@ -2118,14 +2160,14 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "settled", settleNote)
 	// #2122：实际物流费 > 预估（已付不足）→ 生成可缴费补缴通知（镜像租赁 payment_shortfall，
-	// 消息详情「去补缴」→ 支付确认页显示「物流费补缴」）；否则普通发回通知。
+	// 消息详情「去补缴」→ 支付确认页显示「物流费/上门费补缴」）；否则普通发回通知。
 	if actual > prepaid {
 		diff := actual - prepaid
 		ad := map[string]interface{}{
 			"shortfall_amount": int64(diff),
 			"order_id":         rr.ID,
 			"order_type":       "repair_service",
-			"label":            "物流费补缴",
+			"label":            "物流费/上门费补缴",
 		}
 		adJSON, _ := json.Marshal(ad)
 		notifOrg := rr.SiteID // 服务单无独立 org 维度，沿用 site（空则零 UUID）
@@ -2137,8 +2179,8 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 			OrgID:      notifOrg,
 			UserID:     resolveLocalUserIDAny(db, rr.UserID), // #2124：本地 id（消息列表口径）
 			Type:       "payment_shortfall",
-			Title:      "维修单需补缴物流费",
-			Content:    fmt.Sprintf("维修单已发回（运单号 %s）。实际物流费超出已付，需补缴 ¥%s，补缴完成后订单自动结算。", body.TrackingNumber, yuanCents(int64(diff))),
+			Title:      "维修单需补缴物流费/上门费",
+			Content:    fmt.Sprintf("维修单已发回（运单号 %s）。实际物流费/上门费超出已付，需补缴 ¥%s，补缴完成后订单自动结算。", body.TrackingNumber, yuanCents(int64(diff))),
 			RefID:      rr.ID,
 			RefType:    "repair",
 			ActionType: "payment_shortfall",

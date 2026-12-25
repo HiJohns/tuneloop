@@ -397,7 +397,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
     - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，两端（移动端现状 / PC via beaconiam#534）与本契约同源
     - `accounts[]` 元素顺序沿用 IAM 返回序
     - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1）：仅 `rank == null`（`null`/`undefined`）或非法值走回退，**禁止** `Number(null) → 0` 把顾客判成组织档
-  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+  - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）；但 `role=ADMIN` 且 `functional_roles` 含 `merchant_admin`（且不含 `site_admin`）时归一到 `merchant_admin`，**不追加** `site_admin`（#3678：避免商户级管理员兼任误显「网点管理员」）
     - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工；`site_admin` 隐含 `site_member`（不并列「员工」）；未知 code 丢弃；组织登录点无已知 code → 「员工」；顾客 → 「顾客」
     - 前端只渲染 `role_badges.join(' · ')`；缺失时回退 `identityRoleText`（#2849 口径）
   - **合并规则（D1 登录点模型）**：同一账户内 `org_id` 相同的多条关系合并为**一条**登录点（角色集合取并集，徽标含全部角色），禁止按角色拆出多个选项；选择判定仍按 `context`（`org_id` / `customer`），签发路径不变
@@ -558,7 +558,9 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
 - **权限**：`siteRequired` 组 + `ExplicitTenantScope` + `RequireRole("ADMIN","OWNER","NAMESPACE_ADMIN")`，handler 业务门控 `business_role=site_admin` 且为目标网点 active `site_admin`；仅可对本网点 active 成员提交。
 - **请求 Body**：`{ "note": "可选备注" }`（空 body 合法）。
 - **成功**：`201` + code `20100`，`data = {request_id,status:"pending",site_id,user_id,created_at}`；同 `(site_id,user_id)` 已有 pending → `409/40900`「该成员已有待审批的转出申请」；非本网点管理员 → `403/40303`；非 site_admin → `403/40301`；非成员 → `404/40400`；非法 UUID → `400/40001`；商户解析失败 → `400/40002`。
-- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知商户管理员（`member_transfer_application`，`action_type=invite_manage` 直达 `/staff/invites`）与目标用户（`member_transfer_requested`）。
+- **副作用**：零 IAM 调用、零解绑、零成员删除；写审计 `SITE_MEMBER_TRANSFER_REQUESTED`；通知必须包含**目标成员姓名 + 申请网点名**（工作场景展示名按 `services.ResolveDisplayName`：组织昵称 → 姓名 → 用户名）：
+  - 商户管理员收到 `member_transfer_application`（`action_type=invite_manage`，`ref_type=site_member_transfer_request`，PC 消息中心直达 `/staff/invites?tab=transfer`）；
+  - 目标用户收到 `member_transfer_requested`（`action_type=info`，不展示「去处理」、点击不跳转）。
 
 **网点侧查看转出申请**：`GET /api/sites/:id/transfer-requests`
 - 权限同网点组；本网点 site_admin 仅见本网点，商户管理员校验本商户、系统管理员放行；分页 `page/page_size/status`；返回 `list[]`（`id,site_id,site_name,user_id,user_name,requested_by_name,requested_at,status,reject_reason,decided_at,decision_scope,identity_result`）与 `total/page/page_size`。
@@ -579,10 +581,10 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 多身份 → 仅解绑申请网点 org、删除该网点 `site_members` 行，保留其它身份/权限/技师；`decision_scope=site_only`，`identity_result=multi`，审计 `SITE_MEMBER_TRANSFER_APPROVED`。
   - 单身份 → 商户级开除：先回收技师能力（失败 `500/50000`「解除维修师能力失败，请稍后重试」），再解绑商户 org + 全部网点 org（失败 `502/50000`「解除成员关系失败，请稍后重试」，无本地半态），单事务清理 `site_members`/`merchant_members`、`technician_profiles` 置 `inactive`、`reconcileUserCache`、保留 `users` active/不软删、更新申请 `decision_scope=merchant_dismiss/identity_result=single`、写审计 `OFFBOARD_MEMBER`（`source=site_transfer_request`、`request_id`、`operator_id`、`identity_result`、`identities`、`unbind_scope`、`local_removed`）。
   - IAM 解绑 404（已解绑/关系不存在）按幂等成功支持重试；其它 IAM 错误显式非 2xx，禁止静默吞错。
-- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`。
+- **成功**：`200/20000 {request_id,status:"approved",decision_scope,identity_result,identity_count,unbind_org_ids}`；通知申请人+目标 `member_transfer_approved`（`action_type=info`，不展示「去处理」、点击不跳转；标题与正文必须包含**目标成员姓名 + 申请网点名** + 审批结果「已执行商户级开除，账号保留为顾客」或「已解除申请网点身份，其它身份保留」）。
 
 **拒绝**：`POST /api/admin/member-transfer-requests/:id/reject`
-- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
+- 权限同上；Body `{reason?}`（可空，解码失败 `400/40002`）；非 pending → `409/40910`；仅更新 `status=rejected`、`reject_reason`、`decided_by/at` + 审计 `SITE_MEMBER_TRANSFER_REJECTED` + 通知 `member_transfer_rejected`（发给申请人+目标，`action_type=info`，不展示「去处理」、点击不跳转；标题与正文必须包含**目标成员姓名 + 申请网点名**，有拒绝原因时正文追加 `：<reason>`）；不调 IAM、不解绑、不删成员、不改 `users`；成功 `200/20000 {status:"rejected"}`。
 
 #### 中转网点成员改角色（#2815）
 
@@ -4403,6 +4405,8 @@ GET /api/warehouse/orders
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | status | string | 订单状态；支持单个状态或逗号分隔多状态（如 `paid,pending_shipment,damage_appealing`），前导/尾随空格与空片段忽略；状态条件同时作用于 `data.total` 与分页 `data.list`，单值保持兼容 |
+| order_prefix | string | 订单号头部前缀（`orders.id::text` 与 `orders.order_no` 头部匹配，`ILIKE prefix%`，不区分大小写；`%`/`_`/`\` 按字面量转义；空值忽略；与 `status`/`keyword` 同时出现时 AND，作用于 `data.total` 与分页 `data.list`；不带 `#`） |
+| keyword | string | 既有包含匹配（`%keyword%`）语义不变：同时匹配 `order_no`/`id`/乐器 SN/客户姓名/电话，PC 搜索/扫码保持兼容 |
 | site_id | string | 网点 ID |
 | page | int | 页码 |
 | pageSize | int | 每页数量 |
@@ -5222,15 +5226,17 @@ POST /api/warehouse/orders/:id/assess-damage
 ### 7.15 维修服务（#1942，type='service' 分支）
 
 > 维修从「已出租乐器的维修工单」重构为「可独立购买的服务商品」：用户选维修师、可咨询、不绑租赁乐器。与 v3 维修工单（§7.12-7.14）并存，入口区分「维修工单」（存量，创建已废弃 #2055）/「维修服务」（本分支）。
+>
+> **#3727 术语范围**：仅维修服务线（`repair_requests.type='service'`）及员工后台对应展示统一为 `物流费/上门费*`（含时间线 `物流费/上门费预估`、补缴通知 `维修单需补缴物流费/上门费` / `实际物流费/上门费超出已付` / `action_data.label=物流费/上门费补缴`、支付明细 `物流费/上门费补缴` / `物流费/上门费预估`）；租赁、旧 v3 维修工单、分段物流费（`分段物流费登记` / `分段物流费（实填）` / `第 N 段物流费`）、寄递提示标签（`物流公司`/`物流单号`/`物流信息`/`寄出物流`/`发回物流`）与 AddLegFee 既有错误文案保持不变。
 
 #### 7.15.1 创建维修服务单（用户）
 **接口**: `POST /api/user/repair-services`
-**请求**: `{description, photos[], video?, user_instrument_id?, technician_id}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；不填识别码
+**请求**: `{description, photos[], video?, user_instrument_id?, technician_id, service_address?}`——描述必填、照片 ≤6、**试奏视频可选 ≤1 段**（#2060：`video` 为 `/upload` 视频分支返回的 file_key → 落 `repair_requests.video_url`，≤500 字符，大小受 `video_max_size` 约束）；**#3727：`service_address` 可选**（string，trim 后 ≤500 字符；空白归一为空/未填；不填、不传或空串按未填处理，落 `repair_requests.service_address=''`，空值=默认物流送修）；不填识别码
 **响应**: 返回 `repair_code`（6 位唯一编码，数字+大写字母，冲突重试）
 **说明**: 分配 6 位编码并展示「请将该编码写在物流单信息栏」
 **副作用（#2090）**: 通知锁定的维修师（`action_type=repair_svc_quote`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 用户本人
-**错误**: 40002 / 50000
+**错误**: 40002（含 #3727 `service_address` 超 500 字符「上门/发回地址过长（≤500）」）/ 50000
 
 #### 7.15.2 维修服务单列表（我的）
 **接口**: `GET /api/user/repair-services`
@@ -5250,6 +5256,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **参数**: `scope=all|mine`（商户员工仅 `all`；纯维修师仅 `mine`；组合 `all|mine`；越权 403/40305，非法值 400/40002）、`start`/`end`（ISO8601，可选；过滤 **`created_at ∈ [start,end)`**）、`page`、`page_size`（白名单 **25/50**，默认 25）、`status`（csv）
 **排序**: 固定 `created_at DESC`（不再按 `updated_at`）
 **返回**: `{list:[{id, repair_code, status, description, customer_name, customer_phone, technician_name, quote_total_cents, paid_cents, cash_paid_cents, coupon_discount_cents, shortfall_cents, created_at, updated_at}], total, page, page_size}`
+**报价合计口径（#3718）**: `quote_total_cents = quote_repair_cents + quote_material_cents + quote_logistics_cents`（`quote_logistics_cents` 为物流费/上门费预估，空值按 0；字段结构不变）；PC 服务单列表列头 `报价合计（含物流费）` 按该值展示。
 **支付汇总口径（#3677）**: `paid_cents = Σ(amount + coupon_discount)`、`cash_paid_cents = Σ(amount)`、`coupon_discount_cents = Σ(coupon_discount)`，均取 `order_type='repair' AND type='payment' AND status='paid'`；全额优惠 waived（`amount=0, coupon_discount=原价`）`paid_cents=原价`（非 0），补缴已支付的新 paid 记录计入已付，未支付订单三者为 0。`shortfall_cents = Σ(amount)` 取 `order_type='repair' AND type='payment' AND status='pending' AND method='shortfall'`，与详情 `payments.pending_shortfall_cents` 同源同值。
 **#2229**: 顾客信息为**完整值**（不脱敏——脱敏属"受控商户"口径，当前不适用）
 **维修师（#3656 Rev3）**: 纯维修师 `scope=mine` 仅返回指派给本人的服务单（列表与 `GET /api/user/repair-services/:id` 详情同一谓词 `allowsServiceOrder`，双键 Sub/本地 users.id）；网点上下文访问服务单列表/详情 → 403/40305 或 403/40300。
@@ -5277,9 +5284,10 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.3 维修服务单详情
 **接口**: `GET /api/user/repair-services/:id`
-**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新修理费总价 = 新工时费 + 新物料费，不含物流；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`adjust_logistics_cents`（#3720 加价后新物流费，全量绝对值含原预估；未传该字段的历史/旧 payload 为 null，旧 payload 显式传入时落库非 NULL，读取回落 `quote_logistics_cents`）、`quote_status`
+**说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新修理费总价 = 新工时费 + 新物料费，不含物流；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`adjust_logistics_cents`（#3720 加价后新物流费，全量绝对值含原预估；未传该字段的历史/旧 payload 为 null，旧 payload 显式传入时落库非 NULL，读取回落 `quote_logistics_cents`）、`quote_status`；**#3727：`repair.service_address` 返回上门/发回地址（未填为空串 `""`；空值=默认物流送修）**
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
 **支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
+**报价展示口径（#3718/#3720）**: 客户端仅使用详情 `repair` 既有字段派生展示（后端字段/公式不变）：`报价合计（不含物流费） = quote_repair_cents + quote_material_cents`；`报价合计（含物流费） = 报价合计（不含物流费） + quote_logistics_cents`；拆分加价 `新总价（不含物流费） = adjusted_quote_cents`，历史加价 `新总价（不含物流费） = adjusted_quote_cents + quote_material_cents`；`加价后合计（含物流费） = 新总价（不含物流费） + 有效物流费`，有效物流费 = `adjust_logistics_cents ?? quote_logistics_cents`（未传/历史 NULL 回落 `quote_logistics_cents`，空值按 0）；拆分加价详情/响应卡另展示 `加价后物流费` 行（有效物流费）。
 **目标契约（#1942）**: 用户本人
 
 #### 7.15.4 选择维修师（用户）
@@ -5290,8 +5298,8 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.5 报价（维修师）
 **接口**: `POST /api/repair-services/:id/quote`
-**请求**: 修理费 + 料钱 + 物流费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0；初始报价物料费计入原总价并参与拆分加价补差基数（`quote_repair_cents + quote_material_cents`）；#3720 原报价全量合计 = `quote_repair_cents + quote_material_cents + quote_logistics_cents`，有效物流费未调整时回落 `quote_logistics_cents`）
-**说明**: 直连 1 段受管物流；受控组合 3 段受管物流
+**请求**: 修理费 + 料钱 + 物流费/上门费预估（`quote_repair_cents` / `quote_material_cents` / `quote_logistics_cents`；料钱 #2085，可空=0；初始报价物料费计入原总价并参与拆分加价补差基数（`quote_repair_cents + quote_material_cents`）；#3720 原报价全量合计 = `quote_repair_cents + quote_material_cents + quote_logistics_cents`，有效物流费未调整时回落 `quote_logistics_cents`）；**#3727：`quote_logistics_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「报价金额不正确」**（修理费/料钱校验不变）
+**说明**: 直连 1 段受管物流；受控组合 3 段受管物流；报价时间线文案 `物流费/上门费预估`
 **副作用（#2090）**: 通知顾客（`action_type=repair_svc_review`，`ref_id`=本单 ID）
 **目标契约（#1942）**: 该单维修师（repairReqRequired 组）
 
@@ -5308,8 +5316,8 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.8 分段物流费（网点/中转员工）
 **接口**: `POST /api/repair-services/:id/legs`
-**请求**: `{leg, amount_cents, from_site, to_site}`
-**说明**: 每段发运经手员工实填本段物流费，落库 `repair_logistics_fees`；末段触发结算
+**请求**: `{leg, logistics_fee_cents}`；**#3727：`logistics_fee_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「上门费金额不正确」**；既有「当前状态不允许收取上门费」/「添加上门费失败」文案保持不变
+**说明**: 每段发运经手员工实填本段物流费，落库 `repair_logistics_fees`；末段触发结算；时间线 `第 N 段物流费` 与分段物流费文案不变
 **目标契约（#1942）**: 经手网点/中转员工（repairReqRequired 组）
 
 #### 7.15.9 加价申请（维修师）
@@ -5350,7 +5358,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.12 网点发回（员工）
 **接口**: `POST /api/repair-services/:id/dispatch`
-**请求**: `{leg_fee}`
+**请求**: `{tracking_company, tracking_number, logistics_fee_cents}`（`tracking_number` 必填）；**#3727：`logistics_fee_cents` 接受省略、`null`、空字符串 `""`、`0` 并归一为 `0`；负数或非法类型返回 `40002`「物流费/上门费金额不正确」**；补缴通知标题 `维修单需补缴物流费/上门费`、正文含 `实际物流费/上门费超出已付`、补缴 `action_data.label=物流费/上门费补缴`
 **说明**: 网点员工联系物流、填本段实际物流费 → 发回 → 触发结算
 **目标契约（#1942）**: 经手网点员工（repairReqRequired 组）
 
@@ -5361,7 +5369,7 @@ POST /api/warehouse/orders/:id/assess-damage
 
 #### 7.15.13a 支付明细查询（用户，#2096）
 **接口**: `POST /api/pay/calculate {type:"repair_service", id:<维修单id>}`
-**响应**: `{title:"维修服务支付", amount, details:{items:[修理费/料钱/物流费/加价补差], total}}`（金额分；repairServicePaymentAmount 服务端权威）
+**响应**: `{title:"维修服务支付", amount, details:{items:[修理费/料钱/物流费/上门费预估/加价补差], total}}`（金额分；repairServicePaymentAmount 服务端权威）；**#3727：`title`/`items[].label` 使用 `物流费/上门费补缴`（补缴）与 `物流费/上门费预估`（预付明细）；`GET /api/admin/repair-services` 服务单详情标签同步为 `物流费/上门费预估`**
 **说明**: 供标准支付页渲染明细与优惠码；coupon 走 prepay 通用分支（waive/percent）
 **目标契约（#1942）**: 用户本人
 
@@ -8586,13 +8594,16 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **写入语义（`roles` 路径）**:
 
-- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）；集合未变化时视为 no-op（不写角色、不调 IAM、不写审计）。
-- IAM 同步（`iam_sub` 非空）：关系角色按主角色映射（admin 组合 → `OWNER`；staff 组合 / 纯技师 → `STAFF`，经 `services.ToIAMRole`）；`services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；随后仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）；顺序固定「先 assign desired、再 remove stale」。
-- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；其余 IAM 失败进 `data.role_errors` 非阻断（#2375 D3）。
-- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`。
+- 本地镜像：`users.role` = `services.DeriveRoles(services.OrgLevelMerchant, "", desired).Primary`（admin 组合 = `merchant_admin`；staff 组合 / 纯技师 = `repair_technician`），`users.roles` = 同一派生结果 `All`（经 `setUserRolesMirror` 写 jsonb）。
+- 关系角色映射（IAM 单 OWNER 不变量）：`merchant_admin` 兼任组合 → IAM 关系角色 **`ADMIN`**（`#2546 D2` 同源，不得向已有 OWNER 的商户授予第二个 OWNER）；目标当前关系角色已是 `OWNER` 时**保持 OWNER**（不降级）；staff 组合 / 纯技师 → `STAFF`；目标为 `OWNER` 且请求降级为非 admin 组合（本地集合变化）→ `400 40002` `负责人不能通过兼任角色降级，请先使用转让所有权`（零 IAM 写、零本地写）；本地镜像未变时按 no-op 跳过（不降级、不报错）。
+- IAM 快照、漂移自愈与同步（`iam_sub` 非空且非 pending）：先读 `GetUserRelations` 取当前 org 关系快照；本地镜像未变时仍比较关系角色与功能角色集合（漂移判定：`merchant_staff`/`merchant_admin` 精确匹配，其它历史功能角色码忽略），发现漂移按 IAM 权威收敛并写审计（半同步存量自愈）；集合与 IAM 均一致时视为 no-op（不写角色、不调 IAM 写、不写审计）。同步顺序：① 关系角色不同则 `UpdateUserRoleInOrgWithToken` 写目标关系角色（admin 组合 → `ADMIN`，绝不写 `OWNER` 除非已是 `OWNER`）；② `services.AssignFunctionalRolesWithToken` 以合并语义写入 `desired`（始终含 `repair_technician`，切换兼任不覆盖维修师能力）；③ 仅对不再在 `desired` 中的旧兼任码 `merchant_staff` / `merchant_admin` 调 `services.RemoveFunctionalRoleWithToken` 逐码回收（**永不回收 `repair_technician`**，不动 `site_admin`/`site_member`/平台码）。
+- IAM 失败语义（`roles` 通道）：快照读取或上述任一步写回失败 → 显式 `502` `code=50200` + 固定中文提示 `角色权限同步失败，未保存任何更改，请稍后重试`（不透传底层错误文案），**零本地写入、零审计、无 `data.role_errors`**；写回中途失败尽力补偿回滚到同步前 IAM 快照（恢复原关系角色、回收本次新增功能角色、恢复已回收的旧兼任码）。
+- 单值 `role` 通道保持既有 `#2375 D3` 语义（IAM 失败进 `data.role_errors` 非阻断，仍返回 200）；`roles` 通道不产生 `data.role_errors`。
+- pending 账号：`pendingActivationGuard` 命中时按 `desired` 每个码写入 `data.deferred_roles`（`reason=pending_activation`），不调 IAM、不写 `role_errors`；本地写仅当本地集合发生变化。
+- 审计：`user.role_update`，details 含 `from` / `to` / `roles_from` / `roles_to`（本地变更与漂移自愈均写；`roles_to` = 完整派生集合）；no-op 不写。
 - 该路径**不改** `site_members` / `merchant_members` 行（技师为商户级，不写 `merchant_members`，见 #3258 D-3）。
 
-**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标（`role_badges`，固定展示序含「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
+**读侧**: `GET /api/admin/staff/:id` 的 `roles[]` 即保存后的组合集合；登录上下文徽标 `role_badges`（`ADMIN + functional_roles[merchant_admin]` 归一为 `merchant_admin`，不追加 `site_admin`/「网点管理员」，固定展示序输出「维修师傅」「商户管理员」）与 `GET /api/site-members/me` 的 `repair_access`（组合身份 `tabs=["service","warranty"]`、`work_scopes=["all","mine","unassigned"]`、`service_scopes=["all","mine"]`、`can_claim=true`）随 IAM 当前组织关系角色 + 功能角色呈现（#3656 Rev3）。
 
 #### 10.18.7 激活员工（IAM 关系角色与权限模板，#2540）
 

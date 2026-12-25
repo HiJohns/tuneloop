@@ -178,7 +178,13 @@ run_row() { # run_row <row> ; writes body to stdout
       local tokens=(
         TECH_COMBO_STAFF_SET
         TECH_COMBO_ADMIN_SWITCH
+        TECH_COMBO_ADMIN_RELATION_ADMIN
+        TECH_COMBO_NO_SECOND_OWNER
         TECH_COMBO_CLEAR
+        TECH_COMBO_SELF_HEAL
+        TECH_COMBO_OWNER_PRESERVED
+        TECH_COMBO_OWNER_DEMOTE_REJECTED
+        TECH_COMBO_IAM_FAIL_ATOMIC
         TECH_COMBO_BOTH_REJECTED
         TECH_COMBO_SITE_ROLE_REJECTED
         TECH_COMBO_NON_TECH_REJECTED
@@ -187,6 +193,7 @@ run_row() { # run_row <row> ; writes body to stdout
         TECH_COMBO_ROLE_STILL_FORBIDDEN
         TECH_COMBO_LOCAL_MIRROR
         TECH_COMBO_LOGIN_BADGE
+        TECH_COMBO_BUSINESS_ROLE
         TECH_COMBO_REPAIR_ACCESS
       )
       for token in "${tokens[@]}"; do
@@ -295,7 +302,7 @@ run_row() { # run_row <row> ; writes body to stdout
       local reg_log="$WORK/r3-go-test.log" reg_rc=0
       (
         cd "$REPO/backend" || exit 2
-        heavy go test ./handlers -run '^TestUpdateUser' -count=1
+        heavy go test ./handlers -run '^TestUpdateUser|^TestWxIdentityMergeBadges3243$' -count=1
       ) > "$reg_log" 2>&1 || reg_rc=$?
       local reg_exit=0
       [ "$reg_rc" -eq 0 ] || reg_exit=1
@@ -346,15 +353,15 @@ run_row() { # run_row <row> ; writes body to stdout
       local perm="docs/spec/permissions.md"
 
       local api_doc=1
-      for anchor in '10.18.6.2' 'roles' 'repair_technician' 'merchant_staff' 'merchant_admin' '不能同时兼任' '维修师傅为商户级角色'; do
+      for anchor in '10.18.6.2' 'roles' 'repair_technician' 'merchant_staff' 'merchant_admin' '不能同时兼任' '维修师傅为商户级角色' '未保存任何更改' '保持 OWNER'; do
         if ! grep -Fq -- "$anchor" "$api"; then api_doc=0; fi
       done
       local ui_doc=1
-      for anchor in '直属商户（维修师傅）' '兼任角色' '商户直属员工' '商户管理员' '#2580'; do
+      for anchor in '直属商户（维修师傅）' '兼任角色' '商户直属员工' '商户管理员' '#2580' '不追加'; do
         if ! grep -Fq -- "$anchor" "$ui"; then ui_doc=0; fi
       done
       local perm_doc=1
-      for anchor in '维修师兼任口径' '不能同时兼任' 'merchant_staff' 'merchant_admin' 'repair_access'; do
+      for anchor in '维修师兼任口径' '不能同时兼任' 'merchant_staff' 'merchant_admin' 'repair_access' 'ADMIN' '单 OWNER'; do
         if ! grep -Fq -- "$anchor" "$perm"; then perm_doc=0; fi
       done
 

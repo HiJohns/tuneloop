@@ -29,7 +29,26 @@ export const useLoad = (callback) => {
 }
 export const useRouter = () => ({ params: params() })
 
+// #3722: minimal Taro.eventCenter so weapp platform eventBus works in jsdom
+// (on/off/trigger with in-memory handler sets).
+const eventHandlers = new Map()
+const eventCenter = {
+  on(event, handler) {
+    if (!eventHandlers.has(event)) eventHandlers.set(event, new Set())
+    eventHandlers.get(event).add(handler)
+  },
+  off(event, handler) {
+    eventHandlers.get(event)?.delete(handler)
+  },
+  trigger(event, ...args) {
+    for (const handler of Array.from(eventHandlers.get(event) || [])) {
+      handler(...args)
+    }
+  },
+}
+
 const Taro = {
+  eventCenter,
   getCurrentInstance: () => ({ router: { params: params() } }),
   useRouter,
   useDidShow,

@@ -10,8 +10,8 @@ steps:
         page: (全局) BottomNav
         role: [customer, staff, technician, guest]
         gate: ""
-        reach: "首页 / 租赁 / 维修 / 我的 等主页面底部常驻"
-        controls: [首页, 租赁, 维修, 我的]
+        reach: "首页 / 商城 / 维修 / 我的 等主页面底部常驻"
+        controls: [首页, 商城, 维修, 我的]
         displays: [当前 tab 高亮, 角标（profile 未读）]
         ops:
           - {type: api, method: GET, path: /api/site-members/me}
@@ -45,7 +45,7 @@ steps:
 
 ## 显隐矩阵（tabs 由统一组件构造）
 
-| 角色 | 首页 | 租赁 | 维修 | 我的 |
+| 角色 | 首页 | 商城 | 维修 | 我的 |
 |------|:---:|:---:|:---:|:---:|
 | 顾客（`role=USER`） | ✅ | ✅ | ✅ → `/tech-list` | ✅ |
 | 网点员工（`site_admin`/`site_member`） | ✅ | ✅ | ✅ → `/my-repairs` | ✅ |
@@ -53,20 +53,22 @@ steps:
 | 游客/未登录 | ✅ | ✅ | ✅ → `/tech-list` | ✅ |
 
 ## 跳转语义
-- **首页 / 租赁 / 我的**：weapp `Taro.switchTab`（tab 页）；H5 `navigate`
-  - H5 租赁目标：员工 → `/staff/orders`；顾客 → `/my-leases`
+- **首页 / 商城 / 我的**：weapp `Taro.switchTab`（tab 页）；H5 `navigate`
+  - H5 商城目标：`/mall`
 - **维修**：员工 → `/my-repairs`；顾客 → `/tech-list`
   - weapp：`Taro.navigateTo`（页面栈 ≥9 时 `reLaunch`）；当前已在维修页 → **no-op**
   - H5：`navigate`
-- **tenant 透传**：weapp 首页把 `tenant` 传给组件 → 组件暂存 `tab_params`（租赁页读取）；H5 首页把 `tenant` 拼入 service/profile 查询串
+- **tenant 透传**：weapp 首页把 `tenant` 传给组件 → 组件暂存 `tab_params`（首页读取）；H5 首页把 `tenant` 拼入 service/profile 查询串
 
 ## 实现约定（#2083，强制）
 - tabs **统一由** `components/BottomNav.jsx`（H5）/ `components-weapp/BottomNav.jsx`（weapp）**按角色构造**；页面只传 `active` / `badges`（H5 另传 `navigate`；weapp 首页另传 `tenant`）
 - **禁止页面自行拼 `tabs` 数组**（#2083 事故根因：各页显隐口径漂移）
-- 角色拉取在组件内完成（挂载时一次 `GET /site-members/me`；未登录跳过）
+- **角色刷新生命周期（#3722，强制）**：角色拉取/缓存/刷新的唯一 owner 是共享 `hooks/useSiteRoles.js`；两端 `BottomNav` 只消费 `useSiteRoles()`，禁止组件内自建 mount-only 请求
+  - 刷新时机：挂载、平台 `useDidShow`（weapp tab `switchTab` 复显 / H5 `pageshow`、`visibilitychange`）与 `loginSuccess`（登录/切换登录点/切换账号）
+  - 缓存与竞态：按当前 token 缓存角色；token 变化或清除时丢弃旧角色与在途过期响应；未登录/游客不拉取角色，按顾客显示「商城」
 
 ## 关键规则
-- 纯维修师**不得**显示「租赁」Tab（#1884）
+- 纯维修师**不得**显示「商城」Tab（#1884）
 - 员工**不得**进入顾客维修入口：直达 `/tech-list` → 重定向回 `/my-repairs`（#2050）
 - 底栏为 `absolute` 覆盖层：页面滚动区底部需留垫片（≥ nav 高度）
 - 个人中心另有「切换登录点」按钮（#3487，条件：所有已登录非游客 `!isGuest`，含纯顾客），与底栏 Tab 互不替代
@@ -81,6 +83,6 @@ steps:
 ## 验收（真机）
 - [ ] 顾客：四项齐备；点「维修」进 `/tech-list`
 - [ ] 网点员工：四项齐备；点「维修」进 `/my-repairs`
-- [ ] 纯维修师：**仅三项**（无租赁）；点「维修」进 `/my-repairs`
+- [ ] 纯维修师：**仅三项**（无商城）；点「维修」进 `/my-repairs`
 - [ ] 游客：四项齐备（维修 → `/tech-list`）
-- [ ] weapp 首页带 `tenant` 进入后，租赁页可读到 `tab_params.tenant`
+- [ ] weapp 首页带 `tenant` 进入后，首页可读到 `tab_params.tenant`

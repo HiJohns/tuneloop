@@ -315,7 +315,8 @@ steps:
 - 申请去重：同商户+网点+目标处于 `pending_approval/pending` 唯一
 - **网点管理员不得直接建号（#2934，O-06）**：网点管理员不能经 `/staff`「创建员工」、「批量导入」或「直发邀请」建立/邀请账户——这些端点（`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`）对其返回 `403/40301` + 固定文案「仅商户管理员可创建/邀请，请提交申请」，且在任何 IAM 建号之前拦截。网点管理员**唯一**可用路径 = 「申请加入」（`POST /api/sites/:id/members/apply` → `pending_approval`）→ 商户管理员审批发邀请。
 - **P1 保持**：`POST /api/sites/:id/members` 的 `user_ids`（已是本商户成员）对网点管理员**仍然允许**直接绑定；`new_users`（P3 建号）返回 `40311 + need_apply`（既有 #2114 口径不变）。
-- **转出申请不属于邀请申请（#3623）**：网点成员「转出」使用独立请求实体 `site_member_transfer_requests` 与独立端点/审批入口（`申请/邀请管理 → 转出申请`），不复用 `staff_invites` 状态机；通知动作 `invite_manage` 可直达 `/staff/invites` 的转出申请 Tab。
+- **转出申请不属于邀请申请（#3623）**：网点成员「转出」使用独立请求实体 `site_member_transfer_requests` 与独立端点/审批入口（`申请/邀请管理 → 转出申请`），不复用 `staff_invites` 状态机。
+- **转出通知文案与跳转（#3724）**：`member_transfer_application`（发给商户管理员，`action_type=invite_manage`）直达 `/staff/invites?tab=transfer`；`member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected` 为信息通知（`action_type=info`），不展示「去处理」、点击不跳转；所有转出通知标题/正文必须包含**目标成员姓名 + 申请网点名**以及审批结果/拒绝原因。
 
 ---
 

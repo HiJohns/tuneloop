@@ -10,7 +10,7 @@ import { isStaffRole } from '../utils/role'
 import RepairServiceQuoteForm from '../components/RepairServiceQuoteForm'
 import RepairServiceAdjustForm from '../components/RepairServiceAdjustForm'
 import { photoSrc, parsePhotos } from '../utils/media'
-import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted, adjustLogisticsCents, adjustDisplayTotalCents } from '../utils/repairService'
+import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted, adjustLogisticsCents, repairQuoteTotals } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
 
@@ -148,8 +148,8 @@ export default function RepairServiceDetail() {
   // #2122: 寄回并结算（done_repair；技师/员工）——物流费可编辑为实际
   const doDispatch = async () => {
     if (!retNumber.trim()) { dialog.alert('请填写物流单号'); return }
-    const fee = retFeeYuan === '' ? 0 : Math.round(parseFloat(retFeeYuan) * 100)
-    if (isNaN(fee) || fee < 0) { dialog.alert('请填写正确的物流费'); return }
+    const fee = retFeeYuan.trim() === '' ? 0 : Math.round(parseFloat(retFeeYuan) * 100)
+    if (isNaN(fee) || fee < 0) { dialog.alert('请填写正确的物流费/上门费'); return }
     setActBusy(true)
     try {
       const res = await apiFetch(`${baseUrl}/repair-services/${orderId}/dispatch`, {
@@ -512,9 +512,11 @@ export default function RepairServiceDetail() {
   const reviewPhotosParsed = detail.review && detail.review.photos
     ? (Array.isArray(detail.review.photos) ? detail.review.photos : (() => { try { return JSON.parse(detail.review.photos || '[]') } catch { return [] } })())
     : []
-  const quoteTotal = (rr.quote_repair_cents || 0) + (rr.quote_material_cents || 0) + (rr.quote_logistics_cents || 0) // #2085 含料钱
+  // #3718：初始/加价后报价派生口径（唯一来源 repairQuoteTotals）
+  const qt = repairQuoteTotals(rr)
+  const quoteTotal = qt.quoteTotalCents
   // #3662：拆分加价（新工时费/新物料费） vs 历史/旧 payload 记录
-  const splitAdjust = rr.adjust_labor_cents != null && rr.adjust_material_cents != null
+  const splitAdjust = qt.splitAdjust
   const adjustDiff = adjustPendingDiff(rr)
 
   return (
@@ -545,6 +547,12 @@ export default function RepairServiceDetail() {
             </Text>
           </View>
           <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.description || '（无描述）'}</Text>
+          {rr.service_address ? (
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Text style={{ fontSize: 12, color: '#71717A' }}>{t('上门/发回地址')}</Text>
+              <Text style={{ fontSize: 13, color: '#3F3F46' }}>{rr.service_address}</Text>
+            </View>
+          ) : null}
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (
@@ -572,19 +580,25 @@ export default function RepairServiceDetail() {
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>费用明细</Text>
           <View style={{ display: 'flex', justifyContent: 'space-between' }}>
             <Text style={labelStyle}>修理费</Text>
-            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_repair_cents)}</Text>
+            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.repairCents)}</Text>
           </View>
-          {rr.quote_material_cents != null && (
-            <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Text style={labelStyle}>物料费</Text>
-              <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_material_cents)}</Text>
-            </View>
-          )}
           <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Text style={labelStyle}>物流费预估</Text>
-            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.quote_logistics_cents)}</Text>
+            <Text style={labelStyle}>物料费</Text>
+            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.materialCents)}</Text>
           </View>
-          {rr.adjusted_quote_cents != null && (splitAdjust ? (
+          <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Text style={labelStyle}>物流费/上门费预估</Text>
+            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.logisticsCents)}</Text>
+          </View>
+          <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Text style={labelStyle}>报价合计（不含物流费）</Text>
+            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.quoteSubtotalCents)}</Text>
+          </View>
+          <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Text style={labelStyle}>报价合计（含物流费）</Text>
+            <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.quoteTotalCents)}</Text>
+          </View>
+          {qt.hasAdjust && (splitAdjust ? (
             <>
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Text style={labelStyle}>加价后工时费</Text>
@@ -605,6 +619,18 @@ export default function RepairServiceDetail() {
               <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
             </View>
           ))}
+          {qt.hasAdjust && (
+            <>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>新总价（不含物流费）</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedSubtotalCents)}</Text>
+              </View>
+              <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Text style={labelStyle}>加价后合计（含物流费）</Text>
+                <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedTotalCents)}</Text>
+              </View>
+            </>
+          )}
           {rr.adjust_type ? (
             <>
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -637,7 +663,7 @@ export default function RepairServiceDetail() {
             const sign = delta > 0 ? '+' : delta < 0 ? '−' : ''
             return (
               <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={labelStyle}>物流费校正</Text>
+                <Text style={labelStyle}>物流费/上门费校正</Text>
                 <Text style={{ fontSize: 12, color: delta > 0 ? '#D97706' : delta < 0 ? '#16A34A' : '#18181B' }}>
                   {sign}{yuan(Math.abs(delta))}
                 </Text>
@@ -834,15 +860,29 @@ export default function RepairServiceDetail() {
                     <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(adjustLogisticsCents(rr))}</Text>
                   </View>
                   <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Text style={labelStyle}>新总价</Text>
-                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(adjustDisplayTotalCents(rr))}</Text>
+                    <Text style={labelStyle}>新总价（不含物流费）</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedSubtotalCents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后合计（含物流费）</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedTotalCents)}</Text>
                   </View>
                 </>
               ) : (
-                <View style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Text style={labelStyle}>新修理费总价</Text>
-                  <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
-                </View>
+                <>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>新修理费总价</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(rr.adjusted_quote_cents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>新总价（不含物流费）</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedSubtotalCents)}</Text>
+                  </View>
+                  <View style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Text style={labelStyle}>加价后合计（含物流费）</Text>
+                    <Text style={{ fontSize: 12, color: '#18181B' }}>{yuan(qt.adjustedTotalCents)}</Text>
+                  </View>
+                </>
               )}
               {adjType !== 'optional' && (
                 <View style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -1059,7 +1099,7 @@ export default function RepairServiceDetail() {
                 <Text style={labelStyle}>物流单号（必填）</Text>
                 <Input style={inputStyle} value={retNumber} onInput={e => setRetNumber(getInputValue(e))} placeholder="运单号" />
                 <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={labelStyle}>物流费（元）{retFeeEditing ? '· 实际' : '· 预估'}</Text>
+                  <Text style={labelStyle}>物流费/上门费（元）{retFeeEditing ? '· 实际' : '· 预估'}</Text>
                   <Text onClick={() => setRetFeeEditing(!retFeeEditing)} style={{ fontSize: 12, color: '#2563EB', fontWeight: 'bold' }}>
                     {retFeeEditing ? '取消编辑' : '编辑'}
                   </Text>

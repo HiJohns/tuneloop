@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3724,
+  "build": "1.0.59a0e305bcf2",
+  "commit": "59a0e305bcf26e4f0f1e478697b2e5b244288e21",
+  "plan_sha256": "dbefa817aba39edda4eb6fbe2ffa5d025df4ffd1d033c98891bfa65ede122ee0",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3724, base origin/develop 08e43f31f); Node v22.23.4; targeted go build + PG test DB tuneloop_test_3724 + fake IAM; headless Chromium DOM render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3724.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3724/R1-backend-notify-content.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3724_APPLY_SUBJECT_OK=1` `T3724_REQUESTED_SUBJECT_OK=1` `T3724_APPROVE_SINGLE_SUBJECT_OK=1` `T3724_APPROVE_MULTI_SUBJECT_OK=1` `T3724_REJECT_SUBJECT_OK=1` `T3724_REJECT_REASON_IN_CONTENT=1` `T3724_ACTION_OK=1` `T3724_RECIPIENTS_OK=1` `T3724_ORG_NICKNAME_USED=1` `R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0`",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=40；VERIFY_MISS=0；VERIFY_MISMATCH=0；R1_GO_BUILD_EXIT=0；R1_GO_TEST_EXIT=0；T3724_APPLY_SUBJECT_OK=1；T3724_REQUESTED_SUBJECT_OK=1；T3724_APPROVE_SINGLE_SUBJECT_OK=1；T3724_APPROVE_MULTI_SUBJECT_OK=1；T3724_REJECT_SUBJECT_OK=1；T3724_REJECT_REASON_IN_CONTENT=1；T3724_ACTION_OK=1；T3724_RECIPIENTS_OK=1；T3724_ORG_NICKNAME_USED=1；provenance commit=59a0e305bcf2 dirty=false",
+      "expected": "同左",
+      "negative": "标题/正文缺目标名或网点名；拒绝原因丢失；审批结果/requested action_type 仍为 invite_manage；申请人或目标漏发；组织昵称未优先；编译或测试非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "R1 可证伪负例：旧固定文案不含目标成员姓名/申请网点名与审批结果，T3724_APPLY_SUBJECT_OK/REQUESTED_SUBJECT_OK/APPROVE_SINGLE_SUBJECT_OK/APPROVE_MULTI_SUBJECT_OK/REJECT_SUBJECT_OK 必为 0；旧拒绝正文缺失原因句式 → REJECT_REASON_IN_CONTENT=0；旧 requested/approved/rejected action_type=invite_manage → ACTION_OK=0；漏发申请人或目标 → RECIPIENTS_OK=0；未走 ResolveDisplayName 工作场景口径 → ORG_NICKNAME_USED=0。本轮 9 个内容/action/收件人 token 与 2 个 exit token 全部为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3724.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3724/R2-pc-notif-tab-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`UI3724_NOTIF_APP_GO_HANDLE=1` `UI3724_NOTIF_APP_ROUTE_TRANSFER=1` `UI3724_NOTIF_INFO_NO_GO_HANDLE=1` `UI3724_NOTIF_INFO_NO_NAV=1` `UI3724_NOTIF_INVITE_ROUTE_STILL=1` `UI3724_TAB_DEEPLINK_TRANSFER=1` `UI3724_TAB_DEFAULT_INVITES=1` `UI3724_TAB_INVALID_FALLBACK=1` `UI3724_TAB_CLICK_SYNC_URL=1` `UI3724_NO_JS_ERRORS=1` `R2_UI_EXIT=0`",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=40；VERIFY_MISS=0；VERIFY_MISMATCH=0；R2_UI_EXIT=0；UI3724_NOTIF_APP_GO_HANDLE=1；UI3724_NOTIF_APP_ROUTE_TRANSFER=1；UI3724_NOTIF_INFO_NO_GO_HANDLE=1；UI3724_NOTIF_INFO_NO_NAV=1；UI3724_NOTIF_INVITE_ROUTE_STILL=1；UI3724_TAB_DEEPLINK_TRANSFER=1；UI3724_TAB_DEFAULT_INVITES=1；UI3724_TAB_INVALID_FALLBACK=1；UI3724_TAB_CLICK_SYNC_URL=1；UI3724_NO_JS_ERRORS=1；provenance commit=59a0e305bcf2 dirty=false",
+      "expected": "同左",
+      "negative": "结果通知仍显示「去处理」或跳转权限页；转出申请通知未带 tab；邀请通知跳转回归；Tab 深链/默认/非法/切换 URL 不正确；Chromium 缺失/JS 错误/非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "R2 可证伪负例：旧 resolveNotificationRoute 将 invite_manage 一律映射 /staff/invites → UI3724_NOTIF_APP_ROUTE_TRANSFER=0 且结果通知点击跳转离首页 → UI3724_NOTIF_INFO_NO_NAV=0、旧结果通知仍展示「去处理」→ UI3724_NOTIF_INFO_NO_GO_HANDLE=0；旧 activeTab 固定 invites 忽略 ?tab → UI3724_TAB_DEEPLINK_TRANSFER=0、UI3724_TAB_CLICK_SYNC_URL=0；邀请通知回归或 Chromium/JS 错误 → 对应 token 0。本轮 10 个 DOM token 与 R2_UI_EXIT 均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3724.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3724/R3-pc-route-tests-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`T3724_ROUTE_APP_TRANSFER=1` `T3724_ROUTE_INFO_NULL=1` `T3724_ROUTE_INVITE_LEGACY=1` `T3724_ROUTE_REPAIR_REGRESSION=1` `T3724_PC_NODE_TEST_EXIT=0` `T3724_PC_ESLINT_EXIT=0` `T3724_PC_ESLINT_UNDEF=0` `T3724_PC_BUILD_EXIT=0` `R3_CMD_EXIT=0`",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=40；VERIFY_MISS=0；VERIFY_MISMATCH=0；T3724_PC_NODE_TEST_EXIT=0；T3724_ROUTE_APP_TRANSFER=1；T3724_ROUTE_INFO_NULL=1；T3724_ROUTE_INVITE_LEGACY=1；T3724_ROUTE_REPAIR_REGRESSION=1；T3724_PC_ESLINT_EXIT=0；T3724_PC_ESLINT_UNDEF=0；T3724_PC_BUILD_EXIT=0；R3_CMD_EXIT=0；provenance commit=59a0e305bcf2 dirty=false",
+      "expected": "同左",
+      "negative": "路由纯函数旧行为或回归失败；任一 node test 非 0；ESLint 失败或 no-undef>0；PC build 失败；命令非 0 → 对应 token 反向即 FAIL",
+      "negative_result": "R3 可证伪负例：旧路由纯函数下 TRANSFER_INFO_TYPES 缺失/T3724_ROUTE_INFO_NULL=0 且 application 未带 ?tab=transfer → T3724_ROUTE_APP_TRANSFER=0；既有 3656/3492 回归失败 → T3724_PC_NODE_TEST_EXIT=1；ESLint no-undef>0 或报错 → T3724_PC_ESLINT_EXIT/UNDEF 非 0；fresh build 失败 → T3724_PC_BUILD_EXIT=1。本轮 4 个路由 token、ESLint/build/命令 token 均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3724.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3724/R4-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC3724_API_ROUTE=1` `DOC3724_API_INFO_ACTION=1` `DOC3724_API_SUBJECT=1` `DOC3724_UI_TAB_QUERY=1` `DOC3724_UI_INFO_NO_GO=1` `DOC3724_UI_SUBJECT=1` `DOC3724_CASE_ROUTE=1` `DOC3724_CASE_SUBJECT=1` `R4_CMD_EXIT=0`",
+      "actual": "RESULT: PASS；VERIFY: PASS；VERIFY_HIT=40；VERIFY_MISS=0；VERIFY_MISMATCH=0；DOC3724_API_ROUTE=1；DOC3724_API_INFO_ACTION=1；DOC3724_API_SUBJECT=1；DOC3724_UI_TAB_QUERY=1；DOC3724_UI_INFO_NO_GO=1；DOC3724_UI_SUBJECT=1；DOC3724_CASE_ROUTE=1；DOC3724_CASE_SUBJECT=1；R4_CMD_EXIT=0；provenance commit=59a0e305bcf2 dirty=false",
+      "expected": "同左",
+      "negative": "任一文档缺转出通知 route/info/主体要求或 `?tab=transfer` 说明；任一 grep 失败 → 对应 token 反向即 FAIL",
+      "negative_result": "R4 可证伪负例：任一文档缺少 /staff/invites?tab=transfer、?tab=transfer、action_type=info、不展示「去处理」、目标成员姓名或申请网点名 → 对应 DOC3724_* token=0；旧文档（api.md 仅写 action_type=invite_manage 直达 /staff/invites；organization.md 写直达 /staff/invites 未带 tab）在修前对 DOC3724_API_ROUTE/DOC3724_API_SUBJECT/DOC3724_CASE_ROUTE/DOC3724_CASE_SUBJECT 判 0。本轮 8 个文档 token 与 R4_CMD_EXIT 均为期望值。",
+      "pass": true
+    }
+  ]
+}

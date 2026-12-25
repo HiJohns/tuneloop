@@ -267,6 +267,9 @@ run_row() { # run_row <row> ; writes body to stdout
           scripts/page-smoke/repair-service-adjust-baseline-3681.test.jsx \
           scripts/page-smoke/repair-service-adjust-split-3662.test.jsx \
           scripts/page-smoke/repair-service-adjust-3622.test.jsx \
+          scripts/page-smoke/repair-service-adjust-prefill-3719.test.jsx \
+          scripts/page-smoke/repair-service-quote-total-3718.test.jsx \
+          scripts/page-smoke/repair-service-3727.test.jsx \
           scripts/page-smoke/repair-service-detail-3657.test.jsx \
           scripts/page-smoke/repair-service-detail-3661.test.jsx \
           scripts/page-smoke/repair-merchant-tech-3613.test.jsx
@@ -369,7 +372,7 @@ run_row() { # run_row <row> ; writes body to stdout
       (
         cd "$REPO/backend" || exit 2
         heavy go test ./handlers -count=1 \
-          -run '^(TestRepairService_|TestRepairService3622|TestRepairService3662|TestRepairService3681|TestRepairService3720|TestAdjust2116_|TestReceive2116_|TestStart2116_|TestComplete2116_|TestBindLabels3028|TestBindMigration2881_)'
+          -run '^(TestRepairService_|TestRepairService3622|TestRepairService3662|TestRepairService3681|TestRepairService3720|TestRepairServiceAddress3727|TestRepairServiceTermsAndAmounts3727|TestAdjust2116_|TestReceive2116_|TestStart2116_|TestComplete2116_|TestBindLabels3028|TestBindMigration2881_)'
       ) > "$handler_log" 2>&1 || handler_rc=$?
       local handler_exit=0
       [ "$handler_rc" -eq 0 ] || handler_exit=1

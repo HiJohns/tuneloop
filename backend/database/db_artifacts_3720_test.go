@@ -14,12 +14,12 @@ import (
 func TestMigrationArtifacts3720Registered(t *testing.T) {
 	want := false
 	for _, a := range defaultMigrationArtifacts {
-		if a.Version == 20261224001 && a.Table == "repair_requests" && a.Column == "adjust_logistics_cents" {
+		if a.Version == 20261225001 && a.Table == "repair_requests" && a.Column == "adjust_logistics_cents" {
 			want = true
 		}
 	}
 	if !want {
-		t.Fatalf("migration artifact 20261224001 repair_requests.adjust_logistics_cents not registered")
+		t.Fatalf("migration artifact 20261225001 repair_requests.adjust_logistics_cents not registered")
 	}
 }
 
@@ -33,23 +33,23 @@ func TestMigrationArtifacts3720DetectsMissing(t *testing.T) {
 
 	var arts []migrationArtifact
 	for _, a := range defaultMigrationArtifacts {
-		if a.Version == 20261224001 && a.Table == "repair_requests" {
+		if a.Version == 20261225001 && a.Table == "repair_requests" {
 			arts = append(arts, a)
 		}
 	}
-	require.Len(t, arts, 1, "expected exactly 1 registered artifact for 20261224001 repair_requests")
+	require.Len(t, arts, 1, "expected exactly 1 registered artifact for 20261225001 repair_requests")
 	require.Equal(t, "adjust_logistics_cents", arts[0].Column,
 		"registered column set must be exactly {adjust_logistics_cents}")
 
-	require.NoError(t, verifyArtifacts(db, 20261224001, arts), "positive: registered artifacts must exist in scratch schema")
+	require.NoError(t, verifyArtifacts(db, 20261225001, arts), "positive: registered artifacts must exist in scratch schema")
 
 	bad := append(append([]migrationArtifact{}, arts...), migrationArtifact{
-		Version: 20261224001,
+		Version: 20261225001,
 		Table:   "repair_requests",
 		Column:  "adjust_logistics_cents_missing_3720",
 		Desc:    "synthetic missing column negative case",
 	})
-	err := verifyArtifacts(db, 20261224001, bad)
+	err := verifyArtifacts(db, 20261225001, bad)
 	require.Error(t, err, "negative: synthetic missing column must be detected by verifyArtifacts")
 	require.Contains(t, err.Error(), "adjust_logistics_cents_missing_3720")
 	fmt.Println("MIGRATION_NEGATIVE_MISSING_DETECTED=1")
@@ -58,7 +58,7 @@ func TestMigrationArtifacts3720DetectsMissing(t *testing.T) {
 // 迁移文件必须 up/down 成对存在且列关键字对称（#1913 迁移完整性纪律）。
 func TestMigrationFiles3720Paired(t *testing.T) {
 	dir := "migrations"
-	base := "20261224001_repair_service_adjust_logistics_3720"
+	base := "20261225001_repair_service_adjust_logistics_3720"
 	upPath := filepath.Join(dir, base+".up.sql")
 	downPath := filepath.Join(dir, base+".down.sql")
 	up, err := os.ReadFile(upPath)
