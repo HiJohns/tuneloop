@@ -114,6 +114,10 @@ def clean_env() -> dict[str, str]:
     env = os.environ.copy()
     for key in ("WARN_ONLY", "RELEASE_ENV"):
         env.pop(key, None)
+    # nvm.sh relies on NVM_DIR; cron jobs may not export it, which makes
+    # `nvm use 22` exit 3 even when node 22 is installed under ~/.nvm.
+    if not env.get("NVM_DIR"):
+        env["NVM_DIR"] = str(Path.home() / ".nvm")
     return env
 
 

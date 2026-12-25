@@ -1,7 +1,7 @@
 .PHONY: web-dev mobile-dev mobile-weapp-dev weapp-upload-prod weapp-upload-pre weapp-upload-dev weapp-build weapp-build-pre weapp-build-prod weapp-cleanup weapp-check gate-static web mobile build-frontend build-pc build-mobile kill-port run-backend run run-prod stop install init
 
 NODE_MAJOR := $(shell node -v 2>/dev/null | sed 's/v//' | cut -d. -f1)
-NVM22 := . "$$HOME/.nvm/nvm.sh" && nvm use 22 >/dev/null 2>&1 &&
+NVM22 := export NVM_DIR="$${NVM_DIR:-$$HOME/.nvm}"; . "$$HOME/.nvm/nvm.sh" && nvm use 22 >/dev/null 2>&1 &&
 
 gate-static:
 	@bash scripts/run-static-guards.sh

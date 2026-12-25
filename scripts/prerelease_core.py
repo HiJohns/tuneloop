@@ -18,6 +18,7 @@ This is the single implementation used by both `/prerelease` (manual) and
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -307,18 +308,25 @@ def main() -> int:
         try:
             dash = Dashboard.find(repo)
             if dash is not None:
-                msg = [
-                    "## Prerelease FAILED",
-                    "",
-                    f"- time: {utc_iso()}",
-                    f"- reason: {reason}",
-                    f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
-                ]
-                if problems:
-                    msg += ["", "### problems", *[f"- {x}" for x in problems]]
-                if server_deployed or deploy_started:
-                    msg += [f"- rollback: attempted={rollback_info.get('zip', '')}"]
-                dash.comment("\n".join(msg), logger)
+                key = hashlib.sha256((reason + "\n" + "\n".join(problems)).encode()).hexdigest()[:12]
+                marker = f"<!-- prerelease-failure:v1 key={key} -->"
+                existing = gh_issue_view(repo, dash.number, "comments").get("comments", []) or []
+                if any(marker in (c.get("body") or "") for c in existing):
+                    logger.info(f"duplicate dashboard failure comment suppressed (key={key})")
+                else:
+                    msg = [
+                        "## Prerelease FAILED",
+                        "",
+                        f"- time: {utc_iso()}",
+                        f"- reason: {reason}",
+                        f"- evidence: `{evidence.relative_to(repo) if str(evidence).startswith(repo) else evidence}`",
+                    ]
+                    if problems:
+                        msg += ["", "### problems", *[f"- {x}" for x in problems]]
+                    if server_deployed or deploy_started:
+                        msg += [f"- rollback: attempted={rollback_info.get('zip', '')}"]
+                    msg += ["", marker]
+                    dash.comment("\n".join(msg), logger)
         except Exception as exc:  # noqa: BLE001
             logger.warn(f"could not post failure comment to dashboard: {exc}")
         if worktree is not None:
