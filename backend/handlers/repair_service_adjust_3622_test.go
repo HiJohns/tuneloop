@@ -31,7 +31,7 @@ func setup3622RepairingOrder(t *testing.T, f svcFixture, quoteRepair, quoteLogis
 	t.Helper()
 	customer := testutil.MakeCustomer("", f.customerSub)
 	staff := testutil.MakeSiteMember(f.tenantID, f.siteID, f.techID)
-	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID})
+	_, resp := svcPost(t, f, customer, "/user/repair-services", gin.H{"description": desc, "technician_id": f.techID, "return_address": "张三 13800000000 北京市东城区 某路1号"})
 	require.Equal(t, float64(20000), resp["code"], resp)
 	id := svcData(t, resp)["id"].(string)
 	_, resp = svcPost(t, f, customer, "/user/repair-services/"+id+"/select-technician", gin.H{"technician_id": f.techID})

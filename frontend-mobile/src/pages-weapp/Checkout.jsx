@@ -2,17 +2,17 @@ import { useState, useEffect, useMemo } from 'react'
 import { formatCents } from '../utils/money'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Picker } from '@tarojs/components'
-import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
+import { apiFetch, getToken, redirectToLogin, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, toWeappRoute, getSafeAreaBottomInset } from '../platform'
 import { getAppConfig } from '../platform/init'
 import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
-import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { formatAddressSnapshot } from '../utils/addressFlow.mjs'
+import AddressSelector from '../components/AddressSelector'
 import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
-import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import VerifyWarningBar from '../components/VerifyWarningBar'
 import { t } from '../i18n'
@@ -115,15 +115,11 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   const safeBottom = getSafeAreaBottomInset()
   const [instrument, setInstrument] = useState(null)
   const [pricingV2, setPricingV2] = useState(null)
-  const [addresses, setAddresses] = useState([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [user, setUser] = useState(null)
   const [waiver, setWaiver] = useState(null)
-  const [selectedAddressId, setSelectedAddressId] = useState('')
-  const [useNewAddress, setUseNewAddress] = useState(false)
-  const [newAddress, setNewAddress] = useState({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '' })
-  const [saveAddress, setSaveAddress] = useState(true)
+  const [selectedAddress, setSelectedAddress] = useState(null)
   const [days, setDays] = useState(30)
   const [rentalCalc, setRentalCalc] = useState(null)
   const [rentalCalcLoading, setRentalCalcLoading] = useState(false)
@@ -149,15 +145,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     !loading && !!instrument,
   )
 
-  const provinceNames = regions.map(r => r.name)
-  const selectedProv = regions.find(r => r.name === newAddress.province)
-  const cityNames = selectedProv ? selectedProv.children.map(c => c.name) : []
-  const selectedCity = selectedProv ? selectedProv.children.find(c => c.name === newAddress.city) : null
-  const districtNames = selectedCity ? selectedCity.children.map(d => d.name) : []
-
-  const provinceIdx = newAddress.province ? provinceNames.indexOf(newAddress.province) : -1
-  const cityIdx = newAddress.city ? cityNames.indexOf(newAddress.city) : -1
-  const districtIdx = newAddress.district ? districtNames.indexOf(newAddress.district) : -1
 
   useEffect(() => {
     const token = getToken()
@@ -170,34 +157,10 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     const loadData = async () => {
       setLoading(true)
       try {
-        const [instRes, addrRes] = await Promise.all([
-          apiFetch(`${env.apiBaseUrl}/public/instruments/${id}`),
-          addressesApi.list(),
-        ])
+        const instRes = await apiFetch(`${env.apiBaseUrl}/public/instruments/${id}`)
         const instResult = await instRes.json()
         if (instResult.code === 20000) {
           setInstrument(instResult.data)
-        }
-
-        let addrList = []
-        if (Array.isArray(addrRes)) {
-          addrList = addrRes
-        } else if (addrRes?.code === 20000) {
-          addrList = addrRes.data?.list || []
-        }
-        const seen = new Set()
-        addrList = addrList.filter(addr => {
-          const key = JSON.stringify({ n: addr.recipient_name, p: addr.phone, d: addr.detail })
-          if (seen.has(key)) return false
-          seen.add(key)
-          return true
-        })
-        setAddresses(addrList)
-        const defaultAddr = addrList.find(a => a.is_default)
-        if (defaultAddr) {
-          setSelectedAddressId(defaultAddr.id)
-        } else if (addrList.length === 0) {
-          setUseNewAddress(true)
         }
 
         const pv2Res = await apiFetch(`${env.apiBaseUrl}/public/instruments/${id}/pricing-v2`)
@@ -254,11 +217,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         const userResult = await userRes.json()
         if (userResult.code === 20000) {
           setUser(userResult.data)
-          setNewAddress(prev => ({
-            ...prev,
-            recipient_name: prev.recipient_name || userResult.data.name || '',
-            phone: prev.phone || userResult.data.phone || '',
-          }))
         }
       } catch {}
     }
@@ -308,36 +266,15 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     setDaysInputText(next.text)
   }
 
-  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
-  // 让用户直接复用该地址而不是重填/重复建单。
-  const selectExistingAddress = async (addressId) => {
-    try {
-      const res = await addressesApi.list()
-      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
-      setAddresses(list)
-      if (list.some(item => item.id === addressId)) {
-        setSelectedAddressId(addressId)
-        setUseNewAddress(false)
-      }
-    } catch {
-      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
-    }
-  }
-
   const handleSubmit = async () => {
     // #3161: zero-deposit order requires an approved second certificate.
     if (isZeroDeposit && secondDocVerified === false) {
       dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
       return
     }
-    if (!useNewAddress && !selectedAddressId) {
+    if (!selectedAddress) {
       dialog.alert(t("请选择收货地址"))
       return
-    }
-    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
-    if (useNewAddress) {
-      const invalidAddress = addressValidationMessage(newAddress)
-      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     // #2357: 差额档需 ≥2 位本人担保人（在确认页选择）
     if (depositWaived && selectedGuarantorIds.length < 2) {
@@ -361,28 +298,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     setSubmitting(true)
       let body = null
     try {
-      let deliveryAddress = null
-
-      if (useNewAddress) {
-        if (saveAddress) {
-          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
-          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
-          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) await dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) {
-            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
-            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
-            setSubmitting(false)
-            return
-          }
-        }
-        deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
-      } else {
-        const addr = addresses.find(a => a.id === selectedAddressId)
-        if (addr) {
-          deliveryAddress = `${addr.recipient_name} ${addr.phone} ${addr.province}${addr.city}${addr.district} ${addr.detail}${addr.postal_code ? ' ' + addr.postal_code : ''}`
-        }
-      }
+      const deliveryAddress = formatAddressSnapshot(selectedAddress)
 
       body = {
         instrument_id: id,
@@ -741,98 +657,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             <Text style={{ fontSize: 16, color: '#915F38', marginRight: 8 }}>📍</Text>
             {t("收货地址")}
           </Text>
-
-          {addresses.length > 0 && !useNewAddress && (
-            <View style={{ marginBottom: 12 }}>
-              {addresses.map(addr => (
-                <View
-                  key={addr.id}
-                  style={{ display: 'flex', padding: 12, border: selectedAddressId === addr.id ? '1px solid #915F38' : '1px solid #e4e4e7', borderRadius: 8, backgroundColor: selectedAddressId === addr.id ? '#eff6ff' : 'transparent', marginBottom: 8 }}
-                  onClick={() => { setSelectedAddressId(addr.id); setUseNewAddress(false) }}
-                >
-                  <View style={{ width: 16, height: 16, borderRadius: 999, border: '1px solid #d4d4d8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 2, marginRight: 12 }}>
-                    {selectedAddressId === addr.id && <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: '#915F38' }} />}
-                  </View>
-                  <View style={{ flex: '1 1 0%', fontSize: 14 }}>
-                    <Text style={{ fontWeight: '500', marginBottom: 4 }}>{addr.recipient_name} · {addr.phone}</Text>
-                    <Text style={{ fontSize: 12, color: '#9ca3af' }}>{addr.province}{addr.city}{addr.district} {addr.detail}</Text>
-                    {addr.is_default && <Text style={{ fontSize: 12, color: '#915F38', marginTop: 2 }}>{t("默认")}</Text>}
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {(addresses.length === 0 || useNewAddress) && (
-            <View>
-              <View style={{ display: 'flex', marginBottom: 8 }}>
-                <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("收货人")}</Text>
-                  <Input value={newAddress.recipient_name} onInput={e => setNewAddress(prev => ({ ...prev, recipient_name: e.detail.value }))} placeholder={t("姓名")}
-                    style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', height: 44, boxSizing: 'border-box' }} />
-                </View>
-                <View style={{ flex: '1 1 0%' }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("电话")}</Text>
-                  <Input value={newAddress.phone} onInput={e => setNewAddress(prev => ({ ...prev, phone: e.detail.value }))} placeholder={t("手机号")}
-                    style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', height: 44, boxSizing: 'border-box' }} />
-                </View>
-              </View>
-              <View style={{ display: 'flex', marginBottom: 8 }}>
-                <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("省")}</Text>
-                  <Picker mode="selector" range={provinceNames} value={provinceIdx >= 0 ? provinceIdx : 0}
-                    onChange={e => setNewAddress(prev => ({ ...prev, province: provinceNames[e.detail.value], city: '', district: '' }))}>
-                    <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.province ? '#000' : '#9ca3af' }}>
-                      {newAddress.province || '省'}
-                    </View>
-                  </Picker>
-                </View>
-                <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("市")}</Text>
-                  <Picker mode="selector" range={cityNames} value={cityIdx >= 0 ? cityIdx : 0}
-                    onChange={e => setNewAddress(prev => ({ ...prev, city: cityNames[e.detail.value], district: '' }))}>
-                    <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.city ? '#000' : '#9ca3af' }}>
-                      {newAddress.city || '市'}
-                    </View>
-                  </Picker>
-                </View>
-                 {districtNames.length > 0 && (
-                 <View style={{ flex: '1 1 0%' }}>
-                   <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("区")}</Text>
-                   <Picker mode="selector" range={districtNames} value={districtIdx >= 0 ? districtIdx : 0}
-                     onChange={e => setNewAddress(prev => ({ ...prev, district: districtNames[e.detail.value] }))}>
-                     <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.district ? '#000' : '#9ca3af' }}>
-                       {newAddress.district || '区'}
-                     </View>
-                   </Picker>
-                 </View>
-                 )}
-               </View>
-               <View style={{ marginBottom: 8 }}>
-                 <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("详细地址")}</Text>
-                 <Input value={newAddress.detail} onInput={e => setNewAddress(prev => ({ ...prev, detail: e.detail.value }))} placeholder={t("详细地址")}
-                  style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%' }} />
-              </View>
-              <View style={{ marginBottom: 8 }}>
-                <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("邮编")}</Text>
-                <Input value={newAddress.postal_code} onInput={e => setNewAddress(prev => ({ ...prev, postal_code: e.detail.value }))} placeholder={t("邮编")}
-                  maxlength={6} style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%' }} />
-              </View>
-              <View style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }} onClick={() => setSaveAddress(!saveAddress)}>
-                <View style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid #d4d4d8', backgroundColor: saveAddress ? '#915F38' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 8 }}>
-                  {saveAddress && <Text style={{ color: '#fff', fontSize: 10 }}>✓</Text>}
-                </View>
-                <Text style={{ fontSize: 14, color: '#6b7280' }}>{t("设置为我的收货地址")}</Text>
-              </View>
-            </View>
-          )}
-
-          {addresses.length > 0 && !useNewAddress && (
-            <Text style={{ marginTop: 12, fontSize: 14, color: '#915F38' }} onClick={() => setUseNewAddress(true)}>{t("+ 使用新地址")}</Text>
-          )}
-          {useNewAddress && addresses.length > 0 && (
-            <Text style={{ marginTop: 12, fontSize: 14, color: '#9ca3af' }} onClick={() => setUseNewAddress(false)}>{t("选择已有地址")}</Text>
-          )}
+          <AddressSelector mode="checkout" autoSelectDefault value={selectedAddress} onChange={setSelectedAddress} />
         </View>
 
         <View style={{ backgroundColor: '#fffbeb', border: '1px solid #fef3c7', borderRadius: 16, padding: 16, fontSize: 14, color: '#b45309', marginBottom: 12 }}>
@@ -873,11 +698,7 @@ function BatchCheckout({ nav }) {
   const safeBottom = getSafeAreaBottomInset()
   const [submitting, setSubmitting] = useState(false)
   const [cartItems, setCartItems] = useState([])
-  const [addresses, setAddresses] = useState([])
-  const [selectedAddressId, setSelectedAddressId] = useState('')
-  const [useNewAddress, setUseNewAddress] = useState(false)
-  const [newAddress, setNewAddress] = useState({ recipient_name: '', phone: '', province: '', city: '', district: '', detail: '', postal_code: '' })
-  const [saveAddress, setSaveAddress] = useState(true)
+  const [selectedAddress, setSelectedAddress] = useState(null)
   const [user, setUser] = useState(null)
   const [waiver, setWaiver] = useState(null)
 
@@ -896,15 +717,6 @@ function BatchCheckout({ nav }) {
     cartItems.length > 0,
   )
 
-  const provinceNames = regions.map(r => r.name)
-  const selectedProv = regions.find(r => r.name === newAddress.province)
-  const cityNames = selectedProv ? selectedProv.children.map(c => c.name) : []
-  const selectedCity = selectedProv ? selectedProv.children.find(c => c.name === newAddress.city) : null
-  const districtNames = selectedCity ? selectedCity.children.map(d => d.name) : []
-
-  const provinceIdx = newAddress.province ? provinceNames.indexOf(newAddress.province) : -1
-  const cityIdx = newAddress.city ? cityNames.indexOf(newAddress.city) : -1
-  const districtIdx = newAddress.district ? districtNames.indexOf(newAddress.district) : -1
 
   useEffect(() => {
     const token = getToken()
@@ -919,21 +731,6 @@ function BatchCheckout({ nav }) {
       const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
       const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
       setCartItems(resolveCheckoutItems(cart.items, snapshot))
-      try {
-        const addrRes = await addressesApi.list()
-        let addrList = []
-        if (Array.isArray(addrRes)) {
-          addrList = addrRes
-        } else if (addrRes?.code === 20000) {
-          addrList = addrRes.data?.list || []
-        }
-        setAddresses(addrList)
-        const defaultAddr = addrList.find(a => a.is_default)
-        if (defaultAddr) setSelectedAddressId(defaultAddr.id)
-        else if (addrList.length === 0) setUseNewAddress(true)
-      } catch (e) {
-        setUseNewAddress(true)
-      }
       try {
         const gRes = await apiFetch(`${env.apiBaseUrl}/user/guarantors`)
         const gResult = await gRes.json()
@@ -952,11 +749,6 @@ function BatchCheckout({ nav }) {
         const result = await resp.json()
         if (result.code === 20000) {
           setUser(result.data)
-          setNewAddress(prev => ({
-            ...prev,
-            recipient_name: prev.recipient_name || result.data.name || '',
-            phone: prev.phone || result.data.phone || '',
-          }))
         }
       } catch {}
     }
@@ -1037,22 +829,6 @@ function BatchCheckout({ nav }) {
     return total
   }, [groups])
 
-  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
-  // 让用户直接复用该地址而不是重填/重复建单。
-  const selectExistingAddress = async (addressId) => {
-    try {
-      const res = await addressesApi.list()
-      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
-      setAddresses(list)
-      if (list.some(item => item.id === addressId)) {
-        setSelectedAddressId(addressId)
-        setUseNewAddress(false)
-      }
-    } catch {
-      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
-    }
-  }
-
   const handleSubmit = async () => {
     if (cartItems.length === 0) return
     // #3161: any zero-deposit item requires an approved second certificate.
@@ -1060,14 +836,9 @@ function BatchCheckout({ nav }) {
       dialog.alert(t("零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"))
       return
     }
-    if (!useNewAddress && !selectedAddressId) {
+    if (!selectedAddress) {
       dialog.alert(t("请选择收货地址"))
       return
-    }
-    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
-    if (useNewAddress) {
-      const invalidAddress = addressValidationMessage(newAddress)
-      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     // #2352 Rev.2 D3: 确认页不采集担保人/推荐信/档位（档位在支付页自选）。
 
@@ -1087,28 +858,7 @@ function BatchCheckout({ nav }) {
     setSubmitting(true)
       let body = null
     try {
-      let deliveryAddress = null
-
-      if (useNewAddress) {
-        if (saveAddress) {
-          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
-          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
-          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) await dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) {
-            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
-            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
-            setSubmitting(false)
-            return
-          }
-        }
-        deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
-      } else {
-        const addr = addresses.find(a => a.id === selectedAddressId)
-        if (addr) {
-          deliveryAddress = `${addr.recipient_name} ${addr.phone} ${addr.province}${addr.city}${addr.district} ${addr.detail}${addr.postal_code ? ' ' + addr.postal_code : ''}`
-        }
-      }
+      const deliveryAddress = formatAddressSnapshot(selectedAddress)
 
       const items = cartItems.map(item => ({
         instrument_id: item.instrument_id || item.id,
@@ -1274,83 +1024,7 @@ function BatchCheckout({ nav }) {
 
           <View style={{ width: '100%', borderTop: '1px dashed #e4e4e7', paddingTop: 16, marginTop: 16 }}>
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#6b7280', marginBottom: 12 }}>{t("📍 收货地址")}</Text>
-
-            {addresses.length > 0 && !useNewAddress && (
-              <View style={{ marginBottom: 12 }}>
-                {addresses.map(addr => (
-                  <View
-                    key={addr.id}
-                    style={{ display: 'flex', padding: 12, border: selectedAddressId === addr.id ? '1px solid #915F38' : '1px solid #e4e4e7', borderRadius: 8, backgroundColor: selectedAddressId === addr.id ? '#eff6ff' : 'transparent', marginBottom: 8 }}
-                    onClick={() => { setSelectedAddressId(addr.id); setUseNewAddress(false) }}
-                  >
-                    <View style={{ width: 16, height: 16, borderRadius: 999, border: '1px solid #d4d4d8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 2, marginRight: 12 }}>
-                      {selectedAddressId === addr.id && <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: '#915F38' }} />}
-                    </View>
-                    <View style={{ flex: '1 1 0%', fontSize: 12 }}>
-                      <Text style={{ fontWeight: '500', color: '#27272a', marginBottom: 4 }}>{addr.recipient_name} · {addr.phone}</Text>
-                      <Text style={{ color: '#a1a1aa' }}>{addr.province}{addr.city}{addr.district} {addr.detail}</Text>
-                      {addr.is_default && <Text style={{ fontSize: 12, color: '#915F38', marginTop: 2 }}>{t("默认")}</Text>}
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            {(addresses.length === 0 || useNewAddress) && (
-              <View>
-                <View style={{ display: 'flex', marginBottom: 8 }}>
-                  <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("收货人")}</Text>
-                  <Input value={newAddress.recipient_name} onInput={e => setNewAddress(prev => ({ ...prev, recipient_name: e.detail.value }))} placeholder={t("姓名")}
-                    style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', height: 44, boxSizing: 'border-box' }} />
-                </View>
-                <View style={{ flex: '1 1 0%' }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: '#374151', marginBottom: 4 }}>{t("电话")}</Text>
-                  <Input value={newAddress.phone} onInput={e => setNewAddress(prev => ({ ...prev, phone: e.detail.value }))} placeholder={t("手机号")}
-                    style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', height: 44, boxSizing: 'border-box' }} />
-                </View>
-              </View>
-              <View style={{ display: 'flex', marginBottom: 8 }}>
-                <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                  <Picker mode="selector" range={provinceNames} value={provinceIdx >= 0 ? provinceIdx : 0}
-                      onChange={e => setNewAddress(prev => ({ ...prev, province: provinceNames[e.detail.value], city: '', district: '' }))}>
-                      <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.province ? '#000' : '#9ca3af' }}>{newAddress.province || '省'}</View>
-                    </Picker>
-                  </View>
-                  <View style={{ flex: '1 1 0%', marginRight: 8 }}>
-                    <Picker mode="selector" range={cityNames} value={cityIdx >= 0 ? cityIdx : 0}
-                      onChange={e => setNewAddress(prev => ({ ...prev, city: cityNames[e.detail.value], district: '' }))}>
-                      <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.city ? '#000' : '#9ca3af' }}>{newAddress.city || '市'}</View>
-                    </Picker>
-                  </View>
-                  {districtNames.length > 0 && (
-                  <View style={{ flex: '1 1 0%' }}>
-                    <Picker mode="selector" range={districtNames} value={districtIdx >= 0 ? districtIdx : 0}
-                      onChange={e => setNewAddress(prev => ({ ...prev, district: districtNames[e.detail.value] }))}>
-                      <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, color: newAddress.district ? '#000' : '#9ca3af' }}>{newAddress.district || '区'}</View>
-                    </Picker>
-                  </View>
-                  )}
-                </View>
-                <Input value={newAddress.detail} onInput={e => setNewAddress(prev => ({ ...prev, detail: e.detail.value }))} placeholder={t("详细地址")}
-                  style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', marginBottom: 8 }} />
-                <Input value={newAddress.postal_code} onInput={e => setNewAddress(prev => ({ ...prev, postal_code: e.detail.value }))} placeholder={t("邮编")}
-                  maxlength={6} style={{ border: '1px solid #d4d4d8', borderRadius: 8, padding: '8px 12px', fontSize: 14, width: '100%', marginBottom: 8 }} />
-                <View style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }} onClick={() => setSaveAddress(!saveAddress)}>
-                  <View style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid #d4d4d8', backgroundColor: saveAddress ? '#915F38' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 8 }}>
-                    {saveAddress && <Text style={{ color: '#fff', fontSize: 10 }}>✓</Text>}
-                  </View>
-                  <Text style={{ fontSize: 12, color: '#6b7280' }}>{t("设置为我的收货地址")}</Text>
-                </View>
-              </View>
-            )}
-
-            {addresses.length > 0 && !useNewAddress && (
-              <Text style={{ marginTop: 12, fontSize: 12, color: '#915F38' }} onClick={() => setUseNewAddress(true)}>{t("+ 使用新地址")}</Text>
-            )}
-            {useNewAddress && addresses.length > 0 && (
-              <Text style={{ marginTop: 12, fontSize: 12, color: '#9ca3af' }} onClick={() => setUseNewAddress(false)}>{t("选择已有地址")}</Text>
-            )}
+            <AddressSelector mode="checkout" autoSelectDefault value={selectedAddress} onChange={setSelectedAddress} />
           </View>
         </View>
 

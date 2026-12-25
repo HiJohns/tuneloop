@@ -499,9 +499,9 @@ function ServiceList({ access, activeOrderId = '' }) {
                 <Tag color={svcStatusColors[rr.status]}>{svcStatusLabels[rr.status] || rr.status}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="描述" span={2}>{rr.description || '-'}</Descriptions.Item>
-              {rr.service_address ? (
-                <Descriptions.Item label="上门/发回地址" span={2}>{rr.service_address}</Descriptions.Item>
-              ) : null}
+              <Descriptions.Item label="返程地址" span={2}>
+                {String(rr.return_address || '').trim() || detail?.customer?.address || '未填写'}
+              </Descriptions.Item>
               <Descriptions.Item label="修理费">{yuan(qt.repairCents)}</Descriptions.Item>
               <Descriptions.Item label="物料费">{yuan(qt.materialCents)}</Descriptions.Item>
               <Descriptions.Item label="物流费/上门费预估">{yuan(qt.logisticsCents)}</Descriptions.Item>

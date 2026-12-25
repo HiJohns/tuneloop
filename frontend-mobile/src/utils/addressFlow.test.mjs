@@ -15,6 +15,7 @@ import {
   ADDRESS_SAVE_FALLBACK_MESSAGE,
   addressValidationMessage,
   firstBlankAddressField,
+  formatAddressSnapshot,
   saveCheckoutAddress,
 } from './addressFlow.mjs'
 
@@ -181,4 +182,56 @@ test('网络错误：不阻断，走中文兜底文案', async () => {
   assert.equal(result.message, ADDRESS_SAVE_FALLBACK_MESSAGE)
   console.log(`SAVE_NETWORK_CONTINUE=${bit(result.blocked === false)}`)
   console.log(`SAVE_FALLBACK_MESSAGE=${bit(result.message === ADDRESS_SAVE_FALLBACK_MESSAGE)}`)
+})
+
+
+test('formatAddressSnapshot 与租赁 delivery_address 模板逐字一致（含空格/邮编）', () => {
+  const snapshot = formatAddressSnapshot({
+    recipient_name: '张三', phone: '13800000000', province: '北京市', city: '东城区',
+    district: '', detail: '某路1号', postal_code: '100000',
+  })
+  assert.equal(snapshot, '张三 13800000000 北京市东城区 某路1号 100000')
+  const noPostal = formatAddressSnapshot({
+    recipient_name: '张三', phone: '13800000000', province: '河北省', city: '石家庄市',
+    district: '长安区', detail: '幸福路 1 号',
+  })
+  assert.equal(noPostal, '张三 13800000000 河北省石家庄市长安区 幸福路 1 号')
+  const missing = formatAddressSnapshot({})
+  assert.equal(missing, '   ')
+  assert.equal(formatAddressSnapshot(null), '   ')
+  console.log(`T3727_ADDRESS_FLOW_HELPER=${bit(snapshot === '张三 13800000000 北京市东城区 某路1号 100000' && noPostal === '张三 13800000000 河北省石家庄市长安区 幸福路 1 号')}`)
+  console.log(`T3727_HELPER_SNAPSHOT=${bit(snapshot === '张三 13800000000 北京市东城区 某路1号 100000' && noPostal === '张三 13800000000 河北省石家庄市长安区 幸福路 1 号')}`)
+})
+
+test('saveCheckoutAddress 成功返回 address 对象（优先 resp.data，兼容 address/id/回退输入）', async () => {
+  const input = completeAddress()
+  const fromData = await saveCheckoutAddress({
+    address: input,
+    createAddress: async () => ({ code: 20000, data: { id: 'addr-new', is_default: true } }),
+  })
+  assert.equal(fromData.created, true)
+  assert.equal(fromData.address.id, 'addr-new')
+  assert.equal(fromData.address.recipient_name, '张三')
+  assert.equal(fromData.address.is_default, true)
+
+  const fromAddress = await saveCheckoutAddress({
+    address: input,
+    createAddress: async () => ({ code: 20000, address: { id: 'addr-2' } }),
+  })
+  assert.equal(fromAddress.address.id, 'addr-2')
+
+  const fromId = await saveCheckoutAddress({
+    address: input,
+    createAddress: async () => ({ code: 20000, id: 'addr-3' }),
+  })
+  assert.equal(fromId.address.id, 'addr-3')
+
+  const fallback = await saveCheckoutAddress({
+    address: input,
+    createAddress: async () => ({ code: 20000 }),
+  })
+  assert.equal(fallback.address.recipient_name, '张三')
+  assert.equal(fallback.created, true)
+  console.log(`T3727_ADDRESS_FLOW_HELPER=${bit(fromData.address.id === 'addr-new' && fallback.address.recipient_name === '张三')}`)
+  console.log(`T3727_HELPER_SAVE_ADDRESS=${bit(fromData.address.id === 'addr-new' && fallback.address.recipient_name === '张三')}`)
 })

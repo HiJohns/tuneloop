@@ -160,7 +160,7 @@ async function main() {
   const detail16337 = {
     repair: {
       id: 'row-16337e', repair_code: '16337E', status: 'closed', description: '16337E 报价样本',
-      service_address: '北京市朝阳区 1 号',
+      return_address: '北京市朝阳区 1 号',
       quote_repair_cents: 50000, quote_material_cents: 100000, quote_logistics_cents: 5000,
       adjust_labor_cents: 60000, adjust_material_cents: 110000, adjusted_quote_cents: 170000,
       quote_status: 'accepted', incurred_repair_cents: 0,
@@ -354,7 +354,7 @@ async function main() {
   const listHeader = headerExact && bareHeaderAbsent;
   const listTotalVisible = row16337.includes('¥1550.00');
 
-  const splitInitialOk = split.includes('上门/发回地址') &&
+  const splitInitialOk = split.includes('返程地址') &&
     split.includes('北京市朝阳区 1 号') &&
     split.includes('修理费') && split.includes('¥500.00') &&
     split.includes('物料费') && split.includes('¥1000.00') &&
