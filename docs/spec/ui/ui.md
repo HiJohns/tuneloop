@@ -5,7 +5,7 @@
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
 > fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
-> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`，前端必须分列现金退款/乐币退还/退款合计。
+> **乐币政策公共口径（#3578）**：仅 rent/renewal 可使用乐币；乐币只抵扣券后租金（`R_after_coupon`，比例取下单快照 `points_policy_snapshot`，1 乐币 = 1 元、整点使用），押金、物流费、补缴（`payment_shortfall`）、维修（`repair`）、定损（`damage`）、丢失赔偿（`loss`）、会员费（`membership`）、罚金（`overdue_penalty` 等）一律禁止；押金不含乐币；正常返还只退押金，不涉及退乐币；提前归还按 `R_after_coupon_actual × ratio_snapshot` 重算超额退点；取消订单全额退还实际使用乐币为独立合法路径；`refund_records` 中 `method=wechat_pay` 仅承载实际微信现金退款，乐币退还单列 `method=gift_points`；前端展示按 §2.14a 四段式分账展示契约与 §1.8 文案颜色语义，退款记录按渠道分组「现金退款 / 乐币退还 / 其他」分列，禁止跨账户混合「退款合计」或把乐币面值与现金相加（旧「退款合计」口径 superseded）。
 
 ---
 
@@ -101,6 +101,33 @@
 - **顾客在商户内查看自己的订单等顾客侧场景按顾客口径**：判定依据是「这是谁在看的场景」（受众），不是「请求里有没有租户上下文」。
 - **前端不得自拼 `nickname || name`**（或任何等价回退）：展示名一律使用后端按受众解析后返回的字段；前端只负责渲染。
 - 同一页面出现「工作场景操作人 + 顾客昵称」两类主体时，必须分别按各自受众解析，不得用同一套回退。
+
+### 1.8 结算展示文案与颜色语义（#3711）
+
+> 适用范围：所有结算 / 定损 / 补缴 / 退款相关页面与通知（§2.11 / §2.14 / §2.14a / §2.14b / §2.18 / §3.12 / §3.33）。本节与 §2.14a 为同一展示契约。
+
+**标题与术语（强制）**
+- 结算分账标题固定为「乐币明细」「现金明细」；不得使用「乐币账户」「现金账户」。
+- 损坏赔偿统一写「损坏赔偿」（不得使用「定损费」「赔偿费」等别名）。
+- 用户面页面与通知文案不写「仅」字，只描述实际存在的状态与项目。
+- 乐币文案统一「消耗 / 退还」：点数不带负号，并同时展示点数与面值；精确样例：`消耗 1 点（面值 ¥1.00）`、`退还乐币 9 点（面值 ¥9.00）`。
+- 「乐币明细」行固定为 `使用乐币` / `本单消耗` / `退还乐币`。
+
+**六色语义表（强制）**
+
+| 语义 | 色值 | 适用内容 |
+|------|------|----------|
+| 黑色（中性事实与总额） | `#000000` | 合同租金、实际租金、实际应付合计、合计实付、非零已收现金、消耗乐币 |
+| 灰色（明细 / 零值） | `#71717a` | 明细、面值、括号说明、零值 |
+| 绿色（优惠 / 退还） | `#16a34a` | 优惠券抵扣、退还乐币、应退现金、已退现金 |
+| 红色（收费 / 扣款 / 需补缴） | `#ef4444` | 损坏赔偿、逾期费、应补缴现金 |
+| 蓝色（链接 / 可点击） | `#2563eb` | 仅链接与可点击文案，不用于金额 |
+| 橙色（状态） | `#f59e0b` | 待补缴、结算处理中、处理中 |
+
+**禁止文案（强制）**
+- 不得把乐币面值与现金相加为「退款合计」「净额」（旧口径 superseded，见 §2.14a.6）。
+- 不得同时展示「应退现金」与「应补缴现金」。
+- 不得使用旧混合数字「应退 ¥7」「应退款 ¥9」（旧展示口径，不得再出现）。
 
 ---
 
@@ -1497,10 +1524,10 @@ API 来源：
 - 配送信息：下单人、收货地址
 - 租期信息：租期起点、预计天数、预计到期日
 - 日期口径（#1847）：`end_date` 列存租期末日（start + rent_days − 1）；「预计到期日 / 预期归还日」展示 = start + rent_days（归还截止日，LeaseInfo 计算口径）。租期展示一律走计算口径，裸读 end_date 会比预期归还早一天
-- 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费
-- 结算明细（已完成订单）：原始租金、实收租金、实际天数、可退现金、退款方式/状态
-- 退款区（#3584）按行分列「现金退款」（`settlement.cash_refundable`，实际现金净退款，`>0` 时显示）、「退回预付点」（`settlement.prepaid_refunded`，`>0` 时显示）、「乐币退还」（`settlement.gift_points_refunded`，`>0` 时显示）、「退款合计」（只读后端 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；退款区显示条件与结算状态「已退款/无需退款」判定均用 `Number(settlement.total_refund) > 0`
-- 收支记录（#3584）：逐条渲染后端拆分的 `refund_records`，按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行
+- 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费；结算相关费用按 §2.14a 四段式分账展示（实付部分 → 实际应付部分 → 分账结算[乐币明细 + 现金明细] → 结算状态与操作），只读 `fee_detail.paid_block` / `fee_detail.payable_block` / `fee_detail.points_account` / `fee_detail.cash_account` / `fee_detail.payable_account`，前端不做金额合计、差额或方向推算
+- 结算明细（已完成订单，旧逐项展示口径 superseded）：按 §2.14a 四段式展示实际租金、逾期费、物流费、损坏赔偿、乐币明细、现金明细与结算状态；`deposit_refunding` 状态统一显示「结算处理中」；现金方向只读 `cash_account.net_cash_direction`（`refund|shortfall|none`），不展示跨账户「净额」
+- 退款区（#3584，旧口径 superseded）：旧「退款区」以「退款合计」/ `settlement.total_refund` 作为退款展示与「已退款/无需退款」判定的口径已被 §2.14a 取代——改按分账结算（乐币明细 + 现金明细）与「结算状态与操作」展示；展示与状态判定只读 `settlement.refund_status` / `cash_account.net_cash_direction` / `settlement.payable_shortfall`，不得再以 `settlement.total_refund > 0` 驱动退款区或状态，禁止前端把现金退款 / 乐币退还 / 预付点相加
+- 收支记录（#3584，渠道分组）：逐条渲染后端的 `payment_records` / `refund_records`；退款记录按渠道分组，固定顺序「现金退款」→「乐币退还」→「其他」（仅渲染存在的分组），`method` 映射：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行与跨账户「退款合计」
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -1610,20 +1637,113 @@ API 来源：
   - **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
 - 在途订单不受影响：**服务端支付链路不加身份门控**（同一自然人切回顾客身份可继续支付，见 `api.md` §6.2 说明与本页既有语义）
 
+**结算类支付子项（#3711，H5 + weapp 同口径）**:
+- 覆盖 `damage` / `payment_shortfall` / `appeal` / `refund` / 取消退款；页面只读服务端计算的 `details` 分账户字段（`points_account` / `cash_account` / `payable_account`，以 `/pay/api` 计算 details 为准），前端不做金额合计/差额/方向推算。
+- 现金方向按 `net_cash_direction` 互斥展示：`refund` →「应退现金 ¥X」、`shortfall` →「应补缴现金 ¥X」、`none` →「无需现金退补」；不得同时出现两个现金方向。
+- 乐币消耗 / 退还按点数 + 面值分列（如「消耗 1 点（面值 ¥1.00）」「退还乐币 9 点（面值 ¥9.00）」），点数不带负号；损坏赔偿统一写「损坏赔偿」；文案与颜色语义按 §1.8，四段式字段与只读边界按 §2.14a。
+- 不得出现旧混合数字「应退 ¥7」「应退款 ¥9」；`net_cash_direction=refund` 或 `none` 时不得显示付款动作。
+- 补缴页（`payment_shortfall`）不引用退款进度，按服务端 details 展示券后租金 / 物流费 / 逾期费 / 损坏赔偿 / 应付合计 / 已收现金 / 乐币消耗 / 乐币退还分列；weapp 仍使用 Taro 组件。
+
 
 ---
 
-### 2.14a 结算/定损/补缴分账户展示契约（#3709）
+### 2.14a 结算四段式分账展示契约（#3709 / #3710 / #3711）
 
-> 本单只同步口径，不改前端页面代码；后续前端改版按本节实现，后端已统一输出 `points_account` / `cash_account` / `payable_account` 与 `net_cash` 执行方向。
+> 本节是结算相关页面与通知的唯一展示契约；文案与颜色语义统一遵循 §1.8。旧展示口径在 §2.14a.6 逐项标记 superseded / deprecated，任何页面不得再以旧字段作为展示、合计或方向来源。
 
-- **定损通知 / 确认框 / 消息详情**（`ref.damage`、订单详情 `damage` 面板）：`refund` / `shortfall` 仅表示**现金**应退 / 应补缴（按 `net_cash_direction` 互斥），乐币退还由 `points_refund`（点）与 `points_refund_cents`（面值分）单列；按实际存在项分列展示「应退现金 ¥X」/「需补缴 ¥X」/「乐币退还 X 点（面值 ¥Y）」，**不得出现旧混合数字「应退 ¥7」「应退款 ¥9」**，不得把乐币面值与现金退补混成单一退款/补缴金额；接受定损后的 `amount` / `pay_amount` = `shortfall`（现金补缴），现金方向为退款/零时不得引导付款。
-- **收据 / 结算通知**：应付合计取 `payable_account.payable_total_cents`（券后实际租金 + 物流 + 逾期 + 未争议损坏赔偿）；显示租金（券后）/物流/逾期/损坏分项，乐币行显示「乐币消耗：N 点（面值 ¥X）」（`points_account.consumed_points`，不得用使用点数顶替）与「乐币退还：N 点（面值 ¥X）」（`refund_points > 0` 时）；「押金退还」沿用 `remaining_deposit`；现金行按 `net_cash` 互斥显示「退回微信：¥X」（`net_cash > 0`）或「应补缴现金：¥X」（`net_cash < 0`）；不得出现混合「实际退款合计」「其中赠点抵扣」「现金应付」旧行，不得把乐币+现金相加为单一合计，通知文案不写「仅」字，有几项写几项。
-- **补缴页 / 补缴通知**：补缴确认页按服务端 `payment_shortfall` details 展示补缴义务（券后租金、物流、逾期、损坏、应付合计 `payable_total`、已收现金 `paid_total`/`cash_paid_collected`（不含乐币）、乐币消耗 `points_consumed`、乐币退还 `points_refund` 分列）；补缴通知只描述补缴义务与金额，**不引用退款进度/退款金额**；补缴完成（`payment_shortfall` 回调首次闭环）单独发送「补缴成功」通知（仅陈述补缴完成/订单结清，幂等：重放与并发回调不重发），与退款通知分离。
-- **退款确认页 / 取消退款页**：现金退款（`cash_refundable`，现金执行净额）与乐币退还（`points_refunded` / `points_refunded_cents`）分列，现金与乐币不混加；旧 `total_paid` / `total_refund` 为 deprecated 兼容字段，仅兼容展示，不作为新页面金额合计或方向判定。
-- **净额段 / 分账户段**：净额方向使用 `net_block.direction`（`refund|shortfall|none`，唯一由 `net_cash` 决定）；`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；毛额 `*_gross_cents` 仅对账/明细，不得作为并存的用户动作下发。
+#### 2.14a.1 适用范围与页面覆盖
 
----
+- 移动端 `OrderDetail.jsx`（H5 `frontend-mobile/src/pages/OrderDetail.jsx` + weapp `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx`）
+- 移动端 `Payment.jsx`（H5 `frontend-mobile/src/pages/Payment.jsx` + weapp `frontend-mobile/src/pages-weapp/payment/Payment.jsx`，覆盖 `damage` / `payment_shortfall` / `appeal` / `refund` / 取消退款）
+- 移动端 `ReturnSettlement.jsx`
+- 移动端 `MessageDetail.jsx`（H5 + weapp，独立契约见 §2.14b）
+- 员工端订单详情（`StaffOrderDetail` 路由共用 `OrderDetail.jsx`，weapp 独立页面同口径，见 §3.12）
+- PC 端 `frontend-pc/src/pages/OrderDetail.jsx`（见 §3.33）
+
+#### 2.14a.2 数据来源与只读边界
+
+- 只读字段（页面不得自造或推导）：
+  - `fee_detail.paid_block` / `fee_detail.payable_block` / `fee_detail.points_account` / `fee_detail.cash_account` / `fee_detail.payable_account`；
+  - `settlement.refund_status` / `settlement.refund_method` / `settlement.payable_shortfall` / `settlement.breakdown.prepaid_points_used_cents`；
+  - `payment_records` / `refund_records`；
+  - 结算预览页只读 `GET /api/user/settlements/:id/calculate` 的同名账户对象（`points_account` / `cash_account` / `payable_account`）；
+  - 支付确认页只读 `/pay/api` 计算 `details` 的分账户字段；
+  - 通知详情只读 `ref.damage` 分账户字段（见 §2.14a.5）。
+- 复用字段清单：`payable_account.payable_total_cents`（与 `payable_block.subtotal` 逐分一致）、`points_account.used_points` / `points_account.consumed_points` / `points_account.refund_points` 及 `points_account.used_cents` / `points_account.consumed_cents` / `points_account.refund_cents`、`cash_account.cash_paid_collected_cents` / `cash_account.cash_refundable_cents` / `cash_account.cash_shortfall_cents` / `cash_account.net_cash_cents` / `cash_account.net_cash_direction`、`payable_account.overdue_fee_cents` / `payable_account.shipping_fee_cents` / `payable_account.damage_fee_cents`、`payable_block.damage_fee.amount`。
+- **前端不做任何金额合计、差额、方向推算**；现金方向只读 `net_cash_direction`（`refund|shortfall|none`），未知/缺失时不显示方向行。
+- 旧字段 `net_block` / `total_refund` / `fee_items` / `discounted_due` 不再作为展示、合计或方向来源（`net_block` 标注 deprecated / superseded）；毛额 `*_gross_cents` 仅用于对账/明细，不得作为并存动作下发。
+- **金额定稿**：定损接受 / 申诉终裁 / 验收后为最终金额，不标「预估」；补缴展示与退款状态互不阻塞。
+
+#### 2.14a.3 四段式结构（固定顺序）
+
+所有结算相关页面按固定顺序展示四段：**实付部分 → 实际应付部分 → 分账结算（乐币明细 → 现金明细） → 结算状态与操作**。
+
+1. **实付部分**
+   - 合同租金（下单日期、阶梯明细）、优惠券抵扣、押金（金额为 0 显示「免押金」）、续费（各次阶梯与优惠）；
+   - 合计实付（`paid_block.subtotal`）；
+   - 支付构成：`乐币消耗 X 点（面值 ¥Y）`（`points_account.used_points` / `points_account.used_cents`）；`现金实付 ¥Z`（`cash_account.cash_paid_collected_cents`）；`预付点` 仅 `settlement.breakdown.prepaid_points_used_cents > 0` 时显示。
+2. **实际应付部分**
+   - 实际租金（按实际租期阶梯明细）、优惠券抵扣、逾期费、物流费、**损坏赔偿**（`payable_block.damage_fee.amount`，缺失回退 `payable_account.damage_fee_cents`，红色 `#ef4444`）；
+   - 实际应付合计（只读 `payable_block.subtotal`，缺失回退 `payable_account.payable_total_cents`，前端不做加法）；
+   - 支付构成：`乐币消耗 X 点（面值 ¥Y）`（`points_account.consumed_points` / `points_account.consumed_cents`）；`现金应付 ¥Z`（`cash_account.cash_shortfall_cents`）；
+   - 与实际应付金额相同的「（折后）应付」不重复展示（旧行 superseded）。
+3. **分账结算**
+   - **乐币明细**（标题不得写「乐币账户」）：
+     - `使用乐币 X 点`（`points_account.used_points`）；
+     - `本单消耗 X 点（面值 ¥Y）`（`points_account.consumed_points` / `points_account.consumed_cents`）；
+     - `退还乐币 X 点（面值 ¥Y）`（`points_account.refund_points` / `points_account.refund_cents`，点数不带负号；退还 > 0 绿色 `#16a34a`，零值灰色 `#71717a`）。
+   - **现金明细**（标题不得写「现金账户」）：
+     - 固定显示 `已收现金 ¥X`（`cash_account.cash_paid_collected_cents`，非零黑色 `#000000` / 零值灰色 `#71717a`）；
+     - 只显示唯一方向：
+       - `net_cash_direction=refund` → `应退现金 ¥X`（`cash_account.cash_refundable_cents`，绿色 `#16a34a`）；
+       - `net_cash_direction=shortfall` → `应补缴现金 ¥X`（`cash_account.cash_shortfall_cents`，红色 `#ef4444`），并附明细 `其中：逾期费` / `其中：物流费` / `其中：损坏赔偿`（取 `payable_account.overdue_fee_cents` / `payable_account.shipping_fee_cents` / `payable_account.damage_fee_cents`，仅 > 0 时显示，不求和）；
+       - `net_cash_direction=none` → `无需现金退补`（灰色 `#71717a`）；
+     - 「应退现金」与「应补缴现金」两方向不得同时出现；
+     - 禁止展示跨账户混合「退款合计」「净额」，不得将乐币面值与现金相加。
+4. **结算状态与操作**
+   - 状态徽标：`待补缴` / `结算处理中` / `退款失败` / `已退款` / `已完成` / `处理中`（橙色 `#f59e0b` 表示待补缴 / 结算处理中 / 处理中，红色 `#ef4444` 表示退款失败，绿色 `#16a34a` 表示已退款 / 已完成）；
+   - `refund_status` 驱动退款状态：`pending` → 待补缴（有 `payable_shortfall > 0`）或处理中；`refunding` → 退款处理中；`completed` → 有现金退款显示已退款、仅退乐币同步完成显示已完成、无资金动作显示无需退款；`failed` → 退款失败并允许重试；
+   - `deposit_refunding` 状态标签统一为「结算处理中」（旧文案「押金退款中」superseded）；
+   - `payable_shortfall > 0` 在任意订单状态（含 `completed`）均显示需补缴金额：顾客侧「去补缴」、员工侧「待顾客补缴」；
+   - 员工退款按钮不得因待补缴而禁用，仅按退款处理中/加载态门控；
+   - 顾客补缴后员工侧提示「顾客已补缴 ¥X」（取 `cash_account.cash_shortfall_cents`，取消/过户订单不误显）；
+   - 仅退乐币同步完成显示「已完成」。
+
+#### 2.14a.4 收支记录按渠道分列
+
+- 支付记录/退款记录逐条展示；退款记录按渠道分组，固定顺序为「现金退款」→「乐币退还」→「其他」（仅渲染存在的分组）。
+- 渠道中文映射：`wechat_pay` → `现金退款（微信）`、`cash_withdrawal` → `现金退款`、`gift_points` → `乐币退还`、`prepaid` → `预付点`、空/未知 → `退款`（fail-safe，不得回退「微信」）。
+- 禁止「退款 · 微信」混合行；禁止跨账户「退款合计」「净支出」「净额」。
+
+#### 2.14a.5 定损 / 补缴 / 退款确认页与通知
+
+- 定损通知 / 确认框 / 消息详情（`ref.damage`、订单详情 `damage` 面板）：`refund` / `shortfall` 仅表示现金应退 / 应补缴，按 `net_cash_direction` 互斥；乐币退还由 `points_refund`（点）/ `points_refund_cents`（面值分）单列；按实际存在项分列展示「应退现金 ¥X」/「需补缴 ¥X」/「乐币退还 X 点（面值 ¥Y）」，不得出现旧混合数字「应退 ¥7」「应退款 ¥9」，不得把乐币面值与现金退补混成单一退款/补缴金额；接受定损后 `amount` / `pay_amount` = 现金补缴 `shortfall`，现金方向为退款/零时不得引导付款；通知标题统一「结算通知」，文案不写「仅」字。
+- 收据 / 结算通知：应付合计取 `payable_account.payable_total_cents`；显示租金（券后）/ 物流费 / 逾期费 / 损坏赔偿分项；乐币行显示「乐币消耗：N 点（面值 ¥X）」（`points_account.consumed_points`）与「乐币退还：N 点（面值 ¥X）」（`points_account.refund_points`，> 0 时显示）；现金行按 `net_cash_direction` 互斥显示「应退现金 ¥X」或「应补缴现金 ¥X」；不得把乐币与现金相加为单一合计，有几项写几项（不写「仅」字）。
+- 补缴页 / 补缴通知：补缴确认页按服务端 `payment_shortfall` details 展示券后租金、物流费、逾期费、损坏赔偿、应付合计、已收现金、乐币消耗、乐币退还分列；补缴通知只围绕补缴义务，不引用退款进度/退款金额；补缴成功通知独立幂等（重放与并发回调不重发）；结算/补缴通知标题统一「结算通知」。
+- 退款确认页 / 取消退款页：现金退款与乐币退还分列，不混加；旧 `total_paid` / `total_refund` 为 deprecated 兼容字段，仅兼容展示，不作为新页面金额合计或方向判定。
+
+#### 2.14a.6 Superseded 旧口径表
+
+| 旧口径（已废弃 / superseded） | 新契约（当前唯一口径） |
+|---|---|
+| 「退款合计」/ `settlement.total_refund` 驱动退款区（superseded） | 四段式分账结算 + 收支记录渠道分组（现金退款 / 乐币退还 / 其他） |
+| `net_block.direction` 作为展示方向（deprecated / superseded） | `cash_account.net_cash_direction`（唯一方向） |
+| 乐币显示「待退租金」（已废弃） | 乐币明细「退还乐币 X 点（面值 ¥Y）」 |
+| `deposit_refunding` 旧文案「押金退款中」（superseded） | 「结算处理中」 |
+| 重复的「（折后）应付」行（superseded） | 实际应付合计（只读后端字段） |
+| 前端混算 / 客户端合计（禁止，superseded） | 只读后端分账户字段，不做金额合计/差额/方向推算 |
+
+### 2.14b 移动端消息详情结算展示（#3711）
+
+**组件**: `frontend-mobile/src/pages/MessageDetail.jsx`（H5 + weapp 共用）
+
+**数据来源**: `GET /api/notifications/:id`（通知详情 `ref.damage` 分账户字段）
+
+**展示契约**:
+- 定损通知 / 确认框只读 `ref.damage` 分账户字段：`refund` / `shortfall` 仅表示现金应退 / 应补缴、按 `net_cash_direction` 互斥；乐币退还由 `points_refund`（点）/ `points_refund_cents`（面值分）单列；按实际存在项分列展示，不得出现旧混合数字「应退 ¥7」「应退款 ¥9」。
+- 现金方向为退款/零（`net_cash_direction=refund` 或 `none`）时不得引导付款，并沿用 `payment_required` / `payment_type` 分流。
+- 补缴通知只围绕补缴义务与补缴明细（券后租金 / 物流费 / 逾期费 / 损坏赔偿 / 应付合计 / 已收现金 / 乐币消耗 / 乐币退还分列），不引用退款进度。
+- 状态文案：`deposit_refunding` =「结算处理中」、`refunding` =「退款处理中」、`failed` =「退款失败」；文案与颜色语义按 §1.8，不写「仅」字；四段式字段与只读边界按 §2.14a。
 
 ### 2.15 电子合同 (LeaseContract)
 
@@ -1778,7 +1898,7 @@ API 来源：
  1. **租金计算** — 实际租期 × 日租金
 2. **乐币调整** — 仅 `rent`/`renewal` 可使用乐币；**提前归还**按券后租金 `R_after_coupon_actual` × 下单快照 `points_policy_snapshot` 重算 `p_cap = floor(R_after_coupon_actual × ratio_snapshot)`、`p_consumed = min(p_used, p_cap)`、`p_refund = p_used − p_consumed`（整点），超额退回原批次；**正常返还只退押金**（押金不含乐币，不涉及退乐币，`gift_points_refunded = 0`）
 3. **逾期费用** — 逾期扣款汇总（如有）
-4. **退款明细** — 现金退款/乐币退还/退款合计分列展示；API `cash_refundable` = 现金退款毛额、落库 `settlements.cash_refundable` = 实际现金净退款（执行口径 `net_cash`）、`gift_points_refunded` = 乐币退还面值、`total_refund` = 现金退款毛额 + 乐币退还面值；`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`。归还结算预览口径（毛额）；订单详情 `settlement.total_refund` 为实际退还合计（`settlements.cash_refundable` + `prepaid_refunded` + `gift_points_refunded`），见 §2.11（不改本节预览 `total_refund` 公式）
+4. **退款明细（按 §2.14a 四段式/分账语义）** — 数据源 `GET /api/user/settlements/:id/calculate` 的 `points_account` / `cash_account` / `payable_account`；唯一方向 `net_cash_direction`（`refund|shortfall|none`），实际应付合计只读后端字段（`payable_account.payable_total_cents` / `payable_block.subtotal`），损坏赔偿独立展示；乐币明细展示消耗 / 退还点数与面值（点数不带负号），现金明细展示已收现金与唯一现金方向，禁止跨账户混合。旧「退款合计」/ `total_refund` 预览公式口径为 deprecated / superseded（不改后端公式，仅不再作为前端展示或断言来源）。`refund_records` 的 `method=wechat_pay` 仅实际微信现金退款，乐币退还单列 `method=gift_points`，按 §2.14a.4 渠道分组展示。金额在定损接受 / 验收后为最终金额，不标「预估」。
 5. 确认结算 → 标记 order.completed，更新余额 → 跳转租期列表
 
 
@@ -3224,15 +3344,15 @@ const handleSyncUsersFromIAM = async () => {
 - 乐器信息：图片轮播、SN、类型、级别、商户、网点
 - 客户信息：下单人、收货地址
 - 租期信息：租期起点、预计天数、预计到期日
-- 费用信息（#1800 单一口径三段，后端 fee_detail 服务端计算，前端只读渲染；金额全部分）：
-  - **实付段**：合同租金（含下单日期）→ 各阶梯明细（`第N阶梯 ¥x/天 × D天 = ¥y`，缩进）→ 优惠券抵扣（`discount_amount > 0` 时显示，绿色）→ 押金（amount=0 时文案「押金：免押金」）→ 各次续费（含阶梯明细 + 各段优惠券抵扣）→ 合计实付
-  - **应付段**：实际租金（含阶梯明细，**阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致**，#1850）→ 优惠券抵扣（`payable_block.discount_amount > 0` 时显示，绿色）→ 逾期费（含天数）→ 物流费 → 损坏赔偿（`payable_block.damage_fee.amount`，未争议/已裁决，#3709）→ 实际应付（`payable_block.subtotal` 与 `payable_account.payable_total_cents` 逐分一致）→ （折后）应付（数据源 `fee_detail.segment_model`/`fee_detail.discounted_due` 透传，#1850；`segment_model=true` 且 `discounted_due > 0` 时显示，绿色）
-  - **分账户段（#3709）**：`fee_detail.points_account` / `cash_account` / `payable_account` 与 `GET /api/user/settlements/:id/calculate` 同名对象一致；乐币按点数（used/cap/consumed/refund）与面值分分列；现金按已收现金/应退现金/应补缴现金/`net_cash_cents`/`net_cash_direction` 分列，方向唯一由 `net_cash` 决定（>0 退、<0 补、=0 无动作），毛额（`*_gross_cents`）仅用于对账/明细，不得作为并存动作下发；乐币与现金不得混加为单一净额/退款合计
-  - **净额段**：应退款 / 应补缴（`net_block.direction` 采用执行口径 refund/shortfall/none，无差额时不显示）
+- 费用信息（四段式分账展示，按 §2.14a；后端 `fee_detail` 服务端计算，前端只读渲染；金额全部分）：
+  - 四段固定顺序：**实付部分 → 实际应付部分 → 分账结算（乐币明细 → 现金明细） → 结算状态与操作**；字段来源只读 `fee_detail.paid_block` / `fee_detail.payable_block` / `fee_detail.points_account` / `fee_detail.cash_account` / `fee_detail.payable_account`。
+  - **实付部分**：合同租金（含下单日期）→ 各阶梯明细（`第N阶梯 ¥x/天 × D天 = ¥y`，缩进）→ 优惠券抵扣（绿色）→ 押金（amount=0 时「免押金」）→ 各次续费（阶梯明细 + 优惠）→ 合计实付（`paid_block.subtotal`）→ 支付构成（乐币消耗 X 点（面值 ¥Y）/ 现金实付 ¥Z / 预付点按后端字段）。
+  - **实际应付部分**：实际租金（阶梯按实际租期 actualDays 截断，Σtiers 与实际租金逐分一致，#1850）→ 优惠券抵扣 → 逾期费（含天数）→ 物流费 → 损坏赔偿（`payable_block.damage_fee.amount`，缺失回退 `payable_account.damage_fee_cents`）→ 实际应付合计（`payable_block.subtotal`，与 `payable_account.payable_total_cents` 逐分一致，不做前端加法）；与实际应付金额相同的「（折后）应付」不重复展示（旧行 superseded）。
+  - **分账结算**：乐币明细（使用乐币 / 本单消耗 / 退还乐币，点数 + 面值，点数不带负号）与现金明细（已收现金 + 唯一方向 `net_cash_direction`：应退现金 / 应补缴现金[含其中项] / 无需现金退补）；`net_cash_direction` 为唯一方向来源，毛额 `*_gross_cents` 仅对账/明细，不得作为并存动作下发；旧 `net_block.direction` 净额段与「退款合计」口径 superseded/deprecated，乐币与现金不得混加为单一净额/退款合计。
   - **口径说明**：paid_block 合同段天数 = `rent_days − Σ续费days`（contractDays 反推，#1838/#1837 共用），与段模型同源；`discount_amount` = Σtiers.subtotal − amount（各支付段独立计算）
   - **实际租期口径（#1852）**：ReturnedAt/DeliveredAt 覆盖归还后全部未结算态（returning / pending_damage_response / damage_appealing / deposit_refunding）——租期已定格不回退 end_date；赔偿金额 pending/appealing 态预扣 `damage_amount`（行标注「（等待回应中）/（申诉中）」），deposit_refunding（agreed）用 `DepositDeducted` 裁决值；定损预览与费用明细同一折后口径（优惠码订单实租租金按段模型折后）
-- 结算状态（金额明细已并入 fee_detail；此处仅执行状态）：退款方式、退款状态（#3710：`completed` → `total_refund>0` 显示「已退款」否则「无需退款」；`refunding` →「退款处理中」；`failed` →「退款失败」并保留员工重试；`pending` + `payable_shortfall>0` →「待补缴」；`pending` 其他 →「处理中」）、需补缴金额；`payable_shortfall>0` 在任意订单状态（含 `completed`）均展示「需补缴」，员工侧只读「待顾客补缴」、顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）；`deposit_refunding` 状态标签统一为「结算处理中」
-- 退款区（#3584）按行分列「现金退款」「退回预付点」「乐币退还」「退款合计」（同顾客订单详情 §2.11：退款合计只读 `settlement.total_refund` 实际退还合计，禁止前端三项相加）；收支记录逐条渲染拆分的 `refund_records` 并按 `method` 映射渠道标签：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行
+- 结算状态（金额明细已并入 fee_detail；此处仅执行状态，按 §2.14a 与 §1.8）：状态徽标（待补缴 / 结算处理中 / 退款失败 / 已退款 / 已完成 / 处理中）；`refund_status` 驱动退款状态（`pending` → 待补缴（`payable_shortfall > 0`）或处理中；`refunding` →「退款处理中」；`failed` →「退款失败」并保留员工重试；`completed` → 有现金退款显示「已退款」、仅退乐币同步完成显示「已完成」、无资金动作显示「无需退款」）；`payable_shortfall > 0` 在任意订单状态（含 `completed`）均展示「需补缴」，员工侧只读「待顾客补缴」且退款按钮不得因待补缴而禁用，顾客侧保留「去补缴」→ 订单支付页（`/payment?type=payment_shortfall&id=:order_id`）；顾客补缴后员工侧提示「顾客已补缴 ¥X」（取 `cash_account.cash_shortfall_cents`，取消/过户订单不误显）；`deposit_refunding` 状态标签统一为「结算处理中」
+- 退款区（#3584，旧口径 superseded）：旧「退款合计」/`settlement.total_refund` 驱动口径已废弃（superseded），改按 §2.14a 分账结算与渠道分组展示；收支记录逐条渲染 `payment_records` / `refund_records`，退款记录按固定顺序「现金退款」→「乐币退还」→「其他」分组（仅渲染存在分组），`method` 映射：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `utils/refundDisplay.js` 的 `formatRefundMethodLabel`；禁止「退款 · 微信」混合行与跨账户「退款合计」
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
 **状态按钮**:
@@ -3252,7 +3372,7 @@ const handleSyncUsersFromIAM = async () => {
 
 > 员工代收货（`shipped`）：点击「代收货」进入 `/staff/deliver?order_id=:order_id&instrument=:instrument_id`（`StaffDeliverConfirm.jsx`，H5 薄壳 `pages/staff-deliver-confirm/index.tsx` + weapp 薄壳 `pages-weapp/staff-deliver-confirm/index.tsx`），页面必须拍照留档并提交 `PUT /api/warehouse/orders/:id/delivery`（`{ delivered_at, photos }`），以实际到货时间起租；不得调用归还验收 `PUT /api/warehouse/orders/:id/return-inspect`。归还接收（`returning`）仍走 `/staff/receiving` → `StaffReceiveConfirm.jsx`。
 
-> 员工退款（#3619 / #3710）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面 toast「退款已提交，处理中」并重新 `GET /api/orders/:id`；此时订单仍 `deposit_refunding`（「结算处理中」）、`settlement.refund_status=refunding`（「退款处理中」），退款按钮显示处理中并禁用，**不得本地强制 `completed`**；待 `REFUND.SUCCESS` 回调后刷新为「该订单已完成」/「已退款」，退款按钮消失；`failed` 状态保留可点击「重试退款」。**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
+> 员工退款（#3619 / #3710 / #3711）：员工在订单详情 `deposit_refunding` 状态点击「退款」且 `POST /api/orders/:id/refund` 返回 20000 后，页面 toast「退款已提交，处理中」并重新 `GET /api/orders/:id`；此时订单仍 `deposit_refunding`（「结算处理中」）、`settlement.refund_status=refunding`（「退款处理中」），退款按钮显示处理中并禁用，**不得本地强制 `completed`**；待 `REFUND.SUCCESS` 回调后刷新为「该订单已完成」/「已退款」，退款按钮消失；`failed` 状态保留可点击「重试退款」。退款按钮仅在退款处理中/加载态禁用，**不得因 `payable_shortfall > 0` 而禁用**。**不跳转顾客支付页** `/payment?type=refund`（员工访问支付页仅见 §2.14 的「员工账户不支持支付」阻断视图）。H5 与 weapp 同口径。
 >
 > 续租页（H5/weapp，`Renewal.jsx`）：`POST /api/orders/:id/renewal/calculate` 返回 `has_pending_obligations=true` 时显示非阻断提示「存在待补缴或逾期未归还义务，建议先处理；不影响续租」，仍允许提交续租。
 
@@ -4549,7 +4669,9 @@ components/
 3. 乐器：公共乐器接口封面/类别/级别/商户/网点，失败回退订单字段（SN/名称/类别/级别/商户）；
 4. 客户：姓名、手机、邮箱、收货地址（JSON 解析为可读地址）、核身状态、受控商户中转网点；
 5. 租期：`lease_term`、起始/结束日期、到货/归还时间、`actual_rent_days`（服务端派生值）；
-6. 金额明细：直接渲染 `fee_detail` 三段（`paid_block` / `payable_block` / `net_block`）与 `settlement`（退款方式/状态/需补缴）；`completed`/`returned` 且存在记录时逐条展示 `payment_records`/`refund_records`；金额仅用 `formatCents` 格式化，**前端不做任何金额算术**；
+6. 金额明细（#3711，按 §2.14a 四段式）：渲染 `fee_detail` 账户字段 `paid_block` / `payable_block` / `points_account` / `cash_account` / `payable_account` 与 `settlement`（`refund_status` / `refund_method` / `payable_shortfall`）：实付部分 → 实际应付部分 → 分账结算（乐币明细 → 现金明细） → 结算状态与操作；现金方向只读 `cash_account.net_cash_direction`（`refund|shortfall|none`）且两方向互斥；旧 `net_block` 三段与「退款合计」口径 superseded / deprecated，不再作为展示/方向/合计来源；金额仅用 `formatCents` 格式化，**前端不做任何金额算术**；
+   - 结算状态与操作（只读，无退款按钮）：状态徽标（待补缴 / 结算处理中 / 退款失败 / 已退款 / 已完成 / 处理中）；`deposit_refunding` 统一「结算处理中」；`payable_shortfall > 0` 在任意订单状态（含 `completed`）展示，员工侧只读「待顾客补缴」、顾客补缴后提示「顾客已补缴 ¥X」（取 `cash_account.cash_shortfall_cents`，取消/过户订单不误显）；仅退乐币同步完成显示「已完成」；
+   - 收支记录（#3711）：`completed`/`returned` 且存在记录时逐条展示 `payment_records`/`refund_records`；退款记录按渠道分组「现金退款」→「乐币退还」→「其他」（仅渲染存在分组），渠道中文映射：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；禁止「退款 · 微信」混合行与跨账户混合「退款合计」「净支出」「净额」，旧 PC 原始 `method` 渠道展示与混合合计口径 superseded；
 7. 履约：定损（只读）、担保人/推荐信（`deposit_waived`）、担保协议只读卡片（`GET /api/orders/:id/agreement`，`required=false` 不渲染；状态 5 态文案 + 后端 `message` + `rejected` 驳回原因，无上传/审核入口）、信用免押（`deposit_credit_path`/`credit_state`）、发票（`invoice_applied`/`invoice_applied_at`）；
 8. 日志时间线：循环分页 `GET /api/orders/:id/logs?page=N&pageSize=100` 取全量日志；事件文案只消费后端 `event_label`（`event_label || event`，PC 不维护事件映射表；`amount_edited` 显示「修改金额」）；时间用 `formatBeijingDateTimeShort`；`operator === 'system'` 显示「系统」；结构化 `log.detail`（对象；若为 JSON 字符串则 `JSON.parse` 兼容）渲染 `items[]` 为逐项中文行「租金：¥100.00 → ¥80.00」（仅展示未变化外的实际变更项）、原因 `reason_text` 与操作人 `operator.name`、总计 `total_before_cents`/`total_after_cents`，其余键回退 JSON，不得丢弃。
 
