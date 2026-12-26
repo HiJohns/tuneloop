@@ -585,6 +585,82 @@ func resolveUserNamesByAnyID(db *gorm.DB, ids []string) map[string]string {
 	return nameByUser
 }
 
+// resolveCustomerPhonesByAnyID（#3728）：按 id/iam_sub 双键批量解析顾客手机号
+// （与详情 Get 的 customer.phone 同源：users.phone，默认 user_addresses.phone 非空时覆盖）。
+func resolveCustomerPhonesByAnyID(db *gorm.DB, ids []string) map[string]string {
+	phoneByUser := map[string]string{}
+	clean := make([]string, 0, len(ids))
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if id == "" || id == "system" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		clean = append(clean, id)
+	}
+	if len(clean) == 0 {
+		return phoneByUser
+	}
+	var us []models.User
+	if err := db.WithContext(database.IdentityCtx(context.Background())).
+		Where("id IN ? OR iam_sub IN ?", clean, clean).
+		Select("id, iam_sub, phone").Find(&us).Error; err != nil {
+		for _, k := range clean {
+			phoneByUser[k] = ""
+		}
+		return phoneByUser
+	}
+	keysByLocal := map[string][]string{}
+	phoneByLocal := map[string]string{}
+	localIDs := make([]string, 0, len(us))
+	localSeen := map[string]bool{}
+	for _, u := range us {
+		if u.ID == "" {
+			continue
+		}
+		keysByLocal[u.ID] = append(keysByLocal[u.ID], u.ID)
+		if u.IAMSub != "" {
+			keysByLocal[u.ID] = append(keysByLocal[u.ID], u.IAMSub)
+		}
+		phoneByLocal[u.ID] = u.Phone
+		if !localSeen[u.ID] {
+			localSeen[u.ID] = true
+			localIDs = append(localIDs, u.ID)
+		}
+	}
+	if len(localIDs) > 0 {
+		var addrs []models.UserAddress
+		if err := db.WithContext(database.IdentityCtx(context.Background())).
+			Where("user_id IN ?", localIDs).
+			Order("is_default DESC, created_at DESC").
+			Find(&addrs).Error; err == nil {
+			seenAddr := map[string]bool{}
+			for _, a := range addrs {
+				if seenAddr[a.UserID] {
+					continue
+				}
+				seenAddr[a.UserID] = true
+				if a.Phone != "" {
+					phoneByLocal[a.UserID] = a.Phone
+				}
+			}
+		}
+	}
+	for localID, keys := range keysByLocal {
+		for _, k := range keys {
+			if k != "" {
+				phoneByUser[k] = phoneByLocal[localID]
+			}
+		}
+	}
+	for _, k := range clean {
+		if _, ok := phoneByUser[k]; !ok {
+			phoneByUser[k] = ""
+		}
+	}
+	return phoneByUser
+}
+
 // Create POST /api/user/repair-services
 func (h *RepairServiceHandler) Create(c *gin.Context) {
 	var body struct {
@@ -2357,12 +2433,15 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 		}
 	}
 	nameByUser := resolveUserNamesByAnyID(db, userIDs)
+	// #3728：批量回填只读 customer_phone（与详情 customer.phone 同源）
+	phoneByUser := resolveCustomerPhonesByAnyID(db, userIDs)
 	rows := make([]gin.H, 0, len(list))
 	for _, rr := range list {
 		b, _ := json.Marshal(rr)
 		var m map[string]interface{}
 		_ = json.Unmarshal(b, &m)
 		m["user_name"] = nameByUser[rr.UserID]
+		m["customer_phone"] = phoneByUser[rr.UserID]
 		rows = append(rows, m)
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": rows, "total": len(rows)}})

@@ -574,6 +574,15 @@ export default function RepairServiceDetail() {
           </Text>
         </View>
 
+        {/* #3728 顾客联系信息（仅员工/维修师视图，全状态展示；顾客视角不渲染） */}
+        {isStaffView && (
+          <View style={cardStyle}>
+            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>{t('顾客联系信息')}</Text>
+            <Text style={{ fontSize: 12, color: '#52525B' }}>{t('返程地址')}：{returnAddress}</Text>
+            <Text style={{ fontSize: 12, color: '#52525B' }}>{t('顾客手机号')}：{String(detail?.customer?.phone || '').trim() || t('未提供')}</Text>
+          </View>
+        )}
+
         {/* RS-12 费用明细 */}
         <View style={cardStyle}>
           <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>费用明细</Text>
