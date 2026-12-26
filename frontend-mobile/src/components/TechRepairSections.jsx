@@ -288,6 +288,9 @@ export default function TechRepairSections({ initialGroup = '' } = {}) {
         <View style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4, borderTop: '1px solid #f4f4f5' }}>
           <Text style={{ fontSize: 12, color: '#52525B' }}>{rr.description || '（无描述）'}</Text>
           <Text style={{ fontSize: 12, color: '#52525B' }}>{t('返程地址')}：{rr.return_address || t('未填写')}</Text>
+          <Text style={{ fontSize: 12, color: '#52525B' }}>
+            {t('顾客手机号')}：{String(rr.customer_phone || '').trim() || t('未提供')}
+          </Text>
           {photos.length > 0 && (
             <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {photos.map((p, i) => (

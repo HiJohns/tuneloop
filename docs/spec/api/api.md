@@ -5248,6 +5248,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **参数**: `scope=all|mine`（缺省为调用者默认；`unassigned` 越权 403/40305，旧 `scope=site` 与未知值 400/40002「scope 仅支持 all 或 mine」）、`status=<csv>`、`start`/`end`（ISO8601，可选；`updated_at ∈ [start,end)`）、`sort`
 **门控**: authRequired；仅商户上下文且具备服务单能力（`service_scopes` 非空）可调用；网点上下文/平台/顾客 → 403/40300
 **说明（#3656 Rev3）**: 统一谓词 `applyServiceOrderScope`：`scope=all` → 商户员工/组合按 `tenant_id IN merchantAnchors`（本商户全部服务单）；`scope=mine` → 维修师/组合按 `tenant_id IN merchantAnchors AND CAST(technician_id AS TEXT) IN (Sub,本地 users.id)`；纯维修师仅 `mine`；不新增/改变响应 `list/total` 形状与 `user_name` 补充。
+**#3728 联系信息回填**: 响应行在既有 `applyServiceOrderScope` 授权结果内附带只读 `customer_phone`（按页内 `user_id` 批量回填 `users` 双键 `id`/`iam_sub`，默认地址 `user_addresses.phone` 非空时覆盖，与详情 `customer.phone` 同源；无值输出空串）与 `return_address`（#3727 模型字段序列化输出）；不新增端点/不放宽权限。
 **租户口径（#2248）**: 服务单归属锚定**商户 org**；多商户共享的 `merchants.tenant_id` 不进入 staff 可见范围，也不作为写入锚。
 
 #### 7.15.2c 商户维修服务单列表（PC 后台，#2129 / #2229 / #3656）
@@ -5286,6 +5287,7 @@ POST /api/warehouse/orders/:id/assess-damage
 **接口**: `GET /api/user/repair-services/:id`
 **说明**: 当前用户维修服务单详情；响应 `repair` 含加价相关字段：`adjust_type`（`mandatory` 必选加价 / `optional` 可选增项 / 历史为空）、`adjust_note`、`incurred_repair_cents`（必选已产生检测/前置工时费）、`adjusted_quote_cents`（加价后新修理费总价 = 新工时费 + 新物料费，不含物流；旧 payload 记录为旧「新修理费总价」）、`adjust_labor_cents`（新工时费，拆分加价记录）、`adjust_material_cents`（新物料费，拆分加价记录；历史/旧 payload 行两列为 null）、`adjust_logistics_cents`（#3720 加价后新物流费，全量绝对值含原预估；未传该字段的历史/旧 payload 为 null，旧 payload 显式传入时落库非 NULL，读取回落 `quote_logistics_cents`）、`quote_status`；**#3727：`repair.return_address` 返回创建时保存的返程地址快照（历史老单可能为空串 `""`；快照不随地址簿修改/删除变化）；`customer.address` 仍为默认地址供历史 fallback**
 **可见性（#3656 Rev2）**: 顾客本人；店员/OWNER → 本商户范围（`MerchantScopes`）；纯维修师 → 仅 `isAssignedTechnician` 双键（Sub/本地 users.id）指派给本人的服务单；无能力/跨商户 → 403/404（统一谓词 `canViewServiceOrder`）
+**联系信息可见性（#3728）**: 响应 `repair.return_address` 与 `customer.phone` 仅对顾客本人或通过 `allowsServiceOrder` 的调用方返回（指派维修师/本商户员工/组合；其他 403/404）；`customer.phone` 取值 `users.phone`，默认地址 `user_addresses.phone` 非空时覆盖；手机号可见范围与既有守卫一致，不新增/不放宽权限。
 **支付汇总（#3677）**: `payments = {made_cents, cash_paid_cents, coupon_discount_cents, pending_shortfall_cents, refund_cents, records[]}`；`made_cents = Σ(amount + coupon_discount)` 与列表 `paid_cents` 同口径（已付记录，含补缴已支付）；`cash_paid_cents`/`coupon_discount_cents` 为拆分子项；`pending_shortfall_cents` 与列表 `shortfall_cents` 同源同值；`records[]` 仍逐笔返回 `amount_cents`/`coupon_discount_cents`/`status`/`method`（#2120）。`POST /api/repair-services/:id/dispatch` 的现金结算数学不变（`prepaid_cents` 仍为已付现金合计，`actual_cents` 仍扣减优惠抵扣），展示汇总与结算现金口径分离。
 **报价展示口径（#3718/#3720）**: 客户端仅使用详情 `repair` 既有字段派生展示（后端字段/公式不变）：`报价合计（不含物流费） = quote_repair_cents + quote_material_cents`；`报价合计（含物流费） = 报价合计（不含物流费） + quote_logistics_cents`；拆分加价 `新总价（不含物流费） = adjusted_quote_cents`，历史加价 `新总价（不含物流费） = adjusted_quote_cents + quote_material_cents`；`加价后合计（含物流费） = 新总价（不含物流费） + 有效物流费`，有效物流费 = `adjust_logistics_cents ?? quote_logistics_cents`（未传/历史 NULL 回落 `quote_logistics_cents`，空值按 0）；拆分加价详情/响应卡另展示 `加价后物流费` 行（有效物流费）。
 **目标契约（#1942）**: 用户本人
