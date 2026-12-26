@@ -21,6 +21,8 @@ import {
   refundStatusText,
   refundStatusColor,
   staffShortfallNotice,
+  SETTLEMENT_SECTION_DEFAULT_EXPANDED,
+  sectionToggleSymbol,
 } from './settlementPresentation.mjs'
 import { REFUND_CHANNEL_LABELS, refundChannelOf, formatRefundMethodLabel } from './refundDisplay.js'
 
@@ -56,6 +58,15 @@ const screenshotFeeDetail = () => ({
     overdue_fee_cents: 0, shipping_fee_cents: 100, damage_fee_cents: 100,
     disputed_amount_cents: 0, payable_total_cents: 300,
   },
+})
+
+test('#3761 R1 collapsible toggle labels and default', () => {
+  assert.deepEqual(SETTLEMENT_TEXT.toggle, { collapsed: '➕', expanded: '➖' })
+  out('COLLAPSE_TOGGLE_LABELS_OK=1')
+  assert.equal(SETTLEMENT_SECTION_DEFAULT_EXPANDED, false)
+  assert.equal(sectionToggleSymbol(false), '➕')
+  assert.equal(sectionToggleSymbol(true), '➖')
+  out('COLLAPSE_DEFAULT_COLLAPSED_OK=1')
 })
 
 test('#3747 R1 labels/colors/format', () => {

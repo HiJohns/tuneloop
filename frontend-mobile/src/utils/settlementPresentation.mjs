@@ -10,6 +10,10 @@ export const SETTLEMENT_TEXT = {
     split: '分账结算',
     status: '结算状态与操作',
   },
+  toggle: {
+    collapsed: '➕',
+    expanded: '➖',
+  },
   split: {
     points: '乐币明细',
     cash: '现金明细',
@@ -57,6 +61,12 @@ export const SETTLEMENT_TEXT = {
     refundMethod: '退款方式',
     refundStatus: '退款状态',
   },
+}
+
+export const SETTLEMENT_SECTION_DEFAULT_EXPANDED = false
+
+export function sectionToggleSymbol(expanded) {
+  return expanded ? SETTLEMENT_TEXT.toggle.expanded : SETTLEMENT_TEXT.toggle.collapsed
 }
 
 export const SETTLEMENT_COLORS = {
