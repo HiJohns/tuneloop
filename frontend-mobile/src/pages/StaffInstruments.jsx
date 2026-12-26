@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
-import { View, Text, Image, Button, ScrollView } from '@tarojs/components'
-import { apiFetch, getToken } from '../services/api'
+import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
+import { apiFetch } from '../services/api'
 import { ArrowLeft, Search, Truck } from 'lucide-react'
-import { env, storage } from '../platform'
+import { env, storage, getInputValue } from '../platform'
 import { photoSrc } from '../utils/media'
 import OptionSheet from '../components/OptionSheet'
+
+const PAGE_SIZE = 20
 
 const PLACEHOLDER_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
@@ -24,6 +26,29 @@ function parseImages(images) {
   return []
 }
 
+const buildInstrumentsUrl = (baseUrl, { page, pageSize, categoryId, sn }) => {
+  let url = `${baseUrl}/instruments?page=${page}&pageSize=${pageSize}`
+  if (categoryId) {
+    url += `&category_id=${encodeURIComponent(categoryId)}`
+  }
+  if (sn) {
+    url += `&sn=${encodeURIComponent(sn)}`
+  }
+  return url
+}
+
+const mergeUniqueInstruments = (prev, incoming) => {
+  const seen = new Set(prev.map(inst => String(inst.id)))
+  const merged = [...prev]
+  for (const inst of incoming) {
+    const key = String(inst.id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(inst)
+  }
+  return merged
+}
+
 export default function StaffInstruments() {
   const navigate = useNavigate()
   const [instruments, setInstruments] = useState([])
@@ -32,14 +57,22 @@ export default function StaffInstruments() {
   const [selSub, setSelSub] = useState('')
   const [picker, setPicker] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
-  const pageSize = 20
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(true)
+  const [, setTotal] = useState(0)
+  const [searchInput, setSearchInput] = useState('')
+  const [activeSn, setActiveSn] = useState('')
+  const baseUrl = env.apiBaseUrl
+
+  const reqSeqRef = useRef(0)
+  const pageRef = useRef(1)
+  const loadingRef = useRef(false)
+  const loadingMoreRef = useRef(false)
+  const hasMoreRef = useRef(true)
 
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const baseUrl = env.apiBaseUrl
         const resp = await apiFetch(`${baseUrl}/categories`)
         const result = await resp.json()
         if (result.code === 20000) {
@@ -48,7 +81,7 @@ export default function StaffInstruments() {
       } catch {}
     }
     fetchCategories()
-  }, [])
+  }, [baseUrl])
 
   // #1893: two-level category filter — top-level select, then its children.
   // /api/categories returns nested top-levels (children under sub_categories);
@@ -65,27 +98,98 @@ export default function StaffInstruments() {
   const effCategory = selSub || selTop
 
   useEffect(() => {
-    const fetchInstruments = async () => {
+    const seq = ++reqSeqRef.current
+    pageRef.current = 1
+    loadingRef.current = true
+    loadingMoreRef.current = false
+    hasMoreRef.current = true
+    setInstruments([])
+    setLoading(true)
+    setLoadingMore(false)
+    setHasMore(true)
+    setTotal(0)
+
+    const fetchFirstPage = async () => {
       try {
-        setLoading(true)
-        const baseUrl = env.apiBaseUrl
-        let url = `${baseUrl}/instruments?page=${page}&pageSize=${pageSize}`
-        if (effCategory) {
-          url += `&category_id=${effCategory}`
-        }
-        const resp = await apiFetch(url)
+        const resp = await apiFetch(buildInstrumentsUrl(baseUrl, {
+          page: 1,
+          pageSize: PAGE_SIZE,
+          categoryId: effCategory,
+          sn: activeSn,
+        }))
         const result = await resp.json()
+        if (reqSeqRef.current !== seq) return
         if (result.code === 20000) {
-          setInstruments(result.data?.list || [])
-          setTotal(result.data?.total || 0)
+          const list = result.data?.list || []
+          const nextTotal = Number(result.data?.total) || 0
+          setInstruments(mergeUniqueInstruments([], list))
+          setTotal(nextTotal)
+          hasMoreRef.current = nextTotal > PAGE_SIZE
+          setHasMore(nextTotal > PAGE_SIZE)
         }
       } catch (err) {
+        if (reqSeqRef.current !== seq) return
         console.error('Failed to fetch instruments:', err)
+      } finally {
+        if (reqSeqRef.current === seq) {
+          loadingRef.current = false
+          setLoading(false)
+        }
       }
-      setLoading(false)
     }
-    fetchInstruments()
-  }, [page, effCategory])
+    fetchFirstPage()
+  }, [activeSn, effCategory, baseUrl])
+
+  const loadMore = useCallback(async () => {
+    if (loadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return
+    const seq = reqSeqRef.current
+    const nextPage = pageRef.current + 1
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const resp = await apiFetch(buildInstrumentsUrl(baseUrl, {
+        page: nextPage,
+        pageSize: PAGE_SIZE,
+        categoryId: effCategory,
+        sn: activeSn,
+      }))
+      const result = await resp.json()
+      if (reqSeqRef.current !== seq) return
+      if (result.code !== 20000) {
+        console.error('Failed to load more instruments:', result.message || result.code)
+        return
+      }
+      const list = result.data?.list || []
+      const nextTotal = Number(result.data?.total) || 0
+      pageRef.current = nextPage
+      setInstruments(prev => mergeUniqueInstruments(prev, list))
+      setTotal(nextTotal)
+      hasMoreRef.current = nextPage * PAGE_SIZE < nextTotal
+      setHasMore(nextPage * PAGE_SIZE < nextTotal)
+    } catch (err) {
+      if (reqSeqRef.current !== seq) return
+      console.error('Failed to load more instruments:', err)
+    } finally {
+      if (reqSeqRef.current === seq) {
+        loadingMoreRef.current = false
+        setLoadingMore(false)
+      }
+    }
+  }, [baseUrl, activeSn, effCategory])
+
+  const handleSearch = (rawValue) => {
+    const next = String(rawValue ?? searchInput).trim()
+    if (!next) {
+      if (activeSn) setActiveSn('')
+      return
+    }
+    if (next !== activeSn) setActiveSn(next)
+  }
+
+  const handleClearSearch = () => {
+    setSearchInput('')
+    setActiveSn('')
+  }
 
   const statusColor = {
     available: 'bg-green-100 text-green-700',
@@ -104,15 +208,18 @@ export default function StaffInstruments() {
   }
 
   return (
-    <View className="min-h-screen pb-24" style={{backgroundColor: '#FDFBF7'}}>
+    <View
+      data-testid="staff-instruments-root"
+      style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}
+    >
       {!env.isMiniProgram && (
-        <View className=" px-4 pt-4 pb-3 flex items-center gap-2" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
+        <View className=" px-4 pt-4 pb-3 flex items-center gap-2" style={{ flexShrink: 0, backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
           <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
           <Text className="text-lg font-black text-black">乐器管理</Text>
         </View>
       )}
 
-      <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4 flex gap-2">
+      <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4 flex gap-2" style={{ flexShrink: 0 }}>
         <Button
           onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: '/pages-weapp/instrument-loss-manage/index' }) : navigate('/instrument-loss-manage')}
           style={{ margin: 0, height: 36, display: 'flex', alignItems: 'center' }}
@@ -142,59 +249,114 @@ export default function StaffInstruments() {
         )}
       </View>
 
-      <View className="px-4 pt-3">
-        {loading ? (
-          <View className="text-center py-8 text-zinc-500 font-black">加载中...</View>
-        ) : (
-          <View style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {instruments.map(inst => (
-              <View
-                key={inst.id}
-                className="bg-white rounded-2xl p-4 flex gap-3 cursor-pointer"
-                onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: `/pages-weapp/staff-instrument-detail/index?id=${inst.id}` }) : navigate(`/staff/instrument?id=${inst.id}`)}
-              >
-                {(() => {
-                  const imgSrc = photoSrc(inst.cover_image || inst.thumbnail || inst.poster || parseImages(inst.images)[0]) || PLACEHOLDER_IMAGE
-                  return (
-                  <Image
-                  src={imgSrc}
-                  alt={inst.sn}
-                  className="w-20 h-20 object-cover rounded-xl bg-zinc-100"
-                  onError={(e) => { e.target.onerror = null; e.target.src = PLACEHOLDER_IMAGE }}
-                />
-                )})()}
-                <View className="flex-1">
-                  <Text className="font-black text-sm text-black">SN: {inst.sn}</Text>
-                  <Text className="text-xs text-zinc-500 font-medium">{inst.category_name || inst.level_name || '-'}</Text>
-                  <View className="flex items-center gap-2 mt-1">
-                    <Text className={`text-xs px-2 py-0.5 rounded-full font-black ${statusColor[inst.stock_status] || 'bg-gray-100'}`}>
-                      {statusLabel[inst.stock_status] || inst.stock_status}
-                    </Text>
-                    <Text className="text-xs text-zinc-400 font-medium">{inst.site_name}</Text>
-                  </View>
-                  {inst.stock_status === 'rented' && inst.tracking_number && (
-                    <View className="flex items-center gap-1 mt-1 text-xs text-zinc-500 font-medium">
-                      <Truck size={12} />
-                      <Text>{inst.tracking_number}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {total > page * pageSize && (
-          <Button
-            onClick={() => setPage(p => p + 1)}
-            className="w-full mt-4 py-3 bg-white rounded-2xl text-black font-black text-sm"
+      <View className="bg-white mx-4 mt-2 rounded-2xl shadow-sm p-3" style={{ flexShrink: 0 }}>
+        <View
+          data-testid="staff-instruments-search-row"
+          style={{ display: 'flex', alignItems: 'center', width: '100%', boxSizing: 'border-box' }}
+        >
+          <View
+            data-testid="staff-instruments-search-input-wrap"
+            style={{ flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0, position: 'relative', boxSizing: 'border-box' }}
           >
-            加载更多
-          </Button>
-        )}
+            <Search size={16} className="text-zinc-400" style={{ position: 'absolute', left: 12, top: 12 }} />
+            <Input
+              data-testid="staff-instruments-search-input"
+              value={searchInput}
+              onInput={e => {
+                const value = getInputValue(e)
+                setSearchInput(value)
+                if (!String(value).trim() && activeSn) setActiveSn('')
+              }}
+              placeholder="输入 SN 搜索"
+              style={{ width: '100%', height: '40px', boxSizing: 'border-box', paddingLeft: '36px', paddingRight: '12px', fontSize: '14px', backgroundColor: '#FAFAFA', borderRadius: '8px' }}
+              {...(env.isMiniProgram
+                ? { confirmType: 'search', onConfirm: e => handleSearch(getInputValue(e)) }
+                : { onKeyDown: e => e.key === 'Enter' && handleSearch() })}
+            />
+          </View>
+          <View
+            data-testid="staff-instruments-search-submit"
+            onClick={() => handleSearch()}
+            style={{ marginLeft: '8px', height: '40px', paddingLeft: '14px', paddingRight: '14px', backgroundColor: '#000000', borderRadius: '8px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}
+          >
+            <Text className="text-xs font-bold text-white">搜索</Text>
+          </View>
+          {(searchInput || activeSn) && (
+            <View
+              data-testid="staff-instruments-search-clear"
+              onClick={handleClearSearch}
+              style={{ marginLeft: '8px', height: '40px', paddingLeft: '12px', paddingRight: '12px', backgroundColor: '#F4F4F5', borderRadius: '8px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}
+            >
+              <Text className="text-xs font-bold text-zinc-600">清空</Text>
+            </View>
+          )}
+        </View>
       </View>
 
-      <View className="fixed bottom-6 right-6">
+      <ScrollView
+        data-testid="staff-instruments-scroll"
+        scrollY
+        onScrollToLower={loadMore}
+        lowerThreshold={50}
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+      >
+        <View style={{ padding: '12px 16px 96px', boxSizing: 'border-box' }}>
+          {loading ? (
+            <View className="text-center py-8 text-zinc-500 font-black">加载中...</View>
+          ) : instruments.length === 0 ? (
+            <View className="text-center py-8 text-zinc-400 font-black">
+              {activeSn ? '未找到匹配的乐器' : '暂无乐器'}
+            </View>
+          ) : (
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {instruments.map(inst => (
+                <View
+                  key={inst.id}
+                  data-instrument-id={inst.id}
+                  className="bg-white rounded-2xl p-4 flex gap-3 cursor-pointer"
+                  onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: `/pages-weapp/staff-instrument-detail/index?id=${inst.id}` }) : navigate(`/staff/instrument?id=${inst.id}`)}
+                >
+                  {(() => {
+                    const imgSrc = photoSrc(inst.cover_image || inst.thumbnail || inst.poster || parseImages(inst.images)[0]) || PLACEHOLDER_IMAGE
+                    return (
+                    <Image
+                    src={imgSrc}
+                    alt={inst.sn}
+                    className="w-20 h-20 object-cover rounded-xl bg-zinc-100"
+                    onError={(e) => { e.target.onerror = null; e.target.src = PLACEHOLDER_IMAGE }}
+                  />
+                  )})()}
+                  <View className="flex-1">
+                    <Text className="font-black text-sm text-black">SN: {inst.sn}</Text>
+                    <Text className="text-xs text-zinc-500 font-medium">{inst.category_name || inst.level_name || '-'}</Text>
+                    <View className="flex items-center gap-2 mt-1">
+                      <Text className={`text-xs px-2 py-0.5 rounded-full font-black ${statusColor[inst.stock_status] || 'bg-gray-100'}`}>
+                        {statusLabel[inst.stock_status] || inst.stock_status}
+                      </Text>
+                      <Text className="text-xs text-zinc-400 font-medium">{inst.site_name}</Text>
+                    </View>
+                    {inst.stock_status === 'rented' && inst.tracking_number && (
+                      <View className="flex items-center gap-1 mt-1 text-xs text-zinc-500 font-medium">
+                        <Truck size={12} />
+                        <Text>{inst.tracking_number}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {loadingMore && (
+            <View data-testid="staff-instruments-loading-more" className="text-center py-4 text-zinc-400 font-medium">加载中...</View>
+          )}
+          {!loading && !loadingMore && !hasMore && instruments.length > 0 && (
+            <View data-testid="staff-instruments-no-more" className="text-center py-4 text-zinc-400 font-medium">没有更多了</View>
+          )}
+        </View>
+      </ScrollView>
+
+      <View className="fixed bottom-6 right-6" style={{ zIndex: 20 }}>
         {(() => {
           const mapping = storage.getJSON('permission_mapping', {})
           const cusPerm = parseInt(storage.getItem('user_cus_perm') || '0')
@@ -215,7 +377,7 @@ export default function StaffInstruments() {
         <OptionSheet
           title="选择分类"
           options={[{ id: '', label: '全部分类' }, ...topCategories.map(c => ({ id: c.id, label: c.name }))]}
-          onSelect={(id) => { setSelTop(id); setSelSub(''); setPage(1); setPicker(null) }}
+          onSelect={(id) => { setSelTop(id); setSelSub(''); setPicker(null) }}
           onClose={() => setPicker(null)}
         />
       )}
@@ -223,7 +385,7 @@ export default function StaffInstruments() {
         <OptionSheet
           title={selectedTop?.name || '选择二级分类'}
           options={[{ id: '', label: '全部' }, ...subCategories.map(c => ({ id: c.id, label: c.name }))]}
-          onSelect={(id) => { setSelSub(id); setPage(1); setPicker(null) }}
+          onSelect={(id) => { setSelSub(id); setPicker(null) }}
           onClose={() => setPicker(null)}
         />
       )}

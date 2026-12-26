@@ -243,21 +243,58 @@ export const scanQRCode = () => new Promise((resolve, reject) => {
 })
 
 export const previewImage = ({ urls = [], current = '' }) => {
+  const list = Array.isArray(urls) && urls.length > 0
+    ? urls.filter(Boolean)
+    : (current ? [current] : [])
+  if (list.length === 0) return
+  let idx = list.indexOf(current)
+  if (idx < 0) idx = 0
+
   const container = document.createElement('div')
   container.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;overflow:auto;-webkit-overflow-scrolling:touch'
   const closeBtn = document.createElement('div')
   closeBtn.textContent = '✕'
   closeBtn.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10000;color:#fff;font-size:28px;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);border-radius:50%'
   const img = document.createElement('img')
-  img.src = current
+  img.setAttribute('data-testid', 'preview-image')
   img.style.cssText = 'display:block;max-width:none;max-height:none'
   // Keep original size but make viewport scrollable
   img.onload = () => {
     img.style.width = img.naturalWidth + 'px'
     img.style.height = img.naturalHeight + 'px'
   }
-  closeBtn.onclick = () => document.body.removeChild(container)
+  let counter = null
+  const show = (nextIdx) => {
+    idx = ((nextIdx % list.length) + list.length) % list.length
+    img.style.width = 'auto'
+    img.style.height = 'auto'
+    img.src = list[idx]
+    if (counter) counter.textContent = `${idx + 1} / ${list.length}`
+  }
+  show(idx)
+  closeBtn.onclick = () => {
+    if (container.parentNode) container.parentNode.removeChild(container)
+  }
   container.appendChild(img)
+  if (list.length > 1) {
+    const prevBtn = document.createElement('div')
+    prevBtn.setAttribute('data-testid', 'preview-prev')
+    prevBtn.textContent = '‹'
+    prevBtn.style.cssText = 'position:fixed;left:20px;top:50%;transform:translateY(-50%);z-index:10000;color:#fff;font-size:36px;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);border-radius:50%'
+    prevBtn.onclick = () => show(idx - 1)
+    const nextBtn = document.createElement('div')
+    nextBtn.setAttribute('data-testid', 'preview-next')
+    nextBtn.textContent = '›'
+    nextBtn.style.cssText = 'position:fixed;right:20px;top:50%;transform:translateY(-50%);z-index:10000;color:#fff;font-size:36px;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);border-radius:50%'
+    nextBtn.onclick = () => show(idx + 1)
+    counter = document.createElement('div')
+    counter.setAttribute('data-testid', 'preview-counter')
+    counter.textContent = `${idx + 1} / ${list.length}`
+    counter.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;color:#fff;font-size:14px;padding:4px 10px;background:rgba(0,0,0,0.5);border-radius:12px'
+    container.appendChild(prevBtn)
+    container.appendChild(nextBtn)
+    container.appendChild(counter)
+  }
   container.appendChild(closeBtn)
   document.body.appendChild(container)
 }

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3762,
+  "build": "1.0.d3101782d0b8",
+  "commit": "d3101782d0b8a649361d6900458e78b6691ba37d",
+  "plan_sha256": "ace970116b444f12f1d017a43281551292c915db4a7155a9e6e283b5d2d93ac0",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3762.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3762/R1-staff-instruments-search.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_INPUT_ACCEPTS_TEXT=1` `R1_H5_BUTTON_SEARCH_SN_REQUEST=1` `R1_H5_ENTER_SEARCH_SN_REQUEST=1` `R1_H5_RESULTS_FILTERED=1` `R1_H5_BLANK_NO_SEARCH=1` `R1_H5_CLEAR_RESTORES=1` `R1_H5_CATEGORY_SN_COMBINED=1` `R1_WEAPP_INPUT_ACCEPTS_TEXT=1` `R1_WEAPP_BUTTON_SEARCH_SN_REQUEST=1` `R1_WEAPP_CLEAR_RESTORES=1` `R1_WEAPP_BLANK_NO_SEARCH=1` `R1_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_H5_INPUT_ACCEPTS_TEXT=1; R1_H5_BUTTON_SEARCH_SN_REQUEST=1; R1_H5_ENTER_SEARCH_SN_REQUEST=1; R1_H5_RESULTS_FILTERED=1; R1_H5_BLANK_NO_SEARCH=1; R1_H5_CLEAR_RESTORES=1; R1_H5_CATEGORY_SN_COMBINED=1; R1_WEAPP_INPUT_ACCEPTS_TEXT=1; R1_WEAPP_BUTTON_SEARCH_SN_REQUEST=1; R1_WEAPP_CLEAR_RESTORES=1; R1_WEAPP_BLANK_NO_SEARCH=1; R1_VITEST_EXIT=0; provenance commit=d3101782d0b8a649361d6900458e78b6691ba37d dirty=false",
+      "expected": "12 个 token 取断言列值",
+      "negative": "搜索不发 sn=、结果未过滤、空白触发请求、清空未恢复/仍带 sn、分类与 sn 丢一方、weapp 按钮/清空无效 → 对应 token 归零；vitest 失败 → R1_VITEST_EXIT 非 0",
+      "negative_result": "runner fails when search sends no sn=, results are unfiltered, blank input triggers /instruments, clear does not restore or still sends sn, category switch drops sn or sn search drops category_id, weapp button/clear is inert, or vitest exits nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3762.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3762/R2-staff-instruments-pagination.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_H5_SCROLL_CONTRACT=1` `R2_H5_TOUCH_BOTTOM_APPENDS=1` `R2_H5_SCROLL_TOP_PRESERVED=1` `R2_H5_DEDUPE=1` `R2_H5_FAR_NO_PAGE2=1` `R2_H5_LOAD_MORE_CARRIES_SN=1` `R2_H5_FAILURE_RETRY=1` `R2_H5_NO_LOAD_MORE_BUTTON=1` `R2_WEAPP_TOUCH_BOTTOM_APPENDS=1` `R2_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_H5_SCROLL_CONTRACT=1; R2_H5_TOUCH_BOTTOM_APPENDS=1; R2_H5_SCROLL_TOP_PRESERVED=1; R2_H5_DEDUPE=1; R2_H5_FAR_NO_PAGE2=1; R2_H5_LOAD_MORE_CARRIES_SN=1; R2_H5_FAILURE_RETRY=1; R2_H5_NO_LOAD_MORE_BUTTON=1; R2_WEAPP_TOUCH_BOTTOM_APPENDS=1; R2_VITEST_EXIT=0; provenance commit=d3101782d0b8a649361d6900458e78b6691ba37d dirty=false",
+      "expected": "10 个 token 取断言列值",
+      "negative": "仍为手动按钮/替换列表、首屏项消失、scrollTop 被重置、重复渲染、未触底请求 page2、追加丢 sn、失败推进页码丢页、旧加载更多按钮存在 → 对应 token 归零；vitest 失败 → R2_VITEST_EXIT 非 0",
+      "negative_result": "runner fails when a manual load-more button remains, list is replaced, first-page items disappear, scrollTop resets, duplicate ids render, page2 requests before bottom, append drops sn, failed page2 advances pageRef, or vitest exits nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3762.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3762/R3-activity-media-preview.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_IMAGE_SRC_ABSOLUTE=1` `R3_IMAGE_CLICK_PREVIEW=1` `R3_MULTI_IMAGE_NEXT=1` `R3_VIDEO_CLICK_PLAYS=1` `R3_MIXED_MEDIA_RENDER=1` `R3_VIDEO_NOT_IMAGE_PREVIEW=1` `R3_CLOSE_OVERLAYS=1` `R3_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_IMAGE_SRC_ABSOLUTE=1; R3_IMAGE_CLICK_PREVIEW=1; R3_MULTI_IMAGE_NEXT=1; R3_VIDEO_CLICK_PLAYS=1; R3_MIXED_MEDIA_RENDER=1; R3_VIDEO_NOT_IMAGE_PREVIEW=1; R3_CLOSE_OVERLAYS=1; R3_VITEST_EXIT=0; provenance commit=d3101782d0b8a649361d6900458e78b6691ba37d dirty=false",
+      "expected": "8 个 token 取断言列值",
+      "negative": "缩略图仍相对路径、图片无 overlay、多图无 next/counter 或不切换、视频错开图片层或无视频层、混排丢项/乱序、关闭无效 → 对应 token 归零；vitest 失败 → R3_VITEST_EXIT 非 0",
+      "negative_result": "runner fails when thumbnails keep raw relative paths, image click opens no overlay, multi-image lacks next/counter or does not switch, video opens image overlay or no video layer, mixed order is lost, close does not remove overlays, or vitest exits nonzero; none observed",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3762.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3762/R4-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_ESLINT_EXIT=0` `R4_ESLINT_UNDEF=0` `R4_REGRESSION_TESTS=5` `R4_REGRESSION_EXIT=0` `R4_H5_BUILD_EXIT=0` `R4_WEAPP_BUILD_EXIT=0` `R4_WEAPP_RAW_HTML=0` `R4_WEAPP_PREVIEW_WIRED=1`",
+      "actual": "RESULT: PASS; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_ESLINT_EXIT=0; R4_ESLINT_UNDEF=0; R4_REGRESSION_TESTS=5; R4_REGRESSION_EXIT=0; R4_H5_BUILD_EXIT=0; R4_WEAPP_BUILD_EXIT=0; R4_WEAPP_RAW_HTML=0; R4_WEAPP_PREVIEW_WIRED=1; provenance commit=d3101782d0b8a649361d6900458e78b6691ba37d dirty=false",
+      "expected": "8 个 token 取断言列值",
+      "negative": "ESLint/回归/构建非 0、no-undef 非 0、回归文件数非 5、wxml 原生标签命中、weapp 预览接线缺失 → 对应 token 非期望值；跑全量 smoke（超范围）→ 违反 Out of Scope",
+      "negative_result": "runner fails when ESLint/regression/build exits nonzero, no-undef > 0, regression file count != 5, wxml raw HTML found, or weapp preview wiring missing; full npm smoke is not run (out of scope); none observed",
+      "pass": true
+    }
+  ]
+}
