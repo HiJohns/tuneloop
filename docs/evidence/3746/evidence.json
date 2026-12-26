@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3746,
+  "build": "1.0.a19a1e08aad2",
+  "commit": "a19a1e08aad2e6bc0da4886ab2978a091f929b69",
+  "dirty": false,
+  "plan_sha256": "bdaefe7756da55d44d564df38ddc7f0b2ea9d65c3536a69fb8303f8bc06881e0",
+  "environment": "heavy node worktree (branch issue-3746, base origin/develop 6ebd7e716); Node v22.23.5; headless Chromium DOM render with esbuild; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3746.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3746/R1-presentation-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_PRESENTATION_EXIT=0` `R1_LABELS_OK=1` `R1_COLORS_OK=1` `R1_FORMAT_OK=1` `R1_READERS_RAW=1` `R1_DIRECTION_OK=1` `R1_STATUS_MAP_OK=1` `R1_STAFF_NOTICE_OK=1` `R1_REFUND_CHANNEL_MAP_OK=1` `R1_SOURCE_GUARD_OK=1` `R1_FLIP_MARKER_OK=1`",
+      "actual": "exit 0; R1_PRESENTATION_EXIT=0 R1_LABELS_OK=1 R1_COLORS_OK=1 R1_FORMAT_OK=1 R1_READERS_RAW=1 R1_DIRECTION_OK=1 R1_STATUS_MAP_OK=1 R1_STAFF_NOTICE_OK=1 R1_REFUND_CHANNEL_MAP_OK=1 R1_SOURCE_GUARD_OK=1 R1_FLIP_MARKER_OK=1; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "模块含金额算术/`reduce`/`Math.abs`/`/ 100`/`* 100`/读取旧混合字段/禁词/负号点数/方向两显或符号推算/渠道映射归错类/翻转标记缺失；任一 token 非期望值或测试失败",
+      "negative_result": "已执行负例检测：模块源码无 reduce/Math.abs/ /100/*100/reduce 与旧混合字段（total_refund/net_block/fee_items/discounted_due），标签无禁词，负点数输出不带负号；未知方向返回 null；渠道 gift_points→points、wechat_pay/cash_withdrawal→cash、prepaid/unknown→other；3515 翻转标记（账户 reader + sanctioned PUT 白名单 + 新 amountLine）存在。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3746.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3746/R2-screenshot-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_UI_EXIT=0` `R2_FOUR_SECTIONS=1` `R2_SCREENSHOT_PAID=1` `R2_SCREENSHOT_PAYABLE=1` `R2_SCREENSHOT_SPLIT_POINTS=1` `R2_SCREENSHOT_SPLIT_CASH=1` `R2_NEGATIVES=1` `R2_COLOR_SEMANTICS=1` `R2_NO_CLIENT_SUM=1` `R2_LEGACY_DEGRADE=1` `R2_NO_JS_ERRORS=1`",
+      "actual": "exit 0; R2_UI_EXIT=0 R2_FOUR_SECTIONS=1 R2_SCREENSHOT_PAID=1 R2_SCREENSHOT_PAYABLE=1 R2_SCREENSHOT_SPLIT_POINTS=1 R2_SCREENSHOT_SPLIT_CASH=1 R2_NEGATIVES=1 R2_COLOR_SEMANTICS=1 R2_NO_CLIENT_SUM=1 R2_LEGACY_DEGRADE=1 R2_NO_JS_ERRORS=1; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "四段结构/金额/文案缺失；渲染旧 net_block/混合方向；出现应退款/乐币账户/现金账户/-1点/退款合计/净额/折后应付/仅/押金退款中/退款·微信；颜色语义反；客户端求和覆盖 subtotal 显示 ¥3.00；legacy 无账户崩溃或渲染 net_block；JS error；任一 token 非期望值",
+      "negative_result": "已执行负例检测：截图订单形状真实 DOM 四段顺序 paid→payable→split→status 且乐币明细在现金明细前；全页无应退款/乐币账户/现金账户/-1 点/-9 点/退款合计/净额/（折后）应付/仅/押金退款中/退款 · 微信/退款（wechat_pay）；不并存应退现金与应补缴现金；颜色语义 black/gray/green/red/orange 实测符合；subtotal=999 错位夹具显示 ¥9.99 而非求和 ¥3.00；legacy 无账户降级不崩溃且无分账结算/net_block 应退款。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3746.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3746/R3-status-regression-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_UI_EXIT=0` `R3_STATUS_BADGE_MAP=1` `R3_REFUND_STATUS_CALLBACK=1` `R3_SHORTFALL_ANY_STATUS=1` `R3_STAFF_SHORTFALL_NOTICE=1` `R3_REFUND_CHANNEL_GROUPS=1` `R3_CASH_DIRECTION_EXCLUSIVE=1` `R3_REGRESSION_COMBOS=1` `R3_NO_JS_ERRORS=1`",
+      "actual": "exit 0; R3_UI_EXIT=0 R3_STATUS_BADGE_MAP=1 R3_REFUND_STATUS_CALLBACK=1 R3_SHORTFALL_ANY_STATUS=1 R3_STAFF_SHORTFALL_NOTICE=1 R3_REFUND_CHANNEL_GROUPS=1 R3_CASH_DIRECTION_EXCLUSIVE=1 R3_REGRESSION_COMBOS=1 R3_NO_JS_ERRORS=1; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "状态徽标/退款状态回调前后错；completed+shortfall 隐藏需补缴/待顾客补缴；已补缴提示错误/cancelled 误显；收支出现退款合计/净支出/退款·微信/退款（wechat_pay）或渠道归错组；任一组合双方向或禁词；JS error；任一 token 非期望值",
+      "negative_result": "已执行负例检测：deposit_refunding/refunding→结算处理中/退款处理中（橙）；completed 各方向→已退款/已完成/无需退款/退款失败与颜色正确；completed+shortfall 2500 显示需补缴 ¥25.00+待顾客补缴且无去补缴；已补缴显示顾客已补缴 ¥2.00，cancelled 不误显；收支在 deposit_refunding 亦渲染并按现金退款/乐币退还/其他分组，无退款合计/净支出/退款 · 微信/退款（wechat_pay）/wechat_pay；7 组组合方向互斥且无禁词。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3746.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3746/R4-existing-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_NODE_TEST_EXIT=0` `R4_LEGACY_3515_FLIPPED=1` `R4_EXISTING_3516_COMPAT=1` `R4_MUTATION_RED=1` `R4_READONLY_OK=1` `R4_NO_RECOMPUTE_OK=1`",
+      "actual": "exit 0; R4_NODE_TEST_EXIT=0 R4_LEGACY_3515_FLIPPED=1 R4_EXISTING_3516_COMPAT=1 R4_MUTATION_RED=1 R4_READONLY_OK=1 R4_NO_RECOMPUTE_OK=1; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "3515 仍要求 net_block 三段或只读误杀 sanctioned 金额修改 PUT 或白名单放宽到任意 put；注入额外写调用/金额 *2 未判红；3516 任一断言失败；翻转标记缺失；任一 token 非期望值",
+      "negative_result": "已执行负例检测：3515 已翻转 evaluateFeeBlocks 为新账户 reader 判定、evaluateReadOnly 精确剥离 sanctioned api.put('/orders/' + order.id + '/amounts', body) 且 api.put('/orders/x', {}) 仍判红、amountLine 覆盖 points_account/cash_account/payable_account 且 paid subtotal *2 变异判红；3516 的 PC_OK=1 与负例全绿；纯函数单测全绿。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3746.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3746/R5-eslint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_PC_ESLINT_EXIT=0` `R5_PC_ESLINT_NOUNDEF=0` `R5_PC_BUILD_EXIT=0` `R5_LINT_BUILD_EXIT=0`",
+      "actual": "exit 0; R5_PC_ESLINT_EXIT=0 R5_PC_ESLINT_NOUNDEF=0 R5_PC_BUILD_EXIT=0 R5_LINT_BUILD_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "eslint 有 error/no-undef；`npm run build` 非 0；任一 token 非期望值",
+      "negative_result": "已执行负例检测：4 个变更 PC 源/测试文件 eslint -f json exit 0 且 no-undef 出现次数为 0；删除 dist 后 fresh npm run build exit 0。",
+      "pass": true
+    }
+  ]
+}
