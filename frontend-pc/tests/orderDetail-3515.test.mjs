@@ -28,9 +28,14 @@ const countStatusKeys = (statusCode) => {
   return (block[1].match(/^\s+[a-z_]+:\s*\{/gm) || []).length
 }
 
+// #3746 flip: fee_detail display moved from net_block to account readers.
 const evaluateFeeBlocks = (detail) => {
-  const blocks = ['paid_block', 'payable_block', 'net_block']
-  return blocks.filter((b) => new RegExp(`fee_detail\\.${b}`).test(detail)).length
+  const blocks = ['paid_block', 'payable_block']
+  const direct = blocks.filter((b) => new RegExp(`fee_detail\\.${b}`).test(detail)).length
+  const accounts = /readPaidComposition\(/.test(detail) &&
+    /readSplitAccounts\(/.test(detail) &&
+    !/fee_detail\.net_block/.test(detail)
+  return direct + (accounts ? 1 : 0)
 }
 
 const evaluateLogFetch = (detail) => (
@@ -74,15 +79,17 @@ const evaluateInstrumentInfo = (detail) => (
   /category_name/.test(detail)
 )
 
-const evaluateReadOnly = (detail) => (
-  !/api\.(post|put|delete)\s*\(/.test(detail) &&
-  !/method:\s*['"](POST|PUT|DELETE|PATCH)['"]/.test(detail)
-)
+// #3746 flip: allow only the #3516 sanctioned amount-edit PUT.
+const evaluateReadOnly = (detail) => {
+  const stripped = detail.replace("api.put('/orders/' + order.id + '/amounts', body)", '')
+  return !/api\.(post|put|delete)\s*\(/.test(stripped) &&
+    !/method:\s*['"](POST|PUT|DELETE|PATCH)['"]/.test(stripped)
+}
 
 const evaluateNoAmountRecompute = (detail) => {
   if (/\breduce\s*\(/.test(detail)) return false
   if (/\bdailyRate\b/.test(detail)) return false
-  const amountLine = /(fee_detail|paid_block|payable_block|net_block|formatCents|overdue_fee|payable_shortfall|discounted_due|actual_rent)/
+  const amountLine = /(fee_detail|paid_block|payable_block|net_block|formatCents|overdue_fee|payable_shortfall|discounted_due|actual_rent|points_account|cash_account|payable_account)/
   const arithOp = /[A-Za-z0-9_)\]]\s*[*\/]\s*[A-Za-z0-9_(]|[A-Za-z0-9_)\]]\s*\+\s*[A-Za-z0-9_(]|[A-Za-z0-9_)\]]\s*-\s*[A-Za-z0-9_(]/
   const lines = detail.split('\n')
   for (const rawLine of lines) {

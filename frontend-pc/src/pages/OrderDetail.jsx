@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Card, Descriptions, Input, Modal, Select, Skeleton, Space, Tag, message } from 'antd'
 import api from '../services/api'
@@ -6,6 +6,28 @@ import { formatCents } from '../utils/money'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/date'
 import { PC_ORDER_STATUS_MAP, PC_ORDER_NEXT_STEP_MAP } from '../utils/orderStatus'
 import { checkPermission, ORDER_AMOUNT_EDIT_PERMISSION } from '../config/menuPermissions'
+import {
+  SETTLEMENT_TEXT,
+  SETTLEMENT_COLORS,
+  formatMoney,
+  formatPoints,
+  formatPointFace,
+  formatPayMethod,
+  hasSettlementAccounts,
+  readPaidComposition,
+  readPayableComposition,
+  readSplitAccounts,
+  readPayableDamageCents,
+  readPayableTotalCents,
+  cashShortfallDetailRows,
+  netCashDirectionLabel,
+  settlementStatusBadge,
+  refundStatusText,
+  refundStatusColor,
+  staffShortfallNotice,
+  formatRefundMethodLabel,
+  groupRefundRecords,
+} from '../utils/settlementPresentation'
 
 const AGREEMENT_STATUS_TEXT = {
   not_uploaded: '待上传',
@@ -29,13 +51,6 @@ const DAMAGE_STATUS_TEXT = {
   completed: '已完成',
 }
 
-const PAY_METHOD_TEXT = {
-  jsapi: '微信支付',
-  native: '扫码支付',
-  waived: '优惠码免付',
-  mock: '测试支付',
-}
-
 function bjTodayStr() {
   return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 }
@@ -57,11 +72,6 @@ function formatDeliveryAddress(raw) {
   } catch (err) {
     return raw
   }
-}
-
-function formatPayMethod(method) {
-  if (!method) return '支付'
-  return PAY_METHOD_TEXT[method] || method
 }
 
 const AMOUNT_EDIT_REASON_OPTIONS = [
@@ -366,19 +376,22 @@ export default function OrderDetail() {
   const coverImage = inst.cover_image || inst.poster || inst.thumbnail || ''
 
   const settlement = order.settlement
-  const refundStatusText = (() => {
-    if (!settlement || !settlement.refund_status) return ''
-    if (settlement.refund_status === 'completed') {
-      return Number(settlement.cash_refundable) > 0 || Number(settlement.prepaid_refunded) > 0 || Number(settlement.gift_points_refunded) > 0
-        ? '已退款'
-        : '无需退款'
-    }
-    if (settlement.refund_status === 'refunding') return '退款处理中'
-    if (settlement.refund_status === 'failed') return '退款失败'
-    if (settlement.refund_status === 'pending' && Number(settlement.payable_shortfall) > 0) return '待补缴'
-    if (settlement.refund_status === 'pending') return '处理中'
-    return settlement.refund_status
-  })()
+  const feeDetail = order.fee_detail
+  const paidBlock = feeDetail && feeDetail.paid_block
+  const payableBlock = feeDetail && feeDetail.payable_block
+  const hasAccounts = hasSettlementAccounts(feeDetail)
+  const paidComposition = hasAccounts ? readPaidComposition(feeDetail, settlement) : null
+  const payableComposition = hasAccounts ? readPayableComposition(feeDetail) : null
+  const splitAccounts = hasAccounts ? readSplitAccounts(feeDetail) : null
+  const payableDamageCents = hasAccounts ? readPayableDamageCents(feeDetail) : 0
+  const payableTotalCents = readPayableTotalCents(feeDetail)
+  const shortfallDetailRows = hasAccounts ? cashShortfallDetailRows(feeDetail) : []
+  const cashDirection = splitAccounts ? netCashDirectionLabel(splitAccounts.cash.direction) : null
+  const statusBadge = settlementStatusBadge(order)
+  const staffNotice = staffShortfallNotice(order)
+  const refundStatusLabel = refundStatusText(settlement, order.fee_detail)
+  const refundStatusColorValue = refundStatusColor(settlement, order.fee_detail)
+  const refundGroups = groupRefundRecords(order.refund_records)
 
   return (
     <div style={{ margin: 24 }}>
@@ -465,101 +478,255 @@ export default function OrderDetail() {
       >
         {order.fee_detail && (
           <>
-            <h4>实付部分</h4>
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="合同租金">
-                ¥{formatCents(order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.amount)}
-                {order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.date
-                  ? `（${formatBeijingDate(order.fee_detail.paid_block.contract_rent.date)}）`
-                  : ''}
-              </Descriptions.Item>
-              {((order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.tiers) || []).map((tier, idx) => (
-                <Descriptions.Item key={`ct-${idx}`} label={`第${tier.tier}阶梯`}>
-                  ¥{formatCents(tier.rate)}/天 × {tier.days}天 = ¥{formatCents(tier.subtotal)}
+            <div data-testid="settlement-section-paid">
+              <h4>{SETTLEMENT_TEXT.sections.paid}</h4>
+              <Descriptions column={1} size="small">
+                <Descriptions.Item label={`${SETTLEMENT_TEXT.labels.contractRent}${order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.date ? `（${formatBeijingDate(order.fee_detail.paid_block.contract_rent.date)}）` : ''}`}>
+                  <span style={{ color: SETTLEMENT_COLORS.black }}>¥{formatCents(order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.amount)}</span>
                 </Descriptions.Item>
-              ))}
-              {Number(order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.discount_amount) > 0 && (
-                <Descriptions.Item label="优惠券抵扣">−¥{formatCents(order.fee_detail.paid_block.contract_rent.discount_amount)}</Descriptions.Item>
+                {((order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.tiers) || []).map((tier, idx) => (
+                  <Descriptions.Item key={`ct-${idx}`} label={`第${tier.tier}阶梯`}>
+                    <span style={{ color: SETTLEMENT_COLORS.gray }}>¥{formatCents(tier.rate)}/天 × {tier.days}天 = ¥{formatCents(tier.subtotal)}</span>
+                  </Descriptions.Item>
+                ))}
+                {Number(order.fee_detail.paid_block && order.fee_detail.paid_block.contract_rent && order.fee_detail.paid_block.contract_rent.discount_amount) > 0 && (
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.couponDiscount}>
+                    <span style={{ color: SETTLEMENT_COLORS.green }}>−¥{formatCents(order.fee_detail.paid_block.contract_rent.discount_amount)}</span>
+                  </Descriptions.Item>
+                )}
+                <Descriptions.Item label={Number(paidBlock && paidBlock.deposit && paidBlock.deposit.amount) === 0 ? SETTLEMENT_TEXT.labels.depositWaived : SETTLEMENT_TEXT.labels.deposit}>
+                  <span style={{ color: Number(paidBlock && paidBlock.deposit && paidBlock.deposit.amount) === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                    {formatMoney(paidBlock && paidBlock.deposit && paidBlock.deposit.amount)}
+                  </span>
+                </Descriptions.Item>
+                {((paidBlock && paidBlock.renewals) || []).map((renewal, idx) => (
+                  <Fragment key={`ren-${idx}`}>
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.renewal}>
+                      <span style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(renewal.amount)}</span>
+                    </Descriptions.Item>
+                    {(renewal.tiers || []).map((tier, tidx) => (
+                      <Descriptions.Item key={`rt-${tidx}`} label={`第${tier.tier}阶梯`}>
+                        <span style={{ color: SETTLEMENT_COLORS.gray }}>¥{formatCents(tier.rate)}/天 × {tier.days}天 = ¥{formatCents(tier.subtotal)}</span>
+                      </Descriptions.Item>
+                    ))}
+                    {Number(renewal.discount_amount) > 0 && (
+                      <Descriptions.Item label={SETTLEMENT_TEXT.labels.couponDiscount}>
+                        <span style={{ color: SETTLEMENT_COLORS.green }}>−¥{formatCents(renewal.discount_amount)}</span>
+                      </Descriptions.Item>
+                    )}
+                  </Fragment>
+                ))}
+                <Descriptions.Item label={SETTLEMENT_TEXT.labels.totalPaid}>
+                  <span data-testid="amount-total-paid" style={{ color: SETTLEMENT_COLORS.black }}>
+                    ¥{formatCents(order.fee_detail.paid_block && order.fee_detail.paid_block.subtotal)}
+                  </span>
+                </Descriptions.Item>
+              </Descriptions>
+              {hasAccounts && (
+                <div data-testid="settlement-paid-composition">
+                  <h5>{SETTLEMENT_TEXT.labels.paymentComposition}</h5>
+                  <Descriptions column={1} size="small">
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.pointsUsed}>
+                      <span data-testid="amount-points-used" style={{ color: paidComposition.pointsUsed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                        {formatPoints(paidComposition.pointsUsed)}
+                        <span data-testid="amount-paid-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(paidComposition.pointsUsedFaceCents)}）</span>
+                      </span>
+                    </Descriptions.Item>
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.cashPaid}>
+                      <span data-testid="amount-cash-paid" style={{ color: paidComposition.cashPaidCollectedCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                        {formatMoney(paidComposition.cashPaidCollectedCents)}
+                      </span>
+                    </Descriptions.Item>
+                    {paidComposition.prepaidUsedCents > 0 && (
+                      <Descriptions.Item label={SETTLEMENT_TEXT.labels.prepaidPoints}>
+                        <span data-testid="amount-prepaid-used" style={{ color: SETTLEMENT_COLORS.black }}>
+                          {formatMoney(paidComposition.prepaidUsedCents)}
+                        </span>
+                      </Descriptions.Item>
+                    )}
+                  </Descriptions>
+                </div>
               )}
-              <Descriptions.Item label="押金">
-                {Number(order.fee_detail.paid_block && order.fee_detail.paid_block.deposit && order.fee_detail.paid_block.deposit.amount) === 0
-                  ? '免押金'
-                  : `¥${formatCents(order.fee_detail.paid_block && order.fee_detail.paid_block.deposit && order.fee_detail.paid_block.deposit.amount)}`}
-              </Descriptions.Item>
-              {((order.fee_detail.paid_block && order.fee_detail.paid_block.renewals) || []).map((renewal, idx) => (
-                <Descriptions.Item key={`ren-${idx}`} label="续费">
-                  ¥{formatCents(renewal.amount)}
-                </Descriptions.Item>
-              ))}
-              <Descriptions.Item label="合计实付">¥{formatCents(order.fee_detail.paid_block && order.fee_detail.paid_block.subtotal)}</Descriptions.Item>
-            </Descriptions>
+            </div>
 
-            <h4 style={{ marginTop: 16 }}>应付部分</h4>
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label="实际租金">¥{formatCents(order.fee_detail.payable_block && order.fee_detail.payable_block.actual_rent && order.fee_detail.payable_block.actual_rent.amount)}</Descriptions.Item>
-              {((order.fee_detail.payable_block && order.fee_detail.payable_block.actual_rent && order.fee_detail.payable_block.actual_rent.tiers) || []).map((tier, idx) => (
-                <Descriptions.Item key={`pt-${idx}`} label={`第${tier.tier}阶梯`}>
-                  ¥{formatCents(tier.rate)}/天 × {tier.days}天 = ¥{formatCents(tier.subtotal)}
+            <div data-testid="settlement-section-payable" style={{ marginTop: 16 }}>
+              <h4>{SETTLEMENT_TEXT.sections.payable}</h4>
+              <Descriptions column={1} size="small">
+                <Descriptions.Item label={SETTLEMENT_TEXT.labels.actualRent}>
+                  <span style={{ color: SETTLEMENT_COLORS.black }}>¥{formatCents(order.fee_detail.payable_block && order.fee_detail.payable_block.actual_rent && order.fee_detail.payable_block.actual_rent.amount)}</span>
                 </Descriptions.Item>
-              ))}
-              {Number(order.fee_detail.payable_block && order.fee_detail.payable_block.discount_amount) > 0 && (
-                <Descriptions.Item label="优惠券抵扣">−¥{formatCents(order.fee_detail.payable_block.discount_amount)}</Descriptions.Item>
-              )}
-              {Number(order.fee_detail.payable_block && order.fee_detail.payable_block.overdue_fee && order.fee_detail.payable_block.overdue_fee.amount) > 0 && (
-                <Descriptions.Item label="逾期费">
-                  ¥{formatCents(order.fee_detail.payable_block.overdue_fee.amount)}
-                  {Number(order.fee_detail.payable_block.overdue_fee.days) > 0 ? `（${order.fee_detail.payable_block.overdue_fee.days}天）` : ''}
+                {((order.fee_detail.payable_block && order.fee_detail.payable_block.actual_rent && order.fee_detail.payable_block.actual_rent.tiers) || []).map((tier, idx) => (
+                  <Descriptions.Item key={`pt-${idx}`} label={`第${tier.tier}阶梯`}>
+                    <span style={{ color: SETTLEMENT_COLORS.gray }}>¥{formatCents(tier.rate)}/天 × {tier.days}天 = ¥{formatCents(tier.subtotal)}</span>
+                  </Descriptions.Item>
+                ))}
+                {Number(payableBlock && payableBlock.discount_amount) > 0 && (
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.couponDiscount}>
+                    <span style={{ color: SETTLEMENT_COLORS.green }}>−¥{formatCents(payableBlock.discount_amount)}</span>
+                  </Descriptions.Item>
+                )}
+                {Number(payableBlock && payableBlock.overdue_fee && payableBlock.overdue_fee.amount) > 0 && (
+                  <Descriptions.Item label={`${SETTLEMENT_TEXT.labels.overdueFee}${Number(payableBlock.overdue_fee.days) > 0 ? `（${payableBlock.overdue_fee.days}天）` : ''}`}>
+                    <span style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(payableBlock.overdue_fee.amount)}</span>
+                  </Descriptions.Item>
+                )}
+                {Number(order.logistics_fee_total) > 0 ? (
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.shippingFeeTotal}>
+                    <span style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(order.logistics_fee_total)}</span>
+                  </Descriptions.Item>
+                ) : Number(payableBlock && payableBlock.shipping_fee && payableBlock.shipping_fee.amount) > 0 ? (
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.shippingFee}>
+                    <span style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(payableBlock.shipping_fee.amount)}</span>
+                  </Descriptions.Item>
+                ) : null}
+                {hasAccounts && payableDamageCents > 0 && (
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.damageFee}>
+                    <span data-testid="amount-damage" style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(payableDamageCents)}</span>
+                  </Descriptions.Item>
+                )}
+                <Descriptions.Item label={SETTLEMENT_TEXT.labels.totalPayable}>
+                  <span data-testid="amount-total-payable" style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(payableTotalCents)}</span>
                 </Descriptions.Item>
+              </Descriptions>
+              {hasAccounts && (
+                <div data-testid="settlement-payable-composition">
+                  <h5>{SETTLEMENT_TEXT.labels.paymentComposition}</h5>
+                  <Descriptions column={1} size="small">
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.pointsUsed}>
+                      <span data-testid="amount-points-consumed" style={{ color: payableComposition.pointsConsumed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                        {formatPoints(payableComposition.pointsConsumed)}
+                        <span data-testid="amount-payable-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(payableComposition.pointsConsumedFaceCents)}）</span>
+                      </span>
+                    </Descriptions.Item>
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.cashPayable}>
+                      <span data-testid="amount-cash-payable" style={{ color: payableComposition.cashPayableCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                        {formatMoney(payableComposition.cashPayableCents)}
+                      </span>
+                    </Descriptions.Item>
+                  </Descriptions>
+                </div>
               )}
-              {Number(order.fee_detail.payable_block && order.fee_detail.payable_block.shipping_fee && order.fee_detail.payable_block.shipping_fee.amount) > 0 && (
-                <Descriptions.Item label="物流费">¥{formatCents(order.fee_detail.payable_block.shipping_fee.amount)}</Descriptions.Item>
-              )}
-              {Number(order.logistics_fee_total) > 0 && (
-                <Descriptions.Item label="物流费（含各段）">¥{formatCents(order.logistics_fee_total)}</Descriptions.Item>
-              )}
-              <Descriptions.Item label="实际应付">¥{formatCents(order.fee_detail.payable_block && order.fee_detail.payable_block.subtotal)}</Descriptions.Item>
-              {order.fee_detail.segment_model && Number(order.fee_detail.discounted_due) > 0 && (
-                <Descriptions.Item label="（折后）应付">¥{formatCents(order.fee_detail.discounted_due)}</Descriptions.Item>
-              )}
-            </Descriptions>
+            </div>
 
-            <h4 style={{ marginTop: 16 }}>净额</h4>
-            <Descriptions column={1} size="small">
-              {order.fee_detail.net_block && order.fee_detail.net_block.direction && order.fee_detail.net_block.direction !== 'none' && (
-                <Descriptions.Item label={order.fee_detail.net_block.direction === 'refund' ? '应退款' : '应补缴'}>
-                  ¥{formatCents(order.fee_detail.net_block.amount)}
-                </Descriptions.Item>
-              )}
-            </Descriptions>
+            {hasAccounts && (
+              <div data-testid="settlement-section-split" style={{ marginTop: 16 }}>
+                <h4>{SETTLEMENT_TEXT.sections.split}</h4>
+                <h5 data-testid="settlement-split-points">{SETTLEMENT_TEXT.split.points}</h5>
+                <Descriptions column={1} size="small">
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.splitPointsUsed}>
+                    <span data-testid="amount-points-used-split" style={{ color: splitAccounts.points.used === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                      {formatPoints(splitAccounts.points.used)}
+                    </span>
+                  </Descriptions.Item>
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.splitPointsConsumed}>
+                    <span data-testid="amount-points-consumed-split" style={{ color: splitAccounts.points.consumed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                      {formatPointFace(splitAccounts.points.consumed, splitAccounts.points.consumedCents)}
+                    </span>
+                  </Descriptions.Item>
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.splitPointsRefund}>
+                    <span data-testid="amount-points-refunded" style={{ color: splitAccounts.points.refund > 0 ? SETTLEMENT_COLORS.green : SETTLEMENT_COLORS.gray }}>
+                      {formatPointFace(splitAccounts.points.refund, splitAccounts.points.refundCents)}
+                    </span>
+                  </Descriptions.Item>
+                </Descriptions>
+                <h5 data-testid="settlement-split-cash">{SETTLEMENT_TEXT.split.cash}</h5>
+                <Descriptions column={1} size="small">
+                  <Descriptions.Item label={SETTLEMENT_TEXT.labels.cashCollected}>
+                    <span data-testid="amount-cash-collected" style={{ color: splitAccounts.cash.collectedCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black }}>
+                      {formatMoney(splitAccounts.cash.collectedCents)}
+                    </span>
+                  </Descriptions.Item>
+                  {cashDirection && cashDirection.key === 'refund' && (
+                    <Descriptions.Item label={cashDirection.label}>
+                      <span data-testid="amount-cash-refund" style={{ color: SETTLEMENT_COLORS.green }}>{formatMoney(splitAccounts.cash.refundableCents)}</span>
+                    </Descriptions.Item>
+                  )}
+                  {cashDirection && cashDirection.key === 'shortfall' && (
+                    <>
+                      <Descriptions.Item label={cashDirection.label}>
+                        <span data-testid="amount-cash-shortfall" style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(splitAccounts.cash.shortfallCents)}</span>
+                      </Descriptions.Item>
+                      {shortfallDetailRows.map((row) => (
+                        <Descriptions.Item key={row.key} label={row.label}>
+                          <span data-testid={`cash-detail-${row.key}`} style={{ color: row.color }}>{formatMoney(row.cents)}</span>
+                        </Descriptions.Item>
+                      ))}
+                    </>
+                  )}
+                  {cashDirection && cashDirection.key === 'none' && (
+                    <Descriptions.Item label={SETTLEMENT_TEXT.labels.noCashAdjustment}>
+                      <span data-testid="amount-cash-none" style={{ color: SETTLEMENT_COLORS.gray }}>{cashDirection.label}</span>
+                    </Descriptions.Item>
+                  )}
+                </Descriptions>
+              </div>
+            )}
           </>
         )}
+      </Card>
 
-        {settlement && (
-          <Descriptions column={2} size="small" style={{ marginTop: 16 }}>
-            {settlement.refund_method && <Descriptions.Item label="退款方式">{settlement.refund_method}</Descriptions.Item>}
-            {settlement.refund_status && <Descriptions.Item label="退款状态">{refundStatusText}</Descriptions.Item>}
-            {Number(settlement.payable_shortfall) > 0 && (
-              <Descriptions.Item label="需补缴">¥{formatCents(settlement.payable_shortfall)}</Descriptions.Item>
+      {(settlement || feeDetail) && (
+        <Card
+          title={SETTLEMENT_TEXT.sections.status}
+          data-testid="settlement-section-status"
+          style={{ marginBottom: 16 }}
+          extra={statusBadge && (
+            <Tag data-testid="settlement-status-badge" style={{ color: statusBadge.color, borderColor: statusBadge.color }}>{statusBadge.text}</Tag>
+          )}
+        >
+          <Descriptions column={2} size="small">
+            {settlement && settlement.refund_method && (
+              <Descriptions.Item label={SETTLEMENT_TEXT.labels.refundMethod}>{settlement.refund_method}</Descriptions.Item>
+            )}
+            {settlement && settlement.refund_status && (
+              <Descriptions.Item label={SETTLEMENT_TEXT.labels.refundStatus}>
+                <span data-testid="refund-status" style={{ color: refundStatusColorValue }}>{refundStatusLabel}</span>
+              </Descriptions.Item>
             )}
           </Descriptions>
-        )}
+          {staffNotice.state === 'pending' && (
+            <div style={{ marginTop: 8 }}>
+              <div data-testid="shortfall-amount" style={{ color: SETTLEMENT_COLORS.red }}>{`${SETTLEMENT_TEXT.labels.shortfallDue} ${formatMoney(staffNotice.amountCents)}`}</div>
+              <div data-testid="shortfall-staff-hint" style={{ color: SETTLEMENT_COLORS.orange }}>{SETTLEMENT_TEXT.labels.staffPendingShortfall}</div>
+            </div>
+          )}
+          {staffNotice.state === 'paid' && (
+            <div data-testid="shortfall-staff-paid-hint" style={{ marginTop: 8, color: SETTLEMENT_COLORS.green }}>
+              {`${SETTLEMENT_TEXT.labels.staffPaidShortfall} ${formatMoney(staffNotice.amountCents)}`}
+            </div>
+          )}
+        </Card>
+      )}
 
-        {['completed', 'returned'].includes(order.status) && ((order.payment_records || []).length > 0 || (order.refund_records || []).length > 0) && (
-          <div style={{ marginTop: 16 }}>
-            <h4>收支明细</h4>
-            {(order.payment_records || []).map((record) => (
-              <div key={record.id}>
-                {record.method === 'waived' ? '优惠券抵扣' : formatPayMethod(record.method)} · ¥{formatCents(record.amount)} · {formatBeijingDateTimeShort(record.created_at)}
-              </div>
-            ))}
-            {(order.refund_records || []).map((record) => (
-              <div key={record.id}>
-                退款{record.method ? `（${record.method}）` : ''} · ¥{formatCents(record.amount)} · {formatBeijingDateTimeShort(record.created_at)}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      {((order.payment_records || []).length > 0 || (order.refund_records || []).length > 0) && (
+        <Card title={SETTLEMENT_TEXT.labels.incomeRecords} data-testid="settlement-records" style={{ marginBottom: 16 }}>
+          {(order.payment_records || []).length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <h4>{SETTLEMENT_TEXT.labels.paymentRecords}</h4>
+              {(order.payment_records || []).map((record) => (
+                <div key={record.id}>
+                  {record.method === 'waived' ? SETTLEMENT_TEXT.labels.couponDiscount : formatPayMethod(record.method)} · ¥{formatCents(record.amount)} · {formatBeijingDateTimeShort(record.created_at)}
+                </div>
+              ))}
+            </div>
+          )}
+          {(order.refund_records || []).length > 0 && (
+            <div>
+              <h4>{SETTLEMENT_TEXT.labels.refundRecords}</h4>
+              {refundGroups.map((group) => (
+                <div key={group.channel} data-testid={`refund-group-${group.channel}`}>
+                  <div><strong>{group.label}</strong></div>
+                  {group.records.map((record) => (
+                    <div key={record.id}>
+                      <span>{formatRefundMethodLabel(record.method)}</span> · <span style={{ color: SETTLEMENT_COLORS.green }}>¥{formatCents(record.amount)}</span> · {formatBeijingDateTimeShort(record.created_at)}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card title="履约信息" style={{ marginBottom: 16 }}>
         {order.damage && (
