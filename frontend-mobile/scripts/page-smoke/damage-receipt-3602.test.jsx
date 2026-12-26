@@ -20,14 +20,20 @@ const ORDER_ID = 'order-3602'
 const REPORT_ID = 'report-3602'
 
 const CANONICAL_DETAILS = {
-  rent_subtotal: 0,
+  rent_subtotal: 100,
   deposit: 0,
-  shipping_fee: 1000,
+  shipping_fee: 100,
   paid_total: 0,
-  damage_amount: 10000,
+  damage_amount: 100,
   deposit_deduction: 0,
-  pay_amount: 11000,
+  pay_amount: 200,
   refund_amount: 0,
+  points_used: 10,
+  points_consumed: 1,
+  points_refund: 9,
+  points_refund_cents: 900,
+  net_cash: -200,
+  net_cash_direction: 'shortfall',
 }
 
 const okJson = (payload) => ({
@@ -55,7 +61,7 @@ const stubPaymentCalculate = () => {
         data: {
           type: 'damage',
           title: '定损赔偿',
-          amount: 11000,
+          amount: 200,
           details: CANONICAL_DETAILS,
           wallet: { promo_points: 0, max_gift_amount: 0, max_gift_ratio: 0.3 },
         },
@@ -78,13 +84,13 @@ const rowHas = (root, label, value) => {
 }
 
 const rowsOk = (root) => (
-  rowHas(root, '租金小计', '¥0.00') &&
-  rowHas(root, '押金', '¥0.00') &&
-  rowHas(root, '物流费', '¥10.00') &&
-  rowHas(root, '已付合计', '¥0.00') &&
-  rowHas(root, '损失评估', '¥100.00') &&
-  rowHas(root, '押金抵扣', '-¥0.00') &&
-  rowHas(root, '需补付', '¥110.00')
+  rowHas(root, '实际租金', '¥1.00') &&
+  rowHas(root, '物流费', '¥1.00') &&
+  rowHas(root, '损坏赔偿', '¥1.00') &&
+  rowHas(root, '本单消耗', '1 点（面值 ¥1.00）') &&
+  rowHas(root, '退还乐币', '9 点（面值 ¥9.00）') &&
+  rowHas(root, '已收现金', '¥0.00') &&
+  rowHas(root, '应补缴现金', '¥2.00')
 )
 
 const damageOrder = () => ({
@@ -176,6 +182,14 @@ const damageNotification = () => ({
       shortfall: 11000,
       refund: 0,
       actual_rent_amount: 0,
+      shipping_fee: 1000,
+      paid_total: 0,
+      payable_total: 11000,
+      points_consumed: 0,
+      points_refund: 0,
+      points_refund_cents: 0,
+      net_cash: -11000,
+      net_cash_direction: 'shortfall',
       status: 'pending',
     },
   },
@@ -202,6 +216,8 @@ const paymentNotification = () => ({
       order_id: ORDER_ID,
       pay_amount: 11000,
       refund_amount: 0,
+      net_cash: -11000,
+      net_cash_direction: 'shortfall',
     }),
   },
   ref: {
@@ -211,6 +227,8 @@ const paymentNotification = () => ({
     order_id: ORDER_ID,
     pay_amount: 11000,
     refund_amount: 0,
+    net_cash: -11000,
+    net_cash_direction: 'shortfall',
   },
 })
 
@@ -257,22 +275,22 @@ describe('R3 H5 支付页 damage 小票', () => {
     )
     await waitFor(() => {
       expect(document.body.textContent).toContain('定损赔偿')
-      expect(document.body.textContent).toContain('租金小计')
+      expect(document.body.textContent).toContain('损坏赔偿')
     }, { timeout: 20000 })
     const text = document.body.textContent || ''
-    const renderOk = text.includes('定损赔偿')
+    const renderOk = text.includes('定损赔偿') && text.includes('乐币明细') && text.includes('现金明细')
     const rows = rowsOk(document.body)
-    const pay110 = rowHas(document.body, '需补付', '¥110.00')
+    const pay200 = text.includes('微信支付 ¥2.00') && !text.includes('损失评估') && !text.includes('押金抵扣') && !text.includes('需补付')
     const no030 = !text.includes('0.30')
     const no180 = !text.includes('180.00')
     emit(`H3602_H5_RENDER=${bit(renderOk)}`)
     emit(`H3602_H5_ROWS_OK=${bit(rows)}`)
-    emit(`H3602_H5_PAY_110=${bit(pay110)}`)
+    emit(`H3602_H5_PAY_110=${bit(pay200)}`)
     emit(`H3602_H5_NO_030=${bit(no030)}`)
     emit(`H3602_H5_NO_180=${bit(no180)}`)
     expect(renderOk).toBe(true)
     expect(rows).toBe(true)
-    expect(pay110).toBe(true)
+    expect(pay200).toBe(true)
     expect(no030).toBe(true)
     expect(no180).toBe(true)
   })
@@ -292,22 +310,22 @@ describe('R4 weapp 支付页 damage 小票', () => {
     )
     await waitFor(() => {
       expect(document.body.textContent).toContain('定损赔偿')
-      expect(document.body.textContent).toContain('租金小计')
+      expect(document.body.textContent).toContain('损坏赔偿')
     }, { timeout: 20000 })
     const text = document.body.textContent || ''
-    const renderOk = text.includes('定损赔偿')
+    const renderOk = text.includes('定损赔偿') && text.includes('乐币明细') && text.includes('现金明细')
     const rows = rowsOk(document.body)
-    const pay110 = rowHas(document.body, '需补付', '¥110.00')
+    const pay200 = text.includes('发起支付 ¥2.00') && !text.includes('损失评估') && !text.includes('押金抵扣') && !text.includes('需补付')
     const no030 = !text.includes('0.30')
     const no180 = !text.includes('180.00')
     emit(`W3602_W_RENDER=${bit(renderOk)}`)
     emit(`W3602_W_ROWS_OK=${bit(rows)}`)
-    emit(`W3602_W_PAY_110=${bit(pay110)}`)
+    emit(`W3602_W_PAY_110=${bit(pay200)}`)
     emit(`W3602_W_NO_030=${bit(no030)}`)
     emit(`W3602_W_NO_180=${bit(no180)}`)
     expect(renderOk).toBe(true)
     expect(rows).toBe(true)
-    expect(pay110).toBe(true)
+    expect(pay200).toBe(true)
     expect(no030).toBe(true)
     expect(no180).toBe(true)
   })
@@ -365,13 +383,20 @@ describe('R5 确认框与消息详情', () => {
     )
     const msgAccept = await waitFor(() => screen.getByText('接受'), { timeout: 20000 })
     const directionText = document.body.textContent || ''
-    const msgDirection110 = directionText.includes('需补缴 ¥110.00')
+    const msgDirection110 = /应补缴现金\s*¥110\.00/.test(directionText)
+      && directionText.includes('损坏赔偿')
+      && !directionText.includes('应退 ¥7')
+      && !directionText.includes('应退款 ¥9')
     emit(`C3602_MSG_DIRECTION_110=${bit(msgDirection110)}`)
     expect(msgDirection110).toBe(true)
     fireEvent.click(msgAccept)
     await waitFor(() => expect(confirmSpy).toHaveBeenCalled(), { timeout: 10000 })
     const msgConfirm = String(confirmSpy.mock.calls[0]?.[0] || '')
-    const msgConfirm110 = msgConfirm.includes('需补缴 ¥110.00') && !msgConfirm.includes('需补缴 ¥100.00')
+    const msgConfirm110 = msgConfirm.includes('应补缴现金 ¥110.00')
+      && msgConfirm.includes('损坏赔偿 ¥100.00')
+      && !msgConfirm.includes('需补缴 ¥110.00')
+      && !msgConfirm.includes('应退 ¥7')
+      && !msgConfirm.includes('应退款 ¥9')
     emit(`C3602_MSG_CONFIRM_110=${bit(msgConfirm110)}`)
     expect(msgConfirm110).toBe(true)
     cleanup()

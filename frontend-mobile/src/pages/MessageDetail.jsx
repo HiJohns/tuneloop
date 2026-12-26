@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { formatCents } from '../utils/money'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { notificationApi, appealsApi } from '../services/api'
@@ -7,6 +6,14 @@ import { dialog, env, eventBus } from '../platform'
 import { formatBeijingDateTimeShort } from '../utils/format'
 import { ArrowLeft, Bell } from 'lucide-react'
 import { View, Text, Button, Textarea } from '@tarojs/components'
+import {
+  SETTLEMENT_TEXT,
+  SETTLEMENT_COLORS,
+  formatMoney,
+  formatPoints,
+  formatPointFace,
+  netCashDirectionLabel,
+} from '../utils/settlementPresentation.mjs'
 
 const typeConfig = {
   damage: { bg: 'bg-red-100', text: 'text-red-600', label: '定损通知' },
@@ -72,18 +79,80 @@ export default function MessageDetail() {
   const damageReport = ref?.damage_report
   const order = ref?.order
 
-  const damageAmount = actionData.damage_amount || damageReport?.damage_amount || 0
-  const deposit = actionData.deposit || order?.deposit || 0
-  // #1858: damage 预览统一取 ref.damage（通知详情后端挂载，与订单详情同源），
-  // 兼容旧响应回退 order.damage——ref.order 原始行不再含有 refund/shortfall。
+  // #3748：只读 ref.damage 分账户字段；现金方向唯一由 net_cash_direction 决定。
   const damagePreview = ref?.damage || order?.damage || null
-  // #1854：补缴额用后端净缺口（damageData.shortfall），非 damage−refund（refund clamp 后恒 0）
+  const damageAmount = Number(damagePreview?.damage_amount ?? actionData.damage_amount ?? damageReport?.damage_amount ?? 0)
+  const deposit = actionData.deposit || order?.deposit || 0
   const shortfall = Number(damagePreview?.shortfall ?? 0)
   const refund = Number(damagePreview?.refund ?? 0)
   const actualRent = Number(damagePreview?.actual_rent_amount ?? 0)
-  // #3602：支付按钮金额优先 action_data.pay_amount（分）→ damage.shortfall（分）→ 旧押金差回退。
-  const rawPayAmount = actionData.pay_amount ?? damagePreview?.shortfall
-  const payAmount = Number(rawPayAmount != null ? rawPayAmount : Math.max(0, damageAmount - deposit))
+  const damageShipping = Number(damagePreview?.shipping_fee ?? 0)
+  const damagePayableTotal = Number(damagePreview?.payable_total ?? 0)
+  const damagePaidTotal = Number(damagePreview?.paid_total ?? 0)
+  const damagePointsUsed = Number(damagePreview?.points_used ?? 0)
+  const damagePointsConsumed = Number(damagePreview?.points_consumed ?? 0)
+  const damagePointsConsumedCents = damagePreview?.points_consumed_cents != null
+    ? Number(damagePreview.points_consumed_cents)
+    : damagePointsConsumed * 100
+  const damagePointsRefund = Number(damagePreview?.points_refund ?? 0)
+  const damagePointsRefundCents = damagePreview?.points_refund_cents != null
+    ? Number(damagePreview.points_refund_cents)
+    : damagePointsRefund * 100
+  const cashDirection = netCashDirectionLabel(
+    damagePreview?.net_cash_direction || actionData.net_cash_direction || ref?.net_cash_direction || 'none'
+  ) || netCashDirectionLabel('none')
+  // #3602：支付按钮金额优先 action_data.pay_amount（分）→ damage.shortfall（分）。
+  const rawPayAmount = actionData.pay_amount ?? ref?.pay_amount ?? damagePreview?.shortfall
+  const payAmount = Number(rawPayAmount != null ? rawPayAmount : 0)
+  const canPay = cashDirection.key === 'shortfall' && payAmount > 0
+
+  // #3748：状态文案按 #3710 映射（deposit_refunding=结算处理中 / refunding=退款处理中 / failed=退款失败）。
+  const orderStatus = order?.status || ref?.order_status || actionData.order_status || ''
+  const refundStatus = actionData.status || (typeof ref?.status === 'string' ? ref.status : '') || ''
+  let statusText = ''
+  let statusColor = SETTLEMENT_COLORS.orange
+  if (orderStatus === 'deposit_refunding') {
+    statusText = SETTLEMENT_TEXT.labels.settling
+  } else if (refundStatus === 'refunding') {
+    statusText = SETTLEMENT_TEXT.labels.refundProcessing
+  } else if (refundStatus === 'failed') {
+    statusText = SETTLEMENT_TEXT.labels.refundFailed
+    statusColor = SETTLEMENT_COLORS.red
+  } else if (refundStatus === 'completed') {
+    statusText = cashDirection.key === 'refund' ? SETTLEMENT_TEXT.labels.refunded : SETTLEMENT_TEXT.labels.completed
+    statusColor = SETTLEMENT_COLORS.green
+  } else if (refundStatus === 'pending') {
+    statusText = cashDirection.key === 'shortfall' ? SETTLEMENT_TEXT.labels.pendingShortfall : SETTLEMENT_TEXT.labels.processing
+  }
+
+  // #3748 D3.4：补缴通知只读 #3710 action_data 新形态（分/点）。
+  const shortfallBreakdown = actionData.breakdown || {}
+  const shortfallRentCents = Number(shortfallBreakdown.rent_after_coupon_cents ?? 0)
+  const shortfallOverdueCents = Number(shortfallBreakdown.overdue_fee_cents ?? 0)
+  const shortfallShippingCents = Number(shortfallBreakdown.shipping_fee_cents ?? 0)
+  const shortfallDamageCents = Number(shortfallBreakdown.damage_amount_cents ?? 0)
+  const shortfallPayableTotalCents = Number(shortfallBreakdown.payable_total_cents ?? 0)
+  const shortfallCashPaidCents = Number(shortfallBreakdown.cash_paid_cents ?? 0)
+  const shortfallPointsUsed = Number(shortfallBreakdown.points_used ?? 0)
+  const shortfallPointsConsumed = Number(shortfallBreakdown.points_consumed ?? 0)
+  const shortfallPointsRefund = Number(shortfallBreakdown.points_refund ?? 0)
+  const shortfallAmountCents = Number(actionData.shortfall_amount ?? 0)
+
+  const buildConfirmMessage = () => {
+    const parts = [`${SETTLEMENT_TEXT.labels.damageFee} ${formatMoney(damageAmount)}`]
+    if (actualRent > 0) parts.push(`${SETTLEMENT_TEXT.labels.actualRent} ${formatMoney(actualRent)}`)
+    if (damagePointsRefund > 0) {
+      parts.push(`${SETTLEMENT_TEXT.labels.splitPointsRefund} ${formatPointFace(damagePointsRefund, damagePointsRefundCents)}`)
+    }
+    if (cashDirection.key === 'shortfall') {
+      parts.push(`${cashDirection.label} ${formatMoney(shortfall)}`)
+    } else if (cashDirection.key === 'refund') {
+      parts.push(`${cashDirection.label} ${formatMoney(refund)}`)
+    } else {
+      parts.push(cashDirection.label)
+    }
+    return parts.join('，')
+  }
 
   const goBack = () => {
     if (env.isMiniProgram) {
@@ -94,13 +163,7 @@ export default function MessageDetail() {
   }
 
   const handleAccept = async () => {
-    const ok = await dialog.confirm(
-      shortfall > 0
-        ? `定损金额 ¥${formatCents(damageAmount)}，实际租期租金 ¥${formatCents(actualRent)}，需补缴 ¥${formatCents(shortfall)}`
-        : refund > 0
-          ? `定损金额 ¥${formatCents(damageAmount)}，应退 ¥${formatCents(refund)}`
-          : `定损金额 ¥${formatCents(damageAmount)}，无额外补缴或退还`
-    )
+    const ok = await dialog.confirm(buildConfirmMessage())
     if (!ok) return
     setAccepting(true)
     try {
@@ -126,9 +189,9 @@ export default function MessageDetail() {
         return
       }
       if (agreeData.order_status === 'deposit_refunding') {
-        dialog.toast('已接受定损，退款将在 3-5 个工作日内原路退回')
+        dialog.toast(`已接受定损，${SETTLEMENT_TEXT.labels.settling}`)
       } else {
-        dialog.toast('已接受定损，订单已完成')
+        dialog.toast(`已接受定损，${SETTLEMENT_TEXT.labels.completed}`)
       }
       goBack()
     } catch (err) {
@@ -278,9 +341,9 @@ export default function MessageDetail() {
               <Text className="text-sm font-medium text-gray-500 mb-2">定损信息</Text>
               <View className="bg-gray-50 rounded-lg p-3 text-sm" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <View className="flex justify-between">
-                  <Text className="text-gray-500">定损金额</Text>
-                  <Text className="font-medium">
-                    ¥{formatCents((damageReport.damage_amount || 0))}
+                  <Text className="text-gray-500">{SETTLEMENT_TEXT.labels.damageFee}</Text>
+                  <Text className="font-medium" style={{ color: SETTLEMENT_COLORS.red }}>
+                    {formatMoney(damageAmount)}
                   </Text>
                 </View>
                 {damageReport.damage_description && (
@@ -297,6 +360,42 @@ export default function MessageDetail() {
             </View>
           )}
 
+          {damagePreview && damageReport && (
+            <View className="border-t pt-4 mb-4">
+              <Text className="text-sm font-medium text-gray-500 mb-2">结算明细</Text>
+              <View className="bg-gray-50 rounded-lg p-3 text-sm" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <Row label={SETTLEMENT_TEXT.labels.actualRent} value={formatMoney(actualRent)} color={SETTLEMENT_COLORS.black} />
+                {damageShipping > 0 && (
+                  <Row label={SETTLEMENT_TEXT.labels.shippingFee} value={formatMoney(damageShipping)} color={SETTLEMENT_COLORS.black} />
+                )}
+                {damagePayableTotal > 0 && (
+                  <Row label={SETTLEMENT_TEXT.labels.totalPayable} value={formatMoney(damagePayableTotal)} color={SETTLEMENT_COLORS.black} bold />
+                )}
+                <Text className="text-xs text-gray-400 font-bold mt-2">{SETTLEMENT_TEXT.split.points}</Text>
+                {damagePointsUsed > 0 && (
+                  <Row label={SETTLEMENT_TEXT.labels.splitPointsUsed} value={formatPoints(damagePointsUsed)} color={SETTLEMENT_COLORS.black} />
+                )}
+                {damagePointsConsumed > 0 && (
+                  <Row label={SETTLEMENT_TEXT.labels.splitPointsConsumed} value={formatPointFace(damagePointsConsumed, damagePointsConsumedCents)} color={SETTLEMENT_COLORS.black} />
+                )}
+                {damagePointsRefund > 0 && (
+                  <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(damagePointsRefund, damagePointsRefundCents)} color={SETTLEMENT_COLORS.green} />
+                )}
+                <Text className="text-xs text-gray-400 font-bold mt-2">{SETTLEMENT_TEXT.split.cash}</Text>
+                <Row label={SETTLEMENT_TEXT.labels.cashCollected} value={formatMoney(damagePaidTotal)} color={damagePaidTotal > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+                {cashDirection.key === 'shortfall' && (
+                  <Row label={cashDirection.label} value={formatMoney(shortfall)} color={cashDirection.color} bold />
+                )}
+                {cashDirection.key === 'refund' && (
+                  <Row label={cashDirection.label} value={formatMoney(refund)} color={cashDirection.color} bold />
+                )}
+                {cashDirection.key === 'none' && (
+                  <Text style={{ color: cashDirection.color, fontSize: 12 }}>{cashDirection.label}</Text>
+                )}
+              </View>
+            </View>
+          )}
+
           {order && (
             <View className="border-t pt-4">
               <Text className="text-sm font-medium text-gray-500 mb-2">订单信息</Text>
@@ -304,34 +403,17 @@ export default function MessageDetail() {
                 {/* #1859: 免押金单显示「免押金」语义（deposit=0 但 deposit_waived 时展示金额易误读） */}
                 <View className="flex justify-between">
                   <Text className="text-gray-500">押金</Text>
-                  <Text className="font-medium">{order.deposit_waived ? '免押金' : `¥${formatCents((order.deposit || 0))}`}</Text>
+                  <Text className="font-medium">{order.deposit_waived ? '免押金' : formatMoney(order.deposit ?? deposit)}</Text>
                 </View>
-                {/* #1859: 结算方向行（定损上下文）。ref.damage 由 #1858 后端挂载
-                    （与订单详情 damage 对象同源）；未部署时优雅降级不渲染。 */}
-                {damageReport && (() => {
-                  const damageInfo = ref?.damage || order?.damage || null
-                  if (!damageInfo) return null
-                  // #3602：后端字段是 shortfall / refund（净额，分），不是 *Amt。
-                  const shortfallCents = Number(damageInfo.shortfall || 0)
-                  const refundCents = Number(damageInfo.refund || 0)
-                  if (shortfallCents > 0) {
-                    return (
-                      <View className="flex justify-between">
-                        <Text className="text-gray-500">结算方向</Text>
-                        <Text className="font-medium" style={{ color: '#dc2626' }}>需补缴 ¥{formatCents(shortfallCents)}</Text>
-                      </View>
-                    )
-                  }
-                  if (refundCents > 0) {
-                    return (
-                      <View className="flex justify-between">
-                        <Text className="text-gray-500">结算方向</Text>
-                        <Text className="font-medium" style={{ color: '#16a34a' }}>应退 ¥{formatCents(refundCents)}</Text>
-                      </View>
-                    )
-                  }
-                  return null
-                })()}
+              </View>
+            </View>
+          )}
+
+          {statusText && (
+            <View className="border-t pt-4">
+              <View className="flex justify-between items-center">
+                <Text className="text-sm font-medium text-gray-500">{SETTLEMENT_TEXT.sections.status}</Text>
+                <Text className="font-medium" style={{ color: statusColor }}>{statusText}</Text>
               </View>
             </View>
           )}
@@ -358,12 +440,12 @@ export default function MessageDetail() {
             </View>
           )}
 
-          {notification.action_type === 'payment' && (
+          {notification.action_type === 'payment' && canPay && (
             <Button
               onClick={handlePayment}
               className="w-full mt-6 py-2.5 bg-brand-primary text-white rounded-lg text-sm font-medium"
             >
-              支付 ¥{formatCents(Math.max(0, payAmount))}
+              支付 {formatMoney(payAmount)}
             </Button>
           )}
 
@@ -486,23 +568,29 @@ export default function MessageDetail() {
             <>
             <View className="mt-4 rounded-xl bg-zinc-50 p-3">
               <View className="text-xs text-zinc-400 font-bold mb-2">结算明细（服务端计算）</View>
-              {actionData.breakdown?.rent !== undefined && (
-                <Row label="租金" value={`¥${formatCents(Number(actionData.breakdown.rent))}`} />
+              <Row label="券后租金" value={formatMoney(shortfallRentCents)} color={SETTLEMENT_COLORS.black} />
+              {shortfallOverdueCents > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.overdueFee} value={formatMoney(shortfallOverdueCents)} color={SETTLEMENT_COLORS.red} />
               )}
-              {Number(actionData.breakdown?.shipping_fee) > 0 && (
-                <Row label="物流费" value={`¥${formatCents(Number(actionData.breakdown.shipping_fee))}`} />
+              {shortfallShippingCents > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.shippingFee} value={formatMoney(shortfallShippingCents)} color={SETTLEMENT_COLORS.black} />
               )}
-              {Number(actionData.breakdown?.overdue_fee) > 0 && (
-                <Row label="逾期费" value={`¥${formatCents(Number(actionData.breakdown.overdue_fee))}`} />
+              {shortfallDamageCents > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.damageFee} value={formatMoney(shortfallDamageCents)} color={SETTLEMENT_COLORS.red} />
               )}
-              {Number(actionData.breakdown?.damage_amount) > 0 && (
-                <Row label="损坏赔偿" value={`¥${formatCents(Number(actionData.breakdown.damage_amount))}`} />
+              <Row label={SETTLEMENT_TEXT.labels.totalPayable} value={formatMoney(shortfallPayableTotalCents)} color={SETTLEMENT_COLORS.black} bold />
+              <Row label={SETTLEMENT_TEXT.labels.cashCollected} value={formatMoney(shortfallCashPaidCents)} color={shortfallCashPaidCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+              {shortfallPointsUsed > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.splitPointsUsed} value={formatPoints(shortfallPointsUsed)} color={SETTLEMENT_COLORS.black} />
               )}
-              {actionData.breakdown?.paid_total !== undefined && (
-                <Row label="已付总额" value={`¥${formatCents(Number(actionData.breakdown.paid_total))}`} />
+              {shortfallPointsConsumed > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.pointsUsed} value={formatPointFace(shortfallPointsConsumed, shortfallPointsConsumed * 100)} color={SETTLEMENT_COLORS.black} />
+              )}
+              {shortfallPointsRefund > 0 && (
+                <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(shortfallPointsRefund, shortfallPointsRefund * 100)} color={SETTLEMENT_COLORS.green} />
               )}
               <View className="border-t border-zinc-200 mt-2 pt-2">
-                <Row label="需补缴" value={`¥${formatCents(Number(actionData.shortfall_amount))}`} color="#dc2626" bold />
+                <Row label={SETTLEMENT_TEXT.labels.shortfallDue} value={formatMoney(shortfallAmountCents)} color={SETTLEMENT_COLORS.red} bold />
               </View>
             </View>
             <Button
@@ -515,7 +603,7 @@ export default function MessageDetail() {
                 const isRepair = actionData.order_type === 'repair_service' || notification.ref_type === 'repair'
                 if (env.isMiniProgram) {
                   Taro.redirectTo({ url: isRepair
-                    ? `/pages-weapp/payment/index?type=repair_service&order_id=${orderId}`
+                    ? `/pages-weapp/payment/index?type=repair_service&id=${orderId}`
                     : `/pages-weapp/payment/index?type=payment_shortfall&id=${orderId}` })
                 } else {
                   navigate(isRepair

@@ -14,6 +14,17 @@ import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
 import MembershipBenefitsCard from '../components/MembershipBenefitsCard'
+import {
+  SETTLEMENT_TEXT,
+  SETTLEMENT_COLORS,
+  formatMoney,
+  formatPoints,
+  formatPointFace,
+  netCashDirectionLabel,
+  readSplitAccounts,
+  readPayableDamageCents,
+  cashShortfallDetailRows,
+} from '../utils/settlementPresentation.mjs'
 import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
@@ -202,6 +213,18 @@ export default function Payment() {
     isRefund,
   })
 
+  // #3748: 结算页只读服务端分账户字段；现金方向唯一由 net_cash_direction 决定。
+  const details = data.details || {}
+  const damageDirection = netCashDirectionLabel(details.net_cash_direction || 'none') || netCashDirectionLabel('none')
+  const damagePayCents = Number(details.pay_amount ?? data.amount ?? 0)
+  const showDamagePay = damageDirection.key === 'shortfall' && damagePayCents > 0
+  const shortfallAmountCents = Number(details.shortfall_amount ?? data.amount ?? 0)
+  const refundCashCents = isRefund
+    ? Number((pType === 'deposit-refund' ? details.deposit : details.cash_refundable) ?? data.amount ?? 0)
+    : 0
+  const primaryPayCents = pType === 'damage' ? damagePayCents : pType === 'payment_shortfall' ? shortfallAmountCents : cashAmount
+  const showBottomAction = pType === 'appeal' ? true : isRefund ? refundCashCents > 0 : pType === 'damage' ? showDamagePay : true
+
   return (
     <div className="min-h-screen" style={{ paddingBottom: 100, backgroundColor: '#FDFBF7' }}>
       <div className="px-4 py-3 flex items-center" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
@@ -217,7 +240,7 @@ export default function Payment() {
 
         {data.details && (
           <>
-            {renderDetailsBlock(data.details, data.type)}
+            {renderDetailsBlock(data.details, data.type, data)}
             {data.type === 'rent' && data.details.pricing_breakdown && (
               <div className="border-t border-zinc-100 mt-2 pt-2">
                 <Row label={t("合计")} value={`¥${formatCents(Number(data.amount))}`} bold />
@@ -228,38 +251,10 @@ export default function Payment() {
 
         {isRefund && (
           <div className="mt-2">
-            {data.details?.cancel_refund && (
-              <>
-                <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{t("原支付明细")}</div>
-                {data.details.total_paid !== undefined && (
-                  <Row label={t("原支付总额")} value={`¥${formatCents(Number(data.details.total_paid))}`} />
-                )}
-                {data.details.cash_paid !== undefined && Number(data.details.cash_paid) > 0 && (
-                  <Row label={t("  现金")} value={`¥${formatCents(Number(data.details.cash_paid))}`} />
-                )}
-                {data.details.prepaid_used !== undefined && Number(data.details.prepaid_used) > 0 && (
-                  <Row label={t("  预付点")} value={`¥${formatCents(Number(data.details.prepaid_used))}`} />
-                )}
-                {data.details.gift_used !== undefined && Number(data.details.gift_used) > 0 && (
-                  <Row label={t("  赠点")} value={`¥${formatCents(Number(data.details.gift_used))}`} />
-                )}
-                <div className="text-xs text-zinc-400 font-bold mt-3 mb-1">{t("退款明细（原路退回）")}</div>
-              </>
+            {renderRefundBlock(data.details, pType)}
+            {refundCashCents > 0 && (
+              <div className="text-xs text-zinc-400 mt-2">{t("退款完成后将按实付现金发放返点赠点，可在会员中心查看。")}</div>
             )}
-            {data.details?.cash_refundable !== undefined && Number(data.details.cash_refundable) > 0 && (
-              <Row label={t("退现金（微信原路）")} value={`¥${formatCents(Number(data.details.cash_refundable))}`} />
-            )}
-            {data.details?.prepaid_refunded !== undefined && Number(data.details.prepaid_refunded) > 0 && (
-              <Row label={t("退回预付点")} value={`+¥${formatCents(Number(data.details.prepaid_refunded))}`} color="#16a34a" />
-            )}
-            {data.details?.gift_refunded !== undefined && Number(data.details.gift_refunded) > 0 && (
-              <Row label={t("退回赠点")} value={`+¥${formatCents(Number(data.details.gift_refunded))}`} color="#16a34a" />
-            )}
-            {data.details?.gift_cap !== undefined && Number(data.details.gift_cap) > 0 && (
-              <Row label={t("赠点抵扣（按当前级别比例）")} value={`${Number(data.details.gift_cap).toFixed(0)} 点`} color="#16a34a" />
-            )}
-            <Row label={t("退款金额")} value={`¥${formatCents(Number(data.amount))}`} bold />
-            <div className="text-xs text-zinc-400 mt-2">{t("退款完成后将按实付现金发放返点赠点，可在会员中心查看。")}</div>
           </div>
         )}
       </div>
@@ -323,7 +318,7 @@ export default function Payment() {
         </div>
       )}
 
-      {isRefund && (
+      {isRefund && refundCashCents > 0 && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
           <div className="text-sm font-bold text-black mb-2">{t("退款说明")}</div>
           <div className="text-xs text-zinc-500">
@@ -352,25 +347,15 @@ export default function Payment() {
         </div>
       )}
 
+      {showBottomAction && (
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4 safe-area-pb">
         {isRefund ? (
-          data.details?.cancel_refund ? (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                style={{ flex: 1, paddingTop: 14, paddingBottom: 14, backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16, border: 'none', outline: 'none' }}
-                onClick={handleRefund}
-              >
-                {t("确认退款 ¥")}{formatCents(Number(cashAmount))}
-              </button>
-            </div>
-          ) : (
           <button
             style={{ width: '100%', paddingTop: 14, paddingBottom: 14, backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16, border: 'none', outline: 'none' }}
             onClick={handleRefund}
           >
-            {t("确认退款 ¥")}{formatCents(Number(cashAmount))}
+            {t("确认退款 ¥")}{formatCents(Number(refundCashCents))}
           </button>
-          )
         ) : pType === 'appeal' ? (
           <button
             style={{ width: '100%', paddingTop: 14, paddingBottom: 14, backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16, border: 'none', outline: 'none' }}
@@ -380,20 +365,21 @@ export default function Payment() {
           </button>
         ) : (
           <button
-            style={{ width: '100%', paddingTop: 14, paddingBottom: 14, color: '#fff', fontWeight: 900, fontSize: 16, borderRadius: 16, border: 'none', outline: 'none', backgroundColor: payBlocked ? '#d4d4d8' : cashAmount > 0 ? '#B98E5F' : '#16a34a' }}
+            style={{ width: '100%', paddingTop: 14, paddingBottom: 14, color: '#fff', fontWeight: 900, fontSize: 16, borderRadius: 16, border: 'none', outline: 'none', backgroundColor: payBlocked ? '#d4d4d8' : primaryPayCents > 0 ? '#B98E5F' : '#16a34a' }}
             disabled={payBlocked}
-            onClick={() => { if (payBlocked) return; doPay(cashAmount) }}
+            onClick={() => { if (payBlocked) return; doPay(primaryPayCents) }}
           >
             {payBlocked
               ? t('请先完成微信信用评测')
-              : pType === 'damage' && cashAmount <= 0
-                ? '无需支付 ¥0'
+              : (pType === 'damage' || pType === 'payment_shortfall')
+                ? `微信支付 ${formatMoney(primaryPayCents)}`
                 : cashAmount > 0
                   ? `微信支付 ¥${formatCents(Number(cashAmount))}`
                   : '确认支付 ¥0（使用点数）'}
           </button>
         )}
       </div>
+      )}
       {qrPay && (
         <PayQrOverlay
           pay={qrPay}
@@ -587,7 +573,7 @@ function Row({ label, value, color, bold, valueSize }) {
   )
 }
 
-function renderDetailsBlock(details, type) {
+function renderDetailsBlock(details, type, data) {
   // #3399：维修服务单补缴明细（与服务端 /pay/calculate type=repair_service 对齐，
   // items 由服务端权威给出；与 weapp renderDetailsBlock 的 repair_service 分支等价）。
   if (type === 'repair_service') {
@@ -646,38 +632,83 @@ function renderDetailsBlock(details, type) {
     )
   }
   if (type === 'damage') {
-    // #3602: details 全为扁平分字段（与后端 computeDamageBreakdown 同源）。
+    // #3748: 只读服务端分账户字段；现金方向唯一由 net_cash_direction 决定。
+    const direction = netCashDirectionLabel(details.net_cash_direction || 'none') || netCashDirectionLabel('none')
+    const paidCents = Number(details.paid_total || 0)
+    const pointsUsed = Number(details.points_used || 0)
+    const pointsConsumed = Number(details.points_consumed || 0)
+    const pointsConsumedCents = details.points_consumed_cents != null ? Number(details.points_consumed_cents) : pointsConsumed * 100
+    const pointsRefund = Number(details.points_refund || 0)
+    const pointsRefundCents = details.points_refund_cents != null ? Number(details.points_refund_cents) : pointsRefund * 100
     return (
       <div>
-        <div className="opacity-50">
-          <Row label={t("租金小计")} value={`¥${formatCents(Number(details.rent_subtotal || 0))}`} />
-          <Row label={t("押金")} value={`¥${formatCents(Number(details.deposit || 0))}`} />
-          <Row label={t("物流费")} value={`¥${formatCents(Number(details.shipping_fee || 0))}`} />
-          <Row label={t("已付合计")} value={`¥${formatCents(Number(details.paid_total || 0))}`} bold />
-        </div>
-        <div className="border-t border-zinc-100 pt-2 mt-1">
-          <Row label={t("损失评估")} value={`¥${formatCents(Number(details.damage_amount || 0))}`} />
-          <Row label={t("押金抵扣")} value={`-¥${formatCents(Number(details.deposit_deduction || 0))}`} />
-          <Row label={t("需补付")} value={`¥${formatCents(Number(details.pay_amount || 0))}`} bold color="#dc2626" />
-        </div>
+        <Row label={SETTLEMENT_TEXT.labels.actualRent} value={formatMoney(details.rent_subtotal)} color={SETTLEMENT_COLORS.black} />
+        <Row label={SETTLEMENT_TEXT.labels.shippingFee} value={formatMoney(details.shipping_fee)} color={SETTLEMENT_COLORS.black} />
+        <Row label={SETTLEMENT_TEXT.labels.damageFee} value={formatMoney(details.damage_amount)} color={SETTLEMENT_COLORS.red} />
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.points}</div>
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsUsed} value={formatPoints(pointsUsed)} color={pointsUsed > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsConsumed} value={formatPointFace(pointsConsumed, pointsConsumedCents)} color={pointsConsumed > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(pointsRefund, pointsRefundCents)} color={pointsRefund > 0 ? SETTLEMENT_COLORS.green : SETTLEMENT_COLORS.gray} />
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.cash}</div>
+        <Row label={SETTLEMENT_TEXT.labels.cashCollected} value={formatMoney(paidCents)} color={paidCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        {direction.key === 'shortfall' && (
+          <Row label={direction.label} value={formatMoney(details.pay_amount)} color={direction.color} bold />
+        )}
+        {direction.key === 'refund' && (
+          <Row label={direction.label} value={formatMoney(details.refund_amount)} color={direction.color} bold />
+        )}
+        {direction.key === 'none' && (
+          <div style={{ color: direction.color, fontSize: 13, padding: '4px 0' }}>{direction.label}</div>
+        )}
       </div>
     )
   }
   if (type === 'appeal') {
-    // Appeal resolution receipt (#1576).
+    // #3748: calculate 分账户对象（payable_account / points_account / cash_account）。
+    const split = readSplitAccounts(details)
+    const payable = details.payable_account || {}
+    const payableTotalCents = payable.payable_total_cents != null
+      ? Number(payable.payable_total_cents)
+      : Number(details.payable_block?.subtotal || 0)
+    const damageCents = readPayableDamageCents(details)
+    const direction = netCashDirectionLabel(split.cash.direction || details.net_cash_direction || 'none') || netCashDirectionLabel('none')
+    const shortfallRows = direction.key === 'shortfall' ? cashShortfallDetailRows(details) : []
     return (
       <div>
-        <Row label={t("实际租期")} value={`${Number(details.actual_rent_days || 0)} 天`} />
-        <Row label={t("实际租金")} value={`¥${formatCents(Number(details.actual_rent_amount || 0))}`} />
-        {Number(details.damage_deducted || 0) > 0 && (
-          <Row label={t("损坏扣款")} value={`-¥${formatCents(Number(details.damage_deducted))}`} color="#dc2626" />
+        <Row label={SETTLEMENT_TEXT.labels.actualRent} value={formatMoney(payable.rent_after_coupon_cents)} color={SETTLEMENT_COLORS.black} />
+        {Number(payable.coupon_discount_cents || 0) > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.couponDiscount} value={`-${formatMoney(payable.coupon_discount_cents)}`} color={SETTLEMENT_COLORS.green} />
         )}
-        {Number(details.overdue_fee || 0) > 0 && (
-          <Row label={t("逾期费用")} value={`-¥${formatCents(Number(details.overdue_fee))}`} color="#dc2626" />
+        {Number(payable.overdue_fee_cents || 0) > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.overdueFee} value={formatMoney(payable.overdue_fee_cents)} color={SETTLEMENT_COLORS.red} />
         )}
-        <div className="border-t border-zinc-100 pt-2 mt-1">
-          <Row label={t("退款金额")} value={`¥${formatCents(Number(details.cash_refundable || 0))}`} bold color="#3b82f6" />
-        </div>
+        {Number(payable.shipping_fee_cents || 0) > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.shippingFee} value={formatMoney(payable.shipping_fee_cents)} color={SETTLEMENT_COLORS.black} />
+        )}
+        {damageCents > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.damageFee} value={formatMoney(damageCents)} color={SETTLEMENT_COLORS.red} />
+        )}
+        <Row label={SETTLEMENT_TEXT.labels.totalPayable} value={formatMoney(payableTotalCents)} bold color={SETTLEMENT_COLORS.black} />
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.points}</div>
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsUsed} value={formatPoints(split.points.used)} color={split.points.used > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsConsumed} value={formatPointFace(split.points.consumed, split.points.consumedCents)} color={split.points.consumed > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(split.points.refund, split.points.refundCents)} color={split.points.refund > 0 ? SETTLEMENT_COLORS.green : SETTLEMENT_COLORS.gray} />
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.cash}</div>
+        <Row label={SETTLEMENT_TEXT.labels.cashCollected} value={formatMoney(split.cash.collectedCents)} color={split.cash.collectedCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        {direction.key === 'shortfall' && (
+          <>
+            <Row label={direction.label} value={formatMoney(split.cash.shortfallCents)} color={direction.color} bold />
+            {shortfallRows.map((row) => (
+              <Row key={row.key} label={`  ${row.label}`} value={formatMoney(row.cents)} color={SETTLEMENT_COLORS.red} valueSize="12px" />
+            ))}
+          </>
+        )}
+        {direction.key === 'refund' && (
+          <Row label={direction.label} value={formatMoney(split.cash.refundableCents)} color={direction.color} bold />
+        )}
+        {direction.key === 'none' && (
+          <div style={{ color: direction.color, fontSize: 13, padding: '4px 0' }}>{direction.label}</div>
+        )}
       </div>
     )
   }
@@ -709,25 +740,92 @@ function renderDetailsBlock(details, type) {
     )
   }
   if (type === 'payment_shortfall') {
-    // #1748 L-04C 流程 3: 补缴支付确认页明细（全部来自服务端 calculate）。
+    // #3748: 补缴构成只读服务端 details；补缴额取 shortfall_amount（缺省回退 data.amount）。
+    const shortfallCents = details.shortfall_amount != null ? Number(details.shortfall_amount) : Number(data?.amount ?? 0)
+    const rentCents = Number(details.rent || 0)
+    const overdueCents = Number(details.overdue_fee || 0)
+    const shippingCents = Number(details.shipping_fee || 0)
+    const damageCents = Number(details.damage_amount || 0)
+    const payableTotalCents = Number(details.payable_total || 0)
+    const cashPaidCents = Number(details.cash_paid_collected ?? details.paid_total ?? 0)
+    const pointsConsumed = Number(details.points_consumed || 0)
+    const pointsRefund = Number(details.points_refund || 0)
     return (
       <div>
-        <Row label={t("实际租金")} value={`¥${formatCents(Number(details.rent || 0))}`} />
-        {Number(details.shipping_fee || 0) > 0 && (
-          <Row label={t("物流费")} value={`¥${formatCents(Number(details.shipping_fee))}`} />
+        <Row label={t("券后租金")} value={formatMoney(rentCents)} color={SETTLEMENT_COLORS.black} />
+        {overdueCents > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.overdueFee} value={formatMoney(overdueCents)} color={SETTLEMENT_COLORS.red} />
         )}
-        {Number(details.overdue_fee || 0) > 0 && (
-          <Row label={t("逾期费")} value={`¥${formatCents(Number(details.overdue_fee))}`} />
+        {shippingCents > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.shippingFee} value={formatMoney(shippingCents)} color={SETTLEMENT_COLORS.black} />
         )}
-        {Number(details.damage_amount || 0) > 0 && (
-          <Row label={t("损坏赔偿")} value={`¥${formatCents(Number(details.damage_amount))}`} />
+        {damageCents > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.damageFee} value={formatMoney(damageCents)} color={SETTLEMENT_COLORS.red} />
         )}
-        <Row label={t("已付总额")} value={`¥${formatCents(Number(details.paid_total || 0))}`} />
+        <Row label={SETTLEMENT_TEXT.labels.totalPayable} value={formatMoney(payableTotalCents)} bold color={SETTLEMENT_COLORS.black} />
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.points}</div>
+        {pointsConsumed > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.pointsUsed} value={formatPointFace(pointsConsumed, pointsConsumed * 100)} color={SETTLEMENT_COLORS.black} />
+        )}
+        {pointsRefund > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(pointsRefund, pointsRefund * 100)} color={SETTLEMENT_COLORS.green} />
+        )}
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.cash}</div>
+        <Row label={SETTLEMENT_TEXT.labels.cashCollected} value={formatMoney(cashPaidCents)} color={cashPaidCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
         <div className="border-t border-zinc-100 pt-2 mt-1">
-          <Row label={t("需补缴")} value={`¥${formatCents(Number(details.shortfall_amount || 0))}`} bold color="#dc2626" />
+          <Row label={SETTLEMENT_TEXT.labels.shortfallDue} value={formatMoney(shortfallCents)} bold color={SETTLEMENT_COLORS.red} />
         </div>
       </div>
     )
   }
   return null
+}
+
+function renderRefundBlock(details, pType) {
+  const d = details || {}
+  if (pType === 'deposit-refund') {
+    const depositCents = Number(d.deposit ?? 0)
+    return (
+      <div>
+        <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.cash}</div>
+        <Row label={SETTLEMENT_TEXT.labels.deposit} value={formatMoney(depositCents)} color={depositCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray} />
+        {depositCents > 0 && (
+          <Row label={SETTLEMENT_TEXT.labels.cashRefund} value={formatMoney(depositCents)} color={SETTLEMENT_COLORS.green} bold />
+        )}
+        {d.refunded && (
+          <div style={{ color: SETTLEMENT_COLORS.green, fontSize: 13, padding: '4px 0' }}>{SETTLEMENT_TEXT.labels.refunded}</div>
+        )}
+      </div>
+    )
+  }
+  const cashRefund = Number(d.cash_refundable || 0)
+  const pointsRefund = Number(d.points_refunded || 0)
+  const pointsRefundCents = d.points_refunded_cents != null ? Number(d.points_refunded_cents) : pointsRefund * 100
+  const cashPaid = Number(d.cash_paid || 0)
+  const prepaidUsed = Number(d.prepaid_used || 0)
+  const giftUsed = Number(d.gift_used || 0)
+  return (
+    <div>
+      {d.cancel_refund && (
+        <>
+          <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{t("原支付明细")}</div>
+          {cashPaid > 0 && <Row label={SETTLEMENT_TEXT.labels.cashPaid} value={formatMoney(cashPaid)} color={SETTLEMENT_COLORS.black} />}
+          {prepaidUsed > 0 && <Row label={SETTLEMENT_TEXT.labels.prepaidPoints} value={formatMoney(prepaidUsed)} color={SETTLEMENT_COLORS.black} />}
+          {giftUsed > 0 && <Row label={t("赠点")} value={formatMoney(giftUsed)} color={SETTLEMENT_COLORS.black} />}
+        </>
+      )}
+      {cashRefund > 0 && (
+        <>
+          <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.cash}</div>
+          <Row label={SETTLEMENT_TEXT.labels.cashRefund} value={formatMoney(cashRefund)} color={SETTLEMENT_COLORS.green} bold />
+        </>
+      )}
+      {pointsRefund > 0 && (
+        <>
+          <div className="text-xs text-zinc-400 font-bold mt-2 mb-1">{SETTLEMENT_TEXT.split.points}</div>
+          <Row label={SETTLEMENT_TEXT.labels.splitPointsRefund} value={formatPointFace(pointsRefund, pointsRefundCents)} color={SETTLEMENT_COLORS.green} bold />
+        </>
+      )}
+    </div>
+  )
 }
