@@ -1,6 +1,23 @@
 import { useState, useEffect, useCallback } from 'react'
 import { formatCents } from '../../utils/money'
-import { formatRefundMethodLabel } from '../../utils/refundDisplay'
+import { formatRefundMethodLabel, REFUND_CHANNEL_LABELS, refundChannelOf } from '../../utils/refundDisplay'
+import {
+  SETTLEMENT_TEXT,
+  SETTLEMENT_COLORS,
+  formatMoney,
+  formatPoints,
+  hasSettlementAccounts,
+  readPaidComposition,
+  readPayableComposition,
+  readSplitAccounts,
+  readPayableDamageCents,
+  cashShortfallDetailRows,
+  netCashDirectionLabel,
+  settlementStatusBadge,
+  refundStatusText,
+  refundStatusColor,
+  staffShortfallNotice,
+} from '../../utils/settlementPresentation.mjs'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView, Image, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError, downloadOrderAgreement } from '../../services/api'
@@ -408,6 +425,21 @@ export default function OrderDetail() {
   // Actual rent days come from the server for ALL statuses (#1739):
   // GetOrder derives them from settlement → pricing breakdown → delivered→returned.
   const actualRentDays = order.actual_rent_days ?? 0
+  const settlement = order.settlement
+  const feeDetail = order.fee_detail
+  const hasAccounts = hasSettlementAccounts(feeDetail)
+  const paidComposition = hasAccounts ? readPaidComposition(feeDetail, settlement) : null
+  const payableComposition = hasAccounts ? readPayableComposition(feeDetail) : null
+  const splitAccounts = hasAccounts ? readSplitAccounts(feeDetail) : null
+  const payableDamageCents = hasAccounts ? readPayableDamageCents(feeDetail) : 0
+  const shortfallDetailRows = hasAccounts ? cashShortfallDetailRows(feeDetail) : []
+  const payableSubtotalRaw = feeDetail?.payable_block?.subtotal
+  const payableTotalCents = payableSubtotalRaw !== undefined && payableSubtotalRaw !== null
+    ? payableSubtotalRaw
+    : (feeDetail?.payable_account?.payable_total_cents ?? 0)
+  const cashDirection = splitAccounts ? netCashDirectionLabel(splitAccounts.cash.direction) : null
+  const statusBadge = settlementStatusBadge(order)
+  const staffNotice = staffShortfallNotice(order)
 
   // #1857: 业务日历日=北京（docs/spec/api/api.md 约定，与后端 time.Local=Asia/Shanghai 对齐）。
   // end_date 为租期末日（含当天），仅当北京今天严格晚于 end_date 才判超期；
@@ -576,80 +608,240 @@ export default function OrderDetail() {
         <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 16, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
           <Text style={{ fontSize: 16, fontWeight: '900', color: '#000', marginBottom: 16 }}>费用明细</Text>
 
-          {/* #1803 T3: fee_detail 三段统一明细（单一数据源，服务端计算，前端只读） */}
+          {/* #3747: 四段式金额区（实付 / 实际应付 / 分账结算 / 状态在下方） */}
           {order.fee_detail && (
             <>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 12, marginBottom: 4 }}>实付部分</Text>
-              <Row
-                label={`合同租金 ¥${formatCents(Number(order.fee_detail.paid_block?.contract_rent?.amount))}${order.fee_detail.paid_block?.contract_rent?.date ? `（${formatBeijingDate(order.fee_detail.paid_block.contract_rent.date)}）` : ''}`}
-              />
-              {(order.fee_detail.paid_block?.contract_rent?.tiers || []).map((tier, i) => (
+              <View data-testid="settlement-section-paid">
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 12, marginBottom: 4 }}>{SETTLEMENT_TEXT.sections.paid}</Text>
                 <Row
-                  key={`ct-${i}`}
-                  indent
-                  label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
-                  value={`¥${formatCents(Number(tier.subtotal))}`}
+                  label={`${SETTLEMENT_TEXT.labels.contractRent}${order.fee_detail.paid_block?.contract_rent?.date ? `（${formatBeijingDate(order.fee_detail.paid_block.contract_rent.date)}）` : ''}`}
+                  value={formatMoney(order.fee_detail.paid_block?.contract_rent?.amount)}
+                  color={SETTLEMENT_COLORS.black}
                 />
-              ))}
-              {Number(order.fee_detail.paid_block?.contract_rent?.discount_amount) > 0 && (
-                <Row indent label="优惠券抵扣" value={`−¥${formatCents(Number(order.fee_detail.paid_block.contract_rent.discount_amount))}`} color="#16a34a" />
-              )}
-              <Row label={Number(order.fee_detail.paid_block?.deposit?.amount) === 0 ? '押金：免押金' : '押金'} value={`¥${formatCents(Number(order.fee_detail.paid_block?.deposit?.amount))}`} />
-              {(order.fee_detail.paid_block?.renewals || []).map((r, i) => (
-                <View key={`ren-${i}`}>
-                  <Row label={`续费 ¥${formatCents(Number(r.amount))}`} />
-                  {(r.tiers || []).map((tier, j) => (
+                {(order.fee_detail.paid_block?.contract_rent?.tiers || []).map((tier, i) => (
+                  <Row
+                    key={`ct-${i}`}
+                    indent
+                    label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
+                    value={formatMoney(tier.subtotal)}
+                    color={SETTLEMENT_COLORS.gray}
+                  />
+                ))}
+                {Number(order.fee_detail.paid_block?.contract_rent?.discount_amount) > 0 && (
+                  <Row indent label={SETTLEMENT_TEXT.labels.couponDiscount} value={`−¥${formatCents(Number(order.fee_detail.paid_block.contract_rent.discount_amount))}`} color={SETTLEMENT_COLORS.green} />
+                )}
+                <Row
+                  label={Number(order.fee_detail.paid_block?.deposit?.amount) === 0 ? SETTLEMENT_TEXT.labels.depositWaived : SETTLEMENT_TEXT.labels.deposit}
+                  value={formatMoney(order.fee_detail.paid_block?.deposit?.amount)}
+                  color={Number(order.fee_detail.paid_block?.deposit?.amount) === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                />
+                {(order.fee_detail.paid_block?.renewals || []).map((r, i) => (
+                  <View key={`ren-${i}`}>
+                    <Row label={`${SETTLEMENT_TEXT.labels.renewal} ${formatMoney(r.amount)}`} color={SETTLEMENT_COLORS.black} />
+                    {(r.tiers || []).map((tier, j) => (
+                      <Row
+                        key={`rt-${j}`}
+                        indent
+                        label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
+                        value={formatMoney(tier.subtotal)}
+                        color={SETTLEMENT_COLORS.gray}
+                      />
+                    ))}
+                    {Number(r.discount_amount) > 0 && (
+                      <Row indent label={SETTLEMENT_TEXT.labels.couponDiscount} value={`−¥${formatCents(Number(r.discount_amount))}`} color={SETTLEMENT_COLORS.green} />
+                    )}
+                  </View>
+                ))}
+                <Row
+                  label={SETTLEMENT_TEXT.labels.totalPaid}
+                  value={formatMoney(order.fee_detail.paid_block?.subtotal || 0)}
+                  valueTestId="amount-total-paid"
+                  color={SETTLEMENT_COLORS.black}
+                />
+                {hasAccounts && (
+                  <View data-testid="settlement-paid-composition">
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 6, marginBottom: 2 }}>{SETTLEMENT_TEXT.labels.paymentComposition}</Text>
                     <Row
-                      key={`rt-${j}`}
                       indent
-                      label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
-                      value={`¥${formatCents(Number(tier.subtotal))}`}
+                      label={SETTLEMENT_TEXT.labels.pointsUsed}
+                      valueTestId="amount-points-used"
+                      color={paidComposition.pointsUsed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                      value={(
+                        <>
+                          {formatPoints(paidComposition.pointsUsed)}
+                          <Text data-testid="amount-points-used-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(paidComposition.pointsUsedFaceCents)}）</Text>
+                        </>
+                      )}
                     />
-                  ))}
-                  {Number(r.discount_amount) > 0 && (
-                    <Row indent label="优惠券抵扣" value={`−¥${formatCents(Number(r.discount_amount))}`} color="#16a34a" />
+                    <Row
+                      indent
+                      label={SETTLEMENT_TEXT.labels.cashPaid}
+                      value={formatMoney(paidComposition.cashPaidCollectedCents)}
+                      valueTestId="amount-cash-paid"
+                      color={paidComposition.cashPaidCollectedCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                    />
+                    {paidComposition.prepaidUsedCents > 0 && (
+                      <Row
+                        indent
+                        label={SETTLEMENT_TEXT.labels.prepaidPoints}
+                        value={formatMoney(paidComposition.prepaidUsedCents)}
+                        valueTestId="amount-prepaid-used"
+                        color={SETTLEMENT_COLORS.black}
+                      />
+                    )}
+                  </View>
+                )}
+              </View>
+
+              <View data-testid="settlement-section-payable">
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>{SETTLEMENT_TEXT.sections.payable}</Text>
+                <Row label={SETTLEMENT_TEXT.labels.actualRent} value={formatMoney(order.fee_detail.payable_block?.actual_rent?.amount)} color={SETTLEMENT_COLORS.black} />
+                {(order.fee_detail.payable_block?.actual_rent?.tiers || []).map((tier, i) => (
+                  <Row
+                    key={`pr-${i}`}
+                    indent
+                    label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
+                    value={formatMoney(tier.subtotal)}
+                    color={SETTLEMENT_COLORS.gray}
+                  />
+                ))}
+                {Number(order.fee_detail.payable_block?.discount_amount) > 0 && (
+                  <Row indent label={SETTLEMENT_TEXT.labels.couponDiscount} value={`−¥${formatCents(Number(order.fee_detail.payable_block.discount_amount))}`} color={SETTLEMENT_COLORS.green} />
+                )}
+                {Number(order.fee_detail.payable_block?.overdue_fee?.amount) > 0 && (
+                  <Row
+                    label={`${SETTLEMENT_TEXT.labels.overdueFee}${Number(order.fee_detail.payable_block.overdue_fee.days) > 0 ? `（${order.fee_detail.payable_block.overdue_fee.days}天）` : ''}`}
+                    value={formatMoney(order.fee_detail.payable_block.overdue_fee.amount)}
+                    valueTestId="amount-overdue-fee"
+                    color={SETTLEMENT_COLORS.red}
+                  />
+                )}
+                {Number(order.logistics_fee_total) > 0 ? (
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.shippingFeeTotal}
+                    value={formatMoney(order.logistics_fee_total)}
+                    valueTestId="amount-shipping-fee"
+                    color={SETTLEMENT_COLORS.black}
+                  />
+                ) : Number(order.fee_detail.payable_block?.shipping_fee?.amount) > 0 ? (
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.shippingFee}
+                    value={formatMoney(order.fee_detail.payable_block.shipping_fee.amount)}
+                    valueTestId="amount-shipping-fee"
+                    color={SETTLEMENT_COLORS.black}
+                  />
+                ) : null}
+                {hasAccounts && payableDamageCents > 0 && (
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.damageFee}
+                    value={formatMoney(payableDamageCents)}
+                    valueTestId="amount-damage"
+                    color={SETTLEMENT_COLORS.red}
+                  />
+                )}
+                <Row
+                  label={SETTLEMENT_TEXT.labels.totalPayable}
+                  value={formatMoney(payableTotalCents)}
+                  valueTestId="amount-total-payable"
+                  color={SETTLEMENT_COLORS.black}
+                />
+                {hasAccounts && (
+                  <View data-testid="settlement-payable-composition">
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 6, marginBottom: 2 }}>{SETTLEMENT_TEXT.labels.paymentComposition}</Text>
+                    <Row
+                      indent
+                      label={SETTLEMENT_TEXT.labels.pointsUsed}
+                      valueTestId="amount-points-consumed"
+                      color={payableComposition.pointsConsumed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                      value={(
+                        <>
+                          {formatPoints(payableComposition.pointsConsumed)}
+                          <Text data-testid="amount-points-consumed-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(payableComposition.pointsConsumedFaceCents)}）</Text>
+                        </>
+                      )}
+                    />
+                    <Row
+                      indent
+                      label={SETTLEMENT_TEXT.labels.cashPayable}
+                      value={formatMoney(payableComposition.cashPayableCents)}
+                      valueTestId="amount-cash-payable"
+                      color={payableComposition.cashPayableCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                    />
+                  </View>
+                )}
+              </View>
+
+              {hasAccounts && (
+                <View data-testid="settlement-section-split">
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>{SETTLEMENT_TEXT.sections.split}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 4, marginBottom: 2 }}>{SETTLEMENT_TEXT.split.points}</Text>
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.splitPointsUsed}
+                    value={formatPoints(splitAccounts.points.used)}
+                    valueTestId="amount-points-used-split"
+                    color={splitAccounts.points.used === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                  />
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.splitPointsConsumed}
+                    valueTestId="amount-points-consumed-split"
+                    color={splitAccounts.points.consumed === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                    value={(
+                      <>
+                        {formatPoints(splitAccounts.points.consumed)}
+                        <Text data-testid="amount-points-consumed-split-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(splitAccounts.points.consumedCents)}）</Text>
+                      </>
+                    )}
+                  />
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.splitPointsRefund}
+                    valueTestId="amount-points-refunded"
+                    color={splitAccounts.points.refund > 0 ? SETTLEMENT_COLORS.green : SETTLEMENT_COLORS.gray}
+                    value={(
+                      <>
+                        {formatPoints(splitAccounts.points.refund)}
+                        <Text data-testid="amount-points-refunded-face" style={{ color: SETTLEMENT_COLORS.gray }}>（面值 ¥{formatCents(splitAccounts.points.refundCents)}）</Text>
+                      </>
+                    )}
+                  />
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 6, marginBottom: 2 }}>{SETTLEMENT_TEXT.split.cash}</Text>
+                  <Row
+                    label={SETTLEMENT_TEXT.labels.cashCollected}
+                    value={formatMoney(splitAccounts.cash.collectedCents)}
+                    valueTestId="amount-cash-collected"
+                    color={splitAccounts.cash.collectedCents === 0 ? SETTLEMENT_COLORS.gray : SETTLEMENT_COLORS.black}
+                  />
+                  {cashDirection && cashDirection.key === 'refund' && (
+                    <Row
+                      label={cashDirection.label}
+                      value={formatMoney(splitAccounts.cash.refundableCents)}
+                      valueTestId="amount-cash-refund"
+                      color={SETTLEMENT_COLORS.green}
+                    />
+                  )}
+                  {cashDirection && cashDirection.key === 'shortfall' && (
+                    <>
+                      <Row
+                        label={cashDirection.label}
+                        value={formatMoney(splitAccounts.cash.shortfallCents)}
+                        valueTestId="amount-cash-shortfall"
+                        color={SETTLEMENT_COLORS.red}
+                      />
+                      {shortfallDetailRows.map((row) => (
+                        <Row
+                          key={row.key}
+                          indent
+                          label={row.label}
+                          value={formatMoney(row.cents)}
+                          valueTestId={`cash-detail-${row.key}`}
+                          color={SETTLEMENT_COLORS.red}
+                        />
+                      ))}
+                    </>
+                  )}
+                  {cashDirection && cashDirection.key === 'none' && (
+                    <Text data-testid="cash-direction-none" style={{ color: SETTLEMENT_COLORS.gray, fontSize: 12 }}>{cashDirection.label}</Text>
                   )}
                 </View>
-              ))}
-              <Row label="合计实付" value={`¥${formatCents(Number(order.fee_detail.paid_block?.subtotal || 0))}`} />
-
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>应付部分</Text>
-              <Row label="实际租金" value={`¥${formatCents(Number(order.fee_detail.payable_block?.actual_rent?.amount))}`} />
-              {(order.fee_detail.payable_block?.actual_rent?.tiers || []).map((tier, i) => (
-                <Row
-                  key={`pr-${i}`}
-                  indent
-                  label={`第${tier.tier}阶梯 ¥${formatCents(Number(tier.rate))}/天 × ${tier.days}天`}
-                  value={`¥${formatCents(Number(tier.subtotal))}`}
-                />
-              ))}
-              {Number(order.fee_detail.payable_block?.discount_amount) > 0 && (
-                <Row indent label="优惠券抵扣" value={`−¥${formatCents(Number(order.fee_detail.payable_block.discount_amount))}`} color="#16a34a" />
-              )}
-              {Number(order.fee_detail.payable_block?.overdue_fee?.amount) > 0 && (
-                <Row
-                  label={`逾期费${Number(order.fee_detail.payable_block.overdue_fee.days) > 0 ? `（${order.fee_detail.payable_block.overdue_fee.days}天）` : ''}`}
-                  value={`¥${formatCents(Number(order.fee_detail.payable_block.overdue_fee.amount))}`}
-                  color="#ef4444"
-                />
-              )}
-              {Number(order.fee_detail.payable_block?.shipping_fee?.amount) > 0 && (
-                <Row label="物流费" value={`¥${formatCents(Number(order.fee_detail.payable_block.shipping_fee.amount))}`} />
-              )}
-              <Row label="实际应付" value={`¥${formatCents(Number(order.fee_detail.payable_block?.subtotal || 0))}`} />
-              {order.fee_detail.segment_model && Number(order.fee_detail.discounted_due) > 0 && (
-                <Row label="（折后）应付" value={`¥${formatCents(Number(order.fee_detail.discounted_due))}`} color="#16a34a" />
-              )}
-
-              {order.fee_detail.net_block?.direction && order.fee_detail.net_block.direction !== 'none' && (
-                <>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>结算差额</Text>
-                  <Row
-                    label={order.fee_detail.net_block.direction === 'refund' ? '应退款' : '应补缴'}
-                    value={`¥${formatCents(Math.abs(Number(order.fee_detail.net_block.amount)))}`}
-                    color={order.fee_detail.net_block.direction === 'refund' ? '#16a34a' : '#ef4444'}
-                  />
-                </>
               )}
             </>
           )}
@@ -681,46 +873,31 @@ export default function OrderDetail() {
             </>
           )}
 
-          {/* ③ 退款 */}
-          {order.settlement && Number(order.settlement.total_refund) > 0 && (
-            <>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 8, marginBottom: 4 }}>退款</Text>
-              {Number(order.settlement.cash_refundable) > 0 && (
-                <Row label="现金退款" value={`¥${formatCents((order.settlement.cash_refundable || 0))}`} color="#3b82f6" />
-              )}
-              {Number(order.settlement.prepaid_refunded) > 0 && (
-                <Row label="退回预付点" value={`¥${formatCents((order.settlement.prepaid_refunded || 0))}`} color="#3b82f6" />
-              )}
-              {Number(order.settlement.gift_points_refunded) > 0 && (
-                <Row label="乐币退还" value={`¥${formatCents((order.settlement.gift_points_refunded || 0))}`} color="#3b82f6" />
-              )}
-              <Row label="退款合计" value={`¥${formatCents(Number(order.settlement.total_refund))}`} color="#16a34a" />
-            </>
-          )}
-
-          {/* ④ 结算状态（金额明细已由 fee_detail 三段展示，#1803 T3 去双口径；此处仅保留执行状态） */}
-          {order.settlement && (order.settlement.refund_method || order.settlement.refund_status || Number(order.settlement.payable_shortfall) > 0) && (
-            <View style={{ borderTop: '1px dashed #e4e4e7', marginTop: 8, paddingTop: 8 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginBottom: 4 }}>结算状态</Text>
+          {/* #3747 第四段：结算状态与操作 */}
+          {order.settlement && (
+            <View data-testid="settlement-section-status" style={{ borderTop: '1px dashed #e4e4e7', marginTop: 8, paddingTop: 8 }}>
+              <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa' }}>{SETTLEMENT_TEXT.sections.status}</Text>
+                {statusBadge && (
+                  <Text data-testid="settlement-status-badge" style={{ fontSize: 11, fontWeight: '700', color: statusBadge.color }}>
+                    {statusBadge.text}
+                  </Text>
+                )}
+              </View>
               {order.settlement.refund_method && (
-                <Row label="退款方式" value={order.settlement.refund_method} />
+                <Row label={SETTLEMENT_TEXT.labels.refundMethod} value={order.settlement.refund_method} />
               )}
               {order.settlement.refund_status && (
                 <Row
-                  label="退款状态"
-                  value={order.settlement.refund_status === 'completed'
-                    ? (Number(order.settlement.total_refund) > 0 ? '已退款' : '无需退款')
-                    : order.settlement.refund_status === 'refunding' ? '退款处理中'
-                    : order.settlement.refund_status === 'failed' ? '退款失败'
-                    // #1785: show "待补缴" when shortfall is pending (not generic "处理中")
-                    : order.settlement.refund_status === 'pending' && Number(order.settlement.payable_shortfall) > 0 ? '待补缴'
-                    : order.settlement.refund_status === 'pending' ? '处理中' : order.settlement.refund_status}
-                  color={order.settlement.refund_status === 'completed' ? '#16a34a' : order.settlement.refund_status === 'failed' ? '#dc2626' : '#f59e0b'}
+                  label={SETTLEMENT_TEXT.labels.refundStatus}
+                  valueTestId="refund-status-text"
+                  value={refundStatusText(order.settlement, order.fee_detail)}
+                  color={refundStatusColor(order.settlement, order.fee_detail)}
                 />
               )}
               {Number(order.settlement.payable_shortfall) > 0 && (
                 <>
-                <Row label="需补缴" value={`¥${formatCents((Number(order.settlement.payable_shortfall) || 0))}`} color="#dc2626" />
+                <Row label={SETTLEMENT_TEXT.labels.shortfallDue} value={formatMoney(order.settlement.payable_shortfall)} valueTestId="amount-payable-shortfall" color={SETTLEMENT_COLORS.red} />
                 {!isStaff ? (
                   /* #1920: 小胶囊改全宽主按钮，文案带金额，真机可读可点；#3609: 顾客侧 CTA 不进员工界面 */
                   <View
@@ -728,17 +905,22 @@ export default function OrderDetail() {
                     style={{ backgroundColor: '#dc2626', borderRadius: 16, padding: '12px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8, width: '100%' }}
                     onClick={() => Taro.redirectTo({ url: `/pages-weapp/payment/index?type=payment_shortfall&id=${id}` })}
                   >
-                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>去补缴 ¥{formatCents((Number(order.settlement.payable_shortfall) || 0))}</Text>
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{SETTLEMENT_TEXT.labels.goPayShortfall} {formatMoney(order.settlement.payable_shortfall)}</Text>
                   </View>
                 ) : (
-                  <Text data-testid="shortfall-staff-hint" style={{ color: '#f59e0b', fontSize: 12, fontWeight: '600', marginTop: 4 }}>待顾客补缴</Text>
+                  <Text data-testid="shortfall-staff-hint" style={{ color: SETTLEMENT_COLORS.orange, fontSize: 12, fontWeight: '600', marginTop: 4 }}>{SETTLEMENT_TEXT.labels.staffPendingShortfall}</Text>
                 )}
                 </>
+              )}
+              {isStaff && staffNotice.state === 'paid' && (
+                <Text data-testid="shortfall-staff-paid-hint" style={{ color: SETTLEMENT_COLORS.green, fontSize: 12, fontWeight: '600', marginTop: 4 }}>
+                  {SETTLEMENT_TEXT.labels.staffPaidShortfall} {formatMoney(staffNotice.amount)}
+                </Text>
               )}
             </View>
           )}
 
-          {/* ⑤ 收支（原收支明细面板并入：支付/退款记录 + 净支出） */}
+          {/* ⑤ 收支（按渠道分列，无跨账户混合合计） */}
           {['completed', 'returned'].includes(order?.status) && (order?.payment_records?.length > 0 || order?.refund_records?.length > 0) && (
             <View style={{ borderTop: '1px dashed #e4e4e7', marginTop: 8, paddingTop: 8 }}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginBottom: 4 }}>收支记录</Text>
@@ -749,18 +931,30 @@ export default function OrderDetail() {
                 const couponDiscount = Number(pr.coupon_discount || 0)
                 if (isWaived && couponDiscount <= 0) return null
                 if (isWaived) {
-                  return <Row key={pr.id} label="优惠券抵扣" value={`-¥${formatCents(couponDiscount)}`} color="#16a34a" />
+                  return <Row key={pr.id} label="优惠券抵扣" value={`-¥${formatCents(couponDiscount)}`} color={SETTLEMENT_COLORS.green} />
                 }
                 return <Row key={pr.id} label={`支付 · ${formatPayMethod(pr.method)}`.trim()} value={`¥${formatCents(Number(pr.amount))}`} />
               })}
-              {(order.refund_records || []).filter(rf => Number(rf.amount) > 0).map(rf => (
-                <Row key={rf.id} label={formatRefundMethodLabel(rf.method)} value={`-¥${formatCents(Number(rf.amount))}`} color="#16a34a" />
-              ))}
-              {(() => {
-                const paid = (order.payment_records || []).filter(p => p.method !== 'waived').reduce((s, p) => s + Number(p.amount || 0), 0)
-                const refunded = (order.refund_records || []).filter(r => Number(r.amount) > 0).reduce((s, r) => s + Number(r.amount || 0), 0)
-                return <Row label="净支出" value={`¥${formatCents(Math.max(0, paid - refunded))}`} />
-              })()}
+              {(order.payment_records || []).length > 0 && (
+                <Row label="支付合计" value={`¥${formatCents(order.payment_records.filter(p => p.method !== 'waived').reduce((s, p) => s + Number(p.amount || 0), 0))}`} />
+              )}
+              {(order.refund_records || []).some(rf => Number(rf.amount) > 0) && (
+                <>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 4, marginBottom: 2 }}>退款记录</Text>
+                  {['cash', 'points', 'other'].map((channel) => {
+                    const rows = (order.refund_records || []).filter(rf => Number(rf.amount) > 0 && refundChannelOf(rf.method) === channel)
+                    if (rows.length === 0) return null
+                    return (
+                      <View key={channel} data-testid={`refund-channel-${channel}`}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#a1a1aa', marginTop: 2, marginBottom: 2 }}>{REFUND_CHANNEL_LABELS[channel]}</Text>
+                        {rows.map(rf => (
+                          <Row key={rf.id} label={formatRefundMethodLabel(rf.method)} value={`-¥${formatCents(Number(rf.amount))}`} color={SETTLEMENT_COLORS.green} />
+                        ))}
+                      </View>
+                    )
+                  })}
+                </>
+              )}
             </View>
           )}
 
@@ -1176,14 +1370,15 @@ export default function OrderDetail() {
   )
 }
 
-function Row({ label, value, color, mono, indent }) {
+function Row({ label, value, color, mono, indent, testId, valueTestId, valueStyle }) {
   return (
-    <View style={{ display: 'flex', justifyContent: 'space-between', paddingVertical: 6, paddingLeft: indent ? 12 : 0 }}>
+    <View data-testid={testId} style={{ display: 'flex', justifyContent: 'space-between', paddingVertical: 6, paddingLeft: indent ? 12 : 0 }}>
       <Text style={{ fontSize: 13, color: indent ? '#a1a1aa' : '#71717a' }}>{label}</Text>
-      <Text style={{
+      <Text data-testid={valueTestId} style={{
         fontSize: 13, fontWeight: '700',
         color: color || (indent ? '#a1a1aa' : '#000'),
         fontFamily: mono ? 'monospace' : undefined,
+        ...(valueStyle || {}),
       }}>
         {value}
       </Text>
