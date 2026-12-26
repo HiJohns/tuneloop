@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3748,
+  "build": "1.0.a572375b5bcc",
+  "commit": "a572375b5bccf884ce82e774a322035bdc307de5",
+  "dirty": false,
+  "plan_sha256": "d29b9647ce665428ed900f783d15c960bc89312431078f3b570c52ec8ac18034",
+  "environment": "heavy node worktree (branch issue-3748, base origin/develop 1a3b94885); Node v22.23.5; vitest jsdom real render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3748.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R1-payment-damage-appeal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_DAMAGE_SPLIT=1` `R1_WEAPP_DAMAGE_SPLIT=1` `R1_H5_DIRECTION_MUTEX=1` `R1_WEAPP_DIRECTION_MUTEX=1` `R1_H5_APPEAL_SPLIT=1` `R1_WEAPP_APPEAL_SPLIT=1` `R1_NEGATIVE_COPY=1` `R1_TEST_EXIT=0`",
+      "actual": "exit 0; R1_H5_DAMAGE_SPLIT=1 R1_WEAPP_DAMAGE_SPLIT=1 R1_H5_DIRECTION_MUTEX=1 R1_WEAPP_DIRECTION_MUTEX=1 R1_H5_APPEAL_SPLIT=1 R1_WEAPP_APPEAL_SPLIT=1 R1_NEGATIVE_COPY=1 R1_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "渲染仍含旧「损失评估/押金抵扣/需补付/应退款 ¥9.00/乐币账户/现金账户/-1 点」或方向并存或 refund/none 有付款按钮 → 对应 token 归零；vitest 失败 → `R1_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例断言：旧标签「损失评估/押金抵扣/需补付/应退款 ¥9.00/乐币账户/现金账户/-1 点」不出现；refund/none 方向不渲染付款动作且应退与应补缴不同时出现；appeal 不出现旧混合「退款金额」。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3748.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R2-payment-shortfall.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_H5_SHORTFALL_ROWS=1` `R2_WEAPP_SHORTFALL_ROWS=1` `R2_SERVER_AMOUNT_ONLY=1` `R2_NO_REFUND_PROGRESS=1` `R2_TEST_EXIT=0`",
+      "actual": "exit 0; R2_H5_SHORTFALL_ROWS=1 R2_WEAPP_SHORTFALL_ROWS=1 R2_SERVER_AMOUNT_ONLY=1 R2_NO_REFUND_PROGRESS=1 R2_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "显示自算金额而非服务端 shortfall；出现旧「已付总额」或退款进度/退款金额文案 → 对应 token 归零；vitest 失败 → `R2_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例断言：补缴行/按钮金额为服务端 shortfall_amount ¥2.00，而非前端自算 ¥3.00；不出现「已付总额」或退款进度/退款金额文案。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3748.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R3-payment-refund.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_H5_CANCEL_SPLIT=1` `R3_WEAPP_CANCEL_SPLIT=1` `R3_H5_COMBOS=1` `R3_WEAPP_COMBOS=1` `R3_NO_DEPRECATED_MIX=1` `R3_TEST_EXIT=0`",
+      "actual": "exit 0; R3_H5_CANCEL_SPLIT=1 R3_WEAPP_CANCEL_SPLIT=1 R3_H5_COMBOS=1 R3_WEAPP_COMBOS=1 R3_NO_DEPRECATED_MIX=1 R3_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "显示 deprecated total_paid/total_refund 数字、混合退款金额、零现金+补缴并存或负号点数 → 对应 token 归零；vitest 失败 → `R3_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例断言：deprecated sentinel ¥99.99/原支付总额/退款金额不出现；现金与乐币不混加成单一合计；纯乐币无「确认退款」动作，纯现金不出现退还乐币 0 点。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3748.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R4-return-settlement.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_H5_LAYOUT=1` `R4_WEAPP_LAYOUT=1` `R4_ESTIMATE_FINAL=1` `R4_DIRECTION_MUTEX=1` `R4_NO_LEGACY_POINTS_LABEL=1` `R4_TEST_EXIT=0`",
+      "actual": "exit 0; R4_H5_LAYOUT=1 R4_WEAPP_LAYOUT=1 R4_ESTIMATE_FINAL=1 R4_DIRECTION_MUTEX=1 R4_NO_LEGACY_POINTS_LABEL=1 R4_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "出现待退租金/待补缴租金/乐币账户/现金账户/「仅」；用 fee_items 代替分账户；方向并存；非 returning 仍写预估；legacy 夹具回归丢字 → 对应 token 归零；vitest 失败 → `R4_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例断言：不出现待退租金/乐币账户/现金账户/仅；误导 fee_items ¥999.00 不显示；非 returning 无「预估」；legacy 夹具保留暂无差额/实际租期/¥300.00。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3748.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R5-message-detail.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_H5_DAMAGE_SPLIT=1` `R5_WEAPP_DAMAGE_SPLIT=1` `R5_CONFIRM_ITEMS_ONLY=1` `R5_NO_PAY_ON_REFUND=1` `R5_STATUS_COPY=1` `R5_SHORTFALL_OBLIGATION_ONLY=1` `R5_NO_JIN_TEXT=1` `R5_TEST_EXIT=0`",
+      "actual": "exit 0; R5_H5_DAMAGE_SPLIT=1 R5_WEAPP_DAMAGE_SPLIT=1 R5_CONFIRM_ITEMS_ONLY=1 R5_NO_PAY_ON_REFUND=1 R5_STATUS_COPY=1 R5_SHORTFALL_OBLIGATION_ONLY=1 R5_NO_JIN_TEXT=1 R5_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "出现旧混合「应退 ¥7/应退款 ¥9」、refund/none 仍有付款按钮/引导、确认框列不存在项、补缴通知出现退款进度、出现「仅」、跳转丢 payment_type/id → 对应 token 归零；vitest 失败 → `R5_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例断言：不出现旧混合「应退 ¥7」「应退款 ¥9」或负号点数；refund/none 无付款按钮；确认框只列存在项；补缴通知只列补缴义务且无退款进度/仅字。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3748.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R6-shared-contract-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_SHARED_MODULE_CONSUMED=1` `R6_NO_LOCAL_MAP=1` `R6_NO_DEPRECATED_FIELDS=1` `R6_NO_WEAPP_RAW_HTML_SRC=1` `R6_TEST_EXIT=0`",
+      "actual": "exit 0; R6_SHARED_MODULE_CONSUMED=1 R6_NO_LOCAL_MAP=1 R6_NO_DEPRECATED_FIELDS=1 R6_NO_WEAPP_RAW_HTML_SRC=1 R6_TEST_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "任一页面未 import 共享模块/重复本标签色表；仍读 total_paid/total_refund/net_block 展示；weapp 支付页源码出现非注释原生 HTML 交互/媒体标签 → 对应 token 归零；静态命令失败 → `R6_TEST_EXIT` 非 0",
+      "negative_result": "已执行负例静态断言：四页面均 import settlementPresentation.mjs 且无本地重复标签/色表；无 total_paid/total_refund/net_block 读取；weapp 支付页无非注释原生 HTML 交互/媒体标签。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3748.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3748/R7-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R7_ESLINT_EXIT=0` `R7_ESLINT_UNDEF=0` `R7_WEAPP_BUILD_EXIT=0` `R7_WEAPP_RAW_HTML=0` `R7_REGRESSION_EXIT=0`",
+      "actual": "exit 0; R7_ESLINT_EXIT=0 R7_ESLINT_UNDEF=0 R7_WEAPP_BUILD_EXIT=0 R7_WEAPP_RAW_HTML=0 R7_REGRESSION_EXIT=0; VERIFY_HIT=43; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "任一 ESLint/build/回归非 0；`no-undef` 非 0；wxml 命中交互/媒体标签；跑全量 smoke（超范围）→ 对应 token 非 0",
+      "negative_result": "已执行负例命令检查：ESLint exit 0 且 no-undef=0；weapp 构建 exit 0 且 wxml 原生 HTML 交互/媒体标签计数 0；定向回归 exit 0（未运行全量 smoke）。",
+      "pass": true
+    }
+  ]
+}
