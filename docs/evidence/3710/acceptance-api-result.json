@@ -1,0 +1,98 @@
+{
+  "issue": 3710,
+  "env": "preprod",
+  "generated_at": "2026-12-26T02:26:15.108693+00:00",
+  "app_base": "https://preweb.cadenzayueqi.com",
+  "iam_base": "https://preiam.cadenzayueqi.com",
+  "results": [
+    {
+      "id": "preprod-config-reachable",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "data": {
+          "appName": "TuneLoop",
+          "build": "ccb1d8d97",
+          "credit_assessment": {
+            "enabled": false
+          },
+          "debug_mode": true,
+          "face_verify": {
+            "auto_enabled": true,
+            "provider": "eid"
+          },
+          "pc": {
+            "iamClientId": "tuneloop-pre_web",
+            "iamExternalUrl": "https://preiam.cadenzayueqi.com",
+            "iamRedirectUri": "https://preweb.cadenzayueqi.com/callback"
+          },
+          "version": "1.0.147",
+          "wx": {
+            "iamClientId": "tuneloop-pre_wechat",
+            "iamExternalUrl": "https://preiam.cadenzayueqi.com",
+            "iamRedirectUri": "https://prewx.cadenzayueqi.com/callback"
+          }
+        }
+      }
+    },
+    {
+      "id": "schema-migrations-clean",
+      "status": "PASS",
+      "value": "t"
+    },
+    {
+      "id": "settlements-state-columns",
+      "status": "PASS",
+      "value": "7"
+    },
+    {
+      "id": "orders-deposit-refunded-column",
+      "status": "PASS",
+      "value": "1"
+    },
+    {
+      "id": "settlement-refund-status-valid",
+      "status": "PASS",
+      "value": "0"
+    },
+    {
+      "id": "completed-with-pending-shortfall-exists",
+      "status": "PASS",
+      "value": "t"
+    },
+    {
+      "id": "pending-shortfall-no-orphan",
+      "status": "PASS",
+      "value": "0"
+    },
+    {
+      "id": "completed-without-settlement",
+      "status": "PASS",
+      "value": "0"
+    },
+    {
+      "id": "schema-validation-passed",
+      "status": "PASS",
+      "matches": "2"
+    },
+    {
+      "id": "migration-artifact-verification-passed",
+      "status": "PASS",
+      "matches": "2"
+    },
+    {
+      "id": "no-fatal",
+      "status": "PASS",
+      "matches": "0"
+    },
+    {
+      "id": "no-panic",
+      "status": "PASS",
+      "matches": "0"
+    }
+  ],
+  "failures": 0,
+  "result": "PASS"
+}

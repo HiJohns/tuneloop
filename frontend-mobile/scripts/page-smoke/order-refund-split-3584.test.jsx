@@ -1,12 +1,12 @@
-// #3584 R3: H5 + weapp order detail split refund display (vitest jsdom, real render).
+// #3584 R3 / #3747 R4: H5 + weapp order detail split refund display (vitest jsdom, real render).
 //
-// Asserts:
-//   * refund section shows separate rows: 现金退款 ¥5.00 / 乐币退还 ¥1.60 /
-//     退款合计 ¥6.60 (read from settlement.total_refund, no client-side sum);
-//   * 收支记录 renders the two split refund_records with channel labels:
-//     现金退款（微信） -¥5.00 / 乐币退还 -¥1.60;
-//   * no single mixed WeChat row for ¥6.60 and no `退款 · 微信`;
-//   * formatRefundMethodLabel fail-safe: gift_points is never 微信, unknown → 退款.
+// #3747 flipped assertions:
+//   * legacy mixed `退款合计 ¥6.60` row is gone (no cross-account total / no 净支出);
+//   * split settlement shows per-account rows: 使用乐币 2 点 / 本单消耗 0 点（面值 ¥0.00）/
+//     退还乐币 2 点（面值 ¥2.00）/ 已收现金 ¥5.00 / 应退现金 ¥5.00;
+//   * 收支记录 groups refund_records by channel (现金退款 / 乐币退还) and keeps
+//     formatRefundMethodLabel rows (现金退款（微信） -¥5.00 / 乐币退还 -¥2.00);
+//   * formatRefundMethodLabel fail-safe and mixed-WeChat negative detector stay.
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -39,14 +39,50 @@ const orderFixture = () => ({
     actual_rent_amount: 100,
     cash_refundable: 500,
     prepaid_refunded: 0,
-    gift_points_refunded: 160,
+    gift_points_refunded: 200,
     total_refund: 660,
     refund_method: 'wechat_pay',
     refund_status: 'completed',
+    payable_shortfall: 0,
+  },
+  fee_detail: {
+    paid_block: {
+      contract_rent: { amount: 700, date: '2026-12-01', tiers: [] },
+      deposit: { amount: 0 },
+      renewals: [],
+      subtotal: 700,
+    },
+    payable_block: {
+      actual_rent: { amount: 200, days: 1, tiers: [] },
+      discount_amount: 0,
+      overdue_fee: { amount: 0, days: 0 },
+      shipping_fee: { amount: 0 },
+      damage_fee: { amount: 0 },
+      subtotal: 0,
+    },
+    points_account: {
+      used_points: 2, cap_points: 2, consumed_points: 0, refund_points: 2,
+      used_cents: 200, consumed_cents: 0, refund_cents: 200,
+    },
+    cash_account: {
+      cash_paid_collected_cents: 500,
+      cash_paid_net_cents: 500,
+      cash_refundable_cents: 500,
+      cash_shortfall_cents: 0,
+      net_cash_cents: 500,
+      net_cash_direction: 'refund',
+      cash_refundable_gross_cents: 500,
+      payable_shortfall_gross_cents: 0,
+    },
+    payable_account: {
+      rent_list_cents: 200, coupon_discount_cents: 0, rent_after_coupon_cents: 200,
+      overdue_fee_cents: 0, shipping_fee_cents: 0, damage_fee_cents: 0,
+      disputed_amount_cents: 0, payable_total_cents: 0,
+    },
   },
   refund_records: [
     { id: 's1', amount: 500, method: 'wechat_pay', status: 'completed', created_at: '2026-12-18T00:00:00Z' },
-    { id: 's1:gift', amount: 160, method: 'gift_points', status: 'completed', created_at: '2026-12-18T00:00:00Z' },
+    { id: 's1:gift', amount: 200, method: 'gift_points', status: 'completed', created_at: '2026-12-18T00:00:00Z' },
   ],
   payment_records: [],
 })
@@ -88,17 +124,29 @@ const detectsMixedWechat = (rows, text) => {
 const evaluateRefundDom = () => {
   const rows = collectRows()
   const text = document.body.textContent || ''
-  const cashRow = hasRow(rows, '现金退款', '¥5.00')
-  const giftRow = hasRow(rows, '乐币退还', '¥1.60')
-  const totalRowObj = rows.find((r) => r.label === '退款合计' && r.value === '¥6.60')
+  const usedPointsRow = hasRow(rows, '使用乐币', '2 点')
+  const consumedPointsRow = hasRow(rows, '本单消耗', '0 点（面值 ¥0.00）')
+  const refundPointsRow = hasRow(rows, '退还乐币', '2 点（面值 ¥2.00）')
+  const cashCollectedRow = hasRow(rows, '已收现金', '¥5.00')
+  const cashRefundRow = hasRow(rows, '应退现金', '¥5.00')
   const recordCash = hasRow(rows, '现金退款（微信）', '-¥5.00')
-  const recordGift = hasRow(rows, '乐币退还', '-¥1.60')
+  const recordGift = hasRow(rows, '乐币退还', '-¥2.00')
+  const groupIds = Array.from(document.querySelectorAll('[data-testid^="refund-channel-"]'))
+    .map((el) => el.getAttribute('data-testid'))
+  const groupsOk = JSON.stringify(groupIds) === JSON.stringify(['refund-channel-cash', 'refund-channel-points'])
+    && text.includes('现金退款') && text.includes('乐币退还')
+  const noTotalRow = !rows.some((r) => r.label === '退款合计')
+    && !text.includes('退款合计')
+    && !text.includes('净支出')
   return {
-    cashRow,
-    giftRow,
-    totalRow: !!totalRowObj,
-    totalCents: totalRowObj ? valueCents(totalRowObj.value) : 0,
+    usedPointsRow,
+    consumedPointsRow,
+    refundPointsRow,
+    cashCollectedRow,
+    cashRefundRow,
     recordRows: [recordCash, recordGift].filter(Boolean).length,
+    groupsOk,
+    noTotalRow,
     noMixedWechat: !detectsMixedWechat(rows, text),
     text,
   }
@@ -121,8 +169,8 @@ const assertHelperNegatives = () => {
     '微信 -¥6.60 退款 · 微信',
   )).toBe(true)
   expect(detectsMixedWechat(
-    [{ label: '现金退款（微信）', value: '-¥5.00' }, { label: '乐币退还', value: '-¥1.60' }],
-    '现金退款（微信） -¥5.00 乐币退还 -¥1.60',
+    [{ label: '现金退款（微信）', value: '-¥5.00' }, { label: '乐币退还', value: '-¥2.00' }],
+    '现金退款（微信） -¥5.00 乐币退还 -¥2.00',
   )).toBe(false)
 }
 
@@ -135,7 +183,7 @@ afterEach(() => {
 })
 
 describe('#3584 R3 H5 order detail split refund display', () => {
-  it('renders cash/gift/total rows and split refund records without mixed WeChat row', async () => {
+  it('renders split settlement rows and channel-grouped refund records without mixed total', async () => {
     assertHelperNegatives()
     setIdentity()
     window.history.replaceState({}, '', `/order?id=${ORDER_ID}`)
@@ -155,33 +203,36 @@ describe('#3584 R3 H5 order detail split refund display', () => {
       <MemoryRouter initialEntries={[`/order?id=${ORDER_ID}`]}>
         <Routes>
           <Route path="/order" element={<OrderDetail />} />
+          <Route path="/order/:id" element={<OrderDetail />} />
         </Routes>
       </MemoryRouter>,
     )
 
     await waitFor(() => {
-      expect(hasRow(collectRows(), '现金退款', '¥5.00')).toBe(true)
+      expect(hasRow(collectRows(), '应退现金', '¥5.00')).toBe(true)
     }, { timeout: 20000 })
 
     const r = evaluateRefundDom()
-    expect(r.cashRow).toBe(true)
-    expect(r.giftRow).toBe(true)
-    expect(r.totalRow).toBe(true)
-    expect(r.totalCents).toBe(660)
-    expect(r.recordRows).toBe(2)
-    expect(r.noMixedWechat).toBe(true)
+    const ok = r.usedPointsRow && r.consumedPointsRow && r.refundPointsRow
+      && r.cashCollectedRow && r.cashRefundRow && r.recordRows === 2
+      && r.groupsOk && r.noTotalRow && r.noMixedWechat
+    expect(ok).toBe(true)
 
-    emit(`H5_CASH_ROW=${bit(r.cashRow)}`)
-    emit(`H5_GIFT_ROW=${bit(r.giftRow)}`)
-    emit(`H5_TOTAL_ROW=${bit(r.totalRow)}`)
-    emit(`H5_TOTAL_REFUND_CENTS=${r.totalCents}`)
+    emit(`H5_USED_POINTS_ROW=${bit(r.usedPointsRow)}`)
+    emit(`H5_CONSUMED_POINTS_ROW=${bit(r.consumedPointsRow)}`)
+    emit(`H5_REFUND_POINTS_ROW=${bit(r.refundPointsRow)}`)
+    emit(`H5_CASH_COLLECTED_ROW=${bit(r.cashCollectedRow)}`)
+    emit(`H5_CASH_REFUND_ROW=${bit(r.cashRefundRow)}`)
     emit(`H5_REFUND_RECORD_ROWS=${r.recordRows}`)
+    emit(`H5_REFUND_CHANNEL_GROUPS=${bit(r.groupsOk)}`)
+    emit(`H5_NO_MIXED_TOTAL=${bit(r.noTotalRow)}`)
     emit(`H5_NO_MIXED_WECHAT=${bit(r.noMixedWechat)}`)
+    emit(`H5_REFUND_SPLIT_OK=${bit(ok)}`)
   })
 })
 
 describe('#3584 R3 weapp order detail split refund display', () => {
-  it('renders cash/gift/total rows and split refund records without mixed WeChat row', async () => {
+  it('renders split settlement rows and channel-grouped refund records without mixed total', async () => {
     vi.resetModules()
     vi.doMock('../../src/platform', async () => {
       const mod = await import('../../src/platform/index.weapp.js')
@@ -215,22 +266,24 @@ describe('#3584 R3 weapp order detail split refund display', () => {
     render(<WeappOrderDetail />)
 
     await waitFor(() => {
-      expect(hasRow(collectRows(), '现金退款', '¥5.00')).toBe(true)
+      expect(hasRow(collectRows(), '应退现金', '¥5.00')).toBe(true)
     }, { timeout: 20000 })
 
     const r = evaluateRefundDom()
-    expect(r.cashRow).toBe(true)
-    expect(r.giftRow).toBe(true)
-    expect(r.totalRow).toBe(true)
-    expect(r.totalCents).toBe(660)
-    expect(r.recordRows).toBe(2)
-    expect(r.noMixedWechat).toBe(true)
+    const ok = r.usedPointsRow && r.consumedPointsRow && r.refundPointsRow
+      && r.cashCollectedRow && r.cashRefundRow && r.recordRows === 2
+      && r.groupsOk && r.noTotalRow && r.noMixedWechat
+    expect(ok).toBe(true)
 
-    emit(`WEAPP_CASH_ROW=${bit(r.cashRow)}`)
-    emit(`WEAPP_GIFT_ROW=${bit(r.giftRow)}`)
-    emit(`WEAPP_TOTAL_ROW=${bit(r.totalRow)}`)
-    emit(`WEAPP_TOTAL_REFUND_CENTS=${r.totalCents}`)
+    emit(`WEAPP_USED_POINTS_ROW=${bit(r.usedPointsRow)}`)
+    emit(`WEAPP_CONSUMED_POINTS_ROW=${bit(r.consumedPointsRow)}`)
+    emit(`WEAPP_REFUND_POINTS_ROW=${bit(r.refundPointsRow)}`)
+    emit(`WEAPP_CASH_COLLECTED_ROW=${bit(r.cashCollectedRow)}`)
+    emit(`WEAPP_CASH_REFUND_ROW=${bit(r.cashRefundRow)}`)
     emit(`WEAPP_REFUND_RECORD_ROWS=${r.recordRows}`)
+    emit(`WEAPP_REFUND_CHANNEL_GROUPS=${bit(r.groupsOk)}`)
+    emit(`WEAPP_NO_MIXED_TOTAL=${bit(r.noTotalRow)}`)
     emit(`WEAPP_NO_MIXED_WECHAT=${bit(r.noMixedWechat)}`)
+    emit(`WEAPP_REFUND_SPLIT_OK=${bit(ok)}`)
   })
 })

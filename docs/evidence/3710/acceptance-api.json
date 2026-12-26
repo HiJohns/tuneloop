@@ -1,0 +1,83 @@
+{
+  "issue": 3710,
+  "target": "preprod",
+  "title": "Decouple settlement state and pending obligation gates",
+  "cases": [
+    {
+      "id": "preprod-config-reachable",
+      "method": "GET",
+      "path": "/api/config",
+      "expect": { "http": 200, "code": 20000 }
+    }
+  ],
+  "db_checks": [
+    {
+      "id": "schema-migrations-clean",
+      "db": "tuneloop",
+      "sql": "SELECT (count(*) > 0 AND bool_and(NOT dirty)) FROM schema_migrations",
+      "expect": "t"
+    },
+    {
+      "id": "settlements-state-columns",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='settlements' AND column_name IN ('refund_status','cash_refundable','gift_points_refunded','original_rent_amount','actual_rent_amount','overdue_charges_total','prepaid_refunded')",
+      "expect": "7"
+    },
+    {
+      "id": "orders-deposit-refunded-column",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='orders' AND column_name='deposit_refunded'",
+      "expect": "1"
+    },
+    {
+      "id": "settlement-refund-status-valid",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM settlements WHERE refund_status NOT IN ('pending','refunding','completed','failed')",
+      "expect": "0"
+    },
+    {
+      "id": "completed-with-pending-shortfall-exists",
+      "db": "tuneloop",
+      "sql": "SELECT EXISTS (SELECT 1 FROM orders o JOIN settlements s ON s.order_id=o.id JOIN order_payment_records r ON r.order_id=o.id WHERE o.status='completed' AND r.order_type='payment_shortfall' AND r.status='pending')",
+      "expect": "t"
+    },
+    {
+      "id": "pending-shortfall-no-orphan",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM order_payment_records r LEFT JOIN orders o ON o.id=r.order_id WHERE r.order_type='payment_shortfall' AND r.status='pending' AND o.id IS NULL",
+      "expect": "0"
+    },
+    {
+      "id": "completed-without-settlement",
+      "db": "tuneloop",
+      "sql": "SELECT count(*) FROM orders o LEFT JOIN settlements s ON s.order_id=o.id WHERE o.status='completed' AND s.id IS NULL",
+      "expect": "0"
+    }
+  ],
+  "log_checks": [
+    {
+      "id": "schema-validation-passed",
+      "since": "2 days ago",
+      "grep": "Database schema validation passed",
+      "expect": "present"
+    },
+    {
+      "id": "migration-artifact-verification-passed",
+      "since": "2 days ago",
+      "grep": "Migration artifact verification passed",
+      "expect": "present"
+    },
+    {
+      "id": "no-fatal",
+      "since": "2 days ago",
+      "grep": "FATAL",
+      "expect": "absent"
+    },
+    {
+      "id": "no-panic",
+      "since": "2 days ago",
+      "grep": "panic",
+      "expect": "absent"
+    }
+  ]
+}

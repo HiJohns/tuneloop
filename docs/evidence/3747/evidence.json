@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3747,
+  "build": "1.0.5cabd00f6f37",
+  "commit": "5cabd00f6f372021d67e219b912d219c9a0222da",
+  "dirty": false,
+  "plan_sha256": "19624362e518195b3b692ff36bd3f69f90739c8cf2c47fbbc2b0d1abb1224fd8",
+  "environment": "heavy node worktree (branch issue-3747, base origin/develop 98aaa8a65); Node v22.23.5; vitest jsdom real render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3747.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3747/R1-presentation-module.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PRESENTATION_LABELS_OK=1` `PRESENTATION_COLORS_OK=1` `PRESENTATION_FORMAT_OK=1` `PRESENTATION_DIRECTION_OK=1` `PRESENTATION_STATUS_OK=1` `PRESENTATION_STAFF_NOTICE_OK=1` `REFUND_CHANNEL_MAP_OK=1` `PRESENTATION_TEST_EXIT=0",
+      "actual": "exit 0; PRESENTATION_LABELS_OK=1 PRESENTATION_COLORS_OK=1 PRESENTATION_FORMAT_OK=1 PRESENTATION_DIRECTION_OK=1 PRESENTATION_STATUS_OK=1 PRESENTATION_STAFF_NOTICE_OK=1 REFUND_CHANNEL_MAP_OK=1 PRESENTATION_TEST_EXIT=0 VERIFY_HIT=37 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "模块含金额算术/读取旧混合字段/禁词/负号点数/方向两显或符号推算/渠道映射归错类；任一 token 反向",
+      "negative_result": "已执行负例检测：模块源码无 reduce/Math.abs/ /100/*100 与旧混合字段，禁词不出现；渠道映射 gift_points→points，wechat_pay/cash_withdrawal→cash，prepaid/unknown→other；点数负数输出不带负号。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3747.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3747/R2-orderdetail-screenshot-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_FOUR_SECTIONS=1` `WEAPP_FOUR_SECTIONS=1` `SCREENSHOT_PAID_COMPOSITION=1` `SCREENSHOT_PAYABLE_COMPOSITION=1` `SCREENSHOT_SPLIT_POINTS=1` `SCREENSHOT_SPLIT_CASH=1` `SCREENSHOT_NEGATIVES=1` `COLOR_SEMANTICS=1` `NO_CLIENT_SUM=1` `SCREENSHOT_RENDER_EXIT=0",
+      "actual": "exit 0; H5_FOUR_SECTIONS=1 WEAPP_FOUR_SECTIONS=1 SCREENSHOT_PAID_COMPOSITION=1 SCREENSHOT_PAYABLE_COMPOSITION=1 SCREENSHOT_SPLIT_POINTS=1 SCREENSHOT_SPLIT_CASH=1 SCREENSHOT_NEGATIVES=1 COLOR_SEMANTICS=1 NO_CLIENT_SUM=1 SCREENSHOT_RENDER_EXIT=0 VERIFY_HIT=37 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "四段结构/金额/文案缺失；渲染旧 net_block/混合方向；出现应退款/乐币账户/现金账户/-1 点/退款合计/折后应付/仅；颜色语义反；客户端求和覆盖 subtotal；任一 token 反向",
+      "negative_result": "已执行负例检测：截图订单形状渲染不出「应退款/乐币账户/现金账户/-1 点/退款合计/净额/（折后）应付/仅/应退现金/其中：逾期费」，subtotal=999 不一致夹具显示 ¥9.99 而非分项求和 ¥3.00；颜色语义按 data-testid 校验为黑/灰/绿/红/橙。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3747.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3747/R3-status-regression-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`STATUS_BADGE_MAP=1` `REFUND_STATUS_CALLBACK=1` `SHORTFALL_ANY_STATUS=1` `STAFF_REFUND_NOT_DISABLED=1` `STAFF_PAID_SHORTFALL_HINT=1` `REFUND_CHANNEL_GROUPS=1` `CASH_DIRECTION_EXCLUSIVE=1` `H5_REGRESSION_COMBOS=1` `WEAPP_REGRESSION_COMBOS=1` `STATUS_REGRESSION_EXIT=0",
+      "actual": "exit 0; STATUS_BADGE_MAP=1 REFUND_STATUS_CALLBACK=1 SHORTFALL_ANY_STATUS=1 STAFF_REFUND_NOT_DISABLED=1 STAFF_PAID_SHORTFALL_HINT=1 REFUND_CHANNEL_GROUPS=1 CASH_DIRECTION_EXCLUSIVE=1 H5_REGRESSION_COMBOS=1 WEAPP_REGRESSION_COMBOS=1 STATUS_REGRESSION_EXIT=0 VERIFY_HIT=37 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "状态徽标/退款状态回调前后错；completed+shortfall 隐藏 CTA 或员工退款按钮被 shortfall 禁用；已补缴提示错误/未守卫 cancelled；收支出现退款合计/净支出/混加渠道；任一组合双方向或禁词；任一 token 反向",
+      "negative_result": "已执行负例检测：refunding/failed 文案按回调前后映射，completed+shortfall 仍展示去补缴，员工退款按钮在 shortfall 下可点击并 POST，pending/cancelled 不误显已补缴；收支无退款合计/净支出，7 组组合现金方向互斥。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3747.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3747/R4-existing-tests-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LEGACY_3584_FLIPPED=1` `EXISTING_DETAIL_TESTS=1` `LEGACY_FEE_DETAIL_DEGRADES=1` `EXISTING_TEST_EXIT=0",
+      "actual": "exit 0; LEGACY_3584_FLIPPED=1 EXISTING_DETAIL_TESTS=1 LEGACY_FEE_DETAIL_DEGRADES=1 EXISTING_TEST_EXIT=0 VERIFY_HIT=37 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "3584 仍断言混合退款合计或未补分账户 fixture；3609/3619/3710/3602 任一失败；legacy fee_detail 崩溃或渲染 net_block 差额；任一 token 反向",
+      "negative_result": "已执行负例检测：3584 旧「退款合计」断言翻转且无混合合计；3609/3619/3710/3602 既有测试全绿，legacy fee_detail 无分账户降级不崩溃且不渲染 net_block 差额。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3747.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3747/R5-lint-build-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `LINT_BUILD_EXIT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 LINT_BUILD_EXIT=0 VERIFY_HIT=37 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "eslint error/no-undef；build:h5/weapp 非 0；wxml 原生 HTML 标签计数 >0；任一 token 反向",
+      "negative_result": "已执行负例检测：eslint exit 0 无 error；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml wxml 命中原生 HTML 标签计数 0。",
+      "pass": true
+    }
+  ]
+}
