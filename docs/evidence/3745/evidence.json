@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3745,
+  "build": "1.0.18139986f7b4",
+  "commit": "18139986f7b40ab3f987c8036b21051108e7eee2",
+  "plan_sha256": "9b676ece31d2b5ca527980cc7b2b5cb500901917b63cecf07d006b3444d2a2ab",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3745, base origin/develop 98aaa8a65); docs static assertions via scripts/verify-3745.sh (bash/grep/awk/sha256)",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3745.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3745/R1-canonical-ui-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；UI_CANONICAL_CONTRACT_OK=1 UI_FOUR_SECTIONS_OK=1 UI_FIELD_SOURCES_OK=1 UI_COPY_COLOR_OK=1 UI_STATUS_OPS_OK=1 UI_CHANNEL_GROUPING_OK=1 UI_READONLY_FINALITY_OK=1 UI_PAGE_COVERAGE_OK=1 UI_FORBIDDEN_TERMS_FOUND=0 UI_NEG_FORBIDDEN_DETECTED=1",
+      "actual": "RESULT: PASS; UI_CANONICAL_CONTRACT_OK=1; UI_FOUR_SECTIONS_OK=1; UI_FIELD_SOURCES_OK=1; UI_COPY_COLOR_OK=1; UI_STATUS_OPS_OK=1; UI_CHANNEL_GROUPING_OK=1; UI_READONLY_FINALITY_OK=1; UI_PAGE_COVERAGE_OK=1; UI_FORBIDDEN_TERMS_FOUND=0; UI_NEG_FORBIDDEN_DETECTED=1; VERIFY: PASS; provenance commit=18139986f7b4 dirty=false",
+      "expected": "同左",
+      "negative": "缺 §1.8/§2.14a 标题、四段/子标题顺序错、缺账户字段/六色/文案样例/状态补缴契约/渠道映射/只读定稿声明/页面清单；出现禁止语境的「乐币账户/现金账户」；合成负例未检出；任一 token 不符",
+      "negative_result": "可证伪负例：合成的含「乐币账户」且无禁止语文本被 forbidden_ui_count 判出（UI_NEG_FORBIDDEN_DETECTED=1）；正常文档 UI_FORBIDDEN_TERMS_FOUND=0。任一缺标题/缺字段/顺序错/禁词未标注即使对应 token=0 判 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3745.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3745/R2-page-sections-supersede.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PAGE_ORDER_DETAIL_OK=1 PAGE_PAYMENT_OK=1 PAGE_RETURN_SETTLEMENT_OK=1 PAGE_MESSAGE_DETAIL_OK=1 PAGE_STAFF_ORDER_DETAIL_OK=1 PAGE_PC_ORDER_DETAIL_OK=1 LEGACY_UI_TERMS_MARKED=1 UNRELATED_SECTIONS_UNCHANGED=1 SCOPE_FILES_ONLY=1 R2_NEG_LEGACY_DETECTED=1",
+      "actual": "RESULT: PASS; PAGE_ORDER_DETAIL_OK=1; PAGE_PAYMENT_OK=1; PAGE_RETURN_SETTLEMENT_OK=1; PAGE_MESSAGE_DETAIL_OK=1; PAGE_STAFF_ORDER_DETAIL_OK=1; PAGE_PC_ORDER_DETAIL_OK=1; LEGACY_UI_TERMS_MARKED=1; UNRELATED_SECTIONS_UNCHANGED=1; SCOPE_FILES_ONLY=1; R2_NEG_LEGACY_DETECTED=1; VERIFY: PASS; provenance commit=18139986f7b4 dirty=false",
+      "expected": "同左",
+      "negative": "六节任一处缺 §2.14a 引用/关键契约；旧词行无 superseded/deprecated/禁止/不得标记；无关章节被改；diff 越界改动代码或其他文档；合成负例未检出；任一 token 不符",
+      "negative_result": "可证伪负例：合成的未标注「退款合计」文本被 legacy_ui_unmarked_count 判出（R2_NEG_LEGACY_DETECTED=1）；正常 ui.md LEGACY_UI_TERMS_MARKED=1；无关章节与 base sha 一致、diff 范围守卫 SCOPE_FILES_ONLY=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3745.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3745/R3-cases-en-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DISPLAY_REFUND_SPEC_OK=1 DISPLAY_ACCOUNTING_RULES_OK=1 ALGORITHM_FENCES_UNCHANGED=1 EN_MIRROR_SYNCED=1 LEGACY_CASES_TERMS_MARKED=1 R3_NEG_ALGORITHM_MUTATION=1 R3_NEG_LEGACY_CASES=1",
+      "actual": "RESULT: PASS; DISPLAY_REFUND_SPEC_OK=1; DISPLAY_ACCOUNTING_RULES_OK=1; ALGORITHM_FENCES_UNCHANGED=1; EN_MIRROR_SYNCED=1; LEGACY_CASES_TERMS_MARKED=1; R3_NEG_ALGORITHM_MUTATION=1; R3_NEG_LEGACY_CASES=1; VERIFY: PASS; provenance commit=18139986f7b4 dirty=false",
+      "expected": "同左",
+      "negative": "cases 缺 §17/§10.9 或未声明不改算法；fenced 算法块与 base 不一致；旧「退款合计」行无标记；docs/en/ui.md 未同步关键术语；篡改/旧词合成负例未检出；任一 token 不符",
+      "negative_result": "可证伪负例：对 base fenced 块篡改一个字符后 fences_equal 失败（R3_NEG_ALGORITHM_MUTATION=1）；合成未标注「退款合计」文本被 legacy_cases_unmarked_count 判出（R3_NEG_LEGACY_CASES=1）。",
+      "pass": true
+    }
+  ]
+}
