@@ -111,7 +111,19 @@ function installStub() {
           action_data: JSON.stringify({
             order_id: RENT_UUID,
             shortfall_amount: 8800,
-            breakdown: { rent: 8800 },
+            breakdown: {
+              rent_after_coupon_cents: 8800,
+              overdue_fee_cents: 0,
+              shipping_fee_cents: 0,
+              damage_amount_cents: 0,
+              payable_total_cents: 8800,
+              cash_paid_cents: 0,
+              points_used: 0,
+              points_consumed: 0,
+              points_refund: 0,
+              cash_shortfall_cents: 8800,
+              net_cash_cents: -8800,
+            },
           }),
           ref_id: RENT_UUID,
           ref_type: 'order',
@@ -211,6 +223,15 @@ describe('R1 去补缴跳转键 = id', () => {
     await waitFor(() => {
       expect(screen.queryByText('去补缴')).not.toBeNull()
     })
+    const rentBody = document.body.textContent || ''
+    const rentBreakdownOk = rentBody.includes('券后租金')
+      && rentBody.includes('¥88.00')
+      && rentBody.includes('需补缴')
+      && rentBody.includes('实际应付合计')
+      && !rentBody.includes('退款')
+      && !rentBody.includes('已付总额')
+    emit(`P3399_RENT_BREAKDOWN_OK=${rentBreakdownOk ? 1 : 0}`)
+    expect(rentBreakdownOk).toBe(true)
     fireEvent.click(screen.getByText('去补缴'))
     await waitFor(() => {
       expect(rent.state.pathname).not.toBe('')

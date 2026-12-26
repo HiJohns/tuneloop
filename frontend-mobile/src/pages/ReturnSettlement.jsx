@@ -6,6 +6,18 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { env } from '../platform'
 import TerminalState from '../components/TerminalState'
+import {
+  SETTLEMENT_TEXT,
+  SETTLEMENT_COLORS,
+  formatMoney,
+  formatPoints,
+  formatPointFace,
+  netCashDirectionLabel,
+  readSplitAccounts,
+  readPayableDamageCents,
+  cashShortfallDetailRows,
+  hasSettlementAccounts,
+} from '../utils/settlementPresentation.mjs'
 
 export default function ReturnSettlement() {
   const [searchParams] = useSearchParams()
@@ -18,6 +30,7 @@ export default function ReturnSettlement() {
   const [loading, setLoading] = useState(true)
   const [settlement, setSettlement] = useState(null)
   const [orderDeposit, setOrderDeposit] = useState(null)
+  const [orderStatus, setOrderStatus] = useState('')
   const [merchantName, setMerchantName] = useState('')
 
   const fetchSettlement = async (orderID) => {
@@ -32,6 +45,7 @@ export default function ReturnSettlement() {
       // 押金在订单上（Settlement 无 deposit 字段）——收据明细完整性
       if (orderResp?.code === 20000) {
         setOrderDeposit(orderResp.data?.deposit ?? null)
+        setOrderStatus(orderResp.data?.status || '')
         // #1764: 商户名动态（GetOrder 带 merchant_name，fallback 云租吧）
         setMerchantName(orderResp.data?.merchant_name || '云租吧')
       }
@@ -48,25 +62,6 @@ export default function ReturnSettlement() {
 
   const num = (v) => (v != null ? formatCents(Number(v)) : '0.00')
   const s = settlement || {}
-
-  // #1764: fee_items 逐项方向化——服务端输出 {item, direction, amount}（分），
-  // 前端只读禁止自算；amount=0 隐藏；refund=待退（绿）/pay=待补缴（红）。
-  const feeItemBaseLabels = {
-    rent: '租金',
-    deposit: '押金',
-    shipping_fee: '物流费',
-    overdue_fee: '逾期费',
-    damage: '损坏赔偿',
-  }
-  const feeItems = (s?.fee_items || [])
-    .filter((it) => it && Number(it.amount) !== 0)
-    .map((it) => {
-      const base = feeItemBaseLabels[it.item] || it.item
-      return {
-        ...it,
-        label: it.direction === 'refund' ? `待退${base}` : `待补缴${base}`,
-      }
-    })
 
   // #3392：缺参直达不渲染空收据——金额全 0 会被误读为「结算为 0」。
   if (!orderId) {
@@ -87,6 +82,25 @@ export default function ReturnSettlement() {
     return <TerminalState message="订单不存在" />
   }
 
+  // #3748 D2：验收前（returning）为预估；验收/定损/结算/完成阶段为最终金额。
+  const isEstimate = orderStatus === 'returning'
+  const titleText = isEstimate ? '费用更新（预估）' : '费用更新'
+  const hasAccounts = hasSettlementAccounts(s)
+  const split = hasAccounts ? readSplitAccounts(s) : null
+  const payable = s.payable_account || {}
+  const payableTotalCents = payable.payable_total_cents != null
+    ? Number(payable.payable_total_cents)
+    : Number(s.payable_block?.subtotal || 0)
+  const damageCents = hasAccounts ? readPayableDamageCents(s) : 0
+  const direction = hasAccounts
+    ? (netCashDirectionLabel(split.cash.direction || s.net_cash_direction || 'none') || netCashDirectionLabel('none'))
+    : null
+  const shortfallRows = hasAccounts && direction?.key === 'shortfall' ? cashShortfallDetailRows(s) : []
+
+  const rowText = (text, color, extraStyle) => (
+    <Text style={{ color, ...(extraStyle || {}) }}>{text}</Text>
+  )
+
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
       <View className="px-6 pt-10 flex flex-col items-center">
@@ -102,48 +116,122 @@ export default function ReturnSettlement() {
 
       {/* Rent estimate notice */}
       <View className="mx-4 mt-6 bg-white rounded-2xl p-4 shadow-sm">
-        <View><Text className="text-sm font-black text-black">费用更新（预估）</Text></View>
+        <View><Text className="text-sm font-black text-black">{titleText}</Text></View>
         <View className="text-sm mt-3" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {feeItems.length > 0 ? (
-            feeItems.map((it) => (
-              <View key={it.item} className={`flex justify-between ${it.direction === 'refund' ? 'text-green-600' : 'text-red-500'}`}>
-                <Text className="font-medium">{it.label}</Text>
-                <Text className="font-bold">{it.direction === 'refund' ? `+¥${num(it.amount)}` : `¥${num(Math.abs(it.amount))}`}</Text>
+          {hasAccounts ? (
+            <>
+              <View className="flex justify-between">
+                {rowText(SETTLEMENT_TEXT.labels.actualRent, SETTLEMENT_COLORS.black)}
+                <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(payable.rent_after_coupon_cents)}</Text>
               </View>
-            ))
+              {Number(payable.coupon_discount_cents || 0) > 0 && (
+                <View className="flex justify-between">
+                  {rowText(SETTLEMENT_TEXT.labels.couponDiscount, SETTLEMENT_COLORS.green)}
+                  <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.green }}>{`-${formatMoney(payable.coupon_discount_cents)}`}</Text>
+                </View>
+              )}
+              {Number(payable.overdue_fee_cents || 0) > 0 && (
+                <View className="flex justify-between">
+                  {rowText(SETTLEMENT_TEXT.labels.overdueFee, SETTLEMENT_COLORS.red)}
+                  <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(payable.overdue_fee_cents)}</Text>
+                </View>
+              )}
+              {Number(payable.shipping_fee_cents || 0) > 0 && (
+                <View className="flex justify-between">
+                  {rowText(SETTLEMENT_TEXT.labels.shippingFee, SETTLEMENT_COLORS.black)}
+                  <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(payable.shipping_fee_cents)}</Text>
+                </View>
+              )}
+              {damageCents > 0 && (
+                <View className="flex justify-between">
+                  {rowText(SETTLEMENT_TEXT.labels.damageFee, SETTLEMENT_COLORS.red)}
+                  <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(damageCents)}</Text>
+                </View>
+              )}
+              <View className="flex justify-between border-t pt-2">
+                {rowText(SETTLEMENT_TEXT.labels.totalPayable, SETTLEMENT_COLORS.black, { fontWeight: 700 })}
+                <Text className="font-black" style={{ color: SETTLEMENT_COLORS.black }}>{formatMoney(payableTotalCents)}</Text>
+              </View>
+
+              <Text className="text-xs font-bold mt-2" style={{ color: SETTLEMENT_COLORS.gray }}>{SETTLEMENT_TEXT.split.points}</Text>
+              <View className="flex justify-between">
+                {rowText(SETTLEMENT_TEXT.labels.splitPointsUsed, SETTLEMENT_COLORS.gray)}
+                <Text style={{ color: split.points.used > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray }}>{formatPoints(split.points.used)}</Text>
+              </View>
+              <View className="flex justify-between">
+                {rowText(SETTLEMENT_TEXT.labels.splitPointsConsumed, SETTLEMENT_COLORS.gray)}
+                <Text style={{ color: split.points.consumed > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray }}>{formatPointFace(split.points.consumed, split.points.consumedCents)}</Text>
+              </View>
+              <View className="flex justify-between">
+                {rowText(SETTLEMENT_TEXT.labels.splitPointsRefund, SETTLEMENT_COLORS.gray)}
+                <Text style={{ color: split.points.refund > 0 ? SETTLEMENT_COLORS.green : SETTLEMENT_COLORS.gray }}>{formatPointFace(split.points.refund, split.points.refundCents)}</Text>
+              </View>
+
+              <Text className="text-xs font-bold mt-2" style={{ color: SETTLEMENT_COLORS.gray }}>{SETTLEMENT_TEXT.split.cash}</Text>
+              <View className="flex justify-between">
+                {rowText(SETTLEMENT_TEXT.labels.cashCollected, SETTLEMENT_COLORS.gray)}
+                <Text style={{ color: split.cash.collectedCents > 0 ? SETTLEMENT_COLORS.black : SETTLEMENT_COLORS.gray }}>{formatMoney(split.cash.collectedCents)}</Text>
+              </View>
+              {direction?.key === 'shortfall' && (
+                <>
+                  <View className="flex justify-between">
+                    {rowText(direction.label, SETTLEMENT_COLORS.red, { fontWeight: 700 })}
+                    <Text className="font-black" style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(split.cash.shortfallCents)}</Text>
+                  </View>
+                  {shortfallRows.map((row) => (
+                    <View key={row.key} className="flex justify-between">
+                      {rowText(row.label, SETTLEMENT_COLORS.red)}
+                      <Text style={{ color: SETTLEMENT_COLORS.red }}>{formatMoney(row.cents)}</Text>
+                    </View>
+                  ))}
+                </>
+              )}
+              {direction?.key === 'refund' && (
+                <View className="flex justify-between">
+                  {rowText(direction.label, SETTLEMENT_COLORS.green, { fontWeight: 700 })}
+                  <Text className="font-black" style={{ color: SETTLEMENT_COLORS.green }}>{formatMoney(split.cash.refundableCents)}</Text>
+                </View>
+              )}
+              {direction?.key === 'none' && (
+                <Text style={{ color: SETTLEMENT_COLORS.gray }}>{direction.label}</Text>
+              )}
+            </>
           ) : (
-            <View className="flex justify-between">
-              <Text className="text-zinc-400">暂无差额</Text>
-              <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">¥0.00</Text>
-            </View>
-          )}
-          {s?.actual_rent_days > 0 && (
-            <View className="flex justify-between border-t pt-2">
-              <Text className="text-zinc-400">实际租期</Text>
-              <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">{s?.actual_rent_days || 0} 天</Text>
-            </View>
-          )}
-          <View className="flex justify-between">
-            <Text className="text-zinc-900 font-bold">实际租金</Text>
-            <Text className="font-bold text-blue-600">¥{num(s?.actual_rent_amount)}</Text>
-          </View>
-          {orderDeposit != null && (
-            <View className="flex justify-between">
-              <Text className="text-zinc-400">押金</Text>
-              <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">¥{num(orderDeposit)}</Text>
-            </View>
+            <>
+              <View className="flex justify-between">
+                <Text className="text-zinc-400">暂无差额</Text>
+                <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">¥0.00</Text>
+              </View>
+              {s?.actual_rent_days > 0 && (
+                <View className="flex justify-between border-t pt-2">
+                  <Text className="text-zinc-400">实际租期</Text>
+                  <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">{s?.actual_rent_days || 0} 天</Text>
+                </View>
+              )}
+              <View className="flex justify-between">
+                <Text className="text-zinc-900 font-bold">{SETTLEMENT_TEXT.labels.actualRent}</Text>
+                <Text className="font-bold" style={{ color: SETTLEMENT_COLORS.blue }}>{formatMoney(s?.actual_rent_amount)}</Text>
+              </View>
+              {orderDeposit != null && (
+                <View className="flex justify-between">
+                  <Text className="text-zinc-400">{SETTLEMENT_TEXT.labels.deposit}</Text>
+                  <Text className="font-black text-black flex-shrink-0 whitespace-nowrap">¥{num(orderDeposit)}</Text>
+                </View>
+              )}
+            </>
           )}
         </View>
         <View className="mt-3 bg-amber-50 rounded-xl p-3">
           <Text className="text-xs text-amber-600 leading-relaxed block">
-            以上为费用更新（预估）。由于乐器尚未完成验收定损，此处不显示退款金额；
-            最终结算与退款（含押金、超期费与定损扣款）以网点验收定损结果为准。
+            {isEstimate
+              ? '乐器尚未完成验收定损，最终结算以验收结果为准。'
+              : '结算金额已根据验收定损结果确定。'}
           </Text>
         </View>
       </View>
 
       {/* Back button — pure navigation (#1764/#1765): 未定损态禁止任何
-          后台操作（结算/退款），按钮仅返回订单详情。 */}
+          后台操作（结算/退款），按钮返回订单详情。 */}
       <View className="px-4 mt-8 pb-10">
         <View
           className="w-full bg-blue-500 text-white py-4 rounded-2xl text-lg font-black flex items-center justify-center"

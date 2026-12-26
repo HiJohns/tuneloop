@@ -24,9 +24,24 @@ const REPAIR_ID = '9a2f1c34-0b7e-4c5d-8e6f-1234567890ab'
 const DAMAGE_ID = 'order-damage-1'
 
 // #2964：支付页属顾客域（默认 token 是员工），本文件显式声明顾客身份。
-const useCustomerToken = () => {
+const applyCustomerToken = () => {
   window.localStorage.setItem('token', customerToken())
   window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+}
+
+// 修前形态负例：复刻 #3405 修前 `:399` 的落点（`/success?order_id=…`）。
+function LegacyLanding({ orderId }) {
+  const navigate = useNavigate()
+  return (
+    <button onClick={() => navigate(`/success?order_id=${orderId}`, { replace: true })}>
+      修前落点
+    </button>
+  )
+}
+function LegacyProbe({ onLocation }) {
+  const loc = useLocation()
+  onLocation(loc)
+  return <div data-testid="legacy-probe">{loc.pathname}</div>
 }
 
 const jsonResp = (payload) => ({
@@ -38,15 +53,25 @@ const jsonResp = (payload) => ({
   clone() { return this },
 })
 
-// 后端语义桩：`/pay/calculate` 对 repair_service 与 damage 均返回 0 元应付，
-// 其余请求走 setup.js 的共享桩。
-const withCalculateStub = (type) => {
+// 后端语义桩：repair_service 返回 0 元应付；damage 按 #3748 分账户形状返回
+// （shortfall 方向可支付；refund/none 方向不渲染付款动作）。
+const withCalculateStub = (type, payload) => {
   const original = globalThis.fetch
   globalThis.fetch = async (input, init) => {
-    if (!String(input).includes('/pay/calculate')) return original(input, init)
+    const url = String(input)
+    if (url.includes('/pay/prepay')) {
+      return jsonResp({
+        code: 20000,
+        data: { data: { code_url: 'weixin://wxpay/test-3748', out_trade_no: 'trade-3748' } },
+      })
+    }
+    if (url.includes('/pay/query')) {
+      return jsonResp({ code: 20000, data: { paid: true } })
+    }
+    if (!url.includes('/pay/calculate')) return original(input, init)
     return jsonResp({
       code: 20000,
-      data: {
+      data: payload || {
         type,
         title: '支付确认',
         amount: 0,
@@ -57,6 +82,52 @@ const withCalculateStub = (type) => {
   }
   return () => { globalThis.fetch = original }
 }
+
+const damageShortfallPayload = () => ({
+  type: 'damage',
+  title: '定损赔偿',
+  amount: 100,
+  details: {
+    rent_subtotal: 0,
+    deposit: 0,
+    shipping_fee: 0,
+    paid_total: 0,
+    damage_amount: 100,
+    deposit_deduction: 0,
+    pay_amount: 100,
+    refund_amount: 0,
+    points_used: 0,
+    points_consumed: 0,
+    points_refund: 0,
+    points_refund_cents: 0,
+    net_cash: -100,
+    net_cash_direction: 'shortfall',
+  },
+  wallet: { promo_points: 0, max_gift_amount: 0 },
+})
+
+const damageDirectionPayload = (direction) => ({
+  type: 'damage',
+  title: '定损赔偿',
+  amount: 0,
+  details: {
+    rent_subtotal: 0,
+    deposit: 0,
+    shipping_fee: 0,
+    paid_total: 0,
+    damage_amount: direction === 'refund' ? 0 : 0,
+    deposit_deduction: 0,
+    pay_amount: 0,
+    refund_amount: direction === 'refund' ? 100 : 0,
+    points_used: 0,
+    points_consumed: 0,
+    points_refund: 0,
+    points_refund_cents: 0,
+    net_cash: direction === 'refund' ? 100 : 0,
+    net_cash_direction: direction,
+  },
+  wallet: { promo_points: 0, max_gift_amount: 0 },
+})
 
 // 点击主按钮 → 用 `useLocation()` 观察真实落点（pathname + search）。
 const renderPayAndLand = async ({ entry, id, buttonName }) => {
@@ -90,7 +161,7 @@ afterEach(() => {
 
 describe('R1 repair_service 支付成功落点', () => {
   it('R1 点击确认支付后落回维修单详情，其它类型仍落 /success，修前形态负例可判假', async () => {
-    useCustomerToken()
+    applyCustomerToken()
     // jsdom 无 window.alert；DialogHost 不可用时 dialog 会回退原生弹窗（与本断言无关）。
     const originalAlert = window.alert
     window.alert = () => {}
@@ -111,38 +182,47 @@ describe('R1 repair_service 支付成功落点', () => {
         cleanup()
       }
 
-      const restoreOther = withCalculateStub('damage')
+      const restoreOther = withCalculateStub('damage', damageShortfallPayload())
       try {
         other = await renderPayAndLand({
           entry: `/payment?type=damage&id=${DAMAGE_ID}`,
           id: DAMAGE_ID,
-          buttonName: /无需支付 ¥0/,
+          buttonName: /微信支付 ¥1\.00/,
         })
       } finally {
         restoreOther()
         cleanup()
       }
 
-      // 修前形态负例：复刻 #3405 修前 `:399` 的落点（`/success?order_id=…`）。
-      function LegacyLanding({ orderId }) {
-        const navigate = useNavigate()
-        return (
-          <button onClick={() => navigate(`/success?order_id=${orderId}`, { replace: true })}>
-            修前落点
-          </button>
-        )
+      let refundNoPay = true
+      for (const direction of ['refund', 'none']) {
+        const restoreDirection = withCalculateStub('damage', damageDirectionPayload(direction))
+        try {
+          applyCustomerToken()
+          window.history.replaceState({}, '', `/payment?type=damage&id=${DAMAGE_ID}`)
+          render(
+            <MemoryRouter initialEntries={[`/payment?type=damage&id=${DAMAGE_ID}`]}>
+              <Routes>
+                <Route path="/payment" element={<Payment />} />
+                <Route path="*" element={<div data-testid="direction-landing">landing</div>} />
+              </Routes>
+            </MemoryRouter>
+          )
+          await screen.findByText(direction === 'refund' ? '应退现金' : '无需现金退补')
+          const payButton = screen.queryByRole('button', { name: /微信支付|确认支付|无需支付|发起支付/ })
+          if (payButton) refundNoPay = false
+        } finally {
+          restoreDirection()
+          cleanup()
+        }
       }
-      function LegacyProbe() {
-        const loc = useLocation()
-        legacy.path = loc.pathname
-        legacy.search = loc.search
-        return <div data-testid="legacy-probe">{loc.pathname}</div>
-      }
+      if (!refundNoPay) throw new Error('refund/none direction must not render a payment button')
+
       render(
         <MemoryRouter initialEntries={['/legacy']}>
           <Routes>
             <Route path="/legacy" element={<LegacyLanding orderId={REPAIR_ID} />} />
-            <Route path="*" element={<LegacyProbe />} />
+            <Route path="*" element={<LegacyProbe onLocation={(loc) => { legacy.path = loc.pathname; legacy.search = loc.search }} />} />
           </Routes>
         </MemoryRouter>
       )
