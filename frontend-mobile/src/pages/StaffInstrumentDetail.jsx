@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Taro from '@tarojs/taro'
-import { View, Text, Button, ScrollView, Input, Textarea, Image } from '@tarojs/components'
+import { View, Text, Button, ScrollView, Input, Textarea, Image, Video } from '@tarojs/components'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { formatDeliveryAddress } from '../utils/format'
+import { photoSrc } from '../utils/media'
 import { ArrowLeft, Truck, Wrench, RotateCcw, CheckCircle, User, Archive, Clock } from 'lucide-react'
-import { dialog, env, storage } from '../platform'
+import { dialog, env, storage, previewImage } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
 
@@ -53,6 +54,7 @@ export default function StaffInstrumentDetail() {
   const [activeOrder, setActiveOrder] = useState(null)
   const [sessions, setSessions] = useState([])
   const [authError, setAuthError] = useState(false)
+  const [previewVideoUrl, setPreviewVideoUrl] = useState(null)
 
   const baseUrl = env.apiBaseUrl
 
@@ -342,26 +344,45 @@ export default function StaffInstrumentDetail() {
                         )}
                         {event.media?.length > 0 && (
                           <View className="flex gap-2 mt-2 flex-wrap">
-                            {event.media.filter(m => m.file_type === 'image').map((m, mi) => (
-                              <Image
-                                key={mi}
-                                src={m.url}
-                                className="w-16 h-16 rounded object-cover"
-                                mode="aspectFill"
-                              />
-                            ))}
-                            {event.media.filter(m => m.file_type === 'video').map((m, mi) => (
-                              <View key={mi} className="relative">
-                                <Image
-                                  src={m.url}
-                                  className="w-16 h-16 rounded object-cover"
-                                  mode="aspectFill"
-                                />
-                                <View className="absolute inset-0 flex items-center justify-center rounded" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
-                                  <Text className="text-white text-xs">▶</Text>
-                                </View>
-                              </View>
-                            ))}
+                            {event.media.map((m, mi) => {
+                              if (m.file_type === 'image') {
+                                return (
+                                  <Image
+                                    key={`image-${mi}-${m.url}`}
+                                    data-testid="staff-activity-image"
+                                    src={photoSrc(m.url)}
+                                    className="w-16 h-16 rounded object-cover"
+                                    mode="aspectFill"
+                                    onClick={() => {
+                                      const images = event.media
+                                        .filter(x => x.file_type === 'image')
+                                        .map(x => photoSrc(x.url))
+                                      previewImage({ urls: images, current: photoSrc(m.url) })
+                                    }}
+                                  />
+                                )
+                              }
+                              if (m.file_type === 'video') {
+                                return (
+                                  <View
+                                    key={`video-${mi}-${m.url}`}
+                                    data-testid="staff-activity-video-thumb"
+                                    className="relative"
+                                    onClick={() => setPreviewVideoUrl(photoSrc(m.url))}
+                                  >
+                                    <Image
+                                      src={photoSrc(m.url)}
+                                      className="w-16 h-16 rounded object-cover"
+                                      mode="aspectFill"
+                                    />
+                                    <View className="absolute inset-0 flex items-center justify-center rounded" style={{ backgroundColor: 'rgba(0,0,0,0.3)' }}>
+                                      <Text className="text-white text-xs">▶</Text>
+                                    </View>
+                                  </View>
+                                )
+                              }
+                              return null
+                            })}
                           </View>
                         )}
                       </View>
@@ -469,6 +490,33 @@ export default function StaffInstrumentDetail() {
           )
         })()}
       </View>
+
+      {previewVideoUrl && (
+        <View
+          data-testid="staff-activity-video-overlay"
+          onClick={() => setPreviewVideoUrl(null)}
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10000, backgroundColor: 'rgba(0,0,0,0.9)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <View
+            onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation() }}
+            style={{ width: '100%', maxHeight: '100%' }}
+          >
+            <Video
+              data-testid="staff-activity-video"
+              src={previewVideoUrl}
+              controls
+              style={{ width: '100%', maxHeight: '100%' }}
+            />
+          </View>
+          <View
+            data-testid="staff-activity-video-close"
+            onClick={(e) => { if (e && e.stopPropagation) e.stopPropagation(); setPreviewVideoUrl(null) }}
+            style={{ position: 'fixed', top: 20, right: 20, zIndex: 10001, color: '#fff', fontSize: 28, cursor: 'pointer', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: '50%' }}
+          >
+            ✕
+          </View>
+        </View>
+      )}
     </View>
   )
 }
