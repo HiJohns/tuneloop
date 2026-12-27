@@ -142,20 +142,25 @@ func (h *UserStaffHandler) ListStaff(c *gin.Context) {
 		}
 	}
 
+	// #3778：工作场合展示名（组织昵称 → 个人姓名 → 用户名），只读字段；
+	// name 保持 users.name 个人姓名。
+	displayNames := staffDisplayNameMap(db, nil, tenantID, users)
+
 	var result []gin.H
 	for _, user := range users {
 		item := gin.H{
-			"id":         user.ID,
-			"name":       user.Name,
-			"phone":      user.Phone,
-			"email":      user.Email,
-			"position":   user.Position,
-			"role":       user.Role, // fallback if no site_member record
-			"status":     user.Status,
-			"iam_sub":    user.IAMSub,
-			"org_id":     user.OrgID,
-			"created_at": user.CreatedAt,
-			"updated_at": user.UpdatedAt,
+			"id":           user.ID,
+			"name":         user.Name,
+			"display_name": displayNames[user.ID],
+			"phone":        user.Phone,
+			"email":        user.Email,
+			"position":     user.Position,
+			"role":         user.Role, // fallback if no site_member record
+			"status":       user.Status,
+			"iam_sub":      user.IAMSub,
+			"org_id":       user.OrgID,
+			"created_at":   user.CreatedAt,
+			"updated_at":   user.UpdatedAt,
 		}
 		mmRole := merchantRoleByUser[user.ID]
 		if usi, ok := userSiteMap[user.ID]; ok {

@@ -3244,13 +3244,18 @@ const handleSyncUsersFromIAM = async () => {
 
 #### 人员管理三视图（#2065）
 
-**组件**: `frontend-pc/src/pages/StaffManagement.jsx`（数据源 `GET /admin/personnel`）
+**组件**: `frontend-pc/src/pages/StaffManagement.jsx`（数据源 `GET /api/staff/members`，#2391 D1）
 
 | businessRole | 列表范围 | 列 |
 |---|---|---|
-| merchant_admin | 本商户全员（含维修师傅） | 姓名/邮箱/手机号/**所属网点**/职位/状态/操作 |
+| merchant_admin | 本商户全员（含维修师傅） | **展示名**/姓名/邮箱/手机号/**所属网点**/职位/状态/操作 |
 | site_admin / site_member | 仅本网点成员（不含师傅） | 同上但**隐藏「所属网点」列**（既有 `isSiteLevel` 按 `site_name` 键过滤） |
 | system_admin | 平台员工 + 中转网点成员 | 同商户管理员；平台员工显示「平台」、中转网点成员显示网点名 |
+
+**#3778 列表展示名（display_name）**：
+- 列表新增只读「展示名」列（取后端 `display_name`，`dataIndex: 'display_name'`；空值仅做显示回退 `record.name || '-'`）；
+- 「展示名」由后端按工作场合解析：组织昵称 → 个人姓名；无组织昵称或清空后回退个人姓名，不得回退个人昵称；跨商户互不影响；前端不得自拼 `nickname || name`；
+- 「姓名」列与编辑页（`StaffEdit.jsx`）的 `name` 继续为个人姓名（`users.name`，可写），列表记录同时保留个人 `name` 与只读 `display_name`，编辑回填/提交不得被展示名污染。
 
 职位列取 `position`（缺失时回退 role 映射；师傅显示「维修师傅」）。
 
