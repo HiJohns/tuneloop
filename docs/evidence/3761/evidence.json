@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3761,
+  "build": "1.0.9df6301c4096",
+  "commit": "9df6301c409661b71a432939da2d3094d0459d0c",
+  "dirty": false,
+  "plan_sha256": "bc1cbc5b75d015ef9bacd663b040b7853e3cbfba3605e57132ebfb4a3c7805f0",
+  "environment": "heavy node worktree (branch issue-3761, base origin/develop 0e80b5bdd); Node v22.23.5; vitest jsdom real render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-ui-interaction-check.md",
+    "i18n-scan.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3761.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3761/R1-presentation-toggle-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`COLLAPSE_TOGGLE_LABELS_OK=1` `COLLAPSE_DEFAULT_COLLAPSED_OK=1` `PRESENTATION_LABELS_OK=1` `PRESENTATION_COLORS_OK=1` `PRESENTATION_FORMAT_OK=1` `PRESENTATION_DIRECTION_OK=1` `PRESENTATION_STATUS_OK=1` `PRESENTATION_STAFF_NOTICE_OK=1` `REFUND_CHANNEL_MAP_OK=1` `PRESENTATION_TEST_EXIT=0",
+      "actual": "exit 0; COLLAPSE_TOGGLE_LABELS_OK=1 COLLAPSE_DEFAULT_COLLAPSED_OK=1 PRESENTATION_LABELS_OK=1 PRESENTATION_COLORS_OK=1 PRESENTATION_FORMAT_OK=1 PRESENTATION_DIRECTION_OK=1 PRESENTATION_STATUS_OK=1 PRESENTATION_STAFF_NOTICE_OK=1 REFUND_CHANNEL_MAP_OK=1 PRESENTATION_TEST_EXIT=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "toggle 文案非 `➕`/`➖`、默认值非 false、符号函数反向、既有标签/颜色/格式化/状态/渠道断言任一失败、出现禁词或旧混合字段；任一 token 反向",
+      "negative_result": "已执行负例检测：toggle 文案严格为 ➕/➖，默认值 false，sectionToggleSymbol(false/true) 双向正确；既有标签/颜色/格式化/方向/状态/员工提示/渠道映射断言全部通过；模块无金额算术/旧混合字段/禁词。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3761.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3761/R2-collapsible-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_DEFAULT_COLLAPSED=1` `WEAPP_DEFAULT_COLLAPSED=1` `H5_TOGGLE_EXPAND_COLLAPSE=1` `WEAPP_TOGGLE_EXPAND_COLLAPSE=1` `COLLAPSE_TITLE_STYLE=1` `STATUS_ALWAYS_VISIBLE=1` `EXPANDED_FOUR_SECTIONS=1` `H5_LEGACY_FALLBACK=1` `WEAPP_LEGACY_FALLBACK=1` `LEGACY_ACCOUNTS_DEGRADE=1` `COLLAPSE_RENDER_EXIT=0",
+      "actual": "exit 0; H5_DEFAULT_COLLAPSED=1 WEAPP_DEFAULT_COLLAPSED=1 H5_TOGGLE_EXPAND_COLLAPSE=1 WEAPP_TOGGLE_EXPAND_COLLAPSE=1 COLLAPSE_TITLE_STYLE=1 STATUS_ALWAYS_VISIBLE=1 EXPANDED_FOUR_SECTIONS=1 H5_LEGACY_FALLBACK=1 WEAPP_LEGACY_FALLBACK=1 LEGACY_ACCOUNTS_DEGRADE=1 COLLAPSE_RENDER_EXIT=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "默认展开或内容节点默认存在；图标非 `➕`/`➖` 或点击不切换；标题非加粗/非黑色；状态段被折叠/CTA 或徽标默认不可见；展开后缺四段子项；无 fee_detail fallback 缺失或崩溃；legacy fee_detail 渲染 split/崩溃；出现原生 HTML 交互控件；任一 token 反向",
+      "negative_result": "已执行负例检测：H5/weapp 默认 collapse（内容节点不存在，合计实付/实际应付合计/乐币明细/应补缴现金/支付构成/合同租金均不渲染），图标非 ➕/➖ 或点击不切换判失败，标题非黑色加粗判失败，状态段无 toggle 且徽标/需补缴/去补缴 CTA/退款状态始终可见，展开后四段子项完整，无 fee_detail fallback 常显且无 toggle，legacy fee_detail 仅前两段可折叠且无 split，新增控件仅 Taro View/Text。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3761.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3761/R3-existing-tests-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_REFUND_SPLIT_OK=1` `WEAPP_REFUND_SPLIT_OK=1` `SCREENSHOT_RENDER_EXIT=0` `H5_REGRESSION_COMBOS=1` `WEAPP_REGRESSION_COMBOS=1` `H5_STAFF_HINT=1` `WEAPP_STAFF_HINT=1` `H5_TOAST=1` `WEAPP_TOAST=1` `STATUS_LABEL_SETTLING=1` `REFUND_STATUS_PROCESSING=1` `REFUND_STATUS_FAILED=1` `SHORTFALL_VISIBLE_COMPLETED=1` `C3602_ORDER_H5_CONFIRM_110=1` `C3602_ORDER_W_CONFIRM_110=1` `H3602_H5_ROWS_OK=1` `W3602_W_ROWS_OK=1` `EXISTING_TEST_EXIT=0",
+      "actual": "exit 0; H5_REFUND_SPLIT_OK=1 WEAPP_REFUND_SPLIT_OK=1 SCREENSHOT_RENDER_EXIT=0 H5_REGRESSION_COMBOS=1 WEAPP_REGRESSION_COMBOS=1 H5_STAFF_HINT=1 WEAPP_STAFF_HINT=1 H5_TOAST=1 WEAPP_TOAST=1 STATUS_LABEL_SETTLING=1 REFUND_STATUS_PROCESSING=1 REFUND_STATUS_FAILED=1 SHORTFALL_VISIBLE_COMPLETED=1 C3602_ORDER_H5_CONFIRM_110=1 C3602_ORDER_W_CONFIRM_110=1 H3602_H5_ROWS_OK=1 W3602_W_ROWS_OK=1 EXISTING_TEST_EXIT=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一既有测试失败或 token=0；3747/3584 未展开导致断言失败；3710 过时 PC 静态断言未对齐共享展示模块或移动端用例回归；3609/3619/3602 任一回归；旧混合合计/禁词回归；任一 token 反向",
+      "negative_result": "已执行负例检测：6 个既有 page-smoke 文件全绿（3747/3584 先展开后断言），3710 PC 静态断言改为断言共享 settlementPresentation 的 refundStatusText/refundStatusColor 与退款处理中/退款失败文案并保留押金退款中负例，移动端 4 用例（STATUS_LABEL_SETTLING/REFUND_STATUS_PROCESSING/REFUND_STATUS_FAILED/SHORTFALL_VISIBLE_COMPLETED）保持通过，3609/3619/3602 回归通过且无禁词/旧混合合计。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3761.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3761/R4-lint-build-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `LINT_BUILD_EXIT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 LINT_BUILD_EXIT=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=44 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "eslint error/no-undef；build:h5/weapp 非 0；wxml 原生 HTML 标签计数 >0；任一 token 反向",
+      "negative_result": "已执行负例检测：eslint --no-ignore 对 3 个改动源文件 exit 0；npm run build:h5 与 build:weapp exit 0；dist-weapp 非 base.wxml 的原生 HTML 交互/媒体标签文件计数=0；LINT_BUILD_EXIT=0。",
+      "pass": true
+    }
+  ]
+}
