@@ -11,6 +11,7 @@ import { formatBeijingDateTimeShort } from '../utils/format'
 import { photoSrc } from '../utils/media'
 import { isMerchantLevelTechnician } from '../utils/role'
 import { t } from '../i18n'
+import H5PageHeader from '../components/H5PageHeader'
 
 
 export default function RepairRequestDetail() {
@@ -307,13 +308,7 @@ export default function RepairRequestDetail() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7", maxWidth: 480, margin: '0 auto' }} className="flex flex-col h-screen">
-      {/* #2099/#1511：weapp 用原生导航栏（pages-weapp/repair-request 已设标题），手写条仅 H5 */}
-      {!env.isMiniProgram && (
-      <View className="bg-white px-4 py-3 border-b border-zinc-100 flex items-center gap-2">
-        <Text className="text-lg mr-2" onClick={goBack}>{'<'}</Text>
-        <Text className="text-lg font-bold flex-1">维修工单详情</Text>
-      </View>
-      )}
+      <H5PageHeader title="维修工单详情" onBack={goBack} />
 
       <ScrollView scrollY data-testid="repair-request-scroll" className="flex-1 px-4 min-h-0"
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}

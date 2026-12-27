@@ -13,6 +13,7 @@ import BottomNavWeapp from '../components-weapp/BottomNav'
 import { formatBeijingDate, repairStatusLabel } from '../utils/format'
 import { t } from '../i18n'
 import { adjustPendingDiff } from '../utils/repairService'
+import H5PageHeader from '../components/H5PageHeader'
 
 
 const statusLabels = {
@@ -294,6 +295,13 @@ export default function MyRepairs() {
   const isSiteContext = repairAccess.context === 'site'
   const isMerchantContext = repairAccess.context === 'merchant'
   const isPureTech = isPureTechAccess(repairAccess)
+  const headerTitle = isCustomer ? '我的维修服务' : isPureTech ? '维修工作台' : '维修工单管理'
+  useEffect(() => {
+    if (!env.isMiniProgram) return
+    if (typeof Taro.setNavigationBarTitle === 'function') {
+      Taro.setNavigationBarTitle({ title: headerTitle })
+    }
+  }, [headerTitle])
   const hasSiteBlock = isSiteContext
   const hasMerchantStaffBlock = isMerchantContext && repairAccess.workScopes.includes('all')
   const hasServiceAll = repairAccess.serviceScopes.includes('all')
@@ -505,11 +513,7 @@ export default function MyRepairs() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="flex flex-col h-screen">
-      {!env.isMiniProgram && (
-      <View className="bg-white px-4 py-3 border-b border-zinc-100">
-        <Text className="text-lg font-black text-black">{isCustomer ? '我的维修服务' : isPureTech ? '维修工作台' : '维修工单管理'}</Text>
-      </View>
-      )}
+      <H5PageHeader title={headerTitle} />
 
       {/* #1957 RS-10 入口区分：维修工单（v3 legacy）/ 维修服务；#2050 顾客锁定「维修服务」。
           #3656 Rev3：员工/技师只展示 repair_access.tabs 中的 Tab（顺序/默认均由后端决定）。 */}

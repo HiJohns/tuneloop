@@ -3,7 +3,8 @@ import { formatCents } from '../utils/money'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, redirectToLogin, ordersApi, getCartKey , resolveErrorMessage, guarantorsApi } from '../services/api'
-import { ArrowLeft, MapPin, Clock, Calendar, Plus, CheckCircle } from 'lucide-react'
+import { MapPin, Clock, Calendar, Plus, CheckCircle } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
 import { getAppConfig } from '../platform/init'
@@ -424,10 +425,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
 
   return (
     <View className="min-h-screen pb-44" style={{ backgroundColor: '#FDFBF7' }}>
-      <View className="px-4 pt-4 pb-3 flex items-center gap-2" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-        <ArrowLeft size={20} className="text-black cursor-pointer" onClick={() => navigate(-1)} />
-        <Text className="text-lg font-black text-black">{t("确认订单")}</Text>
-      </View>
+      <H5PageHeader title={t("确认订单")} onBack={() => navigate(-1)} />
 
       <View className="p-4">
         {/* #1792 T4: 核身警告条（仅警告不阻断提交） */}
@@ -996,11 +994,7 @@ function BatchCheckout({ navigate }) {
 
   return (
     <View className="container h-screen w-screen bg-zinc-50 overflow-hidden flex flex-col relative antialiased">
-      <View className="w-full pt-3 pb-2 px-4 flex justify-between items-center bg-white border-b border-zinc-100 flex-shrink-0">
-        <Text className="text-xl font-bold text-black" onClick={() => navigate(-1)}>❮</Text>
-        <Text className="text-lg font-black text-black">{t("确认支付")}</Text>
-        <View className="w-6"></View>
-      </View>
+      <H5PageHeader title={t("确认订单")} onBack={() => navigate(-1)} />
 
       {/* #3369：H5 生产由 Vite 打包，`ScrollView` 即 `div`（`taro-shim.js`），`scrollY` 不生效；
           必须显式 `flex:1 1 0%` + `minHeight:0` + `overflowY:auto` 才在框内滚动，

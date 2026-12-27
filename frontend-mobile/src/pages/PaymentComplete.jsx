@@ -3,7 +3,8 @@ import { formatCents } from '../utils/money'
 import Taro from '@tarojs/taro'
 import { CheckCircle } from 'lucide-react'
 import { View, Text, Button } from '@tarojs/components'
-import { dialog, env, toWeappRoute } from '../platform'
+import { dialog, env, navigation, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function PaymentComplete() {
   const location = useLocation()
@@ -20,15 +21,20 @@ export default function PaymentComplete() {
 
   if (!state.paymentAmount && state.paymentAmount !== 0) {
     return (
-      <View className="min-h-screen bg-brand-bg flex flex-col items-center justify-center p-4">
-        <Text className="text-gray-500 mb-4">无效访问</Text>
-        <Button onClick={() => nav('/')} className="text-brand-primary">返回首页</Button>
+      <View className="min-h-screen bg-brand-bg flex flex-col">
+        <H5PageHeader title="支付完成" onBack={() => navigation.safeBack('/profile')} />
+        <View className="flex-1 flex flex-col items-center justify-center p-4">
+          <Text className="text-gray-500 mb-4">无效访问</Text>
+          <Button onClick={() => nav('/')} className="text-brand-primary">返回首页</Button>
+        </View>
       </View>
     )
   }
 
   return (
-    <View className="min-h-screen bg-brand-bg flex flex-col items-center justify-center p-4">
+    <View className="min-h-screen bg-brand-bg flex flex-col">
+      <H5PageHeader title="支付完成" onBack={() => navigation.safeBack('/profile')} />
+      <View className="flex-1 flex flex-col items-center justify-center p-4">
       <CheckCircle size={64} className="text-green-500 mb-4" />
       <Text className="text-xl font-bold mb-6">支付完成</Text>
       <View className="bg-white rounded-xl p-6 w-full max-w-sm shadow-sm">
@@ -65,6 +71,7 @@ export default function PaymentComplete() {
       >
         返回我的订单
       </Button>
+      </View>
     </View>
   )
 }

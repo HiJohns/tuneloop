@@ -4,6 +4,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Button } from '@tarojs/components'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { dialog, env, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function RepairServiceComplete() {
   const navigate = useNavigate()
@@ -33,13 +34,7 @@ export default function RepairServiceComplete() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
-      {/* 页首仅 H5（weapp 用原生导航栏，#2219） */}
-      {!env.isMiniProgram && (
-        <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Text onClick={goBack} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-          <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>创建成功</Text>
-        </View>
-      )}
+      <H5PageHeader title="创建成功" onBack={goBack} />
       <View style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 20, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center' }}>
           <Text style={{ fontSize: 13, color: '#71717A' }}>您的维修编码</Text>

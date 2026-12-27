@@ -8,6 +8,7 @@ import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { getAppConfig } from '../platform/init'
 import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
@@ -167,11 +168,10 @@ export default function Payment() {
     if (pType === 'rent' && creditBlocked && assessmentEnabled) {
       return (
         <div className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
-          <div className="px-4 py-3 flex items-center">
-            <span className="text-xl font-bold text-black cursor-pointer" onClick={() => navigate(-1)}>❮</span>
-            <span className="text-lg font-bold flex-1 text-center">{t("支付确认")}</span>
-            <span className="w-6" />
-          </div>
+          <H5PageHeader
+            title={pType === 'appeal' ? t('申诉结果确认') : pType === 'payment_shortfall' ? t('补缴确认') : ['refund', 'deposit-refund'].includes(pType) ? t('退款确认') : t('支付确认')}
+            onBack={() => navigate(-1)}
+          />
           <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
             <div className="text-sm font-bold text-black mb-2">{t("需要微信信用评测")}</div>
             <div className="text-xs text-zinc-500 leading-relaxed">
@@ -227,13 +227,10 @@ export default function Payment() {
 
   return (
     <div className="min-h-screen" style={{ paddingBottom: 100, backgroundColor: '#FDFBF7' }}>
-      <div className="px-4 py-3 flex items-center" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-        <span className="text-xl font-bold text-black cursor-pointer" onClick={() => navigate(-1)}>❮</span>
-        <span className="text-lg font-bold flex-1 text-center">
-          {pType === 'appeal' ? '申诉结果确认' : pType === 'payment_shortfall' ? '补缴确认' : isRefund ? '退款确认' : '支付确认'}
-        </span>
-        <span className="w-6" />
-      </div>
+      <H5PageHeader
+        title={pType === 'appeal' ? '申诉结果确认' : pType === 'payment_shortfall' ? '补缴确认' : isRefund ? '退款确认' : '支付确认'}
+        onBack={() => navigate(-1)}
+      />
 
       <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
         <div className="text-sm font-bold text-black mb-3">{data.title}</div>

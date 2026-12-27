@@ -2,7 +2,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { formatCents } from '../utils/money'
 import Taro from '@tarojs/taro'
 import { View, Text, Button } from '@tarojs/components'
-import { dialog, env, toWeappRoute } from '../platform'
+import { dialog, env, navigation, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function RepairPaymentComplete() {
   const location = useLocation()
@@ -19,6 +20,7 @@ export default function RepairPaymentComplete() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="flex flex-col h-screen">
+      <H5PageHeader title="支付完成" onBack={() => navigation.safeBack('/my-repairs')} />
       <View className="flex-1 flex flex-col items-center justify-center px-8">
         <View className="w-24 h-24 rounded-full bg-green-100 flex items-center justify-center mb-6">
           <Text className="text-5xl">🎉</Text>

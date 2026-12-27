@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { formatCents } from '../utils/money'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { instrumentsApi, getToken, apiFetch, redirectToLogin, getCartKey } from '../services/api'
-import { ArrowLeft, Shield, Clock, AlertCircle, MapPin, Bell, CheckCircle, X, ShoppingCart } from 'lucide-react'
+import { Shield, Clock, AlertCircle, MapPin, Bell, CheckCircle, X, ShoppingCart } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { Switch, Tag } from 'antd'
 import dayjs from 'dayjs'
 import { env, storage, session, eventBus, getWindowSize, previewImage } from '../platform'
@@ -212,12 +213,11 @@ export default function Detail() {
 
   return (
     <View className="h-screen flex flex-col antialiased" style={{ backgroundColor: '#FDFBF7' }}>
-      {/* Nav bar */}
-      <View className="w-full pt-3 pb-2 px-4 flex justify-between items-center" style={{ backgroundColor: '#FDF4E7' }}>
-        <Text className="text-xl font-bold text-black" onClick={() => navigate(-1)}>❮</Text>
-        <Text className="text-lg font-black text-black">乐器详情</Text>
-        <Text className="text-sm font-bold text-zinc-700">★ 收藏</Text>
-      </View>
+      <H5PageHeader
+        title="乐器详情"
+        onBack={() => navigate(-1)}
+        right={<Text className="text-sm font-bold text-zinc-700">★ 收藏</Text>}
+      />
 
       <ScrollView className="w-full flex-1" scrollY scrollWithAnimation showScrollbar={false} style={{ minHeight: 0, overflowY: 'scroll' }}>
         {/* Banner carousel */}

@@ -4,7 +4,8 @@ import Taro from '@tarojs/taro'
 import { notificationApi, apiFetch } from '../services/api'
 import { dialog, env, eventBus, useDidShow } from '../platform'
 import { formatBeijingDateTimeShort } from '../utils/format'
-import { ArrowLeft, Bell } from 'lucide-react'
+import { Bell } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { View, Text, ScrollView } from '@tarojs/components'
 const typeConfig = {
   damage: { bgColor: '#fee2e2', textColor: '#dc2626', label: '定损通知' },
@@ -102,16 +103,13 @@ export default function Messages() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-20">
-      {/* 手写顶条仅 H5（无原生导航栏）；weapp 用原生导航栏（#1706） */}
-      {!env.isMiniProgram && (
-      <View style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }} className="px-4 pt-4 pb-3 flex items-center gap-2">
-        <ArrowLeft size={20} className="text-black cursor-pointer" onClick={() => navigate(-1)} />
-        <Text className="text-lg font-black text-black flex-1">消息</Text>
-        {unreadCount > 0 && (
-          <Text className="text-sm text-brand-primary ml-auto cursor-pointer" onClick={markAllRead}>全部已读</Text>
-        )}
-      </View>
-      )}
+      <H5PageHeader
+        title="消息"
+        onBack={() => navigate(-1)}
+        right={unreadCount > 0 ? (
+          <Text className="text-sm text-brand-primary cursor-pointer" onClick={markAllRead}>全部已读</Text>
+        ) : null}
+      />
       {env.isMiniProgram && unreadCount > 0 && (
         <View style={{ padding: '12px 16px 0', display: 'flex', justifyContent: 'flex-end' }}>
           <Text style={{ fontSize: 14, color: '#915F38', cursor: 'pointer' }} onClick={markAllRead}>全部已读</Text>

@@ -4,7 +4,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Button, Image } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
-import { ArrowLeft, Camera } from 'lucide-react'
+import { Camera } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { calculateDays } from '../utils/daycalc'
 import { dialog, env, uploadFile, toWeappRoute } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
@@ -140,12 +141,7 @@ export default function ReceiveConfirm() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-24">
-      {!env.isMiniProgram && (
-        <View style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }} className="px-4 pt-4 pb-3 flex items-center gap-2">
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">{t("确认收货")}</Text>
-        </View>
-      )}
+      <H5PageHeader title={t("确认收货")} onBack={() => navigate(-1)} />
 
       <View className="mx-4">{instrument && <InstrumentInfo instrument={instrument} onClick={() => nav(`/instrument?id=${instrument.id}`)} />}</View>
 

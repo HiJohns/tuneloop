@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom'
 import { Input, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { apiFetch, resolveErrorMessage } from '../services/api'
-import { dialog, env, getInputValue, toWeappRoute } from '../platform'
+import { dialog, env, getInputValue, navigation, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 // 可操作状态 → 深链目标；终态卡片不可点（audit #1937 Bug 8）
 const TERMINAL_STATUSES = ['last_mile', 'completed', 'delivered', 'lost', 'cancelled', 'exception']
@@ -62,11 +63,7 @@ export default function TransitWorkbench() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
-      {!env.isMiniProgram && (
-      <View style={{ padding: '16px 16px 8px', backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-        <Text style={{ fontSize: 20, fontWeight: 900, color: '#000' }}>中转工作台</Text>
-      </View>
-      )}
+      <H5PageHeader title="中转工作台" onBack={() => navigation.safeBack('/profile')} />
       <View style={{ padding: 16, display: 'flex', flexDirection: 'column' }}>
         <View style={{ marginBottom: 12 }}>
           <Input

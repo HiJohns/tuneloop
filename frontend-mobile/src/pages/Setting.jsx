@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { useNavigate } from 'react-router-dom'
 import { View, Text, ScrollView } from '@tarojs/components'
-import { env } from '../platform'
+import { env, navigation } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { getToken } from '../services/api'
 
 // Setting — 协议条款页（#1686 → 2026-09 调整）：纯协议入口列表。
@@ -36,6 +37,7 @@ export default function Setting() {
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
+      <H5PageHeader title="平台规则" onBack={() => navigation.safeBack('/profile')} />
       <ScrollView style={{ width: '100%' }}>
         <View className="mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 divide-y divide-zinc-100" data-testid="agreement-list">
           {rows.map((row, i) => (
