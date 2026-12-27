@@ -10,6 +10,11 @@
 // #2560：5xx 的中文串不再「一律屏蔽」，改按**形态**判定——内部诊断形态（拼接 err.Error()）
 // 走 code_map/fallback，固定用户文案（可操作提示）原样透传；判定表见 isInternalDiagnosticMessage。
 
+// #3783：PC 后台不允许顾客登录，员工账户的 40312 提示必须引导至 H5/微信小程序，
+// 不得提示「切换到顾客身份」。单一字面量 owner：ERROR_CODE_MAP 与后端旧中文 message
+// 的 PC 映射（ERROR_MESSAGE_MAP）共用本常量。
+const PC_STAFF_ORDER_BLOCKED_MESSAGE = '员工账户不支持在 PC 后台下单，请使用 H5 或微信小程序以顾客身份租赁'
+
 // L2: code 家族 → 通用中文（兜底）
 export const ERROR_CODE_MAP = {
   40000: '请求参数有误，请检查后重试',
@@ -28,7 +33,7 @@ export const ERROR_CODE_MAP = {
   40300: '暂无权限执行此操作',
   40301: '暂无权限执行此操作',
   40303: '暂无权限访问该页面', // #2504：personnel/权限中间件「权限范围不匹配」
-  40312: '员工账户不支持下单，请切换到顾客身份后使用', // #2964：顾客域下单端点身份门控
+  40312: PC_STAFF_ORDER_BLOCKED_MESSAGE, // #2964/#3783：顾客域下单端点身份门控（PC 引导 H5/微信小程序）
   40400: '未找到相关数据',
   40900: '数据冲突，请刷新后重试',
   40901: '数据冲突，请刷新后重试',
@@ -54,6 +59,9 @@ export const ERROR_CODE_MAP = {
 
 // L1: 高频后端 message → 具体中文
 export const ERROR_MESSAGE_MAP = {
+  // #3783/#2964：后端 40312 仍返回固定旧中文 message；PC 解析层 L1 message_map
+  // 先于 L2 中文透传，命中后统一显示 PC 新引导文案（避免绕过前置守卫时回吐旧口径）。
+  '员工账户不支持下单，请切换到顾客身份后使用': PC_STAFF_ORDER_BLOCKED_MESSAGE,
   'invalid credentials': '用户名或密码错误', // #2080
   'account not active': '账号未激活，请联系管理员', // #2080
   'user id verification required': '用户未完成实名核身，请联系平台运营完成审核', // #1793 T5
