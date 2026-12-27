@@ -95,6 +95,13 @@ steps:
 - 员工默认可见：**可用 / 在租 / 维护**
 - 管理员增量可见：**下架 / 已出售 / 丢失**
 
+## 移动端员工端角色边界（#3571）
+- 角色权威来源：`GET /api/users/me` 的 `business_role`（fail-closed，不本地持久化）；可管理白名单 `merchant_admin` / `site_admin`，判据唯一实现 `frontend-mobile/src/utils/businessRole.js::isInventoryManagerRole` + `hooks/useInventoryManagerRole.js`。
+- 员工乐器列表（`/staff/instruments`）：仅管理角色可见「丢失 / 恢复」入口；`site_member` 等非管理角色不渲染该入口。
+- 丢失三页（`/instrument-loss-manage`、`/instrument-loss-register`、`/instrument-loss-detail`）：非管理角色直达渲染「无权限访问该页面」（`data-testid="loss-no-permission"`），不渲染台账/表单/恢复控件且不调用丢失相关 API；管理角色保持既有行为。
+- 新建乐器表单（`/staff/instrument/new`）：非管理角色隐藏「租金设置」整块，提交 `POST /api/instruments` 不包含 `base_daily_rate`/`pricing` 等价格字段；管理角色保持既有价格输入与提交。
+- 员工乐器详情（`/staff/instrument`）：非管理角色隐藏「租赁设置」价格块且不显示 `¥0.00` 兜底；管理角色继续显示日租金/押金/物流费/逾期日费。
+
 ## 字段可见性
 - **价格字段**：库存监控/列表/详情/导出的价格字段（`base_daily_rate`/`pricing`/`resolved_daily_rate`/`deposit`/`deposit_reduced`/`overdue_daily_fee`、详情 `total_price`）仅 `merchant_admin`/`site_admin`（及系统级读旁路）可见；非管理角色接口省略这些键且导出价格三列被裁剪（`CanViewInstrumentPrice`，旧 `instrument:delete` 位不生效，#3568）
 - **估值**：管理员 / 商户管理员可见；员工隐藏

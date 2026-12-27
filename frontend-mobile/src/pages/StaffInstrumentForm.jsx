@@ -7,11 +7,13 @@ import H5PageHeader from '../components/H5PageHeader'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, uploadFile, getInputValue } from '../platform'
 import OptionSheet from '../components/OptionSheet'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 const BASE_URL = env.apiBaseUrl
 
 export default function StaffInstrumentForm() {
   const navigate = useNavigate()
+  const { isInventoryManager } = useInventoryManagerRole()
   const [loading, setLoading] = useState(false)
   const [categories, setCategories] = useState([])
   const [sites, setSites] = useState([])
@@ -163,12 +165,6 @@ export default function StaffInstrumentForm() {
         images = uploaded.filter(Boolean)
       }
 
-      const pricing = {}
-      if (form.base_daily_rate) pricing.daily_rent = parseFloat(form.base_daily_rate)
-      if (form.deposit) pricing.deposit = parseFloat(form.deposit)
-      if (form.shipping_fee) pricing.shipping_fee = parseFloat(form.shipping_fee)
-      if (form.overdue_daily_fee) pricing.overdue_daily_fee = parseFloat(form.overdue_daily_fee)
-
       const body = {
         sn: form.sn,
         name: form.name || '',
@@ -176,11 +172,19 @@ export default function StaffInstrumentForm() {
         site_id: form.site_id || undefined,
         level_id: form.level_id || undefined,
         description: form.description || undefined,
-        base_daily_rate: form.base_daily_rate ? parseFloat(form.base_daily_rate) : undefined,
         images,
         poster: form.poster || undefined,
-        pricing: Object.keys(pricing).length > 0 ? pricing : undefined,
         properties: Object.keys(propValues).length > 0 ? propValues : undefined,
+      }
+
+      if (isInventoryManager) {
+        const pricing = {}
+        if (form.base_daily_rate) pricing.daily_rent = parseFloat(form.base_daily_rate)
+        if (form.deposit) pricing.deposit = parseFloat(form.deposit)
+        if (form.shipping_fee) pricing.shipping_fee = parseFloat(form.shipping_fee)
+        if (form.overdue_daily_fee) pricing.overdue_daily_fee = parseFloat(form.overdue_daily_fee)
+        body.base_daily_rate = form.base_daily_rate ? parseFloat(form.base_daily_rate) : undefined
+        if (Object.keys(pricing).length > 0) body.pricing = pricing
       }
 
       const resp = await apiFetch(`${BASE_URL}/instruments`, {
@@ -315,29 +319,31 @@ export default function StaffInstrumentForm() {
           </View>
         </View>
 
-        <View className="bg-white rounded-xl p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Text className="text-sm font-semibold text-gray-600">租金设置</Text>
+        {isInventoryManager && (
+          <View className="bg-white rounded-xl p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <Text className="text-sm font-semibold text-gray-600">租金设置</Text>
 
-          <View className="grid grid-cols-2 gap-3">
-            <View>
-              <Text className={labelClass}>第一阶梯日均价(¥)</Text>
-              <Input className={inputClass} type="number" value={form.base_daily_rate} onInput={e => handleChange('base_daily_rate', getInputValue(e))} placeholder="0" />
-            </View>
-            <View>
-              <Text className={labelClass}>物流费(¥)</Text>
-              <Input className={inputClass} type="number" value={form.shipping_fee} onInput={e => handleChange('shipping_fee', getInputValue(e))} placeholder="0" />
-            </View>
-            <View>
-              <Text className={labelClass}>押金(¥)</Text>
-              <Input className={inputClass} type="number" value={form.deposit} onInput={e => handleChange('deposit', getInputValue(e))}
-                placeholder={form.base_daily_rate ? `建议: ¥${(parseFloat(form.base_daily_rate) * 7).toFixed(0)}` : '输入押金金额'} />
-            </View>
-            <View>
-              <Text className={labelClass}>逾期日费(¥/天)</Text>
-              <Input className={inputClass} type="number" value={form.overdue_daily_fee} onInput={e => handleChange('overdue_daily_fee', getInputValue(e))} placeholder="0" />
+            <View className="grid grid-cols-2 gap-3">
+              <View>
+                <Text className={labelClass}>第一阶梯日均价(¥)</Text>
+                <Input className={inputClass} type="number" value={form.base_daily_rate} onInput={e => handleChange('base_daily_rate', getInputValue(e))} placeholder="0" />
+              </View>
+              <View>
+                <Text className={labelClass}>物流费(¥)</Text>
+                <Input className={inputClass} type="number" value={form.shipping_fee} onInput={e => handleChange('shipping_fee', getInputValue(e))} placeholder="0" />
+              </View>
+              <View>
+                <Text className={labelClass}>押金(¥)</Text>
+                <Input className={inputClass} type="number" value={form.deposit} onInput={e => handleChange('deposit', getInputValue(e))}
+                  placeholder={form.base_daily_rate ? `建议: ¥${(parseFloat(form.base_daily_rate) * 7).toFixed(0)}` : '输入押金金额'} />
+              </View>
+              <View>
+                <Text className={labelClass}>逾期日费(¥/天)</Text>
+                <Input className={inputClass} type="number" value={form.overdue_daily_fee} onInput={e => handleChange('overdue_daily_fee', getInputValue(e))} placeholder="0" />
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         {properties.length > 0 && (
           <View className="bg-white rounded-xl p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

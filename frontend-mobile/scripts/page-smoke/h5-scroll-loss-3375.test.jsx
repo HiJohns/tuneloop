@@ -105,6 +105,9 @@ function stubFetch(handler) {
   const calls = []
   globalThis.fetch = vi.fn(async (url, options = {}) => {
     calls.push({ url: String(url), options })
+    if (String(url).includes('/users/me')) {
+      return jsonResponse({ code: 20000, data: { business_role: 'site_admin' } })
+    }
     return handler(String(url), options)
   })
   return { calls, restore: () => { globalThis.fetch = original } }

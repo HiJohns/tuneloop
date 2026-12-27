@@ -277,6 +277,12 @@
 | `/staff/receiving/:orderId` | `StaffReceiveConfirm` | 必须 | 归还接收确认 |
 | `/staff/deliver` | `StaffDeliverConfirm` | 必须 | 员工代收货确认 |
 
+**移动端员工乐器页面角色边界（#3571）**：移动端按 #3568 管理角色边界收口，唯一判据为 `frontend-mobile/src/hooks/useInventoryManagerRole.js`（读取 `GET /api/users/me` 的 `business_role`，可管理白名单 `merchant_admin`/`site_admin`，fail-closed，不本地持久化）：
+- `StaffInstruments.jsx` 仅管理角色显示「丢失 / 恢复」入口，非管理角色不渲染该按钮。
+- 丢失三页（`InstrumentLossManage` / `InstrumentLossRegister` / `InstrumentLossDetail`）非管理角色直达渲染「无权限访问该页面」（`data-testid="loss-no-permission"`），不渲染台账/表单/恢复控件且不发起丢失相关 API 请求；管理角色保持既有行为。
+- `StaffInstrumentForm.jsx` 非管理角色隐藏「租金设置」整块（第一阶梯日均价/物流费/押金/逾期日费输入），提交 `POST /api/instruments` 的请求体不含 `base_daily_rate`/`pricing` 等价格键；管理角色保持既有价格输入与提交行为。
+- `StaffInstrumentDetail.jsx` 非管理角色隐藏「租赁设置」价格块，不渲染 `¥0.00` 兜底价格；基础信息与动作条保持既有行为，管理角色继续显示价格块。
+
 ---
 
 ### 2.1d 轮播图实现参考（Home.jsx / Detail.jsx）
@@ -3820,6 +3826,8 @@ const handleSyncUsersFromIAM = async () => {
 
 ### 3.26 乐器丢失与恢复入口（员工 weapp + PC 后台）（instrument-loss.md）
 
+> **角色边界（#3571）**：丢失入口与丢失三页仅管理角色（`merchant_admin`/`site_admin`）可见/可用；非管理角色在 `StaffInstruments` 看不到「丢失 / 恢复」，直达三页渲染「无权限访问该页面」（`data-testid="loss-no-permission"`）且不调用丢失 API。移动端员工页面的角色判据唯一来源为 `hooks/useInventoryManagerRole.js`（`GET /api/users/me` 的 `business_role`）；移动端新建乐器表单非管理隐藏「租金设置」且不提交价格字段，员工乐器详情非管理隐藏「租赁设置」价格块（不显示 `¥0.00` 兜底）。
+>
 > **形态（#2615 收敛）：丢失记录列表 + 单一登记入口 + 详情页恢复**——不再在「在管乐器」每一行放红色「丢失登记」按钮（1000 台 = 1000 个红按钮），也不再在列表里展开恢复表单。
 >
 > **① 丢失记录列表**（`/instrument-loss-manage`，员工 weapp + H5）
