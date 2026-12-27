@@ -1,0 +1,15 @@
+# build=1.0.73436239319e # commit=73436239319ea7add5ab20a3ae76dc4e8f024078 # dirty=false
+# r3 eslint_rc=0 no_undef=0
+R3_ESLINT_EXIT=0
+R3_ESLINT_UNDEF=0
+# CHECK:R3_ESLINT_EXIT=OK
+# CHECK:R3_ESLINT_UNDEF=OK
+# eslint [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-4c64bb39 at_ms=1798364276214 wait_ms=676434
+# eslint [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-4c64bb39 wait_ms=676434
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798364277757 hold_ms=1543
+VERIFY_HIT=11
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

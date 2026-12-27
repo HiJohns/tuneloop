@@ -5,6 +5,7 @@ import { render, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { installFetchMock, customerToken } from './mock-platform'
+import { fixtures } from './fixtures'
 
 const emit = (token) => process.stdout.write(`${token}\n`)
 
@@ -38,6 +39,18 @@ function LocationProbe() {
   return <div data-testid="loc">{`${loc.pathname}${loc.search}`}</div>
 }
 
+// #3772 / #3727: AddressSelector.autoSelectDefault 挂载后异步拉取地址并回填
+// selectedAddress；必须等到「应付」与默认地址摘要（收件人 + 修改）都出现后再
+// 提交，否则点击早于地址回填，会命中「请选择收货地址」并提前返回。
+async function waitForCheckoutReady() {
+  await waitFor(() => {
+    const text = document.body.textContent || ''
+    expect(text).toContain('应付')
+    expect(text).toContain(fixtures.address.recipient_name)
+    expect(text).toContain('修改')
+  }, { timeout: 5000 })
+}
+
 async function renderH5Checkout(entry) {
   window.history.replaceState({}, '', entry)
   const { default: Page } = await import('../../src/pages/Checkout')
@@ -51,14 +64,14 @@ async function renderH5Checkout(entry) {
       </Routes>
     </MemoryRouter>,
   )
-  await waitFor(() => expect(document.body.textContent).toContain('应付'))
+  await waitForCheckoutReady()
 }
 
 async function renderWeappCheckout(entry) {
   window.history.replaceState({}, '', entry)
   const { default: Page } = await import('../../src/pages-weapp/Checkout')
   render(<Page />)
-  await waitFor(() => expect(document.body.textContent).toContain('应付'))
+  await waitForCheckoutReady()
 }
 
 const clickButtonMatching = (pattern) => {
