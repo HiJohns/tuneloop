@@ -9,8 +9,8 @@
     "light-heavy.md",
     "verification-matrix.md",
     "plan-completeness.md",
-    "core-doc-check.md",
-    "core-update-audit.md"
+    "api-path-check.md",
+    "contract-check.md"
   ],
   "rows": [
     {
