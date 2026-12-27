@@ -1,6 +1,7 @@
 import { Spin } from 'antd'
 import { useState, useEffect } from 'react'
 import { checkPermission, isSystemLevelRole } from '../config/menuPermissions'
+import { saveCurrentPostAuthRedirect, clearPostAuthRedirect } from '../utils/authRedirect'
 
 const getIAMUrl = () => window.APP_CONFIG?.pc?.iamExternalUrl || import.meta.env.VITE_BEACONIAM_EXTERNAL_URL || ''
 const CLIENT_ID = () => window.APP_CONFIG?.pc?.iamClientId
@@ -80,6 +81,7 @@ function clearTokens() {
 }
 
 function redirectToLogin(reason = 'redirect_to_login') {
+  saveCurrentPostAuthRedirect()
   clearTokens()
   localStorage.setItem('logout_reason', reason)
   window.location.href = '/logout'
@@ -216,6 +218,7 @@ export function useAuth() {
   return {
     token: getToken(),
     logout: () => {
+      clearPostAuthRedirect()
       localStorage.removeItem('token')
       localStorage.removeItem('token_expiry')
       localStorage.removeItem('user_info')
