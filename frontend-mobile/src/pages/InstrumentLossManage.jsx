@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Button, ScrollView, Image } from '@tarojs/components'
@@ -8,6 +8,7 @@ import H5PageHeader from '../components/H5PageHeader'
 import { formatCents } from '../utils/money'
 import { formatBeijingDate } from '../utils/format'
 import { photoSrc } from '../utils/media'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 // #1959 阶段3 丢失-1：员工 weapp 丢失登记 / 找回 / 台账（LS-01/05/04）
 // #2615 信息架构收敛：本页 = **丢失记录列表**（第一类实体是 loss record）。
@@ -44,6 +45,9 @@ export default function InstrumentLossManage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const { isInventoryManager, loading: roleLoading } = useInventoryManagerRole()
+  const managerRef = useRef(false)
+  managerRef.current = isInventoryManager
   // 触底加载用 ref（避免 setState 异步导致的重复请求）
   const pageRef = useRef(1)
   const busyRef = useRef(false)
@@ -52,6 +56,7 @@ export default function InstrumentLossManage() {
   const hasMore = records.length < total
 
   const fetchPage = async (pageNum, append) => {
+    if (!managerRef.current) return
     if (busyRef.current) return
     busyRef.current = true
     if (append) setLoadingMore(true)
@@ -75,9 +80,17 @@ export default function InstrumentLossManage() {
 
   // D9：从登记页/详情页返回后刷新第一页（H5 幂等；weapp 用 Taro.useDidShow）
   useDidShow(() => {
+    if (!managerRef.current) return
     pageRef.current = 1
     fetchPage(1, false)
   })
+
+  // 角色解析完成后触发首次加载（useDidShow 首帧发生在角色解析前，会被门控跳过）
+  useEffect(() => {
+    if (!isInventoryManager) return
+    pageRef.current = 1
+    fetchPage(1, false)
+  }, [isInventoryManager])
 
   const loadMore = () => {
     if (!hasMore || busyRef.current) return
@@ -85,6 +98,28 @@ export default function InstrumentLossManage() {
   }
 
   const openDetail = (record) => nav(`/instrument-loss-detail?id=${record.id}`)
+
+  if (roleLoading) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="乐器丢失 / 恢复" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text style={{ fontSize: 12, color: '#A1A1AA' }}>加载中...</Text>
+        </View>
+      </View>
+    )
+  }
+
+  if (!isInventoryManager) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="乐器丢失 / 恢复" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text data-testid="loss-no-permission" style={{ fontSize: 13, color: '#71717A' }}>无权限访问该页面</Text>
+        </View>
+      </View>
+    )
+  }
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>

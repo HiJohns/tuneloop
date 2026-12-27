@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Input, Button, ScrollView, Image } from '@tarojs/components'
@@ -8,6 +8,7 @@ import H5PageHeader from '../components/H5PageHeader'
 import { formatCents } from '../utils/money'
 import { formatBeijingDateTimeShort } from '../utils/format'
 import { photoSrc } from '../utils/media'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 // #2615 详情页：列表行 → 本页（记录全文 + 照片预览 + 丢失中记录的「恢复上架」）。
 //   - 已恢复记录：展示恢复留痕（时间/损坏/说明/照片），**不渲染恢复按钮**
@@ -57,8 +58,12 @@ export default function InstrumentLossDetail() {
   const [restoreDesc, setRestoreDesc] = useState('')
   const [restorePhotos, setRestorePhotos] = useState([])
   const [busy, setBusy] = useState(false)
+  const { isInventoryManager, loading: roleLoading } = useInventoryManagerRole()
+  const managerRef = useRef(false)
+  managerRef.current = isInventoryManager
 
   const load = async () => {
+    if (!managerRef.current) return
     if (!recordID) { setLoading(false); setNotFound(true); return }
     setLoading(true)
     try {
@@ -73,7 +78,16 @@ export default function InstrumentLossDetail() {
     setLoading(false)
   }
 
-  useDidShow(() => { load() })
+  useDidShow(() => {
+    if (!managerRef.current) return
+    load()
+  })
+
+  // 角色解析完成后触发首次加载（useDidShow 首帧发生在角色解析前，会被门控跳过）
+  useEffect(() => {
+    if (!isInventoryManager) return
+    load()
+  }, [isInventoryManager, recordID])
 
   const uploadOne = async (file) => {
     const resp = await uploadFileApi(`${baseUrl}/upload`, file)
@@ -94,6 +108,7 @@ export default function InstrumentLossDetail() {
   }
 
   const submitRestore = async () => {
+    if (!isInventoryManager) return
     if (!record) return
     setBusy(true)
     try {
@@ -125,6 +140,28 @@ export default function InstrumentLossDetail() {
   // <Image> 不吃相对路径（静默不显示）；统一走 utils/media 的 photoSrc 补 origin。
   const photoUrls = photos.map(photoSrc)
   const restorePhotoUrls = restorePhotosSaved.map(photoSrc)
+
+  if (roleLoading) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="丢失记录详情" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text style={{ fontSize: 12, color: '#A1A1AA' }}>加载中...</Text>
+        </View>
+      </View>
+    )
+  }
+
+  if (!isInventoryManager) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="丢失记录详情" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text data-testid="loss-no-permission" style={{ fontSize: 13, color: '#71717A' }}>无权限访问该页面</Text>
+        </View>
+      </View>
+    )
+  }
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>

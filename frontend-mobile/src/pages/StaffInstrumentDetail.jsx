@@ -11,6 +11,7 @@ import H5PageHeader from '../components/H5PageHeader'
 import { dialog, env, storage, previewImage } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 const eventLabels = {
   'pending_shipment → shipped': '寄出乐器',
@@ -48,6 +49,7 @@ function parsePricing(pricing) {
 export default function StaffInstrumentDetail() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { isInventoryManager } = useInventoryManagerRole()
   const id = searchParams.get('id') || ''
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -231,7 +233,7 @@ export default function StaffInstrumentDetail() {
     )
   }
 
-  const pricing = parsePricing(instrument.pricing)
+  const pricing = isInventoryManager ? parsePricing(instrument.pricing) : []
   const pricingInfo = pricing[0] || {}
 
   return (
@@ -295,27 +297,29 @@ export default function StaffInstrumentDetail() {
         )}
 
         {/* Pricing Info */}
-        <View className="bg-white mt-3 rounded-2xl shadow-sm p-4">
-          <Text className="font-black text-base text-black mb-3">租赁设置</Text>
-          <View className="text-sm" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <View className="flex justify-between">
-              <Text className="text-zinc-500 font-medium">日租金</Text>
-              <Text className="font-black">¥{formatCents((pricingInfo.daily_rent || instrument.base_daily_rate || 0 || 0))}</Text>
-            </View>
-            <View className="flex justify-between">
-              <Text className="text-zinc-500 font-medium">押金</Text>
-              <Text className="font-black">¥{formatCents((pricingInfo.deposit || 0 || 0))}</Text>
-            </View>
-            <View className="flex justify-between">
-              <Text className="text-zinc-500 font-medium">物流费</Text>
-              <Text className="font-black">¥{formatCents((pricingInfo.shipping_fee || 0 || 0))}</Text>
-            </View>
-            <View className="flex justify-between">
-              <Text className="text-zinc-500 font-medium">逾期日费</Text>
-              <Text className="font-black">¥{formatCents((pricingInfo.overdue_daily_fee || pricingInfo.daily_rent || 0 || 0))}</Text>
+        {isInventoryManager && (
+          <View className="bg-white mt-3 rounded-2xl shadow-sm p-4">
+            <Text className="font-black text-base text-black mb-3">租赁设置</Text>
+            <View className="text-sm" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <View className="flex justify-between">
+                <Text className="text-zinc-500 font-medium">日租金</Text>
+                <Text className="font-black">¥{formatCents((pricingInfo.daily_rent || instrument.base_daily_rate || 0 || 0))}</Text>
+              </View>
+              <View className="flex justify-between">
+                <Text className="text-zinc-500 font-medium">押金</Text>
+                <Text className="font-black">¥{formatCents((pricingInfo.deposit || 0 || 0))}</Text>
+              </View>
+              <View className="flex justify-between">
+                <Text className="text-zinc-500 font-medium">物流费</Text>
+                <Text className="font-black">¥{formatCents((pricingInfo.shipping_fee || 0 || 0))}</Text>
+              </View>
+              <View className="flex justify-between">
+                <Text className="text-zinc-500 font-medium">逾期日费</Text>
+                <Text className="font-black">¥{formatCents((pricingInfo.overdue_daily_fee || pricingInfo.daily_rent || 0 || 0))}</Text>
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         {/* Activity Log Timeline */}
         {sessions.length > 0 && (

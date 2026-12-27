@@ -82,6 +82,9 @@ const installStub = (handler) => {
   globalThis.fetch = vi.fn(async (url, options = {}) => {
     const u = String(url)
     calls.push(u)
+    if (u.includes('/users/me')) {
+      return jsonResponse({ code: 20000, data: { business_role: 'site_admin' } })
+    }
     return handler(u, options)
   })
   stubFetch = calls
