@@ -1,5 +1,6 @@
 import Logger from '../utils/logger'
 import { isIdleTimeoutPayload } from '../utils/pcSession'
+import { saveCurrentPostAuthRedirect } from '../utils/authRedirect'
 import { resolveHttpFailure } from './apiError'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -148,6 +149,7 @@ async function handleAuthError(token, retryCount, endpoint, options) {
    Logger.warn('AUTH', 'Auth failed, redirecting to IAM login')
    clearTokens()
    localStorage.setItem('logout_reason', 'auth_failed')
+   saveCurrentPostAuthRedirect()
    window.location.href = '/logout'
 
   // 返回特殊标记表示认证失败
@@ -174,6 +176,7 @@ async function refreshAccessToken() {
       Logger.warn('AUTH', 'PC session idle timeout, re-login required')
       clearTokens()
       localStorage.setItem('logout_reason', 'idle_timeout')
+      saveCurrentPostAuthRedirect()
       window.location.href = '/logout'
       throw new Error('Session idle timeout (40110)')
     }
@@ -297,6 +300,7 @@ async function request(endpoint, options = {}, retryCount = 0) {
       console.warn('[AUTH] perm_version changed:', storedVersion, '->', serverVersion, ', forcing re-login')
       clearTokens()
       localStorage.setItem('logout_reason', 'session_expired')
+      saveCurrentPostAuthRedirect()
       window.location.href = '/logout'
       throw new Error('Permission version changed, please re-login')
     }
@@ -316,6 +320,7 @@ async function request(endpoint, options = {}, retryCount = 0) {
       Logger.warn('AUTH', 'Org context missing (40104), clearing session')
       clearTokens()
       localStorage.setItem('logout_reason', 'org_context_missing')
+      saveCurrentPostAuthRedirect()
       window.location.href = '/logout'
       return []
     }
@@ -324,6 +329,7 @@ async function request(endpoint, options = {}, retryCount = 0) {
       Logger.warn('AUTH', 'Auth invalid code ' + body.code + ', clearing session')
       clearTokens()
       localStorage.setItem('logout_reason', 'auth_failed')
+      saveCurrentPostAuthRedirect()
       window.location.href = '/logout'
       return []
     }

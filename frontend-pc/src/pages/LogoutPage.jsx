@@ -38,6 +38,9 @@ export default function LogoutPage() {
       document.cookie = 'refresh_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/' + domainPart
     }
 
+    // #3782: this page is a forced re-login relay; do NOT clear
+    // sessionStorage.post_auth_redirect here — active logout clears it in
+    // handleLogout/useAuth().logout, while forced re-login must keep the target.
     // Redirect to IAM login immediately (explicit logout / fallback path).
     const iamUrl = window.APP_CONFIG?.pc?.iamExternalUrl || import.meta.env.VITE_BEACONIAM_EXTERNAL_URL || ''
     const clientId = window.APP_CONFIG?.pc?.iamClientId || (import.meta.env.VITE_IAM_PC_CLIENT_ID || '')
