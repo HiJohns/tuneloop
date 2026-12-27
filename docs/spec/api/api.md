@@ -9277,6 +9277,35 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 
 > 本地 `admin_uid` 与 IAM OWNER 的存量一致性核对由运维单（#2553）负责，本端点不做存量猜测。
 
+#### 12.3.6 商户分账配置（#3781）
+
+**接口**:
+- `GET /api/admin/merchant/:id/settlement` — 读取商户分账配置；无配置返回 `20000` + `data: null`。
+- `PUT /api/admin/merchant/:id/settlement` — 新建/更新商户分账配置。
+
+**请求 Body** (`PUT`):
+```json
+{
+  "receiver_type": "merchant",
+  "receiver_account": "1900000109",
+  "profit_share_ratio": 30,
+  "is_enabled": true
+}
+```
+
+**字段说明**:
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| receiver_type | string | | 接收方类型（如 `merchant` / `personal_openid`） |
+| receiver_account | string | | 接收方账号 |
+| profit_share_ratio | number | | 分账比例，必须为有限数字且 `0 <= x <= 100`（含端点 0 与 100） |
+| is_enabled | bool | | 是否启用分账；缺省为 `true`，显式 `false` 时配置行仍保留但不参与分账（消费方仅读取 `is_enabled=true`） |
+
+**范围校验与错误码**:
+- `profit_share_ratio` 为非有限数（NaN/Infinity）、`< 0` 或 `> 100` → `HTTP 400` / `code 40002` / 固定中文「分账比例必须在 0–100 之间」，**不写库**（不执行落库 `Save`/`Create`）；
+- `is_enabled=false` 保存后配置行保留，`GET` 仍返回该配置（`is_enabled=false`）；重新启用再次 `PUT` 更新同一行；
+- 读取/写入作用域与权限沿用 #2261/#3636：平台管理员可访问本租户全部商户，商户管理员仅本商户，跨租户 `40400`。
+
 ### 12.4 审计日志
 
 #### 12.4.1 查询审计日志列表

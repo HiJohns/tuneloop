@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -304,6 +305,12 @@ func UpsertSettlementConfig(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	// #3781：分账比例必须是有限数字且落在 0–100（含端点）。
+	if math.IsNaN(req.ProfitShareRatio) || math.IsInf(req.ProfitShareRatio, 0) ||
+		req.ProfitShareRatio < 0 || req.ProfitShareRatio > 100 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "分账比例必须在 0–100 之间"})
 		return
 	}
 
