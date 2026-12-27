@@ -8737,6 +8737,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
         "user_id": "<uuid>",
         "username": "zhangsan",
         "name": "张三",
+        "display_name": "东城店张三",
         "phone": "13800000000",
         "email": "zhangsan@example.com",
         "status": "active",
@@ -8761,6 +8762,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 字段 | 语义 |
 |---|---|
 | `user_id` | `users.id`（页面 `rowKey`/行操作的键，前端适配为 `id`） |
+| `name` | `users.name` 个人姓名（可写，编辑页回填/提交的权威来源） |
+| `display_name` | 只读，工作场合展示名（#3778）：`services.ResolveDisplayName(user, orgNickname, services.AudienceStaff)` 解析结果 = 组织昵称 → 个人姓名 → 用户名；未设/清空组织昵称回退个人姓名，**不得回退个人昵称**；按请求商户租户（平台/系统管理员按行目标租户）从 `tenant_user_profiles` 批量解析，跨商户互不影响 |
 | `merchant_role` | 直属角色码；非直属为 `null`。只认 `services.DirectMerchantRoles()`（`merchant_admin` / `merchant_staff` / `repair_technician`），`member` / `site_member` / `site_admin` 等影子行不算直属（#2747 / #2391 D6.1） |
 | `identities` | 去重保序的身份码（直属角色 ∪ 网点角色 ∪ `users.role` ∪ 维修师档案） |
 | `sites` | 网点归属（`id` / `name` / `roles`） |
@@ -8774,6 +8777,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - `scope=direct` = 真直属（`merchant_members` 直属角色）∪ 启用中的商户级维修师（`technician_profiles.status='active'`）。
 - `scope=all` = 真直属 ∪ 网点成员 ∪ 启用中的商户级维修师；网点角色（`site_admin` / `site_member`）的 `all` 收敛到本人所在网点。
 - 可见性：`users.deleted_at IS NULL` 且 `users.status IN ('active','pending')`（与 `/api/admin/personnel` 同口径，#2391 D6.3）。
+- **关联列表接口（`GET /api/staff`，#3778）**：`ListStaff` 返回的列表项同样追加只读 `display_name`（`services.ResolveDisplayName(..., services.AudienceStaff)`，按调用方租户 `tid` 批量解析 `tenant_user_profiles`；租户为空时回退个人姓名），`name` 保持 `users.name` 个人姓名；筛选/分页/排序/权限/可见性不变。
 - 权限矩阵：
 
 | 角色 | `scope=direct` | `scope=all` |

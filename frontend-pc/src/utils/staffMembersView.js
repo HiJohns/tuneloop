@@ -206,6 +206,7 @@ export function toStaffMemberRow(row) {
     has_iam: row.has_iam === true,
     attribution_missing: row.attribution_missing === true,
     position: typeof row.position === 'string' ? row.position : '',
+    display_name: typeof row.display_name === 'string' ? row.display_name.trim() : '',
     is_technician: identities.some((code) => normalizedRole(code) === 'repair_technician'),
   }
 }
