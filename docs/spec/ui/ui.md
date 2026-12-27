@@ -1530,6 +1530,8 @@ API 来源：
 - 收支记录（#3584，渠道分组）：逐条渲染后端的 `payment_records` / `refund_records`；退款记录按渠道分组，固定顺序「现金退款」→「乐币退还」→「其他」（仅渲染存在的分组），`method` 映射：`wechat_pay` →「现金退款（微信）」、`gift_points` →「乐币退还」、`cash_withdrawal` →「现金退款」、`prepaid` →「预付点」、空/未知 →「退款」；H5/weapp 共用 `frontend-mobile/src/utils/refundDisplay.js` 的 `formatRefundMethodLabel`（未知渠道 fail-safe 回退「退款」，不得回退为「微信」）；禁止「退款 · 微信」混合行与跨账户「退款合计」
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
 
+**错误态（#3756）**：仅 HTTP 404 或业务码 `40400` 显示「订单不存在」；其它非 200/网络错误显示明确可重试错误文案（`resolveErrorMessage`，如后端用户文案 `结算计算失败，请稍后重试`）与「重试」按钮，不得误报「订单不存在」。历史 `fee_detail` 缺 `points_account`/`cash_account`/`payable_account` 对象时按无账户态渲染既有 `paid_block`/`payable_block`，不崩溃。
+
 **状态按钮**:
 
 | 状态 | 按钮 | 行为 | 确认弹窗 |
@@ -4696,7 +4698,7 @@ components/
 | `expired` | 超期 | 已超期 | 逾期判定可触发 |
 | `transferred` | 已过户 | 已过户 | 全部通用区块 |
 
-**错误态**：404 显示「订单不存在或无权查看」；401 由既有 `api` 拦截器跳登录；加载中 Skeleton；`/agreement` 失败降级为无协议卡片，不阻塞主内容。
+**错误态**：仅 404/`40400` 显示「订单不存在或无权查看」；其它非 200/5xx 显示可重试错误（透出后端用户文案或「订单加载失败，请稍后重试」）与「重试」按钮，不得误报不存在；历史 `fee_detail` 缺分账户对象时按无账户态降级渲染（#3756）。401 由既有 `api` 拦截器跳登录；加载中 Skeleton；`/agreement` 失败降级为无协议卡片，不阻塞主内容。
 
 ### 3.33.1 PC 订单详情「修改金额」（#3516）
 
