@@ -1,0 +1,70 @@
+# build=1.0.3e805c97ef9b # commit=3e805c97ef9bb824e8094c9e412f3a616b3770ff # dirty=false
+# --- cd backend && go test ./handlers -run TestSettlementConfig_RatioRangeAndSwitch_3781 -count=1 -v (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-81a9a187 at_ms=1798385001777 wait_ms=453459
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-81a9a187 wait_ms=453459
+[WARNING] No .env file found in common paths
+TEST_DB_NAME=tuneloop_test_3781
+TEST_DB_WORKER=0
+2026/12/27 15:23:36 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3781 sslmode=disable
+2026/12/27 15:23:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3781
+2026/12/27 15:23:37 [DB] Connected to database 'tuneloop_test_3781'
+=== RUN   TestSettlementConfig_RatioRangeAndSwitch_3781
+2026/12/27 15:23:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3781 sslmode=disable
+2026/12/27 15:23:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3781
+2026/12/27 15:23:37 [DB] Connected to database 'tuneloop_test_3781'
+
+2026/12/27 15:23:38 [32m/home/coder/opencode-worktrees/tuneloop/wt-3781/backend/handlers/testfixtures/db.go:408 [33mSLOW SQL >= 200ms
+[0m[31;1m[724.121ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/27 15:23:38 [31;1m/home/coder/opencode-worktrees/tuneloop/wt-3781/backend/handlers/billing.go:337 [35;1mrecord not found
+[0m[33m[0.420ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '07601af7-d885-4729-a5da-2a860b86f212' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/27 15:23:38 [SettlementConfig] created merchant=4c9a1595-7e81-4939-b0cb-794c808c157c receiver=merchant/1900003781 ratio=0.00 enabled=true
+    billing_settlement_ratio_3781_test.go:73: R1_RATIO_ZERO_OK=200
+2026/12/27 15:23:38 [SettlementConfig] updated merchant=4c9a1595-7e81-4939-b0cb-794c808c157c receiver=merchant/1900003781 ratio=100.00 enabled=true
+    billing_settlement_ratio_3781_test.go:77: R1_RATIO_HUNDRED_OK=200
+    billing_settlement_ratio_3781_test.go:81: R1_RATIO_NEGATIVE_REJECTED=400
+    billing_settlement_ratio_3781_test.go:85: R1_RATIO_OVER_REJECTED=400
+    billing_settlement_ratio_3781_test.go:86: R1_RATIO_OVER_CODE=40002
+    billing_settlement_ratio_3781_test.go:98: R1_RATIO_REJECT_NOT_PERSISTED=1
+2026/12/27 15:23:38 [SettlementConfig] updated merchant=4c9a1595-7e81-4939-b0cb-794c808c157c receiver=merchant/1900003781 ratio=30.00 enabled=false
+    billing_settlement_ratio_3781_test.go:102: R1_SWITCH_OFF_SAVED=200
+    billing_settlement_ratio_3781_test.go:119: R1_SWITCH_OFF_RELOADED=0
+    billing_settlement_ratio_3781_test.go:128: R1_CONFIG_RETAINED_ON_DISABLE=1
+--- PASS: TestSettlementConfig_RatioRangeAndSwitch_3781 (0.88s)
+PASS
+ok  	tuneloop-backend/handlers	2.428s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798385018911 hold_ms=17134
+# go-test-guard exit=0
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+R1_GO_TEST_EXIT=0
+R1_TESTS_RAN=1
+# CHECK:R1_GO_TEST_EXIT=OK
+# CHECK:R1_TESTS_RAN=OK
+R1_RATIO_ZERO_OK=200
+# CHECK:R1_RATIO_ZERO_OK=OK
+R1_RATIO_HUNDRED_OK=200
+# CHECK:R1_RATIO_HUNDRED_OK=OK
+R1_RATIO_NEGATIVE_REJECTED=400
+# CHECK:R1_RATIO_NEGATIVE_REJECTED=OK
+R1_RATIO_OVER_REJECTED=400
+# CHECK:R1_RATIO_OVER_REJECTED=OK
+R1_RATIO_OVER_CODE=40002
+# CHECK:R1_RATIO_OVER_CODE=OK
+R1_RATIO_REJECT_NOT_PERSISTED=1
+# CHECK:R1_RATIO_REJECT_NOT_PERSISTED=OK
+R1_SWITCH_OFF_SAVED=200
+# CHECK:R1_SWITCH_OFF_SAVED=OK
+R1_SWITCH_OFF_RELOADED=0
+# CHECK:R1_SWITCH_OFF_RELOADED=OK
+R1_CONFIG_RETAINED_ON_DISABLE=1
+# CHECK:R1_CONFIG_RETAINED_ON_DISABLE=OK
+VERIFY_HIT=42
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

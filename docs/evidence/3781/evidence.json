@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3781,
+  "build": "1.0.3e805c97ef9b",
+  "commit": "3e805c97ef9bb824e8094c9e412f3a616b3770ff",
+  "dirty": false,
+  "plan_sha256": "d8f25fe3f47ecad0822d25a509da3f6b15cf66a2a8608c9033877957cd7aa9bb",
+  "environment": "heavy node worktree (branch issue-3781, base origin/develop d0a1aad41); Node v22.23.5; headless Chromium DOM render via esbuild; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3781.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3781/R1-backend-ratio-switch.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_RATIO_ZERO_OK=200` `R1_RATIO_HUNDRED_OK=200` `R1_RATIO_NEGATIVE_REJECTED=400` `R1_RATIO_OVER_REJECTED=400` `R1_RATIO_OVER_CODE=40002` `R1_RATIO_REJECT_NOT_PERSISTED=1` `R1_SWITCH_OFF_SAVED=200` `R1_SWITCH_OFF_RELOADED=0` `R1_CONFIG_RETAINED_ON_DISABLE=1`；末行 `RESULT: PASS`",
+      "actual": "R1_GO_TEST_EXIT=0 R1_TESTS_RAN=1 R1_RATIO_ZERO_OK=200 R1_RATIO_HUNDRED_OK=200 R1_RATIO_NEGATIVE_REJECTED=400 R1_RATIO_OVER_REJECTED=400 R1_RATIO_OVER_CODE=40002 R1_RATIO_REJECT_NOT_PERSISTED=1 R1_SWITCH_OFF_SAVED=200 R1_SWITCH_OFF_RELOADED=0 R1_CONFIG_RETAINED_ON_DISABLE=1 VERIFY_HIT=1 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "11 个 token 取断言列值",
+      "negative": "后端缺范围校验 → `R1_RATIO_NEGATIVE_REJECTED`/`R1_RATIO_OVER_REJECTED` 为 200；错误码非 40002 → `R1_RATIO_OVER_CODE` 失配；越界仍落库 → `R1_RATIO_REJECT_NOT_PERSISTED=0`；关闭开关删除配置或 GET 丢行 → `R1_SWITCH_OFF_RELOADED=1` 或 `R1_CONFIG_RETAINED_ON_DISABLE=0`；go 测试失败 → `R1_GO_TEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3781.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3781/R2-pc-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R2_UI_EXIT=0` `R2_NUMBER_INPUT_PRESENT=1` `R2_INPUT_PERCENT_SUFFIX=1` `R2_INVALID_OVER_SHOWS_ERROR=1` `R2_INVALID_SUBMIT_BLOCKED=1` `R2_VALID_RATIO_SAVED=1` `R2_SWITCH_HINT_TEXT=1` `R2_SWITCH_OFF_SAVED=1` `R2_SWITCH_OFF_RELOADED=1` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
+      "actual": "R2_UI_EXIT=0 R2_NUMBER_INPUT_PRESENT=1 R2_INPUT_PERCENT_SUFFIX=1 R2_INVALID_OVER_SHOWS_ERROR=1 R2_INVALID_SUBMIT_BLOCKED=1 R2_VALID_RATIO_SAVED=1 R2_SWITCH_HINT_TEXT=1 R2_SWITCH_OFF_SAVED=1 R2_SWITCH_OFF_RELOADED=1 R2_NO_JS_ERRORS=1 VERIFY_HIT=1 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "10 个 token 取断言列值",
+      "negative": "控件仍为普通文本无数字输入 → `R2_NUMBER_INPUT_PRESENT=0`/`R2_INPUT_PERCENT_SUFFIX=0`；无前端校验 → `R2_INVALID_OVER_SHOWS_ERROR=0`/`R2_INVALID_SUBMIT_BLOCKED=0`；30 保存失败 → `R2_VALID_RATIO_SAVED=0`；缺提示 → `R2_SWITCH_HINT_TEXT=0`；关闭后重新读取不保持 → `R2_SWITCH_OFF_RELOADED=0`；Chromium 缺失或 JS 报错 → `R2_UI_EXIT` 非 0/`R2_NO_JS_ERRORS=0`",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3781.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3781/R3-frontend-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R3_NODE_TEST_EXIT=0` `R3_RATIO_ZERO_VALID=1` `R3_RATIO_HUNDRED_VALID=1` `R3_RATIO_NEGATIVE_INVALID=1` `R3_RATIO_OVER_INVALID=1` `R3_RATIO_NON_NUMBER_INVALID=1` `R3_HINT_SINGLE_SOURCE=1` `R3_PAGE_USES_INPUT_NUMBER=1` `R3_PAGE_USES_VALIDATOR=1` `R3_PAGE_HINT_WIRED=1` `R3_REGRESSION_3330_EXIT=0` `R3_REGRESSION_3636_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R3_NODE_TEST_EXIT=0 R3_RATIO_ZERO_VALID=1 R3_RATIO_HUNDRED_VALID=1 R3_RATIO_NEGATIVE_INVALID=1 R3_RATIO_OVER_INVALID=1 R3_RATIO_NON_NUMBER_INVALID=1 R3_HINT_SINGLE_SOURCE=1 R3_PAGE_USES_INPUT_NUMBER=1 R3_PAGE_USES_VALIDATOR=1 R3_PAGE_HINT_WIRED=1 R3_REGRESSION_3330_EXIT=0 R3_REGRESSION_3636_EXIT=0 VERIFY_HIT=1 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "12 个 token 取断言列值",
+      "negative": "纯函数边界错误 → 对应 `R3_RATIO_*` 归零；页面未接 `InputNumber`/validator/hint → 对应接线 token 归零；注入负例未判红 → 测试失败 `R3_NODE_TEST_EXIT` 非 0；既有 #3330/#3636 回归坏 → 对应 `*_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3781.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3781/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R4_DOC_AUDIT_EXIT=0` `R4_UI_SPEC_RATIO_RANGE=1` `R4_UI_SPEC_SWITCH_HINT=1` `R4_UI_SPEC_BACKEND_ENFORCE=1` `R4_API_SPEC_RANGE_40002=1`；末行 `RESULT: PASS`",
+      "actual": "R4_UI_SPEC_RATIO_RANGE=1 R4_UI_SPEC_SWITCH_HINT=1 R4_UI_SPEC_BACKEND_ENFORCE=1 R4_API_SPEC_RANGE_40002=1 R4_DOC_AUDIT_EXIT=0 VERIFY_HIT=1 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "规格缺比例范围/开关说明 → 对应 UI token 归零；API 规格缺 40002/范围文案 → `R4_API_SPEC_RANGE_40002=0`；审计脚本异常 → `R4_DOC_AUDIT_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3781.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3781/R5-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R5_ESLINT_ERRORS=0` `R5_ESLINT_EXIT=0` `R5_BUILD_EXIT=0` `R5_BUILD_INDEX=1`；末行 `RESULT: PASS`",
+      "actual": "R5_ESLINT_ERRORS=0 R5_ESLINT_EXIT=0 R5_BUILD_EXIT=0 R5_BUILD_INDEX=1 VERIFY_HIT=1 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "4 个 token 取断言列值",
+      "negative": "eslint errorCount>0 或 exit 非 0 → 对应 token 失配；vite build 非 0 或缺 `dist/index.html` → `R5_BUILD_EXIT`/`R5_BUILD_INDEX` 失配",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}
