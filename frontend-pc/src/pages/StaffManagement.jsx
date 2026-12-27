@@ -588,6 +588,14 @@ export default function StaffManagement() {
 
   const allColumns = [
     {
+      title: '展示名',
+      dataIndex: 'display_name',
+      key: 'display_name',
+      width: 160,
+      ellipsis: true,
+      render: (displayName, record) => displayName || record.name || '-'
+    },
+    {
       title: '姓名',
       dataIndex: 'name',
       key: 'name',

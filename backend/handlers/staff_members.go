@@ -19,6 +19,7 @@ import (
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
+	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
@@ -39,6 +40,7 @@ type staffMemberRow struct {
 	UserID       string               `json:"user_id"`
 	Username     string               `json:"username"`
 	Name         string               `json:"name"`
+	DisplayName  string               `json:"display_name"`
 	Phone        string               `json:"phone"`
 	Email        string               `json:"email"`
 	Status       string               `json:"status"`
@@ -72,6 +74,7 @@ type staffMemberBaseRow struct {
 type staffMemberDirectRow struct {
 	UserID    string    `gorm:"column:user_id"`
 	Role      string    `gorm:"column:role"`
+	TenantID  string    `gorm:"column:tenant_id"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
@@ -79,6 +82,7 @@ type staffMemberDirectRow struct {
 // 因此必须并入 membership 谓词，否则他们在 direct 与 all 两侧都不出现。
 type staffMemberTechRow struct {
 	UserID    string    `gorm:"column:user_id"`
+	TenantID  string    `gorm:"column:tenant_id"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
@@ -88,6 +92,7 @@ type staffMemberSiteRow struct {
 	SiteName  string    `gorm:"column:site_name"`
 	Role      string    `gorm:"column:role"`
 	Roles     string    `gorm:"column:roles"`
+	TenantID  string    `gorm:"column:tenant_id"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
@@ -254,7 +259,7 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 	// 批量取关系（三条查询 + JOIN 站点，无逐用户查询）
 	var directs []staffMemberDirectRow
 	dq := db.Table("merchant_members").
-		Select("user_id, role, created_at").
+		Select("user_id, role, tenant_id, created_at").
 		Where("user_id IN ?", ids).
 		Where("LOWER(role) IN ?", directRoles) // #2391 D6.1：影子角色不得标成「直属」
 	if len(anchors) > 0 {
@@ -268,7 +273,7 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 	// #2391 D6.2：商户级师傅（只有 technician_profiles，没有 merchant_members 行）。
 	var techs []staffMemberTechRow
 	tq := db.Table("technician_profiles").
-		Select("user_id, created_at").
+		Select("user_id, tenant_id, created_at").
 		Where("user_id IN ?", ids).
 		Where("status = ?", "active")
 	if len(anchors) > 0 {
@@ -281,7 +286,7 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 
 	var siteRows []staffMemberSiteRow
 	sq := db.Table("site_members sm").
-		Select("sm.user_id, sm.site_id, sm.role, sm.roles, sm.created_at, s.name AS site_name").
+		Select("sm.user_id, sm.site_id, sm.role, sm.roles, sm.tenant_id, sm.created_at, s.name AS site_name").
 		Joins("JOIN sites s ON s.id = sm.site_id").
 		Where("sm.user_id IN ?", ids)
 	if len(anchors) > 0 {
@@ -311,10 +316,55 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 		sitesByUser[s.UserID] = append(sitesByUser[s.UserID], s)
 	}
 
+	// #3778：按行组装目标租户，交给共享 helper 批量解析工作场合展示名。
+	requestTenant := tid
+	if isNilAttribution(requestTenant) {
+		requestTenant = oid
+	}
+	tenantForUser := make(map[string]string, len(base))
+	usersFromBase := make([]models.User, 0, len(base))
+	for _, u := range base {
+		usersFromBase = append(usersFromBase, models.User{
+			ID:       u.ID,
+			Username: u.Username,
+			Name:     u.Name,
+		})
+		var membershipTenant string
+		if d, ok := directByUser[u.ID]; ok && !isNilAttribution(d.TenantID) {
+			membershipTenant = strings.TrimSpace(d.TenantID)
+		} else if s := sitesByUser[u.ID]; len(s) > 0 && !isNilAttribution(s[0].TenantID) {
+			membershipTenant = strings.TrimSpace(s[0].TenantID)
+		} else if tp, ok := techByUser[u.ID]; ok && !isNilAttribution(tp.TenantID) {
+			membershipTenant = strings.TrimSpace(tp.TenantID)
+		}
+		switch role {
+		case middleware.BusinessRoleMerchantAdmin, middleware.BusinessRoleSiteAdmin, middleware.BusinessRoleSiteMember:
+			// 商户/网点角色：统一请求租户，不采信其它租户的 users.tenant_id（防跨商户串号）。
+			t := requestTenant
+			if isNilAttribution(t) {
+				t = membershipTenant
+			}
+			tenantForUser[u.ID] = t
+		case middleware.BusinessRoleSystemAdmin, middleware.BusinessRolePlatformStaff:
+			// 平台/系统管理员：按行目标租户 users.tenant_id → membership；缺失回退请求租户。
+			t := ""
+			if !isNilAttribution(u.TenantID) {
+				t = strings.TrimSpace(u.TenantID)
+			}
+			if t == "" {
+				t = membershipTenant
+			}
+			tenantForUser[u.ID] = t
+		default:
+			tenantForUser[u.ID] = ""
+		}
+	}
+	displayNames := staffDisplayNameMap(db, tenantForUser, requestTenant, usersFromBase)
+
 	list := make([]staffMemberRow, 0, len(base))
 	for _, u := range base {
 		row := staffMemberRow{
-			UserID: u.ID, Username: u.Username, Name: u.Name, Phone: u.Phone,
+			UserID: u.ID, Username: u.Username, Name: u.Name, DisplayName: displayNames[u.ID], Phone: u.Phone,
 			Email: u.Email, Status: u.Status, Role: u.Role, JoinedAt: u.CreatedAt,
 			// #2391 D5：三个只读派生字段。
 			HasIAM:             strings.TrimSpace(u.IAMSub) != "",
