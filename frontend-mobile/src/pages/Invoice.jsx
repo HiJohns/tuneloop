@@ -3,7 +3,8 @@ import Taro from '@tarojs/taro'
 import { View, Text, Button, ScrollView } from '@tarojs/components'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../services/api'
-import { env, dialog, toWeappRoute } from '../platform'
+import { env, dialog, navigation, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { safeBottomPadding } from '../utils/safeArea'
 import { formatBeijingDate } from '../utils/format'
 import { formatCents } from '../utils/money'
@@ -60,6 +61,7 @@ export default function Invoice() {
 
   return (
     <View style={{ minHeight: '100vh', background: '#FDFBF7' }}>
+      <H5PageHeader title="申请发票" onBack={() => navigation.safeBack('/profile')} />
       {/* Tabs */}
       <View style={{ display: 'flex', background: '#fff', borderBottom: '1px solid #f4f4f5' }}>
         {[{ key: 'eligible', label: '未申请' }, { key: 'applied', label: '已申请' }].map(t => (

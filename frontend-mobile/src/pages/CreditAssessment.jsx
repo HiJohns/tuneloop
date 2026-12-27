@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { apiFetch, resolveErrorMessage } from '../services/api'
 import { env, dialog, toWeappRoute, openCreditAssessment, useDidShow } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { t } from '../i18n'
 import { pendingOrderHint } from '../utils/pendingOrder.mjs'
 import {
@@ -241,14 +242,7 @@ export default function CreditAssessment() {
 
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7', paddingBottom: 100 }}>
-      {/* ui.md：weapp 页面一律使用原生导航栏，禁止自绘标题栏/返回按钮（H5 无原生栏，保留）。 */}
-      {!env.isMiniProgram && (
-        <View className="px-4 py-3 flex items-center" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <Text className="text-xl font-bold text-black" onClick={() => nav(-1)}>❮</Text>
-          <Text className="text-lg font-bold flex-1 text-center">{t('微信信用评测')}</Text>
-          <View style={{ width: 24 }} />
-        </View>
-      )}
+      <H5PageHeader title={t('微信信用评测')} onBack={() => nav(-1)} />
 
       {/* #2352 F1: 提交即建单（锁库存 10 分钟），这里必须明确告知截止时间。
           #3072：仅在仍需评测且支付窗口有效时提示（判定收敛在 creditFlow.mjs）。 */}

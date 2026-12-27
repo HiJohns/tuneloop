@@ -10,6 +10,7 @@ import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/a
 import { env, dialog, uploadFile, getCameraContext, storage, useDidShow } from '../platform'
 import { getAppConfig } from '../platform/init'
 import FaceCaptureUploader from '../components/FaceCaptureUploader'
+import H5PageHeader from '../components/H5PageHeader'
 import { setIdentityVerifyCache } from '../hooks/useIdentityGuard'
 // #2109: E证通小程序 SDK（weapp 自动核身；顶层无 wx 访问，H5 打包安全）
 import { startEid } from '../mp_ecard_sdk/main'
@@ -1311,13 +1312,7 @@ export default function FaceVerify() {
   // ---- H5: card-based with FaceCaptureUploader (kept from #1807, #1811 C requirement) ----
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
-      {/* H5 手写标题条（weapp 用原生导航栏，见 #1511 规则） */}
-      <View style={{ padding: 12, paddingLeft: 16, backgroundColor: '#fff', display: 'flex', alignItems: 'center' }}>
-        <View onClick={goBack} style={{ marginRight: 8, padding: 4 }}>
-          <Text style={{ fontSize: 20, color: '#6b7280' }}>‹</Text>
-        </View>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }}>人脸识别</Text>
-      </View>
+      <H5PageHeader title="人脸识别" onBack={goBack} />
 
       <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
         <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>

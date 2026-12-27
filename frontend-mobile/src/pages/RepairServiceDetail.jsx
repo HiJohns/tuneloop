@@ -13,6 +13,7 @@ import { photoSrc, parsePhotos } from '../utils/media'
 import { adjustPendingDiff, adjustBaseCents, adjustAlreadyAccepted, adjustLogisticsCents, repairQuoteTotals } from '../utils/repairService'
 import ImageUploader from '../components/ImageUploader'
 import { t } from '../i18n'
+import H5PageHeader from '../components/H5PageHeader'
 
 
 // #1955 阶段3a：维修服务详情枢纽页（RS-02~RS-09 用户侧动作）
@@ -492,12 +493,7 @@ export default function RepairServiceDetail() {
   if (!detail || !rr.id) {
     return (
       <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        {!env.isMiniProgram && (
-        <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Text onClick={() => nav(-1)} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-          <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>维修服务详情</Text>
-        </View>
-        )}
+        <H5PageHeader title="维修服务详情" onBack={() => nav(-1)} />
         <View style={{ padding: 24, display: 'flex', justifyContent: 'center' }}>
           <Text style={{ fontSize: 13, color: '#A1A1AA' }}>维修单不存在或已删除</Text>
         </View>
@@ -522,12 +518,7 @@ export default function RepairServiceDetail() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
-      {!env.isMiniProgram && (
-      <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Text onClick={() => nav(-1)} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>维修服务详情</Text>
-      </View>
-      )}
+      <H5PageHeader title="维修服务详情" onBack={() => nav(-1)} />
 
       <View style={{ padding: 16, display: 'flex', flexDirection: 'column' }}>
         {/* #3689 顾客返回维修列表入口：置顶于基础信息卡之前，白底描边更显眼；全状态可见；员工视角不渲染 */}

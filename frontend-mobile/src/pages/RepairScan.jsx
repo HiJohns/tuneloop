@@ -5,6 +5,7 @@ import { View, Text, Button, Image, Input } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import { photoSrc } from '../utils/media'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function RepairScan() {
   const navigate = useNavigate()
@@ -113,13 +114,7 @@ export default function RepairScan() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="flex flex-col h-screen p-4">
-      {/* 页首仅 H5（weapp 用原生导航栏，#2220） */}
-      {!env.isMiniProgram && (
-      <View className="flex items-center mb-4">
-        <Text className="text-lg mr-2" onClick={() => nav(-1)}>{'<'}</Text>
-        <Text className="text-lg font-bold flex-1">转出中转处理</Text>
-      </View>
-      )}
+      <H5PageHeader title="转出中转处理" onBack={() => nav(-1)} style={{ marginBottom: 16 }} />
 
       <View className="bg-white rounded-2xl shadow-sm p-4 mb-4">
         <Text className="text-sm font-bold text-black mb-2">输入返回运单号</Text>

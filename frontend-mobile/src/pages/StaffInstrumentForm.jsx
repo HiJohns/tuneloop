@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Textarea } from '@tarojs/components'
-import { ArrowLeft, Upload, X } from 'lucide-react'
+import { Upload, X } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, uploadFile, getInputValue } from '../platform'
 import OptionSheet from '../components/OptionSheet'
@@ -266,14 +267,7 @@ export default function StaffInstrumentForm() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-24" style={{ backgroundColor: '#FDFBF7' }}>
-      {!env.isMiniProgram && (
-        <View className="bg-brand-primary text-white px-4 py-4 flex items-center gap-3">
-          <Button onClick={() => navigate(-1)}>
-            <ArrowLeft size={20} />
-          </Button>
-          <Text className="text-lg font-bold">新建乐器</Text>
-        </View>
-      )}
+      <H5PageHeader title="新建乐器" onBack={() => navigate(-1)} />
 
       <View className="p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <View className="bg-white rounded-xl p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

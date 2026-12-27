@@ -4,7 +4,8 @@ import Taro from '@tarojs/taro'
 import { notificationApi, appealsApi } from '../services/api'
 import { dialog, env, eventBus } from '../platform'
 import { formatBeijingDateTimeShort } from '../utils/format'
-import { ArrowLeft, Bell } from 'lucide-react'
+import { Bell } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { View, Text, Button, Textarea } from '@tarojs/components'
 import {
   SETTLEMENT_TEXT,
@@ -311,13 +312,7 @@ export default function MessageDetail() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-20">
-      {/* #1706: 手写顶条仅 H5（无原生导航栏）；weapp 用原生导航栏 */}
-      {!env.isMiniProgram && (
-      <View style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }} className="px-4 pt-4 pb-3 flex items-center gap-2">
-        <ArrowLeft size={20} className="text-black cursor-pointer" onClick={() => env.isMiniProgram ? Taro.navigateBack() : navigate(-1)} />
-        <Text className="text-lg font-black text-black">消息详情</Text>
-      </View>
-      )}
+      <H5PageHeader title="消息详情" onBack={() => navigate(-1)} />
 
       <View className="p-4">
         <View className="bg-white rounded-xl p-4 shadow-sm">

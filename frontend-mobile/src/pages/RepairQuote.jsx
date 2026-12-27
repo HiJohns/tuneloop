@@ -5,6 +5,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, ScrollView, Button, Input } from '@tarojs/components'
 import { apiFetch } from '../services/api'
 import { dialog, env, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function RepairQuote() {
   const navigate = useNavigate()
@@ -77,13 +78,7 @@ export default function RepairQuote() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="flex flex-col h-screen">
-      {/* 页首仅 H5（weapp 用原生导航栏，#2220） */}
-      {!env.isMiniProgram && (
-      <View className="bg-white px-4 py-3 border-b border-zinc-100 flex items-center gap-2">
-        <Text className="text-lg mr-2" onClick={goBack}>{'<'}</Text>
-        <Text className="text-lg font-bold flex-1">维修报价</Text>
-      </View>
-      )}
+      <H5PageHeader title="维修报价" onBack={goBack} />
 
       <ScrollView scrollY data-testid="repair-quote-scroll" className="flex-1 px-4 min-h-0"
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}

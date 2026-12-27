@@ -3,7 +3,8 @@ import Taro from '@tarojs/taro'
 import { View, Text, Input, Button, Picker } from '@tarojs/components'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch, getToken, resolveErrorMessage } from '../../../services/api'
-import { env, dialog, getInputValue, useDidShow, wxLogin as wxLoginCode, storage, session } from '../../../platform'
+import { env, dialog, getInputValue, navigation, useDidShow, wxLogin as wxLoginCode, storage, session } from '../../../platform'
+import H5PageHeader from '../../../components/H5PageHeader'
 import AddressManager from '../../../components/AddressManager'
 import { formatBeijingDateTimeShort } from '../../../utils/format'
 import { parseJWT } from '../../../platform/init'
@@ -414,6 +415,7 @@ export default function EditProfile() {
 
   return (
     <View style={{ height: '100vh', backgroundColor: '#f4f4f5', display: 'flex', flexDirection: 'column' }}>
+      <H5PageHeader title="编辑资料" onBack={() => navigation.safeBack('/profile')} />
       <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 12, padding: 16 }}>
         <View style={{ marginBottom: 20 }}>
           <Text style={{ fontSize: 14, color: '#6b7280', marginBottom: 6 }}>姓名</Text>

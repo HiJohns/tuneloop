@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Button, ScrollView, Input, Image } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { ArrowLeft, CheckCircle, Camera, Truck } from 'lucide-react'
+import { CheckCircle, Camera, Truck } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { getToken, redirectToLogin, apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, uploadFile, getInputValue, toWeappRoute } from '../platform'
 import { formatBeijingDate } from '../utils/format'
@@ -171,12 +172,7 @@ export default function ReturnConfirm() {
 
   return (
     <View className="min-h-screen pb-24" style={{ backgroundColor: '#FDFBF7' }}>
-      {!env.isMiniProgram && (
-        <View className="px-4 pt-4 pb-3 flex items-center gap-2" style={{ background: 'linear-gradient(to bottom, #FDF4E7, #fff)' }}>
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">{t("归还乐器")}</Text>
-        </View>
-      )}
+      <H5PageHeader title={t("归还乐器")} onBack={() => navigate(-1)} />
 
       <ScrollView>
       <View className="mx-4">{instrument && <InstrumentInfo instrument={instrument} onClick={() => nav(`/instrument?id=${instrument.id}`)} />}</View>
