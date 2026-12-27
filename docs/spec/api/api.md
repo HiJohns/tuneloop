@@ -3972,6 +3972,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
 
+**历史结算分账户只读降级（#3756）**：`fee_detail` 的历史落库分支（`settlements.breakdown` 含 `paid_block` 但缺 `points_account` / `cash_account` / `payable_account` 任一）仅用于展示回填：先尝试 `computeSettlement` 补全三账户；若历史数据自相矛盾导致守恒/限额校验失败（如 `total refund 200 exceeds total paid 0`），则记录日志并保留原 `paid_block` / `payable_block` / `net_block`、省略缺失的分账户键（前端按无账户态降级），订单详情仍返回 200 / `code=20000`，不写库、不改历史数据。`computeSettlement` / `ComputeRefundSpec` 的 fail-closed 守恒校验不放宽；未结算/非历史路径失败仍返回 500 `50000`。
+
 **响应**:
 ```json
 {
