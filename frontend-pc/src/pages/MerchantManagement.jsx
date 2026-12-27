@@ -10,6 +10,14 @@ import FormConflictAlert from '../components/FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 import { isBusinessSuccess } from '../utils/responseCodes';
 import { pendingActivationNotice } from '../utils/deferredRoles';
+// #3781：分账比例/启用开关文案的唯一来源（页面不重复字面量与边界）。
+import {
+  SETTLEMENT_RATIO_MIN,
+  SETTLEMENT_RATIO_MAX,
+  SETTLEMENT_RATIO_REQUIRED_MESSAGE,
+  SETTLEMENT_ENABLED_HINT,
+  settlementRatioValidatorRule,
+} from '../utils/settlementForm';
 // #3319：创建失败 ≠ 未创建。失败后先 best-effort 核对服务端结果，命中同名则给
 // 「已创建 + 查看该商户」，核对失败且原失败为传输层/5xx 则给「结果未知 + 刷新列表核对」。
 import {
@@ -385,6 +393,17 @@ const MerchantManagement = () => {
     }
   };
 
+  // #3781：InputNumber 在 min/max 下对「输入中越界值」不会回调 onChange（失焦时会被
+  // 静默 clamp 成 100）。onInput 拿到原始文本，把越界/非数字值显式同步到表单值，
+  // 交给 settlementRatioError validator 显示中文错误并阻断保存（配合 changeOnBlur=false）。
+  const handleSettlementRatioInput = (raw) => {
+    if (typeof raw !== 'string' || raw === '') return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < SETTLEMENT_RATIO_MIN || parsed > SETTLEMENT_RATIO_MAX) {
+      settlementForm.setFields([{ name: 'profit_share_ratio', value: Number.isFinite(parsed) ? parsed : raw }]);
+    }
+  };
+
   const handleSubmit = async (values) => {
     setSaving(true);
     setFormConflict(''); // #2489 D8：提交开始即清空陈旧冲突提示
@@ -559,10 +578,34 @@ const MerchantManagement = () => {
                 <Form.Item name="receiver_account" label="接收方账号" rules={[{ required: true, message: '请输入账号' }]}>
                   <Input placeholder="商户号或个人 openid" />
                 </Form.Item>
-                <Form.Item name="profit_share_ratio" label="分账比例（%）" tooltip="平台分给商户的分成比例">
-                  <InputNumber min={0} max={100} style={{ width: '100%' }} />
+                <Form.Item
+                  name="profit_share_ratio"
+                  label="分账比例（%）"
+                  tooltip="平台分给商户的分成比例"
+                  rules={[
+                    { required: true, message: SETTLEMENT_RATIO_REQUIRED_MESSAGE },
+                    settlementRatioValidatorRule(),
+                  ]}
+                >
+                  <InputNumber
+                    min={SETTLEMENT_RATIO_MIN}
+                    max={SETTLEMENT_RATIO_MAX}
+                    step={1}
+                    addonAfter="%"
+                    placeholder="0–100"
+                    data-testid="settlement-ratio-input"
+                    changeOnBlur={false}
+                    onInput={handleSettlementRatioInput}
+                    style={{ width: '100%' }}
+                  />
                 </Form.Item>
-                <Form.Item name="is_enabled" label="启用" valuePropName="checked" initialValue={true}>
+                <Form.Item
+                  name="is_enabled"
+                  label="启用分账配置"
+                  valuePropName="checked"
+                  initialValue={true}
+                  extra={<span data-testid="settlement-enabled-hint">{SETTLEMENT_ENABLED_HINT}</span>}
+                >
                   <Switch />
                 </Form.Item>
                 <Button type="primary" htmlType="submit" loading={settlementLoading}>保存分账配置</Button>
