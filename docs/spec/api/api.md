@@ -3962,7 +3962,12 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **接口**: `GET /api/orders/:id`
 
-**可见性口径（#3515）**：员工分支统一使用单一谓词 `applyOrderVisibilityScope`：`site_admin`/`site_member` 仅可见 `tenant_id = JWT tid AND org_id = JWT oid`（oid 为空 fail-closed，跨网点访问详情返回 404）；`merchant_admin`/`platform_staff`/`system_admin` 按 `tenant_id` 可见本租户订单；顾客（`USER`）仅可见 `orders.user_id` 归属本人的订单，他人订单 404；匿名 401。`GET /api/orders/:id/logs` 与 `GET /api/orders/:id/agreement` 使用同一可见性谓词（跨 scope 一律 404）。
+**可见性口径（#3515 / #3757）**：员工分支统一使用单一谓词 `applyOrderVisibilityScope`：
+- 商户直属员工（`business_role = site_member` 且 `oid == tid == 商户根组织`，无 `site_members` 行）→ `orders.tenant_id = JWT tid`（商户子树，可见本商户全部网点订单）；
+- 网点级 `site_admin`/`site_member`（`oid != tid`）→ `tenant_id = JWT tid AND org_id = JWT oid`（跨网点访问详情返回 404）；
+- `site_admin`/`site_member` 空 `oid` → fail-closed（`WHERE 1 = 0`）；
+- `merchant_admin`/`platform_staff`/`system_admin` 按 `tenant_id` 可见本租户订单；
+顾客（`USER`）仅可见 `orders.user_id` 归属本人的订单，他人订单 404；匿名 401。`GET /api/orders/:id/logs` 与 `GET /api/orders/:id/agreement` 使用同一可见性谓词（跨 scope 一律 404）。
 
 **Additive 响应字段（#3515 D-9）**：`data` 追加只读字段 `deposit_credit_path`（`internal`/`payscore`，空=历史订单）、`credit_state`（支付分信用状态快照，空=未走支付分）、`invoice_applied`（bool）、`invoice_applied_at`（时间）。仅向后兼容扩展，不新增端点、不改变既有字段语义。
 
@@ -4139,7 +4144,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **接口**: `GET /api/orders/:id/logs?page=<N>&pageSize=<M>`
 
-**可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（`site_admin`/`site_member` 仅本 org；跨网点 404；顾客仅本人；匿名 401）。
+**可见性**：与 `GET /api/orders/:id` 同一 `applyOrderVisibilityScope` 谓词（#3757：商户直属员工 `oid == tid` 按商户子树 `tenant_id = JWT tid`；网点级 `site_admin`/`site_member`（`oid != tid`）仅本 org，跨网点 404；空 `oid` fail-closed；顾客仅本人；匿名 401）。
 
 **响应**：`data = { logs: [{ event, event_label, time, operator, detail, created_at }], total, page, pageSize }`；`event_label` 为后端单一来源事件文案（含 `amount_edited` = 修改金额）。`detail` 为解析后的 JSON 对象（无明细为 `null`，不得为转义字符串）：`items[].{field,label,before_cents,after_cents,delta_cents}`、`total_before_cents`/`total_after_cents`、`reason_code`/`reason_text`、`request_id`、`operator{id,name,role,org_id}`；PC 时间线展示逐项「label：¥before → ¥after」/原因/操作人，不得丢弃。
 
@@ -4149,7 +4154,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 |----|----|
 | 方法 | `PUT` |
 | 路径 | `/api/orders/:id/amounts` |
-| 门禁 | `authRequired` + `ExplicitTenantScope` + `RequireCusPermStrict("order:amount_edit")`（fail-closed：无权限位/未知码/系统级角色默认 403 `40305`，匿名 401）；订单可见性复用 `applyOrderVisibilityScope`，跨网点/跨租户查询 miss → 404 `40400` |
+| 门禁 | `authRequired` + `ExplicitTenantScope` + `RequireCusPermStrict("order:amount_edit")`（fail-closed：无权限位/未知码/系统级角色默认 403 `40305`，匿名 401）；订单可见性复用 `applyOrderVisibilityScope`（#3757 口径同 §6.5：商户直属员工 `oid == tid` 按商户子树，网点级 `oid != tid` 跨网点 404，空 `oid` fail-closed），跨网点/跨租户查询 miss → 404 `40400` |
 | 可编辑字段（仅 `reserved` 待支付订单） | `monthly_rent_cents`（租金，合同总租金）/ `deposit_cents`（押金）/ `shipping_fee_cents`（物流费）；`coupon_discount` 不在 v1 可编辑范围 |
 | 请求体 | `{ monthly_rent_cents?, deposit_cents?, shipping_fee_cents?, reason_code?, reason_text, request_id }`；金额为整分且 `0 ≤ v ≤ 100000000000`；`reason_text` trim 后必填且 ≤200 字符；`reason_code` ∈ `negotiation_discount/fee_waiver/shipping_adjust/compensation/other`（空按 `other`）；`request_id` 必填 1..64 字符 |
 | 行为 | 单事务：行锁 + scope → 按 `request_id` 幂等去重（命中返回原 `data`，不重复写入）→ 非 `reserved` / 金额基准缺失 409 `40904` → 无变化/负金额/空原因等 400 `40002` → 重写 `pricing_breakdown`（`total_amount`/`final_daily_rent`/`base_daily_rent`/`tier_segments`/`deposit`/`shipping_fee`；保留乐器原价快照 `total_price` 不被覆盖）并同步订单字段与 `order_term_versions` version=1 租金快照 → 关闭旧 pending `rent` 支付记录（`fail_reason=order_amount_edited`）并在提交后尽力 `CloseOrder` → 写 `order_logs`（`event=amount_edited`，`detail` 为 JSON 对象）与 `audit_logs`（`action=order.amount_edited`，`details` 同这份 JSON） |
@@ -4415,6 +4420,8 @@ GET /api/warehouse/orders
 | pageSize | int | 每页数量 |
 
 **排序**: 按 `updated_at DESC, id DESC` 稳定排序，确保同一 `updated_at` 下分页不重复、不漏项。
+
+**可见性（#3757）**：列表与详情共用 `applyOrderVisibilityScope`，口径同 §6.5——商户直属员工（`oid == tid` 商户根）按商户子树（`orders.tenant_id = JWT tid`）可见本商户全部网点订单；网点级 `site_admin`/`site_member`（`oid != tid`）仅 `tenant_id = JWT tid AND org_id = JWT oid`；`site_admin`/`site_member` 空 `oid` fail-closed（空列表）；`merchant_admin`/`platform_staff`/`system_admin` 按 `tenant_id`；列表可见的订单详情不 404。
 
 **响应**:
 ```json

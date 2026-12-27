@@ -223,6 +223,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 网点员工 / 网点级技师 | `business_role = site_member`（`oid != tid`） | **当前登录组织**（登录时选定的网点）——不再聚合 `site_members` 的全部站点（#3234 D2 撤销 #1911 特例） |
 | 顾客 | `role = USER`（`oid` 为空） | 无组织范围（走顾客域接口，不受本谓词约束） |
 
+> **订单可见性（#3757）**：订单读取（列表 `GET /api/warehouse/orders`、详情 `GET /api/orders/:id`、日志、担保协议、金额修改、PC 商户订单列表）共用唯一谓词 `applyOrderVisibilityScope`：商户直属员工（`business_role = site_member` 且 `oid == tid == 商户根`，无 `site_members` 行）按商户子树 `orders.tenant_id = tid`；网点级 `site_admin`/`site_member`（`oid != tid`）仅 `orders.tenant_id = tid AND orders.org_id = oid`；`site_admin`/`site_member` 空 `oid` fail-closed（`WHERE 1 = 0`）；`merchant_admin`/`platform_staff`/`system_admin` 按 `tenant_id`。列表可见的订单详情不 404。
+>
 > **唯一谓词纪律**：`oid == tid` 是「商户直属身份」的**结构判据**，不是管理员凭据
 > （`merchant_admin` 仍是 IAM 关系角色 `OWNER`/`ADMIN` 白名单，见 §4.1）；技师能力由功能角色
 > `repair_technician` 承载（#3257），可见范围不因技师身份分叉（#3234 D2）。新增消费者必须复用
