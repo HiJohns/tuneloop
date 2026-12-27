@@ -1,12 +1,12 @@
-// #2998 R3：40312 文案在 PC 端「可达」+ 跨端逐字一致（node --test，纯函数）。
+// #2998 R3：40312 文案在 PC 端「可达」+ 跨端分工（node --test，纯函数）。
 //
 // 链路：后端 403 + {code:40312} → 传输层 resolveHttpFailure 抛 name=ApiError 且带 code
 // （#2563 契约，本单不修改）→ 页面 catch 调 userFacingErrorMessage（#2609）→
 // 返回 ERROR_CODE_MAP[40312]（文案唯一 owner，前端不得另写字符串）。
 //
-// 跨端防漂移（#2597 口径）：从 frontend-mobile/src/services/errorMessages.js 源文件
-// 静态抽取 `40312:` 字面量，与 PC ERROR_CODE_MAP[40312] 逐字比较
-// （mobile 模块依赖 ../i18n 等运行环境，故不直接 import）。
+// #3783 语义变更：PC 后台不提供顾客登录，PC 文案改为引导 H5/微信小程序；
+// mobile 40312 字面量保持旧口径（从 frontend-mobile/src/services/errorMessages.js
+// 源文件静态抽取，mobile 模块依赖 ../i18n 等运行环境，故不直接 import）。
 //
 // 输出 token 供 scripts/verify-2998.sh r3 机器断言。
 import test from 'node:test'
@@ -54,15 +54,22 @@ test('R3 后端已中文化的 message 形态经 L2 透传后结果一致', () =
   assert.equal(shown, ERROR_CODE_MAP[40312])
 })
 
-test('R3 跨端一致：PC 与 mobile 的 40312 字面量逐字相同', () => {
+test('R3 跨端分工：PC 引导 H5/微信小程序，mobile 保留旧口径', () => {
   const mobileSource = readFileSync(join(here, '../../frontend-mobile/src/services/errorMessages.js'), 'utf8')
   const match = mobileSource.match(/40312:\s*'([^']+)'/)
   assert.ok(match, 'mobile errorMessages.js must register 40312')
   const mobileCopy = match[1]
   const pcCopy = ERROR_CODE_MAP[40312]
-  const parity = pcCopy === mobileCopy
-  console.log(`R3_PC_MOBILE_PARITY=${bit(parity)}`)
-  assert.equal(pcCopy, mobileCopy, 'PC and mobile copy must not drift (#2597)')
+  const pcGuides = pcCopy.includes('PC 后台') && pcCopy.includes('H5')
+    && pcCopy.includes('微信小程序') && !pcCopy.includes('切换到顾客身份')
+  const mobileStays = mobileCopy === '员工账户不支持下单，请切换到顾客身份后使用'
+  const split = pcCopy !== mobileCopy
+  console.log(`R3_PC_GUIDES_H5_WEAPP=${bit(pcGuides)}`)
+  console.log(`R3_MOBILE_COPY_UNCHANGED=${bit(mobileStays)}`)
+  console.log(`R3_PC_MOBILE_SPLIT=${bit(split)}`)
+  assert.equal(pcGuides, true, 'PC copy must guide to PC backend/H5/weapp (#3783)')
+  assert.equal(mobileStays, true, 'mobile 40312 copy must stay unchanged (#3783)')
+  assert.equal(split, true, 'PC and mobile copy are intentionally split (#3783)')
 })
 
 test('R3 兜底边界：非 ApiError（断网 TypeError）仍回落中文兜底串', () => {
