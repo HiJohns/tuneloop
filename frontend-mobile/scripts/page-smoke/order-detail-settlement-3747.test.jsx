@@ -37,6 +37,17 @@ const setIdentity = (kind = 'customer') => {
 const q = (id) => document.body.querySelector(`[data-testid="${id}"]`)
 const bodyText = () => document.body.textContent || ''
 
+// #3761: settlement sections default collapsed; expand before asserting rows.
+const expandSection = (key) => {
+  if (!q(`settlement-content-${key}`)) {
+    const toggle = q(`settlement-toggle-${key}`)
+    if (toggle) fireEvent.click(toggle)
+  }
+}
+const expandAllSections = () => {
+  for (const key of ['paid', 'payable', 'split']) expandSection(key)
+}
+
 const collectRows = () => {
   const rows = []
   for (const el of Array.from(document.querySelectorAll('div'))) {
@@ -327,6 +338,7 @@ describe('R2 订单详情四段式（截图订单形状）', () => {
   it('H5 真实渲染四段式、金额、颜色、负例与无客户端合计', async () => {
     await renderH5(screenshotOrder())
     await waitFor(() => expect(q('settlement-section-paid')).toBeTruthy(), { timeout: 20000 })
+    expandAllSections()
     const r = assertScreenshotDom()
     expect(r.four).toBe(true)
     expect(r.paidCompOk).toBe(true)
@@ -342,6 +354,8 @@ describe('R2 订单详情四段式（截图订单形状）', () => {
     const inconsistent = screenshotOrder()
     inconsistent.fee_detail = { ...inconsistent.fee_detail, payable_block: { ...inconsistent.fee_detail.payable_block, subtotal: 999 } }
     await renderH5(inconsistent)
+    await waitFor(() => expect(q('settlement-section-paid')).toBeTruthy(), { timeout: 20000 })
+    expandAllSections()
     await waitFor(() => expect(q('amount-total-payable')).toBeTruthy(), { timeout: 20000 })
     const noClientSum = (q('amount-total-payable')?.textContent || '').trim() === '¥9.99'
     expect(noClientSum).toBe(true)
@@ -361,6 +375,7 @@ describe('R2 订单详情四段式（截图订单形状）', () => {
   it('weapp 真实渲染四段式、金额、颜色与负例', async () => {
     await renderWeapp(screenshotOrder())
     await waitFor(() => expect(q('settlement-section-paid')).toBeTruthy(), { timeout: 20000 })
+    expandAllSections()
     const r = assertScreenshotDom()
     expect(r.four).toBe(true)
     expect(r.paidCompOk).toBe(true)
@@ -657,6 +672,7 @@ describe('R3 结算状态、补缴、收支渠道与回归组合', () => {
       cleanup()
       await renderH5(comboOrder(combo))
       await waitFor(() => expect(q('settlement-section-split')).toBeTruthy(), { timeout: 20000 })
+      expandSection('split')
       h5Ok = h5Ok && evaluateCombo(combo)
     }
     cleanup()
@@ -664,6 +680,7 @@ describe('R3 结算状态、补缴、收支渠道与回归组合', () => {
       cleanup()
       await renderWeapp(comboOrder(combo))
       await waitFor(() => expect(q('settlement-section-split')).toBeTruthy(), { timeout: 20000 })
+      expandSection('split')
       wOk = wOk && evaluateCombo(combo)
     }
     expect(h5Ok).toBe(true)
