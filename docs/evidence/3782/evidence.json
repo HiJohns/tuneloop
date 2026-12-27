@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3782,
+  "build": "1.0.a4f24c5cd6b4",
+  "commit": "a4f24c5cd6b42e77f44097f9cee0690e1e12cc69",
+  "dirty": false,
+  "plan_sha256": "ec152c234cc78c1672326e5477550ff62625fd14d565bc052476d07a8b2a2b52",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3782.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3782/R1-auth-redirect-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`POST_AUTH_REDIRECT_SAVE_OK=1` `POST_AUTH_REDIRECT_CONSUME_OK=1` `POST_AUTH_REDIRECT_CLEAR_OK=1` `POST_AUTH_REDIRECT_NEGATIVE_OK=1` `AUTH_REDIRECT_UNIT_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; POST_AUTH_REDIRECT_SAVE_OK=1 POST_AUTH_REDIRECT_CONSUME_OK=1 POST_AUTH_REDIRECT_CLEAR_OK=1 POST_AUTH_REDIRECT_NEGATIVE_OK=1 AUTH_REDIRECT_UNIT_EXIT=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "保存丢 query；consume 不删 key；非法/外部 URL 原样返回；保存 `/` 不清旧值；任一 token 非期望值",
+      "negative_result": "negative assertions executed: open-redirect inputs (//evil.com/x, https://evil.com, /\\evil.com, /callback, /logout, control char, empty/null) all sanitized to /; saving / clears stale key; save on /callback,/logout refused without overwrite",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3782.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3782/R2-auth-redirect-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PROTECTED_ROUTE_SAVES_REDIRECT=1` `APP_CALLBACK_CONSUMES_REDIRECT=1` `LOGOUT_CLEARS_REDIRECT=1` `API_REAUTH_SAVES_REDIRECT=1` `WIRING_MUTATION_NEGATIVE_CAUGHT=1` `AUTH_REDIRECT_WIRING_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; PROTECTED_ROUTE_SAVES_REDIRECT=1 APP_CALLBACK_CONSUMES_REDIRECT=1 LOGOUT_CLEARS_REDIRECT=1 API_REAUTH_SAVES_REDIRECT=1 WIRING_MUTATION_NEGATIVE_CAUGHT=1 AUTH_REDIRECT_WIRING_EXIT=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "任一入口缺保存/消费/清理；api.js 任一 `/logout` 缺保存；LogoutPage 误清目标；变异负例未判红；任一 token 非期望值",
+      "negative_result": "mutations removing save/clear/direct-save/consume/api-save calls make guards fail; LogoutPage clear mutation caught; test exited 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3782.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3782/R3-auth-redirect-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`UI_PROTECTED_REDIRECT_SAVES_TARGET=1` `UI_REDIRECT_TARGET_QUERY_PRESERVED=1` `UI_FORCED_RELOGIN_PRESERVES_TARGET=1` `UI_ACTIVE_LOGOUT_CLEARS_TARGET=1` `UI_ACTIVE_LOGOUT_LANDS_HOME=1` `PC_UI_NO_JS_ERRORS=1` `PC_UI_RENDER_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; flow1 pathname=/iam/oauth/authorize redirect=/merchants?tab=orders&page=2; flow2 pathname=/ redirect=null; PC_UI_NO_JS_ERRORS=1 UI_PROTECTED_REDIRECT_SAVES_TARGET=1 UI_REDIRECT_TARGET_QUERY_PRESERVED=1 UI_FORCED_RELOGIN_PRESERVES_TARGET=1 UI_ACTIVE_LOGOUT_CLEARS_TARGET=1 UI_ACTIVE_LOGOUT_LANDS_HOME=1 PC_UI_RENDER_EXIT=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "流程 1 丢目标/丢 query；LogoutPage 清目标；主动 logout 残留旧目标或未回 `/`；出现 JS runtime error；任一 token 非期望值",
+      "negative_result": "flow2 active logout leaves redirect null and lands /; flow1 keeps query target through LogoutPage; zero JS errors; script exited 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3782.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3782/R4-pc-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_ESLINT_EXIT=0` `PC_ESLINT_NO_UNDEF=0` `PC_BUILD_EXIT=0` `R4_LINT_BUILD_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; PC_ESLINT_EXIT=0 PC_ESLINT_NO_UNDEF=0 PC_BUILD_EXIT=0 R4_LINT_BUILD_EXIT=0",
+      "expected": "4 个 token 取断言列值",
+      "negative": "ESLint error 或 no-undef>0；`npm run build` 非 0；任一 token 非期望值",
+      "negative_result": "ESLint reported 0 errors and no-undef=0; fresh npm run build exited 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3782.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3782/R5-pc-auth-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_EXISTING_AUTH_TESTS_EXIT=0` `R5_PC_REGRESSION_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; PC_EXISTING_AUTH_TESTS_EXIT=0 R5_PC_REGRESSION_EXIT=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "任一既有认证/会话/权限测试失败；任一 token 非期望值",
+      "negative_result": "4 existing auth/session/permission test files all passed (33 tests), exit 0",
+      "pass": true
+    }
+  ]
+}
