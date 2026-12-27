@@ -4,6 +4,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Input, Button, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { yuanToCents } from '../utils/money'
 
 // #2615 登记页：列表页唯一入口 → 本页（SN 检索选择乐器 + 表单 + 照片）。
@@ -134,12 +135,7 @@ export default function InstrumentLossRegister() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      {!env.isMiniProgram && (
-        <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Text onClick={() => nav(-1)} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-          <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>登记丢失</Text>
-        </View>
-      )}
+      <H5PageHeader title="登记丢失" onBack={() => nav(-1)} />
 
       <ScrollView data-testid="loss-register-scroll" scrollY
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>

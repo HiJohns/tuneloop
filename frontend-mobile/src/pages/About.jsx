@@ -5,6 +5,7 @@ import Taro from '@tarojs/taro'
 import { useNavigate } from 'react-router-dom'
 import { View, Text } from '@tarojs/components'
 import { env } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { apiFetch } from '../services/api'
 
 export default function About() {
@@ -52,15 +53,7 @@ export default function About() {
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
-      {/* H5 手写标题条（weapp 用原生导航栏，见 #1511 规则） */}
-      {!env.isMiniProgram && (
-        <View style={{ paddingTop: 12, paddingBottom: 12, paddingLeft: 16, backgroundColor: '#fff', display: 'flex', alignItems: 'center' }}>
-          <View onClick={goBack} style={{ marginRight: 8, padding: 4 }}>
-            <Text style={{ fontSize: 20, color: '#6b7280' }}>‹</Text>
-          </View>
-          <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }}>关于</Text>
-        </View>
-      )}
+      <H5PageHeader title="关于" onBack={goBack} />
       <View className="mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 divide-y divide-zinc-100">
         {rows.map((row, i) => (
           <View key={i} className="flex justify-between items-center py-3.5">

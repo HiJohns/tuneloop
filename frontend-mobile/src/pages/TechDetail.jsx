@@ -7,6 +7,7 @@ import { apiFetch } from '../services/api'
 import { dialog, env, toWeappRoute } from '../platform'
 import { safeBottomPadding } from '../utils/safeArea'
 import RichContent from '../components/RichContent'
+import H5PageHeader from '../components/H5PageHeader'
 
 // #1977 T3 师傅详情页（样式参照乐器详情页）：
 // 照片 + 姓名 + 完整介绍 + 专长年限列表；底部固定「创建维修订单」→ 创建页（师傅锁定）
@@ -56,13 +57,7 @@ export default function TechDetail() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      {/* 页首仅 H5（weapp 用原生导航栏，#2220） */}
-      {!env.isMiniProgram && (
-      <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Text onClick={() => nav(-1)} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>维修师</Text>
-      </View>
-      )}
+      <H5PageHeader title="维修师" onBack={() => nav(-1)} />
 
       <ScrollView data-testid="tech-detail-scroll" scrollY
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>

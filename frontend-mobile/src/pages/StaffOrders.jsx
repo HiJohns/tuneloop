@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Textarea } from '@tarojs/components'
 import { apiFetch } from '../services/api'
-import { dialog, env, getInputValue, scanQRCode } from '../platform'
+import { dialog, env, getInputValue, navigation, scanQRCode } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { formatBeijingDate } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { Package, Search, Scan } from 'lucide-react'
@@ -207,9 +208,7 @@ export default function StaffOrders() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="flex flex-col h-screen">
-      <View style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }} className="px-4 pt-4 pb-3">
-        <Text className="text-lg font-black text-black">订单管理</Text>
-      </View>
+      <H5PageHeader title="订单管理" onBack={() => navigation.safeBack('/profile')} />
 
       <ScrollView scrollY className="flex-1 min-h-0 overflow-y-auto"
         onScrollToLower={loadMore}

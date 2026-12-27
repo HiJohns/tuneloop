@@ -6,7 +6,8 @@ import { View, Text, Button, ScrollView, Input, Textarea, Image, Video } from '@
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { formatDeliveryAddress } from '../utils/format'
 import { photoSrc } from '../utils/media'
-import { ArrowLeft, Truck, Wrench, RotateCcw, CheckCircle, User, Archive, Clock } from 'lucide-react'
+import { Truck, Wrench, RotateCcw, CheckCircle, User, Archive, Clock } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { dialog, env, storage, previewImage } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
@@ -235,12 +236,7 @@ export default function StaffInstrumentDetail() {
 
   return (
     <View className="min-h-screen pb-24" style={{backgroundColor: '#FDFBF7'}}>
-      {!env.isMiniProgram && (
-        <View className=" px-4 pt-4 pb-3 flex items-center gap-2" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">乐器详情</Text>
-        </View>
-      )}
+      <H5PageHeader title="乐器详情" onBack={() => navigate(-1)} />
 
       <View className="p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* Image */}

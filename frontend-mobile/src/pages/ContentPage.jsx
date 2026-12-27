@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text } from '@tarojs/components'
 import { apiFetch } from '../services/api'
 import { env, eventBus, storage } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { safeBottomPadding } from '../utils/safeArea'
 import { AGREEMENT_CONSENT_EVENT, AGREEMENT_CONSENT_RESULT_KEY } from '../components/AgreementCheckbox'
 import RichContent from '../components/RichContent'
@@ -119,13 +120,7 @@ export default function ContentPage() {
     if (key) fetchContent()
   }, [key])
 
-  const h5Header = !env.isMiniProgram ? (
-    // Navigation bar — H5 only, weapp uses native nav (#1511)
-    <View style={{ backgroundColor: "#FDF4E7" }} className="flex items-center px-4 pt-3 pb-2">
-      <Text className="text-xl font-bold text-black mr-4" onClick={goBack}>❮</Text>
-      <Text className="text-lg font-black text-black">{titles[key] || '内容'}</Text>
-    </View>
-  ) : null
+  const h5Header = <H5PageHeader title={titles[key] || '内容详情'} onBack={goBack} />
 
   // #3514: 缺参直达渲染统一终止态（全屏居中），H5 保留返回 header。
   if (!key) {

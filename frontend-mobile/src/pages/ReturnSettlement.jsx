@@ -4,7 +4,8 @@ import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
-import { env } from '../platform'
+import { env, navigation } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import TerminalState from '../components/TerminalState'
 import {
   SETTLEMENT_TEXT,
@@ -103,6 +104,7 @@ export default function ReturnSettlement() {
 
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
+      <H5PageHeader title="费用更新" onBack={() => navigation.safeBack(orderId ? '/order/' + orderId : '/my-leases')} />
       <View className="px-6 pt-10 flex flex-col items-center">
         {/* Thanks notice */}
         <View className="text-6xl mb-4">🎉</View>

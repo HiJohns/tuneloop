@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
 import { apiFetch } from '../services/api'
-import { ArrowLeft, Search, Truck } from 'lucide-react'
+import { Search, Truck } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { env, storage, getInputValue } from '../platform'
 import { photoSrc } from '../utils/media'
 import OptionSheet from '../components/OptionSheet'
@@ -212,12 +213,7 @@ export default function StaffInstruments() {
       data-testid="staff-instruments-root"
       style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}
     >
-      {!env.isMiniProgram && (
-        <View className=" px-4 pt-4 pb-3 flex items-center gap-2" style={{ flexShrink: 0, backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">乐器管理</Text>
-        </View>
-      )}
+      <H5PageHeader title="乐器管理" onBack={() => navigate(-1)} />
 
       <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4 flex gap-2" style={{ flexShrink: 0 }}>
         <Button

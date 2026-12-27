@@ -1,3 +1,3 @@
 export default {
-  navigationBarTitleText: '归还物流',
+  navigationBarTitleText: '归还乐器',
 }

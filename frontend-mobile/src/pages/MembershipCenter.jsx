@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, ScrollView, Button, Image, Canvas } from '@tarojs/components'
 import { apiFetch } from '../services/api'
-import { env, dialog, toWeappRoute } from '../platform'
+import { env, dialog, navigation, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
 import RichContent from '../components/RichContent'
@@ -157,13 +158,7 @@ export default function MembershipCenter() {
   return (
     <>
     <ScrollView data-testid="membership-scroll" scrollY style={{ backgroundColor: "#FDFBF7", overflowY: 'auto', WebkitOverflowScrolling: 'touch' }} className="h-screen w-screen">
-      {/* Navigation bar — H5 only, weapp uses native nav */}
-      {!env.isMiniProgram && (
-      <View className="flex items-center px-4 py-3 bg-white border-b border-zinc-100">
-        <Text className="text-lg mr-2" onClick={() => window.history.back()}>{'<'}</Text>
-        <Text className="text-lg font-bold flex-1 text-center mr-4">{t("会员中心")}</Text>
-      </View>
-      )}
+      <H5PageHeader title={t("会员中心")} onBack={() => navigation.safeBack('/profile')} />
 
       {/* Membership level card */}
       <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-6">

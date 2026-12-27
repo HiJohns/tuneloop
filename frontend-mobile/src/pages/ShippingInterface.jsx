@@ -4,7 +4,8 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { formatDeliveryAddress, formatBeijingDateTimeShort } from '../utils/format'
-import { ArrowLeft, Camera, Scan } from 'lucide-react'
+import { Camera, Scan } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { dialog, env, uploadFile, scanQRCode, navigation, getInputValue } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import StaffIdPhotoViewer from '../components/StaffIdPhotoViewer'
@@ -189,12 +190,7 @@ export default function ShippingInterface() {
 
   return (
     <View className="min-h-screen pb-24" style={{backgroundColor: '#FDFBF7'}}>
-      {!env.isMiniProgram && (
-        <View className=" px-4 pt-4 pb-4 flex items-center gap-3" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <Button onClick={() => navigate(-1)}><ArrowLeft size={20} /></Button>
-          <Text className="text-lg font-black text-black">发货</Text>
-        </View>
-      )}
+      <H5PageHeader title="发货" onBack={() => navigate(-1)} />
 
       <ScrollView>
         <View className="p-4" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

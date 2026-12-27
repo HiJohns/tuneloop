@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Button } from '@tarojs/components'
 import { apiFetch, getToken } from '../services/api'
 import { env, uploadFile, dialog } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { t } from '../i18n'
 
 // #3428：担保协议签署页（承租人上传签字件，独立页面 —— #2217 多步流程禁页内切步骤）。
@@ -176,12 +177,7 @@ export default function AgreementSign() {
 
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
-      {!env.isMiniProgram && (
-        <View className="px-4 pt-4 pb-3 flex items-center" style={{ gap: 8, backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <Text className="text-xl font-bold text-black" onClick={goBack}>❮</Text>
-          <Text className="text-lg font-black text-black">{t('签署担保协议')}</Text>
-        </View>
-      )}
+      <H5PageHeader title={t('签署担保协议')} onBack={goBack} />
 
       <View className="bg-white mx-4 mt-3 rounded-2xl p-4" style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
         <View className="flex items-center justify-between mb-2">

@@ -53,6 +53,13 @@ export default function Payment() {
   const giftAllowed = isGiftPointsAllowedType(pType)
   const pAmount = parseFloat(paramState.amount || '0')
   const pSessionId = paramState.session_id
+  // #3765: sync the weapp native navigation title with the H5 dynamic payment title.
+  const paymentNavTitle = pType === 'appeal' ? t('申诉结果确认') : pType === 'payment_shortfall' ? t('补缴确认') : ['refund', 'deposit-refund'].includes(pType) ? t('退款确认') : t('支付确认')
+  useEffect(() => {
+    if (typeof Taro.setNavigationBarTitle === 'function') {
+      Taro.setNavigationBarTitle({ title: paymentNavTitle })
+    }
+  }, [paymentNavTitle])
   // #2308: 支付成功但 WxBind 过期 → 需要用户重新授权微信完成注册。
   const [rebindNeeded, setRebindNeeded] = useState(false)
   const [rebindBusy, setRebindBusy] = useState(false)
