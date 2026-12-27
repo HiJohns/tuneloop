@@ -1,12 +1,12 @@
 {
   "issue": 3765,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3765/tmp/pre-ready-3765.EO20uP/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3765/tmp/pre-ready-3765.9QJaEd/plan.md",
   "plan_sha256": "62b5fafa99a50bb6f67e91860707e0e51ec3ffdd142f03a762a2e3e6a64d5355",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.7db0e931339f",
-    "commit": "7db0e931339fb1671e9ca85eb005db3538889269",
+    "build": "1.0.4bb1355e9ff7",
+    "commit": "4bb1355e9ff71cf125e12c49899bebe4463f64b9",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3765.md",
-  "timestamp": "20261227-065049",
+  "timestamp": "20261227-074009",
   "checks": [
     {
       "id": "P1",
@@ -134,7 +134,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-3765; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3765"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3765; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3765"
     },
     {
       "id": "P13",
