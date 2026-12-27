@@ -1,0 +1,54 @@
+# build=1.0.73436239319e # commit=73436239319ea7add5ab20a3ae76dc4e8f024078 # dirty=false
+# r2 smoke_exit=0 failed=0 post_order_pass=1
+R2_SMOKE_EXIT=0
+# CHECK:R2_SMOKE_EXIT=OK
+R2_TESTS_FAILED=0
+# CHECK:R2_TESTS_FAILED=OK
+R2_POST_ORDER_FILE_PASS=1
+# CHECK:R2_POST_ORDER_FILE_PASS=OK
+# smoke R4_FAIL_KEEP_PREVIEW=1
+# smoke R4_FAIL_STATE_UNCHANGED=1
+# smoke R4_WEAPP_FAIL_KEEP_PREVIEW=1
+# smoke R3_NETWORK_FAIL_SILENT=1
+# smoke REFUND_STATUS_FAILED=1
+# smoke H5_CACHE_FAIL_MSG=1
+# smoke EP3605_NO_ENTRY_QUERY_FAIL=1
+# smoke R1_SUMMARY_FAILOPEN=1
+# smoke R1_FETCH_FAILURE_TERMINAL=1
+# smoke R3530_H5_PREFIX_SHAPE_FAILS=1
+# smoke FAILURE_REASON_ZH=1
+# smoke ONCHANGE_ON_FAIL=0
+# smoke CHOOSE_FAIL_TOAST=1
+# smoke SAVE_BLOCKED_ON_UPLOAD_FAIL=1
+# smoke BIND_UI_RENDER_FAIL=0
+# smoke BIND_UI_EXPIRED_RENDER_FAIL=0
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-2 weapp requires_assessment=true → 评测页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-2 weapp requires_assessment=true → 评测页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-3 weapp 缺失 requires_assessment → 评测页（fail-closed 负例）
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-3 weapp 缺失 requires_assessment → 评测页（fail-closed 负例）
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-4 weapp 批量下单首单 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R4-4 weapp 批量下单首单 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-1 H5 requires_assessment=false → 支付页
+# smoke stderr | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-1 H5 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-1 H5 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-2 H5 requires_assessment=true → 评测页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-2 H5 requires_assessment=true → 评测页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-3 H5 批量下单首单 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R5-3 H5 批量下单首单 requires_assessment=false → 支付页
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R7-1 weapp 停用：差额档位副标题不含评测字样
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R7-2 weapp 启用：保留原档位副标题
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R7-3 H5 停用：差额档位副标题不含评测字样
+# smoke stdout | scripts/page-smoke/checkout-post-order-3172.test.jsx > #3172 R4/R5/R7 确认订单页 > R7-4 H5 启用：保留原档位副标题
+# smoke  ✓ scripts/page-smoke/checkout-post-order-3172.test.jsx (11 tests) 892ms
+# smoke CART_CHECKBOX_RENDER_FAIL=0
+# smoke R2_FAIL_FALLBACK_CLIPBOARD=1
+# smoke CART_HEADER_RENDER_FAIL=0
+# smoke CLASSIFY_FAILED_OK=1
+# smoke  Test Files  184 passed (184)
+# smoke       Tests  908 passed (908)
+VERIFY_HIT=11
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

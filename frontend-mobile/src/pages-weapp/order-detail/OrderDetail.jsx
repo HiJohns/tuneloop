@@ -92,6 +92,7 @@ export default function OrderDetail() {
   const [order, setOrder] = useState(null)
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
   const [allLogs, setAllLogs] = useState([])
   const [logPage, setLogPage] = useState(1)
@@ -165,6 +166,7 @@ export default function OrderDetail() {
 
   const loadOrder = useCallback(async () => {
     if (!id) return
+    setLoadError('')
     try {
       const resp = await apiFetch(`${baseUrl}/orders/${id}`)
       const result = await resp.json()
@@ -187,8 +189,16 @@ export default function OrderDetail() {
           const iResult = await iResp.json()
           if (iResult.code === 20000) setInstrument(iResult.data)
         }
+      } else if (result.code === 40400) {
+        setOrder(null)
+      } else {
+        setOrder(null)
+        setLoadError(resolveErrorMessage(result, '订单加载失败，请稍后重试'))
       }
-    } catch {}
+    } catch (err) {
+      setOrder(null)
+      setLoadError(resolveErrorMessage(err, '订单加载失败，请稍后重试'))
+    }
     setLoading(false)
   }, [id, baseUrl])
 
@@ -399,6 +409,19 @@ export default function OrderDetail() {
     return (
       <View style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}>
         <Text style={{ color: '#a1a1aa' }}>加载中...</Text>
+      </View>
+    )
+  }
+  if (loadError) {
+    return (
+      <View style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 24px', backgroundColor: '#fafafa' }}>
+        <Text style={{ color: '#71717a', textAlign: 'center', marginBottom: 16 }}>{loadError}</Text>
+        <Button
+          onClick={loadOrder}
+          style={{ width: '100%', margin: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          重试
+        </Button>
       </View>
     )
   }

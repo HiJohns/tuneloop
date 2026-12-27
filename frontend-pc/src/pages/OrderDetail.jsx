@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Card, Descriptions, Input, Modal, Select, Skeleton, Space, Tag, message } from 'antd'
 import api from '../services/api'
+import { userFacingErrorMessage } from '../services/apiError'
 import { formatCents } from '../utils/money'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/date'
 import { PC_ORDER_STATUS_MAP, PC_ORDER_NEXT_STEP_MAP } from '../utils/orderStatus'
@@ -206,8 +207,11 @@ export default function OrderDetail() {
           } catch (logErr) {
             console.error('[OrderDetail] fetch logs failed:', logErr)
           }
-        } else {
+        } else if (res && res.code === 40400) {
           setNotFound(true)
+        } else {
+          setOrder(null)
+          setLoadError((res && res.message) || '订单加载失败，请稍后重试')
         }
       } catch (err) {
         if (cancelled) return
@@ -215,7 +219,7 @@ export default function OrderDetail() {
         if (status === 404 || (err && err.code === 40400)) {
           setNotFound(true)
         } else {
-          setLoadError('订单加载失败，请稍后重试')
+          setLoadError(userFacingErrorMessage(err, '订单加载失败，请稍后重试'))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -353,6 +357,7 @@ export default function OrderDetail() {
     return (
       <Card title="订单详情" style={{ margin: 24 }}>
         <Alert type="error" showIcon message={loadError || '订单加载失败，请稍后重试'} />
+        <Button autoInsertSpace={false} style={{ marginTop: 16 }} onClick={() => setRefreshKey((v) => v + 1)}>重试</Button>
         <Button style={{ marginTop: 16 }} onClick={() => navigate('/orders')}>返回订单列表</Button>
       </Card>
     )

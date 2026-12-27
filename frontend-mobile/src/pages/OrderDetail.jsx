@@ -148,6 +148,7 @@ export default function OrderDetail() {
   const navigate = useNavigate()
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
   const [refunding, setRefunding] = useState(false)
   const [instrument, setInstrument] = useState(null)
@@ -195,21 +196,30 @@ export default function OrderDetail() {
     resolve()
   }, [orderId, outTradeNo, baseUrl])
 
-  useEffect(() => {
-    const fetchOrder = async () => {
-      if (!orderId) { setLoading(false); return }
-      setLoading(true)
-      try {
-        const resp = await apiFetch(`${baseUrl}/orders/${orderId}`)
-        const result = await resp.json()
-        if (result.code === 20000) {
-          setOrder(result.data)
-        }
-      } catch (err) {
-        console.error('Failed to fetch order:', err)
+  const fetchOrder = async () => {
+    if (!orderId) { setLoading(false); return }
+    setLoading(true)
+    setLoadError('')
+    try {
+      const resp = await apiFetch(`${baseUrl}/orders/${orderId}`)
+      const result = await resp.json()
+      if (result.code === 20000) {
+        setOrder(result.data)
+      } else if (result.code === 40400) {
+        setOrder(null)
+      } else {
+        setOrder(null)
+        setLoadError(resolveErrorMessage(result, '订单加载失败，请稍后重试'))
       }
-      setLoading(false)
+    } catch (err) {
+      console.error('Failed to fetch order:', err)
+      setOrder(null)
+      setLoadError(resolveErrorMessage(err, '订单加载失败，请稍后重试'))
     }
+    setLoading(false)
+  }
+
+  useEffect(() => {
     fetchOrder()
   }, [orderId, baseUrl])
 
@@ -449,6 +459,29 @@ export default function OrderDetail() {
       <View className="min-h-screen pb-20" style={{backgroundColor: '#FDFBF7'}}>
         <H5PageHeader title="订单详情" onBack={() => navigate(-1)} />
         <View className="text-center text-zinc-500 py-12 font-black">加载中...</View>
+      </View>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <View className="min-h-screen pb-20" style={{backgroundColor: '#FDFBF7'}}>
+        {!env.isMiniProgram && (
+          <View className="bg-brand-primary text-white px-4 py-4 flex items-center gap-3">
+            <Button onClick={() => navigate(-1)}><ArrowLeft size={20} /></Button>
+            <Text className="text-lg font-bold">订单详情</Text>
+          </View>
+        )}
+        <View className="text-center py-12 px-6">
+          <AlertTriangle size={48} className="mx-auto mb-3 text-red-400" />
+          <Text className="block text-zinc-600 mb-4">{loadError}</Text>
+          <Button
+            onClick={fetchOrder}
+            style={{ width: '100%', margin: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            重试
+          </Button>
+        </View>
       </View>
     )
   }

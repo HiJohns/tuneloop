@@ -422,32 +422,45 @@ func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]i
 					log.Printf("[buildFeeDetail] historical breakdown missing accounts for order %s — backfilling display from computeSettlement", order.ID)
 					result, err := computeSettlement(order, db)
 					if err != nil {
-						return nil, err
-					}
-					live := result.Breakdown
-					if pointsAccount == nil {
-						pointsAccount = live["points_account"]
-					}
-					if cashAccount == nil {
-						cashAccount = live["cash_account"]
-					}
-					if payableAccount == nil {
-						payableAccount = live["payable_account"]
+						// #3756: historical persisted breakdown is display-only; when the
+						// legacy data contradicts conservation/limit invariants, keep the
+						// persisted blocks and omit missing account keys instead of
+						// failing the whole order detail request. Calculation paths stay
+						// fail-closed.
+						log.Printf("[buildFeeDetail] historical breakdown missing accounts for order %s — backfill skipped, using legacy blocks: %v", order.ID, err)
+					} else {
+						live := result.Breakdown
+						if pointsAccount == nil {
+							pointsAccount = live["points_account"]
+						}
+						if cashAccount == nil {
+							cashAccount = live["cash_account"]
+						}
+						if payableAccount == nil {
+							payableAccount = live["payable_account"]
+						}
 					}
 				}
-				return map[string]interface{}{
-					"settled":         settled,
-					"paid_block":      pb,
-					"payable_block":   bd["payable_block"],
-					"net_block":       bd["net_block"],
-					"points_account":  pointsAccount,
-					"cash_account":    cashAccount,
-					"payable_account": payableAccount,
+				detail := map[string]interface{}{
+					"settled":       settled,
+					"paid_block":    pb,
+					"payable_block": bd["payable_block"],
+					"net_block":     bd["net_block"],
 					// #1850: 透传折后口径字段（前端（折后）应付行读取），
 					// Breakdown 顶层自 #1836 起持久化；旧数据缺键 → 前端 falsy 渐进降级。
 					"segment_model":  bd["segment_model"],
 					"discounted_due": bd["discounted_due"],
-				}, nil
+				}
+				if pointsAccount != nil {
+					detail["points_account"] = pointsAccount
+				}
+				if cashAccount != nil {
+					detail["cash_account"] = cashAccount
+				}
+				if payableAccount != nil {
+					detail["payable_account"] = payableAccount
+				}
+				return detail, nil
 			}
 		}
 	}
