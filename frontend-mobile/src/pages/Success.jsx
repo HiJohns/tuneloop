@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { View, Text } from '@tarojs/components'
 import { getCartKey } from '../services/api'
 import { storage, eventBus } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 
 export default function Success() {
   const navigate = useNavigate()
@@ -14,6 +15,7 @@ export default function Success() {
 
   return (
     <View className="container h-screen w-screen overflow-hidden flex flex-col relative antialiased">
+      <H5PageHeader title="支付成功" onBack={() => navigate('/', { replace: true })} />
       <View className="flex-1 flex flex-col items-center justify-center px-8">
         <View className="w-32 h-32 rounded-full bg-green-100 flex items-center justify-center mb-6">
           <Text className="text-5xl">🎉</Text>

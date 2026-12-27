@@ -1,3 +1,3 @@
 export default {
-  navigationBarTitleText: '收货确认',
+  navigationBarTitleText: '确认收货',
 }

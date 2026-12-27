@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { View, Text, Input, ScrollView, Button } from '@tarojs/components'
 import { api } from '../services/api'
 import { env, dialog, navigation, storage, session, getInputValue } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { primaryButtonStyle } from '../utils/buttonStyles.mjs'
 import { formatCents } from '../utils/money'
 
@@ -336,6 +337,7 @@ export default function AccountCancel() {
 
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
+      <H5PageHeader title="注销账号" onBack={() => navigation.safeBack('/membership')} />
       <ScrollView style={{ width: '100%' }}>
         <View className="mx-4 mt-3 bg-white rounded-2xl shadow-sm p-4" data-testid="account-cancel-notice">
           <Text className="text-base font-bold text-zinc-800">注销前请确认</Text>

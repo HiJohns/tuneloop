@@ -5,7 +5,7 @@ import { View, Text, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage } from '../services/api'
 import { dialog, env } from '../platform'
 import { formatBeijingDate } from '../utils/format'
-import { ArrowLeft } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { rentDaysInputState, rentDaysCommitState } from '../utils/rentDays.mjs'
 
 export default function Renewal() {
@@ -114,10 +114,7 @@ export default function Renewal() {
 
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
-      <View className="px-4 pt-4 pb-3 flex items-center gap-2" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-        <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-        <Text className="text-lg font-black text-black">续期</Text>
-      </View>
+      <H5PageHeader title="续期" onBack={() => navigate(-1)} />
 
       <ScrollView className="w-full flex-1">
         <View className="px-4 box-border">

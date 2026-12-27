@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Button, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, getToken , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { formatBeijingDate } from '../utils/format'
 import { Package } from 'lucide-react'
 import { t } from '../i18n'
@@ -151,12 +152,7 @@ export default function MyLeases() {
 
   return (
     <View className="flex flex-col h-screen">
-      <View className=" px-4 pt-4 pb-4" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-        <View className="flex items-center gap-1">
-          <Text onClick={() => navigate(-1)} className="text-2xl font-black text-black" style={{ lineHeight: '1', paddingRight: 2 }}>‹</Text>
-          <Text className="text-lg font-black text-black">我的租赁</Text>
-        </View>
-      </View>
+      <H5PageHeader title="我的租赁" onBack={() => navigate(-1)} />
 
       {/* Main Tabs */}
       <View className="px-4 pt-3 pb-1 flex gap-2">

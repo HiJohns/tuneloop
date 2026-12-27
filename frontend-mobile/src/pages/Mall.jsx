@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { View, Text, Image } from '@tarojs/components'
 import { env, previewImage, useDidShow } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { apiFetch } from '../services/api'
 import { t } from '../i18n'
 import BottomNav from '../components/BottomNav'
@@ -46,11 +47,7 @@ export default function Mall() {
 
   return (
     <View style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#FDFBF7' }}>
-      {!env.isMiniProgram && (
-        <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', textAlign: 'center' }}>
-          <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>{t('商城')}</Text>
-        </View>
-      )}
+      <H5PageHeader title={t('商城')} />
       {images.length > 0 ? (
         <View style={{ flex: 1, overflow: 'auto' }}>
           {images.map((item, index) => (

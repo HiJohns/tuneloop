@@ -5,6 +5,7 @@ import { View, Text, Button, Input } from '@tarojs/components'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../services/api'
 import { env, dialog, getInputValue, toWeappRoute } from '../platform'
+import H5PageHeader from '../components/H5PageHeader'
 import { formatCents } from '../utils/money'
 
 export default function InvoiceConfirm() {
@@ -104,14 +105,8 @@ export default function InvoiceConfirm() {
 
   return (
     <View style={{ minHeight: '100vh', background: '#FDFBF7' }}>
+      <H5PageHeader title="确认申请" onBack={goBack} />
       <View style={{ padding: 16 }}>
-        {/* 页首仅 H5（weapp 用原生导航栏，#2218） */}
-        {!env.isMiniProgram && (
-          <View style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
-            <Button onClick={goBack} style={{ background: 'none', border: 'none', padding: 0, fontSize: 16, color: '#000' }}>‹ 返回</Button>
-            <Text style={{ fontSize: 18, fontWeight: '700', marginLeft: 8 }}>确认申请</Text>
-          </View>
-        )}
 
         {loading ? (
           <View style={{ padding: 40, textAlign: 'center' }}><Text style={{ color: '#a1a1aa' }}>加载中...</Text></View>

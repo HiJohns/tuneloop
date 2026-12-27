@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import { apiFetch } from '../services/api'
 import { storage, env } from '../platform'
-import { ArrowLeft } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 
 const baseUrl = env.apiBaseUrl
 
@@ -40,8 +40,8 @@ export default function Search() {
 
   return (
     <View className="h-screen flex flex-col">
+      <H5PageHeader title="搜索" onBack={() => navigate(-1)} />
       <View className="bg-white px-4 py-3 flex items-center gap-2 border-b border-zinc-100">
-        <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
         <input
           value={query}
           onChange={e => setQuery(e.target.value)}

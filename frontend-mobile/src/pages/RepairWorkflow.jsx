@@ -8,6 +8,7 @@ import { dialog, env, getInputValue, uploadFile, previewImage } from '../platfor
 import { formatBeijingDateTimeShort, repairStatusLabel } from '../utils/format'
 import { parsePhotos, photoSrc } from '../utils/media'
 import { t } from '../i18n'
+import H5PageHeader from '../components/H5PageHeader'
 
 
 const damageStatusLabels = {
@@ -169,12 +170,7 @@ export default function RepairWorkflow() {
 
   return (
     <View className="flex flex-col h-screen bg-zinc-50">
-      {!env.isMiniProgram && (
-        <View className="bg-white px-4 py-3 border-b border-zinc-100 flex items-center gap-2">
-          <Text className="text-lg mr-2" onClick={goBack}>{'<'}</Text>
-          <Text className="text-lg font-bold flex-1">维修 - {instrument.sn || ''}</Text>
-        </View>
-      )}
+      <H5PageHeader title="维修" onBack={goBack} />
 
       <ScrollView scrollY className="flex-1 min-h-0 overflow-y-auto">
         <View style={{ padding: '0 16px', boxSizing: 'border-box' }}>

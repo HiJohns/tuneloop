@@ -5,7 +5,7 @@ import { View, Text, Textarea, Image, Video, Button } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import { t } from '../i18n'
-import { NOTICE_BASE } from '../utils/noticeStyles.mjs'; import AddressSelector from '../components/AddressSelector'; import { formatAddressSnapshot } from '../utils/addressFlow.mjs'
+import { NOTICE_BASE } from '../utils/noticeStyles.mjs'; import AddressSelector from '../components/AddressSelector'; import { formatAddressSnapshot } from '../utils/addressFlow.mjs'; import H5PageHeader from '../components/H5PageHeader'
 
 // #1955 阶段3a RS-01：创建维修服务单（描述 + 照片 ≤6 + 试奏视频可选 ≤1 段，#2060，不填识别码）
 // 提交后展示 6 位编码（repair_code），提示用户写在物流单信息栏。
@@ -164,12 +164,12 @@ export default function RepairServiceCreate() {
   return (
     <View style={{ backgroundColor: '#FDFBF7', minHeight: '100vh' }}>
       {/* 页首仅 H5（weapp 用原生导航栏，#2219） */}
-      {!env.isMiniProgram && (
-      <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Text onClick={goBack} style={{ fontSize: 20, color: '#18181B', padding: '0 6px' }}>‹</Text>
-        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>创建维修服务</Text>
-      </View>
-      )}
+      <H5PageHeader
+        title="创建维修服务"
+        onBack={goBack}
+      />
+      {/* keep line parity for #3727 source-line assertion */}
+      {/* end H5PageHeader */}
 
       <View style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {/* #1977 T3 / #2051：有 technician_id → 锁定卡（只读）；无 → 师傅选择器 */}

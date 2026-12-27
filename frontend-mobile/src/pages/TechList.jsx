@@ -9,6 +9,7 @@ import { isStaffRole } from '../utils/role'
 import { summarizePlainText } from '../utils/content'
 import BottomNav from '../components/BottomNav'
 import BottomNavWeapp from '../components-weapp/BottomNav'
+import H5PageHeader from '../components/H5PageHeader'
 
 // #1976 T2 维修 Tab 首屏 = 师傅列表（样式参照乐器列表）
 // 右上角『我的维修』→ /my-repairs?tab=service（顾客的维修服务单）
@@ -67,24 +68,23 @@ export default function TechList() {
 
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      {/* 头部：标题 + 『我的维修』 */}
-      <View style={{ backgroundColor: '#FFFFFF', padding: '12px 16px', borderBottom: '1px solid #F4F4F5', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#18181B' }}>维修</Text>
-        <View
-          onClick={() => nav('/my-repairs')}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 16,
-            backgroundColor: '#915F38', // 页面主色调（棕）——替换灰色（避免“像被禁用”）
-          }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>
-            我的维修
-          </Text>
-          {activeCount > 0 && (
-            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }}>{activeCount}</Text>
-          )}
-        </View>
-      </View>
+      <H5PageHeader
+        title="维修"
+        right={(
+          <View
+            onClick={() => nav('/my-repairs')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 16,
+              backgroundColor: '#915F38',
+            }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>我的维修</Text>
+            {activeCount > 0 && (
+              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }}>{activeCount}</Text>
+            )}
+          </View>
+        )}
+      />
 
       <ScrollView data-testid="tech-list-scroll" scrollY
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>

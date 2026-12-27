@@ -5,7 +5,8 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
 import { formatDeliveryAddress } from '../utils/format'
-import { ArrowLeft, Camera, Scan, AlertTriangle, User, MapPin } from 'lucide-react'
+import { Camera, Scan, AlertTriangle, User, MapPin } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { dialog, env, uploadFile, navigation, getInputValue } from '../platform'
 import InstrumentInfo from '../components/InstrumentInfo'
 import StaffIdPhotoViewer from '../components/StaffIdPhotoViewer'
@@ -162,12 +163,7 @@ export default function ReceivingInterface() {
 
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-24">
-      {!env.isMiniProgram && (
-        <View style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }} className="px-4 pt-4 pb-3 flex items-center gap-2">
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">收货确认</Text>
-        </View>
-      )}
+      <H5PageHeader title="收货确认" onBack={() => navigate(-1)} />
 
       <ScrollView className="flex-1">
       {/* Scan/Input panel — only show when no order_id preloaded */}

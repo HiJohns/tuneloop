@@ -9,6 +9,7 @@ import { membershipFeeCentsFromYuan } from '../utils/membershipFee.mjs'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import regions from '../data/regions.json'
 import AgreementCheckbox from '../components/AgreementCheckbox'
+import H5PageHeader from '../components/H5PageHeader'
 import { SECOND_DOC_OPTIONS, SECOND_DOC_LABELS } from '../utils/secondDocType'
 
 // Register — H5 用户注册页（P-03 / #1597）
@@ -177,6 +178,7 @@ export default function Register() {
   return (
     <ScrollView data-testid="register-scroll" scrollY className="h-screen"
       style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+      <H5PageHeader title="注册账号" onBack={() => navigation.safeBack('/')} />
       <View className="px-5 pt-12 pb-8">
         <View className="mb-1"><Text className="text-2xl font-bold text-center block">注册账号</Text></View>
         <View className="mb-8"><Text className="text-gray-500 text-center text-sm block">填写信息即可开始租赁</Text></View>

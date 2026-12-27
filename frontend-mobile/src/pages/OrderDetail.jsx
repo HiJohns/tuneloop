@@ -30,7 +30,8 @@ import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
 import VerifyWarningBar from '../components/VerifyWarningBar'
-import { ArrowLeft, User, MapPin, Truck, Package, PackageCheck, RotateCcw, CreditCard, XCircle, AlertTriangle, CheckCircle, Clock, Calendar, Banknote } from 'lucide-react'
+import { User, MapPin, Truck, Package, PackageCheck, RotateCcw, CreditCard, XCircle, AlertTriangle, CheckCircle, Clock, Calendar, Banknote } from 'lucide-react'
+import H5PageHeader from '../components/H5PageHeader'
 import { t } from '../i18n'
 
 
@@ -446,12 +447,7 @@ export default function OrderDetail() {
   if (loading) {
     return (
       <View className="min-h-screen pb-20" style={{backgroundColor: '#FDFBF7'}}>
-        {!env.isMiniProgram && (
-          <View className="bg-brand-primary text-white px-4 py-4 flex items-center gap-3">
-            <Button onClick={() => navigate(-1)}><ArrowLeft size={20} /></Button>
-            <Text className="text-lg font-bold">订单详情</Text>
-          </View>
-        )}
+        <H5PageHeader title="订单详情" onBack={() => navigate(-1)} />
         <View className="text-center text-zinc-500 py-12 font-black">加载中...</View>
       </View>
     )
@@ -460,12 +456,7 @@ export default function OrderDetail() {
   if (!order) {
     return (
       <View className="min-h-screen pb-20" style={{backgroundColor: '#FDFBF7'}}>
-        {!env.isMiniProgram && (
-          <View className="bg-brand-primary text-white px-4 py-4 flex items-center gap-3">
-            <Button onClick={() => navigate(-1)}><ArrowLeft size={20} /></Button>
-            <Text className="text-lg font-bold">订单详情</Text>
-          </View>
-        )}
+        <H5PageHeader title="订单详情" onBack={() => navigate(-1)} />
         <View className="text-center text-gray-400 py-12">
           <Package size={48} className="mx-auto mb-3 opacity-50" />
           <Text>订单不存在</Text>
@@ -552,12 +543,7 @@ export default function OrderDetail() {
 
   return (
     <View className="h-screen flex flex-col" style={{backgroundColor: '#FDFBF7'}}>
-      {!env.isMiniProgram && (
-        <View className=" px-4 pt-4 pb-3 flex items-center gap-2" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>
-          <View onClick={() => navigate(-1)}><ArrowLeft size={20} className="text-black" /></View>
-          <Text className="text-lg font-black text-black">订单详情</Text>
-        </View>
-      )}
+      <H5PageHeader title="订单详情" onBack={() => navigate(-1)} />
 
       <ScrollView className="flex-1 overflow-y-auto">
       {/* Order ID + Status */}
