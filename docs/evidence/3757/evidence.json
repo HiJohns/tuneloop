@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3757,
+  "build": "1.0.60041874405f",
+  "commit": "60041874405fae4a6a5616ea684d8c00daf7d272",
+  "plan_sha256": "e9ffeb0080be9668651326af5aa2788a0048641731e7a17f4cd4645554e810c5",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3757.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3757/R1-merchant-root-visibility.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MERCHANT_ROOT_LIST_COUNT=2 MERCHANT_ROOT_LIST_HAS_BOTH_SITES=1 MERCHANT_ROOT_DETAIL_A_OK=1 MERCHANT_ROOT_DETAIL_B_OK=1 MERCHANT_ROOT_LOGS_OK=1 MERCHANT_ROOT_AGREEMENT_OK=1 MERCHANT_ROOT_MERCHANT_LIST_COUNT=2 MERCHANT_ROOT_OTHER_TENANT_HIDDEN=1 R1_TEST_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; MERCHANT_ROOT_LIST_COUNT=2; MERCHANT_ROOT_LIST_HAS_BOTH_SITES=1; MERCHANT_ROOT_DETAIL_A_OK=1; MERCHANT_ROOT_DETAIL_B_OK=1; MERCHANT_ROOT_LOGS_OK=1; MERCHANT_ROOT_AGREEMENT_OK=1; MERCHANT_ROOT_MERCHANT_LIST_COUNT=2; MERCHANT_ROOT_OTHER_TENANT_HIDDEN=1; R1_TEST_EXIT=0; provenance commit=60041874405fae4a6a5616ea684d8c00daf7d272 dirty=false",
+      "expected": "9 个 token 取断言列值",
+      "negative": "旧谓词下 detail A/B 404 或 merchant list=0；列表含跨租户订单或跨租户详情 200；logs/agreement 非 200；任一 token 反向",
+      "negative_result": "runner fails when any of the listed negative conditions occurs or any expected token deviates from its plan value; none observed in docs/evidence/3757/R1-merchant-root-visibility.txt",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3757.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3757/R2-site-isolation-negative.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；SITE_LIST_HAS_OWN_SITE=1 SITE_LIST_HIDES_OTHER_SITE=1 SITE_DETAIL_OWN_OK=1 SITE_DETAIL_CROSS_404=1 SITE_LOGS_CROSS_404=1 SITE_AGREEMENT_CROSS_404=1 EMPTY_ORG_LIST_COUNT=0 EMPTY_ORG_DETAIL_404=1 CROSS_TENANT_DETAIL_404=1 MERCHANT_ADMIN_UNCHANGED=1 R2_TEST_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; SITE_LIST_HAS_OWN_SITE=1; SITE_LIST_HIDES_OTHER_SITE=1; SITE_DETAIL_OWN_OK=1; SITE_DETAIL_CROSS_404=1; SITE_LOGS_CROSS_404=1; SITE_AGREEMENT_CROSS_404=1; EMPTY_ORG_LIST_COUNT=0; EMPTY_ORG_DETAIL_404=1; CROSS_TENANT_DETAIL_404=1; MERCHANT_ADMIN_UNCHANGED=1; R2_TEST_EXIT=0; provenance commit=60041874405fae4a6a5616ea684d8c00daf7d272 dirty=false",
+      "expected": "11 个 token 取断言列值",
+      "negative": "网点级列表含其他网点订单或跨网点详情 200；空 org 列表非空（fail-open）；跨租户详情 200；merchant_admin 回归；任一 token 反向",
+      "negative_result": "runner fails when any of the listed negative conditions occurs or any expected token deviates from its plan value; none observed in docs/evidence/3757/R2-site-isolation-negative.txt",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3757.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3757/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；BACKEND_BUILD_EXIT=0 BACKEND_REGRESSION_TEST_EXIT=0 BACKEND_REGRESSION_TEST_PASS=1",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; BACKEND_BUILD_EXIT=0; BACKEND_REGRESSION_TEST_EXIT=0; BACKEND_REGRESSION_TEST_PASS=1; provenance commit=60041874405fae4a6a5616ea684d8c00daf7d272 dirty=false",
+      "expected": "3 个 token 取断言列值",
+      "negative": "go build ./... 非 0；既有 5 个相关测试任一失败/缺失；既有断言被翻转或回归；任一 token 非 0",
+      "negative_result": "runner fails when any of the listed negative conditions occurs or any expected token deviates from its plan value; none observed in docs/evidence/3757/R3-regression-build.txt",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3757.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3757/R4-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_API_MERCHANT_ROOT_SCOPE=1 DOC_API_SITE_ISOLATION=1 DOC_API_EMPTY_ORG_FAIL_CLOSED=1 DOC_API_LIST_DETAIL_CONSISTENCY=1 DOC_PERMISSIONS_ORDER_SCOPE=1 DOC_OLD_STRICT_PREDICATE_ABSENT=1 R4_DOCS_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; DOC_API_MERCHANT_ROOT_SCOPE=1; DOC_API_SITE_ISOLATION=1; DOC_API_EMPTY_ORG_FAIL_CLOSED=1; DOC_API_LIST_DETAIL_CONSISTENCY=1; DOC_PERMISSIONS_ORDER_SCOPE=1; DOC_OLD_STRICT_PREDICATE_ABSENT=1; R4_DOCS_EXIT=0; provenance commit=60041874405fae4a6a5616ea684d8c00daf7d272 dirty=false",
+      "expected": "7 个 token 取断言列值",
+      "negative": "api.md 残留旧 strict 谓词短语；缺商户直属员工/网点级/空 oid/列表详情一致口径；permissions.md 缺订单可见性说明；任一 token 反向",
+      "negative_result": "runner fails when any of the listed negative conditions occurs or any expected token deviates from its plan value; none observed in docs/evidence/3757/R4-docs-static.txt",
+      "pass": true
+    }
+  ]
+}
