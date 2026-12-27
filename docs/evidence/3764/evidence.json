@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3764,
+  "build": "1.0.49aeabf5b99e",
+  "commit": "49aeabf5b99e39c65e42bc389d2e4e7b0a9a1e3b",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy",
+    "verification-matrix",
+    "plan-completeness",
+    "api-path-check",
+    "contract-check"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3764.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3764/R1-profile-nav-layout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_STAFF_4_ITEMS_SINGLE_ROW=1` `R1_STAFF_TECH_5_ITEMS_SINGLE_ROW=1` `R1_STAFF_TRANSIT_5_ITEMS_SINGLE_ROW=1` `R1_STAFF_TECH_TRANSIT_6_ITEMS_SINGLE_ROW=1` `R1_PURE_TECH_4_ITEMS_PRESERVED=1` `R1_CUSTOMER_4_ITEMS_PRESERVED=1` `R1_NO_GRID3_CONTAINER=1` `R1_NO_JUSTIFY_AROUND_CLASS=1` `R1_NARROW_SHRINK_CONTRACT=1` `R1_NEGATIVE_GRID3_GUARD_REJECTS=1` `R1_VITEST_EXIT=0`",
+      "actual": "R1_STAFF_4_ITEMS_SINGLE_ROW=1 R1_STAFF_TECH_5_ITEMS_SINGLE_ROW=1 R1_STAFF_TRANSIT_5_ITEMS_SINGLE_ROW=1 R1_STAFF_TECH_TRANSIT_6_ITEMS_SINGLE_ROW=1 R1_PURE_TECH_4_ITEMS_PRESERVED=1 R1_CUSTOMER_4_ITEMS_PRESERVED=1 R1_NO_GRID3_CONTAINER=1 R1_NO_JUSTIFY_AROUND_CLASS=1 R1_NARROW_SHRINK_CONTRACT=1 R1_NEGATIVE_GRID3_GUARD_REJECTS=1 R1_VITEST_EXIT=0 VERIFY_HIT=23 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "11 个 token 取断言列值",
+      "negative": "任一角色仍为 grid/`grid-cols-3`、容器 className 含 `justify-around`、子项数错、子项缺 `flex:'1 1 0%'` 或 `minWidth:0`、纯维修师/顾客项缺失或顺序变、负例守卫未拒绝；任一测试失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; guard rejected synthetic negatives as asserted",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3764.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3764/R2-profile-nav-interaction.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_CLICK_NAV_PRESERVED=1` `R2_STAFF_BADGE_PRESERVED=1` `R2_CUSTOMER_BADGE_PRESERVED=1` `R2_WEAPP_SINGLE_ROW_UNCHANGED=1` `R2_VITEST_EXIT=0`",
+      "actual": "R2_CLICK_NAV_PRESERVED=1 R2_STAFF_BADGE_PRESERVED=1 R2_CUSTOMER_BADGE_PRESERVED=1 R2_WEAPP_SINGLE_ROW_UNCHANGED=1 R2_VITEST_EXIT=0 VERIFY_HIT=23 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "点击不导航/路由错误、角标数字错误或缺失、weapp 容器非 flex space-around/项数错/出现 H5 testid；任一测试失败 → `R2_VITEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; guard rejected synthetic negatives as asserted",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3764.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3764/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_TARGETED_SMOKE_EXIT=0` `R3_TARGETED_SMOKE_PASSED=1` `R3_H5_BUILD_EXIT=0` `R3_WEAPP_BUILD_EXIT=0` `R3_WEAPP_RAW_HTML=0`",
+      "actual": "R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 R3_TARGETED_SMOKE_EXIT=0 R3_TARGETED_SMOKE_PASSED=1 R3_H5_BUILD_EXIT=0 R3_WEAPP_BUILD_EXIT=0 R3_WEAPP_RAW_HTML=0 VERIFY_HIT=23 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "ESLint 非 0/`no-undef` 大于 0；3 文件定向 page-smoke 失败、输出无 `passed` 或含 `failed`；H5/weapp 构建失败或复用旧 dist；wxml 命中原生 HTML 交互/媒体标签 → 对应 token 非期望值或 exit 非 0",
+      "negative_result": "all negative assertions absent; guard rejected synthetic negatives as asserted",
+      "pass": true
+    }
+  ]
+}
