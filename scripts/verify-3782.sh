@@ -157,8 +157,12 @@ run_row() { # run_row <row> ; writes body to stdout
         POST_AUTH_REDIRECT_SAVE_OK:1 \
         POST_AUTH_REDIRECT_CONSUME_OK:1 \
         POST_AUTH_REDIRECT_CLEAR_OK:1 \
-        POST_AUTH_REDIRECT_NEGATIVE_OK:1 \
-        AUTH_REDIRECT_UNIT_EXIT:0 || failed=1
+        POST_AUTH_REDIRECT_NEGATIVE_OK:1 || failed=1
+      local unit_exit=0
+      [ "$test_rc" -eq 0 ] || unit_exit=1
+      emit AUTH_REDIRECT_UNIT_EXIT "$unit_exit"
+      expect AUTH_REDIRECT_UNIT_EXIT "$unit_exit" 0 || failed=1
+      [ "$test_rc" -eq 0 ] || failed=1
       return "$failed"
       ;;
     r2)
@@ -177,8 +181,12 @@ run_row() { # run_row <row> ; writes body to stdout
         APP_CALLBACK_CONSUMES_REDIRECT:1 \
         LOGOUT_CLEARS_REDIRECT:1 \
         API_REAUTH_SAVES_REDIRECT:1 \
-        WIRING_MUTATION_NEGATIVE_CAUGHT:1 \
-        AUTH_REDIRECT_WIRING_EXIT:0 || failed=1
+        WIRING_MUTATION_NEGATIVE_CAUGHT:1 || failed=1
+      local wiring_exit=0
+      [ "$test_rc" -eq 0 ] || wiring_exit=1
+      emit AUTH_REDIRECT_WIRING_EXIT "$wiring_exit"
+      expect AUTH_REDIRECT_WIRING_EXIT "$wiring_exit" 0 || failed=1
+      [ "$test_rc" -eq 0 ] || failed=1
       return "$failed"
       ;;
     r3)

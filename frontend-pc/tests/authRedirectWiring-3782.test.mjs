@@ -1,7 +1,8 @@
 // #3782 R2: auth redirect source wiring guards + mutation negatives (node --test).
 // Tokens: PROTECTED_ROUTE_SAVES_REDIRECT=1 APP_CALLBACK_CONSUMES_REDIRECT=1
 //         LOGOUT_CLEARS_REDIRECT=1 API_REAUTH_SAVES_REDIRECT=1
-//         WIRING_MUTATION_NEGATIVE_CAUGHT=1 AUTH_REDIRECT_WIRING_EXIT=0
+//         WIRING_MUTATION_NEGATIVE_CAUGHT=1
+//         (AUTH_REDIRECT_WIRING_EXIT is emitted by scripts/verify-3782.sh from test_rc)
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const srcDir = path.join(here, '..', 'src')
 const read = (rel) => fs.readFileSync(path.join(srcDir, rel), 'utf8')
+
+const mutationOutcomes = {}
 
 function sliceFunction(src, signature) {
   const start = src.indexOf(signature)
@@ -69,26 +72,23 @@ function logoutPageGuard(src) {
   }
 }
 
-test('ProtectedRoute saves on redirectToLogin and clears on active logout', () => {
+test('ProtectedRoute saves on redirectToLogin', () => {
   const src = read('components/ProtectedRoute.jsx')
   const guard = protectedRouteGuard(src)
   assert.equal(guard.save, true)
-  assert.equal(guard.clear, true)
-  assert.equal(protectedRouteGuard(src.replace('  saveCurrentPostAuthRedirect()\n', '')).save, false)
-  assert.equal(protectedRouteGuard(src.replace('      clearPostAuthRedirect()\n', '')).clear, false)
+  const mutated = src.replace('  saveCurrentPostAuthRedirect()\n', '')
+  assert.notEqual(mutated, src)
+  assert.equal(protectedRouteGuard(mutated).save, false)
+  mutationOutcomes.protectedRouteSave = true
+  console.log('PROTECTED_ROUTE_SAVES_REDIRECT=1')
 })
 
-test('App logout clears, direct re-login saves, callback consumes twice with no bare storage access', () => {
+test('App active logout clears, direct re-login saves, callback consumes twice with no bare storage access', () => {
   const src = read('App.jsx')
   const guard = appGuard(src)
-  assert.equal(guard.logoutClear, true)
   assert.equal(guard.directSave, true)
   assert.equal(guard.consumeCount, 2)
   assert.equal(guard.noBareStorage, true)
-
-  const noHandleLogoutClear = src.replace('  clearPostAuthRedirect()\n  // Clear localStorage', '  // Clear localStorage')
-  assert.notEqual(noHandleLogoutClear, src)
-  assert.equal(appGuard(noHandleLogoutClear).logoutClear, false)
 
   const noDirectSave = src.replace('    if (direct) saveCurrentPostAuthRedirect()\n', '')
   assert.notEqual(noDirectSave, src)
@@ -97,6 +97,26 @@ test('App logout clears, direct re-login saves, callback consumes twice with no 
   const oneConsume = src.replace('const redirectTo = consumePostAuthRedirect()', "const redirectTo = '/'")
   assert.notEqual(oneConsume, src)
   assert.equal(appGuard(oneConsume).consumeCount, 1)
+  mutationOutcomes.appDirectSave = true
+  mutationOutcomes.appConsume = true
+  console.log('APP_CALLBACK_CONSUMES_REDIRECT=1')
+})
+
+test('active logout clears saved target in App handleLogout and ProtectedRoute useAuth', () => {
+  const appSrc = read('App.jsx')
+  const protectedSrc = read('components/ProtectedRoute.jsx')
+  assert.equal(appGuard(appSrc).logoutClear, true)
+  assert.equal(protectedRouteGuard(protectedSrc).clear, true)
+
+  const noHandleLogoutClear = appSrc.replace('  clearPostAuthRedirect()\n  // Clear localStorage', '  // Clear localStorage')
+  assert.notEqual(noHandleLogoutClear, appSrc)
+  assert.equal(appGuard(noHandleLogoutClear).logoutClear, false)
+
+  const noUseAuthClear = protectedSrc.replace('      clearPostAuthRedirect()\n', '')
+  assert.notEqual(noUseAuthClear, protectedSrc)
+  assert.equal(protectedRouteGuard(noUseAuthClear).clear, false)
+  mutationOutcomes.logoutClear = true
+  console.log('LOGOUT_CLEARS_REDIRECT=1')
 })
 
 test('services/api.js saves current location before all five forced /logout navigations', () => {
@@ -109,6 +129,8 @@ test('services/api.js saves current location before all five forced /logout navi
   const mutated = src.replace('saveCurrentPostAuthRedirect()', 'noop()')
   assert.notEqual(mutated, src)
   assert.equal(apiGuard(mutated).windowsOk, false)
+  mutationOutcomes.apiSave = true
+  console.log('API_REAUTH_SAVES_REDIRECT=1')
 })
 
 test('LogoutPage relay keeps saved target', () => {
@@ -120,13 +142,13 @@ test('LogoutPage relay keeps saved target', () => {
   const mutated = src.replace('    localStorage.removeItem(\'logout_reason\')', "    localStorage.removeItem('logout_reason')\n    clearPostAuthRedirect()")
   assert.notEqual(mutated, src)
   assert.equal(logoutPageGuard(mutated).noClear, false)
+  mutationOutcomes.logoutPageKeep = true
 })
 
-test('emit wiring contract tokens', () => {
-  console.log('PROTECTED_ROUTE_SAVES_REDIRECT=1')
-  console.log('APP_CALLBACK_CONSUMES_REDIRECT=1')
-  console.log('LOGOUT_CLEARS_REDIRECT=1')
-  console.log('API_REAUTH_SAVES_REDIRECT=1')
+test('all wiring mutation negatives were caught by guards', () => {
+  const required = ['protectedRouteSave', 'appDirectSave', 'appConsume', 'logoutClear', 'apiSave', 'logoutPageKeep']
+  for (const key of required) {
+    assert.equal(mutationOutcomes[key], true, `mutation negative ${key} must be caught`)
+  }
   console.log('WIRING_MUTATION_NEGATIVE_CAUGHT=1')
-  console.log('AUTH_REDIRECT_WIRING_EXIT=0')
 })

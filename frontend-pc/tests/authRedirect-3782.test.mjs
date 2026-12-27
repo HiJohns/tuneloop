@@ -1,7 +1,7 @@
 // #3782 R1: post_auth_redirect pure helper contract (node --test, no DOM).
 // Tokens: POST_AUTH_REDIRECT_SAVE_OK=1 POST_AUTH_REDIRECT_CONSUME_OK=1
 //         POST_AUTH_REDIRECT_CLEAR_OK=1 POST_AUTH_REDIRECT_NEGATIVE_OK=1
-//         AUTH_REDIRECT_UNIT_EXIT=0
+//         (AUTH_REDIRECT_UNIT_EXIT is emitted by scripts/verify-3782.sh from test_rc)
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -70,8 +70,4 @@ test('negative open-redirect and pipeline paths fall back to /', () => {
   assert.equal(savePostAuthRedirect({ pathname: '/orders', search: '?next=%2Fcallback' }, storage2), true)
   assert.equal(consumePostAuthRedirect(storage2), '/orders?next=%2Fcallback')
   console.log('POST_AUTH_REDIRECT_NEGATIVE_OK=1')
-})
-
-test('unit exit marker', () => {
-  console.log('AUTH_REDIRECT_UNIT_EXIT=0')
 })
