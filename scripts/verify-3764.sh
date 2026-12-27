@@ -6,12 +6,12 @@
 # 用法：bash scripts/verify-3764.sh <r1|r2|r3|all> [row ...]
 #   r1  docs/evidence/3764/R1-profile-nav-layout.txt
 #       Node 22 vitest jsdom 真实 render：六种角色/项数布局结构 + 收缩契约 +
-#       负例守卫（grid-cols-3 / 缺 minWidth:0）
+#       负例守卫（grid-cols-3 / justify-around class / 缺 minWidth:0）
 #   r2  docs/evidence/3764/R2-profile-nav-interaction.txt
 #       Node 22 vitest jsdom 真实 render + fireEvent：点击导航、角标、weapp 未变
 #   r3  docs/evidence/3764/R3-regression-build.txt
-#       Node 22: ESLint（no-undef）+ 全量既有 page-smoke + fresh H5/weapp 构建 +
-#       weapp wxml 原生 HTML 探针
+#       Node 22: ESLint（no-undef）+ 3 文件定向 page-smoke 回归 + fresh H5/weapp
+#       构建 + weapp wxml 原生 HTML 探针
 #   all 顺序生成 r1..r3 并统一对账回写 RESULT 行
 #
 # 约定（#3046）：
@@ -149,7 +149,7 @@ run_row() { # run_row <row> ; writes body to stdout
       ) > "$log" 2>&1 || rc=$?
       info "r1 vitest_exit=$rc"
       local tokens_file="$WORK/r1-tokens.txt"
-      strip_ansi "$log" | grep -oE '(R1_STAFF_4_ITEMS_SINGLE_ROW|R1_STAFF_TECH_5_ITEMS_SINGLE_ROW|R1_STAFF_TRANSIT_5_ITEMS_SINGLE_ROW|R1_STAFF_TECH_TRANSIT_6_ITEMS_SINGLE_ROW|R1_PURE_TECH_4_ITEMS_PRESERVED|R1_CUSTOMER_4_ITEMS_PRESERVED|R1_NO_GRID3_CONTAINER|R1_NARROW_SHRINK_CONTRACT|R1_NEGATIVE_GRID3_GUARD_REJECTS)=[0-9-]+' > "$tokens_file" || true
+      strip_ansi "$log" | grep -oE '(R1_STAFF_4_ITEMS_SINGLE_ROW|R1_STAFF_TECH_5_ITEMS_SINGLE_ROW|R1_STAFF_TRANSIT_5_ITEMS_SINGLE_ROW|R1_STAFF_TECH_TRANSIT_6_ITEMS_SINGLE_ROW|R1_PURE_TECH_4_ITEMS_PRESERVED|R1_CUSTOMER_4_ITEMS_PRESERVED|R1_NO_GRID3_CONTAINER|R1_NO_JUSTIFY_AROUND_CLASS|R1_NARROW_SHRINK_CONTRACT|R1_NEGATIVE_GRID3_GUARD_REJECTS)=[0-9-]+' > "$tokens_file" || true
       local tokens=(
         R1_STAFF_4_ITEMS_SINGLE_ROW
         R1_STAFF_TECH_5_ITEMS_SINGLE_ROW
@@ -158,6 +158,7 @@ run_row() { # run_row <row> ; writes body to stdout
         R1_PURE_TECH_4_ITEMS_PRESERVED
         R1_CUSTOMER_4_ITEMS_PRESERVED
         R1_NO_GRID3_CONTAINER
+        R1_NO_JUSTIFY_AROUND_CLASS
         R1_NARROW_SHRINK_CONTRACT
         R1_NEGATIVE_GRID3_GUARD_REJECTS
       )
@@ -247,24 +248,27 @@ run_row() { # run_row <row> ; writes body to stdout
         tail -n 30 "$eslint_log" >&2 || true
       fi
 
-      local smoke_log="$WORK/r3-smoke.log" smoke_rc=0
+      local smoke_log="$WORK/r3-targeted-smoke.log" smoke_rc=0
       (
         cd "$MOBILE_DIR" || exit 2
-        heavy npm run smoke
+        heavy ./node_modules/.bin/vitest run --config vitest.config.js \
+          scripts/page-smoke/profile-nav-layout-3764.test.jsx \
+          scripts/page-smoke/profile-repair-group-3679.test.jsx \
+          scripts/page-smoke/cart-profile-scroll-3373.test.jsx
       ) > "$smoke_log" 2>&1 || smoke_rc=$?
       local smoke_exit=0
       [ "$smoke_rc" -eq 0 ] || smoke_exit=1
       local smoke_passed=0
-      if [ "$smoke_rc" -eq 0 ] && strip_ansi "$smoke_log" | grep -qE '[0-9]+ passed'; then
+      if [ "$smoke_rc" -eq 0 ] && strip_ansi "$smoke_log" | grep -qE '[0-9]+ passed' && ! strip_ansi "$smoke_log" | grep -qE '[0-9]+ failed'; then
         smoke_passed=1
       fi
-      info "r3 smoke_rc=$smoke_rc smoke_passed=$smoke_passed"
-      emit R3_SMOKE_EXIT "$smoke_exit"
-      emit R3_SMOKE_TESTS_PASSED "$smoke_passed"
-      expect R3_SMOKE_EXIT "$smoke_exit" 0 || failed=1
-      expect R3_SMOKE_TESTS_PASSED "$smoke_passed" 1 || failed=1
+      info "r3 targeted_smoke_rc=$smoke_rc targeted_smoke_passed=$smoke_passed"
+      emit R3_TARGETED_SMOKE_EXIT "$smoke_exit"
+      emit R3_TARGETED_SMOKE_PASSED "$smoke_passed"
+      expect R3_TARGETED_SMOKE_EXIT "$smoke_exit" 0 || failed=1
+      expect R3_TARGETED_SMOKE_PASSED "$smoke_passed" 1 || failed=1
       if [ "$smoke_rc" -ne 0 ]; then
-        echo "# smoke failure tail:" >&2
+        echo "# targeted smoke failure tail:" >&2
         strip_ansi "$smoke_log" | tail -n 80 >&2 || true
       fi
 

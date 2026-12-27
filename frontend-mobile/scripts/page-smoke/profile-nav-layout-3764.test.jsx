@@ -121,6 +121,7 @@ const isSingleRowGrid = (el, expectedCount) => {
   if (!el.style.justifyContent || el.style.justifyContent !== 'space-around') return false
   const classes = String(el.className || '').split(/\s+/).filter(Boolean)
   if (classes.includes('grid') || classes.some((c) => /^grid-cols-\d+$/.test(c))) return false
+  if (classes.includes('justify-around')) return false
   if (el.children.length !== expectedCount) return false
   for (const child of Array.from(el.children)) {
     if (!childFlexOk(child)) return false
@@ -132,6 +133,21 @@ const isSingleRowGrid = (el, expectedCount) => {
 function makeNegativeGrid3() {
   const el = document.createElement('div')
   el.className = 'grid grid-cols-3'
+  el.style.display = 'flex'
+  el.style.flexWrap = 'nowrap'
+  el.style.justifyContent = 'space-around'
+  for (let i = 0; i < 4; i += 1) {
+    const child = document.createElement('div')
+    child.style.flex = '1 1 0%'
+    child.style.minWidth = '0'
+    el.appendChild(child)
+  }
+  return el
+}
+
+function makeNegativeJustifyAroundClass() {
+  const el = document.createElement('div')
+  el.className = 'flex justify-around'
   el.style.display = 'flex'
   el.style.flexWrap = 'nowrap'
   el.style.justifyContent = 'space-around'
@@ -256,10 +272,11 @@ describe('#3764 LAYOUT H5', () => {
     expect(ok).toBe(true)
   })
 
-  it('负例守卫拒绝 grid-cols-3 容器与缺 minWidth:0 子项', () => {
+  it('负例守卫拒绝 grid-cols-3 容器、justify-around class 与缺 minWidth:0 子项', () => {
     const grid3Rejected = !isSingleRowGrid(makeNegativeGrid3(), 4)
+    const justifyAroundRejected = !isSingleRowGrid(makeNegativeJustifyAroundClass(), 4)
     const minWidthRejected = !isSingleRowGrid(makeNegativeMissingMinWidth(), 4)
-    const ok = grid3Rejected && minWidthRejected
+    const ok = grid3Rejected && justifyAroundRejected && minWidthRejected
     emit(`R1_NEGATIVE_GRID3_GUARD_REJECTS=${bit(ok)}`)
     expect(ok).toBe(true)
   })
@@ -274,18 +291,22 @@ describe('#3764 LAYOUT H5', () => {
       { token: customerToken(), roles: [], sites: [], wait: '服务中', count: 4 },
     ]
     let noGrid3 = 1
+    let noJustifyAround = 1
     let shrink = 1
     for (const fixture of cases) {
       const view = await renderH5Fixture(fixture, fixture.wait)
       const grid = screen.getByTestId('profile-nav-grid')
       const classes = String(grid.className || '').split(/\s+/).filter(Boolean)
       if (classes.some((c) => c === 'grid' || /^grid-cols-\d+$/.test(c))) noGrid3 = 0
+      if (classes.includes('justify-around')) noJustifyAround = 0
       if (!isSingleRowGrid(grid, fixture.count)) shrink = 0
       view.unmount()
     }
     emit(`R1_NO_GRID3_CONTAINER=${bit(noGrid3)}`)
+    emit(`R1_NO_JUSTIFY_AROUND_CLASS=${bit(noJustifyAround)}`)
     emit(`R1_NARROW_SHRINK_CONTRACT=${bit(shrink)}`)
     expect(noGrid3).toBe(1)
+    expect(noJustifyAround).toBe(1)
     expect(shrink).toBe(1)
   })
 })
