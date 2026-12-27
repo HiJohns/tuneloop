@@ -1185,7 +1185,7 @@ export default function OrderDetail() {
           {settlement.refund_method && (
           <View className="flex justify-between text-sm">
             <Text className="text-zinc-500 font-medium">{SETTLEMENT_TEXT.labels.refundMethod}</Text>
-            <Text className="text-black font-black flex-shrink-0 ml-auto whitespace-nowrap">{settlement.refund_method}</Text>
+            <Text data-testid="refund-method" className="text-black font-black flex-shrink-0 ml-auto whitespace-nowrap">{formatRefundMethodLabel(settlement.refund_method)}</Text>
           </View>
           )}
            {settlement.refund_status && (

@@ -810,6 +810,7 @@ func GetOrder(c *gin.Context) {
 
 	orderData := map[string]interface{}{
 		"id":                    order.ID,
+		"order_no":              order.OrderNo,
 		"tenant_id":             order.TenantID,
 		"user_id":               order.UserID,
 		"user_name":             userName,
