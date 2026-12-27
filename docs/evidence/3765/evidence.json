@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3765,
-  "build": "1.0.7db0e931339f",
-  "commit": "7db0e931339fb1671e9ca85eb005db3538889269",
+  "build": "1.0.4bb1355e9ff7",
+  "commit": "4bb1355e9ff71cf125e12c49899bebe4463f64b9",
   "plan_sha256": "62b5fafa99a50bb6f67e91860707e0e51ec3ffdd142f03a762a2e3e6a64d5355",
   "dirty": false,
   "checks_applied": [
@@ -21,7 +21,7 @@
         "docs/evidence/3765/R1-h5-header-component.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_TITLE_RENDER=1` `R1_BACK_CLICK_CALLS=1` `R1_HEIGHT_SAFEAREA=1` `R1_NO_BACK_WHEN_OMITTED=1` `R1_RIGHT_SLOT=1` `R1_TESTID_OVERRIDE=1` `R1_WEAPP_RENDER_NULL=1` `R1_COMPONENT_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_H5_TITLE_RENDER=1; R1_BACK_CLICK_CALLS=1; R1_HEIGHT_SAFEAREA=1; R1_NO_BACK_WHEN_OMITTED=1; R1_RIGHT_SLOT=1; R1_TESTID_OVERRIDE=1; R1_WEAPP_RENDER_NULL=1; R1_COMPONENT_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=7db0e931339fb1671e9ca85eb005db3538889269 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_H5_TITLE_RENDER=1; R1_BACK_CLICK_CALLS=1; R1_HEIGHT_SAFEAREA=1; R1_NO_BACK_WHEN_OMITTED=1; R1_RIGHT_SLOT=1; R1_TESTID_OVERRIDE=1; R1_WEAPP_RENDER_NULL=1; R1_COMPONENT_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=4bb1355e9ff71cf125e12c49899bebe4463f64b9 dirty=false",
       "expected": "8 个 token 取断言列值",
       "negative": "组件缺标题/返回、点击不触发 onBack、缺固定高度/安全区样式、无 onBack 仍渲染返回、weapp 渲染标题栏、right/testId 失效 → 对应 token 归零；vitest 失败 → `R1_COMPONENT_EXIT` 非 0",
       "negative_result": "runner fails when title/back leaf is missing, onBack click is not wired, fixed height/safe-area style is absent, back renders without onBack, right slot or testId override is inert, weapp renders the header, or vitest exits nonzero; none observed",
@@ -35,7 +35,7 @@
         "docs/evidence/3765/R2-h5-header-pages.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_MISSING_TITLE_PAGES=10` `R2_MISSING_BACK_PAGES=4` `R2_MIGRATED_MEMBERSHIP=1` `R2_PAGE_OK=15` `R2_PAGE_TITLES_OK=15` `R2_PAGE_BACK_OK=15` `R2_ENTRY_NO_BACK=1` `R2_ENTRY_HEADER_OK=1` `R2_WEAPP_NO_HEADER=1` `R2_RENDER_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_MISSING_TITLE_PAGES=10; R2_MISSING_BACK_PAGES=4; R2_MIGRATED_MEMBERSHIP=1; R2_PAGE_OK=15; R2_PAGE_TITLES_OK=15; R2_PAGE_BACK_OK=15; R2_ENTRY_NO_BACK=1; R2_ENTRY_HEADER_OK=1; R2_WEAPP_NO_HEADER=1; R2_RENDER_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=7db0e931339fb1671e9ca85eb005db3538889269 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_MISSING_TITLE_PAGES=10; R2_MISSING_BACK_PAGES=4; R2_MIGRATED_MEMBERSHIP=1; R2_PAGE_OK=15; R2_PAGE_TITLES_OK=15; R2_PAGE_BACK_OK=15; R2_ENTRY_NO_BACK=1; R2_ENTRY_HEADER_OK=1; R2_WEAPP_NO_HEADER=1; R2_WEAPP_TECH_ENTRY=1; R2_RENDER_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=4bb1355e9ff71cf125e12c49899bebe4463f64b9 dirty=false",
       "expected": "10 个 token 取断言列值",
       "negative": "任一缺失页无标题/无返回、返回 fallback 错误、入口 Tab 出现 `h5-page-back`、weapp 出现 `h5-page-header`、页面标题与清单不符 → 计数或 token 非期望值；vitest 失败 → `R2_RENDER_EXIT` 非 0",
       "negative_result": "runner fails when any of 15 pages lacks title/back or wrong fallback, entry tabs render h5-page-back, weapp renders h5-page-header, or vitest exits nonzero; none observed",
@@ -49,7 +49,7 @@
         "docs/evidence/3765/R3-header-convergence.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_MIGRATED_FILES_OK=52` `R3_RAW_HEADER_COUNT=0` `R3_ENTRY_EXCEPTIONS_OK=1` `R3_TITLE_PARITY_OK=1` `R3_AUDIT_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_MIGRATED_FILES_OK=52; R3_RAW_HEADER_COUNT=0; R3_ENTRY_EXCEPTIONS_OK=1; R3_TITLE_PARITY_OK=1; R3_AUDIT_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=7db0e931339fb1671e9ca85eb005db3538889269 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_MIGRATED_FILES_OK=52; R3_RAW_HEADER_COUNT=0; R3_ENTRY_EXCEPTIONS_OK=1; R3_TITLE_PARITY_OK=1; R3_AUDIT_EXIT=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=4bb1355e9ff71cf125e12c49899bebe4463f64b9 dirty=false",
       "expected": "5 个 token 取断言列值",
       "negative": "迁移页未引用 `H5PageHeader`、旧手写 H5 标题块仍存在、入口例外被误加返回、H5/weapp 标题不一致 → 对应 token 失败；审计异常 → `R3_AUDIT_EXIT` 非 0",
       "negative_result": "audit fails when a migrated file lacks H5PageHeader import/use, a raw H5 header pattern remains, Cart/Home/Profile exceptions drift, or H5/weapp title parity mismatches; none observed",
@@ -63,7 +63,7 @@
         "docs/evidence/3765/R4-regression-build.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_ESLINT_UNDEF=0` `R4_ESLINT_EXIT=0` `R4_SMOKE_EXIT=0` `R4_SMOKE_TESTS_PASS=1` `R4_H5_BUILD_EXIT=0` `R4_WEAPP_BUILD_EXIT=0` `R4_WEAPP_RAW_HTML=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_ESLINT_EXIT=0; R4_ESLINT_UNDEF=0; R4_SMOKE_EXIT=0; R4_SMOKE_TESTS_PASS=1; R4_H5_BUILD_EXIT=0; R4_WEAPP_BUILD_EXIT=0; R4_WEAPP_RAW_HTML=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=7db0e931339fb1671e9ca85eb005db3538889269 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_ESLINT_EXIT=0; R4_ESLINT_UNDEF=0; R4_SMOKE_EXIT=0; R4_SMOKE_TESTS_PASS=1; R4_H5_BUILD_EXIT=0; R4_WEAPP_BUILD_EXIT=0; R4_WEAPP_RAW_HTML=0; VERIFY_HIT=30; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=4bb1355e9ff71cf125e12c49899bebe4463f64b9 dirty=false",
       "expected": "7 个 token 取断言列值",
       "negative": "ESLint `no-undef>0`/非 0、`npm run smoke` 失败、H5/weapp 构建失败或复用旧 dist、wxml 命中原生 HTML 标签 → 对应 token 非期望值",
       "negative_result": "runner fails when ESLint no-undef>0/exit nonzero, npm run smoke fails, fresh H5/weapp build fails, or wxml native HTML probe hits; none observed",
