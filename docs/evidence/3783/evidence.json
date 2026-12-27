@@ -23,7 +23,7 @@
       "assert": "exit 0；首行 provenance；`R1_PC_COPY_EXACT=1` `R1_GUIDES_PC_BACKEND=1` `R1_GUIDES_H5_WEAPP=1` `R1_NO_SWITCH_PROMPT=1` `R1_ASCII_NOT_LEAKED=1` `R1_EMPTY_MSG_USES_CODE_MAP=1` `R1_BACKEND_OLD_MSG_MAPS_PC_COPY=1` `R1_BACKEND_MSG_LAYER_MESSAGE_MAP=1` `R1_MOBILE_COPY_UNCHANGED=1` `R1_NEGATIVE_OLD_COPY_RED=1` `R1_TEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "R1_PC_COPY_EXACT=1 R1_GUIDES_PC_BACKEND=1 R1_GUIDES_H5_WEAPP=1 R1_NO_SWITCH_PROMPT=1 R1_ASCII_NOT_LEAKED=1 R1_EMPTY_MSG_USES_CODE_MAP=1 R1_BACKEND_OLD_MSG_MAPS_PC_COPY=1 R1_BACKEND_MSG_LAYER_MESSAGE_MAP=1 R1_MOBILE_COPY_UNCHANGED=1 R1_NEGATIVE_OLD_COPY_RED=1 R1_TEST_EXIT=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "11 个 token 取断言列值",
-      "negative": "PC 文案仍含「切换到顾客身份」或退回旧串 → `R1_NO_SWITCH_PROMPT`/`R1_PC_COPY_EXACT` 失配；后端旧中文 message 透传旧串 → `R1_BACKEND_OLD_MSG_MAPS_PC_COPY` 归零；mobile 被误改 → `R1_MOBILE_COPY_UNCHANGED` 归零；旧串负例未判红 → `R1_NEGATIVE_OLD_COPY_RED` 归零；node --test 失败 → `R1_TEST_EXIT` 非 0",
+      "negative": "PC 文案仍含「切换到顾客身份」或退回旧串 → R1_NO_SWITCH_PROMPT/R1_PC_COPY_EXACT 失配；后端旧中文 message 透传旧串 → R1_BACKEND_OLD_MSG_MAPS_PC_COPY 归零；mobile 被误改 → R1_MOBILE_COPY_UNCHANGED 归零；旧串负例未判红 → R1_NEGATIVE_OLD_COPY_RED 归零；node --test 失败 → R1_TEST_EXIT 非 0",
       "negative_result": "旧文案片段经 evaluateCopy 判红（R1_NEGATIVE_OLD_COPY_RED=1）；10 项预期 token 均为 1、R1_TEST_EXIT=0，无 FAIL/MISMATCH 自检行",
       "pass": true
     },
@@ -37,7 +37,7 @@
       "assert": "exit 0；首行 provenance；`R2_HINT_USES_CODE_MAP=1` `R2_BUTTON_DISABLED_PRESERVED=1` `R2_HINT_ALERT_PRESENT=1` `R2_GUARD_BEFORE_POST=1` `R2_CATCH_USES_RESOLVER=1` `R2_NO_OLD_COPY_IN_PAGE=1` `R2_BACKEND_GATE_PRESERVED=1` `R2_BACKEND_DUAL_PATH=1` `R2_MOBILE_UI_UNCHANGED=1` `R2_NEGATIVE_OLD_HINT_RED=1` `R2_NEGATIVE_NO_HINT_RED=1` `R2_NEGATIVE_NO_GUARD_RED=1` `R2_WIRING_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "R2_HINT_USES_CODE_MAP=1 R2_BUTTON_DISABLED_PRESERVED=1 R2_HINT_ALERT_PRESENT=1 R2_GUARD_BEFORE_POST=1 R2_CATCH_USES_RESOLVER=1 R2_NO_OLD_COPY_IN_PAGE=1 R2_BACKEND_GATE_PRESERVED=1 R2_BACKEND_DUAL_PATH=1 R2_MOBILE_UI_UNCHANGED=1 R2_NEGATIVE_OLD_HINT_RED=1 R2_NEGATIVE_NO_HINT_RED=1 R2_NEGATIVE_NO_GUARD_RED=1 R2_WIRING_EXIT=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "13 个 token 取断言列值",
-      "negative": "页面硬编码旧串/删 Alert/删守卫/守卫在 POST 后 → 对应接线 token 归零或负例 token 归零；后端门控被删或漏 `/batch` → `R2_BACKEND_GATE_PRESERVED`/`R2_BACKEND_DUAL_PATH` 归零；mobile 文案被改 → `R2_MOBILE_UI_UNCHANGED` 归零；node --test 失败 → `R2_WIRING_EXIT` 非 0",
+      "negative": "页面硬编码旧串/删 Alert/删守卫/守卫在 POST 后 → 对应接线 token 归零或负例 token 归零；后端门控被删或漏 /batch → R2_BACKEND_GATE_PRESERVED/R2_BACKEND_DUAL_PATH 归零；mobile 文案被改 → R2_MOBILE_UI_UNCHANGED 归零；node --test 失败 → R2_WIRING_EXIT 非 0",
       "negative_result": "三条注入负例（旧字面量提示/删 Alert/删守卫）全部判红（R2_NEGATIVE_*_RED=1）；12 项接线 token 均为 1、R2_WIRING_EXIT=0，无 FAIL/MISMATCH 自检行",
       "pass": true
     },
@@ -51,7 +51,7 @@
       "assert": "exit 0；首行 provenance；`R3_UI_SPEC_PC_COPY=1` `R3_UI_SPEC_HINT_OWNER=1` `R3_UI_SPEC_NO_OLD_PC_COPY=1` `R3_API_SPEC_UNCHANGED=1` `R3_MOBILE_SPEC_UNCHANGED=1` `R3_DOC_AUDIT_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "R3_UI_SPEC_PC_COPY=1 R3_UI_SPEC_HINT_OWNER=1 R3_UI_SPEC_NO_OLD_PC_COPY=1 R3_API_SPEC_UNCHANGED=1 R3_MOBILE_SPEC_UNCHANGED=1 R3_DOC_AUDIT_EXIT=0 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "6 个 token 取断言列值",
-      "negative": "§3.30 未写新 PC 文案/仍写旧 PC 文案/缺 owner → 对应 token 归零；`api.md` 被误改或 mobile 规格被删 → `R3_API_SPEC_UNCHANGED`/`R3_MOBILE_SPEC_UNCHANGED` 归零；审计脚本异常 → `R3_DOC_AUDIT_EXIT` 非 0",
+      "negative": "§3.30 未写新 PC 文案/仍写旧 PC 文案/缺 owner → 对应 token 归零；api.md 被误改或 mobile 规格被删 → R3_API_SPEC_UNCHANGED/R3_MOBILE_SPEC_UNCHANGED 归零；审计脚本异常 → R3_DOC_AUDIT_EXIT 非 0",
       "negative_result": "§3.30 不含旧 PC 文案且 api.md 相对基线无 diff；5 项 token 均为 1、R3_DOC_AUDIT_EXIT=0，无 FAIL/MISMATCH 自检行",
       "pass": true
     },
@@ -65,7 +65,7 @@
       "assert": "exit 0；首行 provenance；`R4_ESLINT_ERRORS=0` `R4_ESLINT_EXIT=0` `R4_BUILD_EXIT=0` `R4_BUILD_INDEX=1`；末行 `RESULT: PASS`",
       "actual": "R4_ESLINT_ERRORS=0 R4_ESLINT_EXIT=0 R4_BUILD_EXIT=0 R4_BUILD_INDEX=1 VERIFY_HIT=34 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
       "expected": "4 个 token 取断言列值",
-      "negative": "eslint errorCount 大于 0 或 exit 非 0 → `R4_ESLINT_ERRORS`/`R4_ESLINT_EXIT` 失配；`vite build` 非 0 或未产 `dist/index.html` → `R4_BUILD_EXIT`/`R4_BUILD_INDEX` 失配",
+      "negative": "eslint errorCount 大于 0 或 exit 非 0 → R4_ESLINT_ERRORS/R4_ESLINT_EXIT 失配；vite build 非 0 或未产 dist/index.html → R4_BUILD_EXIT/R4_BUILD_INDEX 失配",
       "negative_result": "ESLint errorCount=0 且 exit 0、vite build exit 0 且 dist/index.html 存在；4 项 token 取期望值，无 FAIL/MISMATCH 自检行",
       "pass": true
     }
