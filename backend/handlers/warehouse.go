@@ -83,16 +83,10 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 
 	query := db.Model(&models.Order{})
 
-	tenantID := middleware.GetTenantID(ctx)
-	if tenantID != "" {
-		query = query.Where("tenant_id = ?", tenantID)
-	}
-	// #2686 D4：措辞按权威业务角色（business_role）口径，判定行为不变
-	// （merchant_admin 不追加 org 过滤；site_admin/site_member 按 org_id 隔离）。
-	orgID := middleware.GetOrgID(ctx)
-	if orgID != "" && orgID != tenantID {
-		query = query.Where("org_id = ?", orgID)
-	}
+	// #3757: list and detail share the single visibility predicate. Merchant-direct
+	// staff (oid == tid) see the merchant subtree; site-level staff (oid != tid) stay
+	// org-scoped; empty oid fails closed.
+	query = applyOrderVisibilityScope(query, ctx)
 	if siteID != "" {
 		query = query.Joins("JOIN instruments ON orders.instrument_id = instruments.id").Where("instruments.site_id = ?", siteID)
 	}
