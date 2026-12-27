@@ -8,6 +8,7 @@ import H5PageHeader from '../components/H5PageHeader'
 import { env, storage, getInputValue } from '../platform'
 import { photoSrc } from '../utils/media'
 import OptionSheet from '../components/OptionSheet'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 const PAGE_SIZE = 20
 
@@ -52,6 +53,7 @@ const mergeUniqueInstruments = (prev, incoming) => {
 
 export default function StaffInstruments() {
   const navigate = useNavigate()
+  const { isInventoryManager } = useInventoryManagerRole()
   const [instruments, setInstruments] = useState([])
   const [categories, setCategories] = useState([])
   const [selTop, setSelTop] = useState('')
@@ -216,13 +218,15 @@ export default function StaffInstruments() {
       <H5PageHeader title="乐器管理" onBack={() => navigate(-1)} />
 
       <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4 flex gap-2" style={{ flexShrink: 0 }}>
-        <Button
-          onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: '/pages-weapp/instrument-loss-manage/index' }) : navigate('/instrument-loss-manage')}
-          style={{ margin: 0, height: 36, display: 'flex', alignItems: 'center' }}
-          className="px-3 rounded-full text-sm font-black bg-red-50 text-red-600"
-        >
-          丢失 / 恢复
-        </Button>
+        {isInventoryManager && (
+          <Button
+            onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: '/pages-weapp/instrument-loss-manage/index' }) : navigate('/instrument-loss-manage')}
+            style={{ margin: 0, height: 36, display: 'flex', alignItems: 'center' }}
+            className="px-3 rounded-full text-sm font-black bg-red-50 text-red-600"
+          >
+            丢失 / 恢复
+          </Button>
+        )}
         <Button
           onClick={() => setPicker({ kind: 'top' })}
           style={{ margin: 0, height: 36, display: 'flex', alignItems: 'center' }}

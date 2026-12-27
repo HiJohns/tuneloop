@@ -6,6 +6,7 @@ import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/a
 import { dialog, env, getInputValue, toWeappRoute, uploadFile as uploadFileApi } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
 import { yuanToCents } from '../utils/money'
+import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
 // #2615 登记页：列表页唯一入口 → 本页（SN 检索选择乐器 + 表单 + 照片）。
 // D5：多步流程 = 独立路由；D7：照片走 Taro.chooseImage → platform.uploadFile，≤6 张；
@@ -52,8 +53,10 @@ export default function InstrumentLossRegister() {
   const [photos, setPhotos] = useState([])
   const [busy, setBusy] = useState(false)
   const debounceRef = useRef(null)
+  const { isInventoryManager, loading: roleLoading } = useInventoryManagerRole()
 
   const search = async (kw) => {
+    if (!isInventoryManager) return
     const query = String(kw || '').trim()
     if (!query) { setOptions([]); return }
     try {
@@ -65,6 +68,7 @@ export default function InstrumentLossRegister() {
   }
 
   const onKeywordInput = (value) => {
+    if (!isInventoryManager) return
     setKeyword(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => { search(value) }, 300)
@@ -100,6 +104,7 @@ export default function InstrumentLossRegister() {
   }
 
   const submit = async () => {
+    if (!isInventoryManager) return
     if (!selected) { dialog.alert('请选择丢失的乐器'); return }
     if (!String(desc || '').trim()) { dialog.alert('请填写丢失描述'); return }
     const r = parseInt(ratio || '0', 10)
@@ -131,6 +136,28 @@ export default function InstrumentLossRegister() {
       }
     } catch (e) { dialog.alert(resolveErrorMessage(e)) }
     setBusy(false)
+  }
+
+  if (roleLoading) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="登记丢失" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text style={{ fontSize: 12, color: '#A1A1AA' }}>加载中...</Text>
+        </View>
+      </View>
+    )
+  }
+
+  if (!isInventoryManager) {
+    return (
+      <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <H5PageHeader title="登记丢失" onBack={() => nav(-1)} />
+        <View style={{ padding: '12px 16px', boxSizing: 'border-box' }}>
+          <Text data-testid="loss-no-permission" style={{ fontSize: 13, color: '#71717A' }}>无权限访问该页面</Text>
+        </View>
+      </View>
+    )
   }
 
   return (
