@@ -30,7 +30,7 @@ import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import InstrumentInfo from '../components/InstrumentInfo'
 import LeaseInfo from '../components/LeaseInfo'
 import VerifyWarningBar from '../components/VerifyWarningBar'
-import { User, MapPin, Truck, Package, PackageCheck, RotateCcw, CreditCard, XCircle, AlertTriangle, CheckCircle, Clock, Calendar, Banknote } from 'lucide-react'
+import { User, MapPin, Truck, Package, PackageCheck, RotateCcw, CreditCard, XCircle, AlertTriangle, CheckCircle, Clock, Calendar, Banknote, ArrowLeft } from 'lucide-react'
 import H5PageHeader from '../components/H5PageHeader'
 import { t } from '../i18n'
 
