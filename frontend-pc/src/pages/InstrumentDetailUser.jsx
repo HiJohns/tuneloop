@@ -13,6 +13,7 @@ export default function InstrumentDetailUser() {
   const navigate = useNavigate()
   // #2998：顾客域下单身份前置。判据 = PC 侧唯一 owner utils/role.js::isStaffRole
   // （镜像后端 middleware.IsStaffContext）；文案 = ERROR_CODE_MAP[40312]（唯一 owner）。
+  // #3783：PC 后台引导 H5/微信小程序。
   // fail-open：无/过期 token → 判顾客，由后端门控 + 传输层错误兜底（D5）。
   const staffBlocked = isStaffRole(getToken())
   const staffBlockedHint = ERROR_CODE_MAP[40312]
@@ -103,7 +104,7 @@ export default function InstrumentDetailUser() {
       navigate(`/orders/${response.data.order_id}/payment`)
     } catch (error) {
       console.error('Failed to create order:', error)
-      // #2998 D4：ApiError 透传后端中文文案（40312 → 员工可行动提示）；非 ApiError 回落兜底串。
+      // #2998 D4 / #3783：ApiError 透传后端中文文案（40312 → PC 侧 H5/微信小程序引导）；非 ApiError 回落兜底串。
       message.error(userFacingErrorMessage(error, '创建订单失败'))
     }
   }

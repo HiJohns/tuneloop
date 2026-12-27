@@ -4614,8 +4614,9 @@ components/
 - 判据 **fail-open**：token 缺失/过期 → 判顾客，最终由后端门控（403 + 40312）兜底
 
 **员工可见形态**：
-- 「立即租赁」按钮 **禁用**，并在按钮下方展示 `ERROR_CODE_MAP[40312]`（「员工账户不支持下单，请切换到顾客身份后使用」；文案唯一 owner = `services/errorMessages.js`，页面不得另写字面量）
-- `handleRent` 前置守卫必须**先于** `POST /api/user/orders`：即使按钮被绕过（Modal / 键盘 / 未来入口）也不发起请求
+- 「立即租赁」按钮 **禁用**，并在按钮下方展示 `ERROR_CODE_MAP[40312]`（「员工账户不支持在 PC 后台下单，请使用 H5 或微信小程序以顾客身份租赁」；文案唯一 owner = `services/errorMessages.js`，页面不得另写字面量）
+- PC 文案单一 owner 为 `frontend-pc/src/services/errorMessages.js`：`ERROR_CODE_MAP[40312]` 与后端旧中文 message 的 PC `ERROR_MESSAGE_MAP` 映射共用同一常量（PC 后台不提供顾客登录，提示引导至 H5/微信小程序）；移动端（H5/微信小程序）与后端既有文案保持不变
+- `handleRent` 前置守卫与按钮禁用必须保留，且**先于** `POST /api/user/orders`：即使按钮被绕过（Modal / 键盘 / 未来入口）也不发起请求（#3783）
 
 **错误出口**：
 - `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
@@ -4663,7 +4664,7 @@ components/
 | 加载中 | 显示「计算中…」，确认按钮 `disabled` |
 | 报价失败 | 显示「价格计算失败，请重试」+ 可点的「重试」，**不得**回落本地公式或展示旧金额；确认按钮保持 `disabled`（阻塞提交） |
 | 提交 | `POST /api/user/orders` 必须携带 `rent_days`，`end_date` 按 `start + (rent_days − 1)` 计算（服务端仍为权威，#1762）；「弹窗写 N 天 = 实收 N 天」 |
-| 员工身份 | 沿用 §3.30 门控（`isStaffRole` → 禁用下单 + 40312 文案），本页新增逻辑不得绕过 |
+| 员工身份 | 沿用 §3.30 门控（`isStaffRole` → 禁用下单 + 40312 文案），本页新增逻辑不得绕过；PC 提示引导 H5/微信小程序（#3783） |
 
 **回归约束**: 任何后续改动若让确认框金额重新来自前端计算（而非 `POST /api/rental/calculate`），即视为回归；`scripts/verify-3204.sh r6` 锁定该接线（调用点恰 1 处、旧公式 0 命中）。
 
