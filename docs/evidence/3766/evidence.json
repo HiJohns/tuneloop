@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "issue": 3766,
+  "build": "1.0.8109ed79b0d6",
+  "commit": "8109ed79b0d678634d24e0367b83431c3e1b0213",
+  "dirty": false,
+  "plan_sha256": "ff6e671c727b0624b4babeba4a8b51efcf9628f957f207b505b614e43cac6d8b",
+  "environment": "git worktree wt-3766 (branch issue-3766 @ 8109ed79b0d6); Node v22; heavy commands wrapped by heavy-run.sh host lock.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3766.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3766/R1-input-baseline-render.txt"
+      ],
+      "assert": "`CANCEL3766_H5_RENDER_ERRORS=0` `CANCEL3766_H5_INPUT_PRESENT=1` `CANCEL3766_H5_INPUT_TYPE_PASSWORD=1` `CANCEL3766_H5_INPUT_HEIGHT_PX=48` `CANCEL3766_H5_INPUT_BOXSIZING=1` `CANCEL3766_H5_INPUT_FULL_WIDTH=1` `CANCEL3766_H5_INPUT_PADDING_PX=12` `CANCEL3766_H5_INPUT_BORDERED=1` `CANCEL3766_H5_WRAPPER_NO_P3=1` `CANCEL3766_H5_PASSWORD_VALUE_OK=1` `CANCEL3766_H5_PASSWORD_ERROR_BLOCK=1` `CANCEL3766_H5_LEGACY_SMALL_RED=1` `CANCEL3766_WEAPP_RENDER_ERRORS=0` `CANCEL3766_WEAPP_PASSWORD_ABSENT=1` `CANCEL3766_VITEST_EXIT=0`",
+      "actual": "docs/evidence/3766/R1-input-baseline-render.txt 末行 RESULT: PASS；实测 token：CANCEL3766_H5_RENDER_ERRORS=0, CANCEL3766_H5_INPUT_PRESENT=1, CANCEL3766_H5_INPUT_TYPE_PASSWORD=1, CANCEL3766_H5_INPUT_HEIGHT_PX=48, CANCEL3766_H5_INPUT_BOXSIZING=1, CANCEL3766_H5_INPUT_FULL_WIDTH=1, CANCEL3766_H5_INPUT_PADDING_PX=12, CANCEL3766_H5_INPUT_BORDERED=1, CANCEL3766_H5_WRAPPER_NO_P3=1, CANCEL3766_H5_PASSWORD_VALUE_OK=1, CANCEL3766_H5_PASSWORD_ERROR_BLOCK=1, CANCEL3766_H5_LEGACY_SMALL_RED=1, CANCEL3766_WEAPP_RENDER_ERRORS=0, CANCEL3766_WEAPP_PASSWORD_ABSENT=1, CANCEL3766_VITEST_EXIT=0",
+      "expected": "同左",
+      "negative": "input 自身无 height/width/padding/boxSizing/border 或仍在 `p-3` 包装内；输入值丢失；40923 错误不独立分行或文本缺失；`type=password` 丢失；旧结构负例未被判红；weapp 渲染密码区；vitest 非 0，均使对应 token 非期望值即 FAIL",
+      "negative_result": "同文件 LegacySmallPasswordInput 复刻修前 p-3 外框 + 裸 input 结构，isBaselinePasswordInput=false 且 isSoleControlInUnthemedWrapper=false（CANCEL3766_H5_LEGACY_SMALL_RED=1），证明基线断言可证伪；H5 40923 错误文本「请重新输入密码」位于独立 mt-2 块级行且不嵌套于输入框容器；weapp 渲染无密码 label/input/error 节点（A34）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3766.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3766/R2-lint-build-regression.txt"
+      ],
+      "assert": "`CANCEL3766_ESLINT_EXIT=0` `CANCEL3766_ESLINT_UNDEF=0` `CANCEL3766_REGRESSION_VITEST_EXIT=0` `CANCEL3766_H5_BUILD_EXIT=0` `CANCEL3766_WEAPP_BUILD_EXIT=0` `CANCEL3766_WEAPP_RAW_HTML_COUNT=0`",
+      "actual": "docs/evidence/3766/R2-lint-build-regression.txt 末行 RESULT: PASS；实测 token：CANCEL3766_ESLINT_EXIT=0, CANCEL3766_ESLINT_UNDEF=0, CANCEL3766_REGRESSION_VITEST_EXIT=0, CANCEL3766_H5_BUILD_EXIT=0, CANCEL3766_WEAPP_BUILD_EXIT=0, CANCEL3766_WEAPP_RAW_HTML_COUNT=0",
+      "expected": "同左",
+      "negative": "ESLint 失败或 `no-undef>0`；定向/回归 vitest 失败；H5/weapp 构建失败；wxml 命中原生 HTML 交互/媒体标签；跑全量套件触发 P20 `E_LOCAL_FULL_SUITE`",
+      "negative_result": "ESLint exit 0 且 no-undef=0；3766+3614+3169+3630+3693 定向 vitest 回归 exit 0；fresh build:h5/build:weapp exit 0；dist-weapp 非 base.wxml 原生 HTML 交互/媒体标签计数 0；未运行全量套件。",
+      "pass": true
+    }
+  ]
+}

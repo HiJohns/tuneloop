@@ -1,0 +1,38 @@
+# build=1.0.8109ed79b0d6 # commit=8109ed79b0d678634d24e0367b83431c3e1b0213 # dirty=false
+# eslint   271:18  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   298:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   341:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   351:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   375:18  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   385:31  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   419:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   438:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint ✖ 9 problems (0 errors, 9 warnings)
+# eslint 
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798352394824 hold_ms=2284
+CANCEL3766_ESLINT_EXIT=0
+CANCEL3766_ESLINT_UNDEF=0
+# vitest  Test Files  5 passed (5)
+# vitest       Tests  23 passed (23)
+CANCEL3766_REGRESSION_VITEST_EXIT=0
+# h5       js/4055.js
+# h5       css/app.css
+# h5       js/app.js
+# h5 
+# h5 
+# h5 webpack 5.91.0 compiled with 2 warnings in 158019 ms
+# h5 
+# h5 [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798352612403 hold_ms=190231
+CANCEL3766_H5_BUILD_EXIT=0
+# weapp 
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp   npx update-browserslist-db@latest
+# weapp   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798353132469 hold_ms=59841
+CANCEL3766_WEAPP_BUILD_EXIT=0
+CANCEL3766_WEAPP_RAW_HTML_COUNT=0
+RESULT: PASS
