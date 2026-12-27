@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3778,
+  "build": "1.0.0d99780a88df",
+  "commit": "0d99780a88dfa462a2c12b9921b53b301bdcab50",
+  "dirty": false,
+  "plan_sha256": "e102c63f2b4a5ea3ce89ef909acbab3294b298f4ceacd0f985ba3c5930ae673e",
+  "tooling_commit": "d19b90d77e22657824b065c49342aed7444eaa44",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3778.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3778/R1-backend-display-name.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_MEMBERS_ORG_NICKNAME_SHOWN=1` `R1_MEMBERS_PERSONAL_NAME_KEPT=1` `R1_MEMBERS_FALLBACK_PERSONAL_NAME=1` `R1_MEMBERS_NOT_PERSONAL_NICKNAME=1` `R1_MEMBERS_CLEARED_FALLBACK=1` `R1_STAFF_LIST_ORG_NICKNAME_SHOWN=1` `R1_STAFF_LIST_PERSONAL_NAME_KEPT=1` `R1_TENANT_A_DISPLAY=1` `R1_TENANT_B_DISPLAY=1` `R1_TENANT_ISOLATION=1` `R1_BUILD_EXIT=0` `R1_TARGETED_TEST_EXIT=0` `R1_COMPILE_SMOKE_EXIT=0` `R1_CASES_PASSED=3`",
+      "actual": "R1_BUILD_EXIT=0 R1_TARGETED_TEST_EXIT=0 R1_MEMBERS_ORG_NICKNAME_SHOWN=1 R1_MEMBERS_PERSONAL_NAME_KEPT=1 R1_MEMBERS_FALLBACK_PERSONAL_NAME=1 R1_MEMBERS_NOT_PERSONAL_NICKNAME=1 R1_MEMBERS_CLEARED_FALLBACK=1 R1_STAFF_LIST_ORG_NICKNAME_SHOWN=1 R1_STAFF_LIST_PERSONAL_NAME_KEPT=1 R1_TENANT_A_DISPLAY=1 R1_TENANT_B_DISPLAY=1 R1_TENANT_ISOLATION=1 R1_CASES_PASSED=3 R1_COMPILE_SMOKE_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "14 个 token 取断言列值",
+      "negative": "`display_name` 缺失或有昵称时不显示组织昵称；`name` 被改成组织昵称；无昵称回退个人昵称；清空后不回退个人姓名；跨租户串号；编译或定向测试失败；任一 token 非期望值",
+      "negative_result": "未触发：测试内断言覆盖负例语义（有组织昵称时 display_name=组织甲、name=网点A成员；无昵称回退个人姓名且不等于个人昵称；清空后删 tenant_user_profiles 行回退网点A成员；双租户 A=甲店昵称 / B=乙店昵称 互不串号）；任一条件不成立对应 token=0 且测试失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3778.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3778/R2-pc-display-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_PC_DISPLAY_COLUMN_VISIBLE=1` `R2_PC_DISPLAY_VALUE_VISIBLE=1` `R2_PC_PERSONAL_NAME_VISIBLE=1` `R2_PC_FALLBACK_NAME_VISIBLE=1` `R2_PC_NO_JS_ERRORS=1` `R2_PC_RENDER_EXIT=0`",
+      "actual": "R2_PC_DISPLAY_COLUMN_VISIBLE=1 R2_PC_DISPLAY_VALUE_VISIBLE=1 R2_PC_PERSONAL_NAME_VISIBLE=1 R2_PC_FALLBACK_NAME_VISIBLE=1 R2_PC_NO_JS_ERRORS=1 R2_PC_RENDER_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "缺「展示名」列头；未显示组织昵称；个人姓名不可见/被组织昵称替换；无昵称未回退个人姓名；JS runtime error；任一 token 反向",
+      "negative_result": "未触发：真实 DOM 断言表头含「展示名」「姓名」；行 A 展示名列=东城店张三且姓名列=张三；行 B 展示名列回退李四；无 JS runtime error；缺列/替换个人姓名/回退失效任一出现对应 token=0 且脚本 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3778.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3778/R3-pc-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_PC_PURE_FN_PRESERVE=1` `R3_PC_COLUMN_WIRING=1` `R3_PC_MUTATION_CAUGHT=1` `R3_PC_TESTS_EXIT=0` `R3_PC_ESLINT_EXIT=0` `R3_PC_ESLINT_NO_UNDEF=0` `R3_PC_BUILD_EXIT=0`",
+      "actual": "R3_PC_PURE_FN_PRESERVE=1 R3_PC_COLUMN_WIRING=1 R3_PC_MUTATION_CAUGHT=1 R3_PC_TESTS_EXIT=0 R3_PC_ESLINT_EXIT=0 R3_PC_ESLINT_NO_UNDEF=0 R3_PC_BUILD_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "`toStaffMemberRow` 丢弃 `display_name`；列未接 `display_name` 或「姓名」列不再用 `name`；变异负例未捕获；ESLint no-undef>0 或 exit 非 0；`npm run build` 非 0；任一 token 非期望值",
+      "negative_result": "未触发：toStaffMemberRow 保留 display_name 与个人 name 且缺失/空白归一为空串；列接线命中 title=展示名 / dataIndex=display_name / displayName || record.name / 姓名仍 dataIndex=name；变异负例（删改 display_name 列）被捕获为 false；ESLint error=0 且 no-undef=0；fresh npm run build exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3778.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3778/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_API_DOC_DISPLAY_NAME=1` `R4_API_DOC_LISTSTAFF_DISPLAY_NAME=1` `R4_UI_DOC_DISPLAY_COLUMN=1` `R4_ENDPOINT_UNKNOWN=0` `R4_DOC_CHECK_EXIT=0`",
+      "actual": "R4_API_DOC_DISPLAY_NAME=1 R4_API_DOC_LISTSTAFF_DISPLAY_NAME=1 R4_UI_DOC_DISPLAY_COLUMN=1 R4_ENDPOINT_UNKNOWN=0 R4_DOC_CHECK_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "api.md 缺 `display_name`/`GET /api/staff` 说明；ui.md 缺「展示名」列口径；端点检查 `UNKNOWN>0`；任一 token 反向",
+      "negative_result": "未触发：api.md 含 display_name 示例与只读字段语义且含 GET /api/staff 的 ListStaff #3778 说明；ui.md 含展示名列与个人姓名保持口径并更正数据源；api-endpoint-check --check plan.md 输出 UNKNOWN=0 TOTAL=54；任一缺失对应 token=0。",
+      "pass": true
+    }
+  ]
+}
