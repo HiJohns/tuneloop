@@ -362,32 +362,32 @@ export default function Profile() {
         </View>
 
         {/* 2. 金刚过滤区 — 员工 vs 顾客 */}
-        <View className={`mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 grid ${isPureTech || (isStaff && transitMember) || !isStaff ? 'grid-cols-4' : 'grid-cols-3'} gap-2 text-center`}>
+        <View data-testid="profile-nav-grid" className="mx-4 bg-white rounded-2xl shadow-sm mt-3 p-4 flex items-stretch gap-2 text-center" style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'stretch', justifyContent: 'space-around' }}>
           {isStaff ? (
             <>
               {isPureTech ? (
                 <>
                   {/* #2089 纯维修师：待报价（角标）/ 维修中 / 已完成 / 系统通知 */}
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
                 <View className="text-2xl mb-1 relative">
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">待报价</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=working')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-repairs?tab=service&group=working')}>
                 <View className="text-2xl mb-1">
                   🛠️
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">维修中</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=done')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-repairs?tab=service&group=done')}>
                 <View className="text-2xl mb-1">
                   ✅
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">已完成</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/messages')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/messages')}>
                 <View className="text-2xl mb-1">
                   🔔
                 </View>
@@ -398,38 +398,38 @@ export default function Profile() {
                 <>
                   {/* 网点员工（现状）+ #2089 员工兼师傅加「待报价」 */}
               {/* #2193: 对齐 weapp——员工金刚区补「订单管理」 */}
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/staff/orders')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/staff/orders')}>
                 <View className="text-2xl mb-1">
                   📋
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">订单管理</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/staff/instruments')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/staff/instruments')}>
                 <View className="text-2xl mb-1">
                   🎸
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">乐器管理</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/staff/receiving')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/staff/receiving')}>
                 <View className="text-2xl mb-1">
                   📥
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">接收</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/staff/shipping')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/staff/shipping')}>
                 <View className="text-2xl mb-1">
                   📤
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">发货</Text>
               </View>
               {transitMember && (
-                <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={navTransitWorkbench}>
+                <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={navTransitWorkbench}>
                   <View className="text-2xl mb-1">🚚</View>
                   <Text className="text-xs font-bold text-zinc-700">中转工作台</Text>
                 </View>
               )}
               {isTech && (
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-repairs?tab=service&group=pending_quote')}>
                 <View className="text-2xl mb-1 relative">
                   📝
                   {pendingQuoteCount > 0 && <Badge count={pendingQuoteCount} />}
@@ -443,26 +443,26 @@ export default function Profile() {
           ) : (
             <>
               {/* #2177 顾客金刚区：租赁记录 / 维修记录 / 待支付 / 服务中 */}
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-leases')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-leases')}>
                 <View className="text-2xl mb-1">
                   📋
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">租赁记录</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => nav('/my-repairs')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => nav('/my-repairs')}>
                 <View className="text-2xl mb-1">
                   🔧
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">维修记录</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-leases?status=reserved')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-leases?status=reserved')}>
                 <View className="text-2xl mb-1 relative">
                   📥
                   {orderCounts.reserved > 0 && <Badge count={orderCounts.reserved} />}
                 </View>
                 <Text className="text-xs font-bold text-zinc-700">待支付</Text>
               </View>
-              <View className="flex flex-col items-center justify-center py-1 rounded-xl" onClick={() => navigate('/my-leases?status=in_lease')}>
+              <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-leases?status=in_lease')}>
                 <View className="text-2xl mb-1 relative">
                   💬
                   {orderCounts.in_lease > 0 && <Badge count={orderCounts.in_lease} />}
