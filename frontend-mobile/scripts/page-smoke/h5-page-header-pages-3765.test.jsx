@@ -3,6 +3,7 @@
 import { describe, it, expect, afterEach, afterAll, beforeEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import Taro from '@tarojs/taro'
 import { customerToken } from './mock-platform'
 import { env, navigation } from '../../src/platform'
 
@@ -208,6 +209,7 @@ describe('#3765 ENTRY tab pages have no back control', () => {
 
 describe('#3765 WEAPP shared pages do not render the H5 header', () => {
   let noHeader = false
+  let techEntryOk = false
 
   it('renders null header for shared pages when env.isMiniProgram is true', async () => {
     const descriptor = Object.getOwnPropertyDescriptor(env, 'isMiniProgram')
@@ -236,7 +238,55 @@ describe('#3765 WEAPP shared pages do not render the H5 header', () => {
     }
   })
 
+  it('keeps the weapp TechList 我的维修 entry clickable with active count and no H5 header', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(env, 'isMiniProgram')
+    const navSpy = vi.spyOn(Taro, 'navigateTo').mockImplementation(() => {})
+    const prevFetch = globalThis.fetch
+    try {
+      Object.defineProperty(env, 'isMiniProgram', { value: true, configurable: true, writable: true })
+      window.localStorage.setItem('token', customerToken())
+      window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+      globalThis.fetch = vi.fn(async (input, options) => {
+        const url = String(input)
+        if (url.includes('/common/repair-technicians/active-session-count')) {
+          return jsonArray({ count: 2 })
+        }
+        if (url.includes('/common/repair-technicians')) return jsonArray({ list: [] })
+        return prevFetch ? prevFetch(input, options) : jsonArray({ list: [] })
+      })
+
+      render(
+        <MemoryRouter initialEntries={['/tech-list']}>
+          <Routes>
+            <Route path="*" element={<TechList />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      const entry = await screen.findByTestId('tech-my-repairs-entry')
+      await waitFor(() => {
+        expect(entry.textContent).toContain('我的维修')
+        expect(entry.textContent).toContain('2')
+      })
+      const headerAbsent = document.querySelector('[data-testid="h5-page-header"]') === null
+      const labelOk = entry.textContent.includes('我的维修') && entry.textContent.includes('2')
+
+      fireEvent.click(entry)
+      const navOk = navSpy.mock.calls.some(([opts]) => opts && opts.url === '/pages-weapp/my-repairs/index')
+
+      techEntryOk = headerAbsent && labelOk && navOk
+      expect(headerAbsent, 'weapp TechList no h5-page-header').toBe(true)
+      expect(labelOk, 'weapp TechList 我的维修 + activeCount').toBe(true)
+      expect(navOk, 'weapp TechList navigates to /pages-weapp/my-repairs/index').toBe(true)
+    } finally {
+      if (descriptor) Object.defineProperty(env, 'isMiniProgram', descriptor)
+      navSpy.mockRestore()
+      if (prevFetch) globalThis.fetch = prevFetch
+    }
+  })
+
   afterAll(() => {
     emit(`R2_WEAPP_NO_HEADER=${bit(noHeader)}`)
+    emit(`R2_WEAPP_TECH_ENTRY=${bit(techEntryOk)}`)
   })
 })

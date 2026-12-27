@@ -66,25 +66,41 @@ export default function TechList() {
 
   if (isStaff) return null
 
+  const myRepairsAction = (
+    <View
+      data-testid="tech-my-repairs-entry"
+      onClick={() => nav('/my-repairs')}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 16,
+        backgroundColor: '#915F38',
+      }}
+    >
+      <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>我的维修</Text>
+      {activeCount > 0 && (
+        <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }}>{activeCount}</Text>
+      )}
+    </View>
+  )
+
   return (
     <View style={{ backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <H5PageHeader
-        title="维修"
-        right={(
-          <View
-            onClick={() => nav('/my-repairs')}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 16,
-              backgroundColor: '#915F38',
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>我的维修</Text>
-            {activeCount > 0 && (
-              <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FFFFFF' }}>{activeCount}</Text>
-            )}
-          </View>
-        )}
-      />
+      <H5PageHeader title="维修" right={myRepairsAction} />
+      {env.isMiniProgram && (
+        <View
+          data-testid="tech-weapp-actions"
+          style={{
+            backgroundColor: '#FFFFFF',
+            padding: '8px 16px',
+            borderBottom: '1px solid #F4F4F5',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            flexShrink: 0,
+          }}
+        >
+          {myRepairsAction}
+        </View>
+      )}
 
       <ScrollView data-testid="tech-list-scroll" scrollY
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
