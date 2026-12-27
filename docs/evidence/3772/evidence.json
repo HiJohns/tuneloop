@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3772,
+  "build": "1.0.73436239319e",
+  "commit": "73436239319ea7add5ab20a3ae76dc4e8f024078",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3772.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3772/R1-checkout-post-order.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_VITEST_EXIT=0` `R1_TESTS_PASSED=11` `R1_TESTS_FAILED=0` `R1_WEAPP_SUBMIT_PAY=1` `R1_H5_SUBMIT_PAY=1` `R1_WEAPP_BATCH_PAY=1`",
+      "actual": "R1_VITEST_EXIT=0 R1_TESTS_PASSED=11 R1_TESTS_FAILED=0 R1_WEAPP_SUBMIT_PAY=1 R1_H5_SUBMIT_PAY=1 R1_WEAPP_BATCH_PAY=1 VERIFY_HIT=11 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "只等待 `应付` 不等默认地址摘要：R4-1 停在 Checkout、`Taro.redirectTo` 未调用、测试失败/超时；任一用例失败或 emit token 非 1 → `R1_TESTS_FAILED` 非 0 或 exit 非 0",
+      "negative_result": "all negative assertions absent; 11/11 tests passed and WEAPP_SUBMIT_PAY/H5_SUBMIT_PAY/WEAPP_BATCH_PAY emitted as 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3772.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3772/R2-smoke-full.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_SMOKE_EXIT=0` `R2_TESTS_FAILED=0` `R2_POST_ORDER_FILE_PASS=1`",
+      "actual": "R2_SMOKE_EXIT=0 R2_TESTS_FAILED=0 R2_POST_ORDER_FILE_PASS=1 VERIFY_HIT=11 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "3 个 token 取断言列值",
+      "negative": "全量 smoke 任一测试失败（含 R4-1 未修好）、目标文件无通过行、用过滤命令冒充全量 → `R2_SMOKE_EXIT` 非 0 或 token 非期望值",
+      "negative_result": "all negative assertions absent; full npm run smoke exited 0 with 184 files / 908 tests passed and target file pass line present",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3772.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3772/R3-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0`",
+      "actual": "R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 VERIFY_HIT=11 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "ESLint 报 error、JSON 解析失败、`no-undef` 大于 0 → token 非 0 或 exit 非 0",
+      "negative_result": "all negative assertions absent; ESLint exited 0 with no-undef count 0",
+      "pass": true
+    }
+  ]
+}
