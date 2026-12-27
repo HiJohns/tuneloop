@@ -1964,7 +1964,9 @@ API 来源：
 3. **统计卡**：消费总额（元）；**乐币**（`promo_points` 存分，页面 `÷ 100` 按 1 乐币 = 1 元展示——2026-09-07 起移除「预付点数」行，系统不再支持预付点）
 4. **推广二维码卡**：文案「邀请好友注册，赚取奖励乐币」
 5. **收货地址卡**：新增/编辑地址表单为跨端控件（Taro `Input` + 省/市/区 `Picker`，三级联动）
-6. **会员规则与权益手册卡**（#1830 新增，页面最底部；#1830 增量改为后台可编辑）：标题「会员规则与权益手册」+ 展开/收起（收起为一行标题）；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，图片经 `normalizeContentUrls` 归一）；后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现乐币 / 乐币使用 / 其他权益），所有会员一致
+6. **会员规则与权益手册入口卡**（#3780 改为独立页，原 #1830 内联折叠已移除）：页面最底部一行标题「会员规则与权益手册」+ 右侧 `❯`（`data-testid="membership-handbook-entry-row"`），点击进入独立页 H5 `/membership-handbook` / weapp `/pages-weapp/membership-handbook/index`；会员中心不再内联折叠展示，也不在会员中心内渲染手册正文
+
+**会员规则与权益手册独立页（#3780）**：共享页 `frontend-mobile/src/pages/MembershipHandbook.jsx`（H5 + weapp 唯一业务源；weapp 薄壳 `pages-weapp/membership-handbook/index` 使用原生导航标题「会员规则与权益手册」）；H5 顶部统一 `H5PageHeader` 标题「会员规则与权益手册」+ 返回（`navigation.safeBack('/membership')`），weapp 使用原生导航栏；正文优先渲染后台配置的富文本（PC「策略配置-会员手册编辑」，存储 key `membership_handbook`，走 `GET /public/settings/:key` 读取，`RichContent` 图片经 `normalizeContentUrls` 归一），后台未配置或为空时回退为**统一静态文案**（`HANDBOOK_SECTIONS` 常量：会员体系 / 升级门槛 / 返现乐币 / 乐币使用 / 其他权益），所有会员一致
 
 **注销账号危险入口（#3612）**：推广二维码卡之后、会员规则与权益手册卡之前，独立危险区块 + 红色文案「注销账号」，跳转 H5 `/account-cancel` / weapp `/pages-weapp/account-cancel/index`；随会员中心顾客门控；协议页不提供。
 
@@ -4720,6 +4722,7 @@ components/
 - **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
 - **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
 - **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
+- **选区捕获与上传中状态（#3780）**：工具栏图片按钮的 handler 在同步阶段（`input.click()` 前）调用 `captureSelection(quill)` 保存当前选区 `{index,length}`；上传成功后 `insertImageAtCursor(quill, url, savedRange)` 按捕获的 `savedRange.index` 执行 `insertEmbed` 并 `setSelection(index+1)`，不依赖异步上传完成后的 `getSelection(true)`（其默认 savedRange 为 0 会把图片插到开头）。上传期间 `RichTextEditor` 渲染 `data-testid="rich-text-upload-overlay"` 覆盖层（文案「上传中...」，覆盖工具栏与编辑区）并在 handler 内阻断重复触发；上传成功/失败/异常后 `finally` 复位上传状态并移除覆盖层；失败仍显式提示「图片上传失败」。`modules` 仍保持稳定引用（#1927）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 

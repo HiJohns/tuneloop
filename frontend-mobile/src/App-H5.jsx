@@ -115,6 +115,7 @@ import RepairScan from './pages/RepairScan'
 import OrderDetail from './pages/OrderDetail'
 import ReturnSettlement from './pages/ReturnSettlement'
 import MembershipCenter from './pages/MembershipCenter'
+import MembershipHandbook from './pages/MembershipHandbook'
 import TransitWorkbench from './pages/TransitWorkbench'
 import TransitReceive from './pages/TransitReceive'
 import TransitShip from './pages/TransitShip'
@@ -334,6 +335,7 @@ function App() {
         <Route path="/return-settlement/:orderId" element={<ProtectedRoute><PathParamRedirect to="/return-settlement" pathParam="orderId" queryParam="order_id" /></ProtectedRoute>} />
         <Route path="/return-settlement" element={<ProtectedRoute><ReturnSettlement /></ProtectedRoute>} />
         <Route path="/membership" element={<ProtectedRoute><MembershipCenter /></ProtectedRoute>} />
+        <Route path="/membership-handbook" element={<ProtectedRoute><MembershipHandbook /></ProtectedRoute>} />
         <Route path="/transit-workbench" element={<ProtectedRoute><TransitWorkbench /></ProtectedRoute>} />
         <Route path="/transit-receive" element={<ProtectedRoute><TransitReceive /></ProtectedRoute>} />
         <Route path="/transit-ship" element={<ProtectedRoute><TransitShip /></ProtectedRoute>} />
