@@ -5,11 +5,11 @@
   "commit": "49aeabf5b99e39c65e42bc389d2e4e7b0a9a1e3b",
   "dirty": false,
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness",
-    "api-path-check",
-    "contract-check"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
   ],
   "rows": [
     {
