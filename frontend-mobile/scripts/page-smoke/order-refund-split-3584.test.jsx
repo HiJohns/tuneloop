@@ -8,7 +8,7 @@
 //     formatRefundMethodLabel rows (现金退款（微信） -¥5.00 / 乐币退还 -¥2.00);
 //   * formatRefundMethodLabel fail-safe and mixed-WeChat negative detector stay.
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup, waitFor } from '@testing-library/react'
+import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { fixtures } from './fixtures'
 import { customerToken } from './mock-platform'
@@ -208,6 +208,14 @@ describe('#3584 R3 H5 order detail split refund display', () => {
       </MemoryRouter>,
     )
 
+    // #3761: split settlement defaults collapsed; assert collapsed, then expand.
+    await waitFor(() => {
+      expect(document.body.querySelector('[data-testid="settlement-toggle-split"]')).toBeTruthy()
+    }, { timeout: 20000 })
+    expect(document.body.querySelector('[data-testid="settlement-content-split"]')).toBeNull()
+    const splitToggle = document.body.querySelector('[data-testid="settlement-toggle-split"]')
+    if (splitToggle) fireEvent.click(splitToggle)
+
     await waitFor(() => {
       expect(hasRow(collectRows(), '应退现金', '¥5.00')).toBe(true)
     }, { timeout: 20000 })
@@ -264,6 +272,13 @@ describe('#3584 R3 weapp order detail split refund display', () => {
     // index.weapp purges legacy session keys on module import; restore identity afterwards.
     setIdentity()
     render(<WeappOrderDetail />)
+
+    await waitFor(() => {
+      expect(document.body.querySelector('[data-testid="settlement-toggle-split"]')).toBeTruthy()
+    }, { timeout: 20000 })
+    expect(document.body.querySelector('[data-testid="settlement-content-split"]')).toBeNull()
+    const splitToggle = document.body.querySelector('[data-testid="settlement-toggle-split"]')
+    if (splitToggle) fireEvent.click(splitToggle)
 
     await waitFor(() => {
       expect(hasRow(collectRows(), '应退现金', '¥5.00')).toBe(true)

@@ -17,6 +17,8 @@ import {
   refundStatusText,
   refundStatusColor,
   staffShortfallNotice,
+  SETTLEMENT_SECTION_DEFAULT_EXPANDED,
+  sectionToggleSymbol,
 } from '../utils/settlementPresentation.mjs'
 import Taro from '@tarojs/taro'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -152,6 +154,9 @@ export default function OrderDetail() {
   const [logPage, setLogPage] = useState(1)
   const [logHasMore, setLogHasMore] = useState(false)
   const [showContract, setShowContract] = useState(false)
+  const [paidExpanded, setPaidExpanded] = useState(SETTLEMENT_SECTION_DEFAULT_EXPANDED)
+  const [payableExpanded, setPayableExpanded] = useState(SETTLEMENT_SECTION_DEFAULT_EXPANDED)
+  const [splitExpanded, setSplitExpanded] = useState(SETTLEMENT_SECTION_DEFAULT_EXPANDED)
   // #3428: 担保协议状态（required=false = 无适用模板 → 不渲染卡片）
   const [agreement, setAgreement] = useState(null)
   // #3427: 协议实例 PDF 下载（loading/错误来自后端 message）
@@ -653,7 +658,18 @@ export default function OrderDetail() {
             <>
               {/* ① 实付部分 */}
               <View data-testid="settlement-section-paid">
-                <Text className="text-xs font-bold text-zinc-400 mt-3">{SETTLEMENT_TEXT.sections.paid}</Text>
+                <View
+                  data-testid="settlement-toggle-paid"
+                  role="button"
+                  aria-expanded={paidExpanded}
+                  onClick={() => setPaidExpanded((v) => !v)}
+                  className="flex items-center justify-between mt-3 cursor-pointer"
+                >
+                  <Text data-testid="settlement-title-paid" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{SETTLEMENT_TEXT.sections.paid}</Text>
+                  <Text data-testid="settlement-toggle-icon-paid" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{sectionToggleSymbol(paidExpanded)}</Text>
+                </View>
+                {paidExpanded && (
+                <View data-testid="settlement-content-paid">
                 <FeeRow
                   label={`${SETTLEMENT_TEXT.labels.contractRent}${order.fee_detail.paid_block?.contract_rent?.date ? `（${formatBeijingDate(order.fee_detail.paid_block.contract_rent.date)}）` : ''}`}
                   value={formatMoney(order.fee_detail.paid_block?.contract_rent?.amount)}
@@ -744,11 +760,24 @@ export default function OrderDetail() {
                     )}
                   </View>
                 )}
+                </View>
+                )}
               </View>
 
               {/* ② 实际应付部分 */}
               <View data-testid="settlement-section-payable">
-                <Text className="text-xs font-bold text-zinc-400 mt-3">{SETTLEMENT_TEXT.sections.payable}</Text>
+                <View
+                  data-testid="settlement-toggle-payable"
+                  role="button"
+                  aria-expanded={payableExpanded}
+                  onClick={() => setPayableExpanded((v) => !v)}
+                  className="flex items-center justify-between mt-3 cursor-pointer"
+                >
+                  <Text data-testid="settlement-title-payable" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{SETTLEMENT_TEXT.sections.payable}</Text>
+                  <Text data-testid="settlement-toggle-icon-payable" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{sectionToggleSymbol(payableExpanded)}</Text>
+                </View>
+                {payableExpanded && (
+                <View data-testid="settlement-content-payable">
                 <FeeRow
                   label={SETTLEMENT_TEXT.labels.actualRent}
                   value={formatMoney(order.fee_detail.payable_block?.actual_rent?.amount)}
@@ -835,12 +864,25 @@ export default function OrderDetail() {
                     />
                   </View>
                 )}
+                </View>
+                )}
               </View>
 
               {/* ③ 分账结算（乐币明细 + 现金明细，方向唯一） */}
               {hasAccounts && (
                 <View data-testid="settlement-section-split">
-                  <Text className="text-xs font-bold text-zinc-400 mt-3">{SETTLEMENT_TEXT.sections.split}</Text>
+                  <View
+                    data-testid="settlement-toggle-split"
+                    role="button"
+                    aria-expanded={splitExpanded}
+                    onClick={() => setSplitExpanded((v) => !v)}
+                    className="flex items-center justify-between mt-3 cursor-pointer"
+                  >
+                    <Text data-testid="settlement-title-split" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{SETTLEMENT_TEXT.sections.split}</Text>
+                    <Text data-testid="settlement-toggle-icon-split" className="text-sm font-black" style={{ color: SETTLEMENT_COLORS.black }}>{sectionToggleSymbol(splitExpanded)}</Text>
+                  </View>
+                  {splitExpanded && (
+                  <View data-testid="settlement-content-split">
                   <Text className="text-xs font-bold text-zinc-400 mt-2">{SETTLEMENT_TEXT.split.points}</Text>
                   <FeeRow
                     label={SETTLEMENT_TEXT.labels.splitPointsUsed}
@@ -907,6 +949,8 @@ export default function OrderDetail() {
                   )}
                   {cashDirection && cashDirection.key === 'none' && (
                     <Text data-testid="cash-direction-none" style={{ color: SETTLEMENT_COLORS.gray, fontSize: 13 }}>{cashDirection.label}</Text>
+                  )}
+                  </View>
                   )}
                 </View>
               )}
@@ -1130,7 +1174,7 @@ export default function OrderDetail() {
       {settlement && (
       <View data-testid="settlement-section-status" className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4">
         <View className="flex items-center justify-between mb-3">
-          <Text className="text-base font-black text-black">{SETTLEMENT_TEXT.sections.status}</Text>
+          <Text data-testid="settlement-title-status" className="text-base font-black text-black" style={{ color: SETTLEMENT_COLORS.black }}>{SETTLEMENT_TEXT.sections.status}</Text>
           {statusBadge && (
             <Text data-testid="settlement-status-badge" className="text-xs px-3 py-1 rounded-full font-black flex-shrink-0" style={{ color: statusBadge.color }}>
               {statusBadge.text}
