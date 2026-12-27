@@ -70,6 +70,7 @@ func ListMerchantOrders(c *gin.Context) {
 	// Build response list
 	type OrderItem struct {
 		ID               string  `json:"id"`
+		OrderNo          string  `json:"order_no"`
 		Status           string  `json:"status"`
 		InstrumentName   string  `json:"instrument_name"`
 		InstrumentSN     string  `json:"instrument_sn"`
@@ -129,6 +130,7 @@ func ListMerchantOrders(c *gin.Context) {
 		}
 		item := OrderItem{
 			ID:               o.ID,
+			OrderNo:          o.OrderNo,
 			Status:           o.Status,
 			UserID:           o.UserID,
 			UserVerifyStatus: verifyStatusMap[o.UserID],

@@ -3966,6 +3966,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **Additive 响应字段（#3515 D-9）**：`data` 追加只读字段 `deposit_credit_path`（`internal`/`payscore`，空=历史订单）、`credit_state`（支付分信用状态快照，空=未走支付分）、`invoice_applied`（bool）、`invoice_applied_at`（时间）。仅向后兼容扩展，不新增端点、不改变既有字段语义。
 
+**业务订单号（#3758）**：`data` 追加只读字段 `order_no`（业务订单号 `YL<YYYYMMDD>-<NNN>`；历史订单/未生成时为空串，不返回 UUID）。不新增端点、不改变既有字段可见性与语义。
+
 **日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
 
 **日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
@@ -3976,6 +3978,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "code": 20000,
   "data": {
     "id": "order-001",
+    "order_no": "YL20261223-005", // #3758 业务订单号（历史订单/未生成时为空串，不返回 UUID）
     "instrument": {
       "id": "instr-001",
       "name": "雅马哈立式钢琴 U1",
@@ -6414,7 +6417,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
-- `GET /api/merchant/orders`（员工订单列表）→ 每项 `user_id_verify_status`
+- `GET /api/merchant/orders`（员工订单列表）→ 每项 `user_id_verify_status`、`order_no`（#3758：列表项追加只读业务订单号，空串=历史无业务号；前端仅在无业务号时回退 UUID，不改变列表过滤/分页/可见范围）
 - **字段边界（R2 H2）**：仅返回聚合状态（角标/校验数据源）；**禁止返回** real_name/id_card_no/证件照/自拍素材（用户对商户不可见原则）
 - **N+1 优化（R2 H6）**：列表接口批量 IN 预查买家状态，禁止逐行查批次表
 
