@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3756,
+  "build": "1.0.694c7abfd176",
+  "commit": "694c7abfd176ce69ecc9105e645081a718230717",
+  "dirty": false,
+  "plan_sha256": "da55fbc42217489b60f1f4a52da9aa2bb4ac26f01d681584d28d4f861b184c16",
+  "environment": "heavy node worktree (branch issue-3756, base origin/develop 4bca87637); Go + PostgreSQL test fixture; Node v22; vitest jsdom real render; esbuild + headless Chromium DOM; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3756.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3756/R1-historical-fallback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`HIST_LEGACY_HTTP_200=1` `HIST_LEGACY_BLOCKS_KEPT=1` `HIST_LEGACY_ACCOUNTS_OMITTED=1` `HIST_LEGACY_CONSERVATION_FAIL_CLOSED=1` `HIST_UNSETTLED_FAIL_CLOSED=1` `HIST_LEGACY_BACKFILL_OK=1` `BACKEND_BUILD_EXIT=0` `BACKEND_COMPILE_SMOKE_EXIT=0` `BACKEND_REGRESSION_TEST_EXIT=0` `R1_BACKEND_EXIT=0`",
+      "actual": "exit 0; HIST_LEGACY_HTTP_200=1 HIST_LEGACY_BLOCKS_KEPT=1 HIST_LEGACY_ACCOUNTS_OMITTED=1 HIST_LEGACY_CONSERVATION_FAIL_CLOSED=1 HIST_UNSETTLED_FAIL_CLOSED=1 HIST_LEGACY_BACKFILL_OK=1 BACKEND_BUILD_EXIT=0 BACKEND_COMPILE_SMOKE_EXIT=0 BACKEND_REGRESSION_TEST_EXIT=0 R1_BACKEND_EXIT=0 VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "历史失败订单详情仍 500；历史三段丢失；失败订单被填 accounts；守恒校验被放宽（computeSettlement 不报错）；未结算路径错误被吞；历史成功订单未回填 accounts；编译/回归失败；任一 token 非期望值",
+      "negative_result": "已执行负例检测：同一历史不一致夹具 computeSettlement 仍返回 ErrSettlementInvariantViolation（total refund 200 exceeds total paid 0），历史落库 breakdown 缺 accounts 时 buildFeeDetail 通过 GetOrder 返回 200 并保留 paid_block/payable_block/net_block 且省略 accounts 键；非历史/未结算路径 buildFeeDetail 仍返回 error；可重算历史订单三账户对象完整回填；go build/编译冒烟/既有回归全部 exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3756.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3756/R2-mobile-detail-error-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_500_ERROR_VISIBLE=1` `H5_500_NOT_NOT_FOUND=1` `H5_500_RETRY_VISIBLE=1` `H5_404_NOT_FOUND=1` `H5_LEGACY_NO_ACCOUNTS_OK=1` `WEAPP_500_ERROR_VISIBLE=1` `WEAPP_500_NOT_NOT_FOUND=1` `WEAPP_500_RETRY_VISIBLE=1` `WEAPP_404_NOT_FOUND=1` `WEAPP_LEGACY_NO_ACCOUNTS_OK=1` `MOBILE_EXISTING_REGRESSION=1` `R2_MOBILE_RENDER_EXIT=0`",
+      "actual": "exit 0; H5_500_ERROR_VISIBLE=1 H5_500_NOT_NOT_FOUND=1 H5_500_RETRY_VISIBLE=1 H5_404_NOT_FOUND=1 H5_LEGACY_NO_ACCOUNTS_OK=1 WEAPP_500_ERROR_VISIBLE=1 WEAPP_500_NOT_NOT_FOUND=1 WEAPP_500_RETRY_VISIBLE=1 WEAPP_404_NOT_FOUND=1 WEAPP_LEGACY_NO_ACCOUNTS_OK=1 MOBILE_EXISTING_REGRESSION=1 R2_MOBILE_RENDER_EXIT=0 VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "500 态出现「订单不存在」；500 态无「重试」或点击不重试；404 态不显示「订单不存在」；历史无账户 200 态崩溃/显示错误态；既有 3584/3747 回归失败；任一 token 非期望值",
+      "negative_result": "已执行负例检测：H5 与 weapp 500 态渲染「结算计算失败，请稍后重试」与重试按钮、不含「订单不存在」，点击重试后再次发起 GET；404 态显示「订单不存在」；历史 200 无 accounts 态渲染费用区块无错误态；既有 3584/3747 回归通过。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3756.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3756/R3-pc-detail-error-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_500_ERROR_VISIBLE=1` `PC_500_NOT_NOT_FOUND=1` `PC_500_RETRY_VISIBLE=1` `PC_404_NOT_FOUND=1` `PC_LEGACY_NO_ACCOUNTS_OK=1` `PC_UI_NO_JS_ERRORS=1` `R3_PC_RENDER_EXIT=0`",
+      "actual": "exit 0; PC_500_ERROR_VISIBLE=1 PC_500_NOT_NOT_FOUND=1 PC_500_RETRY_VISIBLE=1 PC_404_NOT_FOUND=1 PC_LEGACY_NO_ACCOUNTS_OK=1 PC_UI_NO_JS_ERRORS=1 R3_PC_RENDER_EXIT=0 VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "500 态显示 `订单不存在或无权查看`；500 态缺「重试」；404 态不显示不存在；历史无账户 200 态崩溃/错误态；JS runtime error；Chromium 缺失被当 PASS；任一 token 非期望值",
+      "negative_result": "已执行负例检测：PC headless Chromium 真实 DOM 500 态显示 `结算计算失败，请稍后重试` + 重试按钮且不含 `订单不存在或无权查看`；404 态显示不存在文案；历史无账户 200 态显示实付部分且无错误态；无 JS runtime error。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3756.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3756/R4-frontend-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`MOBILE_ESLINT_EXIT=0` `MOBILE_ESLINT_NO_UNDEF=0` `MOBILE_H5_BUILD_EXIT=0` `MOBILE_WEAPP_BUILD_EXIT=0` `WEAPP_RAW_HTML_COUNT=0` `PC_ESLINT_EXIT=0` `PC_ESLINT_NO_UNDEF=0` `PC_BUILD_EXIT=0` `R4_LINT_BUILD_EXIT=0`",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_NO_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 PC_ESLINT_EXIT=0 PC_ESLINT_NO_UNDEF=0 PC_BUILD_EXIT=0 R4_LINT_BUILD_EXIT=0 VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ESLint error/no-undef>0；H5/weapp/PC 构建非 0；wxml 原生 HTML 计数>0；任一 token 非期望值",
+      "negative_result": "已执行负例检测：移动端与 PC ESLint exit 0 且 no-undef=0；fresh build:h5 / build:weapp / PC build 均 exit 0；dist-weapp 非 base.wxml 命中原生 HTML 标签计数 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3756.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3756/R5-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_API_HISTORICAL_FALLBACK=1` `DOC_API_FAIL_CLOSED=1` `DOC_UI_MOBILE_ERROR_STATE=1` `DOC_UI_PC_ERROR_STATE=1` `R5_DOCS_EXIT=0`",
+      "actual": "exit 0; DOC_API_HISTORICAL_FALLBACK=1 DOC_API_FAIL_CLOSED=1 DOC_UI_MOBILE_ERROR_STATE=1 DOC_UI_PC_ERROR_STATE=1 R5_DOCS_EXIT=0 VERIFY_HIT=43 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "同左",
+      "negative": "api.md 缺历史缺账户只读降级或 fail-closed 说明；ui.md 缺移动端/PC 错误态说明；任一 token 非 1",
+      "negative_result": "已执行负例检测：api.md §6.5 含「历史结算分账户只读降级（#3756）」与「fail-closed 守恒校验不放宽」；ui.md §2.11 含移动端错误态（不得误报「订单不存在」）；§3.33 含 PC 仅 404/40400 显示不存在与重试。",
+      "pass": true
+    }
+  ]
+}
