@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3758,
+  "build": "1.0.94aa6fd42404",
+  "commit": "94aa6fd42404745d99357450c7249e4cfb147bbc",
+  "dirty": false,
+  "plan_sha256": "ec817dce94258439c799782ef5bc4e948ae9724fdda07a4927c70df161974d2a",
+  "environment": "heavy node worktree (branch issue-3758, base origin/develop 8508d292c); Node v22; headless Chromium DOM render with esbuild; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3758.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3758/R1-backend-order-no.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_BUILD_EXIT=0` `BACKEND_TARGETED_TEST_EXIT=0` `BACKEND_COMPILE_SMOKE_EXIT=0` `R1_BACKEND_EXIT=0`",
+      "actual": "exit 0; BACKEND_BUILD_EXIT=0 BACKEND_TARGETED_TEST_EXIT=0 BACKEND_COMPILE_SMOKE_EXIT=0 R1_BACKEND_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "4 个 token 取断言列值",
+      "negative": "列表/详情缺 `order_no` 键；历史订单 `order_no` 被填 UUID/非空；字段命名非 `order_no`；编译或定向测试失败；任一 token 非 0",
+      "negative_result": "负例断言已覆盖：历史订单 order_no 为空串且不等于 UUID；业务订单 order_no 不等于 UUID；列表与详情均按 JSON key order_no 解码断言通过",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3758.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3758/R2-pc-order-no-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DETAIL_ORDER_NO_VISIBLE=1` `DETAIL_BUSINESS_UUID_ABSENT=1` `DETAIL_LEGACY_FALLBACK=1` `LIST_ORDER_NO_VISIBLE=1` `LIST_LEGACY_FALLBACK=1` `LIST_BUSINESS_UUID_ABSENT=1` `PC_UI_NO_JS_ERRORS=1` `PC_UI_RENDER_EXIT=0`",
+      "actual": "exit 0; DETAIL_ORDER_NO_VISIBLE=1 DETAIL_BUSINESS_UUID_ABSENT=1 DETAIL_LEGACY_FALLBACK=1 LIST_ORDER_NO_VISIBLE=1 LIST_LEGACY_FALLBACK=1 LIST_BUSINESS_UUID_ABSENT=1 PC_UI_NO_JS_ERRORS=1 PC_UI_RENDER_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "列表/详情业务行显示 UUID；未显示 `YL...`；历史订单未回退 UUID；出现 JS runtime error；任一 token 反向",
+      "negative_result": "负例断言已覆盖：业务详情页全文不含完整 UUID；列表业务行不含 UUID 前 8 位；历史详情与列表历史行回退显示 UUID；无 JS runtime error",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3758.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3758/R3-pc-wiring-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LIST_ORDER_NO_FALLBACK_OK=1` `DETAIL_ORDER_NO_FALLBACK_OK=1` `NEGATIVE_MUTATION_CAUGHT=1` `PC_WIRING_TEST_EXIT=0` `PC_EXISTING_TESTS_EXIT=0` `R3_PC_TESTS_EXIT=0`",
+      "actual": "exit 0; LIST_ORDER_NO_FALLBACK_OK=1 DETAIL_ORDER_NO_FALLBACK_OK=1 NEGATIVE_MUTATION_CAUGHT=1 PC_WIRING_TEST_EXIT=0 PC_EXISTING_TESTS_EXIT=0 R3_PC_TESTS_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "源码接线缺失或顺序反转；变异负例未被捕获；既有 #3515/#3516/#3746 PC 测试失败；任一 token 非期望值",
+      "negative_result": "变异负例已捕获：删除列表 r.order_no 优先、详情标题/订单号两处 order.order_no 优先后 evaluateList/evaluateDetail 均判红；既有 #3515/#3516/#3746 PC 测试通过",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3758.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3758/R4-pc-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PC_ESLINT_EXIT=0` `PC_ESLINT_NO_UNDEF=0` `PC_BUILD_EXIT=0` `R4_LINT_BUILD_EXIT=0`",
+      "actual": "exit 0; PC_ESLINT_EXIT=0 PC_ESLINT_NO_UNDEF=0 PC_BUILD_EXIT=0 R4_LINT_BUILD_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "4 个 token 取断言列值",
+      "negative": "ESLint error 或 no-undef>0；`npm run build` 非 0；任一 token 反向",
+      "negative_result": "负例检查：ESLint no-undef=0 且 exit 0；fresh npm run build exit 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3758.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3758/R5-api-doc-order-no.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`API_DOC_DETAIL_ORDER_NO=1` `API_DOC_LIST_ORDER_NO=1` `API_DOC_CHECK_EXIT=0`",
+      "actual": "exit 0; API_DOC_DETAIL_ORDER_NO=1 API_DOC_LIST_ORDER_NO=1 API_DOC_CHECK_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "3 个 token 取断言列值",
+      "negative": "`docs/spec/api/api.md` 缺 §6.5 `order_no` 或员工列表 `order_no` 附注；任一 token 非 1",
+      "negative_result": "静态负例断言：§6.5 含 \"order_no\" 字段且员工订单列表说明含 GET /api/merchant/orders 的 order_no；否则对应 token 为 0",
+      "pass": true
+    }
+  ]
+}
