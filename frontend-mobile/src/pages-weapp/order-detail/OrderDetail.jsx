@@ -923,7 +923,7 @@ export default function OrderDetail() {
                 )}
               </View>
               {order.settlement.refund_method && (
-                <Row label={SETTLEMENT_TEXT.labels.refundMethod} value={order.settlement.refund_method} />
+                <Row label={SETTLEMENT_TEXT.labels.refundMethod} value={formatRefundMethodLabel(order.settlement.refund_method)} valueTestId="refund-method" />
               )}
               {order.settlement.refund_status && (
                 <Row

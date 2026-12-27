@@ -676,7 +676,7 @@ export default function OrderDetail() {
         >
           <Descriptions column={2} size="small">
             {settlement && settlement.refund_method && (
-              <Descriptions.Item label={SETTLEMENT_TEXT.labels.refundMethod}>{settlement.refund_method}</Descriptions.Item>
+              <Descriptions.Item label={SETTLEMENT_TEXT.labels.refundMethod}><span data-testid="refund-method">{formatRefundMethodLabel(settlement.refund_method)}</span></Descriptions.Item>
             )}
             {settlement && settlement.refund_status && (
               <Descriptions.Item label={SETTLEMENT_TEXT.labels.refundStatus}>

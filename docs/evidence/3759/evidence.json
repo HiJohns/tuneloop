@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3759,
+  "build": "1.0.4cb0e069cc34",
+  "commit": "4cb0e069cc34da0be8106f2428ed0670b2e2861d",
+  "dirty": false,
+  "plan_sha256": "d1ea15042274a36186fbaa178c4f62eaac356921f46c44c58937e0bf3c7e4cd6",
+  "environment": "heavy node worktree (branch issue-3759, base origin/develop 0e80b5bdd); Node v22; headless Chromium DOM render with esbuild; vitest/jsdom H5+weapp render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3759.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3759/R1-pc-refund-method-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_REFUND_METHOD_WECHAT=1 PC_REFUND_METHOD_CASH=1 PC_REFUND_METHOD_GIFT=1 PC_REFUND_METHOD_EMPTY=1 PC_REFUND_METHOD_UNKNOWN=1 PC_RAW_METHOD_ABSENT=1 PC_NO_JS_ERRORS=1 PC_RENDER_EXIT=0",
+      "actual": "exit 0; PC_REFUND_METHOD_WECHAT=1 PC_REFUND_METHOD_CASH=1 PC_REFUND_METHOD_GIFT=1 PC_REFUND_METHOD_EMPTY=1 PC_REFUND_METHOD_UNKNOWN=1 PC_RAW_METHOD_ABSENT=1 PC_NO_JS_ERRORS=1 PC_RENDER_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "显示原值 wechat_pay 或其他 snake_case；空值出现退款方式行；未知值非「退款」；页面有 JS 错误；任一 token 反向",
+      "negative_result": "已执行负例检测：PC 真实 Chromium DOM 渲染 5 个 fixture；wechat_pay/cash_withdrawal/gift_points 分别显示现金退款（微信）/现金退款/乐币退还；空值不渲染退款方式行且无 refund-method 节点；未知 legacy_channel 显示退款；页面文本不含任何原始 snake_case 值；无 JS error。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3759.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3759/R2-mobile-h5-refund-method-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；H5_REFUND_METHOD_WECHAT=1 H5_REFUND_METHOD_CASH=1 H5_REFUND_METHOD_GIFT=1 H5_REFUND_METHOD_EMPTY=1 H5_REFUND_METHOD_UNKNOWN=1 H5_RAW_METHOD_ABSENT=1 H5_RENDER_EXIT=0",
+      "actual": "exit 0; H5_REFUND_METHOD_WECHAT=1 H5_REFUND_METHOD_CASH=1 H5_REFUND_METHOD_GIFT=1 H5_REFUND_METHOD_EMPTY=1 H5_REFUND_METHOD_UNKNOWN=1 H5_RAW_METHOD_ABSENT=1 H5_RENDER_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "H5 显示原始 snake_case；空值出现行；未知值非「退款」；任一映射值不匹配；任一 token 反向",
+      "negative_result": "已执行负例检测：H5 真实 render( 5 个 fixture；wechat_pay/cash_withdrawal/gift_points 显示对应中文；空值无 refund-method 节点且无退款方式标签；未知 legacy_channel 显示退款；页面文本不含任何原始 snake_case 值。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3759.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3759/R3-mobile-weapp-refund-method-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；WEAPP_REFUND_METHOD_WECHAT=1 WEAPP_REFUND_METHOD_CASH=1 WEAPP_REFUND_METHOD_GIFT=1 WEAPP_REFUND_METHOD_EMPTY=1 WEAPP_REFUND_METHOD_UNKNOWN=1 WEAPP_RAW_METHOD_ABSENT=1 WEAPP_RENDER_EXIT=0",
+      "actual": "exit 0; WEAPP_REFUND_METHOD_WECHAT=1 WEAPP_REFUND_METHOD_CASH=1 WEAPP_REFUND_METHOD_GIFT=1 WEAPP_REFUND_METHOD_EMPTY=1 WEAPP_REFUND_METHOD_UNKNOWN=1 WEAPP_RAW_METHOD_ABSENT=1 WEAPP_RENDER_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "weapp 显示原始 snake_case；空值出现行；未知值非「退款」；任一映射值不匹配；任一 token 反向",
+      "negative_result": "已执行负例检测：weapp 真实 render( + platform mock 5 个 fixture；wechat_pay/cash_withdrawal/gift_points 显示对应中文；空值无 refund-method 节点且无退款方式标签；未知 legacy_channel 显示退款；页面文本不含任何原始 snake_case 值。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3759.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3759/R4-regression-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_UNIT_TEST_EXIT=0 PC_EXISTING_TESTS_EXIT=0 MOBILE_UNIT_TEST_EXIT=0 MOBILE_EXISTING_TESTS_EXIT=0 R4_REGRESSION_EXIT=0",
+      "actual": "exit 0; PC_UNIT_TEST_EXIT=0 PC_EXISTING_TESTS_EXIT=0 MOBILE_UNIT_TEST_EXIT=0 MOBILE_EXISTING_TESTS_EXIT=0 R4_REGRESSION_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "任一测试文件失败/缺失；既有回归失败；纯函数映射断言失败；任一 token 非 0",
+      "negative_result": "已执行回归与负例检查：新增 PC 纯函数/源码守卫测试与移动端 H5/weapp 测试全部通过；#3746/#3515/#3516/#3747/#3584/#3710/#3619 既有回归通过（#3710 静态断言因 #3746 将标签字面量迁至 settlementPresentation helper 而更新定位，语义仍为退款处理中/退款失败）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3759.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3759/R5-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_ESLINT_EXIT=0 PC_BUILD_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 MOBILE_WEAPP_RAW_HTML_COUNT=0 R5_LINT_BUILD_EXIT=0",
+      "actual": "exit 0; PC_ESLINT_EXIT=0 PC_BUILD_EXIT=0 MOBILE_ESLINT_EXIT=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 MOBILE_WEAPP_RAW_HTML_COUNT=0 R5_LINT_BUILD_EXIT=0; VERIFY: PASS; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "ESLint error/no-undef；PC 或 H5/weapp build 非 0；wxml 原生 HTML 标签计数非 0；任一 token 非期望值",
+      "negative_result": "已执行静态负例检查：PC/移动改动源文件 ESLint exit 0；PC fresh build 与移动端 fresh build:h5/build:weapp 均 exit 0；wxml 原生 HTML 交互/媒体标签探针命中文件数 0。",
+      "pass": true
+    }
+  ]
+}
