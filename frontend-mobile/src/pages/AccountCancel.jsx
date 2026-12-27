@@ -376,9 +376,10 @@ export default function AccountCancel() {
                   登录密码
                 </Text>
               </View>
-              <View className="mt-3 border border-zinc-200 rounded-xl p-3">
+              <View className="mt-3">
                 <Input
-                  className="text-sm text-zinc-800"
+                  className="w-full border border-zinc-200 rounded-xl text-sm text-zinc-800"
+                  style={{ width: '100%', height: 48, paddingLeft: 12, paddingRight: 12, boxSizing: 'border-box' }}
                   type="password"
                   value={password}
                   placeholder="登录密码（微信登录账户可留空）"
