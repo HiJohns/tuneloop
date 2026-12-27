@@ -1,4 +1,4 @@
-# build=1.0.a4f24c5cd6b4 # commit=a4f24c5cd6b42e77f44097f9cee0690e1e12cc69 # dirty=false
+# build=1.0.2baf60a5bdcf # commit=2baf60a5bdcf8c5c28e10750ccb14d08c9c35cc9 # dirty=false
 # r1 node_test_rc=0
 POST_AUTH_REDIRECT_SAVE_OK=1
 # CHECK:POST_AUTH_REDIRECT_SAVE_OK=OK
