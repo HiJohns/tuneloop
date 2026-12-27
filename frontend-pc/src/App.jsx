@@ -17,6 +17,7 @@ import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
+import { saveCurrentPostAuthRedirect, consumePostAuthRedirect, clearPostAuthRedirect } from './utils/authRedirect'
 import { readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { buildTopbarIdentity } from './utils/identity'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, INVENTORY_STOCK_PERMISSION, REPAIR_LIST_PERMISSION, REPAIR_MENU_LABEL, REPAIR_ROUTE_TITLE } from './config/menuPermissions'
@@ -102,6 +103,8 @@ function buildIAMLoginURL() {
 }
 
 function handleLogout() {
+  // #3782: active logout clears any saved deep-link target
+  clearPostAuthRedirect()
   // Clear localStorage
   localStorage.removeItem('token')
   localStorage.removeItem('token_expiry')
@@ -145,6 +148,7 @@ function MainLayout() {
   // start, direct=true) or stay on the page with a session-expired overlay
   // (session loss — keeps the frontend error scene alive for debugging).
   const redirectToIAMLogin = (direct) => {
+    if (direct) saveCurrentPostAuthRedirect()
     localStorage.removeItem('token')
     localStorage.removeItem('token_expiry')
     localStorage.removeItem('refresh_token')
@@ -924,8 +928,7 @@ function OAuthCallback() {
     const existingToken = getToken()
     if (existingToken) {
       console.log('%c[CALLBACK DEBUG] Token already exists, skipping exchange', 'color: teal;', { tokenType: existingToken.includes('.') ? 'JWT' : 'opaque' })
-      const redirectTo = sessionStorage.getItem('post_auth_redirect') || '/'
-      sessionStorage.removeItem('post_auth_redirect')
+      const redirectTo = consumePostAuthRedirect()
       window.location.href = redirectTo
       return
     }
@@ -998,9 +1001,8 @@ function OAuthCallback() {
             localStorage.setItem('user_role', tokenData.role)
           }
 
-          const redirectTo = sessionStorage.getItem('post_auth_redirect') || '/'
+          const redirectTo = consumePostAuthRedirect()
           console.log('%c[CALLBACK DEBUG] redirecting to', 'color: green;', { redirectTo, localStorageHasToken: !!localStorage.getItem('token') })
-          sessionStorage.removeItem('post_auth_redirect')
           window.location.href = redirectTo
         } else {
           console.error('%c[CALLBACK DEBUG] no access_token in response', 'color: red;', responseData)
