@@ -155,11 +155,15 @@ collect_tokens() {
   local log="$1" tokens_file="$WORK/tokens-$(basename "$log").txt"
   shift
   grep -oE "($(IFS='|'; printf '%s' "$*"))=[0-9-]+" "$log" > "$tokens_file" 2>/dev/null || true
-  local token v failed=0
+  local token v want failed=0
   for token in "$@"; do
     v="$(tok "$tokens_file" "$token")"
+    want=1
+    case "$token" in
+      H5_ACCOUNT_SELECT_CONTEXTS|H5_ACCOUNT_SELECT_STORED_COUNT) want=4 ;;
+    esac
     emit "$token" "$v"
-    expect "$token" "$v" 1 || failed=1
+    expect "$token" "$v" "$want" || failed=1
   done
   return "$failed"
 }
