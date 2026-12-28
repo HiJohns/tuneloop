@@ -11,7 +11,7 @@
 #   r3  docs/evidence/3795/R3-regression.txt
 #       Node 22 ESLint（no-undef=0）+ 全量 page-smoke 回归
 #   r4  docs/evidence/3795/R4-build.txt
-#       fresh build:h5 + build:weapp + 产物存在性 + weapp wxml 原生 HTML 探针
+#       fresh build:h5 (Taro) + build (vite) + build:weapp + 产物存在性 + weapp wxml 原生 HTML 探针
 #
 # 约定（#3046）：首行 provenance、末行 RESULT，token 唯一源 = docs/evidence/3795/plan.md。
 # =============================================================================
@@ -257,7 +257,7 @@ run_row() {
       if ! ensure_frontend_deps; then echo "MISSING_INFRA: frontend-mobile/node_modules missing" >&2; return 2; fi
       if ! node22_env >/dev/null; then return 2; fi
 
-      rm -rf "$MOBILE_DIR/dist-h5" "$MOBILE_DIR/dist-weapp"
+      rm -rf "$MOBILE_DIR/dist" "$MOBILE_DIR/dist-h5" "$MOBILE_DIR/dist-weapp"
       local h5_log="$WORK/r4-build-h5.log" h5_rc=0
       (
         cd "$MOBILE_DIR" || exit 2
@@ -270,6 +270,20 @@ run_row() {
       expect R4_H5_BUILD_EXIT "$h5_exit" 0 || failed=1
       if [ "$h5_rc" -ne 0 ]; then
         tail -n 40 "$h5_log" >&2 || true
+      fi
+
+      local vite_log="$WORK/r4-build-vite.log" vite_rc=0
+      (
+        cd "$MOBILE_DIR" || exit 2
+        heavy npm run build
+      ) > "$vite_log" 2>&1 || vite_rc=$?
+      local vite_exit=0
+      [ "$vite_rc" -eq 0 ] || vite_exit=1
+      info "r4 build_vite_rc=$vite_rc"
+      emit R4_H5_VITE_BUILD_EXIT "$vite_exit"
+      expect R4_H5_VITE_BUILD_EXIT "$vite_exit" 0 || failed=1
+      if [ "$vite_rc" -ne 0 ]; then
+        tail -n 40 "$vite_log" >&2 || true
       fi
 
       local weapp_log="$WORK/r4-build-weapp.log" weapp_rc=0
@@ -286,8 +300,9 @@ run_row() {
         tail -n 40 "$weapp_log" >&2 || true
       fi
 
-      local h5_index=0 page_js=0 raw_html_count=0
-      if [ -s "$MOBILE_DIR/dist-h5/index.html" ]; then h5_index=1; fi
+      local taro_app_js=0 h5_index=0 page_js=0 raw_html_count=0
+      if [ -s "$MOBILE_DIR/dist-h5/js/app.js" ]; then taro_app_js=1; fi
+      if [ -s "$MOBILE_DIR/dist/index.html" ]; then h5_index=1; fi
       if [ -f "$MOBILE_DIR/dist-weapp/pages-weapp/shipping-interface/index.js" ]; then page_js=1; fi
       if [ -d "$MOBILE_DIR/dist-weapp" ]; then
         raw_html_count="$(grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' "$MOBILE_DIR/dist-weapp" --include='*.wxml' 2>/dev/null | grep -v '/base.wxml$' | wc -l | tr -d ' ')"
@@ -295,10 +310,12 @@ run_row() {
       else
         raw_html_count=-1
       fi
-      info "r4 h5_index=$h5_index page_js=$page_js raw_html_count=$raw_html_count"
+      info "r4 taro_app_js=$taro_app_js h5_index=$h5_index page_js=$page_js raw_html_count=$raw_html_count"
+      emit R4_H5_TARO_APP_JS "$taro_app_js"
       emit R4_H5_INDEX "$h5_index"
       emit R4_WEAPP_PAGE_JS "$page_js"
       emit R4_WEAPP_RAW_HTML "$raw_html_count"
+      expect R4_H5_TARO_APP_JS "$taro_app_js" 1 || failed=1
       expect R4_H5_INDEX "$h5_index" 1 || failed=1
       expect R4_WEAPP_PAGE_JS "$page_js" 1 || failed=1
       expect R4_WEAPP_RAW_HTML "$raw_html_count" 0 || failed=1
