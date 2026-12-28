@@ -792,6 +792,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - `context` 必填（缺失 → `400 / 40002`）。
 - **exchange_token 模式**：携带 `exchange_token` 时转发 IAM password-login-select 端点，消费一次性凭证并按所选上下文签发 token；不要求登录态。
 - **已登录切换模式**：未携带 `exchange_token` 时要求当前请求已登录（`40104`），从 `Authorization: Bearer` / `token` cookie 取令牌，转发 IAM select-org 端点：组织上下文传 `{org_id}`；顾客上下文传 `{context:"customer", client_id:<IAM_NAMESPACE>_wechat}`（仅 `app_type=wechat` client 允许顾客上下文）。
+- **H5 复用既有端点（#3792）**：H5 个人中心与 `/account-select` 复用本端点的已登录 bearer 模式切换登录点（body `{context}`、`apiFetch` 自动带 `Authorization: Bearer <token>`）；不新增端点、字段或错误码；H5 无 `exchange_token` 模式入口。
 - 成功：`200 / 20000`，`data` 为 token 响应（`access_token`/`refresh_token`/`token_type`/`expires_in`），并设置 auth cookie。
 - 失败映射（不回显上游原文）：
   - 过期/已用 `exchange_token` → `401 / 40110`「登录凭证已过期，请重新登录」
@@ -819,6 +820,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 ```
 - contexts 复用与微信上下文列表相同的 #3243 展示契约（`loginContextsPayload3565` → `finalizeWxIdentityResponse` → `wxIdentityContextsJSON`），不另写第二套 label/排序逻辑。
 - 上游错误按 `login-select` 同一映射（无权 `403/40303`、上游异常 `502/50001`）。
+- **H5 复用既有端点（#3792）**：H5 个人中心（入口门槛 `contexts.length > 1`）与 `/account-select` 直接以 Bearer 调用本端点，复用 `contexts[].label` / `role_badges` / `rank`；不新增请求/响应字段或端点。
 
 ---
 

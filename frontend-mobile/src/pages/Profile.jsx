@@ -173,8 +173,28 @@ export default function Profile() {
   const [pendingQuoteCount, setPendingQuoteCount] = useState(0) // #2089: 师傅「待报价」角标
   const [pendingInvites, setPendingInvites] = useState([]) // #2216: 我的待接受定向邀请（无则不显示入口）
   const [refreshKey, setRefreshKey] = useState(0) // #2216: 接受邀请后重取身份
+  const [loginPointCount, setLoginPointCount] = useState(0) // #3792: H5 多登录点入口门槛
 
   const baseUrl = env.apiBaseUrl
+
+  // #3792: H5 多登录点入口门槛——仅已登录非游客读取 GET /api/auth/login-contexts；
+  // 游客/无 token 不请求；失败/异常 fail-closed 置 0（不阻断 Profile 其它数据）。
+  const fetchLoginPoints = useCallback(async () => {
+    const tk = getToken()
+    const claims = tk ? (parseJWT(tk) || {}) : {}
+    if (!tk || claims.role === 'GUEST') { setLoginPointCount(0); return }
+    try {
+      const resp = await apiFetch(`${baseUrl}/auth/login-contexts`)
+      const result = await resp.json()
+      if (result.code === 20000 && Array.isArray(result.data?.contexts)) {
+        setLoginPointCount(result.data.contexts.length)
+      } else {
+        setLoginPointCount(0)
+      }
+    } catch {
+      setLoginPointCount(0)
+    }
+  }, [baseUrl])
 
   // #2216: 「加入网点」入口仅在存在对我的 pending 定向邀请时显示。
   const fetchPendingInvites = useCallback(async () => {
@@ -188,6 +208,26 @@ export default function Profile() {
 
   useEffect(() => { fetchPendingInvites() }, [fetchPendingInvites])
 
+  const fetchUser = useCallback(async () => {
+    // #1903: guest state has no token — skip the protected call (#1620 stale UI)
+    if (!getToken()) { setUser(null); setLoading(false); return }
+    try {
+      const resp = await apiFetch(`${baseUrl}/users/me`)
+      const result = await resp.json()
+      if (result.code === 20000) setUser(result.data)
+    } catch (err) {
+      console.error('Failed to fetch user:', err)
+    }
+    setLoading(false)
+    // #2041: 实名认证通知直达待提交订单列表
+    try {
+      if (storage.getItem('open_pending_modal') === '1') {
+        storage.removeItem('open_pending_modal')
+        setShowPending(true)
+      }
+    } catch { /* 读取失败不影响页面 */ }
+  }, [baseUrl])
+
   useEffect(() => {
     // #1692: frontend package version (1.0.<git short hash>, injected at
     // build) is authoritative for version attribution; backend config
@@ -195,27 +235,20 @@ export default function Profile() {
     setAppVersion(env.version || '')
     const config = getAppConfig()
     if (!env.version && config?.version && config.version !== 'dev') setAppVersion(config.version)
-    const fetchUser = async () => {
-      // #1903: guest state has no token — skip the protected call (#1620 stale UI)
-      if (!getToken()) { setUser(null); setLoading(false); return }
-      try {
-        const resp = await apiFetch(`${baseUrl}/users/me`)
-        const result = await resp.json()
-        if (result.code === 20000) setUser(result.data)
-      } catch (err) {
-        console.error('Failed to fetch user:', err)
-      }
-      setLoading(false)
-      // #2041: 实名认证通知直达待提交订单列表
-      try {
-        if (storage.getItem('open_pending_modal') === '1') {
-          storage.removeItem('open_pending_modal')
-          setShowPending(true)
-        }
-      } catch { /* 读取失败不影响页面 */ }
-    }
     fetchUser()
-  }, [])
+    fetchLoginPoints()
+  }, [fetchUser, fetchLoginPoints])
+
+  // #3792: 切换登录点成功（loginSuccess）后刷新用户/登录点/角色，避免沿用旧上下文。
+  useEffect(() => {
+    const onLoginSuccess = () => {
+      fetchUser()
+      fetchLoginPoints()
+      setRefreshKey(k => k + 1)
+    }
+    eventBus.on('loginSuccess', onLoginSuccess)
+    return () => eventBus.off('loginSuccess', onLoginSuccess)
+  }, [fetchUser, fetchLoginPoints])
 
   // #2135: 未读数提升为组件作用域，供挂载/轮询/事件总线（unreadSync）共用
   const fetchUnread = useCallback(async () => {
@@ -239,6 +272,7 @@ export default function Profile() {
 
   const displayName = user?.nickname || user?.name || user?.username || '路人'
   const token = getToken()
+  const isGuest = !token || (parseJWT(token) || {}).role === 'GUEST'
   const isStaff = isStaffRole(token)
   // #2502 D6：头部徽标可见性单独判定（`role` 非空且非 USER/GUEST）；
   // 遗留「USER + oid/tid」token 下 `isStaffRole` 为真，但徽标不得展示组织名（R13）。
@@ -264,6 +298,9 @@ export default function Profile() {
   }, [fetchOrderCounts, isStaff])
 
   useDidShow(() => {
+    // #3792: 从 /account-select 返回或 bfcache 返回时刷新身份/登录点入口
+    fetchUser()
+    fetchLoginPoints()
     if (!isStaff) fetchOrderCounts()
   })
 
@@ -349,13 +386,25 @@ export default function Profile() {
                 </Text>
               )}
 
-              {/* 退出登录 — 与小程序一致，位于昵称下方（#1608） */}
-              <View
-                className="backdrop-blur-sm border border-zinc-100 text-amber-800 text-xs font-bold px-4 h-8 rounded-full shadow-sm flex items-center justify-center self-start mt-2"
-                style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}
-                onClick={handleLogout}
-              >
-                退出登录
+              {/* 退出登录 — 与小程序一致，位于昵称下方（#1608）；#3792 H5 多登录点右侧加「切换登录点」 */}
+              <View className="flex items-center gap-2 mt-2 self-start">
+                <View
+                  className="backdrop-blur-sm border border-zinc-100 text-amber-800 text-xs font-bold px-4 h-8 rounded-full shadow-sm flex items-center justify-center"
+                  style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}
+                  onClick={handleLogout}
+                >
+                  退出登录
+                </View>
+                {!isGuest && loginPointCount > 1 && (
+                  <View
+                    data-testid="profile-switch-login-point"
+                    className="backdrop-blur-sm border border-zinc-100 text-amber-800 text-xs font-bold px-4 h-8 rounded-full shadow-sm flex items-center justify-center"
+                    style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}
+                    onClick={() => navigate('/account-select')}
+                  >
+                    切换登录点
+                  </View>
+                )}
               </View>
             </View>
           </View>

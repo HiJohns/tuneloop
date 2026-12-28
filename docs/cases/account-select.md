@@ -225,6 +225,7 @@ steps:
 - **错误态与跨账号提示（#3601）**：已登录当前账号 `GET /auth/login-contexts` 失败/非 200/响应缺 `contexts` → 显示「无法加载当前账号登录点，请重试」+「重试」，**不回落**渲染微信绑定账号列表、不调用 `wx-accounts`，重试成功恢复；`?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏 → 显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending、不调用 `wx-accounts`；微信绑定账号与当前登录账号 `user_id` 不同 → 保留「当前微信绑定账号」分区并提示「该微信绑定账号与当前登录账号不同，切换后将使用该账号登录」，同 `user_id` 隐藏无提示；`member` 零权限影子组织关系不是登录点（`linwx1978@163.com` 正确为 3 组织 + 顾客 = 4 个登录点）。
 - **登录页 pending 校验与残留清理（#3601）**：`needs_context_selection` 响应不完整（空 `exchange_token` 或空 `contexts`）不写 `pwd_login_pending`、不跳转并 toast；合法 selection 清理 `wx_accounts_prefetched`/`wx_login_token` 后写 pending；直接 `access_token` 登录清理旧 `login_contexts`/`wx_accounts_prefetched`/`wx_login_token`。
 - **跨账号归属与徽标隔离（#3601）**：已登录切换页主标题固定「选择登录点」、副标题「当前账号有 N 个登录点」，微信绑定分区含归属行「微信账号：{name}」；`login_context` 写入附带 `user_id`，当前登录点徽标按 `user_id`/分区隔离（微信分区与 pending 行不显示「当前登录点」且保持可点击）。
+- **H5 登录点选择页（#3792）**：H5 `/account-select`（`frontend-mobile/src/pages/AccountSelect.jsx` + `pages/account-select/index.tsx` 薄壳）只展示当前账号登录点：调用既有 `GET /api/auth/login-contexts`（Bearer），复用共享纯函数 `buildLoginPoints` / `sortLoginPoints` / `currentLoginPointKey` / `isCurrentLoginPoint` 渲染服务端 `label` / `role_badges` / `rank`（组织在前、顾客最后），当前项显示「当前登录点」徽标；点击非当前项调用既有 `POST /api/auth/login-select {context}`（Bearer），成功写新 token / refresh（set-or-clear）/ `login_context`（带 `user_id`）/ `login_contexts` / 权限缓存并 `resetSiteRolesCache()`、`eventBus.emit('loginSuccess')`、`navigate('/profile', { replace: true })`；无 token/游客显示「请先登录」不请求；失败显示「无法加载当前账号登录点，请重试」+「重试」不回落；无微信绑定分区、用户名密码登录、注册为顾客入口（A37）。H5 个人中心入口仅多登录点显示；weapp 入口条件保持 #3487 常显。
 - 同一微信号的历史多条绑定（存量多户，兼容期）→ 双形态兼容展示，待 #2029 合并
 
 ## 注册页改造（两阶段会话制，weapp）
@@ -292,6 +293,7 @@ steps:
 - 优惠码：OREZ→¥0 直接完成（留痕）、ENO→¥0.99，金额后端计算
 - 会话恢复：未支付重进 → 「继续完成注册」恢复表单；未注册无缓存 → 「注册为会员」
 - 会员中心：所有已登录非游客（含纯顾客）均显示切换登录点；登录点选择页始终显示用户名密码登录（含纯顾客）；未登录三态按钮
+- **H5 登录点选择页（#3792）**：多登录点账号在 H5 个人中心显示「切换登录点」（单登录点/游客隐藏）并可进入 `/account-select` 切换当前账号登录点；切换后 token/refresh/login_context/login_contexts/权限/角色刷新并按新上下文回 Profile 渲染
 - 支付完成前无孤儿用户（users 表无记录）
 - 购物车合并去重
 - eslint 0 no-undef + H5/weapp build 通过
