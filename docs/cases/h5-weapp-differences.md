@@ -74,6 +74,7 @@
 | 本地会话存储的环境隔离（#3230） | localStorage 按 **origin** 天然隔离（`prewx` 与 `wx` 不同域，互不可见） | Taro Storage 按 **appid** 共用，故按构建期 `TARO_APP_API_BASE_URL` 派生 **键命名空间**（`pre:` / `prod:` / `<host>:`；`default`（本地 dev/jsdom 单环境）不加前缀，沿用 legacy 无前缀键名） | 两端等价：同一浏览器/同一 appid 下，预生产与生产的 `token`/`refresh_token`/`login_context(s)` 互不覆盖；升级前未加前缀的身份键一次性清理（需重新登录一次），非身份数据（购物车/搜索历史）同样随命名空间隔离、旧未加前缀值一次性不可读（#3230 R1/R2） |
 | 支付页订单标识键（#3399） | 入口一律传 `id=<维修单id或订单id>`（`MessageDetail` 的 H5 分支与 `RepairServiceDetail` 各入口一致） | 入口同样传 `id`；weapp 支付页兼容层另接受历史别名 `order_id`（`options.id` \| `options.order_id`） | 两端用户可见行为等价：同一业务传同一个键、载入同一份 `/pay/calculate` 数据（#3399 收敛键名分裂；H5 不接受 `order_id`） |
 | 维修服务单补缴支付明细（#3399） | `Payment.renderDetailsBlock` 的 `repair_service` 分支渲染 `details.items` 明细行 + 「合计」（金额取服务端 `items[].amount` / `total`，单位分） | 同语义分支（`pages-weapp/payment/Payment.jsx` 的 `repair_service`，用 Taro 组件渲染同一份服务端数据） | 两端均渲染 items + 「合计」（此前 H5 明细块整块空白，#3399 收敛） |
+| 个人中心会员等级行与会员中心入口（#3791） | 员工/商户/网点登录点不显示会员等级行与会员中心入口；顾客登录点仍显示（`!isStaff` 门控） | 同 H5（#2117 门控）：员工上下文隐藏、顾客显示 | 两端一致：H5 员工上下文泄漏会员等级行已收敛（#3791），登记防回归 |
 
 ## 3. 覆盖判定流程（每次平台差异相关改动）
 

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3791,
+  "build": "1.0.8f21995efc6a",
+  "commit": "8f21995efc6ae9a501078a60fe95de28ba8a97da",
+  "plan_sha256": "d0553a1a4ec67094936c98caca41a8c809f6195163115cf7a779f4ff213832cd",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3791, base origin/develop); Node 22.23.4; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3791.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3791/R1-membership-gate-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R1_H5_STAFF_MEMBERSHIP_HIDDEN=1 R1_H5_STAFF_MEMBER_CENTER_HIDDEN=1 R1_H5_CUSTOMER_MEMBERSHIP_SHOWN=1 R1_H5_CUSTOMER_MEMBER_CENTER_SHOWN=1 R1_WEAPP_STAFF_MEMBERSHIP_HIDDEN=1 R1_WEAPP_CUSTOMER_MEMBERSHIP_SHOWN=1 R1_SOURCE_GATE_PRESENT=1 R1_NEGATIVE_UNGATED_GUARD_REJECTS=1 R1_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_H5_STAFF_MEMBERSHIP_HIDDEN=1; R1_H5_STAFF_MEMBER_CENTER_HIDDEN=1; R1_H5_CUSTOMER_MEMBERSHIP_SHOWN=1; R1_H5_CUSTOMER_MEMBER_CENTER_SHOWN=1; R1_WEAPP_STAFF_MEMBERSHIP_HIDDEN=1; R1_WEAPP_CUSTOMER_MEMBERSHIP_SHOWN=1; R1_SOURCE_GATE_PRESENT=1; R1_NEGATIVE_UNGATED_GUARD_REJECTS=1; R1_VITEST_EXIT=0; provenance commit=8f21995efc6a dirty=false",
+      "expected": "9 个 token 取断言列值",
+      "negative": "修复前/缺门控时 H5 员工 body 出现「演奏家会员」或「会员中心」→ 对应隐藏 token 为 0；顾客被误隐藏 → 显示 token 为 0；weapp 对照回归 → weapp token 为 0；源码缺门控或合成未门控片段未被拒绝 → 守卫 token 为 0；任一用例失败 → R1_VITEST_EXIT 非 0",
+      "negative_result": "R1 可证伪负例：修复前 H5 员工 fixture 渲染 body 含「演奏家会员」→ R1_H5_STAFF_MEMBERSHIP_HIDDEN=0；未门控源码 / 合成旧表达式 `{user?.membership_level_id && (` 不满足 hasMembershipGate → R1_NEGATIVE_UNGATED_GUARD_REJECTS=0；当前修复后 8 个测试 token 均为 1 且 vitest exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3791.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3791/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_TARGETED_SMOKE_EXIT=0 R2_TARGETED_SMOKE_PASSED=1 R2_H5_BUILD_EXIT=0 R2_WEAPP_BUILD_EXIT=0 R2_WEAPP_RAW_HTML=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_ESLINT_EXIT=0; R2_ESLINT_UNDEF=0; R2_TARGETED_SMOKE_EXIT=0; R2_TARGETED_SMOKE_PASSED=1; R2_H5_BUILD_EXIT=0; R2_WEAPP_BUILD_EXIT=0; R2_WEAPP_RAW_HTML=0; provenance commit=8f21995efc6a dirty=false",
+      "expected": "7 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 no-undef 大于 0；5 文件定向 smoke 失败、无 passed 或含 failed；build:h5/build:weapp 非 0 或缺产物；wxml 探针命中非 0 原生 HTML 标签 → 对应 token 失配或 exit 非 0",
+      "negative_result": "R2 可证伪负例：runner 对 ESLint rc / no-undef 计数、5 文件 vitest 退出码与 passed/failed 输出、fresh dist 构建 rc、wxml 原生 HTML 命中文件数逐项断言，任一反向即 token 失配并令行 FAIL；当前 ESLint no-undef=0、5 文件 smoke passed、双构建 exit 0、wxml 探针计数 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3791.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3791/R3-doc-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R3_DOC_AUDIT_EXIT=0 R3_UI_SPEC_STAFF_MEMBERSHIP_HIDDEN=1 R3_UI_SPEC_CUSTOMER_MEMBERSHIP_SHOWN=1 R3_H5_WEAPP_DIFF_CONVERGED=1；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_DOC_AUDIT_EXIT=0; R3_UI_SPEC_STAFF_MEMBERSHIP_HIDDEN=1; R3_UI_SPEC_CUSTOMER_MEMBERSHIP_SHOWN=1; R3_H5_WEAPP_DIFF_CONVERGED=1; provenance commit=8f21995efc6a dirty=false",
+      "expected": "4 个 token 取断言列值",
+      "negative": "ui.md 缺员工隐藏或顾客显示条款 → 对应 token 归零；h5-weapp-differences 缺 #3791 登记行 → 一致行为登记 token 归零；文档读取/审计异常 → R3_DOC_AUDIT_EXIT 非 0",
+      "negative_result": "R3 可证伪负例：静态审计逐条 grep ui.md 的员工隐藏/顾客显示/两端一致/会员中心条款与 h5-weapp-differences §2.1 的 #3791 一致行为行，缺任一条款即 token=0 且 R3_DOC_AUDIT_EXIT=1；当前条款齐全、token 均为 1",
+      "pass": true
+    }
+  ]
+}
