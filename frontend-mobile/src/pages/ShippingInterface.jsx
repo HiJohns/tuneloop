@@ -200,23 +200,32 @@ export default function ShippingInterface() {
               <Scan size={18} />
               扫描乐器识别码
             </Text>
-            <View className="flex gap-2">
+            <View
+              data-testid="shipping-scan-row"
+              style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 8, boxSizing: 'border-box' }}
+            >
               <Input
+                data-testid="shipping-sn-input"
                 value={codeInput}
                 onInput={e => setCodeInput(getInputValue(e))}
                 placeholder="输入乐器 SN 或扫码"
                 className="flex-1 border rounded-lg px-3 py-2 text-sm"
+                style={{ flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0, boxSizing: 'border-box' }}
               />
               <Button
+                data-testid="shipping-query-btn"
                 onClick={() => handleLookupByCode(codeInput)}
                 disabled={lookupLoading || !codeInput.trim()}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-black"
+                style={{ flexShrink: 0, whiteSpace: 'nowrap', minWidth: '92px', boxSizing: 'border-box' }}
               >
                 <Text className="text-sm">{lookupLoading ? '查询中...' : '查询'}</Text>
               </Button>
               <Button
+                data-testid="shipping-scan-btn"
                 onClick={handleScan}
                 className="px-4 py-2 bg-black text-white rounded-lg text-sm font-black"
+                style={{ flexShrink: 0, boxSizing: 'border-box' }}
               >
                 <Scan size={18} />
               </Button>

@@ -1229,11 +1229,14 @@ API 来源：
 
 > **设置登录账号（#2446 / #3546）**：weapp-only 页面 `pages-weapp/credentials/index`；入口已**并入个人资料页**（§2.6.2），仅员工上下文（`isStaff`）且 `/users/me` 返回 `needs_credentials=true` 时显示，**纯顾客不显示**，个人中心不再保留独立 🔐 菜单行；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。H5 无入口（A22）。
 
-#### 2.6.4a 个人中心「切换登录点」按钮（weapp，头部，与「退出登录」并列）
+#### 2.6.4a 个人中心「切换登录点」按钮（头部，与「退出登录」并列）
 
-| 可见条件 | 文案 | 跳转 |
-|---------|------|------|
-| 所有已登录非游客（`!isGuest`）；#3487 纯顾客也显示 | 切换登录点 | `/pages-weapp/account-select/index` |
+| 端 | 可见条件 | 文案 | 跳转 |
+|----|---------|------|------|
+| weapp | 所有已登录非游客（`!isGuest`）；#3487 纯顾客也显示 | 切换登录点 | `/pages-weapp/account-select/index` |
+| H5（#3792） | 已登录非游客且当前账号 `GET /api/auth/login-contexts` 返回 `contexts.length > 1`；单登录点/游客/加载中/请求失败隐藏（fail-closed） | 切换登录点 | `/account-select` |
+
+> #3792：H5 入口与「退出登录」同一行位于其右侧，样式一致；入口门槛以 API 返回的 `contexts.length > 1` 为唯一权威（不读取本地 `login_contexts`）；`loginSuccess`/`useDidShow` 时重取 `/users/me` 与登录点。两端入口条件差异登记为 `docs/cases/h5-weapp-differences.md` A37。
 
 > #2081：一人多角账号（顾客+员工）以顾客上下文登录时此前无切换入口。多登录点账号登录必经登录点选择页（`/account-select`）选上下文，该页登录成功时将上下文列表落盘 `login_contexts`；`login_contexts` 在退出登录 / 会话失效降级时清除。
 > #3243 D6：文案统一为「切换登录点」（登录时选择的是登录点，不是身份）。
@@ -2080,7 +2083,8 @@ API 来源：
   - 前端只渲染 `role_badges.join(' · ')`；字段缺失（旧服务端 / legacy 响应）回退 `identityRoleText`（#2849 口径）
   - Owner 示例落点：商户 B 直属员工 + 技师 → 「员工 · 维修师傅」；网点 C 管理员 → 「网点管理员」
 - **D5 当前登录点**：读取本地 `login_context = {type, context}`，命中行显示「当前登录点」徽标，右侧按钮为「当前」且点击**不发起登录**；无记录（首次登录 / 历史会话）不显示徽标
-- **D6 切换入口**：个人中心「切换登录点」是唯一入口（所有已登录非游客 `!isGuest` 常显，#3487；纯顾客也显示）；PC 一次 OAuth 会话只绑定一个组织，无会话内切换语义，不做
+- **D6 切换入口**：个人中心「切换登录点」是唯一入口（weapp 所有已登录非游客 `!isGuest` 常显，#3487；纯顾客也显示；H5 仅多登录点，见下 #3792）；PC 一次 OAuth 会话只绑定一个组织，无会话内切换语义，不做
+- **H5 当前账号登录点切换（#3792）**：H5 入口仅在已登录非游客且 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 时显示（单登录点/游客/加载中/请求失败隐藏，fail-closed），点击跳 `/account-select`。H5 `/account-select`（`frontend-mobile/src/pages/AccountSelect.jsx` + `pages/account-select/index.tsx` 薄壳）只展示当前账号登录点：调用既有 `GET /api/auth/login-contexts`（Bearer），复用共享纯函数 `buildLoginPoints` / `sortLoginPoints` / `currentLoginPointKey` / `isCurrentLoginPoint` 渲染服务端 `label` / `role_badges` / `rank`（组织在前、顾客最后），当前项「当前登录点」徽标；点击非当前项调用既有 `POST /api/auth/login-select {context}`（Bearer），成功写新 token / refresh（set-or-clear）/ `login_context`（带 `user_id`）/ `login_contexts` / 权限缓存，`resetSiteRolesCache()` + `eventBus.emit('loginSuccess')` 并回 `/profile` 刷新用户、角色与会员展示；无 token/游客显示「请先登录」不请求；加载失败显示「无法加载当前账号登录点，请重试」+「重试」不回落；不提供微信绑定分区、用户名密码登录、注册为顾客入口（差异登记 A37）。
 - **PC 对齐（beaconiam#534）**：PC 选择组织页由 IAM 渲染，主文本已是 IAM 组织名（本单 label 同源目标）；其副标题中文职位、排序分组与徽标渲染由 `HiJohns/beaconiam#534` 落地，本仓不改 IAM 代码
 - **入口**：个人中心「切换登录点」（#3487：所有已登录非游客 `!isGuest` 始终显示，含纯顾客；按钮原名「切换账户」/「切换身份」已废弃）
 - **「用户名密码登录」入口**（#3487）：对所有账户构成（含纯顾客、空账户、员工/混合）始终显示，用于切换到其他已绑定账号或输入其他账号；账密登录成功后写 `login_context`、清除旧 `login_contexts` 与 `wx_accounts_prefetched` / `wx_login_token`

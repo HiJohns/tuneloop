@@ -128,6 +128,21 @@ export function currentLoginPointKey(loginContext) {
   return userId ? `user:${userId}:${suffix}` : suffix
 }
 
+// #3792：从 JWT claims 推导当前登录点（本地 login_context 缺失/跨账号/损坏时的兜底）。
+// `oid` 非空 → 组织登录点 `org:oid`；否则顾客登录点 `customer:customer`。
+// 非法/空对象（既无 user_id/sub 也无 oid）返回 null。不修改既有纯函数语义。
+export function loginContextFromClaims(claims) {
+  if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return null
+  const rawUserId = claims.user_id || claims.sub
+  const userId = rawUserId ? String(rawUserId) : ''
+  const oid = String(claims.oid || '').trim()
+  if (!oid && !userId) return null
+  const base = oid
+    ? { type: 'org', context: oid }
+    : { type: 'customer', context: 'customer' }
+  return userId ? { ...base, user_id: userId } : base
+}
+
 // 登录点是否就是当前登录点（`type` + `context`，顾客为 'customer'）。
 // #3601: `user:<user_id>:` keys additionally require the row user_id to match;
 // legacy keys without user_id keep the #3243 type+context behaviour (D9).
