@@ -380,7 +380,7 @@ export default function Profile() {
                   {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, jwtRole: (parseJWT(token) || {}).role, siteRoles: myRoles, isStaff: showStaffBadge })}
                 </Text>
               )}
-              {user?.membership_level_id && (
+              {!isStaff && user?.membership_level_id && (
                 <Text className="text-xs text-amber-700 mt-0.5">
                   {user.membership_level_name || `Level ${user.membership_level_id}`}
                 </Text>

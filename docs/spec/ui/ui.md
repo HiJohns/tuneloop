@@ -775,6 +775,7 @@ setInterval(() => {
 - **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。**#2849**：职位 = `role` ∪ 网点角色 ∪ `functional_roles`（单一 owner：`utils/identity.js`）；**商户级技师**（relation `role=repair_technician`、`fn_roles` 为空）显示「维修师傅」，不得回退成「员工」。
 - **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
 - **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
+- **会员等级行可见性（#2117 / #3791）**：仅顾客上下文（`!isStaff`）且 `/users/me.membership_level_id` 非空时在头部显示 `membership_level_name || Level <id>`；员工/商户/网点登录点不显示该行。H5 与 weapp 两端一致（同一门控口径）；「会员中心」入口同样仅顾客显示（`!isStaff`）。
 
 #### 顾客视图
 
@@ -3747,6 +3748,7 @@ const handleSyncUsersFromIAM = async () => {
 - 展示当前用户会员级别名称
 - 展示累计消费总额（total_spending）
 - 显示下一级别的消费缺口
+- 移动端「我的」（`Profile.jsx` / `pages-weapp/Profile.jsx`）仅顾客上下文展示会员等级行；员工/商户/网点登录点不显示（#2117 / #3791）；PC `UserProfile.jsx` 保持既有展示
 
 
 ---
