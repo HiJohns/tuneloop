@@ -7,6 +7,7 @@ import { Search, Truck } from 'lucide-react'
 import H5PageHeader from '../components/H5PageHeader'
 import { env, storage, getInputValue } from '../platform'
 import { photoSrc } from '../utils/media'
+import { safeBottomPadding } from '../utils/safeArea'
 import OptionSheet from '../components/OptionSheet'
 import { useInventoryManagerRole } from '../hooks/useInventoryManagerRole'
 
@@ -300,7 +301,7 @@ export default function StaffInstruments() {
         lowerThreshold={50}
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
       >
-        <View style={{ padding: '12px 16px 96px', boxSizing: 'border-box' }}>
+        <View style={{ paddingTop: '12px', paddingRight: '16px', paddingLeft: '16px', paddingBottom: safeBottomPadding(96), boxSizing: 'border-box' }}>
           {loading ? (
             <View className="text-center py-8 text-zinc-500 font-black">加载中...</View>
           ) : instruments.length === 0 ? (
@@ -356,22 +357,52 @@ export default function StaffInstruments() {
         </View>
       </ScrollView>
 
-      <View className="fixed bottom-6 right-6" style={{ zIndex: 20 }}>
-        {(() => {
-          const mapping = storage.getJSON('permission_mapping', {})
-          const cusPerm = parseInt(storage.getItem('user_cus_perm') || '0')
-          const bit = mapping['instrument:create']
-          const ok = bit !== undefined && (cusPerm & (1 << bit)) !== 0
-          return ok ? (
+      {(() => {
+        const mapping = storage.getJSON('permission_mapping', {})
+        const cusPerm = parseInt(storage.getItem('user_cus_perm') || '0')
+        const bit = mapping['instrument:create']
+        const ok = bit !== undefined && (cusPerm & (1 << bit)) !== 0
+        return ok ? (
+          <View
+            data-testid="staff-instruments-fab"
+            style={{
+              position: 'fixed',
+              right: '16px',
+              bottom: safeBottomPadding(16),
+              zIndex: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
+            }}
+          >
             <Button
+              data-testid="staff-instruments-fab-button"
               onClick={() => env.isMiniProgram ? Taro.navigateTo({ url: '/pages-weapp/staff-instrument-form/index' }) : navigate('/staff/instrument/new')}
-              className="w-14 h-14 bg-black text-white rounded-full shadow-lg flex items-center justify-center text-2xl"
+              style={{
+                width: '56px',
+                height: '56px',
+                margin: 0,
+                padding: 0,
+                borderRadius: '28px',
+                backgroundColor: '#000000',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '28px',
+                fontWeight: 'bold',
+                lineHeight: '28px',
+                border: 'none',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                boxSizing: 'border-box',
+              }}
             >
               +
             </Button>
-          ) : null
-        })()}
-      </View>
+          </View>
+        ) : null
+      })()}
 
       {picker?.kind === 'top' && (
         <OptionSheet

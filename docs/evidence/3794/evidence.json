@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3794,
+  "build": "1.0.ef849a62e012",
+  "commit": "ef849a62e0121407a8040f5a9a211ffd18c9c89f",
+  "plan_sha256": "2bde073c9e40f7ccb2376203b2c3f1bf6fcf6827dfaf05ffd102eff20dee84bf",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3794.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3794/R1-staff-instruments-fab.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_FAB_POSITION_FIXED=1` `R1_H5_FAB_OUTSIDE_SCROLL=1` `R1_H5_FAB_SAFE_BOTTOM=1` `R1_H5_FAB_STAYS_AFTER_SCROLL=1` `R1_H5_FAB_HIDDEN_WITHOUT_PERMISSION=1` `R1_H5_FAB_NAVIGATES_CREATE=1` `R1_WEAPP_FAB_POSITION_FIXED=1` `R1_WEAPP_FAB_SAFE_BOTTOM=1` `R1_WEAPP_FAB_NAVIGATES_CREATE=1` `R1_VITEST_EXIT=0`",
+      "expected": "10 个 token 取断言列值",
+      "negative": "仍仅用 Tailwind fixed 类无内联 position、FAB 被放进 ScrollView、bottom 缺 safe-area、滚动追加重挂载、无权限仍显示、点击不导航、weapp 路由错误 → 对应 token 归零；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "pass": true,
+      "actual": "exit 0; RESULT: PASS; R1_H5_FAB_POSITION_FIXED=1; R1_H5_FAB_OUTSIDE_SCROLL=1; R1_H5_FAB_SAFE_BOTTOM=1; R1_H5_FAB_STAYS_AFTER_SCROLL=1; R1_H5_FAB_HIDDEN_WITHOUT_PERMISSION=1; R1_H5_FAB_NAVIGATES_CREATE=1; R1_WEAPP_FAB_POSITION_FIXED=1; R1_WEAPP_FAB_SAFE_BOTTOM=1; R1_WEAPP_FAB_NAVIGATES_CREATE=1; R1_VITEST_EXIT=0; VERIFY_HIT=18; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=ef849a62e0121407a8040f5a9a211ffd18c9c89f dirty=false",
+      "negative_result": "All negative assertions executed in vitest (Tailwind-only className would leave inline position empty; FAB inside ScrollView / missing safe-area bottom / remount after scroll / permission bypass / wrong route each zero the matching token; vitest failure makes R1_VITEST_EXIT nonzero); none observed."
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3794.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3794/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ESLINT_EXIT=0` `R2_ESLINT_UNDEF=0` `R2_REGRESSION_TESTS=2` `R2_REGRESSION_EXIT=0` `R2_H5_BUILD_EXIT=0` `R2_WEAPP_BUILD_EXIT=0` `R2_WEAPP_RAW_HTML=0` `R2_STATIC_INLINE_FIXED=1`",
+      "expected": "8 个 token 取断言列值",
+      "negative": "ESLint 非 0/no-undef>0、既有回归失败或测试数≠2、H5/weapp fresh 构建失败、wxml 命中原生 HTML 交互/媒体标签、源码仍含旧 `fixed bottom-6 right-6` 或缺内联 fixed/safe-area → 对应 token 非期望值或 exit 非 0",
+      "pass": true,
+      "actual": "exit 0; RESULT: PASS; R2_ESLINT_EXIT=0; R2_ESLINT_UNDEF=0; R2_REGRESSION_TESTS=2; R2_REGRESSION_EXIT=0; R2_STATIC_INLINE_FIXED=1; R2_H5_BUILD_EXIT=0; R2_WEAPP_BUILD_EXIT=0; R2_WEAPP_RAW_HTML=0; VERIFY_HIT=18; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=ef849a62e0121407a8040f5a9a211ffd18c9c89f dirty=false",
+      "negative_result": "Runner fails on ESLint nonzero/no-undef>0, regression files != 2 or failing, stale dist reused (dist/dist-weapp removed before build), failed Vite H5/weapp build, raw HTML wxml hit, or legacy fixed/bottom-6/right-6 classes / missing inline fixed or safe-area source features; none observed."
+    }
+  ]
+}
