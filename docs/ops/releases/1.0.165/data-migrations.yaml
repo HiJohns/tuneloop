@@ -1,0 +1,63 @@
+# Release data-migration contract — 1.0.165 (machine-readable).
+# Companion manifest: docs/ops/releases/1.0.165/data-migration.md
+# Rule source: docs/ops/release-data-migration.md (§2.4 Applied Evidence, §4 contract).
+#
+# 本发布唯一数据变更：instrument_org_backfill_3246（instruments.org_id 幂等回填）。
+# 它位于自动迁移链 backend/database/migrations/，由 m.Up() 执行，因此登记为
+# legacy_schema_dml + execution.mode=schema_embedded；同一迁移不得再独立执行。
+release: "1.0.165"
+release_id: "release-1.0.165"
+schema_version: 20261225001
+
+required_data_migrations:
+  - instrument_org_backfill_3246
+
+data_changes:
+  - name: instrument_org_backfill_3246
+    data_version: 2
+    type: data
+    legacy_schema_dml: true
+    applied_evidence: schema_embedded
+    migration_version: 20261222001
+    migration_file: backend/database/migrations/20261222001_instrument_org_backfill_3246.up.sql
+    execution:
+      mode: schema_embedded
+      consistency_strategy: maintenance_window
+    artifact:
+      path: backend/database/migrations/20261222001_instrument_org_backfill_3246.up.sql
+      sha256: "b353f312db927a5685dfed997d203b12883c9e1eba8bd30258fcb79357cb227d"
+    executor:
+      version: "1.0.165"
+      digest: "schema_embedded:m.Up"
+    checksum: "sha256:2df6fb0d640c61befaeed8a0e28611fd81090b2d77b11e2eee89b476f151ef0e"
+    depends_on: []
+    compatibility:
+      components:
+        api:
+          min_version: "1.0.165"
+          old_version_supported: false
+    verification:
+      - id: instruments_org_nonnull_zero
+        description: "回填后 instruments.org_id 无 NULL（有站点取站点 org，无站点回退 tenant_id）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM instruments WHERE org_id IS NULL;"
+          expected: 0
+      - id: instrument_site_org_aligned_zero
+        description: "已绑定站点且站点有 org 的乐器，instruments.org_id 与 sites.org_id 差集为 0"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM instruments i JOIN sites s ON s.id = i.site_id WHERE s.org_id IS NOT NULL AND i.org_id IS DISTINCT FROM s.org_id;"
+          expected: 0
+    recovery:
+      data_change_strategy: forward_fix
+      compensation_required: false
+      compensation_definition: "down.sql 为 no-op（不反向清空 org_id）；异常时以新前向迁移修正并重跑 blocking 验证"
+
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
