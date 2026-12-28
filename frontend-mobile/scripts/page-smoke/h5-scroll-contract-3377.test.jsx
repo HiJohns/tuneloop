@@ -86,7 +86,8 @@ function recorder(names) {
 }
 
 // ---------------------------------------------------------------------------
-// 会员中心：根 ScrollView（h-screen）必须自己滚动，底部手册折叠条可达可点
+// 会员中心：根 ScrollView（h-screen）必须自己滚动，底部手册入口可达可点
+// （#3780 翻转为独立页入口：点击跳转 /membership-handbook）
 // ---------------------------------------------------------------------------
 const MEMBERSHIP_TOKENS = [
   'MEMBERSHIP_SCROLL_PRESENT',
@@ -121,12 +122,13 @@ describe('#3377-MEMBERSHIP 会员中心 H5 定高 ScrollView 契约', () => {
       <MemoryRouter initialEntries={['/membership']}>
         <Routes>
           <Route path="/membership" element={<MembershipCenter />} />
+          <Route path="/membership-handbook" element={<div>MEMBERSHIP_HANDBOOK_STUB_3377</div>} />
         </Routes>
       </MemoryRouter>
     )
   }
 
-  it('R1: 根容器 overflowY=auto，h-screen 与底色保留，底部手册折叠条为容器后代且可点', async () => {
+  it('R1: 根容器 overflowY=auto，h-screen 与底色保留，底部手册入口为容器后代且可点', async () => {
     const { container } = await renderMembership()
     await screen.findByText('消费总额')
 
@@ -152,20 +154,20 @@ describe('#3377-MEMBERSHIP 会员中心 H5 定高 ScrollView 契约', () => {
     rec.want('MEMBERSHIP_PROMO_BTN_IN_SCROLL', 1, scroll.contains(promoBtn) ? 1 : 0)
     expect(scroll.contains(promoBtn)).toBe(true)
 
-    // DOM 顺序最后一个可交互控件（页面最底部）= 手册折叠条，必须在容器内
+    // DOM 顺序最后一个可交互控件（页面最底部）= 手册入口，必须在容器内
     const last = lastInteractiveIn(document.body)
     emit(`# last_interactive=${last ? String(last.textContent || '').slice(0, 40) : '<none>'}`)
     const lastInScroll = Boolean(last) && scroll.contains(last)
     rec.want('MEMBERSHIP_BOTTOM_CARD_IN_SCROLL', 1, lastInScroll ? 1 : 0)
     expect(lastInScroll).toBe(true)
 
-    // 该控件可点：折叠条展开后出现「收起 ▲」
+    // 该控件可点：#3780 独立页入口点击后跳转 /membership-handbook
     const handbookTitle = screen.getByText('会员规则与权益手册')
     expect(scroll.contains(handbookTitle)).toBe(true)
     fireEvent.click(handbookTitle)
-    const collapsed = await screen.findByText('收起 ▲')
-    rec.want('MEMBERSHIP_HANDBOOK_CLICKABLE', 1, collapsed ? 1 : 0)
-    expect(collapsed).toBeTruthy()
+    const stub = await screen.findByText('MEMBERSHIP_HANDBOOK_STUB_3377')
+    rec.want('MEMBERSHIP_HANDBOOK_CLICKABLE', 1, stub ? 1 : 0)
+    expect(stub).toBeTruthy()
 
     casesPassed += 1
   })

@@ -6,23 +6,8 @@ import { env, dialog, navigation, toWeappRoute } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
-import RichContent from '../components/RichContent'
 import '../utils/text-encoder'
 import { t } from '../i18n'
-
-
-
-// 会员规则与权益手册 — backend-editable rich text (#1830 增量); the static
-// copy below stays as the fallback when no admin content exists yet,
-// consistent with current system mechanics; policy figures stay
-// admin-configurable.
-const HANDBOOK_SECTIONS = [
-  { title: '会员体系', body: '平台设初级 / 中级 / 高级三级会员，按跨商户累计消费金额自动升级，只升不降。' },
-  { title: '升级门槛', body: '累计实付消费达到对应档位门槛即自动升级，当前档位门槛见「会员权益」展示。' },
-  { title: '返现乐币', body: '每笔实付租单结算完成后，按当前档位返现比例赠送乐币；乐币按元计，可用于后续订单抵扣，具体抵扣上限以当期政策为准。' },
-  { title: '乐币使用', body: '下单支付时可使用乐币抵扣租金（抵用比例以当期系统配置为准）；乐币无现金价值、不可转让。' },
-  { title: '其他权益', body: '会员专属活动与权益更新，以平台公告及「会员权益」展示为准。' },
-]
 
 export default function MembershipCenter() {
   const [user, setUser] = useState(null)
@@ -32,9 +17,6 @@ export default function MembershipCenter() {
   const [showQR, setShowQR] = useState(false)
   const [refCode, setRefCode] = useState('')
   const [benefits, setBenefits] = useState([])
-  // #1830 增量: backend-editable handbook rich text (empty → static fallback)
-  const [handbookHtml, setHandbookHtml] = useState('')
-  const [showHandbook, setShowHandbook] = useState(false)
   const navigate = useNavigate()
   // Cross-end navigation (issue-1673): weapp has no react-router short paths;
   // central toWeappRoute maps H5 paths → /pages-weapp/... page urls.
@@ -125,21 +107,6 @@ export default function MembershipCenter() {
   }
 
   useEffect(() => { fetchUser() }, [])
-
-  // #1830 增量: fetch the admin-editable handbook (GET public settings).
-  // Empty/failed loads fall back to the static HANDBOOK_SECTIONS copy.
-  useEffect(() => {
-    let cancelled = false
-    const fetchHandbook = async () => {
-      try {
-        const res = await apiFetch(`${env.apiBaseUrl}/public/settings/membership_handbook`)
-        const r = await res.json()
-        if (!cancelled && r.code === 20000 && r.data?.value) setHandbookHtml(r.data.value)
-      } catch {}
-    }
-    fetchHandbook()
-    return () => { cancelled = true }
-  }, [])
 
   // Benefits follow the current membership level (#1830)
   useEffect(() => {
@@ -256,7 +223,7 @@ export default function MembershipCenter() {
       )}
 
       {/* 危险操作（#3612）：我的 → 会员中心 → 注销账号（独立页二次确认）。
-          位于推广二维码卡之后、会员手册卡之前，不改变 #3377「最后可交互控件 = 手册折叠条」。 */}
+          位于推广二维码卡之后、会员手册入口卡之前，保持 #3377「最后可交互控件 = 手册入口」。 */}
       <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-4" data-testid="account-cancel-entry-danger">
         <View
           className="flex justify-between items-center py-3.5"
@@ -271,24 +238,16 @@ export default function MembershipCenter() {
         </View>
       </View>
 
-      {/* Membership rules & benefits handbook (#1830 增量: backend-editable) */}
-      <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-4 mb-8">
-        <View className="flex items-center justify-between" onClick={() => setShowHandbook(!showHandbook)}>
+      {/* 会员规则与权益手册入口卡（#3780：独立页，H5 /membership-handbook；weapp /pages-weapp/membership-handbook/index） */}
+      <View className="mx-4 mt-4 bg-white rounded-2xl shadow-sm p-4 mb-8" data-testid="membership-handbook-entry">
+        <View
+          className="flex items-center justify-between"
+          data-testid="membership-handbook-entry-row"
+          onClick={() => nav('/membership-handbook')}
+        >
           <Text className="text-sm font-bold text-zinc-800">{t("会员规则与权益手册")}</Text>
-          <Text className="text-xs text-zinc-400">{showHandbook ? '收起 ▲' : '展开 ▼'}</Text>
+          <Text className="text-sm text-zinc-300">❯</Text>
         </View>
-        {showHandbook && (handbookHtml ? (
-          <View className="mt-3"><RichContent html={handbookHtml} /></View>
-        ) : (
-          <View className="mt-3" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {HANDBOOK_SECTIONS.map((s, i) => (
-              <View key={i}>
-                <Text className="text-xs font-bold text-zinc-700 block">{s.title}</Text>
-                <Text className="text-xs text-zinc-500 block mt-1" style={{ lineHeight: '1.6' }}>{s.body}</Text>
-              </View>
-            ))}
-          </View>
-        ))}
       </View>
 
       {loading && (
