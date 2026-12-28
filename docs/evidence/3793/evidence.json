@@ -20,10 +20,10 @@
       "artifacts": [
         "docs/evidence/3793/R1-image-preview-fit.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_CENTERED_FLEX=1` `R1_WIDE_MAX_WIDTH=1` `R1_TALL_MAX_HEIGHT=1` `R1_NO_NATURAL_PX=1` `R1_MULTI_REFIT=1` `R1_CONTROLS_PRESERVED=1` `R1_VITEST_EXIT=0",
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R1_CENTERED_FLEX=1 R1_WIDE_MAX_WIDTH=1 R1_TALL_MAX_HEIGHT=1 R1_NO_NATURAL_PX=1 R1_MULTI_REFIT=1 R1_CONTROLS_PRESERVED=1 R1_VITEST_EXIT=0",
       "actual": "exit 0; RESULT: PASS; VERIFY_HIT=13; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_CENTERED_FLEX=1; R1_WIDE_MAX_WIDTH=1; R1_TALL_MAX_HEIGHT=1; R1_NO_NATURAL_PX=1; R1_MULTI_REFIT=1; R1_CONTROLS_PRESERVED=1; R1_VITEST_EXIT=0; provenance commit=b443f4c815fe2605433c566c8d3372d59eed6bf8 dirty=false",
       "expected": "7 个 token 取断言列值",
-      "negative": "覆盖层非 flex 居中或丢 `z-index:9999`、`img` 缺 `100vw/100vh` 上限或仍 `max-width:none`、load 后写入 natural px 宽高、多图切换不更新或丢适配样式、关闭/切换/计数控件缺失 → 对应 token 归零；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "negative": "覆盖层非 flex 居中或丢 z-index:9999、img 缺 100vw/100vh 上限或仍 max-width:none、load 后写入 natural px 宽高、多图切换不更新或丢适配样式、关闭/切换/计数控件缺失 → 对应 token 归零；vitest 失败 → R1_VITEST_EXIT 非 0",
       "negative_result": "runner fails when overlay is not fixed flex centered with z-index 9999, img lacks max-width:100vw/max-height:100vh or keeps max-width:none, load writes natural px width/height, multi-image next/prev does not update src/counter or loses fit styles, or close/prev/next/counter controls are missing; none observed",
       "pass": true
     },
@@ -34,10 +34,10 @@
       "artifacts": [
         "docs/evidence/3793/R2-regression-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ESLINT_EXIT=0` `R2_ESLINT_UNDEF=0` `R2_REGRESSION_TESTS=3` `R2_REGRESSION_EXIT=0` `R2_H5_BUILD_EXIT=0` `R2_STATIC_NO_NATURAL=1",
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_REGRESSION_TESTS=3 R2_REGRESSION_EXIT=0 R2_H5_BUILD_EXIT=0 R2_STATIC_NO_NATURAL=1",
       "actual": "exit 0; RESULT: PASS; VERIFY_HIT=13; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_ESLINT_EXIT=0; R2_ESLINT_UNDEF=0; R2_REGRESSION_TESTS=3; R2_REGRESSION_EXIT=0; R2_H5_BUILD_EXIT=0; R2_STATIC_NO_NATURAL=1; provenance commit=b443f4c815fe2605433c566c8d3372d59eed6bf8 dirty=false",
       "expected": "6 个 token 取断言列值",
-      "negative": "ESLint/回归/构建非 0、`no-undef` 非 0、回归文件数非 3、`browser.js` 仍赋值 naturalWidth/naturalHeight 或缺 `max-width:100vw`/`max-height:100vh` → 对应 token 非期望值；跑全量 smoke（超范围）→ 违反 Out of Scope",
+      "negative": "ESLint/回归/构建非 0、no-undef 非 0、回归文件数非 3、browser.js 仍赋值 naturalWidth/naturalHeight 或缺 max-width:100vw/max-height:100vh → 对应 token 非期望值；跑全量 smoke（超范围）→ 违反 Out of Scope",
       "negative_result": "runner fails when ESLint/regression/build exits nonzero or no-undef > 0, regression file count != 3, or previewImage still assigns naturalWidth/naturalHeight or lacks max-width:100vw and max-height:100vh; full npm run smoke is not run (out of scope); none observed",
       "pass": true
     }
