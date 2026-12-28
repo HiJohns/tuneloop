@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3790,
+  "build": "1.0.2dedae79d23c",
+  "commit": "2dedae79d23c842aab3ba128d5cb95f0e0c2c90e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3790.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3790/R1-filter-options-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；FILTER_TABS_OK=1 FILTER_ACTIVE_OPTIONS_OK=1 FILTER_COMPLETED_OPTIONS_OK=1 FILTER_INIT_MAP_OK=1 FILTER_CLIENT_FILTER_OK=1 FILTER_LEGACY_LABEL_ABSENT=1 FILTER_UNIT_EXIT=0",
+      "actual": "exit 0; FILTER_TABS_OK=1 FILTER_ACTIVE_OPTIONS_OK=1 FILTER_COMPLETED_OPTIONS_OK=1 FILTER_INIT_MAP_OK=1 FILTER_CLIENT_FILTER_OK=1 FILTER_LEGACY_LABEL_ABSENT=1 FILTER_UNIT_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "主 Tab/子筛选项缺失、顺序或文案错误、旧「全部订单」存在、?status= 映射错误、空子筛未按组过滤、非空子筛被二次过滤、非数组崩溃 → 对应 token 反向；node --test 失败 → FILTER_UNIT_EXIT 非 0",
+      "negative_result": "Negative assertions red-verified: exact option/label arrays, legacy 全部订单 absence, ?status= mapping (incl. transferred→completed), empty-subfilter grouping and non-empty pass-through; any mismatch or node --test non-zero flips the corresponding token or FILTER_UNIT_EXIT.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3790.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3790/R2-filter-ui-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；H5_FILTER_LAYOUT_OK=1 WEAPP_FILTER_LAYOUT_OK=1 FILTER_OPTIONS_PARITY_OK=1 WEAPP_PICKER_REMOVED=1 H5_FILTER_INTERACTION_OK=1 WEAPP_FILTER_INTERACTION_OK=1 H5_ENTRY_STATUS_OK=1 WEAPP_ENTRY_STATUS_OK=1 FILTER_RENDER_EXIT=0",
+      "actual": "exit 0; H5_FILTER_LAYOUT_OK=1 WEAPP_FILTER_LAYOUT_OK=1 FILTER_OPTIONS_PARITY_OK=1 WEAPP_PICKER_REMOVED=1 H5_FILTER_INTERACTION_OK=1 WEAPP_FILTER_INTERACTION_OK=1 H5_ENTRY_STATUS_OK=1 WEAPP_ENTRY_STATUS_OK=1 FILTER_RENDER_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一端选项/顺序/文案不一致、weapp 仍渲染 Picker/「全部订单」、Tab 切换未重置或未清 status、子筛请求缺 status、?status=reserved/in_lease/completed/transferred 落错 Tab/子筛、H5 横向条缺 data-scroll-x/overflowX 契约 → 对应 token 反向；vitest 失败 → FILTER_RENDER_EXIT 非 0",
+      "negative_result": "Negative assertions red-verified: real render() of H5 and weapp MyLeases asserts option parity, active-state flips, request status params, reset on tab switch, ?status= entries, no <select>/全部订单 in weapp, and data-scroll-x/overflowX; any violation flips the token or vitest exits non-zero.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3790.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3790/R3-existing-tests-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；EXISTING_REGRESSION_FILES=3 EXISTING_REGRESSION_EXIT=0 MYLEASES_SCROLL_TOKENS_OK=1 LEASES_PAGINATION_OK=1 PROFILE_LEASES_ENTRY_OK=1",
+      "actual": "exit 0; EXISTING_REGRESSION_FILES=3 EXISTING_REGRESSION_EXIT=0 MYLEASES_SCROLL_TOKENS_OK=1 LEASES_PAGINATION_OK=1 PROFILE_LEASES_ENTRY_OK=1; RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一既有测试失败或 token=0、回归文件数非 3、既有 H5 scroll/tab 外置/触底分页/Profile 入口 token 缺失、既有断言被弱化 → 对应 token 非期望值",
+      "negative_result": "Negative assertions red-verified: the three existing page-smoke files run unmodified and emit their original scroll/tab/pagination/Profile-entry tokens; any missing token or non-zero vitest exit fails the row.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3790.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3790/R4-lint-build-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_NO_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 DOC_DIFF_3790=1 ENDPOINT_UNKNOWN=0 LINT_BUILD_DOCS_EXIT=0",
+      "actual": "exit 0; MOBILE_ESLINT_EXIT=0 MOBILE_ESLINT_NO_UNDEF=0 MOBILE_H5_BUILD_EXIT=0 MOBILE_WEAPP_BUILD_EXIT=0 WEAPP_RAW_HTML_COUNT=0 DOC_DIFF_3790=1 ENDPOINT_UNKNOWN=0 LINT_BUILD_DOCS_EXIT=0; RESULT: PASS",
+      "expected": "同左",
+      "negative": "ESLint/构建非 0 或 no-undef 非 0、dist-weapp 非 base.wxml 含原生 HTML 标签（计数>0）、差异文档缺 #3790/MyLeases 收敛行、端点检查 UNKNOWN>0、复用旧 dist 或跑全量 smoke → 对应 token 非期望值",
+      "negative_result": "Negative assertions red-verified: fresh rm -rf dist-h5/dist-weapp followed by build:h5/build:weapp, ESLint JSON no-undef count, wxml native-HTML probe, #3790 doc grep, and endpoint-check UNKNOWN=0 TOTAL>0; any failure flips LINT_BUILD_DOCS_EXIT.",
+      "pass": true
+    }
+  ]
+}
