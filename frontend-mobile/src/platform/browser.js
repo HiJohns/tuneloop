@@ -251,23 +251,19 @@ export const previewImage = ({ urls = [], current = '' }) => {
   if (idx < 0) idx = 0
 
   const container = document.createElement('div')
-  container.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;overflow:auto;-webkit-overflow-scrolling:touch'
+  container.setAttribute('data-testid', 'preview-overlay')
+  container.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden'
   const closeBtn = document.createElement('div')
   closeBtn.textContent = '✕'
   closeBtn.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10000;color:#fff;font-size:28px;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);border-radius:50%'
   const img = document.createElement('img')
   img.setAttribute('data-testid', 'preview-image')
-  img.style.cssText = 'display:block;max-width:none;max-height:none'
-  // Keep original size but make viewport scrollable
-  img.onload = () => {
-    img.style.width = img.naturalWidth + 'px'
-    img.style.height = img.naturalHeight + 'px'
-  }
+  // Scale proportionally to the viewport: wide images are bounded by 100vw,
+  // tall images by 100vh; auto width/height preserve the aspect ratio.
+  img.style.cssText = 'display:block;max-width:100vw;max-height:100vh;width:auto;height:auto;object-fit:contain'
   let counter = null
   const show = (nextIdx) => {
     idx = ((nextIdx % list.length) + list.length) % list.length
-    img.style.width = 'auto'
-    img.style.height = 'auto'
     img.src = list[idx]
     if (counter) counter.textContent = `${idx + 1} / ${list.length}`
   }
