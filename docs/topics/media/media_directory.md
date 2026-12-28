@@ -130,6 +130,8 @@ Frontend                           Backend
 
 Cleanup is handled by `services/media_cleanup.go` scheduler which runs periodically and deletes eligible `instrument_media` records **along with their physical storage files** (including derived `_display.webp` / `_thumb.jpg` and `video_thumb` entries). A separate orphan GC pass reconciles `media_assets` against the `uploads/media/` directory — files no longer referenced (rich-text image removed, avatar/id_photo replaced, batch-import session expired) are physically deleted after the grace period.
 
+**Orphan cleanup policy (#3780 frozen)**: rich-text image deletion never deletes physical files on save. Saving `PUT /api/admin/content/:key` runs `ReconcileHTMLRefs`, which marks images removed from the HTML as `is_referenced=false` (refreshing `last_referenced_at`) while still-referenced images stay referenced. Deletion waits for `media_orphan_grace_days` (default 30 days). `MediaCleanupService.Start()` runs only retention `clean()` on initial startup; the 24h ticker calls `runScheduledMaintenance()`, which runs `clean()` and `GCOrphans(false)` in sequence (first error logged and returned, both phases always attempted). Assets unreferenced past the grace period are removed from storage and `media_assets`; `--gc-media [--dry-run]` remains the manual fallback and face_capture/agreement exemptions are unchanged.
+
 ## Storage Directories
 
 | Directory | Purpose | Governed by |
@@ -153,7 +155,7 @@ Cleanup is handled by `services/media_cleanup.go` scheduler which runs periodica
 - **敏感素材**：`face_captures/**` 经 `MediaStorage` 路由到**私有桶**（`OSS_PRIVATE_BUCKET`），仅签名 URL 可读（#1993）。
 - **URL 规则（`GetURL`）**：公开 → `{OSS_CDN_PREFIX}/<key>`（缺省 bucket 直连域）；**私有（`face_captures/`）→ 预签名 URL**（TTL `OSS_SIGNED_URL_TTL`，默认 900s）；本地模式 → `/uploads/media/<key>`。前端 `photoSrc` 对相对路径补 origin、绝对 URL 透传。
 - **历史相对 URL 兼容**：nginx `/uploads/media/` 未命中 302 到 OSS（`docs/deploy/nginx-uploads.conf`，无需改库）。
-- **GC / 孤儿清扫**：`gc-media`（`--gc-media`）经 `MediaStorage.List` 枚举（Local 遍历 / OSS `ListObjects`）+ `DeletePrefix` 删除，后端无关；`batch/{session}/` 暂存按对象 `LastModified` 判定 grace；`face_captures/` 合规豁免。
+- **GC / 孤儿清扫**：每日 24h ticker 经 `runScheduledMaintenance()` 执行 `clean()` + `GCOrphans(false)`（启动首次仅 `clean()`）；`gc-media`（`--gc-media`）经 `MediaStorage.List` 枚举（Local 遍历 / OSS `ListObjects`）+ `DeletePrefix` 删除，后端无关；`batch/{session}/` 暂存按对象 `LastModified` 判定 grace；`face_captures/` 合规豁免。
 - 回填历史数据见 `--migrate-media-oss`（`docs/topics/media/oss.md §5.1`）。
 
 ## Image Hierarchy

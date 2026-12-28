@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { message } from 'antd'
 import ReactQuill from 'react-quill'
 import 'react-quill/dist/quill.snow.css'
@@ -12,6 +12,9 @@ const RichTextEditor = forwardRef(function RichTextEditor(
   ref,
 ) {
   const quillRef = useRef(null)
+  // #3780: local upload state drives the blocking overlay; keeping it local
+  // means parent pages do not re-render while an image is uploading.
+  const [uploading, setUploading] = useState(false)
 
   useImperativeHandle(ref, () => ({
     getEditor: () => quillRef.current?.getEditor?.(),
@@ -28,19 +31,42 @@ const RichTextEditor = forwardRef(function RichTextEditor(
       return api.uploadFile('/upload', formData)
     },
     notifyError: (msg) => message.error(msg),
+    onUploadStateChange: (value) => setUploading(Boolean(value)),
   }), [])
 
   return (
-    <ReactQuill
-      ref={quillRef}
-      theme="snow"
-      defaultValue={defaultValue}
-      onChange={onChange}
-      placeholder={placeholder}
-      className={className}
-      style={{ marginBottom: 12, height, ...style }}
-      modules={modules}
-    />
+    <div style={{ position: 'relative' }}>
+      <ReactQuill
+        ref={quillRef}
+        theme="snow"
+        defaultValue={defaultValue}
+        onChange={onChange}
+        placeholder={placeholder}
+        className={className}
+        style={{ marginBottom: 12, height, ...style }}
+        modules={modules}
+      />
+      {uploading && (
+        <div
+          data-testid="rich-text-upload-overlay"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 10,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(255, 255, 255, 0.72)',
+            color: '#666',
+            fontSize: 14,
+            pointerEvents: 'auto',
+            cursor: 'wait',
+          }}
+        >
+          上传中...
+        </div>
+      )}
+    </div>
   )
 })
 

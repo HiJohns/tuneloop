@@ -35,8 +35,8 @@ func (s *MediaCleanupService) Start() {
 		for {
 			select {
 			case <-s.ticker.C:
-				if err := s.clean(); err != nil {
-					log.Printf("[MediaCleanupService] clean error: %v", err)
+				if err := s.runScheduledMaintenance(); err != nil {
+					log.Printf("[MediaCleanupService] scheduled maintenance error: %v", err)
 				}
 			case <-s.done:
 				s.ticker.Stop()
@@ -45,6 +45,19 @@ func (s *MediaCleanupService) Start() {
 		}
 	}()
 	log.Println("[MediaCleanupService] started - runs daily (retention: 180 days default)")
+}
+
+// runScheduledMaintenance runs the daily retention cleanup and the orphan GC
+// pass (#3780). Both phases always run; the first error is returned for logging.
+func (s *MediaCleanupService) runScheduledMaintenance() error {
+	var firstErr error
+	if err := s.clean(); err != nil {
+		firstErr = err
+	}
+	if _, err := s.GCOrphans(false); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	return firstErr
 }
 
 func (s *MediaCleanupService) Stop() {
