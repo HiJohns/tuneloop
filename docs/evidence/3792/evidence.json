@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3792,
+  "build": "1.0.d55b6ea7d12d",
+  "commit": "d55b6ea7d12d5906b7cfaf42918d545a319155e7",
+  "plan_sha256": "915c7741dfadc408343afb03c98eea44998a82116e4b603a75c02894ee20d0e8",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3792.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R1-profile-entry.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R1 '` + `render(` + `fireEvent` + `screen`，输出 `H5_PROFILE_MULTI_SWITCH=1`、`H5_PROFILE_SWITCH_NAV=1`、`H5_PROFILE_SINGLE_NO_SWITCH=1`、`H5_PROFILE_GUEST_NO_SWITCH=1`、`H5_PROFILE_FAIL_NO_SWITCH=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; H5_PROFILE_MULTI_SWITCH=1; H5_PROFILE_SWITCH_NAV=1; H5_PROFILE_SINGLE_NO_SWITCH=1; H5_PROFILE_GUEST_NO_SWITCH=1; H5_PROFILE_FAIL_NO_SWITCH=1; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`H5_PROFILE_MULTI_SWITCH=1`、`H5_PROFILE_SWITCH_NAV=1`、`H5_PROFILE_SINGLE_NO_SWITCH=1`、`H5_PROFILE_GUEST_NO_SWITCH=1`、`H5_PROFILE_FAIL_NO_SWITCH=1`",
+      "negative": "去掉 `contexts.length > 1` 门控 → `H5_PROFILE_SINGLE_NO_SWITCH=0` / `H5_PROFILE_GUEST_NO_SWITCH=0`；请求失败仍显示入口 → `H5_PROFILE_FAIL_NO_SWITCH=0`；导航目标不是 `/account-select` → `H5_PROFILE_SWITCH_NAV=0`",
+      "pass": true,
+      "negative_result": "All negative branches exercised in jsdom: single context / no token / GUEST token / 500 response all hide the entry; navigation target is asserted as /account-select; no violations observed (all tokens emitted = expected)."
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3792.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R2-account-select.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R2 '` + `render(` + `fireEvent` + `screen`，输出 `H5_ACCOUNT_SELECT_CONTEXTS=4`、`H5_ACCOUNT_SELECT_CURRENT_BADGE=1`、`H5_ACCOUNT_SELECT_POST_BEARER=1`、`H5_ACCOUNT_SELECT_POST_CONTEXT=1`、`H5_ACCOUNT_SELECT_TOKEN_SAVED=1`、`H5_ACCOUNT_SELECT_REFRESH_CLEARED=1`、`H5_ACCOUNT_SELECT_CONTEXT_SAVED=1`、`H5_ACCOUNT_SELECT_STORED_COUNT=4`、`H5_ACCOUNT_SELECT_PERMS_UPDATED=1`、`H5_ACCOUNT_SELECT_LOGIN_EVENT=1`、`H5_ACCOUNT_SELECT_NAV_PROFILE=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; H5_ACCOUNT_SELECT_CONTEXTS=4; H5_ACCOUNT_SELECT_CURRENT_BADGE=1; H5_ACCOUNT_SELECT_POST_BEARER=1; H5_ACCOUNT_SELECT_POST_CONTEXT=1; H5_ACCOUNT_SELECT_TOKEN_SAVED=1; H5_ACCOUNT_SELECT_REFRESH_CLEARED=1; H5_ACCOUNT_SELECT_CONTEXT_SAVED=1; H5_ACCOUNT_SELECT_STORED_COUNT=4; H5_ACCOUNT_SELECT_PERMS_UPDATED=1; H5_ACCOUNT_SELECT_LOGIN_EVENT=1; H5_ACCOUNT_SELECT_NAV_PROFILE=1; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`H5_ACCOUNT_SELECT_CONTEXTS=4`、`H5_ACCOUNT_SELECT_CURRENT_BADGE=1`、`H5_ACCOUNT_SELECT_POST_BEARER=1`、`H5_ACCOUNT_SELECT_POST_CONTEXT=1`、`H5_ACCOUNT_SELECT_TOKEN_SAVED=1`、`H5_ACCOUNT_SELECT_REFRESH_CLEARED=1`、`H5_ACCOUNT_SELECT_CONTEXT_SAVED=1`、`H5_ACCOUNT_SELECT_STORED_COUNT=4`、`H5_ACCOUNT_SELECT_PERMS_UPDATED=1`、`H5_ACCOUNT_SELECT_LOGIN_EVENT=1`、`H5_ACCOUNT_SELECT_NAV_PROFILE=1`",
+      "negative": "未用 `sortLoginPoints` 排序 → `H5_ACCOUNT_SELECT_CONTEXTS` 顺序断言失败；缺 Bearer 或缺 `{context}` 请求体 → `H5_ACCOUNT_SELECT_POST_BEARER=0` / `H5_ACCOUNT_SELECT_POST_CONTEXT=0`；刷新响应缺 refresh 未清旧值或未写 4 条 `login_contexts` → `H5_ACCOUNT_SELECT_REFRESH_CLEARED=0` / `H5_ACCOUNT_SELECT_STORED_COUNT!=4`；未更新权限缓存/未触发 `loginSuccess`/未导航 `/profile` → 对应 token 0",
+      "pass": true,
+      "negative_result": "All negative branches exercised in jsdom: shuffled contexts are re-sorted (customer last); POST requires Bearer + {context:org}; missing refresh_token clears old value; login_contexts stored count asserted 4; perms updated; loginSuccess emitted; navigation to /profile asserted; no violations observed."
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3792.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R3-account-select-fallback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R3 '` + `render(` + `fireEvent` + `screen`，输出 `H5_ACCOUNT_SELECT_ERROR_TEXT=1`、`H5_ACCOUNT_SELECT_RETRY_OK=1`、`H5_ACCOUNT_SELECT_GUEST_NO_FETCH=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; H5_ACCOUNT_SELECT_ERROR_TEXT=1; H5_ACCOUNT_SELECT_RETRY_OK=1; H5_ACCOUNT_SELECT_GUEST_NO_FETCH=1; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`H5_ACCOUNT_SELECT_ERROR_TEXT=1`、`H5_ACCOUNT_SELECT_RETRY_OK=1`、`H5_ACCOUNT_SELECT_GUEST_NO_FETCH=1`",
+      "negative": "失败不显示「无法加载当前账号登录点，请重试」→ `H5_ACCOUNT_SELECT_ERROR_TEXT=0`；重试不重新请求/不恢复列表 → `H5_ACCOUNT_SELECT_RETRY_OK=0`；无 token/游客仍请求 `login-contexts` → `H5_ACCOUNT_SELECT_GUEST_NO_FETCH=0`",
+      "pass": true,
+      "negative_result": "Negative branches exercised in jsdom: first login-contexts 500 shows the exact error text; retry refetches and recovers 2 rows; guest/no-token sends zero login-contexts requests; no violations observed."
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3792.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R4-switch-refresh.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest `-t 'R4 '` + `render(` + `fireEvent` + `waitFor` MemoryRouter 端到端，输出 `H5_E2E_SWITCH_PROFILE_BADGE=1`、`H5_E2E_SWITCH_ROLES_REFRESHED=1`、`H5_E2E_SWITCH_MEMBERSHIP_NEW=1`、`H5_E2E_SWITCH_OLD_PERMS_REPLACED=1`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; H5_E2E_SWITCH_PROFILE_BADGE=1; H5_E2E_SWITCH_ROLES_REFRESHED=1; H5_E2E_SWITCH_MEMBERSHIP_NEW=1; H5_E2E_SWITCH_OLD_PERMS_REPLACED=1; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`H5_E2E_SWITCH_PROFILE_BADGE=1`、`H5_E2E_SWITCH_ROLES_REFRESHED=1`、`H5_E2E_SWITCH_MEMBERSHIP_NEW=1`、`H5_E2E_SWITCH_OLD_PERMS_REPLACED=1`",
+      "negative": "Profile 未重取 `/users/me` 仍显示旧会员 A → `H5_E2E_SWITCH_MEMBERSHIP_NEW=0`；未刷新角色/仍用旧 token 请求 `/site-members/me` → `H5_E2E_SWITCH_ROLES_REFRESHED=0`；未替换权限缓存 → `H5_E2E_SWITCH_OLD_PERMS_REPLACED=0`；身份徽标未切新组织 → `H5_E2E_SWITCH_PROFILE_BADGE=0`",
+      "pass": true,
+      "negative_result": "End-to-end negative assertions in jsdom: old membership A disappears after switch; /site-members/me re-requested with new token; old perms (cus_perm=9) replaced by new token claims; customer identity badge replaced by tenant/site/role badge; no violations observed."
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3792.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 对 4 个源码文件运行 `npx eslint` JSON 统计，输出 `LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=4`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; LINT_EXIT=0; LINT_NO_UNDEF=0; LINT_FILES=4; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILES=4`",
+      "negative": "漏 import/未定义变量 → `LINT_NO_UNDEF` 非 0；少 lint 文件 → `LINT_FILES` 不等于 4；语法错误 → `LINT_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "ESLint JSON over 4 source files: exit 0, no-undef count 0, files count 4; any missing import would produce no-undef>0, fewer files would change LINT_FILES; no violations observed."
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3792.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R6-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；Node 22 定向 `vitest run` 7 文件，输出 `REGRESSION_EXIT=0`、`REGRESSION_FILES_PASSED=7`、`REGRESSION_FAILED=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; REGRESSION_EXIT=0; REGRESSION_FILES_PASSED=7; REGRESSION_FAILED=0; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`REGRESSION_EXIT=0`、`REGRESSION_FILES_PASSED=7`、`REGRESSION_FAILED=0`",
+      "negative": "任一既有/新用例失败 → `REGRESSION_EXIT` 非 0 / `REGRESSION_FILES_PASSED` 不等于 7；共享纯函数回归破坏既有 weapp 用例 → `REGRESSION_FAILED` 非 0",
+      "pass": true,
+      "negative_result": "Targeted vitest 7 files: exit 0, 7 passed, 0 failed; any failed file changes REGRESSION_FILES_PASSED/REGRESSION_FAILED/REGRESSION_EXIT; no violations observed."
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3792.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R7-builds.txt"
+      ],
+      "assert": "exit 0；首行 provenance；清空 `frontend-mobile/dist` 与 `frontend-mobile/dist-weapp` 后 Node 22 执行 `npm run build` 与 `npm run build:weapp`（heavy-run host 锁）+ wxml 原生 HTML 探针，输出 `H5_BUILD_EXIT=0`、`H5_DIST_INDEX=1`、`WEAPP_BUILD_EXIT=0`、`WEAPP_NATIVE_HTML_WXML=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; H5_BUILD_EXIT=0; H5_DIST_INDEX=1; WEAPP_BUILD_EXIT=0; WEAPP_NATIVE_HTML_WXML=0; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`H5_BUILD_EXIT=0`、`H5_DIST_INDEX=1`、`WEAPP_BUILD_EXIT=0`、`WEAPP_NATIVE_HTML_WXML=0`",
+      "negative": "H5/weapp 构建失败或复用旧 dist → 对应 `H5_BUILD_EXIT`/`WEAPP_BUILD_EXIT` 非 0 或 `H5_DIST_INDEX=0`；wxml 出现原生 HTML 控件 → `WEAPP_NATIVE_HTML_WXML` 非 0",
+      "pass": true,
+      "negative_result": "Fresh builds: dist/index.html exists; weapp build exits 0; wxml native HTML probe (excluding base.wxml) found 0 files; any failure flips matching token; no violations observed."
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3792.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3792/R8-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；6 份文档 grep 锚点 + 旧口径负例，输出 `DOC_UI_H5_SWITCH=1`、`DOC_UI_H5_ACCOUNT_SELECT=1`、`DOC_API_H5_REUSE=1`、`DOC_DIFF_A37=1`、`DOC_DIFF_A23_UPDATED=1`、`DOC_CASE_ACCOUNT_SELECT_H5=1`、`DOC_CASE_PROFILE_H5=1`、`DOC_CASE_NAV_H5=1`、`DOCS_CHECK_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0; RESULT: PASS; DOC_UI_H5_SWITCH=1; DOC_UI_H5_ACCOUNT_SELECT=1; DOC_API_H5_REUSE=1; DOC_DIFF_A37=1; DOC_DIFF_A23_UPDATED=1; DOC_CASE_ACCOUNT_SELECT_H5=1; DOC_CASE_PROFILE_H5=1; DOC_CASE_NAV_H5=1; DOCS_CHECK_EXIT=0; VERIFY_HIT=42; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=d55b6ea7d12d5906b7cfaf42918d545a319155e7 dirty=false",
+      "expected": "`DOC_UI_H5_SWITCH=1`、`DOC_UI_H5_ACCOUNT_SELECT=1`、`DOC_API_H5_REUSE=1`、`DOC_DIFF_A37=1`、`DOC_DIFF_A23_UPDATED=1`、`DOC_CASE_ACCOUNT_SELECT_H5=1`、`DOC_CASE_PROFILE_H5=1`、`DOC_CASE_NAV_H5=1`、`DOCS_CHECK_EXIT=0`",
+      "negative": "任一份文档未同步 → 对应 `DOC_*=0`；A23 仍含「H5 无 `login_contexts`/切换登录点」→ `DOC_DIFF_A23_UPDATED=0`；缺 A37 → `DOC_DIFF_A37=0`",
+      "pass": true,
+      "negative_result": "Document anchors all present and legacy wording removed (A23 updated, A37 added, H5 paragraphs in ui/api/cases); docs_exit=0; any missing anchor flips DOC_* token; no violations observed."
+    }
+  ]
+}
