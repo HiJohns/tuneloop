@@ -75,6 +75,7 @@
 | 支付页订单标识键（#3399） | 入口一律传 `id=<维修单id或订单id>`（`MessageDetail` 的 H5 分支与 `RepairServiceDetail` 各入口一致） | 入口同样传 `id`；weapp 支付页兼容层另接受历史别名 `order_id`（`options.id` \| `options.order_id`） | 两端用户可见行为等价：同一业务传同一个键、载入同一份 `/pay/calculate` 数据（#3399 收敛键名分裂；H5 不接受 `order_id`） |
 | 维修服务单补缴支付明细（#3399） | `Payment.renderDetailsBlock` 的 `repair_service` 分支渲染 `details.items` 明细行 + 「合计」（金额取服务端 `items[].amount` / `total`，单位分） | 同语义分支（`pages-weapp/payment/Payment.jsx` 的 `repair_service`，用 Taro 组件渲染同一份服务端数据） | 两端均渲染 items + 「合计」（此前 H5 明细块整块空白，#3399 收敛） |
 | 个人中心会员等级行与会员中心入口（#3791） | 员工/商户/网点登录点不显示会员等级行与会员中心入口；顾客登录点仍显示（`!isStaff` 门控） | 同 H5（#2117 门控）：员工上下文隐藏、顾客显示 | 两端一致：H5 员工上下文泄漏会员等级行已收敛（#3791），登记防回归 |
+| 我的租赁筛选交互/选项/文案（#3790） | 主 Tab `进行中/已完成` + 二级横向 chips（进行中：全部/未支付/待发货/已发货/租赁中/已超期/归还中；已完成：全部/已完成/已取消/已归还/已过户） | 同 H5（共用 `LeaseFilterBar` + `leaseFilters.mjs`） | 两端一致：选项/顺序/文案/DOM 逐项相同，`?status=reserved/in_lease/completed/transferred` 同一映射，切 Tab 重置「全部」，横向筛选条不撑宽页面（#3381 契约）；旧 weapp 单 Picker「全部订单」已移除 |
 
 ## 3. 覆盖判定流程（每次平台差异相关改动）
 
@@ -89,7 +90,7 @@
 |----|------|------|
 | C1 | H5 支付能力缺口（现状「暂不支持」→ 走 Native 二维码） | #2185 |
 | C2 | ~~`user-warnings` 仅 H5 有（weapp 无）~~ **已决**：判定为 PC 后台功能，H5 端已移除（weapp 本无） | #2186 已清理 |
-| C3 | 双实现页漂移（Home/Profile/Checkout/MyLeases/Detail/Success） | 见 D1 收敛 Issue |
+| C3 | 双实现页漂移（Home/Profile/Checkout/MyLeases/Detail/Success）；MyLeases 筛选交互已收敛（#3790），其余页面漂移仍待 D1 | 见 D1 收敛 Issue |
 | C4 | ~~H5-only 功能是否补到 weapp~~ **已决**：`lease-history`/`my-contracts`/`site-detail`/`transit-workflow` 确认为孤儿 → H5 移除（#2187–#2190）；`staff-order-detail` → 向 weapp 看齐（#2191） | #2187–#2191 |
 | C5 | ~~H5 批量结算缺 D1 物流费提示~~ **已收敛**：两端 `BatchCheckout` 均补齐（按合计有效押金判定）；weapp 批量此前同样缺失，现与 H5 单件/批量一致 | #2299 已修复 |
 | C6 | ~~`scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族）~~ **已收敛**：`taro-shim.js` 的 `ScrollView` 在 `scrollX` 为真时合并 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 横向契约，调用点零改动，页面不再被撑宽且可横滑（#3381） | #3381 已修复 |
