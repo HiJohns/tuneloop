@@ -61,6 +61,7 @@ const weappPages = [
   'pages-weapp/face-verify/index',
   'pages-weapp/about/index',
   'pages-weapp/account-cancel/index',
+  'pages-weapp/membership-handbook/index', // #3780: 会员规则与权益手册独立页
   'pages-weapp/agreement-sign/index', // #3428: 担保协议签署件上传（weapp 原生页）
 ]
 
@@ -112,6 +113,7 @@ const h5Pages = [
   'pages/face-verify/index',
   'pages/about/index',
   'pages/account-cancel/index',
+  'pages/membership-handbook/index', // #3780: 会员规则与权益手册独立页
   'pages/agreement-sign/index', // #3428: 担保协议签署件上传
 ]
 

@@ -11,10 +11,28 @@ export const RICH_TEXT_TOOLBAR_CONTAINER = [
   ['clean'],
 ]
 
-export function insertImageAtCursor(quill, url) {
+// captureSelection records the editor selection at toolbar-click time (#3780).
+// The upload is asynchronous; reading getSelection(true) after it finishes
+// would focus and fall back to Quill's savedRange (Range(0,0)) and insert the
+// image at the very beginning instead of the user's cursor.
+export function captureSelection(quill) {
+  if (!quill || typeof quill.getSelection !== 'function') return null
+  const range = quill.getSelection()
+  if (range && Number.isInteger(range.index) && range.index >= 0) {
+    return { index: range.index, length: range.length || 0 }
+  }
+  return null
+}
+
+export function insertImageAtCursor(quill, url, savedRange = null) {
   if (!quill) return false
-  const range = quill.getSelection(true)
-  const index = range?.index != null ? range.index : quill.getLength()
+  let index
+  if (savedRange && Number.isInteger(savedRange.index) && savedRange.index >= 0) {
+    index = savedRange.index
+  } else {
+    const range = quill.getSelection(true)
+    index = range?.index != null ? range.index : quill.getLength()
+  }
   quill.insertEmbed(index, 'image', url)
   quill.setSelection(index + 1)
   return true
@@ -35,26 +53,38 @@ export function createImageHandler({
   uploadFile,
   notifyError,
   createFileInput = defaultCreateFileInput,
+  onUploadStateChange,
 } = {}) {
+  let uploading = false
   return async () => {
+    if (uploading) return
+    // Capture the selection synchronously while the toolbar click is still the
+    // active interaction, before the file picker steals focus (#3780 D1).
+    const savedRange = captureSelection(getQuill?.())
     const input = createFileInput()
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return
+      if (uploading) return
+      uploading = true
+      onUploadStateChange?.(true)
       try {
         const res = await uploadFile(file)
         if (res && res.code === 20000 && res.data?.url) {
           const quill = getQuill?.()
           if (!quill) {
             notifyError('图片上传失败')
-            return
+          } else {
+            insertImageAtCursor(quill, res.data.url, savedRange)
           }
-          insertImageAtCursor(quill, res.data.url)
         } else {
           notifyError((res && res.message) || '图片上传失败')
         }
       } catch {
         notifyError('图片上传失败')
+      } finally {
+        uploading = false
+        onUploadStateChange?.(false)
       }
     }
     input.click()

@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3780,
+  "build": "1.0.42b6ae56e70d",
+  "commit": "42b6ae56e70d88d4ded4c6a329f20e0c9062a5e5",
+  "dirty": false,
+  "plan_sha256": "18632c91dc70fdccb8c19a99687eb64b8e040f0cc044a4081988a5516370eddd",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3780.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R1-richtext-unit.txt"
+      ],
+      "assert": "`RT3780_CURSOR_CAPTURED_AT_CLICK=1` `RT3780_CURSOR_INSERT_AT_SAVED_RANGE=1` `RT3780_SELECTION_RESTORED_AFTER_UPLOAD=1` `RT3780_UPLOAD_STATE_START_END=1` `RT3780_UPLOAD_STATE_RESET_ON_FAILURE=1` `RT3780_DUPLICATE_UPLOAD_BLOCKED=1` `RT3780_3733_REGRESSION=1` `RT3780_NEGATIVE_NO_CAPTURE_RED=1` `RT3780_NEGATIVE_NO_GUARD_RED=1` `R1_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; RT3780_CURSOR_CAPTURED_AT_CLICK=1 RT3780_CURSOR_INSERT_AT_SAVED_RANGE=1 RT3780_SELECTION_RESTORED_AFTER_UPLOAD=1 RT3780_UPLOAD_STATE_START_END=1 RT3780_UPLOAD_STATE_RESET_ON_FAILURE=1 RT3780_DUPLICATE_UPLOAD_BLOCKED=1 RT3780_3733_REGRESSION=1 RT3780_NEGATIVE_NO_CAPTURE_RED=1 RT3780_NEGATIVE_NO_GUARD_RED=1 R1_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "不捕获选区仍落 index=0、重复点击 upload 计数=2、失败未复位、#3733 回归失败或自检 FAIL/ERROR/MISMATCH/ANOMALY → 对应 token 归零即 FAIL",
+      "negative_result": "node --test negative assertions RT3780_NEGATIVE_NO_CAPTURE_RED=1 / RT3780_NEGATIVE_NO_GUARD_RED=1 executed and passed; #3733 regression green",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3780.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R2-richtext-dom.txt"
+      ],
+      "assert": "`UI3780_HANDBOOK_LOAD=1` `UI3780_CURSOR_MIDDLE_INSERT=1` `UI3780_NOT_INSERTED_AT_START=1` `UI3780_UPLOAD_OVERLAY_VISIBLE=1` `UI3780_DUPLICATE_CLICK_BLOCKED=1` `UI3780_OVERLAY_GONE_AFTER_UPLOAD=1` `UI3780_SAVE_PUT_HAS_CURSOR_IMAGE=1` `UI3780_NO_JS_ERRORS=1` `UI3780_NEGATIVE_AT_START_DETECTED=1` `R2_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; UI3780_HANDBOOK_LOAD=1 UI3780_CURSOR_MIDDLE_INSERT=1 UI3780_NOT_INSERTED_AT_START=1 UI3780_UPLOAD_OVERLAY_VISIBLE=1 UI3780_DUPLICATE_CLICK_BLOCKED=1 UI3780_OVERLAY_GONE_AFTER_UPLOAD=1 UI3780_SAVE_PUT_HAS_CURSOR_IMAGE=1 UI3780_NO_JS_ERRORS=1 UI3780_NEGATIVE_AT_START_DETECTED=1 R2_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "图片在首位、overlay 不可见、重复点击 upload 计数>1、保存 body 图片不在光标处、JS error、Chromium 缺失（exit 2）→ 对应 token 归零/非 0 即 FAIL",
+      "negative_result": "headless Chromium DOM 负例 UI3780_NEGATIVE_AT_START_DETECTED=1; duplicate click upload calls=1; zero JS errors",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3780.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R3-media-orphan-gc.txt"
+      ],
+      "assert": "`GO3780_RECONCILE_REMOVED_UNREFERENCED=1` `GO3780_GC_DELETES_UNREFERENCED_AFTER_GRACE=1` `GO3780_SCHEDULED_MAINTENANCE_RUNS_GC=1` `GO3780_SCHEDULER_WIRED=1` `GO3780_NEGATIVE_REFERENCED_KEPT=1` `GO3780_NEGATIVE_FRESH_UNREFERENCED_KEPT=1` `R3_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; GO3780_RECONCILE_REMOVED_UNREFERENCED=1 GO3780_GC_DELETES_UNREFERENCED_AFTER_GRACE=1 GO3780_SCHEDULED_MAINTENANCE_RUNS_GC=1 GO3780_SCHEDULER_WIRED=1 GO3780_NEGATIVE_REFERENCED_KEPT=1 GO3780_NEGATIVE_FRESH_UNREFERENCED_KEPT=1 R3_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "移除未标 unreferenced、超期未删、仍引用/未超期被误删、ticker 未接线 `runScheduledMaintenance`/`GCOrphans(false)` → 对应 token 归零即 FAIL",
+      "negative_result": "negative assertions referenced/fresh unreferenced kept =1; scheduler wiring static check =1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3780.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R4-mobile-handbook-page.txt"
+      ],
+      "assert": "`M3780_ENTRY_VISIBLE=1` `M3780_ENTRY_NAVIGATES_H5=1` `M3780_INLINE_ACCORDION_REMOVED=1` `M3780_PAGE_RENDERS_RICH=1` `M3780_PAGE_FALLBACK_STATIC=1` `M3780_H5_HEADER_BACK=1` `M3780_WEAPP_ROUTE_MAP=1` `M3780_WEAPP_NAVIGATE=1` `M3780_WEAPP_NO_H5_HEADER=1` `M3780_NEGATIVE_OLD_ACCORDION_RED=1` `R4_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; M3780_ENTRY_VISIBLE=1 M3780_ENTRY_NAVIGATES_H5=1 M3780_INLINE_ACCORDION_REMOVED=1 M3780_PAGE_RENDERS_RICH=1 M3780_PAGE_FALLBACK_STATIC=1 M3780_H5_HEADER_BACK=1 M3780_WEAPP_ROUTE_MAP=1 M3780_WEAPP_NAVIGATE=1 M3780_WEAPP_NO_H5_HEADER=1 M3780_NEGATIVE_OLD_ACCORDION_RED=1 R4_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "仍内联折叠、入口不跳转、独立页不渲染富文本/回退、H5 无标题/返回、weapp 路由缺失或走了短路径、负例判不红 → 对应 token 归零即 FAIL",
+      "negative_result": "vitest render/fireEvent/screen negative M3780_NEGATIVE_OLD_ACCORDION_RED=1; H5 + weapp assertions green",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3780.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R5-mobile-regression.txt"
+      ],
+      "assert": "`R5_3377_MEMBERSHIP_PASS=1` `R5_3612_PASS=1` `R5_3765_PASS=1` `R5_SMOKE_PASS=1` `R5_SMOKE_FAILED_COUNT=0` `R5_NEGATIVE_MISSING_TOKEN_RED=1` `R5_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; R5_3377_MEMBERSHIP_PASS=1 R5_3612_PASS=1 R5_3765_PASS=1 R5_SMOKE_PASS=1 R5_SMOKE_FAILED_COUNT=0 R5_NEGATIVE_MISSING_TOKEN_RED=1 R5_EXIT=0",
+      "expected": "同左（token 全为 1，failed count 0，exit 0）",
+      "negative": "全量 smoke 有 failed、3377/3612/3765 任一 token 缺失或为 0、负例未判红 → 对应 token 归零即 FAIL",
+      "negative_result": "npm run smoke failed count 0 after OrderDetail ArrowLeft import; targeted regressions pass; negative missing token red",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3780.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R6-pc-backend-build.txt"
+      ],
+      "assert": "`T3780_PC_ESLINT_EXIT=0` `T3780_PC_ESLINT_UNDEF=0` `T3780_PC_BUILD_EXIT=0` `T3780_GO_BUILD_EXIT=0` `R6_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; T3780_PC_ESLINT_EXIT=0 T3780_PC_ESLINT_UNDEF=0 T3780_PC_BUILD_EXIT=0 T3780_GO_BUILD_EXIT=0 R6_EXIT=0",
+      "expected": "同左（exit 0，undef 0）",
+      "negative": "ESLint 非 0/no-undef>0、PC fresh build 非 0、`go build ./...` 非 0 或自检异常 → 对应 token 非 0 即 FAIL",
+      "negative_result": "PC eslint no-undef 0; fresh PC build exit 0; go build ./... exit 0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3780.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R7-mobile-build.txt"
+      ],
+      "assert": "`T3780_MOBILE_ESLINT_EXIT=0` `T3780_MOBILE_ESLINT_UNDEF=0` `T3780_MOBILE_BUILD_H5_EXIT=0` `T3780_MOBILE_BUILD_WEAPP_EXIT=0` `T3780_WEAPP_WXML_NATIVE_TAGS=0` `T3780_WEAPP_PAGE_REGISTERED=1` `R7_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; T3780_MOBILE_ESLINT_EXIT=0 T3780_MOBILE_ESLINT_UNDEF=0 T3780_MOBILE_BUILD_H5_EXIT=0 T3780_MOBILE_BUILD_WEAPP_EXIT=0 T3780_WEAPP_WXML_NATIVE_TAGS=0 T3780_WEAPP_PAGE_REGISTERED=1 R7_EXIT=0",
+      "expected": "同左（exit 0，undef 0，native tags 0，page registered 1）",
+      "negative": "ESLint 非 0/no-undef>0、H5/weapp build 非 0、wxml 含原生 HTML 标签、dist app.json 缺新页 → 对应 token 非 0/0 即 FAIL",
+      "negative_result": "fresh H5 + weapp builds exit 0; wxml native tags=0; app.json page registered=1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3780.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3780/R8-docs-static.txt"
+      ],
+      "assert": "`DOC3780_UI_HANDBOOK_PAGE=1` `DOC3780_UI_RICHTEXT_CURSOR=1` `DOC3780_UI_RICHTEXT_UPLOADING=1` `DOC3780_MEDIA_DAILY_GC=1` `DOC3780_NEGATIVE_ACCORDION_REMOVED=1` `R8_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; DOC3780_UI_HANDBOOK_PAGE=1 DOC3780_UI_RICHTEXT_CURSOR=1 DOC3780_UI_RICHTEXT_UPLOADING=1 DOC3780_MEDIA_DAILY_GC=1 DOC3780_NEGATIVE_ACCORDION_REMOVED=1 R8_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "ui.md §2.21 仍写内联展开/收起、§3.34 缺光标捕获或上传覆盖层、media_directory 未写每日 GC、旧折叠文案仍命中 → 对应 token 归零即 FAIL",
+      "negative_result": "static doc assertions pass; old accordion copy absent",
+      "pass": true
+    }
+  ]
+}
