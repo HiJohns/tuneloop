@@ -5,31 +5,11 @@ import { View, Text, Button, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, getToken , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
+import LeaseFilterBar from '../components/LeaseFilterBar'
+import { leaseInitFilter, filterLeaseOrders } from '../utils/leaseFilters.mjs'
 import { formatBeijingDate } from '../utils/format'
 import { Package } from 'lucide-react'
 import { t } from '../i18n'
-
-
-const MAIN_TABS = [
-  { key: 'active', label: '进行中' },
-  { key: 'completed', label: '已完成' },
-]
-
-const SUB_FILTERS = {
-  active: [
-    { key: '', label: '全部' },
-    { key: 'reserved', label: '未支付' },
-    { key: 'paid', label: '待发货' },
-    { key: 'shipped', label: '已发货' },
-    { key: 'in_lease', label: '租赁中' },
-    { key: 'expired', label: '已超期' },
-    { key: 'returning', label: '归还中' },
-  ],
-  completed: [
-    { key: 'completed', label: '已完成' },
-    { key: 'cancelled', label: '已取消' },
-  ],
-}
 
 const STATUS_LABELS = {
   reserved: t('未支付'), paid: t('待发货'), pending_shipment: t('待发货'),
@@ -65,18 +45,13 @@ const getActualRent = (order) => {
 const isScheduledPeriod = (status) =>
   ['completed', 'returned', 'returning', 'cancelled'].includes(status)
 
-const MAIN_INCLUDE = {
-  active: ['reserved', 'paid', 'pending_shipment', 'shipped', 'in_lease', 'expired', 'returning'],
-  completed: ['returned', 'completed', 'cancelled', 'transferred'],
-}
-
 export default function MyLeases() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const initStatus = searchParams.get('status') || ''
-  const initTab = initStatus && ['returned', 'completed', 'cancelled'].includes(initStatus) ? 'completed' : 'active'
-  const [mainTab, setMainTab] = useState(initTab)
-  const [subFilter, setSubFilter] = useState(initStatus)
+  const { mainTab: initMainTab, subFilter: initSubFilter } = leaseInitFilter(initStatus)
+  const [mainTab, setMainTab] = useState(initMainTab)
+  const [subFilter, setSubFilter] = useState(initSubFilter)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -116,9 +91,7 @@ export default function MyLeases() {
         if (result.code === 20000) {
           list = result.data?.list || []
         }
-        if (!subFilter) {
-          list = list.filter(o => MAIN_INCLUDE[mainTab]?.includes(o.status))
-        }
+        list = filterLeaseOrders(list, mainTab, subFilter)
         setOrders(prev => page === 1 ? list : [...prev, ...list])
         setHasMore((result.data?.total || 0) > (page * 10))
       } catch (err) {
@@ -154,37 +127,12 @@ export default function MyLeases() {
     <View className="flex flex-col h-screen">
       <H5PageHeader title="我的租赁" onBack={() => navigate(-1)} />
 
-      {/* Main Tabs */}
-      <View className="px-4 pt-3 pb-1 flex gap-2">
-        {MAIN_TABS.map(tab => (
-          <Button
-            key={tab.key}
-            onClick={() => { setMainTab(tab.key); setSubFilter('') }}
-            className={`px-5 py-2 rounded-full text-sm font-black ${
-              mainTab === tab.key ? 'bg-black text-white' : 'bg-white text-zinc-500'
-            }`}
-          >
-            {tab.label}
-          </Button>
-        ))}
-      </View>
-
-      {/* Sub Filters */}
-      <ScrollView scrollX className="px-4 py-2" enhanced showScrollbar={false}>
-        <View className="flex gap-2 whitespace-nowrap">
-          {SUB_FILTERS[mainTab].map(f => (
-            <Button
-              key={f.key}
-              onClick={() => setSubFilter(f.key)}
-              className={`px-3 py-1 rounded-full text-xs font-bold ${
-                subFilter === f.key ? 'bg-black text-white' : 'bg-white text-zinc-400'
-              }`}
-            >
-              {f.label}
-            </Button>
-          ))}
-        </View>
-      </ScrollView>
+      <LeaseFilterBar
+        mainTab={mainTab}
+        subFilter={subFilter}
+        onMainTabChange={(tab) => { setMainTab(tab); setSubFilter('') }}
+        onSubFilterChange={(key) => setSubFilter(key)}
+      />
 
       <ScrollView scrollY data-testid="my-leases-scroll" className="flex-1 min-h-0"
         style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}

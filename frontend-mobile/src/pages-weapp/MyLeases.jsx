@@ -1,26 +1,13 @@
 import { useState, useEffect } from 'react'
 import { formatCents } from '../utils/money'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { View, Text, Button, ScrollView, Image, Picker } from '@tarojs/components'
+import { View, Text, Button, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage } from '../services/api'
 import { dialog, env } from '../platform'
+import LeaseFilterBar from '../components/LeaseFilterBar'
+import { leaseInitFilter, filterLeaseOrders } from '../utils/leaseFilters.mjs'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
-
-
-const FILTERS = [
-  { key: '', label: '全部订单' },
-  { key: 'reserved', label: '未支付' },
-  { key: 'paid', label: '待发货' },
-  { key: 'shipped', label: '已发货' },
-  { key: 'in_lease', label: '租赁中' },
-  { key: 'expired', label: '已超期' },
-  { key: 'returning', label: '归还中' },
-  { key: 'completed', label: '已完成' },
-  { key: 'cancelled', label: '已取消' },
-  { key: 'returned', label: '已归还' },
-  { key: 'transferred', label: '已过户' },
-]
 
 const STATUS_LABELS = {
   reserved: t('未支付'), paid: t('待发货'), pending_shipment: t('待发货'),
@@ -69,7 +56,9 @@ export default function MyLeases() {
   const instance = Taro.getCurrentInstance()
   const routerParams = instance.router?.params || {}
   const initStatus = routerParams.status || ''
-  const [selectedFilter, setSelectedFilter] = useState(initStatus)
+  const { mainTab: initMainTab, subFilter: initSubFilter } = leaseInitFilter(initStatus)
+  const [mainTab, setMainTab] = useState(initMainTab)
+  const [subFilter, setSubFilter] = useState(initSubFilter)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -98,14 +87,14 @@ export default function MyLeases() {
     setPage(1)
     setOrders([])
     setHasMore(true)
-  }, [baseUrl, selectedFilter, refreshKey])
+  }, [baseUrl, mainTab, subFilter, refreshKey])
 
   useEffect(() => {
     const fetchOrders = async () => {
       if (page === 1) setLoading(true)
       else setLoadingMore(true)
       try {
-        const statusKey = selectedFilter || ''
+        const statusKey = subFilter || ''
         let url = `${baseUrl}/orders?page=${page}&page_size=10`
         if (statusKey) url += `&status=${statusKey}`
         const resp = await apiFetch(url)
@@ -114,6 +103,7 @@ export default function MyLeases() {
         if (result.code === 20000) {
           list = result.data?.list || []
         }
+        list = filterLeaseOrders(list, mainTab, subFilter)
         setOrders(prev => page === 1 ? list : [...prev, ...list])
         setHasMore((result.data?.total || 0) > (page * 10))
       } catch (err) {
@@ -123,7 +113,7 @@ export default function MyLeases() {
       setLoadingMore(false)
     }
     fetchOrders()
-  }, [page, baseUrl, selectedFilter, refreshKey])
+  }, [page, baseUrl, mainTab, subFilter, refreshKey])
 
   const handleCancelFromList = async (orderId, status) => {
     if (!(await dialog.confirm('确认取消该订单？取消后不可恢复。', { title: '取消订单' }))) return
@@ -148,22 +138,12 @@ export default function MyLeases() {
     <View style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#FDFBF7', width: '100%', overflow: 'hidden' }}>
       {/* Title bar removed — native navigation bar shows 我的租赁 (#1511) */}
 
-      {/* Filter bar */}
-      <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 12, paddingBottom: 12, display: 'flex', alignItems: 'center' }}>
-        <Picker
-          mode="selector"
-          range={FILTERS.map(f => f.label)}
-          value={Math.max(0, FILTERS.findIndex(f => f.key === selectedFilter))}
-          onChange={e => setSelectedFilter(FILTERS[e.detail.value].key)}
-        >
-          <View style={{ padding: '10px 24px', borderRadius: 999, backgroundColor: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14, marginRight: 6 }}>
-              {FILTERS.find(f => f.key === selectedFilter)?.label || '全部订单'}
-            </Text>
-            <Text style={{ color: '#fff', fontSize: 10 }}>▼</Text>
-          </View>
-        </Picker>
-      </View>
+      <LeaseFilterBar
+        mainTab={mainTab}
+        subFilter={subFilter}
+        onMainTabChange={(tab) => { setMainTab(tab); setSubFilter('') }}
+        onSubFilterChange={(key) => setSubFilter(key)}
+      />
 
       <ScrollView scrollY style={{ flex: '1 1 0%', paddingBottom: 72, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', width: '100%' }}
         onScrollToLower={() => {
