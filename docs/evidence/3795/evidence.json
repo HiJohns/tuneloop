@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3795,
+  "build": "1.0.c1edbe444077",
+  "commit": "c1edbe444077be48467c6378edc754df4e064c66",
+  "plan_sha256": "3f523be605969047737bc9b3da7748860626fefc94a3a32022967ecae2f934c0",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3795.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3795/R1-h5-layout-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_ROW_CONTRACT=1` `R1_H5_INPUT_FLEX_CONTRACT=1` `R1_H5_QUERY_BUTTON_CONTRACT=1` `R1_H5_SCAN_BUTTON_CONTRACT=1` `R1_H5_INPUT_ACCEPTS_SN=1` `R1_H5_QUERY_LOADING_TEXT=1` `R1_H5_BUTTON_WIDTH_STABLE=1` `R1_H5_NEGATIVE_OLD_LAYOUT_RED=1` `R1_RENDER_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; R1_H5_ROW_CONTRACT=1; R1_H5_INPUT_FLEX_CONTRACT=1; R1_H5_QUERY_BUTTON_CONTRACT=1; R1_H5_SCAN_BUTTON_CONTRACT=1; R1_H5_INPUT_ACCEPTS_SN=1; R1_H5_QUERY_LOADING_TEXT=1; R1_H5_BUTTON_WIDTH_STABLE=1; R1_H5_NEGATIVE_OLD_LAYOUT_RED=1; R1_RENDER_EXIT=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c1edbe444077be48467c6378edc754df4e064c66 dirty=false",
+      "expected": "9 个 token 取断言列值",
+      "negative": "行缺 flex/boxSizing、input 缺 `minWidth`/`flexBasis`、查询按钮缺 `flexShrink:0`/`whiteSpace:nowrap`/`minWidth:92px`、扫码按钮缺 `flexShrink:0`、长 SN 输入失败、加载态样式变化、旧布局负例未判红 → 对应 token 非期望值；vitest 失败 → `R1_RENDER_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "All negative assertions executed in vitest: old-layout fragment without minWidth/flexShrink/nowrap is rejected by layoutFlags (R1_H5_NEGATIVE_OLD_LAYOUT_RED=1); missing style contract or long-SN/loading-state regression zeroes the matching token; vitest failure makes R1_RENDER_EXIT nonzero; none observed."
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3795.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3795/R2-weapp-layout-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_WEAPP_ROW_CONTRACT=1` `R2_WEAPP_INPUT_FLEX_CONTRACT=1` `R2_WEAPP_QUERY_BUTTON_CONTRACT=1` `R2_WEAPP_SCAN_BUTTON_CONTRACT=1` `R2_WEAPP_QUERY_LOADING_STABLE=1` `R2_WEAPP_NEGATIVE_OLD_LAYOUT_RED=1` `R2_RENDER_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; R2_WEAPP_ROW_CONTRACT=1; R2_WEAPP_INPUT_FLEX_CONTRACT=1; R2_WEAPP_QUERY_BUTTON_CONTRACT=1; R2_WEAPP_SCAN_BUTTON_CONTRACT=1; R2_WEAPP_QUERY_LOADING_STABLE=1; R2_WEAPP_NEGATIVE_OLD_LAYOUT_RED=1; R2_RENDER_EXIT=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c1edbe444077be48467c6378edc754df4e064c66 dirty=false",
+      "expected": "7 个 token 取断言列值",
+      "negative": "weapp env style 契约任一缺失、加载态样式变化、旧布局负例未判红 → 对应 token 非期望值；vitest 失败 → `R2_RENDER_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "All negative assertions executed in vitest weapp env: the same old-layout fragment is rejected (R2_WEAPP_NEGATIVE_OLD_LAYOUT_RED=1); missing weapp style contract or loading-state change zeroes the matching token; vitest failure makes R2_RENDER_EXIT nonzero; none observed."
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3795.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3795/R3-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_UNDEF=0` `R3_ESLINT_EXIT=0` `R3_SMOKE_EXIT=0` `R3_SMOKE_TESTS_PASS=1`",
+      "actual": "exit 0; RESULT: PASS; R3_ESLINT_UNDEF=0; R3_ESLINT_EXIT=0; R3_SMOKE_EXIT=0; R3_SMOKE_TESTS_PASS=1; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c1edbe444077be48467c6378edc754df4e064c66 dirty=false",
+      "expected": "4 个 token 取断言列值",
+      "negative": "ESLint no-undef>0 或 exit 非 0、`npm run smoke` 失败/输出含 failed/无 passed → 对应 token 非期望值",
+      "pass": true,
+      "negative_result": "ESLint reports no-undef=0 and exit 0; full page-smoke regression exits 0 with passed tests and no failed line; any ESLint failure or smoke failure would make R3_* tokens non-expected; none observed."
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3795.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3795/R4-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_H5_BUILD_EXIT=0` `R4_H5_TARO_APP_JS=1` `R4_H5_VITE_BUILD_EXIT=0` `R4_H5_INDEX=1` `R4_WEAPP_BUILD_EXIT=0` `R4_WEAPP_PAGE_JS=1` `R4_WEAPP_RAW_HTML=0`",
+      "actual": "exit 0; RESULT: PASS; R4_H5_BUILD_EXIT=0; R4_H5_VITE_BUILD_EXIT=0; R4_WEAPP_BUILD_EXIT=0; R4_H5_TARO_APP_JS=1; R4_H5_INDEX=1; R4_WEAPP_PAGE_JS=1; R4_WEAPP_RAW_HTML=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_HIT=27; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; provenance commit=c1edbe444077be48467c6378edc754df4e064c66 dirty=false",
+      "expected": "7 个 token 取断言列值",
+      "negative": "Taro H5/vite H5/weapp 任一构建失败或复用旧 dist、`dist-h5/js/app.js` 缺失、`dist/index.html` 缺失、`dist-weapp/pages-weapp/shipping-interface/index.js` 缺失、wxml 命中原生 HTML 交互/媒体标签 → 对应 token 非期望值或 exit 非 0",
+      "pass": true,
+      "negative_result": "Fresh Taro H5, vite H5 and weapp builds all exit 0 after deleting stale dist dirs; dist-h5/js/app.js, dist/index.html and dist-weapp/pages-weapp/shipping-interface/index.js exist; wxml raw-HTML probe count is 0; any build failure, missing artifact or probe hit would make the matching token non-expected; none observed."
+    }
+  ]
+}
