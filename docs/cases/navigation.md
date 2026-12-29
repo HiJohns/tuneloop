@@ -71,7 +71,7 @@ steps:
 - 纯维修师**不得**显示「商城」Tab（#1884）
 - 员工**不得**进入顾客维修入口：直达 `/tech-list` → 重定向回 `/my-repairs`（#2050）
 - 底栏为 `absolute` 覆盖层：页面滚动区底部需留垫片（≥ nav 高度）
-- 个人中心另有「切换登录点」按钮（weapp #3487：所有已登录非游客 `!isGuest` 常显，含纯顾客；H5 #3792：仅多登录点显示、单登录点/游客隐藏，点击跳 `/account-select`），与底栏 Tab 互不替代
+- 个人中心另有「切换登录点」按钮（#3805 两端统一：仅已登录非游客且当前账号 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 显示「切换登录点」；单登录点/游客/加载中/请求失败隐藏；点击 weapp 跳 `/pages-weapp/account-select/index`、H5 跳 `/account-select`），与底栏 Tab 互不替代
 - 个人中心金刚区按角色适配（#2089）：纯师傅 = 待报价（角标）/ 维修中 / 已完成 / 系统通知；员工兼师傅 = 员工项 + 待报价；详见 `docs/spec/ui/ui.md`「金刚区」。维修入口携带目标初始分组（#3679，H5 与 weapp 同参数）：待报价→`group=pending_quote`、维修中→`group=working`、已完成→`group=done`（员工兼师傅待报价同 `group=pending_quote`）；无 group 回退工作台首个非空组
 
 ## 消息通知点击（#2102）

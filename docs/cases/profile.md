@@ -146,8 +146,8 @@ steps:
   - `contexts[]`：全部组织上下文（#2025 身份模型）——`{org_id, org_name, label}`，供「切换登录点」展示
 
 ## 身份模型衔接（#2025）
-- 员工个人中心的 `商户名 · 网点名` 标签是**多组织上下文展示**的特例；weapp「切换登录点」入口对所有已登录非游客（`!isGuest`）始终显示（#3487，含纯顾客，不再要求多上下文；见 `docs/cases/account-select.md`）
-- **H5 多登录点入口（#3792）**：H5 个人中心仅当已登录非游客且 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 时显示「切换登录点」（与「退出登录」同一行，点击跳 `/account-select`）；单登录点/游客/加载中/请求失败隐藏（fail-closed）；切换后经 `loginSuccess` 重新拉取 `/users/me` 与登录点，身份徽标、会员等级与员工/顾客金刚区按新上下文刷新
+- 员工个人中心的 `商户名 · 网点名` 标签是**多组织上下文展示**的特例；#3805 起 weapp「切换登录点」入口与 H5 同口径：仅已登录非游客且 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 时显示，单登录点/游客/加载中/请求失败隐藏（fail-closed）；游客态 Profile 提供「用户名密码登录」入口跳 `/pages-weapp/login/index`（见 `docs/cases/account-select.md`）
+- **H5 多登录点入口（#3792）**：H5 个人中心仅当已登录非游客且 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 时显示「切换登录点」（与「退出登录」同一行，点击跳 `/account-select`）；单登录点/游客/加载中/请求失败隐藏（fail-closed）；切换后经 `loginSuccess` 重新拉取 `/users/me` 与登录点，身份徽标、会员等级与员工/顾客金刚区按新上下文刷新。#3805 起两端入口门槛统一（共享 `loginPointEntryVisible`），weapp 使用同一 `contexts.length > 1` 门槛。
 - 顾客上下文 `tid` 为空（D1）；展示「顾客」标签
 
 ## 验收
