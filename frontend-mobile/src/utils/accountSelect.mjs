@@ -185,6 +185,12 @@ export function parsePwdLoginPending(raw) {
   }
 }
 
+// #3805：个人中心「切换登录点」入口门槛（H5 与 weapp 唯一判定）——
+// 仅当前账号登录点数量 > 1 时显示；非数组/单登录点/空返回 false（fail-closed）。
+export function loginPointEntryVisible(contexts) {
+  return Array.isArray(contexts) && contexts.length > 1
+}
+
 // 把 pending 上下文转为可排序登录点（复用 buildLoginPoints / sortLoginPoints）。
 export function buildPendingLoginPoints(pending) {
   if (!pending || !Array.isArray(pending.contexts) || pending.contexts.length === 0) return []

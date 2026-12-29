@@ -175,23 +175,23 @@ describe('R7 account-select pending password selection (#3565)', () => {
   })
 })
 
-describe('R8 account-select logged-in context switch (#3565)', () => {
+describe('R8 account-select logged-in context switch (#3565 / #3805)', () => {
   const setLoggedInUser = () => {
     window.localStorage.setItem('token', staffToken)
     window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
   }
 
-  it('R8 current account contexts shown, distinct wx accounts section, clicks route to correct endpoints; same user hidden', async () => {
-    // Fixture A: wx accounts belong to a different user (userB customer).
+  it('R8 logged-in shows only current account contexts, no wx call/section/pwd; click posts bearer login-select', async () => {
     setLoggedInUser()
-    const callsA = []
+    window.localStorage.setItem('login_context', JSON.stringify({ type: 'org', context: orgA, user_id: userA }))
+    const calls = []
     globalThis.fetch = vi.fn(async (input, opts) => {
       const url = String(input)
       const body = opts?.body ? JSON.parse(opts.body) : null
       const headers = opts?.headers || {}
-      callsA.push({ url, method: (opts?.method || 'GET').toUpperCase(), body, headers })
+      calls.push({ url, method: (opts?.method || 'GET').toUpperCase(), body, headers })
       if (url.includes('/auth/login-contexts')) {
-        return jsonResponse({ code: 20000, data: { user_id: userA, contexts: currentContexts } })
+        return jsonResponse({ code: 20000, data: { user_id: userA, contexts: pendingContexts } })
       }
       if (url.includes('/auth/wx-accounts')) {
         return jsonResponse({
@@ -225,75 +225,43 @@ describe('R8 account-select logged-in context switch (#3565)', () => {
 
     const viewA = render(<AccountSelect />)
     await waitFor(() => expect(screen.getByText('当前账号登录点')).toBeTruthy())
-    await waitFor(() => expect(screen.getByText('当前微信绑定账号')).toBeTruthy())
+    await waitFor(() => expect(screen.getAllByText('卡丹萨西铁营').length).toBe(1))
 
-    const contextsFetched = callsA.some(c => c.url.includes('/auth/login-contexts')) ? 1 : 0
+    const contextsFetched = calls.some(c => c.url.includes('/auth/login-contexts')) ? 1 : 0
     const curOrgCount = ['卡丹萨西铁营', '海淀店', 'cadenza'].filter(l => screen.queryByText(l)).length
-    const distinctWx = (document.body.textContent || '').includes('当前微信绑定账号') && screen.queryAllByText('顾客').length > 0 ? 1 : 0
+    const noWxCall = calls.some(c => c.url.includes('/auth/wx-accounts')) ? 0 : 1
+    const bodyText = document.body.textContent || ''
+    const noWxSection = (bodyText.includes('当前微信绑定账号') || bodyText.includes('该微信绑定账号与当前登录账号不同')) ? 0 : 1
+    const noPwd = bodyText.includes('用户名密码登录') ? 0 : 1
+    const noRegister = bodyText.includes('注册为顾客') ? 0 : 1
     out('SWITCH_CURRENT_CONTEXTS_FETCHED', contextsFetched)
     out('SWITCH_CURRENT_ORG_COUNT', curOrgCount)
-    out('SWITCH_WX_DISTINCT_SECTION', distinctWx)
+    out('SWITCH_NO_WX_CALL', noWxCall)
+    out('SWITCH_NO_WX_SECTION', noWxSection)
+    out('SWITCH_NO_PWD_FORM', noPwd)
+    out('SWITCH_NO_REGISTER', noRegister)
     expect(contextsFetched).toBe(1)
     expect(curOrgCount).toBe(3)
-    expect(distinctWx).toBe(1)
+    expect(noWxCall).toBe(1)
+    expect(noWxSection).toBe(1)
+    expect(noPwd).toBe(1)
+    expect(noRegister).toBe(1)
 
-    // Click current account org -> POST /auth/login-select {context} with bearer.
-    fireEvent.click(screen.getByText('卡丹萨西铁营'))
-    await waitFor(() => expect(callsA.some(c => c.url.includes('/auth/login-select'))).toBe(true))
-    const selectCall = callsA.find(c => c.url.includes('/auth/login-select'))
+    // Click non-current org -> POST /auth/login-select {context} with bearer.
+    fireEvent.click(screen.getByText('海淀店'))
+    await waitFor(() => expect(calls.some(c => c.url.includes('/auth/login-select'))).toBe(true))
+    const selectCall = calls.find(c => c.url.includes('/auth/login-select'))
     const clickOrg = (
       selectCall
       && selectCall.method === 'POST'
-      && selectCall.body && selectCall.body.context === orgA
+      && selectCall.body && selectCall.body.context === orgB
       && !selectCall.body.exchange_token
       && selectCall.headers && String(selectCall.headers.Authorization || '').startsWith('Bearer ')
     ) ? 1 : 0
     out('SWITCH_CLICK_ORG_LOGIN_SELECT', clickOrg)
     expect(clickOrg).toBe(1)
-
-    // Click wx-bound customer -> existing /auth/wx-login-select path.
-    const customerNodes = screen.queryAllByText('顾客')
-    expect(customerNodes.length).toBeGreaterThan(0)
-    fireEvent.click(customerNodes[0])
-    await waitFor(() => expect(callsA.some(c => c.url.includes('/auth/wx-login-select'))).toBe(true))
-    const wxCall = callsA.find(c => c.url.includes('/auth/wx-login-select'))
-    const clickWx = (
-      wxCall
-      && wxCall.body
-      && wxCall.body.exchange_token === 'wx-ex-3565'
-      && wxCall.body.context === 'customer'
-    ) ? 1 : 0
-    out('SWITCH_CLICK_WX_SELECT', clickWx)
-    expect(clickWx).toBe(1)
+    const noWxSelect = calls.some(c => c.url.includes('/auth/wx-login-select')) ? 0 : 1
+    expect(noWxSelect).toBe(1)
     viewA.unmount()
-    cleanup()
-
-    // Fixture B: wx account belongs to the same user (userA) -> hidden.
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    setLoggedInUser()
-    globalThis.fetch = vi.fn(async (input) => {
-      const url = String(input)
-      if (url.includes('/auth/login-contexts')) {
-        return jsonResponse({ code: 20000, data: { user_id: userA, contexts: currentContexts } })
-      }
-      if (url.includes('/auth/wx-accounts')) {
-        return jsonResponse({
-          code: 20000,
-          data: {
-            openid: 'openid-3565',
-            accounts: [{ user_id: userA, name: '员工甲', contexts: currentContexts }],
-            exchange_token: 'wx-ex-same',
-          },
-        })
-      }
-      return jsonResponse({ code: 20000, data: {} })
-    })
-    render(<AccountSelect />)
-    await waitFor(() => expect(screen.getByText('当前账号登录点')).toBeTruthy())
-    await waitFor(() => expect(window.sessionStorage.getItem('wx_login_token')).toBe('wx-ex-same'))
-    const sameHidden = (!(document.body.textContent || '').includes('当前微信绑定账号') && screen.queryByText('顾客') === null) ? 1 : 0
-    out('SWITCH_WX_SAME_USER_HIDDEN', sameHidden)
-    expect(sameHidden).toBe(1)
   })
 })

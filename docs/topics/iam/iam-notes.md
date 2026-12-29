@@ -72,7 +72,7 @@ Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM J
   - tuneloop 代理：`POST /api/auth/login-select`（exchange_token 模式或已登录 bearer 模式；bearer 模式复用 IAM `POST /api/v1/auth/select-org`，顾客上下文需携带 `client_id=<namespace>_wechat`，即 `app_type=wechat` 的 client）、`GET /api/auth/login-contexts`；错误映射：过期 `401/40110`、无权 `403/40303`、匿名 `401/40104`、上游异常 `502/50001`。
   - 登录标识表单：用户名 / 邮箱 / **11 位手机号**等价（`#496`）；非 11 位纯数字（如 `456789`）不是手机号、也不是已知用户名 → `40006`。
 - **上下文切换后的个人中心显示（#2077/#2078，已确诊）**：
-  - 「用户名密码登录」入口（#3487）：在登录点选择页对所有账户构成**始终显示**（含纯顾客、空账户、员工/混合），纯顾客可用账密切换其他已绑定账号或输入其他账号（旧门控「关联账户存在非顾客上下文」已移除）
+  - **「用户名密码登录」归属（#3805）**：用户名密码登录归登录页（登录态之外，weapp `pages-weapp/login/index`，游客态 Profile / 注册页可达；H5 OAuth 登录流程）；登录点选择页（`/account-select`）只负责登录点选择，不内嵌用户名密码表单；已登录切换页仅展示当前账号登录点（`GET /api/auth/login-contexts`），不展示微信绑定他账号分区；未登录微信绑定账号列表保留为登录流程。其他账号登录走退出登录后的登录页流程。
   - 员工上下文『路人』根因 = **租户自动作用域 × 零租户自注册户**：`addTenantScope`（db.go Query/Delete 回调，#688 地基）按 JWT `tid` 追加 `WHERE tenant_id = ?`；员工上下文 `tid=<组织租户>` 而自注册户本地 `users.tenant_id = 00000000-…`（注册时上下文无租户）→ 按 `iam_sub` 查询仍被过滤 → GET `/users/me` 落 fallback 最小 shape（『路人』/『未绑定手机』）、PUT `/users/me` **静默 0 行更新**。顾客上下文 `tid=""`（D1）回调早退故正常
   - **修复（#2078）**：`database.IdentityCtx(ctx)`（覆盖 `TenantIDKey=""` 使作用域回调早退）用于 GET/PUT `/users/me`——按已验证 JWT `sub`（全局唯一 iam_sub）定位自身记录的身份端点，无跨租户泄漏面；**其他按 iam_sub 查询的员工上下文路径需逐个评估后再用**
   - **备忘记法**：凡「按 JWT 身份键（iam_sub / user.ID）查 users 行」的查询，若运行上下文可能带非零租户声明（员工上下文），必须评估租户作用域是否误伤零租户行
