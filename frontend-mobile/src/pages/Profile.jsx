@@ -491,7 +491,7 @@ export default function Profile() {
             </>
           ) : (
             <>
-              {/* #2177 顾客金刚区：租赁记录 / 维修记录 / 待支付 / 服务中 */}
+              {/* #2177 顾客金刚区：租赁记录 / 维修记录 / 待支付 / 租赁中（#3804） */}
               <View className="flex flex-col items-center justify-center py-1 rounded-xl flex-1 min-w-0" style={{ flex: '1 1 0%', minWidth: 0 }} onClick={() => navigate('/my-leases')}>
                 <View className="text-2xl mb-1">
                   📋
@@ -516,7 +516,7 @@ export default function Profile() {
                   💬
                   {orderCounts.in_lease > 0 && <Badge count={orderCounts.in_lease} />}
                 </View>
-                <Text className="text-xs font-bold text-zinc-700">服务中</Text>
+                <Text className="text-xs font-bold text-zinc-700">租赁中</Text>
               </View>
             </>
           )}
