@@ -219,9 +219,14 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 					}
 
 					var localConflict models.User
-					if lookupErr := db.Where("id = ? OR iam_sub = ?", conflictErr.UserID, conflictErr.UserID).
-						First(&localConflict).Error; lookupErr == nil &&
-						merchantResumeScopeAllowed(localConflict, merchant) {
+					lookupErr := db.Where("id = ? OR iam_sub = ?", conflictErr.UserID, conflictErr.UserID).
+						First(&localConflict).Error
+					if lookupErr == nil && merchantResumeScopeAllowed(localConflict, merchant) {
+						// #3808: cross-merchant guard (#3233) must run before any
+						// local cache refresh / IAM bind / membership write.
+						if rejectCrossMerchantIdentity(c, db, merchant.OrgID, localConflict.ID) {
+							return
+						}
 						// 本地缓存刷新：org 锚行不得用 `tenant_id = <JWT tenant>`
 						// 过滤（恒 0 行），只按主键更新。
 						updates := map[string]interface{}{
@@ -293,52 +298,70 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 				continue
 			}
 			if userResult.Conflict {
-				log.Printf("[MerchantAddMember] User already exists in IAM: %s, proceeding with binding", userResult.UserID)
-
+				// #3808: an existing IAM account must never be silently bound from
+				// the new_users branch. Resolve the local user row first; without a
+				// local row the account is rejected (40902) with zero IAM/local
+				// business writes, and cross-merchant hits are rejected by the
+				// #3233 predicate before any write.
 				var existingLocal models.User
-				if err := db.Where("iam_sub = ?", userResult.UserID).First(&existingLocal).Error; err != nil {
+				lookupErr := db.Where("iam_sub = ? OR id = ?", userResult.UserID, userResult.UserID).
+					First(&existingLocal).Error
+				if lookupErr != nil {
+					if errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+						log.Printf("[MerchantAddMember] rejecting existing IAM user without local row iam_sub=%s", userResult.UserID)
+						c.JSON(http.StatusConflict, gin.H{
+							"code":    40902,
+							"message": errAlreadyRegistered,
+							"data":    gin.H{"registered": true},
+						})
+						return
+					}
+					log.Printf("[MerchantAddMember] Failed to look up local user for IAM user %s: %v", userResult.UserID, lookupErr)
+					c.JSON(http.StatusInternalServerError, gin.H{
+						"code":    50000,
+						"message": "无法校验账号归属，请稍后重试",
+					})
+					return
+				}
+
+				if rejectCrossMerchantIdentity(c, db, merchant.OrgID, existingLocal.ID) {
+					return
+				}
+				if !merchantResumeScopeAllowed(existingLocal, merchant) {
+					log.Printf("[MerchantAddMember] rejecting existing IAM user outside merchant scope local=%s", existingLocal.ID)
+					c.JSON(http.StatusConflict, gin.H{
+						"code":    40902,
+						"message": errAlreadyRegistered,
+						"data":    gin.H{"registered": true},
+					})
+					return
+				}
+
+				updates := map[string]interface{}{
+					"deleted_at": nil,
+					"status":     "active",
+				}
+				if len(userResult.ExistingUsers) > 0 {
 					existingUser := userResult.ExistingUsers[0]
-					mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleStaff, nil)
-					localUser := models.User{
-						ID:       userResult.UserID,
-						IAMSub:   userResult.UserID,
-						TenantID: merchantAnchor,
-						OrgID:    merchantAnchor,
-						Name:     existingUser.Name,
-						Email:    existingUser.Email,
-						Phone:    createReq.Phone,
-						Role:     mirror.Primary,
-						Roles:    mirror.All,
-						Status:   "active",
-					}
-					if err := db.Create(&localUser).Error; err != nil {
-						log.Printf("[MerchantAddMember] Failed to create local user for existing IAM user %s: %v", userResult.UserID, err)
-					}
-				} else {
-					existingUser := userResult.ExistingUsers[0]
-					updates := map[string]interface{}{
-						"deleted_at": nil,
-						"name":       existingUser.Name,
-						"email":      existingUser.Email,
-						"status":     "active",
-					}
-					if existingLocal.Phone == "" {
-						updates["phone"] = createReq.Phone
-					}
-					// #3149：本地缓存行的写锚是商户 org（#2274），JWT tenant 可能与之不同
-					// （新商户 org_id != tenant_id）。恢复写只按主键定位（与 #3136 续做分支同口径），
-					// 不得再叠 `tenant_id = <JWT tenant>` —— 对 org 锚行恒 0 行且 err == nil，
-					// 表现为「201 但缓存不刷新」的静默失败。
-					res := db.Model(&models.User{}).
-						Where("id = ?", existingLocal.ID).
-						Updates(updates)
-					if res.Error != nil {
-						log.Printf("[MerchantAddMember] Failed to restore local user cache %s: %v", existingLocal.ID, res.Error)
-					} else if res.RowsAffected == 0 {
-						// 观察项（计划 D3）：行在 First 与 Updates 之间被并发硬删。
-						// 不改响应语义，只保证不再静默。
-						log.Printf("[MerchantAddMember] WARN local user cache row vanished during restore %s", existingLocal.ID)
-					}
+					updates["name"] = existingUser.Name
+					updates["email"] = existingUser.Email
+				}
+				if existingLocal.Phone == "" {
+					updates["phone"] = createReq.Phone
+				}
+				// #3149：本地缓存行的写锚是商户 org（#2274），JWT tenant 可能与之不同
+				// （新商户 org_id != tenant_id）。恢复写只按主键定位（与 #3136 续做分支同口径），
+				// 不得再叠 `tenant_id = <JWT tenant>` —— 对 org 锚行恒 0 行且 err == nil，
+				// 表现为「201 但缓存不刷新」的静默失败。
+				res := db.Model(&models.User{}).
+					Where("id = ?", existingLocal.ID).
+					Updates(updates)
+				if res.Error != nil {
+					log.Printf("[MerchantAddMember] Failed to restore local user cache %s: %v", existingLocal.ID, res.Error)
+				} else if res.RowsAffected == 0 {
+					// 观察项（计划 D3）：行在 First 与 Updates 之间被并发硬删。
+					// 不改响应语义，只保证不再静默。
+					log.Printf("[MerchantAddMember] WARN local user cache row vanished during restore %s", existingLocal.ID)
 				}
 
 				// #2626 观察项：这里的 role 是**功能角色模板码**，仅用于 IAM 关系绑定
@@ -349,8 +372,9 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 				if role == "" {
 					role = services.RoleSiteMember
 				}
+				log.Printf("[MerchantAddMember] resuming existing IAM account by local user id=%s", existingLocal.ID)
 				usersToProcess = append(usersToProcess, map[string]interface{}{
-					"user_id": userResult.UserID,
+					"user_id": existingLocal.ID,
 					"role":    role,
 				})
 				continue
@@ -419,14 +443,38 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			return
 		}
 
+		// #3808 D3: resolve the local users row first (by local id OR IAM sub)
+		// and fail closed when it does not exist. Every binding path writes
+		// merchant_members.user_id = local users.id and runs the guards below
+		// against that local id.
+		var targetUser models.User
+		if err := db.Where("id = ? OR iam_sub = ?", userID, userID).First(&targetUser).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Printf("[MerchantAddMember] local user not found for binding id=%s", userID)
+				c.JSON(http.StatusConflict, gin.H{
+					"code":    40911,
+					"message": "该用户属于其他商户，请发送加入邀请，由本人确认加入",
+					"data":    gin.H{"need_invite": true},
+				})
+				return
+			}
+			log.Printf("[MerchantAddMember] failed to resolve local user id=%s: %v", userID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "无法校验账号归属，请稍后重试",
+			})
+			return
+		}
+		localUserID := targetUser.ID
+
 		var existingMember models.MerchantMember
 		// #3136 RC4：「已是本商户成员」是幂等成功，不是「没有可添加的用户」。
 		// 重复提交（user_ids 重复点击 / new_users 原样重试）必须 201/20100 且
 		// 不重复插入、不重复调 IAM 写。
-		if err := db.Where("merchant_id = ? AND user_id = ?", merchantID, userID).
+		if err := db.Where("merchant_id = ? AND user_id = ?", merchantID, localUserID).
 			First(&existingMember).Error; err == nil {
 			directlyAdded = append(directlyAdded, gin.H{
-				"user_id":        userID,
+				"user_id":        localUserID,
 				"role":           existingMember.Role,
 				"already_member": true,
 				// #3152：与 site/transit 条目同形（已是成员时带中文提示）。
@@ -438,16 +486,14 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		// #3233 W2：跨商户身份禁止（唯一谓词）。同一账号不得在两个商户各持
 		// active 身份；守卫放在绑定与任何 IAM 调用之前，命中即 409 + 40904。
 		// 目标商户 org = merchants.org_id（= merchant_members.tenant_id）。
-		if rejectCrossMerchantIdentity(c, db, merchant.OrgID, userID) {
+		if rejectCrossMerchantIdentity(c, db, merchant.OrgID, localUserID) {
 			return
 		}
 
 		// #2428 D3：跨租户禁止 direct bind；只能走加入邀请。
 		// #3136 RC1：可信归属 = {JWT tenant, merchants.tenant_id, merchants.org_id}，
 		// 否则新商户（org_id != tenant_id）会把同一请求刚建出来的自家人判成跨商户。
-		var targetUser models.User
-		if err := db.Where("id = ? AND deleted_at IS NULL", userID).First(&targetUser).Error; err == nil &&
-			!merchantMemberScopeAllowed(targetUser, merchant, tenantID) {
+		if !merchantMemberScopeAllowed(targetUser, merchant, tenantID) {
 			c.JSON(http.StatusConflict, gin.H{
 				"code":    40911,
 				"message": "该用户属于其他商户，请发送加入邀请，由本人确认加入",
@@ -471,28 +517,28 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		// #2788 D2：bind 被排队（pending 账号）时 IAM 未建关系，模板分配必然 404
 		// → 顺延为 deferred_roles + WARN，不计入 role_errors。
 		// #3175：IAM 主体取 users.iam_sub（本地 id ≠ IAM id 的账号直接传本地 id 会 502）。
-		iamUserID := resolveIAMSub(db, userID)
+		iamUserID := resolveIAMSub(db, localUserID)
 		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, iamUserID, bindOrg, iamRole, operatorID)
 		if err != nil {
-			log.Printf("[MerchantAddMember] IAM BindUser failed for local=%s iam=%s to org %s: %v", userID, iamUserID, bindOrg, err)
+			log.Printf("[MerchantAddMember] IAM BindUser failed for local=%s iam=%s to org %s: %v", localUserID, iamUserID, bindOrg, err)
 			bindErrors = append(bindErrors, gin.H{
-				"user_id": userID,
+				"user_id": localUserID,
 				"error":   err.Error(),
 			})
 			continue
 		}
 		if queued {
-			log.Printf("[MerchantAddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", userID, bindOrg, templateCode)
-			deferredRoles = append(deferredRoles, deferredRoleEntry(userID, templateCode))
+			log.Printf("[MerchantAddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", localUserID, bindOrg, templateCode)
+			deferredRoles = append(deferredRoles, deferredRoleEntry(localUserID, templateCode))
 		} else {
 			nsID := middleware.GetNamespaceID(c.Request.Context())
 			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
 				for _, t := range templates {
 					if t.Code == templateCode {
-						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, userID, bindOrg, t.Code); err != nil {
-							log.Printf("[MerchantAddMember] AssignRoleTemplate failed for user %s code %s: %v", userID, templateCode, err)
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, iamUserID, bindOrg, t.Code); err != nil {
+							log.Printf("[MerchantAddMember] AssignRoleTemplate failed for user local=%s iam=%s code %s: %v", localUserID, iamUserID, templateCode, err)
 							roleErrors = append(roleErrors, gin.H{
-								"user_id":       userID,
+								"user_id":       localUserID,
 								"template_code": templateCode,
 								"error":         err.Error(),
 							})
@@ -511,13 +557,13 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		member := models.MerchantMember{
 			TenantID:   merchantAnchor,
 			MerchantID: merchantID,
-			UserID:     userID,
+			UserID:     localUserID,
 			Role:       role,
 		}
 		result := db.Create(&member)
 		if result.Error != nil {
 			// #2887: 上游英文原文只进日志；用户侧只给中文可行动文案。
-			log.Printf("[MerchantAddMember] create merchant member failed: user=%s err=%v", userID, result.Error)
+			log.Printf("[MerchantAddMember] create merchant member failed: user=%s err=%v", localUserID, result.Error)
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
 				"message": "添加成员失败，请稍后重试",
@@ -526,7 +572,7 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		}
 
 		directlyAdded = append(directlyAdded, gin.H{
-			"user_id": userID,
+			"user_id": localUserID,
 			"role":    role,
 		})
 	}

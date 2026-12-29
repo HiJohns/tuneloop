@@ -9,6 +9,7 @@ import BottomNav from '../components-weapp/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
 import ErrorBoundary from '../components-weapp/ErrorBoundary'
 import { profileBadgeTotal } from '../utils/profileBadge.mjs'
+import { loginPointEntryVisible } from '../utils/accountSelect.mjs'
 
 function Badge({ count }) {
   return (
@@ -105,9 +106,27 @@ export default function Profile() {
   const [myRoles, setMyRoles] = useState([]) // #2089: /site-members/me roles（网点角色 ∪ fn_roles）
   const [pendingQuoteCount, setPendingQuoteCount] = useState(0) // #2089: 师傅「待报价」角标
   const [pendingInvites, setPendingInvites] = useState([]) // #2216: 我的待接受定向邀请（无则不显示入口）
+  const [showLoginPointSwitch, setShowLoginPointSwitch] = useState(false) // #3805: 与 H5 统一的多登录点入口门槛
 
   const baseUrl = env.apiBaseUrl
   const fixImg = (url) => url && !url.startsWith('http') && !url.startsWith('data:') ? baseUrl.replace(/\/api$/, '') + url : url
+
+  // #3805: 入口门槛与 H5 共用 loginPointEntryVisible——仅已登录非游客读取
+  // GET /api/auth/login-contexts；游客/无 token 不请求；失败/异常 fail-closed 隐藏。
+  const fetchLoginPoints = useCallback(async () => {
+    const tk = getToken()
+    const claims = tk ? (parseJWT(tk) || {}) : {}
+    if (!tk || claims.role === 'GUEST') { setShowLoginPointSwitch(false); return }
+    try {
+      const resp = await apiFetch(`${baseUrl}/auth/login-contexts`)
+      const result = await resp.json()
+      setShowLoginPointSwitch(
+        result.code === 20000 && loginPointEntryVisible(result.data?.contexts)
+      )
+    } catch {
+      setShowLoginPointSwitch(false)
+    }
+  }, [baseUrl])
 
   // #2216: 「加入网点」入口仅在存在对我的 pending 定向邀请时显示。
   const fetchPendingInvites = useCallback(async () => {
@@ -184,6 +203,7 @@ export default function Profile() {
       setLoading(false)
     }
     fetchUser()
+    fetchLoginPoints() // #3805：与 H5 同口径刷新「切换登录点」入口
     fetchUnread() // #2135：页面每次显示刷新未读角标（覆盖新通知到达场景）
   })
 
@@ -198,10 +218,11 @@ export default function Profile() {
         console.error('Failed to fetch user:', err)
       }
       setLoading(false)
+      fetchLoginPoints()
     }
     eventBus.on('loginSuccess', refreshUser)
     return () => eventBus.off('loginSuccess', refreshUser)
-  }, [baseUrl])
+  }, [baseUrl, fetchLoginPoints])
 
   useEffect(() => {
     fetchUnread()
@@ -228,7 +249,8 @@ export default function Profile() {
   const isPureTech = isTech && !hasSiteRole
   // #2081: 一人多角——经登录点选择页登录时落盘的可登录上下文列表（用于头部「多身份顾客」徽标）
   // #3243 D6：入口文案统一为「切换登录点」（选择的是登录点，不是身份）
-  // #3487：切换入口对所有已登录非游客（!isGuest）常显，不再以员工/多上下文为门槛
+  // #3805：入口门槛与 H5 统一为当前账号 loginPointCount > 1（见 showLoginPointSwitch），
+  // 本地 login_contexts 仅保留用于头部多身份顾客徽标。
   let multiContextCount = 0
   try {
     const parsedContexts = JSON.parse(storage.getItem('login_contexts') || 'null')
@@ -354,6 +376,7 @@ export default function Profile() {
     // previous account after logout (#1620).
     setUser(null)
     setLoading(false)
+    setShowLoginPointSwitch(false)
     // reLaunch forces a fresh page stack — switchTab would keep the
     // cached tab state alive (stale login UI on tab return).
     Taro.reLaunch({ url: '/pages-weapp/home/index' })
@@ -409,9 +432,18 @@ export default function Profile() {
             </View>
             <View style={{ marginLeft: 16 }}>
             {isGuest ? (
-              <View style={{ backgroundColor: '#915F38', padding: '10px 24px', borderRadius: 999, opacity: loginBusy ? 0.6 : 1 }} onClick={handleGuestLogin}>
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>{hasGuestToken ? '👋 轻触绑定手机' : (pendingSession ? '✏️ 继续完成注册' : (wechatQueryDone ? (wechatHasAccount ? '👉 登录' : '👉 注册为会员') : '👉 登录'))}</Text>
-              </View>
+              <>
+                <View style={{ backgroundColor: '#915F38', padding: '10px 24px', borderRadius: 999, opacity: loginBusy ? 0.6 : 1 }} onClick={handleGuestLogin}>
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>{hasGuestToken ? '👋 轻触绑定手机' : (pendingSession ? '✏️ 继续完成注册' : (wechatQueryDone ? (wechatHasAccount ? '👉 登录' : '👉 注册为会员') : '👉 登录'))}</Text>
+                </View>
+                <View
+                  data-testid="guest-password-login"
+                  style={{ marginTop: 8, padding: '4px 4px', display: 'flex' }}
+                  onClick={() => Taro.navigateTo({ url: '/pages-weapp/login/index' })}
+                >
+                  <Text style={{ color: '#915F38', fontSize: 13, fontWeight: '600' }}>用户名密码登录</Text>
+                </View>
+              </>
             ) : (
               <>
               {/* #2117 修订：名字与「店·职位」徽标**分行**（并排有时挤成两行，观感差） */}
@@ -448,8 +480,9 @@ export default function Profile() {
                 >
                   退出登录
                 </View>
-                {!isGuest && (
+                {!isGuest && showLoginPointSwitch && (
                   <View
+                    data-testid="profile-switch-login-point"
                     style={{ marginLeft: 8, backgroundColor: 'rgba(255,255,255,0.8)', border: '1px solid #f4f4f5', color: '#92400e', fontSize: 12, fontWeight: '700', padding: '0 16px', height: 32, borderRadius: 999, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}
                     onClick={handleSwitchAccount}
                   >

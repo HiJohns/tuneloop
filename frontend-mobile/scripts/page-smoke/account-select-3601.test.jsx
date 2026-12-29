@@ -251,9 +251,8 @@ describe('R3 account-select pwd-select pending missing/corrupt (#3601)', () => {
   })
 })
 
-describe('R4 account-select cross-account warning (#3601)', () => {
-  it('R4 distinct wx account shows warning and wx click routes to wx-login-select; same user hidden', async () => {
-    // Fixture A: logged-in userA; WeChat-bound account belongs to userB.
+describe('R4 account-select cross-account section removed (#3601 / #3805)', () => {
+  it('R4 distinct wx account shows only current account points without wx section/warning/call', async () => {
     setLoggedInUser()
     window.localStorage.setItem('login_context', JSON.stringify({
       type: 'customer', context: 'customer', user_id: userA,
@@ -262,7 +261,7 @@ describe('R4 account-select cross-account warning (#3601)', () => {
     globalThis.fetch = vi.fn(async (input, opts) => {
       const url = String(input)
       const body = opts?.body ? JSON.parse(opts.body) : null
-      callsA.push({ url, method: (opts?.method || 'GET').toUpperCase(), body })
+      callsA.push({ url, method: (opts?.method || 'GET').toUpperCase(), body, headers: opts?.headers || {} })
       if (url.includes('/auth/login-contexts')) {
         return jsonResponse({ code: 20000, data: { user_id: userA, contexts: currentContextsWithCustomer } })
       }
@@ -289,14 +288,15 @@ describe('R4 account-select cross-account warning (#3601)', () => {
 
     const viewA = render(<AccountSelect />)
     await waitFor(() => expect(screen.getByText('当前账号登录点')).toBeTruthy())
-    await waitFor(() => expect(screen.getByText('当前微信绑定账号')).toBeTruthy())
-    await waitFor(() => expect(screen.getByText(WX_DIFF_HINT)).toBeTruthy())
+    await waitFor(() => expect(screen.getAllByText('顾客').length).toBeGreaterThan(0))
+    await new Promise(r => setTimeout(r, 0))
 
     const bodyTextA = document.body.textContent || ''
     const orgCount = ['卡丹萨西铁营', '海淀店', 'cadenza'].filter(l => screen.queryByText(l)).length
-    const sectionTitle = bodyTextA.includes('当前微信绑定账号') ? 1 : 0
-    const warningShown = screen.queryByText(WX_DIFF_HINT) ? 1 : 0
-    const wxAccountName = bodyTextA.includes('微信账号：林维训') ? 1 : 0
+    const noWxCall = callsA.some(c => c.url.includes('/auth/wx-accounts')) ? 0 : 1
+    const sectionAbsent = bodyTextA.includes('当前微信绑定账号') ? 0 : 1
+    const warningAbsent = (screen.queryByText(WX_DIFF_HINT) === null && !bodyTextA.includes(WX_DIFF_HINT)) ? 1 : 0
+    const wxAccountNameAbsent = bodyTextA.includes('微信账号：林维训') ? 0 : 1
     const greetingIsolated = (
       screen.queryByText('选择登录点') !== null
       && !bodyTextA.includes('欢迎 林维训')
@@ -306,7 +306,7 @@ describe('R4 account-select cross-account warning (#3601)', () => {
       && !bodyTextA.includes('该微信关联了')
     ) ? 1 : 0
     const customerRows = screen.queryAllByText('顾客')
-    const wxCustomerRow = customerRows.length > 0 ? 1 : 0
+    const badgeCount = screen.queryAllByText('当前登录点').length
     const rowTextFor = (el) => {
       let node = el
       while (node && node.parentElement) {
@@ -316,12 +316,8 @@ describe('R4 account-select cross-account warning (#3601)', () => {
       }
       return ''
     }
-    const rowTexts = customerRows.map(rowTextFor)
-    const badgeCount = screen.queryAllByText('当前登录点').length
-    const currentRowHasBadge = (rowTexts[0] || '').includes('当前登录点')
-    const wxRowText = rowTexts[rowTexts.length - 1] || ''
+    const currentRowHasBadge = (rowTextFor(customerRows[0]) || '').includes('当前登录点')
     const badgeSingle = (badgeCount === 1 && currentRowHasBadge) ? 1 : 0
-    const badgeIsolated = (badgeCount === 1 && !wxRowText.includes('当前登录点')) ? 1 : 0
 
     const keyA = currentLoginPointKey({ type: 'customer', context: 'customer', user_id: userA })
     const keyB = currentLoginPointKey({ type: 'customer', context: 'customer', user_id: userB })
@@ -332,73 +328,43 @@ describe('R4 account-select cross-account warning (#3601)', () => {
     ) ? 1 : 0
 
     expect(orgCount).toBe(3)
-    expect(sectionTitle).toBe(1)
-    expect(warningShown).toBe(1)
-    expect(wxCustomerRow).toBe(1)
-    expect(wxAccountName).toBe(1)
+    expect(noWxCall).toBe(1)
+    expect(sectionAbsent).toBe(1)
+    expect(warningAbsent).toBe(1)
+    expect(wxAccountNameAbsent).toBe(1)
     expect(greetingIsolated).toBe(1)
     expect(subtitleCurrent).toBe(1)
     expect(badgeSingle).toBe(1)
-    expect(badgeIsolated).toBe(1)
     expect(badgeUserScoped).toBe(1)
 
-    // Current-account customer row renders first; last matching row is the wx-bound section.
-    fireEvent.click(customerRows[customerRows.length - 1])
-    await waitFor(() => expect(callsA.some(c => c.url.includes('/auth/wx-login-select'))).toBe(true))
-    const wxCall = callsA.find(c => c.url.includes('/auth/wx-login-select'))
-    const wxClickEndpoint = (
-      wxCall
-      && wxCall.method === 'POST'
-      && wxCall.body
-      && wxCall.body.exchange_token === 'wx-ex-3601'
-      && wxCall.body.context === 'customer'
+    // Non-current org click -> POST /auth/login-select with bearer; no wx-login-select call.
+    fireEvent.click(screen.getByText('卡丹萨西铁营'))
+    await waitFor(() => expect(callsA.some(c => c.url.includes('/auth/login-select'))).toBe(true))
+    const selectCall = callsA.find(c => c.url.includes('/auth/login-select'))
+    const clickCurrentLoginSelect = (
+      selectCall
+      && selectCall.method === 'POST'
+      && selectCall.body
+      && selectCall.body.context === orgA
+      && !selectCall.body.exchange_token
+      && String(selectCall.headers?.Authorization || '').startsWith('Bearer ')
     ) ? 1 : 0
+    const noWxSelect = callsA.some(c => c.url.includes('/auth/wx-login-select')) ? 0 : 1
 
     out('WX_DIFF_CURRENT_ORG_COUNT', orgCount)
-    out('WX_DIFF_SECTION_TITLE', sectionTitle)
-    out('WX_DIFF_WARNING_SHOWN', warningShown)
-    out('WX_DIFF_WX_CUSTOMER_ROW', wxCustomerRow)
-    out('WX_DIFF_WX_CLICK_ENDPOINT', wxClickEndpoint)
+    out('WX_DIFF_NO_WX_CALL', noWxCall)
+    out('WX_DIFF_SECTION_ABSENT', sectionAbsent)
+    out('WX_DIFF_WARNING_ABSENT', warningAbsent)
+    out('WX_DIFF_WX_ACCOUNT_NAME_ABSENT', wxAccountNameAbsent)
     out('WX_DIFF_GREETING_ISOLATED', greetingIsolated)
     out('WX_DIFF_SUBTITLE_CURRENT', subtitleCurrent)
-    out('WX_DIFF_WX_ACCOUNT_NAME', wxAccountName)
     out('WX_DIFF_BADGE_SINGLE', badgeSingle)
-    out('WX_DIFF_BADGE_ISOLATED', badgeIsolated)
     out('WX_DIFF_BADGE_USER_SCOPED', badgeUserScoped)
-    expect(wxClickEndpoint).toBe(1)
+    out('WX_DIFF_CLICK_LOGIN_SELECT', clickCurrentLoginSelect)
+    out('WX_DIFF_NO_WX_SELECT', noWxSelect)
+    expect(clickCurrentLoginSelect).toBe(1)
+    expect(noWxSelect).toBe(1)
 
     viewA.unmount()
-    cleanup()
-
-    // Fixture B: WeChat-bound account belongs to the same userA -> hidden, no hint.
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-    setLoggedInUser()
-    globalThis.fetch = vi.fn(async (input) => {
-      const url = String(input)
-      if (url.includes('/auth/login-contexts')) {
-        return jsonResponse({ code: 20000, data: { user_id: userA, contexts: currentContextsWithCustomer } })
-      }
-      if (url.includes('/auth/wx-accounts')) {
-        return jsonResponse({
-          code: 20000,
-          data: {
-            openid: 'openid-3601',
-            accounts: [{ user_id: userA, name: '员工甲', contexts: currentContextsWithCustomer }],
-            exchange_token: 'wx-ex-same',
-          },
-        })
-      }
-      return jsonResponse({ code: 20000, data: {} })
-    })
-
-    render(<AccountSelect />)
-    await waitFor(() => expect(screen.getByText('当前账号登录点')).toBeTruthy())
-    await waitFor(() => expect(window.sessionStorage.getItem('wx_login_token')).toBe('wx-ex-same'))
-    const sameBody = document.body.textContent || ''
-    const sameHidden = (!sameBody.includes('当前微信绑定账号') && screen.queryByText(WX_DIFF_HINT) === null) ? 1 : 0
-
-    out('WX_SAME_HIDDEN_NO_HINT', sameHidden)
-    expect(sameHidden).toBe(1)
   })
 })

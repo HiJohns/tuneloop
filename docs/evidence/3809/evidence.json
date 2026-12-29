@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "issue": 3809,
+  "build": "1.0.fe361ad64d3e",
+  "commit": "fe361ad64d3e046e99c7ea6ba3262c7a1ceda9f6",
+  "dirty": false,
+  "plan_sha256": "6b69c90af4cb29bb82867021d12abc4e3eb6d568935e290721e400428322ef98",
+  "fix_commits": [
+    "fe361ad64d3e046e99c7ea6ba3262c7a1ceda9f6"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3809.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3809/R1-member-duplicate-guard.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`GUARD_DUPLICATE_BLOCKS_NEW=1` `GUARD_EXISTING_ALLOWED=1` `GUARD_NO_DUPLICATE_VALID=1` `GUARD_MISSING_FIELDS_BLOCKED=1` `GUARD_NAIVE_OLD_FORM_RED=1` `GUARD_UNIT_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; GUARD_DUPLICATE_BLOCKS_NEW=1 GUARD_EXISTING_ALLOWED=1 GUARD_NO_DUPLICATE_VALID=1 GUARD_MISSING_FIELDS_BLOCKED=1 GUARD_NAIVE_OLD_FORM_RED=1 GUARD_UNIT_EXIT=0",
+      "expected": "同左",
+      "negative": "重复命中仍判可新建；existing+user 被误拒；无重复合法新建被误拒；缺字段/脏值误判；旧实现合成函数未被判红；任一 token 偏离期望值",
+      "negative_result": "旧实现合成函数对重复输入返回 new 被断言判红（GUARD_NAIVE_OLD_FORM_RED=1）；existing 缺 user 判 invalid；脏值不阻断",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3809.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3809/R2-member-duplicate-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WIRING_HELPER_IMPORTED=1` `WIRING_VALIDITY_USES_GUARD=1` `WIRING_SUBMIT_GUARD_BEFORE_NEW_USERS_POST=1` `WIRING_INVITE_KIND_RETAINED=1` `WIRING_SITE_MODAL_GUARD=1` `WIRING_MUTATION_NEGATIVE_CAUGHT=1` `WIRING_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; WIRING_HELPER_IMPORTED=1 WIRING_VALIDITY_USES_GUARD=1 WIRING_SUBMIT_GUARD_BEFORE_NEW_USERS_POST=1 WIRING_INVITE_KIND_RETAINED=1 WIRING_SITE_MODAL_GUARD=1 WIRING_MUTATION_NEGATIVE_CAUGHT=1 WIRING_EXIT=0",
+      "expected": "同左",
+      "negative": "任一组件未接 helper 或 `isFormValid` 未用判定；`blocked-duplicate` 早退缺失/位于 POST 后；跨租户邀请身份或同租户 `user_ids` 丢失；删/移/旧形态三种变异未被捕获；任一 token 偏离期望值",
+      "negative_result": "删守卫/守卫移到 POST 后/旧形态裸 || 三种变异均被判定捕获（WIRING_MUTATION_NEGATIVE_CAUGHT=1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3809.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3809/R3-member-duplicate-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`UI_DUPLICATE_WARNING_SHOWN=1` `UI_CONFIRM_DISABLED_ON_DUPLICATE=1` `UI_NO_NEW_USERS_POST_ON_DUPLICATE=1` `UI_FORCED_CLICK_BLOCKED=1` `UI_SWITCH_EXISTING_VIEW=1` `UI_CROSS_TENANT_INVITE_KIND_CONTROL=1` `UI_CROSS_TENANT_INVITE_SENT=1` `UI_INVITE_KIND_MATCHES_SELECTION=1` `UI_SAME_TENANT_DIRECT_BIND=1` `UI_SITE_MODAL_DUPLICATE_BLOCKED=1` `UI_NO_JS_ERRORS=1` `UI_RENDER_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; UI_DUPLICATE_WARNING_SHOWN=1 UI_CONFIRM_DISABLED_ON_DUPLICATE=1 UI_NO_NEW_USERS_POST_ON_DUPLICATE=1 UI_FORCED_CLICK_BLOCKED=1 UI_SWITCH_EXISTING_VIEW=1 UI_CROSS_TENANT_INVITE_KIND_CONTROL=1 UI_CROSS_TENANT_INVITE_SENT=1 UI_INVITE_KIND_MATCHES_SELECTION=1 UI_SAME_TENANT_DIRECT_BIND=1 UI_SITE_MODAL_DUPLICATE_BLOCKED=1 UI_NO_JS_ERRORS=1 UI_RENDER_EXIT=0",
+      "expected": "同左",
+      "negative": "命中后红字/禁用缺失；出现任意 `new_users` 请求；移除 disabled 后强点仍发请求；切现有后无邀请身份或 kind 与选择不符；同租户误发邀请/不发 `user_ids`；网点弹窗仍可提交 `new_users`；出现 JS 错误；Chromium 缺失被当 PASS；任一 token 偏离期望值",
+      "negative_result": "重复命中后 0 次 new_users；绕过按钮禁用调用 handler 仍被阻断并出现 warning；同租户 0 邀请且发 user_ids；网点弹窗同样阻断；0 JS 错误",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3809.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3809/R4-lint-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LINT_EXIT=0` `LINT_UNDEF=0` `BUILD_EXIT=0` `EXISTING_3276_EXIT=0` `EXISTING_2939_EXIT=0` `REGRESSION_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; LINT_EXIT=0 LINT_UNDEF=0 BUILD_EXIT=0 EXISTING_3276_EXIT=0 EXISTING_2939_EXIT=0 REGRESSION_EXIT=0",
+      "expected": "同左",
+      "negative": "ESLint 非 0 或 `no-undef>0`；`npm run build` 非 0 或缺 dist；#3276/#2939 既有测试非 0；复用旧 dist 或跑全量 `node --test`；任一 token 偏离期望值",
+      "negative_result": "ESLint 0 error/no-undef=0；fresh vite build exit 0；#3276/#2939 定向测试 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3809.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3809/R5-doc-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_UI_SPEC_MERCHANT_BLOCK=1` `DOC_UI_SPEC_SITE_BLOCK=1` `DOC_AUDIT_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; DOC_UI_SPEC_MERCHANT_BLOCK=1 DOC_UI_SPEC_SITE_BLOCK=1 DOC_AUDIT_EXIT=0",
+      "expected": "同左",
+      "negative": "ui.md 商户或网点任一处缺 `#3809` 重复命中阻断说明；仍声称命中后可直接提交新建；文档读取异常；任一 token 偏离期望值",
+      "negative_result": "商户/网点两处 #3809 阻断说明均存在且含确认禁用/new_users拒绝/切绑定口径",
+      "pass": true
+    }
+  ]
+}

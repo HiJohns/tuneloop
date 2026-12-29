@@ -70,7 +70,7 @@ steps:
         role: [guest]
         gate: ""
         reach: "来源 A N 账户 → 账户列表页"
-        controls: [登录点登录按钮, 用户名密码登录链接, 注册为会员链接]
+        controls: [登录点登录按钮, 注册为会员链接]
         displays: [登录点 label（服务端唯一口径）, 角色徽标 role_badges, 当前登录点标识]
         ops:
           - {type: api, method: POST, path: /auth/wx-login-select, params: [code, user_id]}
@@ -89,7 +89,7 @@ steps:
         ops:
           - {type: api, method: POST, path: /auth/registration-sessions, params: [nickname, name, phone, email, exchange_token, address]}
           - {type: navigate, target: "/payment?type=membership&session_id=:id", gate: "会话创建成功 → 跳支付页"}
-          - {type: navigate, target: /account-select, gate: "点击「用户名密码登录」且非 mode=member"}
+          - {type: navigate, target: /pages-weapp/login/index, gate: "点击「用户名密码登录」且非 mode=member"}
     api: {method: POST, path: /auth/registration-sessions, params: [nickname, name, phone, email, exchange_token, address]}
   - seq: 6b
     action: 会员费支付（优惠码 + 微信支付）
@@ -152,7 +152,7 @@ steps:
       - platform: [weapp]
         page: /profile
         role: [staff, customer]
-        gate: "所有已登录非游客（!isGuest）；#3487 纯顾客也显示（不再以员工/多上下文 login_contexts 为门槛）"
+        gate: "已登录非游客且当前账号 loginPointCount > 1（GET /api/auth/login-contexts 返回 contexts.length > 1，#3805 与 H5 统一）；单登录点/游客/加载中/失败隐藏"
         reach: "会员中心 → 退出登录 + 切换登录点"
         controls: [退出登录, 切换登录点]
         displays: []
@@ -211,27 +211,27 @@ steps:
 - **排序（rank 0/1 + 三级全序）**：组织登录点在前、顾客恒最后；规范序 = `rank` 升序 → `label` 码点序 → `user_id`，页面按共享比较器渲染
   - 消歧的作用域是整次响应（多账户时合并全部 `contexts[]` 后统一消歧，再按账户回填），不得按账户各算一次
 - **当前登录点**：命中本地 `login_context` 的行显示「当前登录点」徽标 + 按钮「当前」（不重复登录）；无记录不显示
-- **切换入口**：个人中心「切换登录点」（#3487：所有已登录非游客 `!isGuest` 常显，含纯顾客）
-- 「用户名密码登录」链接（#3487：对所有账户构成始终显示，含纯顾客、空账户、员工/混合；用于切换到其他已绑定账号或输入其他账号）→ 展开账号密码面板
+- **切换入口**：个人中心「切换登录点」（#3805 两端统一：已登录非游客且当前账号 `loginPointCount > 1`——`GET /api/auth/login-contexts` 返回 `contexts.length > 1` 才显示；单登录点/游客/加载中/请求失败隐藏（fail-closed）；weapp 跳 `/pages-weapp/account-select/index`，H5 跳 `/account-select`）
+- **「用户名密码登录」归属（#3805）**：登录点选择页只负责登录点选择，不内嵌用户名密码表单；用户名密码登录归登录页（weapp `pages-weapp/login/index`，登出后游客态 Profile 与注册页可达；H5 走 OAuth 登录流程）。登录页账密登录逻辑保持既有（成功写 `login_context`，清除旧 `login_contexts`、`wx_accounts_prefetched` 与 `wx_login_token`）
   - 账密登录成功后写 `login_context`，并清除旧 `login_contexts`、`wx_accounts_prefetched` 与 `wx_login_token`（旧账号上下文不跨账号残留）
   - 单上下文直登 / 购物车直登成功后补齐 `login_context` 与 `login_contexts`（当前上下文列表）并清除预取，与登录点选择页口径一致
   - **账密登录（#2080）**：identifier（用户名/邮箱/手机号；手机号登录由 IAM#496 提供）**大小写不敏感**（后端 `LOWER()` 匹配；手机号数字不受影响）；失败文案按类型区分——`40006`「用户名或密码错误」/`40007`「账号未激活，请联系管理员」/`40008`「服务已停用，请联系管理员」/`50001`「登录服务暂不可用，请稍后重试」（不再误用参数错误码 40001）
 - 「注册为顾客」入口（无顾客上下文时显示）→ 当前 `goRegister` 跳标准注册页 `/pages-weapp/profile-complete/index`（两阶段注册，**需支付会员费**；员工身份不变）。后端另有 `POST /api/user/register-as-customer`（本人给既有账号追加 `customer` 角色）但前端暂无调用（#3499 记录偏差）。
 - **会员费边界（#3499）**：员工**邀请扫码入职**的邀请专用简化注册页**不收会员费**、不显示证件/实名（见 MI-01 §5.1）；**员工自助开顾客账户**（本页「注册为顾客」及来源 B 的「您尚未注册会员，要注册吗？」→ 标准 `profile-complete` 两阶段注册）**保留支付会员费**与标准注册要求。两者不得混用。
 - 点击上下文 → `POST /auth/wx-login-select { code, context }`（组织上下文按其 relation、**顾客上下文按 `customer` 角色专用签发**；顾客上下文 tid 保持空，D1）→ 登录 → 回目标页
-- **账密多上下文选择（#3565，P-05）**：用户名密码登录（登录页或本页账密面板）返回 `needs_context_selection` 时不写 token，将 `{exchange_token,user_id,contexts}` 存 `session.pwd_login_pending` 并进入本页 pending 步骤（独立页面；不调用 `wx.login`/`wx-accounts`）→ 渲染全部登录点（组织在前、顾客最后）→ 点击项 `POST /auth/login-select {exchange_token, context}` → 成功写 token/refresh（set-or-clear）、`login_context={type,context}`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；`40110` 提示「登录凭证已过期，请重新登录」并清 pending。
-- **已登录切换页分区（#3565）**：有当前 token 且无 pending 时，本页调用 `GET /auth/login-contexts` 渲染「当前账号登录点」，并调用 `GET /auth/wx-accounts` 仅在微信绑定账号属于**不同 user_id** 时额外显示「当前微信绑定账号」分区（同 user_id 不重复）；点击当前账号项 → `POST /auth/login-select {context}`（bearer）；点击微信绑定项 → 既有 `POST /auth/wx-login-select`。
+- **账密多上下文选择（#3565 / #3805，P-05）**：用户名密码登录（weapp 登录页 `pages-weapp/login/index`；本页不内嵌账密面板）返回 `needs_context_selection` 时不写 token，将 `{exchange_token,user_id,contexts}` 存 `session.pwd_login_pending` 并进入本页 pending 步骤（独立页面；不调用 `wx.login`/`wx-accounts`）→ 渲染全部登录点（组织在前、顾客最后）→ 点击项 `POST /auth/login-select {exchange_token, context}` → 成功写 token/refresh（set-or-clear）、`login_context={type,context}`、`login_contexts`（pending 全量），清 `pwd_login_pending`/`wx_accounts_prefetched`/`wx_login_token`；`40110` 提示「登录凭证已过期，请重新登录」并清 pending。
+- **已登录切换模式（#3565 / #3805）**：有当前 token 且无 pending 时，本页**只**调用 `GET /auth/login-contexts` 渲染「当前账号登录点」（不调用 `wx-accounts`、不渲染「当前微信绑定账号」分区/跨账号提示/用户名密码面板）；点击当前账号项 → `POST /auth/login-select {context}`（bearer）；未登录微信登录流程的 `POST /auth/wx-login-select` 与 pending 选择保持既有逻辑。
 - **账密标识（#3565）**：用户名 / 邮箱 / 11 位手机号等价登录（邮箱/用户名大小写不敏感；手机号支持 `+86`/`86`）；6 位 `456789` 不是合法手机号，按未知用户名返回 `40006`。
-- **错误态与跨账号提示（#3601）**：已登录当前账号 `GET /auth/login-contexts` 失败/非 200/响应缺 `contexts` → 显示「无法加载当前账号登录点，请重试」+「重试」，**不回落**渲染微信绑定账号列表、不调用 `wx-accounts`，重试成功恢复；`?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏 → 显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending、不调用 `wx-accounts`；微信绑定账号与当前登录账号 `user_id` 不同 → 保留「当前微信绑定账号」分区并提示「该微信绑定账号与当前登录账号不同，切换后将使用该账号登录」，同 `user_id` 隐藏无提示；`member` 零权限影子组织关系不是登录点（`linwx1978@163.com` 正确为 3 组织 + 顾客 = 4 个登录点）。
+- **错误态与跨账号提示（#3601 / #3805）**：已登录当前账号 `GET /auth/login-contexts` 失败/非 200/响应缺 `contexts` → 显示「无法加载当前账号登录点，请重试」+「重试」，**不回落**渲染微信绑定账号列表、不调用 `wx-accounts`，重试成功恢复；`?mode=pwd-select` 且 `pwd_login_pending` 缺失/损坏 → 显示「登录选择已失效，请返回重新登录」+「返回登录」（跳 `/pages-weapp/login/index`），清理坏 pending、不调用 `wx-accounts`；`#3805` 起已登录切换页不再渲染「当前微信绑定账号」分区与跨账号提示（跨账号登录走退出登录后的登录页流程）；`member` 零权限影子组织关系不是登录点（`linwx1978@163.com` 正确为 3 组织 + 顾客 = 4 个登录点）。
 - **登录页 pending 校验与残留清理（#3601）**：`needs_context_selection` 响应不完整（空 `exchange_token` 或空 `contexts`）不写 `pwd_login_pending`、不跳转并 toast；合法 selection 清理 `wx_accounts_prefetched`/`wx_login_token` 后写 pending；直接 `access_token` 登录清理旧 `login_contexts`/`wx_accounts_prefetched`/`wx_login_token`。
-- **跨账号归属与徽标隔离（#3601）**：已登录切换页主标题固定「选择登录点」、副标题「当前账号有 N 个登录点」，微信绑定分区含归属行「微信账号：{name}」；`login_context` 写入附带 `user_id`，当前登录点徽标按 `user_id`/分区隔离（微信分区与 pending 行不显示「当前登录点」且保持可点击）。
-- **H5 登录点选择页（#3792）**：H5 `/account-select`（`frontend-mobile/src/pages/AccountSelect.jsx` + `pages/account-select/index.tsx` 薄壳）只展示当前账号登录点：调用既有 `GET /api/auth/login-contexts`（Bearer），复用共享纯函数 `buildLoginPoints` / `sortLoginPoints` / `currentLoginPointKey` / `isCurrentLoginPoint` 渲染服务端 `label` / `role_badges` / `rank`（组织在前、顾客最后），当前项显示「当前登录点」徽标；点击非当前项调用既有 `POST /api/auth/login-select {context}`（Bearer），成功写新 token / refresh（set-or-clear）/ `login_context`（带 `user_id`）/ `login_contexts` / 权限缓存并 `resetSiteRolesCache()`、`eventBus.emit('loginSuccess')`、`navigate('/profile', { replace: true })`；无 token/游客显示「请先登录」不请求；失败显示「无法加载当前账号登录点，请重试」+「重试」不回落；无微信绑定分区、用户名密码登录、注册为顾客入口（A37）。H5 个人中心入口仅多登录点显示；weapp 入口条件保持 #3487 常显。
+- **跨账号归属与徽标隔离（#3601 / #3805）**：已登录切换页主标题固定「选择登录点」、副标题「当前账号有 N 个登录点」；`login_context` 写入附带 `user_id`，当前登录点徽标按 `user_id` 隔离（pending 行不显示「当前登录点」且保持可点击）；已登录页面无微信绑定分区（#3805）。
+- **H5 登录点选择页（#3792 / #3805）**：H5 `/account-select`（`frontend-mobile/src/pages/AccountSelect.jsx` + `pages/account-select/index.tsx` 薄壳）只展示当前账号登录点：调用既有 `GET /api/auth/login-contexts`（Bearer），复用共享纯函数 `buildLoginPoints` / `sortLoginPoints` / `currentLoginPointKey` / `isCurrentLoginPoint` 渲染服务端 `label` / `role_badges` / `rank`（组织在前、顾客最后），当前项显示「当前登录点」徽标；点击非当前项调用既有 `POST /api/auth/login-select {context}`（Bearer），成功写新 token / refresh（set-or-clear）/ `login_context`（带 `user_id`）/ `login_contexts` / 权限缓存并 `resetSiteRolesCache()`、`eventBus.emit('loginSuccess')`、`navigate('/profile', { replace: true })`；无 token/游客显示「请先登录」不请求；失败显示「无法加载当前账号登录点，请重试」+「重试」不回落；无微信绑定分区、用户名密码登录、注册为顾客入口（A37）。#3805 起 H5 与 weapp 个人中心入口条件统一为当前账号 `loginPointCount > 1`，已登录 `/account-select` 两端职责一致（仅当前账号登录点）。
 - 同一微信号的历史多条绑定（存量多户，兼容期）→ 双形态兼容展示，待 #2029 合并
 
 ## 注册页改造（两阶段会话制，weapp）
 - 去掉「用户名」输入框（#1638 后端：username 由 phone 派生）
 - 昵称 = 微信昵称（可编辑）：weapp 注册页（ProfileComplete，weapp 独占）用 `type="nickname"` 让微信键盘带出昵称快捷填充；H5 薄壳共享页禁用（#1589 教训：H5 下锁死输入）
-- 底部「用户名密码登录」→ 账户列表页
+- 底部「用户名密码登录」→ 登录页 `/pages-weapp/login/index`（#3805；不再跳账户列表页）
 - `?mode=member`（员工弹窗进入）→ 隐藏「用户名密码登录」
 - 提交按钮文案：「**支付会员费**」（非「注册」）
 
@@ -272,8 +272,8 @@ steps:
 - **刷新后漂移检测**：refresh 成功后比对 `login_context` 与新令牌 claims（`utils/sessionContext.js isContextDrift`）——顾客期望无 `oid` 且 `role=USER`；组织期望 `oid` 一致。**漂移即清会话并提示「身份已变化，请重新登录」**（不静默换 UI）
 
 ## 会员中心（Profile）
-- 所有已登录非游客（含纯顾客单上下文，#3487）→ 「退出登录」+「切换登录点」→ 登录点选择页（组织上下文 / 顾客）
-- 登录点选择页始终提供「用户名密码登录」（含纯顾客），可切换到其他已绑定账号或输入其他账号
+- #3805 起两端统一：「退出登录」对所有已登录非游客常显（其他账号登录走退出登录后的登录流程）；「切换登录点」→ 登录点选择页（组织上下文 / 顾客）仅在当前账号 `GET /api/auth/login-contexts` 返回 `contexts.length > 1`（`loginPointCount > 1`）时显示；单登录点/游客/加载中/请求失败隐藏
+- 登录点选择页只负责登录点选择，不内嵌用户名密码表单（用户名密码登录归登录页 `pages-weapp/login/index`，游客态 Profile / 注册页可达）#3805
 - **未登录（guest）** → 登录按钮三态：
   - 有 pending 注册会话 → 「**继续完成注册**」→ 注册页恢复表单
   - 无会话且微信未注册 → 「**注册为会员**」→ 注册页
@@ -292,7 +292,7 @@ steps:
 - 两阶段注册：会话创建 → 支付 → 回调建户 → 自动登录
 - 优惠码：OREZ→¥0 直接完成（留痕）、ENO→¥0.99，金额后端计算
 - 会话恢复：未支付重进 → 「继续完成注册」恢复表单；未注册无缓存 → 「注册为会员」
-- 会员中心：所有已登录非游客（含纯顾客）均显示切换登录点；登录点选择页始终显示用户名密码登录（含纯顾客）；未登录三态按钮
+- 会员中心：#3805 两端统一「退出登录」对已登录非游客常显；仅当前账号多登录点（`GET /api/auth/login-contexts` 返回 `contexts.length > 1`）显示切换登录点；单登录点/游客隐藏；登录点选择页不内嵌用户名密码表单（用户名密码登录归登录页）；未登录三态按钮
 - **H5 登录点选择页（#3792）**：多登录点账号在 H5 个人中心显示「切换登录点」（单登录点/游客隐藏）并可进入 `/account-select` 切换当前账号登录点；切换后 token/refresh/login_context/login_contexts/权限/角色刷新并按新上下文回 Profile 渲染
 - 支付完成前无孤儿用户（users 表无记录）
 - 购物车合并去重

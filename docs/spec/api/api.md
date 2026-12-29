@@ -9199,10 +9199,19 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **归属判定（跨商户，`40911`）**:
 - 可信归属集合 = `{JWT tenant, merchants.tenant_id, merchants.org_id}`（#3136 D2）。目标用户 `users.tenant_id` ∈ 该集合 → 直接绑定；否则 `409` / `40911` + `data.need_invite=true`（提示走加入邀请）。
 - 零/空 tenant 归属维持既有拦截语义。
+- 用户 ID 解析（#3808）：直绑/批量路径先按 `id = ? OR iam_sub = ?` 解析到本地 `users.id`；本地无行 fail-closed `409` / `40911` + `data.need_invite=true`，零 IAM 写 / 零成员写。跨商户唯一谓词（`409` / `40904`，仅写 `audit_logs` 审计行）先于绑定与作用域闸门；`merchant_members.user_id` 恒为本地 `users.id`，IAM bind/角色模板主体使用 `users.iam_sub`（`resolveIAMSub`）。
 
 **冲突（`40901` / `40900`）**:
 - 登录名命中**其他账号**（email/phone 与请求不一致）→ `409` / `40901` + `data.conflicts[]`（`same_merchant=false`）；冲突预检必须读取 IAM 用户列表**全部分页**（#3136 D5），不得只看第一页。
 - 登录名被占用但无法解析出既有账号 → `409` / `40900` + 固定中文「该登录名已被占用，请换一个登录名」。
+
+**`new_users` 命中既有 IAM 账号冲突分支（#3808，不得静默绑定 / 不允许管理员挂接既有账户）**:
+- 先按 `iam_sub = ? OR id = ?` 解析本地 `users` 行，拒绝全部发生在任何本地写与 IAM 写之前：
+  - 本地无行 → `409` / `40902` + `data.registered=true`（复用 `errAlreadyRegistered` 文案）；不得创建 `id = iam_sub` 的本地 `users` 行；
+  - 跨商户命中（#3233 唯一谓词，命中即 `409` / `40904`，仅允许 `audit_logs` 审计行）；
+  - 本地行写锚不属本商户 org → `409` / `40902` + `data.registered=true`；
+  - 仅当本地已有该行且写锚 = 本商户 org 时按「同商户续做」刷新本地缓存并完成绑定（仍 `201` / `20100`）。
+- 上述拒绝路径零 IAM 写、零 `users` / `merchant_members` 业务表写；不得以 IAM sub 作为 `merchant_members.user_id`。
 
 **所有权指针**: 添加成员**不**改写 `merchants.admin_uid`（#3136 D1）；所有人只能经创建商户或 `POST /api/merchants/:id/transfer-ownership` 变更。
 

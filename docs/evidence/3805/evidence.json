@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3805,
+  "build": "1.0.eab190979bc5",
+  "commit": "eab190979bc5e2c64c27411434d7aa42b7e186c9",
+  "plan_sha256": "2bce09a65f30501e55f287a72c38f46a53e3da6dabe04de29aca19999df83ede",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3805, base origin/develop @ 9035ed304); Node 22; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3805.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3805/R1-profile-entry-login-entry.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；单文件 vitest `-t \"R1 \"` + `render(` + `fireEvent` + `screen`，输出 `R1_WEAPP_MULTI_SWITCH=1` `R1_WEAPP_SWITCH_NAV=1` `R1_WEAPP_SINGLE_HIDDEN=1` `R1_WEAPP_GUEST_HIDDEN=1` `R1_WEAPP_FAIL_HIDDEN=1` `R1_GUEST_PWD_LOGIN_NAV=1` `R1_PROFILE_COMPLETE_PWD_NAV=1` `R1_H5_MULTI_SWITCH=1` `R1_H5_SINGLE_HIDDEN=1` `R1_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=39; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_WEAPP_MULTI_SWITCH=1; R1_WEAPP_SWITCH_NAV=1; R1_WEAPP_SINGLE_HIDDEN=1; R1_WEAPP_GUEST_HIDDEN=1; R1_WEAPP_FAIL_HIDDEN=1; R1_GUEST_PWD_LOGIN_NAV=1; R1_PROFILE_COMPLETE_PWD_NAV=1; R1_H5_MULTI_SWITCH=1; R1_H5_SINGLE_HIDDEN=1; R1_VITEST_EXIT=0; provenance commit=eab190979bc5 dirty=false",
+      "expected": "`R1_WEAPP_MULTI_SWITCH=1` `R1_WEAPP_SWITCH_NAV=1` `R1_WEAPP_SINGLE_HIDDEN=1` `R1_WEAPP_GUEST_HIDDEN=1` `R1_WEAPP_FAIL_HIDDEN=1` `R1_GUEST_PWD_LOGIN_NAV=1` `R1_PROFILE_COMPLETE_PWD_NAV=1` `R1_H5_MULTI_SWITCH=1` `R1_H5_SINGLE_HIDDEN=1` `R1_VITEST_EXIT=0`",
+      "negative": "仍用 `!isGuest` 常显 → `R1_WEAPP_SINGLE_HIDDEN=0` / `R1_WEAPP_GUEST_HIDDEN=0`；失败仍显示 → `R1_WEAPP_FAIL_HIDDEN=0`；导航目标不是 account-select → `R1_WEAPP_SWITCH_NAV=0`；游客/注册页用户名密码登录不跳登录页 → `R1_GUEST_PWD_LOGIN_NAV=0` / `R1_PROFILE_COMPLETE_PWD_NAV=0`；H5 门槛被破坏 → `R1_H5_SINGLE_HIDDEN=0`",
+      "negative_result": "R1 可证伪负例：weapp Profile 即使单上下文/游客/失败仍显示「切换登录点」即对应 hidden token=0；点击未 navigateTo `/pages-weapp/account-select/index` 即 WEAPP_SWITCH_NAV=0；游客 Profile 或 ProfileComplete 的「用户名密码登录」未跳 `/pages-weapp/login/index` 即 nav token=0；H5 单上下文仍显示入口即 H5_SINGLE_HIDDEN=0；当前修复后 9 个行为 token 均为 1 且 vitest exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3805.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3805/R2-account-select-logged-in.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；单文件 vitest `-t \"R2 \"` + `render(` + `fireEvent` + `screen`，输出 `R2_SELECT_CURRENT_ROWS=4` `R2_SELECT_NO_WX_CALL=1` `R2_SELECT_NO_WX_SECTION=1` `R2_SELECT_NO_PWD_FORM=1` `R2_SELECT_NO_REGISTER=1` `R2_SELECT_SWITCH_BEARER=1` `R2_SELECT_SWITCH_SAVED=1` `R2_UNLOGGED_NO_PWD=1` `R2_UNLOGGED_ROWS=2` `R2_PENDING_SELECT_OK=1` `R2_VITEST_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=39; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_SELECT_CURRENT_ROWS=4; R2_SELECT_NO_WX_CALL=1; R2_SELECT_NO_WX_SECTION=1; R2_SELECT_NO_PWD_FORM=1; R2_SELECT_NO_REGISTER=1; R2_SELECT_SWITCH_BEARER=1; R2_SELECT_SWITCH_SAVED=1; R2_UNLOGGED_NO_PWD=1; R2_UNLOGGED_ROWS=2; R2_PENDING_SELECT_OK=1; R2_VITEST_EXIT=0; provenance commit=eab190979bc5 dirty=false",
+      "expected": "`R2_SELECT_CURRENT_ROWS=4` `R2_SELECT_NO_WX_CALL=1` `R2_SELECT_NO_WX_SECTION=1` `R2_SELECT_NO_PWD_FORM=1` `R2_SELECT_NO_REGISTER=1` `R2_SELECT_SWITCH_BEARER=1` `R2_SELECT_SWITCH_SAVED=1` `R2_UNLOGGED_NO_PWD=1` `R2_UNLOGGED_ROWS=2` `R2_PENDING_SELECT_OK=1` `R2_VITEST_EXIT=0`",
+      "negative": "已登录仍调用 `/api/auth/wx-accounts` → `R2_SELECT_NO_WX_CALL=0`；渲染微信绑定分区/跨账号提示 → `R2_SELECT_NO_WX_SECTION=0`；仍渲染用户名密码登录/注册为顾客 → `R2_SELECT_NO_PWD_FORM=0` / `R2_SELECT_NO_REGISTER=0`；切换缺 Bearer/context 或未写会话 → `R2_SELECT_SWITCH_BEARER=0` / `R2_SELECT_SWITCH_SAVED=0`；未登录或 pending 列表断裂 → `R2_UNLOGGED_ROWS!=2` / `R2_PENDING_SELECT_OK=0`",
+      "negative_result": "R2 可证伪负例：已登录 AccountSelect 若触发 `/api/auth/wx-accounts` 即 NO_WX_CALL=0；DOM 出现「当前微信绑定账号」「用户名密码登录」「注册为顾客」即对应 token=0；切换请求缺 Bearer 或存储未写即 SWITCH_BEARER/SAVED=0；未登录渲染行数非 2 或 pending 选择未清 pending 即对应 token=0；当前 4 行当前账号登录点、无 wx 调用/分区/账密/注册且切换与存储断言通过",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3805.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3805/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；Node 22 ESLint 5 文件 + 10 文件定向 vitest + fresh `npm run build`/`npm run build:weapp` + wxml 探针，输出 `R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_ESLINT_FILES=5` `R3_REGRESSION_EXIT=0` `R3_REGRESSION_FILES_PASSED=10` `R3_REGRESSION_FAILED=0` `R3_H5_BUILD_EXIT=0` `R3_H5_DIST_INDEX=1` `R3_WEAPP_BUILD_EXIT=0` `R3_WEAPP_RAW_HTML=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=39; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_ESLINT_EXIT=0; R3_ESLINT_UNDEF=0; R3_ESLINT_FILES=5; R3_REGRESSION_EXIT=0; R3_REGRESSION_FILES_PASSED=10; R3_REGRESSION_FAILED=0; R3_H5_BUILD_EXIT=0; R3_H5_DIST_INDEX=1; R3_WEAPP_BUILD_EXIT=0; R3_WEAPP_RAW_HTML=0; provenance commit=eab190979bc5 dirty=false",
+      "expected": "`R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_ESLINT_FILES=5` `R3_REGRESSION_EXIT=0` `R3_REGRESSION_FILES_PASSED=10` `R3_REGRESSION_FAILED=0` `R3_H5_BUILD_EXIT=0` `R3_H5_DIST_INDEX=1` `R3_WEAPP_BUILD_EXIT=0` `R3_WEAPP_RAW_HTML=0`",
+      "negative": "ESLint 非 0 / `no-undef` 非 0 / 文件数 ≠5；定向回归失败、通过文件数 ≠10 或 failed 非 0；H5 构建失败/缺 dist/index.html；weapp 构建失败或 wxml 原生 HTML 命中非 0",
+      "negative_result": "R3 可证伪负例：5 源文件任一 ESLint error 即 ESLINT_EXIT=1 或 UNDEF>0；10 文件定向 vitest 任一失败即 REGRESSION_FAILED>0 或 FILES_PASSED<10；fresh H5/weapp 构建非 0 或缺产物即对应 BUILD_EXIT=1 / DIST_INDEX=0；wxml 探针命中原生 HTML 标签即 RAW_HTML>0；当前 ESLint undef=0、10 文件全过、双构建 exit 0、探针 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3805.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3805/R4-doc-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；只读文档静态审计，输出 `R4_UI_ENTRY_UNIFIED=1` `R4_UI_ACCOUNT_SELECT_SCOPE=1` `R4_DIFF_A37_UPDATED=1` `R4_CASE_ACCOUNT_SELECT_UPDATED=1` `R4_CASE_PROFILE_UPDATED=1` `R4_CASE_NAV_UPDATED=1` `R4_IAM_NOTES_UPDATED=1` `R4_DOC_AUDIT_EXIT=0`",
+      "actual": "RESULT: PASS; VERIFY_HIT=39; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_UI_ENTRY_UNIFIED=1; R4_UI_ACCOUNT_SELECT_SCOPE=1; R4_DIFF_A37_UPDATED=1; R4_CASE_ACCOUNT_SELECT_UPDATED=1; R4_CASE_PROFILE_UPDATED=1; R4_CASE_NAV_UPDATED=1; R4_IAM_NOTES_UPDATED=1; R4_DOC_AUDIT_EXIT=0; provenance commit=eab190979bc5 dirty=false",
+      "expected": "`R4_UI_ENTRY_UNIFIED=1` `R4_UI_ACCOUNT_SELECT_SCOPE=1` `R4_DIFF_A37_UPDATED=1` `R4_CASE_ACCOUNT_SELECT_UPDATED=1` `R4_CASE_PROFILE_UPDATED=1` `R4_CASE_NAV_UPDATED=1` `R4_IAM_NOTES_UPDATED=1` `R4_DOC_AUDIT_EXIT=0`",
+      "negative": "ui.md 缺 `#3805`/`contexts.length > 1`/已登录仅当前账号登录点或残留旧 `!isGuest` 常显句 → 对应 token 归零；A37 缺 `#3805` 或仍写已登录另有微信绑定分区/账密 → `R4_DIFF_A37_UPDATED=0`；account-select/profile/navigation/iam-notes 缺 `#3805` 或残留旧口径句 → 对应 token 归零；审计异常 → `R4_DOC_AUDIT_EXIT` 非 0",
+      "negative_result": "R4 可证伪负例：6 份文档任一缺少 #3805 口径锚点或残留旧 `!isGuest` 常显/「另有微信绑定账号分区」/「对所有账户构成」句即对应 token=0 且 DOC_AUDIT_EXIT=1；当前 7 个文档 token 均为 1 且审计 exit 0",
+      "pass": true
+    }
+  ]
+}

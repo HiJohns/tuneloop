@@ -8,6 +8,7 @@ import { env, storage, session, toWeappRoute, getInputValue, eventBus, useDidSho
 import { getAppConfig, parseJWT } from '../platform/init'
 import { isStaffRole } from '../utils/role'
 import { profileBadgeTotal } from '../utils/profileBadge.mjs'
+import { loginPointEntryVisible } from '../utils/accountSelect.mjs'
 import BottomNav from '../components/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
 
@@ -173,26 +174,24 @@ export default function Profile() {
   const [pendingQuoteCount, setPendingQuoteCount] = useState(0) // #2089: 师傅「待报价」角标
   const [pendingInvites, setPendingInvites] = useState([]) // #2216: 我的待接受定向邀请（无则不显示入口）
   const [refreshKey, setRefreshKey] = useState(0) // #2216: 接受邀请后重取身份
-  const [loginPointCount, setLoginPointCount] = useState(0) // #3792: H5 多登录点入口门槛
+  const [showLoginPointSwitch, setShowLoginPointSwitch] = useState(false) // #3792/#3805: 两端统一多登录点入口门槛
 
   const baseUrl = env.apiBaseUrl
 
-  // #3792: H5 多登录点入口门槛——仅已登录非游客读取 GET /api/auth/login-contexts；
-  // 游客/无 token 不请求；失败/异常 fail-closed 置 0（不阻断 Profile 其它数据）。
+  // #3792/#3805: 多登录点入口门槛——仅已登录非游客读取 GET /api/auth/login-contexts；
+  // 游客/无 token 不请求；失败/异常 fail-closed（不阻断 Profile 其它数据）。
   const fetchLoginPoints = useCallback(async () => {
     const tk = getToken()
     const claims = tk ? (parseJWT(tk) || {}) : {}
-    if (!tk || claims.role === 'GUEST') { setLoginPointCount(0); return }
+    if (!tk || claims.role === 'GUEST') { setShowLoginPointSwitch(false); return }
     try {
       const resp = await apiFetch(`${baseUrl}/auth/login-contexts`)
       const result = await resp.json()
-      if (result.code === 20000 && Array.isArray(result.data?.contexts)) {
-        setLoginPointCount(result.data.contexts.length)
-      } else {
-        setLoginPointCount(0)
-      }
+      setShowLoginPointSwitch(
+        result.code === 20000 && loginPointEntryVisible(result.data?.contexts)
+      )
     } catch {
-      setLoginPointCount(0)
+      setShowLoginPointSwitch(false)
     }
   }, [baseUrl])
 
@@ -395,7 +394,7 @@ export default function Profile() {
                 >
                   退出登录
                 </View>
-                {!isGuest && loginPointCount > 1 && (
+                {!isGuest && showLoginPointSwitch && (
                   <View
                     data-testid="profile-switch-login-point"
                     className="backdrop-blur-sm border border-zinc-100 text-amber-800 text-xs font-bold px-4 h-8 rounded-full shadow-sm flex items-center justify-center"
