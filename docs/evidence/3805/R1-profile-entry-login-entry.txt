@@ -1,4 +1,4 @@
-# build=1.0.ae660141594c # commit=ae660141594c794467842fa77f3673bc13328afa # dirty=false
+# build=1.0.eab190979bc5 # commit=eab190979bc5e2c64c27411434d7aa42b7e186c9 # dirty=false
 # r1 vitest_exit=0
 R1_WEAPP_MULTI_SWITCH=1
 # CHECK:R1_WEAPP_MULTI_SWITCH=OK
