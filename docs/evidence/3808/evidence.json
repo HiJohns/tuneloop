@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3808,
+  "build": "1.0.84e8b157b428",
+  "commit": "84e8b157b42832c775652001f96d54272a8d7b8b",
+  "plan_sha256": "0d68a56d4270c575d944e340fff7a3d43c689fce6f3b606dfdfee6862e3fdd49",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3808, base origin/develop @ e74a61a10); Go handlers targeted tests + go build on one-shot test DB tuneloop_test_3808; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3808.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3808/R1-existing-account-reject.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；定向用例 -run TestMerchantAddMemberExistingIAMReject3808 输出 R1_CROSS_MERCHANT_STATUS=409 R1_CROSS_MERCHANT_CODE=40904 R1_CROSS_MERCHANT_MEMBERS=0 R1_CROSS_MERCHANT_IAM_WRITES=0 R1_CROSS_MERCHANT_USER_UNTOUCHED=1 R1_CROSS_MERCHANT_AUDIT=1 R1_NO_LOCAL_ROW_STATUS=409 R1_NO_LOCAL_ROW_CODE=40902 R1_NO_LOCAL_ROW_USERS=0 R1_NO_LOCAL_ROW_MEMBERS=0 R1_NO_LOCAL_ROW_IAM_WRITES=0 R1_GO_TEST_EXIT=0",
+      "actual": "R1_CROSS_MERCHANT_STATUS=409 R1_CROSS_MERCHANT_CODE=40904 R1_CROSS_MERCHANT_MEMBERS=0 R1_CROSS_MERCHANT_IAM_WRITES=0 R1_CROSS_MERCHANT_USER_UNTOUCHED=1 R1_CROSS_MERCHANT_AUDIT=1 R1_NO_LOCAL_ROW_STATUS=409 R1_NO_LOCAL_ROW_CODE=40902 R1_NO_LOCAL_ROW_USERS=0 R1_NO_LOCAL_ROW_MEMBERS=0 R1_NO_LOCAL_ROW_IAM_WRITES=0 R1_GO_TEST_EXIT=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R1_CROSS_MERCHANT_STATUS=409 R1_CROSS_MERCHANT_CODE=40904 R1_CROSS_MERCHANT_MEMBERS=0 R1_CROSS_MERCHANT_IAM_WRITES=0 R1_CROSS_MERCHANT_USER_UNTOUCHED=1 R1_CROSS_MERCHANT_AUDIT=1 R1_NO_LOCAL_ROW_STATUS=409 R1_NO_LOCAL_ROW_CODE=40902 R1_NO_LOCAL_ROW_USERS=0 R1_NO_LOCAL_ROW_MEMBERS=0 R1_NO_LOCAL_ROW_IAM_WRITES=0 R1_GO_TEST_EXIT=0",
+      "negative": "冲突分支继续绑定 → R1_CROSS_MERCHANT_STATUS!=409 或 MEMBERS!=0；未走 #3233 谓词 → CODE!=40904 或缺审计；本地无行仍伪造 users 行或写成员 → R1_NO_LOCAL_ROW_USERS!=0 或 MEMBERS!=0；拒绝路径写 IAM/本地缓存 → IAM_WRITES!=0 或 USER_UNTOUCHED!=1",
+      "negative_result": "未触发：测试断言跨商户命中返回 409/40904、成员 0、IAM 写 0、本地用户未改、审计 1；本地无行返回 409/40902 + registered=true、用户行 0、成员 0、IAM 写 0；修复前会 201 挂接并写成员/伪造本地行，任何反向即 token 偏离且 go test 失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3808.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3808/R2-local-id-mapping-resume.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；定向用例 -run TestMerchantAddMemberLocalIDMapping3808 输出 R2_SAME_MERCHANT_STATUS=201 R2_SAME_MERCHANT_CODE=20100 R2_SAME_MERCHANT_MEMBERS=1 R2_SAME_MERCHANT_MEMBER_LOCAL_ID=1 R2_SAME_MERCHANT_BIND_IAM_SUB=1 R2_SAME_MERCHANT_LOCAL_ACTIVE=1 R2_DIRECT_IAM_SUB_STATUS=201 R2_DIRECT_IAM_SUB_MEMBER_LOCAL_ID=1 R2_MISSING_LOCAL_STATUS=409 R2_MISSING_LOCAL_MEMBERS=0 R2_MISSING_LOCAL_IAM_WRITES=0 R2_GO_TEST_EXIT=0",
+      "actual": "R2_SAME_MERCHANT_STATUS=201 R2_SAME_MERCHANT_CODE=20100 R2_SAME_MERCHANT_MEMBERS=1 R2_SAME_MERCHANT_MEMBER_LOCAL_ID=1 R2_SAME_MERCHANT_BIND_IAM_SUB=1 R2_SAME_MERCHANT_LOCAL_ACTIVE=1 R2_DIRECT_IAM_SUB_STATUS=201 R2_DIRECT_IAM_SUB_MEMBER_LOCAL_ID=1 R2_MISSING_LOCAL_STATUS=409 R2_MISSING_LOCAL_MEMBERS=0 R2_MISSING_LOCAL_IAM_WRITES=0 R2_GO_TEST_EXIT=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R2_SAME_MERCHANT_STATUS=201 R2_SAME_MERCHANT_CODE=20100 R2_SAME_MERCHANT_MEMBERS=1 R2_SAME_MERCHANT_MEMBER_LOCAL_ID=1 R2_SAME_MERCHANT_BIND_IAM_SUB=1 R2_SAME_MERCHANT_LOCAL_ACTIVE=1 R2_DIRECT_IAM_SUB_STATUS=201 R2_DIRECT_IAM_SUB_MEMBER_LOCAL_ID=1 R2_MISSING_LOCAL_STATUS=409 R2_MISSING_LOCAL_MEMBERS=0 R2_MISSING_LOCAL_IAM_WRITES=0 R2_GO_TEST_EXIT=0",
+      "negative": "成员 user_id 写 IAM sub → MEMBER_LOCAL_ID=0；IAM 主体传本地 ID → BIND_IAM_SUB=0；本地无行直绑未 fail-closed → MISSING_LOCAL_STATUS!=409 或 MEMBERS!=0；合法续做被误拒 → SAME_MERCHANT_STATUS!=201 或 MEMBERS!=1",
+      "negative_result": "未触发：同商户续做 201/20100 且成员 user_id==localID、bind 主体==iamSub、本地 active；直绑 iam_sub 写本地 user_id；未知 ID 409/40911 + need_invite、零成员零 IAM 写；修复前成员写 iamSub/未知 ID 仍 201，任何反向即 token 偏离且 go test 失败。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3808.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3808/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；cd backend && go build ./... 与定向回归 -run TestMerchantAddMember 及 -run TestCrossMerchant3233MerchantMembers 输出 R3_GO_BUILD_EXIT=0 R3_REGRESSION_EXIT=0",
+      "actual": "R3_GO_BUILD_EXIT=0 R3_REGRESSION_EXIT=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R3_GO_BUILD_EXIT=0 R3_REGRESSION_EXIT=0",
+      "negative": "编译失败 → R3_GO_BUILD_EXIT=1；#3136/#3149/#3233 W2 任一回归失败 → R3_REGRESSION_EXIT=1",
+      "negative_result": "未触发：go build ./... 与既有 #3136/#3149/#3233 W2 定向回归均 exit 0；编译或任一既有断言回归失败即对应 exit token=1 且行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3808.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3808/R4-doc-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；只读文档静态审计输出 R4_API_DOC_CONFLICT_REJECT=1 R4_API_DOC_LOCAL_ID=1 R4_API_DOC_CROSS_MERCHANT=1 R4_DOC_AUDIT_EXIT=0",
+      "actual": "R4_API_DOC_CONFLICT_REJECT=1 R4_API_DOC_LOCAL_ID=1 R4_API_DOC_CROSS_MERCHANT=1 R4_DOC_AUDIT_EXIT=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 VERIFY_HIT=30 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R4_API_DOC_CONFLICT_REJECT=1 R4_API_DOC_LOCAL_ID=1 R4_API_DOC_CROSS_MERCHANT=1 R4_DOC_AUDIT_EXIT=0",
+      "negative": "api.md 缺 #3808 或 40902/40904 拒绝语义、缺 users.id/iam_sub 口径或残留「冲突继续绑定」→ 对应 token 0 且 R4_DOC_AUDIT_EXIT=1",
+      "negative_result": "未触发：api.md §12.3.5.2 含 #3808 的 40902/40904 拒绝、不得静默绑定、不允许管理员挂接既有账户、users.id/iam_sub/resolveIAMSub/跨商户口径且不含冲突后继续绑定表述；缺任一项即对应 token=0 且 R4_DOC_AUDIT_EXIT=1。",
+      "pass": true
+    }
+  ]
+}
