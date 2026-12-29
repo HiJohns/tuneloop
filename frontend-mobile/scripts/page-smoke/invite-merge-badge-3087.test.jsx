@@ -4,7 +4,7 @@
 //   - 同一商户 1 条网点级 + 1 条 merchant_member → 弹窗只显示 1 条岗位条目
 //     「卡丹萨」/「卡丹萨西铁营 · 网点员工」；
 //   - 「加入商户」行右侧数量角标 = 合并后的条目数（1）；
-//   - 底栏「我的」角标 = 个人中心可见数字徽标之和（未读 2 + 邀请 1 + 待支付 3 + 服务中 2 = 8）。
+//   - 底栏「我的」角标 = 个人中心可见数字徽标之和（未读 2 + 邀请 1 + 待支付 3 + 租赁中 2 = 8）。
 //
 // 断言对象是真实 DOM 文本（jsdom `render(` + `screen`），不是源码字符串。
 // 每条通过 process.stdout.write 输出 `KEY=value` 机器行，由 scripts/verify-3087.sh r5 解析。
@@ -151,7 +151,7 @@ describe('profile invite merge & badges (#3087)', () => {
     out('H5_MODAL_SITE_ROLE', siteRoleOK)
     out('H5_MODAL_RAW_CODE', rawLeak)
 
-    // 底栏「我的」角标 = 2(未读) + 1(邀请) + 3(待支付) + 2(服务中) = 8
+    // 底栏「我的」角标 = 2(未读) + 1(邀请) + 3(待支付) + 2(租赁中) = 8
     await waitFor(() => expect(navBadge('我的')).toBe(8))
     const badge = navBadge('我的')
     out('H5_NAV_BADGE', badge)

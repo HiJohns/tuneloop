@@ -473,7 +473,7 @@ export default function Profile() {
               </View>
               <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12, opacity: 0.5 }}>
                 <View style={{ fontSize: 24, marginBottom: 4 }}>🔒</View>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>服务中</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>租赁中</Text>
               </View>
               <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12, opacity: 0.5 }}>
                 <View style={{ fontSize: 24, marginBottom: 4 }}>🔒</View>
@@ -558,7 +558,7 @@ export default function Profile() {
             </>
           ) : (
             <>
-              {/* #2177 顾客金刚区：租赁记录 / 维修记录 / 待支付 / 服务中 */}
+              {/* #2177 顾客金刚区：租赁记录 / 维修记录 / 待支付 / 租赁中（#3804） */}
               <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, borderRadius: 12 }} onClick={() => goMyLeasesStatus('')}>
                 <View style={{ fontSize: 24, marginBottom: 4 }}>
                   📋
@@ -583,7 +583,7 @@ export default function Profile() {
                   💬
                   {orderCounts.in_lease > 0 && <Badge count={orderCounts.in_lease} />}
                 </View>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>服务中</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#3f3f46' }}>租赁中</Text>
               </View>
             </>
           )}

@@ -76,6 +76,7 @@
 | 维修服务单补缴支付明细（#3399） | `Payment.renderDetailsBlock` 的 `repair_service` 分支渲染 `details.items` 明细行 + 「合计」（金额取服务端 `items[].amount` / `total`，单位分） | 同语义分支（`pages-weapp/payment/Payment.jsx` 的 `repair_service`，用 Taro 组件渲染同一份服务端数据） | 两端均渲染 items + 「合计」（此前 H5 明细块整块空白，#3399 收敛） |
 | 个人中心会员等级行与会员中心入口（#3791） | 员工/商户/网点登录点不显示会员等级行与会员中心入口；顾客登录点仍显示（`!isStaff` 门控） | 同 H5（#2117 门控）：员工上下文隐藏、顾客显示 | 两端一致：H5 员工上下文泄漏会员等级行已收敛（#3791），登记防回归 |
 | 我的租赁筛选交互/选项/文案（#3790） | 主 Tab `进行中/已完成` + 二级横向 chips（进行中：全部/未支付/待发货/已发货/租赁中/已超期/归还中；已完成：全部/已完成/已取消/已归还/已过户） | 同 H5（共用 `LeaseFilterBar` + `leaseFilters.mjs`） | 两端一致：选项/顺序/文案/DOM 逐项相同，`?status=reserved/in_lease/completed/transferred` 同一映射，切 Tab 重置「全部」，横向筛选条不撑宽页面（#3381 契约）；旧 weapp 单 Picker「全部订单」已移除 |
+| 我的金刚区租赁入口文案（#3804） | H5 顾客金刚区（含 weapp 访客 `isGuest` 灰态 3 项）统一显示 `租赁中`，点击进入 `in_lease` 筛选（`/my-leases?status=in_lease` / `/pages-weapp/my-leases/index?status=in_lease`）并高亮 `租赁中` | 同 H5（`pages-weapp/Profile.jsx` 顾客入口与访客灰态分支同步改名） | 两端一致：由 `服务中` 统一为 `租赁中` 以对齐 #3790 筛选文案，登记防回归 |
 
 ## 3. 覆盖判定流程（每次平台差异相关改动）
 

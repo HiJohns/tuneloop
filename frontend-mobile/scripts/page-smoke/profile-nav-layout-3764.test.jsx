@@ -265,9 +265,9 @@ describe('#3764 LAYOUT H5', () => {
       token: customerToken(),
       roles: [],
       sites: [],
-    }, '服务中')
+    }, '租赁中')
     const grid = screen.getByTestId('profile-nav-grid')
-    const ok = isSingleRowGrid(grid, 4) && itemLabels(grid).join('|') === '租赁记录|维修记录|待支付|服务中'
+    const ok = isSingleRowGrid(grid, 4) && itemLabels(grid).join('|') === '租赁记录|维修记录|待支付|租赁中'
     emit(`R1_CUSTOMER_4_ITEMS_PRESERVED=${bit(ok)}`)
     expect(ok).toBe(true)
   })
@@ -288,7 +288,7 @@ describe('#3764 LAYOUT H5', () => {
       { token: staffToken(), roles: ['site_member'], sites: [normalSite, transitSite], wait: '中转工作台', count: 5 },
       { token: staffTechToken(), roles: ['site_member', 'repair_technician'], sites: [normalSite, transitSite], pendingQuoteTotal: 1, wait: '中转工作台', count: 6 },
       { token: pureTechToken(), roles: ['repair_technician'], sites: [], wait: '待报价', count: 4 },
-      { token: customerToken(), roles: [], sites: [], wait: '服务中', count: 4 },
+      { token: customerToken(), roles: [], sites: [], wait: '租赁中', count: 4 },
     ]
     let noGrid3 = 1
     let noJustifyAround = 1
@@ -355,15 +355,15 @@ describe('#3764 INTERACTION', () => {
     expect(ok).toBe(true)
   })
 
-  it('顾客待支付/服务中角标与点击跳转保持', async () => {
+  it('顾客待支付/租赁中角标与点击跳转保持', async () => {
     await renderH5Fixture({
       token: customerToken(),
       roles: [],
       sites: [],
       orderCounts: { reserved: 3, in_lease: 1, returning: 0, completed: 0 },
-    }, '服务中')
+    }, '租赁中')
     const reservedOk = String(entryFor('待支付').textContent || '').includes('3')
-    const inLeaseOk = String(entryFor('服务中').textContent || '').includes('1')
+    const inLeaseOk = String(entryFor('租赁中').textContent || '').includes('1')
     fireEvent.click(screen.getByText('待支付'))
     const landing = await screen.findByTestId('landing', {}, { timeout: 5000 })
     const navOk = landing.textContent === '/my-leases?status=reserved'

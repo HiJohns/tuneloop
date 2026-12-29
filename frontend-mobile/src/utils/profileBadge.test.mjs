@@ -18,7 +18,7 @@ const CASES = [
   {
     key: 'CUSTOMER',
     want: 8,
-    why: '顾客：未读 2 + 邀请 1 + 待支付 3 + 服务中 2（待报价 5 / returning 4 / completed 9 不计）',
+    why: '顾客：未读 2 + 邀请 1 + 待支付 3 + 租赁中 2（待报价 5 / returning 4 / completed 9 不计）',
     input: {
       isStaff: false,
       unreadCount: 2,
