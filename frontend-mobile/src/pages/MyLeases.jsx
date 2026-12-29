@@ -45,13 +45,21 @@ const getActualRent = (order) => {
 const isScheduledPeriod = (status) =>
   ['completed', 'returned', 'returning', 'cancelled'].includes(status)
 
+// #3760: URL query is the single source of truth for the selected filter.
+// `tab` records the completed main tab; `status` records the selected
+// sub-filter (and keeps legacy `?status=` entry points working).
+export function parseLeaseQuery(searchParams) {
+  const rawTab = (searchParams.get('tab') || '').trim()
+  const rawStatus = (searchParams.get('status') || '').trim()
+  const init = leaseInitFilter(rawStatus)
+  const mainTab = (rawTab === 'completed' || rawTab === 'active') ? rawTab : init.mainTab
+  return { mainTab, subFilter: init.subFilter }
+}
+
 export default function MyLeases() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const initStatus = searchParams.get('status') || ''
-  const { mainTab: initMainTab, subFilter: initSubFilter } = leaseInitFilter(initStatus)
-  const [mainTab, setMainTab] = useState(initMainTab)
-  const [subFilter, setSubFilter] = useState(initSubFilter)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { mainTab, subFilter } = parseLeaseQuery(searchParams)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -59,6 +67,15 @@ export default function MyLeases() {
   const [hasMore, setHasMore] = useState(true)
 
   const baseUrl = env.apiBaseUrl
+
+  const applyLeaseFilter = (nextTab, nextStatus) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextStatus) next.set('status', nextStatus)
+    else next.delete('status')
+    if (nextTab === 'completed') next.set('tab', 'completed')
+    else next.delete('tab')
+    setSearchParams(next, { replace: true })
+  }
 
   const token = getToken()
   const isStaff = (() => {
@@ -130,8 +147,8 @@ export default function MyLeases() {
       <LeaseFilterBar
         mainTab={mainTab}
         subFilter={subFilter}
-        onMainTabChange={(tab) => { setMainTab(tab); setSubFilter('') }}
-        onSubFilterChange={(key) => setSubFilter(key)}
+        onMainTabChange={(tab) => applyLeaseFilter(tab, '')}
+        onSubFilterChange={(key) => applyLeaseFilter(mainTab, key)}
       />
 
       <ScrollView scrollY data-testid="my-leases-scroll" className="flex-1 min-h-0"
@@ -170,6 +187,7 @@ export default function MyLeases() {
               return (
               <View
                 key={order.id}
+                data-testid={`lease-order-${order.id}`}
                 className="bg-white rounded-2xl shadow-sm p-4 overflow-hidden box-border" style={{ maxWidth: '100%', boxSizing: 'border-box' }}
                 onClick={() => navigate(`/order/${order.id}`)}
               >

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3760,
+  "build": "1.0.96d45b2660c0",
+  "commit": "96d45b2660c03a225edd360101f36b56c4a7bbe7",
+  "dirty": false,
+  "plan_sha256": "9fab872ba1f090c1db8ff7eb54c640de2fca6de6b2c6fa380d6df5bca120718f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3760.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3760/R1-h5-filter-persist.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_RETURN_TAB_PERSISTED=1` `H5_RETURN_SUBFILTER_PERSISTED=1` `H5_RETURN_NOT_ACTIVE=1` `H5_STALE_STATUS_CLEARED=1` `H5_ENTRY_IN_LEASE=1` `H5_ENTRY_COMPLETED=1` `R1_VITEST_EXIT=0`",
+      "actual": "exit 0; H5_RETURN_TAB_PERSISTED=1 H5_RETURN_SUBFILTER_PERSISTED=1 H5_RETURN_NOT_ACTIVE=1 H5_STALE_STATUS_CLEARED=1 H5_ENTRY_IN_LEASE=1 H5_ENTRY_COMPLETED=1 R1_VITEST_EXIT=0; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "返回后 URL/状态未保留已完成 Tab 或子筛选、仍显示进行中订单、切 Tab 未清陈旧 status、`?status=in_lease`/`?status=completed` 入口未按入参初始化 → 对应 token 反向；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "Tests assert returned URL keeps tab=completed/status=completed, completed tab+subfilter data-active=1, active order absent, stale status removed on tab switch, and ?status= entry mapping; any failure flips the token or exits non-zero (vitest red-green verified on pre-fix behavior).",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3760.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3760/R2-weapp-filter-persist.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WEAPP_FRESH_DEFAULT_ALL=1` `WEAPP_STACK_RETURN_KEEPS_FILTER=1` `WEAPP_REMOUNT_RESTORES_FILTER=1` `WEAPP_PARAM_OVERRIDES_STORED=1` `WEAPP_STALE_FILTER_NOT_USED=1` `WEAPP_INVALID_STORAGE_FALLBACK=1` `R2_VITEST_EXIT=0`",
+      "actual": "exit 0; WEAPP_FRESH_DEFAULT_ALL=1 WEAPP_STACK_RETURN_KEEPS_FILTER=1 WEAPP_REMOUNT_RESTORES_FILTER=1 WEAPP_PARAM_OVERRIDES_STORED=1 WEAPP_STALE_FILTER_NOT_USED=1 WEAPP_INVALID_STORAGE_FALLBACK=1 R2_VITEST_EXIT=0; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "栈返回/重挂载丢失筛选、显式 `?status=` 被 storage 覆盖、默认/非法存储仍发脏 status 请求 → 对应 token 反向；vitest 失败 → `R2_VITEST_EXIT` 非 0",
+      "negative_result": "Tests assert fresh default active/all with no status param, storage-persisted completed pair across stack return/remount, explicit ?status=in_lease overriding stored completed, and bogus storage falling back without dirty status; any failure flips tokens or exits non-zero.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3760.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3760/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_REGRESSION_TESTS=4` `R3_REGRESSION_EXIT=0` `R3_FILTER_UNIT_EXIT=0` `R3_H5_BUILD_EXIT=0` `R3_WEAPP_BUILD_EXIT=0` `R3_WEAPP_RAW_HTML=0`",
+      "actual": "exit 0; R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 R3_REGRESSION_TESTS=4 R3_REGRESSION_EXIT=0 R3_FILTER_UNIT_EXIT=0 R3_H5_BUILD_EXIT=0 R3_WEAPP_BUILD_EXIT=0 R3_WEAPP_RAW_HTML=0; RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "ESLint/回归/纯契约单测/任一构建非 0、`no-undef` 非 0、回归文件数非 4、wxml 原生标签命中、跑全量 smoke（超范围）→ 对应 token 非期望值",
+      "negative_result": "Runner checks --no-ignore ESLint no-undef=0 on both changed sources, exactly 4 regression test files running unmodified, pure contract node --test, fresh dist-h5/dist-weapp builds after rm -rf, and wxml raw-HTML probe=0 outside base.wxml; any violation makes the token non-expected and row fail.",
+      "pass": true
+    }
+  ]
+}

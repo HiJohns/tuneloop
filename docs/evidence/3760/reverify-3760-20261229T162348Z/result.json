@@ -1,0 +1,60 @@
+{
+  "request_id": "3760-20261229T162348Z",
+  "fix_commit": "96d45b2660c03a225edd360101f36b56c4a7bbe7",
+  "ts": "2026-12-29T16:43:16Z",
+  "result": "PASS",
+  "commands": [
+    {
+      "index": 1,
+      "command": "bash scripts/verify-3760.sh r1",
+      "exit": 0,
+      "log": "command-1.log",
+      "artifact": "docs/evidence/3760/R1-h5-filter-persist.txt",
+      "result": "PASS"
+    },
+    {
+      "index": 2,
+      "command": "bash scripts/verify-3760.sh r2",
+      "exit": 0,
+      "log": "command-2.log",
+      "artifact": "docs/evidence/3760/R2-weapp-filter-persist.txt",
+      "result": "PASS"
+    },
+    {
+      "index": 3,
+      "command": "bash scripts/verify-3760.sh r3",
+      "exit": 0,
+      "log": "command-3.log",
+      "artifact": "docs/evidence/3760/R3-regression-build.txt",
+      "result": "PASS"
+    }
+  ],
+  "tokens": {
+    "H5_RETURN_TAB_PERSISTED": 1,
+    "H5_RETURN_SUBFILTER_PERSISTED": 1,
+    "H5_RETURN_NOT_ACTIVE": 1,
+    "H5_STALE_STATUS_CLEARED": 1,
+    "H5_ENTRY_IN_LEASE": 1,
+    "H5_ENTRY_COMPLETED": 1,
+    "R1_VITEST_EXIT": 0,
+    "VERIFY_HIT": 22,
+    "VERIFY_MISS": 0,
+    "VERIFY_MISMATCH": 0,
+    "VERIFY_MANUAL": 0,
+    "WEAPP_FRESH_DEFAULT_ALL": 1,
+    "WEAPP_STACK_RETURN_KEEPS_FILTER": 1,
+    "WEAPP_REMOUNT_RESTORES_FILTER": 1,
+    "WEAPP_PARAM_OVERRIDES_STORED": 1,
+    "WEAPP_STALE_FILTER_NOT_USED": 1,
+    "WEAPP_INVALID_STORAGE_FALLBACK": 1,
+    "R2_VITEST_EXIT": 0,
+    "R3_ESLINT_EXIT": 0,
+    "R3_ESLINT_UNDEF": 0,
+    "R3_REGRESSION_TESTS": 4,
+    "R3_REGRESSION_EXIT": 0,
+    "R3_FILTER_UNIT_EXIT": 0,
+    "R3_H5_BUILD_EXIT": 0,
+    "R3_WEAPP_BUILD_EXIT": 0,
+    "R3_WEAPP_RAW_HTML": 0
+  }
+}
