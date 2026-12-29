@@ -792,12 +792,12 @@ setInterval(() => {
 - 点击 → 跳转 `/order/:id`
 
 **金刚区（快捷入口）**（#2053 / #2177）:
-- 顾客：`租赁记录` → `/my-leases`；`维修记录` → `/my-repairs`（列表含进行中 + 已完成筛选）；`待支付` → `/my-leases?status=reserved`；`服务中` → `/my-leases?status=in_lease`（#2177 由原「待付款 / 服务中 / 维修中」调整为 4 项，顺序：租赁记录 / 维修记录 / 待支付 / 服务中）
+- 顾客：`租赁记录` → `/my-leases`；`维修记录` → `/my-repairs`（列表含进行中 + 已完成筛选）；`待支付` → `/my-leases?status=reserved`；`租赁中` → `/my-leases?status=in_lease`（#2177 由原「待付款 / 服务中 / 维修中」调整为 4 项，顺序：租赁记录 / 维修记录 / 待支付 / 租赁中；#3804 将原入口文案 `服务中` 统一为 `租赁中` 以对齐筛选文案）
 - 员工：`乐器管理` → `/staff/instruments`；`接收` → `/staff/receiving`；`发货` → `/staff/shipping`（中转网点成员另显示 `中转工作台`）
 - **纯维修师**（`isPureTechnician`＝`repair_technician` 且无 site 角色，#2089）：`待报价`（角标=待报价数 → `/my-repairs?tab=service&group=pending_quote`）/ `维修中`（→ `/my-repairs?tab=service&group=working`）/ `已完成`（→ `/my-repairs?tab=service&group=done`）/ `系统通知` → `/messages`；工作台初始分组经 `group` 查询参数传递（白名单 `pending_quote` / `pending_payment` / `shipping` / `working` / `pending_return` / `done`，H5 与 weapp 共用）；无 `group` 或非法 group 回退首个非空组
 - **员工兼师傅**（site 角色 + `repair_technician`，#2089）：员工项 + `待报价`（第 5 项，角标同上，→ `/my-repairs?tab=service&group=pending_quote`）；参数判定 roles 来自 `GET /site-members/me`（= 网点角色 ∪ JWT `fn_roles`，#2082）
 - **历史可达性**：会员中心「历史记录」区（`租赁历史` → `/my-leases?status=completed`；`维修历史` → `/my-repairs?tab=service`，#2053）；承租历史亦经 `MyLeases`「已完成」Tab，维修历史亦经 `/my-repairs`「已完成」筛选
-- **双端一致性（#2053 整改 / #2177 调整）**：H5 `pages/Profile.jsx` 与 weapp `pages-weapp/Profile.jsx` 各自实现，**两侧顾客金刚区一致**（租赁记录 / 维修记录 / 待支付 / 服务中，4 项）；「租赁记录」由原抽屉「我的租赁」上移至金刚区，抽屉不再保留该行；weapp 访客（`isGuest`）灰态分支保持 3 项（待付款 / 服务中 / 维修中）不变
+- **双端一致性（#2053 整改 / #2177 调整 / #3804 文案统一）**：H5 `pages/Profile.jsx` 与 weapp `pages-weapp/Profile.jsx` 各自实现，**两侧顾客金刚区一致**（租赁记录 / 维修记录 / 待支付 / 租赁中，4 项）；「租赁记录」由原抽屉「我的租赁」上移至金刚区，抽屉不再保留该行；weapp 访客（`isGuest`）灰态分支保持 3 项（待付款 / 租赁中 / 维修中；#3804 由 `服务中` 同步改名）不变
 
 **订单详情页**（顾客，`/order/:id`）:
 
@@ -1949,7 +1949,7 @@ API 来源：
 - `BottomNav` 新增 `badges` prop: `{ tabKey: number }`
 - 有数字时在图标右上角显示红圈数字（>99 显示 `99+`）
 - **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
-  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 服务中`；
+  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 租赁中`；
   **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
 - Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）

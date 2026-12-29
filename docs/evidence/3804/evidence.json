@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3804,
+  "build": "1.0.71d0c000fb2e",
+  "commit": "71d0c000fb2ef10409036d466186176c9f40fbfe",
+  "plan_sha256": "17a7347d11a4bd1a3f4a623b70d857939e5fed9e0ddeb775c82f831d70a5f02a",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3804, base origin/develop @ 271674e8a); Node 22; vitest jsdom page-smoke real render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3804.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3804/R1-lease-label-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R1_H5_CUSTOMER_LABEL=1 R1_H5_CLICK_NAV=1 R1_WEAPP_CUSTOMER_LABEL=1 R1_WEAPP_CLICK_NAV=1 R1_WEAPP_GUEST_LABEL=1 R1_BADGE_PRESERVED=1 R1_SOURCE_OLD_LABEL_ABSENT=1 R1_NEGATIVE_OLD_LABEL_GUARD_REJECTS=1 R1_VITEST_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_H5_CUSTOMER_LABEL=1; R1_H5_CLICK_NAV=1; R1_WEAPP_CUSTOMER_LABEL=1; R1_WEAPP_CLICK_NAV=1; R1_WEAPP_GUEST_LABEL=1; R1_BADGE_PRESERVED=1; R1_SOURCE_OLD_LABEL_ABSENT=1; R1_NEGATIVE_OLD_LABEL_GUARD_REJECTS=1; R1_VITEST_EXIT=0; provenance commit=71d0c000fb2e dirty=false",
+      "expected": "同左",
+      "negative": "任一端顾客仍显示 `服务中` 或缺 `租赁中`；weapp 访客灰态仍为 `服务中`；点击未跳转 `status=in_lease` 或 weapp `navigateTo` URL 不符；`租赁中` 筛选未激活；角标丢失/数值错；源码残留 `服务中` 或合成旧片段未被守卫拒绝；任一用例失败 → 对应 token 偏离或 `R1_VITEST_EXIT` 非期望值",
+      "negative_result": "R1 可证伪负例：旧文案 `服务中` 在双端 DOM 出现即 label token=0；未跳转/未激活 in_lease 筛选即 click token=0；旧源码或合成 `>服务中<` 片段未被守卫检出即 guard token=0；当前修复后 8 个测试 token 均为 1 且 vitest exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3804.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3804/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_TARGETED_SMOKE_EXIT=0 R2_TARGETED_SMOKE_PASSED=1 R2_H5_BUILD_EXIT=0 R2_WEAPP_BUILD_EXIT=0 R2_WEAPP_RAW_HTML=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_ESLINT_EXIT=0; R2_ESLINT_UNDEF=0; R2_TARGETED_SMOKE_EXIT=0; R2_TARGETED_SMOKE_PASSED=1; R2_H5_BUILD_EXIT=0; R2_WEAPP_BUILD_EXIT=0; R2_WEAPP_RAW_HTML=0; provenance commit=71d0c000fb2e dirty=false",
+      "expected": "同左",
+      "negative": "ESLint 非 0 或 `no-undef` 大于 0；6 文件定向 smoke 失败、无 passed 或含 failed；`build:h5`/`build:weapp` 非 0 或缺产物；wxml 探针命中非 0 原生 HTML 标签；复用旧 dist 或跑全量 smoke → 对应 token 偏离期望值",
+      "negative_result": "R2 可证伪负例：runner 对 ESLint rc / no-undef 计数、6 文件 vitest 退出码与 passed/failed 输出、fresh dist 构建 rc、wxml 原生 HTML 命中文件数逐项断言，任一反向即 token 失配并令行 FAIL；当前 ESLint no-undef=0、6 文件 smoke passed、双构建 exit 0、wxml 探针计数 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3804.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3804/R3-doc-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R3_UI_SPEC_LEASE_LABEL=1 R3_UI_SPEC_BADGE_LABEL=1 R3_UI_SPEC_GUEST_LABEL=1 R3_H5_WEAPP_DIFF_REGISTERED=1 R3_DOC_AUDIT_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=21; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_UI_SPEC_LEASE_LABEL=1; R3_UI_SPEC_BADGE_LABEL=1; R3_UI_SPEC_GUEST_LABEL=1; R3_H5_WEAPP_DIFF_REGISTERED=1; R3_DOC_AUDIT_EXIT=0; provenance commit=71d0c000fb2e dirty=false",
+      "expected": "同左",
+      "negative": "ui.md 缺 `租赁中` 入口/双端一致/访客 3 项/角标口径或仍含旧入口 `服务中` → 对应 token 偏离；h5-weapp-differences 缺 #3804 登记行 → 登记 token 偏离；文档读取/审计异常 → `R3_DOC_AUDIT_EXIT` 非期望值",
+      "negative_result": "R3 可证伪负例：静态审计逐条 grep ui.md 的 `租赁中` 入口/双端一致/访客灰态/角标口径与旧入口缺省，及 h5-weapp-differences §2.1 的 #3804 一致行为行，缺任一条款即 token=0 且 R3_DOC_AUDIT_EXIT=1；当前条款齐全、token 均为 1",
+      "pass": true
+    }
+  ]
+}
