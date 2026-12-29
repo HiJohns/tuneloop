@@ -13,6 +13,7 @@ import { DEFAULT_INVITE_KIND, buildMerchantInvitePayload } from '../utils/invite
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 import { transferCandidates, canRemoveMember, canTransferOwnership, transferConfirmText } from '../utils/merchantOwnership';
 import { userFacingErrorMessage } from '../services/apiError';
+import { hasRegisteredDuplicate, resolveMemberFormSubmit } from '../utils/memberDuplicateGuard';
 
 // #2546 Low-2：后端 maxPageSize=100（backend/handlers/pagination_helpers.go），
 // 候选必须按此分页补拉，禁止一次要 200（会被静默截断）。
@@ -194,7 +195,7 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
     setChecking(false);
   };
 
-  const hasDuplicate = duplicates.username || duplicates.email || duplicates.phone;
+  const hasDuplicate = hasRegisteredDuplicate(duplicates);
 
   const switchToExisting = () => {
     setFormMode('existing');
@@ -225,14 +226,42 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
   };
 
   const isFormValid = () => {
-    if (formMode === 'existing') return !!existingUser;
-    // #2373：邮箱选填（后端 #2371：无邮箱时需有密码通道）。
-    const hasPasswordInput = autoGenerate || !!passwordDraft;
-    return !!username.trim() && !!name.trim() && !!phone.trim() && (!!email.trim() || hasPasswordInput);
+    const action = resolveMemberFormSubmit({
+      formMode,
+      hasDuplicate,
+      duplicates,
+      existingUser,
+      username,
+      name,
+      email,
+      phone,
+      autoGenerate,
+      passwordDraft,
+    });
+    return action === 'existing' || action === 'new';
   };
 
   const handleSubmit = async () => {
     setFormConflict(''); // #2485 D8：提交开始即清空
+    const submitAction = resolveMemberFormSubmit({
+      formMode,
+      hasDuplicate,
+      duplicates,
+      existingUser,
+      username,
+      name,
+      email,
+      phone,
+      autoGenerate,
+      passwordDraft,
+    });
+    if (submitAction === 'blocked-duplicate') {
+      message.warning('该账号已注册，无法按新建用户提交，请改为绑定现有用户');
+      return;
+    }
+    if (submitAction === 'invalid') {
+      return;
+    }
     setAdding(true);
     try {
       if (formMode === 'existing') {
@@ -645,6 +674,9 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
                 <Button type="link" onClick={switchToExisting} style={{ padding: '0 0 0 8px', height: 'auto' }}>
                   改为绑定现有用户
                 </Button>
+                <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+                  请改为绑定现有用户后再提交（不支持按新用户创建）
+                </div>
               </div>
             )}
           </>
