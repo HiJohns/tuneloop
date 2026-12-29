@@ -20,6 +20,7 @@ import { conflictText, isBusinessCorrectableConflict } from '../utils/formConfli
 import { userFacingErrorMessage } from '../services/apiError';
 import { isNeedApplyError, buildSiteApplyPayload } from '../utils/siteMemberApply';
 import { ADD_MEMBER_LABEL, APPROVAL_GUIDE } from '../utils/siteMemberEntry'
+import { hasRegisteredDuplicate, resolveMemberFormSubmit } from '../utils/memberDuplicateGuard'
 
 const SITE_ROLES = ['site_admin', 'site_member']
 
@@ -81,7 +82,7 @@ export default function SiteMemberApplyModal({
     setChecking(false)
   }
 
-  const hasDuplicate = duplicates.username || duplicates.email || duplicates.phone
+  const hasDuplicate = hasRegisteredDuplicate(duplicates)
 
   const switchToExisting = () => {
     setFormMode('existing')
@@ -112,10 +113,19 @@ export default function SiteMemberApplyModal({
   }
 
   const isFormValid = () => {
-    if (formMode === 'existing') return !!existingUser
-    // #2373：邮箱选填（后端 #2371：无邮箱时需有密码通道）。
-    const hasPasswordInput = autoGenerate || !!passwordDraft
-    return !!username.trim() && !!name.trim() && !!phone.trim() && (!!email.trim() || hasPasswordInput)
+    const action = resolveMemberFormSubmit({
+      formMode,
+      hasDuplicate,
+      duplicates,
+      existingUser,
+      username,
+      name,
+      email,
+      phone,
+      autoGenerate,
+      passwordDraft,
+    })
+    return action === 'existing' || action === 'new'
   }
 
   const closeModal = () => {
@@ -155,6 +165,25 @@ export default function SiteMemberApplyModal({
 
   const handleSubmit = async () => {
     setFormConflict('')
+    const submitAction = resolveMemberFormSubmit({
+      formMode,
+      hasDuplicate,
+      duplicates,
+      existingUser,
+      username,
+      name,
+      email,
+      phone,
+      autoGenerate,
+      passwordDraft,
+    })
+    if (submitAction === 'blocked-duplicate') {
+      message.warning('该账号已注册，无法按新建用户提交，请改为绑定现有用户')
+      return
+    }
+    if (submitAction === 'invalid') {
+      return
+    }
     setAdding(true)
     try {
       if (formMode === 'existing') {
@@ -351,6 +380,9 @@ export default function SiteMemberApplyModal({
                 <Button type="link" onClick={switchToExisting} style={{ padding: '0 0 0 8px', height: 'auto' }}>
                   改为绑定现有用户
                 </Button>
+                <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+                  请改为绑定现有用户后再提交（不支持按新用户创建）
+                </div>
               </div>
             )}
           </>

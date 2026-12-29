@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "issue": 3811,
+  "build": "1.0.9e0244dbfab2",
+  "commit": "9e0244dbfab2cc58b0656c5e1346aa35b53c57b7",
+  "plan_sha256": "1d142246f87aed5775bebf640dabf20cbd3aa72450bdef529c3ae79301461a3d",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3811, base origin/develop); live read-only audit via ssh cadenza (prerelease snapshot DBs); no writes executed",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3811.sh r1 > docs/evidence/3811/R1-audit-fixture.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3811/R1-audit-fixture.txt"
+      ],
+      "assert": "exit 0 且契约 token 全部等于期望值",
+      "actual": "exit 0; FIX_PRE_LOCAL_TARGET=1 FIX_PRE_IAM=1 FIX_PRE_OTHER_REL=5 FIX_PRE_LOCAL_USER=1 FIX_PRE_EXPECT_CLEAN_EXIT=1 FIX_CLEAN_LOCAL=0 FIX_CLEAN_IAM=0 FIX_CLEAN_EXTRA=0 FIX_CLEAN_EXPECT_CLEAN_EXIT=0 FIX_EXTRA_DETECTED=1 FIX_MISSING_USER_FAIL=1 FIX_SCRIPT_WRITE_SQL=0 FIX_DB_WRITES=0 R1_CMD_EXIT=0; RESULT: PASS",
+      "expected": "FIX_PRE_LOCAL_TARGET=1 FIX_PRE_IAM=1 FIX_PRE_OTHER_REL=5 FIX_PRE_LOCAL_USER=1 FIX_PRE_EXPECT_CLEAN_EXIT=1 FIX_CLEAN_LOCAL=0 FIX_CLEAN_IAM=0 FIX_CLEAN_EXTRA=0 FIX_CLEAN_EXPECT_CLEAN_EXIT=0 FIX_EXTRA_DETECTED=1 FIX_MISSING_USER_FAIL=1 FIX_SCRIPT_WRITE_SQL=0 FIX_DB_WRITES=0 R1_CMD_EXIT=0",
+      "negative": "预清理 fixture 被 `--expect-clean` 放行 → FIX_PRE_EXPECT_CLEAN_EXIT=0；多余 QA 行未检测 → FIX_EXTRA_DETECTED=0；脚本含 DELETE/UPDATE/INSERT 关键字 → FIX_SCRIPT_WRITE_SQL>0；缺本地用户仍 PASS → FIX_MISSING_USER_FAIL=0",
+      "negative_result": "Negative checks executed: pre-clean fixture with --expect-clean exited non-zero (FIX_PRE_EXPECT_CLEAN_EXIT=1); extra QA-residual fixture exited non-zero (FIX_EXTRA_DETECTED=1); missing-local-user fixture exited non-zero (FIX_MISSING_USER_FAIL=1); audit script contains zero write SQL keyword lines (FIX_SCRIPT_WRITE_SQL=0) and reports AUDIT_DB_WRITES=0.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3811.sh r2 > docs/evidence/3811/R2-runbook-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3811/R2-runbook-contract.txt"
+      ],
+      "assert": "exit 0 且契约 token 全部等于期望值",
+      "actual": "exit 0; DOC_AUTH_GATE=1 DOC_LOCAL_DB=1 DOC_IAM_DB=1 DOC_LOCAL_SQL_PRECISE=1 DOC_IAM_SQL_PRECISE=1 DOC_LOCAL_TX=1 DOC_IAM_TX=1 DOC_PRE_POST_SELECT=1 DOC_ROLLBACK=1 DOC_RECEIPT=1 DOC_UI_CHECK=1 DOC_BROAD_DELETE=0 R2_CMD_EXIT=0; RESULT: PASS",
+      "expected": "DOC_AUTH_GATE=1 DOC_LOCAL_DB=1 DOC_IAM_DB=1 DOC_LOCAL_SQL_PRECISE=1 DOC_IAM_SQL_PRECISE=1 DOC_LOCAL_TX=1 DOC_IAM_TX=1 DOC_PRE_POST_SELECT=1 DOC_ROLLBACK=1 DOC_RECEIPT=1 DOC_UI_CHECK=1 DOC_BROAD_DELETE=0 R2_CMD_EXIT=0",
+      "negative": "runbook 缺授权门/OWNER_APPROVED 标记 → DOC_AUTH_GATE=0；DELETE 缺 id 或放宽谓词 → DOC_LOCAL_SQL_PRECISE/DOC_IAM_SQL_PRECISE=0；出现宽 DELETE 行 → DOC_BROAD_DELETE>=1；缺回执/UI 核对 → DOC_RECEIPT/DOC_UI_CHECK=0",
+      "negative_result": "Negative checks executed: static contract tokens fail when auth gate/SQL predicates/transactions/receipt/UI checks are removed; DOC_BROAD_DELETE counts DELETE FROM lines without either target id and is 0 because only the two exact-id DELETE statements are present.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3811.sh r3 > docs/evidence/3811/R3-precheck-live.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3811/R3-precheck-live.txt"
+      ],
+      "assert": "exit 0 且契约 token 全部等于期望值",
+      "actual": "exit 0; LIVE_MODE=1 LIVE_READONLY_SQL=1 LIVE_DB_WRITES=0 LIVE_EXTRA_QA_ROWS=0 LIVE_TARGET_LOCAL_USER=1 LIVE_AUDIT_EXIT=0 R3_CMD_EXIT=0; RESULT: PASS",
+      "expected": "LIVE_MODE=1 LIVE_READONLY_SQL=1 LIVE_DB_WRITES=0 LIVE_EXTRA_QA_ROWS=0 LIVE_TARGET_LOCAL_USER=1 LIVE_AUDIT_EXIT=0 R3_CMD_EXIT=0",
+      "negative": "使用非只读会话或脚本出现写 SQL → LIVE_READONLY_SQL=0；存在多余 QA 行或本地用户缺失 → LIVE_EXTRA_QA_ROWS>0 或 LIVE_TARGET_LOCAL_USER=0；ssh/psql 不可达伪造 0 → LIVE_AUDIT_EXIT!=0",
+      "negative_result": "Negative checks executed: LIVE_READONLY_SQL requires SET default_transaction_read_only = on and zero write SQL keyword lines in the audit script; unavailable ssh/psql yields non-zero audit exit and missing tokens emit \"-\" (never a fabricated 0); live prerelease audit returned AUDIT_EXTRA_QA_ROWS=0, AUDIT_LOCAL_USER_MATCH=1, AUDIT_DB_WRITES=0; R3 artifact also records pre-clean counts AUDIT_TARGET_LOCAL_ROWS=1 AUDIT_TARGET_IAM_ROWS=1 AUDIT_IAM_OTHER_REL_ROWS=5 with explicit target-row assertions.",
+      "pass": true
+    }
+  ]
+}
