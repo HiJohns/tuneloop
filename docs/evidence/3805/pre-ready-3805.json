@@ -1,12 +1,12 @@
 {
   "issue": 3805,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3805/tmp/pre-ready-3805.sr9u5x/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3805/tmp/pre-ready-3805.HdryK5/plan.md",
   "plan_sha256": "2bce09a65f30501e55f287a72c38f46a53e3da6dabe04de29aca19999df83ede",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.ae660141594c",
-    "commit": "ae660141594c794467842fa77f3673bc13328afa",
+    "build": "1.0.eab190979bc5",
+    "commit": "eab190979bc5e2c64c27411434d7aa42b7e186c9",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3805.md",
-  "timestamp": "20261229-152800",
+  "summary": "tmp/fix-summary-3805.md",
+  "timestamp": "20261229-160325",
   "checks": [
     {
       "id": "P1",
