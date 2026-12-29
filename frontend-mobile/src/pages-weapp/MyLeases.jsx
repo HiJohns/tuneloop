@@ -5,7 +5,12 @@ import { View, Text, Button, ScrollView, Image } from '@tarojs/components'
 import { apiFetch, getToken, resolveErrorMessage } from '../services/api'
 import { dialog, env } from '../platform'
 import LeaseFilterBar from '../components/LeaseFilterBar'
-import { leaseInitFilter, filterLeaseOrders } from '../utils/leaseFilters.mjs'
+import {
+  LEASE_MAIN_TABS,
+  LEASE_SUB_FILTERS,
+  leaseInitFilter,
+  filterLeaseOrders,
+} from '../utils/leaseFilters.mjs'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
 
@@ -45,6 +50,51 @@ const getActualRent = (order) => {
   } catch { return 0 }
 }
 
+// #3760: persist the selected {mainTab, subFilter} pair so weapp page
+// re-mounts/rebuilds keep the last selection. Only valid pairs are stored or
+// restored; explicit `?status=` entry params always take precedence.
+const LEASE_FILTER_STORAGE_KEY = 'my_leases_filter'
+const DEFAULT_LEASE_FILTER = { mainTab: 'active', subFilter: '' }
+const MAIN_TAB_KEYS = LEASE_MAIN_TABS.map((tab) => tab.key)
+
+function subFilterKeys(mainTab) {
+  return (LEASE_SUB_FILTERS[mainTab] || []).map((filter) => filter.key)
+}
+
+function isValidLeaseFilterPair(pair) {
+  if (!pair || typeof pair !== 'object') return false
+  const { mainTab, subFilter } = pair
+  return MAIN_TAB_KEYS.includes(mainTab)
+    && typeof subFilter === 'string'
+    && subFilterKeys(mainTab).includes(subFilter)
+}
+
+function readStoredLeaseFilter() {
+  try {
+    const raw = Taro.getStorageSync(LEASE_FILTER_STORAGE_KEY)
+    let parsed = raw
+    if (typeof raw === 'string') {
+      if (!raw) return { ...DEFAULT_LEASE_FILTER }
+      parsed = JSON.parse(raw)
+    }
+    if (isValidLeaseFilterPair(parsed)) {
+      return { mainTab: parsed.mainTab, subFilter: parsed.subFilter }
+    }
+  } catch {
+    // Corrupt/unavailable storage must not block rendering.
+  }
+  return { ...DEFAULT_LEASE_FILTER }
+}
+
+function writeStoredLeaseFilter(pair) {
+  if (!isValidLeaseFilterPair(pair)) return
+  try {
+    Taro.setStorageSync(LEASE_FILTER_STORAGE_KEY, pair)
+  } catch {
+    // Storage failure is non-fatal; keep the current UI state.
+  }
+}
+
 export default function MyLeases() {
   const nav = (url) => {
     if (Taro.getCurrentPages().length >= 9) {
@@ -55,10 +105,12 @@ export default function MyLeases() {
   }
   const instance = Taro.getCurrentInstance()
   const routerParams = instance.router?.params || {}
-  const initStatus = routerParams.status || ''
-  const { mainTab: initMainTab, subFilter: initSubFilter } = leaseInitFilter(initStatus)
-  const [mainTab, setMainTab] = useState(initMainTab)
-  const [subFilter, setSubFilter] = useState(initSubFilter)
+  const hasExplicitStatus = Object.prototype.hasOwnProperty.call(routerParams, 'status')
+  const initialPair = hasExplicitStatus
+    ? leaseInitFilter(String(routerParams.status || ''))
+    : readStoredLeaseFilter()
+  const [mainTab, setMainTab] = useState(initialPair.mainTab)
+  const [subFilter, setSubFilter] = useState(initialPair.subFilter)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -88,6 +140,10 @@ export default function MyLeases() {
     setOrders([])
     setHasMore(true)
   }, [baseUrl, mainTab, subFilter, refreshKey])
+
+  useEffect(() => {
+    writeStoredLeaseFilter({ mainTab, subFilter })
+  }, [mainTab, subFilter])
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -178,6 +234,7 @@ export default function MyLeases() {
               return (
               <View
                 key={order.id}
+                data-testid={`lease-order-${order.id}`}
                 style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12, boxSizing: 'border-box', maxWidth: '100%' }}
                 onClick={() => nav(`/pages-weapp/order-detail/index?id=${order.id}`)}
               >
