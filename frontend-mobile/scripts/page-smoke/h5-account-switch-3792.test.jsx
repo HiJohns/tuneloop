@@ -8,8 +8,9 @@
 //       H5_ACCOUNT_SELECT_CONTEXT_SAVED / H5_ACCOUNT_SELECT_STORED_COUNT / H5_ACCOUNT_SELECT_PERMS_UPDATED /
 //       H5_ACCOUNT_SELECT_LOGIN_EVENT / H5_ACCOUNT_SELECT_NAV_PROFILE
 //   R3: H5_ACCOUNT_SELECT_ERROR_TEXT / H5_ACCOUNT_SELECT_RETRY_OK / H5_ACCOUNT_SELECT_GUEST_NO_FETCH
-//   R4: H5_E2E_SWITCH_PROFILE_BADGE / H5_E2E_SWITCH_ROLES_REFRESHED / H5_E2E_SWITCH_MEMBERSHIP_NEW /
+//   R4: H5_E2E_SWITCH_PROFILE_BADGE / H5_E2E_SWITCH_ROLES_REFRESHED / H5_E2E_SWITCH_MEMBERSHIP_HIDDEN /
 //       H5_E2E_SWITCH_OLD_PERMS_REPLACED
+//   （#3805 Rev 2 翻转：STAFF 组织上下文按 #3791 的 !isStaff 门控隐藏会员行）
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -342,6 +343,7 @@ describe('R4 H5 switch end-to-end cache/identity/membership/role refresh (#3792)
     window.localStorage.setItem('user_cus_perm', '9')
 
     let siteMemberCalls = []
+    let usersMeCalls = []
     globalThis.fetch = vi.fn(async (input, opts) => {
       const url = String(input)
       const auth = opts?.headers?.Authorization || ''
@@ -352,6 +354,7 @@ describe('R4 H5 switch end-to-end cache/identity/membership/role refresh (#3792)
         return ok({ access_token: newOrgToken, expires_in: 3600, token_type: 'Bearer' })
       }
       if (url.includes('/users/me')) {
+        usersMeCalls.push(auth)
         if (auth === `Bearer ${newOrgToken}`) {
           return ok({
             id: userId, nickname: '测试用户', phone: '13800000000',
@@ -396,13 +399,14 @@ describe('R4 H5 switch end-to-end cache/identity/membership/role refresh (#3792)
     await screen.findByText('当前账号有 2 个登录点')
     fireEvent.click(screen.getByTestId(`account-select-action-${orgA}`))
 
-    // back on profile with new context
-    await screen.findByText('会员B')
+    // back on profile with new context: STAFF role hides membership row (#3791)
     await waitFor(() => {
       expect(screen.getByText(/卡丹萨 · 西铁营 · 管理员/)).toBeTruthy()
     })
     expect(screen.queryByText('会员A')).toBeNull()
-    out('H5_E2E_SWITCH_MEMBERSHIP_NEW', 1)
+    expect(screen.queryByText('会员B')).toBeNull()
+    expect(usersMeCalls.some(a => a === `Bearer ${newOrgToken}`)).toBe(true)
+    out('H5_E2E_SWITCH_MEMBERSHIP_HIDDEN', 1)
     out('H5_E2E_SWITCH_PROFILE_BADGE', 1)
 
     expect(siteMemberCalls.some(a => a === `Bearer ${newOrgToken}`)).toBe(true)

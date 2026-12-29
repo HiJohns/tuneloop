@@ -281,8 +281,8 @@ export default function ProfileComplete() {
     setSaving(false)
   }
 
-  const goAccountSelect = () => {
-    Taro.redirectTo({ url: '/pages-weapp/account-select/index' })
+  const goLogin = () => {
+    Taro.redirectTo({ url: '/pages-weapp/login/index' })
   }
 
   return (
@@ -427,7 +427,7 @@ export default function ProfileComplete() {
         </Text>
       )}
       {mode !== 'member' && (
-        <Text style={{ fontSize: 14, color: '#a1a1aa', textAlign: 'center', display: 'block', marginBottom: 8 }} onClick={goAccountSelect}>{t("用户名密码登录")}</Text>
+        <Text style={{ fontSize: 14, color: '#a1a1aa', textAlign: 'center', display: 'block', marginBottom: 8 }} onClick={goLogin}>{t("用户名密码登录")}</Text>
       )}
       <Text style={{ fontSize: 14, color: '#a1a1aa', textAlign: 'center', display: 'block' }} onClick={() => navigation.safeBack()}>{t("返回")}</Text>
     </View>
