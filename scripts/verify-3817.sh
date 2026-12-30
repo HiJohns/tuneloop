@@ -371,6 +371,14 @@ run_row() {
         expect "$token" "$v" 1 || failed=1
       done
 
+      local stale_fix=0
+      if grep -q "name: 'AccountSelect'.*title: '选择登录点'" frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx 2>/dev/null \
+         && ! grep -q "name: 'AccountSelect'.*title: '选择账户'" frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx 2>/dev/null; then
+        stale_fix=1
+      fi
+      emit R5_STALE_3765_FIX "$stale_fix"
+      expect R5_STALE_3765_FIX "$stale_fix" 1 || failed=1
+
       local smoke_rc smoke_exit=0
       smoke_rc="$(rc_of "$WORK/r5-smoke.rc")"
       [ "$smoke_rc" -eq 0 ] || smoke_exit=1
