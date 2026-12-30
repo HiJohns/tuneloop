@@ -4755,7 +4755,7 @@ components/
 ### 3.33.1 PC 订单详情「修改金额」（#3516）
 
 - **可见条件**：仅当 `order.status === 'reserved'` **且** `checkPermission(ORDER_AMOUNT_EDIT_PERMISSION, sysPerm, cusPerm, cusPermMapping, userInfo)` 为真（权限常量 `ORDER_AMOUNT_EDIT_PERMISSION = { cusPermCodes: ['order:amount_edit'] }`，来自 `frontend-pc/src/config/menuPermissions.js`，不得散写字面量）时，在「金额明细」卡片右上角渲染「修改金额」按钮；非 `reserved` 或无权限时不渲染（后端 `PUT /api/orders/:id/amounts` 以 `RequireCusPermStrict` 强制门禁）。
-- **编辑弹窗**：租金（元，2 位小数字符串 → 分，整数分校验）/ 押金（元）/ 物流费（元）3 个输入框（留空=不改）；实时展示各字段「修改前 → 修改后」（修改前取接口返回值，修改后取输入值）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`）；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
+- **编辑弹窗（#3822）**：租金/押金/物流费 3 个金额输入均用 antd `InputNumber` 数字输入（`min=0`、`max=1000000000`、`step=0.01`、`precision=2`，最多两位小数；不接受字母/汉字/负数，非法输入即时显示中文提示「请输入不小于 0 的金额（最多两位小数）」并阻止提交）；打开弹窗时预填当前订单原值（租金取 `pricing_breakdown.total_amount ?? monthly_rent`、押金 `deposit`、物流费 `shipping_fee`，分→元）供直接修改；实时展示各字段「修改前 → 修改后」（修改前取接口返回原值，修改后取输入值，非法时显示 `—`）与应付预览（总应付 = 租金 + 押金 + 物流费，仅用接口返回值/输入值，不重算服务端 `fee_detail`，非法时显示 `—`）；留空或保持预填原值均视为「不修改」，提交仅携带实际发生变化的金额字段，全部未变化时提示「请至少填写一项要修改的金额」并阻止提交；原因分类下拉（5 项，默认 `other`）+ 原因必填（≤200 字）；提交按钮文案「提交修改」。
 - **提交与幂等**：调用 `api.put('/orders/' + order.id + '/amounts', body)`，`request_id` 由 `crypto.randomUUID`（降级生成）产生；同一弹窗会话内失败重试复用同一 `request_id`，成功后关闭弹窗、清空表单/`request_id` 并重新拉取订单详情与日志；失败展示后端错误文案（40002/40305/40400/40904 等）。
 - **日志展示**：日志时间线中 `amount_edited` 事件文案为「修改金额」（后端 `event_label` 单一来源），`detail` 渲染逐项「字段：¥改前 → ¥改后」、原因与操作人；未变化项不显示（后端 `items` 已仅含变化项）。
 
