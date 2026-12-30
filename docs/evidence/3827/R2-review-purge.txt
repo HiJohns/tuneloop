@@ -1,0 +1,60 @@
+# build=1.0.d2aedaa7e1cc # commit=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7 # dirty=false
+# FIX_REF=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7
+# #3827 R2：审核完成即删（approve/reject × primary/second_doc）+ 审计摘要 + 失败重试 + 隔离 + 派生/门槛/重提 + #3836 guards
+# cd backend && go build ./... exit=0
+# R2 --- PASS: TestDepositWaiver3171EligibilityRules (0.76s)
+# R2 --- PASS: TestDepositWaiver3171EligibilityEndpoint (0.55s)
+# R2 --- PASS: TestDepositWaiver3171ZeroGateSingle (0.61s)
+# R2 --- PASS: TestDepositWaiver3171ZeroGateBatch (0.64s)
+# R2 --- PASS: TestDepositWaiver3171FullTierRegression (0.62s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827StatusDerivationAndGates (0.64s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocResubmitAllow (1.17s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827PrimaryApprove (0.59s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827PrimaryReject (0.63s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocApprove (0.63s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocReject (0.64s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827AuditAndIsolation (0.65s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827FailureRetry (0.65s)
+# R2 --- PASS: TestUploadIDPhoto_OtherRequiresFrontBack (0.63s)
+# R2 --- PASS: Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517 (0.64s)
+# R2 --- PASS: TestCheckIdentityForOrder (0.61s)
+# R2     --- PASS: TestCheckIdentityForOrder/缺照+未实名_→_40310_(两原因) (0.02s)
+# R2     --- PASS: TestCheckIdentityForOrder/有照但未实名_→_40310_(not_verified) (0.00s)
+# R2     --- PASS: TestCheckIdentityForOrder/已实名但缺照_→_放行（#3827_审核后清理） (0.00s)
+# R2     --- PASS: TestCheckIdentityForOrder/未实名且缺照_→_40310_(两原因) (0.00s)
+# R2     --- PASS: TestCheckIdentityForOrder/已实名+有照_→_放行 (0.00s)
+# R2 --- PASS: TestIdentityRequeueClosure3166 (0.62s)
+# R2 --- PASS: TestIdentityReverify3836StateMachine (0.80s)
+# R2 --- PASS: TestIdentityReverify3836ReviewGuard (0.72s)
+# R2 --- PASS: TestIdentityReverify3836LegacyCleanupConsistency (0.72s)
+# R2 --- PASS: TestFaceReviewSecondDoc3518 (0.67s)
+# R2 --- PASS: TestSecondDocResubmit3518 (0.70s)
+# R2 --- PASS: TestSecondDocRetire3162Review (1.85s)
+# R2 --- PASS: TestSecondDocType3562UploadAndRegistration (1.27s)
+# R2 --- PASS: TestSecondDocType3562UsersMeAndReview (0.67s)
+# R2 --- PASS: TestIdPhotoUploadPersistsAndDeletes (0.65s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	31.364s
+# go test ./handlers -run '^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestCheckIdentityForOrder|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes)$' exit=0
+R2_HANDLERS_TESTS_PASS=1
+# OK R2_HANDLERS_TESTS_PASS=1
+R2_PRIMARY_APPROVE_PURGED=1
+R2_PRIMARY_REJECT_PURGED=1
+R2_SECOND_DOC_APPROVE_PURGED=1
+R2_SECOND_DOC_REJECT_PURGED=1
+R2_AUDIT_NO_RAW_KEY=1
+R2_FAILURE_RETRY_VISIBLE=1
+R2_ISOLATION_INTACT=1
+R2_STATUS_DERIVATION_OK=1
+R2_SECOND_DOC_RESUBMIT_ALLOW=1
+# OK R2_PRIMARY_APPROVE_PURGED=1
+# OK R2_PRIMARY_REJECT_PURGED=1
+# OK R2_SECOND_DOC_APPROVE_PURGED=1
+# OK R2_SECOND_DOC_REJECT_PURGED=1
+# OK R2_AUDIT_NO_RAW_KEY=1
+# OK R2_FAILURE_RETRY_VISIBLE=1
+# OK R2_ISOLATION_INTACT=1
+# OK R2_STATUS_DERIVATION_OK=1
+# OK R2_SECOND_DOC_RESUBMIT_ALLOW=1
+R2_EXIT=0
+RESULT: PASS

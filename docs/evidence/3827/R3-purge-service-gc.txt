@@ -1,0 +1,27 @@
+# build=1.0.d2aedaa7e1cc # commit=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7 # dirty=false
+# FIX_REF=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7
+# #3827 R3：清理任务重试/耗尽审计 + 迁移 20261230002 与模型登记 + GC 未审核/业务资产边界
+# R3-db --- PASS: TestIdentityMediaPurge3827MigrationAndRegistration (0.00s)
+# R3-db PASS
+# R3-db ok  	tuneloop-backend/database	0.023s
+# go test ./database -run '^TestIdentityMediaPurge3827' exit=0
+# R3-svc --- PASS: TestIdentityMediaPurge3827SuccessIdempotent (0.01s)
+# R3-svc --- PASS: TestIdentityMediaPurge3827RetryExhaustedAlert (0.05s)
+# R3-svc --- PASS: TestMediaCleanup3780_IdentityPurgeBoundary (0.01s)
+# R3-svc PASS
+# R3-svc ok  	tuneloop-backend/services	0.155s
+# go test ./services -run '^(TestIdentityMediaPurge3827.*|TestMediaCleanup3780_IdentityPurgeBoundary)$' exit=0
+R3_SERVICE_TESTS_PASS=1
+# OK R3_SERVICE_TESTS_PASS=1
+R3_MIGRATION_OK=1
+R3_SCHEMA_VALIDATE_REGISTERED=1
+R3_RETRY_EXHAUST_ALERT=1
+R3_GC_UNREVIEWED_KEEP=1
+R3_GC_BUSINESS_INTACT=1
+# OK R3_MIGRATION_OK=1
+# OK R3_SCHEMA_VALIDATE_REGISTERED=1
+# OK R3_RETRY_EXHAUST_ALERT=1
+# OK R3_GC_UNREVIEWED_KEEP=1
+# OK R3_GC_BUSINESS_INTACT=1
+R3_EXIT=0
+RESULT: PASS

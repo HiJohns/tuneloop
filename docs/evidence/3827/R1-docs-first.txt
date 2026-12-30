@@ -1,0 +1,11 @@
+# build=1.0.d2aedaa7e1cc # commit=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7 # dirty=false
+# FIX_REF=d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7
+# #3827 R1：文档先行锚点（cases/media_directory/API/UI/features）+ #3836 语义保留 + 新快照无原始 key
+R1_DOCS_OK=1
+R1_DOCS_FILES=5
+# OK R1_DOCS_OK=1
+# OK R1_DOCS_FILES=5
+R1_ABSTRACT_RAW_KEY_ABSENT=1
+# OK R1_ABSTRACT_RAW_KEY_ABSENT=1
+R1_EXIT=0
+RESULT: PASS
