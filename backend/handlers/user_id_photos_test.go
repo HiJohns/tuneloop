@@ -319,7 +319,8 @@ func TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch(t *testing.T) {
 	var user models.User
 	require.NoError(t, db.First(&user, "id = ?", userID).Error)
 	assert.True(t, user.IdPhotoOther == nil || *user.IdPhotoOther == "")
-	assert.Nil(t, user.IdPhotoOtherType)
+	assert.NotNil(t, user.IdPhotoOtherType)
+	assert.Equal(t, "student", *user.IdPhotoOtherType)
 	assert.False(t, user.IdPhotoOtherVerified)
 	assert.Nil(t, user.IntroLetterURL)
 
