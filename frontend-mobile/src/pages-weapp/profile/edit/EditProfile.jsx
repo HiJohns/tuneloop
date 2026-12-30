@@ -379,7 +379,8 @@ export default function EditProfile() {
   // #3160: 身份证正反面是硬前置（后端 40902 `no_id_photo` 权威），必须**先于**其它判断拦截；
   // #3562: 第二证件必须选择类型（无类型不可上传/重提）。
   const gateSecondDoc = () => {
-    if (!idPhotoFront || !idPhotoBack) return t('请先上传身份证正反面，再上传第二证件')
+    // #3827: 已认证用户审核完成后正反面已被清理，豁免正反面前置（与后端一致）。
+    if (!faceVerified && (!idPhotoFront || !idPhotoBack)) return t('请先上传身份证正反面，再上传第二证件')
     if (!secondDocType) return t('请先选择第二证件类型')
     return null
   }
@@ -533,8 +534,8 @@ export default function EditProfile() {
               </View>
             </View>
           )}
-          {/* #2039: 第二证件以身份证正反面为前提（后端强制；此处前置提示） */}
-          {(!idPhotoFront || !idPhotoBack) && (
+          {/* #2039: 第二证件以身份证正反面为前提（后端强制；此处前置提示）；#3827 已认证用户豁免 */}
+          {!faceVerified && (!idPhotoFront || !idPhotoBack) && (
             <Text style={{ fontSize: 12, color: '#a16207', marginTop: 6, display: 'block' }}>
               请先上传身份证正反面，再上传第二证件
             </Text>
@@ -550,6 +551,21 @@ export default function EditProfile() {
               {realName && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>姓名：{realName}</Text>}
               {idCardNo && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>身份证：{maskIdCard(idCardNo)}</Text>}
               {faceVerifiedAt && <Text style={{ fontSize: 12, color: '#9ca3af', marginTop: 4, display: 'block' }}>认证时间：{formatBeijingDateTimeShort(faceVerifiedAt)}</Text>}
+            </View>
+          ) : idVerifyStatus === 'rejected' ? (
+            <View data-testid="edit-identity-rejected" style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca' }}>
+              <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 审核未通过</Text>
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
+                {idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '请重新发起人脸识别'}
+              </Text>
+              {!hasIdCardPair && (
+                <Text data-testid="edit-id-photo-resubmit-hint" style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
+                  请重新上传身份证正反面照片后再发起人脸识别
+                </Text>
+              )}
+              <View data-testid="edit-face-verify-cta" onClick={goFaceVerify} style={faceCtaStyle}>
+                <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
+              </View>
             </View>
           ) : !hasIdCardPair ? (
             <View data-testid="edit-identity-panel-disabled" style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#e4e4e7' }}>
@@ -567,16 +583,6 @@ export default function EditProfile() {
                   <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>查看实名认证进度</Text>
                 </View>
               )}
-            </View>
-          ) : idVerifyStatus === 'rejected' ? (
-            <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
-              <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 审核未通过</Text>
-              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
-                {idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '请重新发起人脸识别'}
-              </Text>
-              <View data-testid="edit-face-verify-cta" onClick={goFaceVerify} style={faceCtaStyle}>
-                <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
-              </View>
             </View>
           ) : (
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>

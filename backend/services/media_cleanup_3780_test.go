@@ -163,3 +163,70 @@ func TestOrphanGC3780_ReconcileThenScheduledCleanup(t *testing.T) {
 		t.Errorf("fresh unreferenced image within grace must be kept: statErr=%v rowErr=%v", freshStatErr, freshRowErr)
 	}
 }
+
+// TestMediaCleanup3780_IdentityPurgeBoundary (#3827 D4): GC must keep
+// unreviewed face_captures (pending media stays exempt) and referenced business
+// assets untouched; post-review purge is driven by identity_media_purge_tasks.
+func TestMediaCleanup3780_IdentityPurgeBoundary(t *testing.T) {
+	db := openMedia3780DB(t)
+	base := filepath.Join(".", "uploads", "media")
+	type seeded struct {
+		key     string
+		full    string
+		rowID   string
+		ref     int
+		srcType string
+	}
+	items := []seeded{
+		{"face_captures/3827-unreviewed/selfie.jpg", "", "gc3827-face", 0, SourceTypeFaceCapture},
+		{"content_image/3827-business.webp", "", "gc3827-content", 1, SourceTypeContentImage},
+		{"avatar/3827-business.png", "", "gc3827-avatar", 1, SourceTypeAvatar},
+		{"instrument_media/3827-business.jpg", "", "gc3827-inst", 1, SourceTypeInstrumentMedia},
+	}
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range items {
+		items[i].full = filepath.Join(base, filepath.FromSlash(items[i].key))
+		requireNoErr(t, os.MkdirAll(filepath.Dir(items[i].full), 0o755))
+		requireNoErr(t, os.WriteFile(items[i].full, []byte("x"), 0o644))
+		requireNoErr(t, db.Exec(
+			`INSERT INTO media_assets (id, storage_key, source_type, source_id, is_referenced, ref_count, file_size, file_type, created_at, last_referenced_at)
+			 VALUES (?, ?, ?, ?, ?, 1, 1, 'image', ?, ?)`,
+			items[i].rowID, items[i].key, items[i].srcType, "3827-src", items[i].ref, old, old).Error)
+	}
+	t.Cleanup(func() {
+		for _, it := range items {
+			_ = os.Remove(it.full)
+		}
+	})
+
+	s := &MediaCleanupService{db: db}
+	_, err := s.GCOrphans(false)
+	requireNoErr(t, err)
+
+	unreviewedKeep := false
+	businessIntact := true
+	for _, it := range items {
+		_, statErr := os.Stat(it.full)
+		var count int64
+		requireNoErr(t, db.Model(&models.MediaAsset{}).Where("id = ?", it.rowID).Count(&count).Error)
+		exists := statErr == nil && count == 1
+		if it.srcType == SourceTypeFaceCapture {
+			unreviewedKeep = exists
+		} else if !exists {
+			businessIntact = false
+		}
+	}
+	u := 0
+	if unreviewedKeep {
+		u = 1
+	}
+	b := 0
+	if businessIntact {
+		b = 1
+	}
+	t.Logf("#3827 R3_GC_UNREVIEWED_KEEP=%d", u)
+	t.Logf("#3827 R3_GC_BUSINESS_INTACT=%d", b)
+	if !unreviewedKeep || !businessIntact {
+		t.Fatalf("GC boundary failed: unreviewedKeep=%v businessIntact=%v", unreviewedKeep, businessIntact)
+	}
+}

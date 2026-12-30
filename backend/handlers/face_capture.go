@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log"
@@ -110,15 +112,18 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 
 	// 保存图片（有 image 时）。
 	imageKey := ""
+	imageSHA := ""
 	if imageErr == nil {
 		defer imageFile.Close()
 		imageExt := strings.ToLower(filepath.Ext(imageHeader.Filename))
 		imageKey = "face_captures/" + localUser.ID + "/" + batchID + "/selfie" + imageExt
-		if err := storage.Upload(ctx, imageKey, imageFile, contentTypeForKey(imageKey)); err != nil {
+		hasher := sha256.New()
+		if err := storage.Upload(ctx, imageKey, io.TeeReader(imageFile, hasher), contentTypeForKey(imageKey)); err != nil {
 			log.Printf("[FaceCapture] save image failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存自拍照片失败"})
 			return
 		}
+		imageSHA = hex.EncodeToString(hasher.Sum(nil))
 	}
 
 	// 可选视频：本地临时文件转码 → 经抽象上传 → 清理临时文件（OSS 无目录语义）。
@@ -126,18 +131,20 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	// 仅照片仍可提交（视频为可选佐证，不阻断实名主流程）。
 	videoKey := ""
 	videoSize := int64(0)
+	videoSHA := ""
 	videoSaved := true
 	if videoErr == nil {
 		defer videoFile.Close()
 		videoExt := strings.ToLower(filepath.Ext(videoHeader.Filename))
 		if videoExt == ".mp4" || videoExt == ".mov" || videoExt == ".webm" {
-			key, size, err := storeFaceVideo(ctx, storage, localUser.ID, batchID, videoExt, videoFile)
+			key, size, sha, err := storeFaceVideo(ctx, storage, localUser.ID, batchID, videoExt, videoFile)
 			if err != nil {
 				log.Printf("[FaceCapture] save video failed: %v", err)
 				videoSaved = false
 			} else {
 				videoKey = key
 				videoSize = size
+				videoSHA = sha
 			}
 		} else {
 			log.Printf("[FaceCapture] unsupported video ext %q, dropped", videoExt)
@@ -154,7 +161,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 			// 作废旧 pending 批次（R2 M3 幂等：同一时刻仅一个 pending 人脸批次存活）。
 			// #3328：只作废人脸批次；second_doc 复审批次独立存续
 			// （唯一索引 (user_id, kind) WHERE status='pending'，每 kind 至多一个 pending）。
-			rejectReason := "已重新提交"
+			rejectReason := faceBatchResubmittedRejectReason
 			if err := tx.Model(&models.FaceCaptureBatch{}).
 				Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
 					localUser.ID, "pending", faceCaptureKindSecondDoc).
@@ -181,12 +188,12 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 
 	// 注册 media_assets（GC 豁免 source_type=face_capture）。
 	if imageKey != "" {
-		if err := services.NewMediaRegistry().RegisterAsset(ctx, imageKey, services.SourceTypeFaceCapture, batchID, imageHeader.Size, "image"); err != nil {
+		if err := services.NewMediaRegistry().RegisterAsset(ctx, imageKey, services.SourceTypeFaceCapture, batchID, imageHeader.Size, "image", imageSHA); err != nil {
 			log.Printf("[FaceCapture] register image asset failed: %v", err)
 		}
 	}
 	if videoKey != "" {
-		if err := services.NewMediaRegistry().RegisterAsset(ctx, videoKey, services.SourceTypeFaceCapture, batchID, videoSize, "video"); err != nil {
+		if err := services.NewMediaRegistry().RegisterAsset(ctx, videoKey, services.SourceTypeFaceCapture, batchID, videoSize, "video", videoSHA); err != nil {
 			log.Printf("[FaceCapture] register video asset failed: %v", err)
 		}
 	}
@@ -266,23 +273,23 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 // bitrate H.264 MP4 (audio dropped — liveness clips need no sound). weapp
 // storeFaceVideo 将上传视频写入本地临时文件，转码（best-effort，#1822）后经
 // MediaStorage 抽象上传，返回 (key, size)；临时文件始终清理（#1995）。
-func storeFaceVideo(ctx context.Context, storage services.MediaStorage, userID, batchID, ext string, src io.Reader) (string, int64, error) {
+func storeFaceVideo(ctx context.Context, storage services.MediaStorage, userID, batchID, ext string, src io.Reader) (string, int64, string, error) {
 	// #2105：使用系统临时目录的独立子目录（绝对路径）——不再依赖
 	// WorkingDirectory 相对路径与部署目录属主（曾致 tmp/ root:root 不可写时静默丢视频）。
 	tmpDir, err := os.MkdirTemp("", "face-video-")
 	if err != nil {
-		return "", 0, fmt.Errorf("create tmp dir: %w", err)
+		return "", 0, "", fmt.Errorf("create tmp dir: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
 	tmp, err := os.CreateTemp(tmpDir, "face-video-*"+ext)
 	if err != nil {
-		return "", 0, fmt.Errorf("create temp video: %w", err)
+		return "", 0, "", fmt.Errorf("create temp video: %w", err)
 	}
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
 	if _, err := io.Copy(tmp, src); err != nil {
 		tmp.Close()
-		return "", 0, fmt.Errorf("save temp video: %w", err)
+		return "", 0, "", fmt.Errorf("save temp video: %w", err)
 	}
 	tmp.Close()
 
@@ -291,19 +298,20 @@ func storeFaceVideo(ctx context.Context, storage services.MediaStorage, userID, 
 
 	f, err := os.Open(tmpPath)
 	if err != nil {
-		return "", 0, fmt.Errorf("open temp video: %w", err)
+		return "", 0, "", fmt.Errorf("open temp video: %w", err)
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
-		return "", 0, fmt.Errorf("stat temp video: %w", err)
+		return "", 0, "", fmt.Errorf("stat temp video: %w", err)
 	}
 
 	key := "face_captures/" + userID + "/" + batchID + "/selfie" + ext
-	if err := storage.Upload(ctx, key, f, contentTypeForKey(key)); err != nil {
-		return "", 0, fmt.Errorf("upload video: %w", err)
+	hasher := sha256.New()
+	if err := storage.Upload(ctx, key, io.TeeReader(f, hasher), contentTypeForKey(key)); err != nil {
+		return "", 0, "", fmt.Errorf("upload video: %w", err)
 	}
-	return key, fi.Size(), nil
+	return key, fi.Size(), hex.EncodeToString(hasher.Sum(nil)), nil
 }
 
 // <Camera resolution=low> outputs 480p at a wasteful ~4.8Mbps VBR; 800kbps is

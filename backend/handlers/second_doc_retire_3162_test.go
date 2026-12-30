@@ -373,9 +373,13 @@ func TestSecondDocRetire3162Review(t *testing.T) {
 	require.True(t, u.FaceVerified, "second-doc approve 不得触碰 face_verified")
 
 	// 历史类型仍可读（队列只读展示）：给同一用户再投一个 pending 批次。
+	// #3827: 上一次 approve 已清空 id_photo_other，需重新 seed 素材再建 pending。
 	historyType := "student"
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
-		Update("id_photo_other_type", historyType).Error)
+		Updates(map[string]interface{}{
+			"id_photo_other_type": historyType,
+			"id_photo_other":      "id_photos/history_3162.jpg",
+		}).Error)
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
 		ID: uuid.New().String(), UserID: userID, Status: "pending", Kind: "second_doc",
 		SubmittedAt: time.Now(), CreatedAt: time.Now(),

@@ -87,20 +87,31 @@ func TestDepositWaiver3171EligibilityRules(t *testing.T) {
 	require.True(t, got.IdCardReady)
 	emit3171(t, "ELIG_BASELINE", boolInt3171(got.Eligible))
 
+	// #3827 翻转：已认证用户审核后正反面已清理，仍视为证件就绪（不与免押资格冲突）。
 	front := seed1867User(t, db, tenantID, orgID, uuid.New().String(), true, strPtr1867("student"), true, 700)
 	clearUserPhoto3171(t, db, front, "id_photo_front")
 	got = EvaluateDepositWaiverEligibility(db, front)
-	assert.False(t, got.Eligible)
-	assert.True(t, hasReason3171(got.Reasons, "id_card_photos_missing"))
-	assert.False(t, got.IdCardReady)
-	emit3171(t, "ELIG_FRONT_MISSING", boolInt3171(!got.Eligible && hasReason3171(got.Reasons, "id_card_photos_missing")))
+	assert.True(t, got.Eligible, "verified user with cleared front must stay eligible: %v", got.Reasons)
+	assert.True(t, got.IdCardReady)
+	assert.False(t, hasReason3171(got.Reasons, "id_card_photos_missing"))
+	emit3171(t, "ELIG_FRONT_MISSING", boolInt3171(got.Eligible && got.IdCardReady && !hasReason3171(got.Reasons, "id_card_photos_missing")))
 
 	back := seed1867User(t, db, tenantID, orgID, uuid.New().String(), true, strPtr1867("student"), true, 700)
 	clearUserPhoto3171(t, db, back, "id_photo_back")
 	got = EvaluateDepositWaiverEligibility(db, back)
+	assert.True(t, got.Eligible, "verified user with cleared back must stay eligible: %v", got.Reasons)
+	assert.True(t, got.IdCardReady)
+	assert.False(t, hasReason3171(got.Reasons, "id_card_photos_missing"))
+	emit3171(t, "ELIG_BACK_MISSING", boolInt3171(got.Eligible && got.IdCardReady && !hasReason3171(got.Reasons, "id_card_photos_missing")))
+
+	// #3827 负例：未认证用户缺照仍返回 id_card_photos_missing。
+	unverifiedMissing := seed1867User(t, db, tenantID, orgID, uuid.New().String(), false, strPtr1867("student"), true, 700)
+	clearUserPhoto3171(t, db, unverifiedMissing, "id_photo_front")
+	got = EvaluateDepositWaiverEligibility(db, unverifiedMissing)
 	assert.False(t, got.Eligible)
 	assert.True(t, hasReason3171(got.Reasons, "id_card_photos_missing"))
-	emit3171(t, "ELIG_BACK_MISSING", boolInt3171(!got.Eligible && hasReason3171(got.Reasons, "id_card_photos_missing")))
+	assert.False(t, got.IdCardReady)
+	emit3171(t, "ELIG_UNVERIFIED_MISSING", boolInt3171(!got.Eligible && !got.IdCardReady && hasReason3171(got.Reasons, "id_card_photos_missing")))
 
 	face := seed1867User(t, db, tenantID, orgID, uuid.New().String(), false, strPtr1867("student"), true, 700)
 	got = EvaluateDepositWaiverEligibility(db, face)
@@ -183,9 +194,29 @@ func TestDepositWaiver3171EligibilityEndpoint(t *testing.T) {
 	emit3171(t, "EP_NO_CREDIT_SCORE", boolInt3171(!okCredit))
 	emit3171(t, "EP_NO_MIN_CREDIT", boolInt3171(!okMinCredit))
 
-	// Ineligible user: the reason set is exactly the new vocabulary.
+	// #3827 翻转：已认证用户清空正反面后资格接口仍 eligible。
+	clearedSub := uuid.New().String()
+	cleared := seed1867User(t, db, tenantID, orgID, clearedSub, true, strPtr1867("student"), true, 700)
+	clearUserPhoto3171(t, db, cleared, "id_photo_front")
+	_, bizCode, body = eligibilityRaw3171(t, clearedSub)
+	var clearedResp struct {
+		Code int `json:"code"`
+		Data struct {
+			Eligible    bool     `json:"eligible"`
+			Reasons     []string `json:"reasons"`
+			IdCardReady bool     `json:"id_card_ready"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(body, &clearedResp))
+	require.Equal(t, 20000, bizCode)
+	assert.True(t, clearedResp.Data.Eligible, "verified user must remain eligible after media purge")
+	assert.Empty(t, clearedResp.Data.Reasons)
+	assert.True(t, clearedResp.Data.IdCardReady)
+	emit3171(t, "EP_CLEARED_VERIFIED_ELIGIBLE", boolInt3171(clearedResp.Data.Eligible && clearedResp.Data.IdCardReady && len(clearedResp.Data.Reasons) == 0))
+
+	// Ineligible user: 未认证 + 缺照仍返回 id_card_photos_missing。
 	ineligibleSub := uuid.New().String()
-	ineligible := seed1867User(t, db, tenantID, orgID, ineligibleSub, true, strPtr1867("student"), true, 700)
+	ineligible := seed1867User(t, db, tenantID, orgID, ineligibleSub, false, strPtr1867("student"), true, 700)
 	clearUserPhoto3171(t, db, ineligible, "id_photo_front")
 	_, bizCode, body = eligibilityRaw3171(t, ineligibleSub)
 	var ineligibleResp struct {
@@ -199,9 +230,11 @@ func TestDepositWaiver3171EligibilityEndpoint(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &ineligibleResp))
 	require.Equal(t, 20000, bizCode)
 	assert.False(t, ineligibleResp.Data.Eligible)
-	assert.Equal(t, []string{"id_card_photos_missing"}, ineligibleResp.Data.Reasons)
+	assert.ElementsMatch(t, []string{"id_card_photos_missing", "face_not_verified"}, ineligibleResp.Data.Reasons)
 	assert.False(t, ineligibleResp.Data.IdCardReady)
-	reasonSetOK := len(ineligibleResp.Data.Reasons) == 1 && ineligibleResp.Data.Reasons[0] == "id_card_photos_missing"
+	reasonSetOK := len(ineligibleResp.Data.Reasons) == 2 &&
+		hasReason3171(ineligibleResp.Data.Reasons, "id_card_photos_missing") &&
+		hasReason3171(ineligibleResp.Data.Reasons, "face_not_verified")
 	emit3171(t, "EP_REASON_SET", boolInt3171(reasonSetOK))
 
 	// No local profile yet → profile_not_ready (and no credit fields).
@@ -318,8 +351,9 @@ func TestDepositWaiver3171ZeroGateSingle(t *testing.T) {
 	blockedRows += orderRows3171(t, db, noDocUser)
 
 	// Identity gate (40310) stays ahead of the waiver gate (D4).
+	// #3827: 未认证用户缺证件照仍由身份门槛拦截（已认证用户清空证件照走 D3 豁免）。
 	noBackSub := uuid.New().String()
-	noBackUser := seed1867User(t, db, tenantID, orgID, noBackSub, true, strPtr1867("student"), true, 700)
+	noBackUser := seed1867User(t, db, tenantID, orgID, noBackSub, false, strPtr1867("student"), true, 700)
 	clearUserPhoto3171(t, db, noBackUser, "id_photo_back")
 	noBackInst := seed3171Instrument(t, db, tenantID, orgID, 0)
 	routerNoBack := newCustomerOrderRouter(handler, noBackSub)
@@ -466,9 +500,9 @@ func TestDepositWaiver3171FullTierRegression(t *testing.T) {
 		"items": []map[string]interface{}{
 			{"instrument_id": reducedInst, "start_date": "2026-12-15", "end_date": "2026-12-20"},
 		},
-		"deposit_tier":         "reduced",
-		"deposit_credit_path":  "internal",
-		"guarantor_ids":        guarantors,
+		"deposit_tier":        "reduced",
+		"deposit_credit_path": "internal",
+		"guarantor_ids":       guarantors,
 	})
 	// #3161 flip: batch now fixes the credit path to payscore server-side, so
 	// the request hits the reduced-tier second-document gate (40313) before

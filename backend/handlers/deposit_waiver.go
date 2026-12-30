@@ -63,7 +63,9 @@ func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverE
 	result.FaceVerified = user.FaceVerified
 	result.IdPhotoOtherVerified = user.IdPhotoOtherVerified
 	// #3171 D1: 身份证正反面齐全才算实名证件就绪（缺任一面只报一次原因）。
-	result.IdCardReady = depositWaiverPhotoPresent(user.IdPhotoFront) && depositWaiverPhotoPresent(user.IdPhotoBack)
+	// #3827: 已认证用户审核完成后正反面已清理，仍视为证件就绪。
+	result.IdCardReady = user.FaceVerified ||
+		(depositWaiverPhotoPresent(user.IdPhotoFront) && depositWaiverPhotoPresent(user.IdPhotoBack))
 
 	if !result.IdCardReady {
 		result.Eligible = false

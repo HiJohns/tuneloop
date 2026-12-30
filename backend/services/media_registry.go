@@ -52,9 +52,16 @@ func NewMediaRegistry() *MediaRegistry {
 // RegisterAsset upserts a media_assets record. Idempotent: repeated
 // registration of the same storage_key does not duplicate; the existing row is
 // refreshed, its ref_count bumped, and last_referenced_at refreshed.
-func (r *MediaRegistry) RegisterAsset(ctx context.Context, storageKey, sourceType, sourceID string, fileSize int64, fileType string) error {
+func (r *MediaRegistry) RegisterAsset(ctx context.Context, storageKey, sourceType, sourceID string, fileSize int64, fileType string, contentSHA256 ...string) error {
 	db := r.db.WithContext(ctx)
 	now := time.Now()
+
+	var sha *string
+	if len(contentSHA256) > 0 {
+		if v := strings.TrimSpace(contentSHA256[0]); v != "" {
+			sha = &v
+		}
+	}
 
 	asset := models.MediaAsset{
 		ID:               uuid.New().String(),
@@ -69,7 +76,7 @@ func (r *MediaRegistry) RegisterAsset(ctx context.Context, storageKey, sourceTyp
 		LastReferencedAt: now,
 	}
 
-	return db.Clauses(clause.OnConflict{
+	if err := db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "storage_key"}},
 		DoUpdates: clause.Assignments(map[string]interface{}{
 			"is_referenced":      true,
@@ -80,7 +87,15 @@ func (r *MediaRegistry) RegisterAsset(ctx context.Context, storageKey, sourceTyp
 			"ref_count":          gorm.Expr("media_assets.ref_count + 1"),
 			"last_referenced_at": now,
 		}),
-	}).Create(&asset).Error
+	}).Create(&asset).Error; err != nil {
+		return err
+	}
+	if sha != nil {
+		if err := db.Exec("UPDATE media_assets SET content_sha256 = ? WHERE storage_key = ?", *sha, storageKey).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // MarkReferenced marks a storage_key as still referenced and refreshes its
