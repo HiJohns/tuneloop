@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3838,
+  "build": "1.0.da125b81ea12",
+  "commit": "da125b81ea1240d961a7c16316e56ccec2c28645",
+  "dirty": false,
+  "plan_sha256": "7bc6ab3eaf7ad382ca3324476b3299e41abbe6c109fb3c1b36fd102fa2d7e638",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3838.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3838/R1-stacked-consent.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R1_TOP_AGREED=1 R1_HIDDEN_UNTOUCHED=1 R1_REQUEST_ID_ISOLATED=1 R1_RESULT_CONSUMED=1 R1_LEGACY_SINGLE_MOUNT=1 R1_LEGACY_TWO_INSTANCE_RED=1 R1_VITEST_EXIT=0",
+      "actual": "R1_TOP_AGREED=1 R1_HIDDEN_UNTOUCHED=1 R1_REQUEST_ID_ISOLATED=1 R1_RESULT_CONSUMED=1 R1_LEGACY_SINGLE_MOUNT=1 R1_LEGACY_TWO_INSTANCE_RED=1 R1_VITEST_EXIT=0 VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "顶层结果被隐藏实例消费/隐藏被误选 → R1_TOP_AGREED 或 R1_HIDDEN_UNTOUCHED 归零；request_id 未隔离或结果键未消费 → R1_REQUEST_ID_ISOLATED 或 R1_RESULT_CONSUMED 归零；单页旧键不回填 → R1_LEGACY_SINGLE_MOUNT 归零；旧全局键双实例不再丢失 → R1_LEGACY_TWO_INSTANCE_RED 归零；vitest 失败 → R1_VITEST_EXIT 非 0",
+      "negative_result": "负例已复现：旧全局键双实例下仅一个实例消费（R1_LEGACY_TWO_INSTANCE_RED=1）；同时 per-request 路径顶层实例命中、隐藏实例未变（R1_REQUEST_ID_ISOLATED=1 / R1_HIDDEN_UNTOUCHED=1）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3838.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3838/R2-single-page-nav.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R2_DUP_TOP_NOOP=1 R2_DUP_BELOW_BACK=1 R2_OPEN_ABSENT_NAVIGATE=1 R2_REPLACE_ABSENT_REDIRECT=1 R2_OPEN_SINGLE_PAGE_NO_DUP=1 R2_RESOLVE_LOGIN_REUSES_STACK=1 R2_LOGIN_DOUBLE_TAP_SINGLE_REQUEST=1 R2_VITEST_EXIT=0",
+      "actual": "R2_DUP_TOP_NOOP=1 R2_DUP_BELOW_BACK=1 R2_OPEN_ABSENT_NAVIGATE=1 R2_REPLACE_ABSENT_REDIRECT=1 R2_OPEN_SINGLE_PAGE_NO_DUP=1 R2_RESOLVE_LOGIN_REUSES_STACK=1 R2_LOGIN_DOUBLE_TAP_SINGLE_REQUEST=1 R2_VITEST_EXIT=0 VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "8 个 token 取断言列值",
+      "negative": "栈顶/栈内目标未去重 → R2_DUP_TOP_NOOP 或 R2_DUP_BELOW_BACK 归零；无目标未 navigate/redirect → 对应 token 归零；openSinglePage 仍重复 push → R2_OPEN_SINGLE_PAGE_NO_DUP 归零；resolveLogin 无条件 push → R2_RESOLVE_LOGIN_REUSES_STACK 归零；登录双击多次请求/跳转 → R2_LOGIN_DOUBLE_TAP_SINGLE_REQUEST 归零；vitest 失败 → R2_VITEST_EXIT 非 0",
+      "negative_result": "负例检查通过：重复目标不再 navigateTo（0 次），仅无目标时 navigate/redirect，Login 双击只发 1 次 /auth/wx-login 与 1 次跳转。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3838.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3838/R3-lint-regression-build-h5.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 R3_REGRESSION_TESTS=6 R3_REGRESSION_EXIT=0 R3_BUILD_H5_EXIT=0",
+      "actual": "R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 R3_REGRESSION_TESTS=6 R3_REGRESSION_EXIT=0 R3_BUILD_H5_EXIT=0 VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 no-undef 非 0；回归失败或回归文件数非 6；fresh H5 构建失败；跑全量 smoke/全量 Go 测试 → 对应 token 非期望值",
+      "negative_result": "所有负例检查通过：ESLint no-undef=0、6 个定向回归全部通过、fresh build:h5 exit 0，未出现全量 smoke/全量 Go 痕迹。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3838.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3838/R4-build-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R4_BUILD_WEAPP_EXIT=0 R4_WXML_NATIVE_TAGS=0",
+      "actual": "R4_BUILD_WEAPP_EXIT=0 R4_WXML_NATIVE_TAGS=0 VERIFY_HIT=22 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "weapp 构建失败/复用旧 dist/缺 app.json；wxml 命中原生 HTML 交互/媒体标签（排除 base.wxml）→ 对应 token 非期望值",
+      "negative_result": "负例检查通过：fresh build:weapp exit 0、dist-weapp/app.json 存在、wxml 原生标签探针计数 0。",
+      "pass": true
+    }
+  ]
+}
