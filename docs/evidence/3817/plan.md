@@ -1,10 +1,10 @@
-## Accepted Plan (Rev 2)
+## Accepted Plan (Rev 4)
 
 Issue: #3817 — [Feature][PC] 商户分账配置「个人 openid」不应要求手输，应改为扫码授权获取 openid
 Checks-Index: v1
 Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 
-> **Selector（唯一权威）**：`bash ~/.config/opencode/scripts/select-checks.sh --tags "enhancement,code:go,code:js,code:cross-platform,doc,api-contract" --files "backend/main.go,backend/handlers/billing.go,backend/handlers/settlement_receiver_auth.go,backend/models/models.go,backend/models/settlement_receiver_auth.go,backend/database/db.go,backend/database/migrations/20261230001_settlement_receiver_auth.up.sql,backend/database/migrations/20261230001_settlement_receiver_auth.down.sql,backend/handlers/testfixtures/db.go,backend/handlers/main_test.go,frontend-pc/src/pages/MerchantManagement.jsx,frontend-pc/src/utils/settlementForm.js,frontend-mobile/src/app.config.ts,frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.tsx,frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.config.ts,frontend-mobile/src/pages-weapp/settlement-receiver-auth/SettlementReceiverAuth.jsx,docs/spec/api/api.md,docs/spec/ui/ui.md,docs/spec/permissions.md,docs/topics/wechat/wechat-pay-integration.md" --list`
+> **Selector（唯一权威）**：`bash ~/.config/opencode/scripts/select-checks.sh --tags "enhancement,code:go,code:js,code:cross-platform,doc,api-contract" --files "backend/main.go,backend/handlers/billing.go,backend/handlers/settlement_receiver_auth.go,backend/models/models.go,backend/models/settlement_receiver_auth.go,backend/database/db.go,backend/database/migrations/20261230002_settlement_receiver_auth.up.sql,backend/database/migrations/20261230002_settlement_receiver_auth.down.sql,backend/handlers/testfixtures/db.go,backend/handlers/main_test.go,frontend-pc/src/pages/MerchantManagement.jsx,frontend-pc/src/utils/settlementForm.js,frontend-mobile/src/app.config.ts,frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.tsx,frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.config.ts,frontend-mobile/src/pages-weapp/settlement-receiver-auth/SettlementReceiverAuth.jsx,docs/spec/api/api.md,docs/spec/ui/ui.md,docs/spec/permissions.md,docs/topics/wechat/wechat-pay-integration.md" --list`
 > → `prompts/checks/light-heavy.md` / `verification-matrix.md` / `plan-completeness.md` / `api-path-check.md` / `contract-check.md`。
 > * `WARN:CHECK_UNKNOWN_TAG enhancement`（性质标签，非 checks 模块；登记于 Decision Lock D11，不静默忽略）。
 > * `WARN:CHECK_UNKNOWN_TAG code:cross-platform`（本单新增 weapp-only 扫码页，按跨端约束内联核对；登记于 D11）。
@@ -14,7 +14,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 
 > `[Core Update Required]`：本单同步核心文档 `docs/spec/api/api.md`（分账配置端点新增个人接收方扫码授权契约与掩码返回口径）、`docs/spec/ui/ui.md`（PC 分账配置「个人微信（扫码授权）」表单交互与状态提示）、`docs/spec/permissions.md`（新端点沿用既有商户作用域与 token-only 公开端点边界）；详见 `## Core Update`。
 
-## 0. 现状核对（只读，初版 baseline `origin/develop` @ `0e2e160b8`；Rev 2 补核 @ `bcec60e3f`）
+## 0. 现状核对（只读，初版 baseline `origin/develop` @ `0e2e160b8`；Rev 2 补核 @ `bcec60e3f`；Rev 3 补核 @ `bd55b7e81`；Rev 4 补核 @ `48b61b944`）
 
 | # | 事实（可复现） | 位置 | 判定 |
 |---|---|---|---|
@@ -28,12 +28,46 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | F8 | 公开微信授权链路：`WxAccounts(code)` 由服务端调用 IAM 的 wx-accounts 接口（路径 `/api/v1/auth/wx-accounts`，仅在 IAM 内部）用微信 code 换 openid（服务端持有 IAM 凭据；前端不接触 appsecret）；`GetWxAccessToken`/`GetWxacodeUnlimited` 使用服务端 `WX_APPID/WX_APPSECRET` | `backend/services/iam.go:600-623`；`backend/services/wechat.go:47-149` | 扫码确认由服务端兑换 openid，满足「授权码不可前端伪造」；二维码生成失败必须显式 500，不得伪造成功 |
 | F9 | 迁移/启动校验现状：`modelsToValidate` 与 `defaultMigrationArtifacts` 必须登记新表/新列；测试模板从 `allTables` + 迁移链构建 | `backend/database/db.go:418-470,707-725`；`backend/handlers/testfixtures/db.go:60-101`；`backend/handlers/main_test.go:106-245` | 新增授权会话表与 `merchant_settlement_configs` 两列必须同步 up/down 迁移、模型清单、工件断言与测试夹具清单 |
 | F10 | 基线 smoke 陈旧断言（Rev 2 补核）：`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` 的 AccountSelect 条目仍断言标题「选择账户」，而 #3792（`79a559a55`）已把 `frontend-mobile/src/pages/AccountSelect.jsx:127,174` 的 H5 页头/页面标题改为「选择登录点」；该 fixture 未随 #3792 同步，导致全量 `npm run smoke` 1 failed / 982 passed | `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59`；`frontend-mobile/src/pages/AccountSelect.jsx:127,174`；`frontend-mobile/scripts/page-smoke/h5-account-switch-3792.test.jsx` | 与本单无关的基线 fixture 漂移；按 Rev 2 纳入本单测试文件修正为「选择登录点」，以恢复 R5 全量 smoke 强门禁 |
+| F11 | 迁移版本号冲突（Rev 3 补核）：`origin/develop` @ `bd55b7e81` 已有 #3824 的 `backend/database/migrations/20261230001_notification_audience_3824.{up,down}.sql`，与本计划原指定的 `20261230001_settlement_receiver_auth.{up,down}.sql` 同版本；`golang-migrate` 的 `source/iofs` 对同版本同方向文件返回 `duplicate migration file`，`RunMigrationsWithLogging`/`RunMigrations` 启动即失败 | `backend/database/migrations/20261230001_notification_audience_3824.up.sql`；`backend/database/migrations/20261230001_notification_audience_3824.down.sql` | 本单迁移改名为 `20261230002_settlement_receiver_auth.{up,down}.sql`，同步 `defaultMigrationArtifacts` 三条工件版本与 R2/verify 脚本引用 |
+| F12 | AccountSelect 后退断言同样陈旧（Rev 4 补核）：`origin/develop` @ `48b61b944` 的 `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` AccountSelect 条目仍为 `back: { type: 'route', stub: HOME_STUB }`（点击 `h5-page-back` 后期望落到 `/`），但 #3792（`79a559a55`）已使 `frontend-mobile/src/pages/AccountSelect.jsx:127` 使用 `useNavigate()` 直接 `onBack={() => navigate('/profile')}`（非 `navigation.safeBack`），点击后实际进入 `/profile` 且测试未注册 `/profile` 路由，导致 `waitFor(...).toContain('HOME_STUB_3765')` 失败（1 failed / 1018 passed） | `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59,70-130`；`frontend-mobile/src/pages/AccountSelect.jsx:9,23,127` | 按 Rev 4 把 AccountSelect 条目 back 同步为路由 stub `to: '/profile'`（`PROFILE_STUB_3765`），保留 `R5_SMOKE_EXIT=0` 强门禁与 `R5_STALE_3765_FIX=1`；不改业务代码 |
 
 ## Rev 2 修订（fixture_mismatch 处置，2026-12-30）
 
 **触发**：work 升级 `root_cause: fixture_mismatch`：R5 要求全量 `npm run smoke` exit 0（`R5_SMOKE_EXIT=0`），但 `origin/develop` 基线中 `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` 仍断言 AccountSelect 标题为「选择账户」，而 #3792（`79a559a55`）已把 `frontend-mobile/src/pages/AccountSelect.jsx:127,174` 标题改为「选择登录点」；全量 smoke 为 1 failed / 982 passed，失败全部来自该无关用例。
 
 **Architect 裁定（采用方案 1）**：把该陈旧 fixture 的一行断言修正（`选择账户` → `选择登录点`）纳入本单测试文件与 R5 验证；不采用「豁免已知基线失败」的方案 2（保留全量 smoke 强门禁，避免掩盖其他回归）。该修正只同步 #3792 已生效的页面标题，不改变任何业务代码或测试意图。R5 新增 `R5_STALE_3765_FIX=1`（断言该 fixture 的 AccountSelect 期望标题已为 `选择登录点` 且不再含 `选择账户`），其余 R5 既有 12 个 token 与 R1–R4/R6/R7 不变。
+
+## Rev 3 修订（plan_gap 处置：迁移版本号冲突，2026-12-30）
+
+**触发**：work 升级 `root_cause: plan_gap`：合并最新 `origin/develop`（`bd55b7e81`，含 #3824）后，`backend/database/migrations/20261230001_notification_audience_3824.{up,down}.sql` 与本计划原指定的 `20261230001_settlement_receiver_auth.{up,down}.sql` 使用同一版本号 `20261230001`；`golang-migrate` 的 `source/iofs`（`Init` → `source.Migrations.Append`）对同版本同方向文件返回 `duplicate migration file`，`RunMigrationsWithLogging`/`RunMigrations` 启动失败。
+
+**Architect 裁定（Rev 3）**：本单迁移改名为 `20261230002_settlement_receiver_auth.{up,down}.sql`，并同步全部计划内引用：
+
+- Header Selector `--files`：两条迁移路径改为 `20261230002_settlement_receiver_auth.{up,down}.sql`；
+- D1：迁移文件名与 `defaultMigrationArtifacts` 三条本单工件断言版本 `20261230001` → `20261230002`；
+- 现状核对 F11 与依赖/新增表行：迁移版本 `20261230001` → `20261230002`；
+- R2 矩阵行/G0/Assertions：迁移路径与工件版本改为 `20261230002`；
+- `### Files`：两条迁移路径改为 `20261230002_settlement_receiver_auth.{up,down}.sql`；
+- 实现侧 `scripts/verify-3817.sh` 的 `r2` 子命令同步改为检查新迁移路径与 `grep '{20261230002, ...'` 工件断言（其余 R1–R7 token 与合同不变）；
+- 新增 Decision Lock D14 记录本次改版。
+
+其余 R1–R7 token、Evidence Contract、Out of Scope、既有断言翻转清单与 Workload 不变。
+
+## Rev 4 修订（fixture_mismatch 处置：AccountSelect 后退断言陈旧，2026-12-30）
+
+**触发**：work 升级 `root_cause: fixture_mismatch`：按 Rev 2 修正 AccountSelect 标题为「选择登录点」后，同用例的后退断言仍失败——fixture 期望点击 `h5-page-back` 后路由到 `/` 并显示 `HOME_STUB_3765`（`h5-page-header-pages-3765.test.jsx:127`），但 #3792 已生效的 `frontend-mobile/src/pages/AccountSelect.jsx:127` 实际 `onBack={() => navigate('/profile')}`；全量 `npm run smoke` 1 failed / 1018 passed，剩余失败仅来自该无关既有用例；本单 R1/R2/R3/R4/R5-page/R6/R7 证据均已通过。
+
+**Architect 裁定（Rev 4，沿用方案 1 语义，修正 fixture 形态）**：把 AccountSelect 条目的后退断言同步到 #3792 当前行为并留在本单测试文件内，不拆 Issue、不做已知基线失败豁免，保持 `R5_SMOKE_EXIT=0` 强门禁。注意 #3792 的 `AccountSelect.jsx:127` 用的是 `useNavigate()` 直接 `navigate('/profile')`，**不是** `navigation.safeBack`，因此升级中建议的 `back: { type: 'safeBack', fallback: '/profile' }` 会断言 `safeBackSpy` 未被调用而再次失败；Rev 4 采用路由 stub 断言：
+
+- `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx`（仅此测试文件，不改业务代码）：
+  1. 新增 `const PROFILE_STUB = <div>PROFILE_STUB_3765</div>`（与既有 `HOME_STUB` 并列）；
+  2. AccountSelect 条目（约 :59）改为 `{ name: 'AccountSelect', Component: AccountSelect, entry: '/account-select', path: '/account-select', title: '选择登录点', category: 'missing-title', back: { type: 'route', to: '/profile', stub: PROFILE_STUB, marker: 'PROFILE_STUB_3765' } }`；
+  3. `withRouting` 的 `extraRoutes` 生成从 `[['/', page.back.stub]]` 改为 `[[page.back.to || '/', page.back.stub]]`（Success 保持默认 `/` + `HOME_STUB`；AccountSelect 注册 `/profile` + `PROFILE_STUB`）；
+  4. `type === 'route'` 分支断言使用 `const marker = page.back.marker || 'HOME_STUB_3765'`：`expect(document.body.textContent).toContain(marker)` 与 `result.back = document.body.textContent.includes(marker)`；
+  5. 其余页面条目、断言与覆盖范围不变（Success 仍验证回 `/`，AccountSelect 仍验证返回控件可见可点并到达其真实回退路由）。
+- 实现侧 `scripts/verify-3817.sh` 的 `r5` 子命令更新 `R5_STALE_3765_FIX` 检查：AccountSelect 条目含标题 `选择登录点`、不含 `选择账户`，含 `to: '/profile'` 与 `PROFILE_STUB_3765`，且 AccountSelect 条目不再使用 `HOME_STUB`；`R5_SMOKE_EXIT=0` 保持全量 `npm run smoke` exit 0 强门禁；
+- 其余 R5 既有 12 个 token 与 R1–R4/R6/R7 合同不变（仅 R5 证据需在修后重跑）；
+- D13 保持有效（标题同步），新增 Decision Lock D15 记录 Rev 4 后退断言同步。
 
 ## Issue 要求 → 计划处置（plan-completeness）
 
@@ -71,12 +105,12 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
    - `ReceiverName string gorm:"type:varchar(64);not null;default:''" json:"receiver_name"`
    - `ReceiverAccountMasked string gorm:"type:varchar(64);not null;default:''" json:"receiver_account_masked"`
    - 现有列 `receiver_account` 保留（内部存储完整 openid 供后续消费）；API 响应按 D2 脱敏，不直接返回原始 openid。
-3. 迁移 `20261230001_settlement_receiver_auth.up.sql` / `.down.sql`：
+3. 迁移 `20261230002_settlement_receiver_auth.up.sql` / `.down.sql`：
    - up：`CREATE TABLE IF NOT EXISTS settlement_receiver_auths (...)` + 两个索引 + `ALTER TABLE merchant_settlement_configs ADD COLUMN IF NOT EXISTS receiver_name varchar(64) NOT NULL DEFAULT '';` + 同法新增 `receiver_account_masked`；
    - down：`DROP INDEX IF EXISTS` + `DROP TABLE IF EXISTS settlement_receiver_auths` + 两列 `DROP COLUMN IF EXISTS`。
 4. 启动校验登记（`backend/database/db.go`）：
    - `modelsToValidate` 增加 `&models.SettlementReceiverAuth{}`；
-   - `defaultMigrationArtifacts` 增加 `{20261230001, "settlement_receiver_auths", "", "分账接收方扫码授权会话表"}`、`{20261230001, "merchant_settlement_configs", "receiver_name", "分账接收方名称列"}`、`{20261230001, "merchant_settlement_configs", "receiver_account_masked", "分账接收方脱敏标识列"}`。
+   - `defaultMigrationArtifacts` 增加 `{20261230002, "settlement_receiver_auths", "", "分账接收方扫码授权会话表"}`、`{20261230002, "merchant_settlement_configs", "receiver_name", "分账接收方名称列"}`、`{20261230002, "merchant_settlement_configs", "receiver_account_masked", "分账接收方脱敏标识列"}`。
 5. 测试夹具登记：`backend/handlers/testfixtures/db.go` 与 `backend/handlers/main_test.go` 的模型清单加入 `&models.SettlementReceiverAuth{}`（模板重建后 R1 测试可直接使用表）。
 6. 脱敏函数唯一实现（handler 包）：`maskSettlementOpenid(openid string) string`——长度 ≥10 保留前 4 + `****` + 后 4；长度 5–9 保留前 2 + `***` + 后 2；长度 ≤4 返回 `****`；空串返回 `''`。所有响应只使用掩码，不返回原始 openid；R1 断言掩码不含完整 openid。
 
@@ -163,7 +197,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 - `frontend-pc/tests/settlementForm-3817.test.mjs`：`node --test` 导入 `settlementForm.js` 验证常量/状态文案/payload（personal 不含 receiver_account、携带 receiver_auth_id / keep_existing；merchant 携带 receiver_account；无授权报错）+ 负例。
 - `frontend-pc/tests/settlementWiring-3817.test.mjs`：源码结构断言页面接入二维码面板、无可见 openid Input、包含 data-testid/轮询/刷新/掩码展示/`buildSettlementPayload` 调用；含注入负例；回归运行 `operationOutcome-3330.test.mjs`、`operationOutcomeWiring-3330.test.mjs`、`settlementForm-3781.test.mjs`、`settlementWiring-3781.test.mjs`、`merchantDeleteFailure-3636.test.mjs`。
 - `frontend-mobile/scripts/page-smoke/settlement-receiver-auth-3817.test.jsx`：Vitest jsdom + `render(`/`fireEvent`/`screen` mock 平台层/Taro router，覆盖 scene 解析、确认成功/过期/取消/失败、取消按钮、无原始 openid 展示、重试/返回可见；纳入 `npm run smoke`。
-- `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx`（Rev 2）：仅修正 AccountSelect 条目的陈旧期望标题（`选择账户` → `选择登录点`，对齐 #3792 已生效页面标题），使基线全量 `npm run smoke` 通过；不改变该测试的其余页面/断言覆盖。
+- `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx`（Rev 2 + Rev 4）：修正 AccountSelect 条目的陈旧期望标题（`选择账户` → `选择登录点`，对齐 #3792 已生效页面标题）与陈旧后退断言（`back` 改为路由 stub `to: '/profile'` + `PROFILE_STUB_3765`，`withRouting` 按 `page.back.to || '/'` 注册 stub 路由，route 分支断言用 `page.back.marker || 'HOME_STUB_3765'`），使基线全量 `npm run smoke` 通过；不改变该测试的其余页面/断言覆盖。
 - `scripts/verify-3817-ui.mjs`：参考 `scripts/verify-3781-ui.mjs`，esbuild 打包真实 `MerchantManagement.jsx` + `settlementForm.js`，headless Chromium 真实 DOM 驱动 R4 场景并收集 JS 错误；Chromium/Node 缺失 exit 2 不降级。
 - `scripts/verify-3817.sh`：`source scripts/verify-lib.sh`，首行 `verify_lib_provenance 3817`，末行 `verify_lib_finish 3817 --dir docs/evidence/3817`；支持 `r1|r2|r3|r4|r5|r6|r7|all`；重命令（Go 测试/Chromium/ESLint/build）经 `~/.config/opencode/scripts/heavy-run.sh --scope host` 单条持锁；Node 22/Go/Chromium 缺失 exit 2；不跑全量套件（R1 只跑 `-run` 定向用例 + 既有分账回归用例；全量由父/批次 gate 承担）。
 - 证据产物只写入仓库可见 `docs/evidence/3817/`；`tmp/` 仅运行期缓存；固定 7 行 R1–R7 产物与 `evidence.json` / `pre-ready-3817.json`。
@@ -171,7 +205,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 ### D7 范围与排除
 
 - 不实现真实微信支付分账执行（`profitsharing/receivers/add` / `profitsharing/orders` / 转账）——仓库当前只有直连商户支付配置且无服务商配置或分账消费方；本单只解决接收方身份授权与配置保存，实际分账执行另立 Issue。
-- 不修改 `frontend-pc/src/utils/operationOutcome.js`、`createOutcome.js` 或 #3330/#3781 失败核对/成功判定语义；不翻转任何既有业务测试断言（唯一例外为 Rev 2 登记的 `h5-page-header-pages-3765.test.jsx:59` 陈旧标题 fixture）。
+- 不修改 `frontend-pc/src/utils/operationOutcome.js`、`createOutcome.js` 或 #3330/#3781 失败核对/成功判定语义；不翻转任何既有业务测试断言（唯一例外为 Rev 2/Rev 4 登记的 `h5-page-header-pages-3765.test.jsx:59,70-130` AccountSelect 条目的陈旧标题与后退 fixture，同步 #3792 已生效行为）。
 - 不改 `wechat-bind` 既有绑定/合并流程；不复用 `users.wx_openid` 废弃缓存列；不修改 `docs/cases/h5-weapp-differences.md`（PC 管理端 + weapp 扫码页，无 H5 同功能入口，属 PC/移动端维度）。
 - 不新增微信/ IAM 外部配置项，不改权限位与角色模板。
 
@@ -188,9 +222,12 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 
 ## 既有旧断言翻转清单（强制）
 
-本计划除 Rev 2 登记的 1 条陈旧 smoke fixture 断言语义同步外，**不翻转**任何既有业务测试断言：
+本计划除 Rev 2/Rev 4 登记的 1 个陈旧 smoke fixture 条目（AccountSelect 的标题与后退断言语义同步）外，**不翻转**任何既有业务测试断言：
 
-- **翻转（Rev 2 新增，唯一例外）**：`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` AccountSelect 条目的期望标题 `选择账户` → `选择登录点`。理由：#3792（`79a559a55`）已把 `frontend-mobile/src/pages/AccountSelect.jsx:127,174` 的 H5 页头/页面标题改为「选择登录点」，但未同步 #3765 的 page-smoke 断言，导致 `origin/develop` 基线全量 `npm run smoke` 1 failed / 982 passed；该断言是陈旧 fixture 而非本单业务语义。验证：R5 的 `R5_STALE_3765_FIX=1` 断言 fixture 已更新，且全量 smoke `R5_SMOKE_EXIT=0`。
+- **翻转（Rev 2 + Rev 4 新增，唯一例外）**：`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59,70-130` AccountSelect 条目：
+  - 期望标题 `选择账户` → `选择登录点`（Rev 2）；理由：#3792（`79a559a55`）已把 `frontend-mobile/src/pages/AccountSelect.jsx:127,174` 的 H5 页头/页面标题改为「选择登录点」，但未同步 #3765 的 page-smoke 断言，导致 `origin/develop` 基线全量 `npm run smoke` 1 failed / 982 passed；
+  - 后退期望 `{ type: 'route', stub: HOME_STUB }`（回 `/`）→ `{ type: 'route', to: '/profile', stub: PROFILE_STUB, marker: 'PROFILE_STUB_3765' }`（回 `/profile`）（Rev 4）；理由：#3792 已把 `AccountSelect.jsx:127` 的 `onBack` 改为 `useNavigate()` 的 `navigate('/profile')`，点击后退实际进入 `/profile`；原 fixture 未注册 `/profile` 路由且断言 `HOME_STUB_3765`，导致全量 smoke 1 failed / 1018 passed。Rev 4 只改 fixture 的路由 stub 与断言文本（`withRouting` 按 `to || '/'` 注册 stub、route 分支用 `marker`），不改变任何页面行为或测试覆盖意图。
+  - 该断言是陈旧 fixture 而非本单业务语义。验证：R5 的 `R5_STALE_3765_FIX=1` 断言标题与 `/profile` 后退 fixture 均已更新，且全量 smoke `R5_SMOKE_EXIT=0`。
 - `backend/handlers/billing_settlement_ratio_3781_test.go`、`merchant_settlement_scope_2261_test.go`、`billing_settlement_scope_3636_test.go`、`write_attribution_2260_test.go`：全部保持通过（商户/历史类型与比例/开关/作用域语义不变；R1 回归运行）。
 - `frontend-pc/tests/operationOutcome-3330.test.mjs`、`operationOutcomeWiring-3330.test.mjs`、`settlementForm-3781.test.mjs`、`settlementWiring-3781.test.mjs`、`merchantDeleteFailure-3636.test.mjs`：全部保持通过（#3330 失败核对与 #3781 表单语义不变；R3 回归运行）。
 
@@ -202,7 +239,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | `GET /api/admin/merchant/:id/settlement` 的个人接收方响应 | 返回原始 `receiver_account` | `receiver_account` 为空串（不返回原始 openid），返回 `receiver_name` 与 `receiver_account_masked` | 脱敏展示与最小暴露 |
 | PC「个人 openid」接收方入口 | 下拉「个人 openid」+ 手输账号 Input | 下拉「个人微信（扫码授权）」+ 二维码授权面板 + 已授权名称/掩码展示，无可见 openid 输入框 | Owner #3817 |
 | 新增公开确认/取消端点 | 无 | token-only 公开端点，服务端兑换 `wx_login` code 为 openid，幂等确认/取消 | 扫码授权链路 |
-| 新增授权会话表与分账配置两列 | 无 | 迁移 `20261230001` 建立表/列并登记启动校验 | 持久化/幂等/审计 |
+| 新增授权会话表与分账配置两列 | 无 | 迁移 `20261230002` 建立表/列并登记启动校验 | 持久化/幂等/审计 |
 
 ## Input Truth & Tool Preflight
 
@@ -226,7 +263,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
   4. PC 个人类型仍渲染可编辑 openid 输入框、PUT 仍发送 `receiver_account`、或直接展示原始 openid → R4 判红，实现应修正而非改断言；
   5. 小程序页出现原生 HTML 交互/媒体标签、缺中文过期/取消/失败提示、或展示原始 openid → R5/R7 判红；
   6. 迁移 up/down 不成对、模型/工件未登记、或表/列缺失 → R2/R1 判红；
-  7. 基线 smoke fixture 未同步修正（AccountSelect 仍期望「选择账户」）或修正后全量 smoke 未过 → R5 的 `R5_STALE_3765_FIX=0` / `R5_SMOKE_EXIT` 非 0 判红。
+  7. 基线 smoke fixture 未同步修正（AccountSelect 仍期望「选择账户」或后退仍期望 `/` + `HOME_STUB_3765`、未改为 `to: '/profile'` + `PROFILE_STUB_3765`）或修正后全量 smoke 未过 → R5 的 `R5_STALE_3765_FIX=0` / `R5_SMOKE_EXIT` 非 0 判红。
 - **Contract A/B/C/D/S 核对**：
   - Contract C（前端提交 ≡ 后端入口）：PC `buildSettlementPayload` 输出字段 ≡ `UpsertSettlementConfig` 请求结构体 json tag（`receiver_type`/`receiver_account`/`receiver_auth_id`/`keep_existing_receiver`/`profit_share_ratio`/`is_enabled`）；小程序 confirm body `wx_code`/`receiver_name` ≡ `ConfirmSettlementReceiverAuth` 结构体（不接受 `wx_openid`/`openid`）。
   - Contract B（响应 ≡ 消费方）：管理端 GET/PUT/receiver-auth poll 响应字段 ≡ PC 页面读取（`receiver_type`/`receiver_name`/`receiver_account_masked`/`status`/`wxacode_base64`/`expires_at`/`auth_id`）；confirm 响应字段 ≡ 小程序页读取（`status`/`receiver_name`/`receiver_account_masked`）；公开确认不返回原始 openid。
@@ -245,10 +282,10 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |---|---|---|---|---|---|---|
 | R1 后端扫码授权生命周期 + 安全/幂等 + 个人接收方保存/掩码/作用域（Go 定向真实 handler 用例） | `backend/handlers/settlement_receiver_auth.go`、`backend/handlers/billing.go`、`backend/main.go`、`backend/handlers/settlement_receiver_auth_3817_test.go` | `bash scripts/verify-3817.sh r1`（管理端建码/轮询、公开确认/取消、既有分账配置读写） | 创建会话/二维码生成成功与失败、确认、同 openid 重放、不同 openid、过期、取消/重复取消、伪造 openid、personal 手输/无授权/有效授权/保留既有/跨商户授权、商户类型与既有作用域回归 | Go（真实 handler + `testfixtures.SetupTestDB` + IAM/微信 stub） | 创建 200 且 scene 前缀 `psr_`、路由目标正确；二维码失败 500 且无会话；确认/幂等/取消/过期/409/伪造忽略均符合 D2；PUT 个人手工 openid 400、有效授权 200、保存与响应掩码且无原始 openid、保留既有 200、跨商户授权/作用域拒绝；既有商户类型与既有分账回归通过；`R1_GO_BUILD_EXIT=0`、`R1_GO_TEST_EXIT=0`、`R1_TESTS_RAN=1`、`R1_AUTH_CREATE_OK=200`、`R1_SCENE_PREFIX_OK=1`、`R1_WXACODE_FAIL_SURFACED=500`、`R1_CONFIRM_PENDING_OK=200`、`R1_CONFIRM_IDEMPOTENT_SAME=200`、`R1_CONFIRM_DIFFERENT_OPENID_REJECTED=409`、`R1_CONFIRM_EXPIRED_REJECTED=400`、`R1_CANCEL_OK=200`、`R1_CANCEL_IDEMPOTENT=200`、`R1_CONFIRM_CANCELLED_REJECTED=400`、`R1_CONFIRM_FORGED_OPENID_IGNORED=1`、`R1_MASK_NO_RAW_OPENID=1`、`R1_PUT_PERSONAL_MANUAL_REJECTED=400`、`R1_PUT_PERSONAL_REQUIRES_AUTH=400`、`R1_PUT_PERSONAL_WITH_AUTH_OK=200`、`R1_PUT_PERSONAL_RESPONSE_MASKED=1`、`R1_GET_PERSONAL_NO_RAW_OPENID=1`、`R1_PUT_PERSONAL_KEEP_EXISTING_OK=200`、`R1_PUT_PERSONAL_KEEP_WITHOUT_EXISTING_REJECTED=400`、`R1_PUT_CROSS_MERCHANT_AUTH_REJECTED=400`、`R1_EXISTING_MERCHANT_TYPE_OK=200`、`R1_CROSS_MERCHANT_SCOPE=404`、`R1_MIGRATION_TABLE_OK=1`、`R1_EXISTING_SETTLEMENT_TESTS_EXIT=0` | `bash scripts/verify-3817.sh r1` → `docs/evidence/3817/R1-backend-auth.txt` |
-| R2 授权会话迁移与启动校验/夹具登记 | `backend/database/migrations/20261230001_settlement_receiver_auth.up.sql`、`backend/database/migrations/20261230001_settlement_receiver_auth.down.sql`、`backend/database/db.go`、`backend/models/settlement_receiver_auth.go`、`backend/models/models.go`、`backend/handlers/testfixtures/db.go`、`backend/handlers/main_test.go` | `bash scripts/verify-3817.sh r2`（静态核对迁移/登记） | 修后工作树 | 迁移/启动校验静态 | up/down 成对且 up 建表/加两列、down 删表/删列；`SettlementReceiverAuth` 在 `modelsToValidate` 与测试夹具模型清单；三条工件断言已登记；`R2_MIGRATION_PAIR_EXIT=0`、`R2_UP_HAS_TABLE=1`、`R2_UP_HAS_COLUMNS=1`、`R2_DOWN_DROPS=1`、`R2_MODEL_IN_MAIN_TEST_MODELS=1`、`R2_MODEL_IN_TESTFIXTURE_TABLES=1`、`R2_MODEL_IN_MODELS_TO_VALIDATE=1`、`R2_ARTIFACTS_REGISTERED=1` | `bash scripts/verify-3817.sh r2` → `docs/evidence/3817/R2-migration-registration.txt` |
+| R2 授权会话迁移与启动校验/夹具登记 | `backend/database/migrations/20261230002_settlement_receiver_auth.up.sql`、`backend/database/migrations/20261230002_settlement_receiver_auth.down.sql`、`backend/database/db.go`、`backend/models/settlement_receiver_auth.go`、`backend/models/models.go`、`backend/handlers/testfixtures/db.go`、`backend/handlers/main_test.go` | `bash scripts/verify-3817.sh r2`（静态核对迁移/登记） | 修后工作树 | 迁移/启动校验静态 | up/down 成对且 up 建表/加两列、down 删表/删列；`SettlementReceiverAuth` 在 `modelsToValidate` 与测试夹具模型清单；三条工件断言（版本 20261230002）已登记；`R2_MIGRATION_PAIR_EXIT=0`、`R2_UP_HAS_TABLE=1`、`R2_UP_HAS_COLUMNS=1`、`R2_DOWN_DROPS=1`、`R2_MODEL_IN_MAIN_TEST_MODELS=1`、`R2_MODEL_IN_TESTFIXTURE_TABLES=1`、`R2_MODEL_IN_MODELS_TO_VALIDATE=1`、`R2_ARTIFACTS_REGISTERED=1` | `bash scripts/verify-3817.sh r2` → `docs/evidence/3817/R2-migration-registration.txt` |
 | R3 PC 纯函数/接线守卫 + 既有分账回归（evidence_type: static） | `frontend-pc/src/utils/settlementForm.js`、`frontend-pc/src/pages/MerchantManagement.jsx`、`frontend-pc/tests/settlementForm-3817.test.mjs`、`frontend-pc/tests/settlementWiring-3817.test.mjs` | `bash scripts/verify-3817.sh r3`（Node 22 `node --test`） | 纯函数文案/payload/校验边界；源码接线注入负例；既有 #3330/#3781/#3636 分账测试回归 | PC（Node 纯函数 + 源码静态） | 常量/状态文案/`personalReceiverAuthError`/`buildSettlementPayload` 断言正确（personal 无 `receiver_account`、带 auth/keep）；页面源码含二维码面板、无可见 openid Input、轮询/刷新/掩码/`buildSettlementPayload` 接线；注入负例判红；既有分账测试通过；`R3_NODE_TEST_EXIT=0`、`R3_PAYLOAD_PERSONAL_NO_OPENID=1`、`R3_PAYLOAD_PERSONAL_AUTH_ID=1`、`R3_PAYLOAD_KEEP_EXISTING=1`、`R3_PAYLOAD_MERCHANT_ACCOUNT=1`、`R3_STATUS_MESSAGES_CN=1`、`R3_NO_VISIBLE_OPENID_INPUT=1`、`R3_QR_PANEL_WIRED=1`、`R3_REGRESSION_3330_EXIT=0`、`R3_REGRESSION_3781_EXIT=0`、`R3_REGRESSION_3636_EXIT=0` | `bash scripts/verify-3817.sh r3` → `docs/evidence/3817/R3-frontend-unit.txt` |
 | R4 PC 分账配置真实 DOM：个人扫码授权全状态/掩码/保存载荷/商户号保留 | `frontend-pc/src/pages/MerchantManagement.jsx`、`frontend-pc/src/utils/settlementForm.js`、`scripts/verify-3817-ui.mjs` | `bash scripts/verify-3817.sh r4`（真实 DOM：headless Chromium 渲染 `/merchants/m-1` → 分账配置 Tab） | 选择个人类型自动建码；pending→expired 刷新；cancelled 提示；pending→authorized 显示名称+掩码并保存；已保存个人配置回显仅改比例保留接收方；切商户号仍显账号输入并保存 | PC（headless Chromium 真实 DOM + mock API） | 个人类型无可见 openid 输入框；二维码 `<img>` 可见；过期/取消/轮询失败显示固定中文+「刷新二维码」；授权成功显示名称与掩码且无原始 openid；保存 PUT 含 `receiver_auth_id` 且不含 `receiver_account`；既有个人配置保存带 `keep_existing_receiver`；商户号仍可输入账号并 PUT `receiver_account`；比例/开关语义保持；无 JS 错误；`R4_UI_EXIT=0`、`R4_NO_MANUAL_OPENID_INPUT=1`、`R4_QR_VISIBLE=1`、`R4_EXPIRED_PROMPT=1`、`R4_CANCELLED_PROMPT=1`、`R4_POLL_FAILED_PROMPT=1`、`R4_AUTHORIZED_DISPLAY=1`、`R4_AUTHORIZED_MASKED_NO_RAW=1`、`R4_PUT_AUTH_ID_ONLY=1`、`R4_KEEP_EXISTING_PAYLOAD=1`、`R4_MERCHANT_INPUT_STILL_WORKS=1`、`R4_NO_JS_ERRORS=1` | `bash scripts/verify-3817.sh r4` → `docs/evidence/3817/R4-pc-dom.txt` |
-| R5 小程序扫码授权页真实渲染/交互（`render(`/`fireEvent`/`screen`）+ 基线 smoke 陈旧断言修正 | `frontend-mobile/src/pages-weapp/settlement-receiver-auth/SettlementReceiverAuth.jsx`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.tsx`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.config.ts`、`frontend-mobile/src/app.config.ts`、`frontend-mobile/scripts/page-smoke/settlement-receiver-auth-3817.test.jsx`、`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx` | `bash scripts/verify-3817.sh r5`（Vitest jsdom + `@testing-library/react` `render(`/`fireEvent`/`screen` + 全量 `npm run smoke`） | scene=`psr_<token>` 打开页、填写姓名确认成功、确认过期/取消/失败、取消授权、缺 token；`h5-page-header-pages-3765` 的 AccountSelect 标题 fixture 同步为「选择登录点」后全量 smoke | weapp（jsdom 组件真实 render/interaction + 全量 `npm run smoke`） | 页面按 scene 解析 token；确认请求含 `wx_code`+`receiver_name` 且不含 `wx_openid`；成功展示名称+脱敏标识无原始 openid；过期/取消/失败有固定中文提示与返回；取消按钮调用 cancel 并显示已取消；缺 token 显示无效提示；页面已注册 `weappPages` 且标题配置存在；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 期望标题为「选择登录点」；全量 smoke 通过；`R5_PAGE_TEST_EXIT=0`、`R5_SMOKE_EXIT=0`、`R5_PAGE_REGISTERED=1`、`R5_SCENE_PARSED=1`、`R5_CONFIRM_OK=1`、`R5_CONFIRM_NO_FORGED_OPENID=1`、`R5_CANCEL_OK=1`、`R5_EXPIRED_CN=1`、`R5_FAILURE_CN=1`、`R5_INVALID_TOKEN_CN=1`、`R5_RETRY_OR_BACK_VISIBLE=1`、`R5_NO_RAW_OPENID=1`、`R5_STALE_3765_FIX=1` | `bash scripts/verify-3817.sh r5` → `docs/evidence/3817/R5-weapp-page.txt` |
+| R5 小程序扫码授权页真实渲染/交互（`render(`/`fireEvent`/`screen`）+ 基线 smoke 陈旧断言修正 | `frontend-mobile/src/pages-weapp/settlement-receiver-auth/SettlementReceiverAuth.jsx`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.tsx`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.config.ts`、`frontend-mobile/src/app.config.ts`、`frontend-mobile/scripts/page-smoke/settlement-receiver-auth-3817.test.jsx`、`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx` | `bash scripts/verify-3817.sh r5`（Vitest jsdom + `@testing-library/react` `render(`/`fireEvent`/`screen` + 全量 `npm run smoke`） | scene=`psr_<token>` 打开页、填写姓名确认成功、确认过期/取消/失败、取消授权、缺 token；`h5-page-header-pages-3765` 的 AccountSelect 标题 fixture 同步为「选择登录点」且后退 fixture 同步为 `/profile` 路由 stub（`PROFILE_STUB_3765`）后全量 smoke | weapp（jsdom 组件真实 render/interaction + 全量 `npm run smoke`） | 页面按 scene 解析 token；确认请求含 `wx_code`+`receiver_name` 且不含 `wx_openid`；成功展示名称+脱敏标识无原始 openid；过期/取消/失败有固定中文提示与返回；取消按钮调用 cancel 并显示已取消；缺 token 显示无效提示；页面已注册 `weappPages` 且标题配置存在；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 期望标题为「选择登录点」且点击 `h5-page-back` 后到达 `/profile` stub（`PROFILE_STUB_3765`）；全量 smoke 通过；`R5_PAGE_TEST_EXIT=0`、`R5_SMOKE_EXIT=0`、`R5_PAGE_REGISTERED=1`、`R5_SCENE_PARSED=1`、`R5_CONFIRM_OK=1`、`R5_CONFIRM_NO_FORGED_OPENID=1`、`R5_CANCEL_OK=1`、`R5_EXPIRED_CN=1`、`R5_FAILURE_CN=1`、`R5_INVALID_TOKEN_CN=1`、`R5_RETRY_OR_BACK_VISIBLE=1`、`R5_NO_RAW_OPENID=1`、`R5_STALE_3765_FIX=1` | `bash scripts/verify-3817.sh r5` → `docs/evidence/3817/R5-weapp-page.txt` |
 | R6 文档同步（API/UI/权限/微信支付） | `docs/spec/api/api.md`、`docs/spec/ui/ui.md`、`docs/spec/permissions.md`、`docs/topics/wechat/wechat-pay-integration.md` | `bash scripts/verify-3817.sh r6`（只读静态文档审计） | 修后工作树 | 文档（静态） | API 文档含扫码授权端点/字段/错误码/掩码/keep_existing_receiver；UI 文档含个人扫码授权表单/状态/无手输 openid；权限文档含作用域与公开 token 边界；微信文档含扫码授权链路与密钥边界；`R6_DOC_AUDIT_EXIT=0`、`R6_API_SPEC_ENDPOINTS=1`、`R6_API_SPEC_MASKING=1`、`R6_API_SPEC_KEEP_EXISTING=1`、`R6_UI_SPEC_QR_FLOW=1`、`R6_PERMISSION_SPEC=1`、`R6_WECHAT_DOC_SYNC=1` | `bash scripts/verify-3817.sh r6` → `docs/evidence/3817/R6-docs.txt` |
 | R7 PC/小程序 lint + 生产构建 + weapp 原生 HTML 标签探针 | `frontend-pc/src/pages/MerchantManagement.jsx`、`frontend-pc/src/utils/settlementForm.js`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/SettlementReceiverAuth.jsx`、`frontend-mobile/src/pages-weapp/settlement-receiver-auth/index.tsx`、`frontend-mobile/src/app.config.ts` | `bash scripts/verify-3817.sh r7`（Node 22 ESLint + `vite build` + `npm run build:weapp` + wxml 探针） | fix commit 后干净工作树 | PC + weapp（lint/build/产物探针） | PC ESLint errorCount=0 且 exit 0、`vite build` exit 0；mobile 修改文件 ESLint 0 error；`build:weapp` exit 0；编译产物 wxml（排除 `base.wxml`）无原生 HTML 交互/媒体标签；`R7_PC_ESLINT_EXIT=0`、`R7_PC_ESLINT_ERRORS=0`、`R7_PC_BUILD_EXIT=0`、`R7_PC_BUILD_INDEX=1`、`R7_MOBILE_ESLINT_EXIT=0`、`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NO_RAW_HTML=1` | `bash scripts/verify-3817.sh r7` → `docs/evidence/3817/R7-build-lint.txt` |
 
@@ -269,10 +306,10 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | 变更点 | fixture（输入/seed） | entry（生产入口） | artifact（路径/类型） |
 |---|---|---|---|
 | R1 | 测试 DB seed：商户 A/B（不同 org）+ 平台/商户管理员 actor + 微信/IAM stub；`wx_code` 返回固定 openid 与不同 openid；伪造请求体 extra `wx_openid`/`openid`；过期会话由 DB `expires_at` 回拨；既有个人配置/无配置两态 | `bash scripts/verify-3817.sh r1`（真实 `CreateSettlementReceiverAuth` / `GetSettlementReceiverAuth` / `ConfirmSettlementReceiverAuth` / `CancelSettlementReceiverAuth` / `GetSettlementConfig` / `UpsertSettlementConfig` + gin 路由 + TestActor context） | `docs/evidence/3817/R1-backend-auth.txt`（文本：provenance + token + RESULT） |
-| R2 | 修后迁移文件（`20261230001_settlement_receiver_auth.up.sql` / `.down.sql`）、`db.go`、`models/*.go`、`testfixtures/db.go`、`handlers/main_test.go` | `bash scripts/verify-3817.sh r2`（只读静态核对） | `docs/evidence/3817/R2-migration-registration.txt`（文本） |
+| R2 | 修后迁移文件（`20261230002_settlement_receiver_auth.up.sql` / `.down.sql`）、`db.go`、`models/*.go`、`testfixtures/db.go`、`handlers/main_test.go` | `bash scripts/verify-3817.sh r2`（只读静态核对） | `docs/evidence/3817/R2-migration-registration.txt`（文本） |
 | R3 | 真实 `settlementForm.js` 函数边界/文案/payload 用例、真实页面源码 + 注入负例片段；既有 #3330/#3781/#3636 分账测试 | `bash scripts/verify-3817.sh r3`（Node 22 `node --test`） | `docs/evidence/3817/R3-frontend-unit.txt`（文本） |
 | R4 | 真实 `MerchantManagement.jsx` + `settlementForm.js` esbuild bundle；mock API：create 返回 base64 图，poll 序列 pending→expired、pending→cancelled、pending→authorized（name/mask），GET 已保存 personal 配置；实际点击/选择/输入/保存 | `bash scripts/verify-3817.sh r4`（headless Chromium `--dump-dom` 真实 DOM 交互） | `docs/evidence/3817/R4-pc-dom.txt`（文本） |
-| R5 | 真实 `SettlementReceiverAuth.jsx` 经 `render(` 渲染；mock `platform.request`/`wxLogin`/Taro router `scene=psr_...`；mock 响应成功/过期/取消/失败/缺 token；`fireEvent` 点击确认/取消/返回；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 标题改为「选择登录点」 | `bash scripts/verify-3817.sh r5`（Vitest jsdom + `npm run smoke`） | `docs/evidence/3817/R5-weapp-page.txt`（文本） |
+| R5 | 真实 `SettlementReceiverAuth.jsx` 经 `render(` 渲染；mock `platform.request`/`wxLogin`/Taro router `scene=psr_...`；mock 响应成功/过期/取消/失败/缺 token；`fireEvent` 点击确认/取消/返回；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 标题改为「选择登录点」且后退 stub 改为 `to: '/profile'`（`PROFILE_STUB_3765`） | `bash scripts/verify-3817.sh r5`（Vitest jsdom + `npm run smoke`） | `docs/evidence/3817/R5-weapp-page.txt`（文本） |
 | R6 | 修后 `docs/spec/api/api.md`、`docs/spec/ui/ui.md`、`docs/spec/permissions.md`、`docs/topics/wechat/wechat-pay-integration.md` | `bash scripts/verify-3817.sh r6`（只读静态审计） | `docs/evidence/3817/R6-docs.txt`（文本） |
 | R7 | 修后 PC/移动端源文件 + `frontend-pc/node_modules`、`frontend-mobile/node_modules` 可用 + Node 22 | `bash scripts/verify-3817.sh r7`（ESLint + vite build + build:weapp + wxml 探针，经 heavy-run） | `docs/evidence/3817/R7-build-lint.txt`（文本） |
 
@@ -281,10 +318,10 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 - **provenance**：每份产物首行严格匹配 `# build=1.0.<fix 短码> # commit=<40 位 sha> # dirty=false`（`verify_lib_provenance 3817`）；`dirty=true` 无效。
 - **对账**：token 唯一来源为本计划 `### Evidence Contract`；`verify_lib_finish 3817 --dir docs/evidence/3817` 调用 `contract-tokens.sh --verify`，任一 MISS/VALUE_MISMATCH/PROVENANCE_MISSING → 末行 `RESULT: FAIL`。
 - **R1**：创建返回 200 且 scene 前缀 `psr_`、page `pages-weapp/settlement-receiver-auth/index`、`check_path=false`；wxacode 失败返回 500 且 `settlement_receiver_auths` 无该商户新行；确认仅使用 IAM stub 返回 openid（请求伪造 openid 不生效）；同 openid 重放 200 同身份、不同 openid 409、过期 400、取消后确认 400、重复取消 200；个人 PUT 手输/无授权 400、有效授权 200 且响应与 GET 无原始 openid、keep_existing 200 且 openid 不变、无既有配置 keep 400、跨商户 auth_id 400、商户类型 200、跨商户 scope 404；测试 DB `HasTable`/`HasColumn` 断言授权表与两列存在。
-- **R2**：up/down 文件成对且关键字完整（建表/两列/删表/删列）；`modelsToValidate` 含 `SettlementReceiverAuth`；`defaultMigrationArtifacts` 含 3 条版本 20261230001 断言；`testfixtures/db.go` 与 `handlers/main_test.go` 模型清单含新模型。
+- **R2**：up/down 文件成对且关键字完整（建表/两列/删表/删列）；`modelsToValidate` 含 `SettlementReceiverAuth`；`defaultMigrationArtifacts` 含 3 条版本 20261230002 断言；`testfixtures/db.go` 与 `handlers/main_test.go` 模型清单含新模型。
 - **R3**：`buildSettlementPayload` 对 personal 输出不含 `receiver_account`、带 `receiver_auth_id` 或 `keep_existing_receiver`；merchant 输出带 `receiver_account`；`personalReceiverAuthError`/状态文案固定中文；页面无可见 openid Input 且接线二维码/轮询/刷新/掩码/`buildSettlementPayload`；注入负例判红；既有 #3330/#3781/#3636 回归 exit 0。
 - **R4**：真实 DOM 断言个人类型无可编辑 openid 输入框、二维码 `<img>` 可见、expired/cancelled/poll_failed 固定中文提示与「刷新二维码」可见可点、authorized 显示名称+掩码且 DOM 不含原始 openid、PUT 个人仅含 `receiver_auth_id`（不含 `receiver_account`）、已保存个人配置 PUT 含 `keep_existing_receiver`、商户号仍可输入并保存 `receiver_account`、比例/开关值保持、无 JS 错误。
-- **R5**：`render(` 真实渲染页面；scene `psr_<token>` 解析并提交 `{wx_code, receiver_name}`（无 `wx_openid`）；成功/过期/取消/失败/缺 token 显示对应中文；取消按钮调用 cancel；显示名称+脱敏标识且无原始 openid；`app.config.ts` 已登记页面且标题配置正确；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 期望标题已修正为「选择登录点」（`R5_STALE_3765_FIX=1`）；`npm run smoke` exit 0。
+- **R5**：`render(` 真实渲染页面；scene `psr_<token>` 解析并提交 `{wx_code, receiver_name}`（无 `wx_openid`）；成功/过期/取消/失败/缺 token 显示对应中文；取消按钮调用 cancel；显示名称+脱敏标识且无原始 openid；`app.config.ts` 已登记页面且标题配置正确；`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 期望标题已修正为「选择登录点」且后退 fixture 改为路由 stub `to: '/profile'`/`PROFILE_STUB_3765`（`R5_STALE_3765_FIX=1`）；`npm run smoke` exit 0。
 - **R6**：`docs/spec/api/api.md` 含 4 个新端点路径（表中方法与路径分列）与字段/错误码/掩码/keep_existing_receiver；`ui.md` 含个人扫码授权表单/状态/无手输 openid；`permissions.md` 含作用域与公开 token 说明；微信集成文档含扫码授权链路与密钥边界。
 - **R7**：PC ESLint `errorCount=0` 且 exit 0；`vite build` exit 0 且 `frontend-pc/dist/index.html` 存在；mobile 修改文件 ESLint 0 error；`build:weapp` exit 0；`grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' dist-weapp --include='*.wxml' | grep -v '/base.wxml$'` 输出为空（脚本内记录 `R7_WEAPP_NO_RAW_HTML=1`）。
 - **negative（全局）**：任何产物出现 `FULL_SUITE_EXIT=`、`FULL_GATE_NEW_FAILURES=`、`PANIC_COUNT=` → pre-ready P20 判红（本单不跑全量套件）。
@@ -297,7 +334,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | R2 | `bash scripts/verify-3817.sh r2` | `docs/evidence/3817/R2-migration-registration.txt` | exit 0；首行 provenance；`R2_MIGRATION_PAIR_EXIT=0` `R2_UP_HAS_TABLE=1` `R2_UP_HAS_COLUMNS=1` `R2_DOWN_DROPS=1` `R2_MODEL_IN_MAIN_TEST_MODELS=1` `R2_MODEL_IN_TESTFIXTURE_TABLES=1` `R2_MODEL_IN_MODELS_TO_VALIDATE=1` `R2_ARTIFACTS_REGISTERED=1`；末行 `RESULT: PASS` | 8 个 token 取断言列值 | 缺 down 或删列 → `R2_DOWN_DROPS=0`/`R2_MIGRATION_PAIR_EXIT` 非 0；模型未登记任一清单 → 对应 token 0；工件断言缺一条 → `R2_ARTIFACTS_REGISTERED=0` | dev |
 | R3 | `bash scripts/verify-3817.sh r3` | `docs/evidence/3817/R3-frontend-unit.txt` | exit 0；首行 provenance；`R3_NODE_TEST_EXIT=0` `R3_PAYLOAD_PERSONAL_NO_OPENID=1` `R3_PAYLOAD_PERSONAL_AUTH_ID=1` `R3_PAYLOAD_KEEP_EXISTING=1` `R3_PAYLOAD_MERCHANT_ACCOUNT=1` `R3_STATUS_MESSAGES_CN=1` `R3_NO_VISIBLE_OPENID_INPUT=1` `R3_QR_PANEL_WIRED=1` `R3_REGRESSION_3330_EXIT=0` `R3_REGRESSION_3781_EXIT=0` `R3_REGRESSION_3636_EXIT=0`；末行 `RESULT: PASS` | 11 个 token 取断言列值 | payload 对 personal 带 receiver_account → `R3_PAYLOAD_PERSONAL_NO_OPENID=0`；缺 auth/keep → 对应 token 0；页面含可见 openid Input 或未接二维码面板 → 对应 token 0；注入负例未判红 → `R3_NODE_TEST_EXIT` 非 0；既有分账回归坏 → 对应 `*_EXIT` 非 0 | dev |
 | R4 | `bash scripts/verify-3817.sh r4` | `docs/evidence/3817/R4-pc-dom.txt` | exit 0；首行 provenance；`R4_UI_EXIT=0` `R4_NO_MANUAL_OPENID_INPUT=1` `R4_QR_VISIBLE=1` `R4_EXPIRED_PROMPT=1` `R4_CANCELLED_PROMPT=1` `R4_POLL_FAILED_PROMPT=1` `R4_AUTHORIZED_DISPLAY=1` `R4_AUTHORIZED_MASKED_NO_RAW=1` `R4_PUT_AUTH_ID_ONLY=1` `R4_KEEP_EXISTING_PAYLOAD=1` `R4_MERCHANT_INPUT_STILL_WORKS=1` `R4_NO_JS_ERRORS=1`；末行 `RESULT: PASS` | 12 个 token 取断言列值 | 页面仍渲染可编辑 openid 输入框 → `R4_NO_MANUAL_OPENID_INPUT=0`；二维码不可见/无状态提示 → 对应 token 0；保存仍发 receiver_account 或漏 auth_id → `R4_PUT_AUTH_ID_ONLY=0`；DOM 出现原始 openid → `R4_AUTHORIZED_MASKED_NO_RAW=0`；商户号输入被破坏 → `R4_MERCHANT_INPUT_STILL_WORKS=0`；Chromium 缺失或 JS 错误 → `R4_UI_EXIT` 非 0/`R4_NO_JS_ERRORS=0` | dev |
-| R5 | `bash scripts/verify-3817.sh r5` | `docs/evidence/3817/R5-weapp-page.txt` | exit 0；首行 provenance；`R5_PAGE_TEST_EXIT=0` `R5_SMOKE_EXIT=0` `R5_PAGE_REGISTERED=1` `R5_SCENE_PARSED=1` `R5_CONFIRM_OK=1` `R5_CONFIRM_NO_FORGED_OPENID=1` `R5_CANCEL_OK=1` `R5_EXPIRED_CN=1` `R5_FAILURE_CN=1` `R5_INVALID_TOKEN_CN=1` `R5_RETRY_OR_BACK_VISIBLE=1` `R5_NO_RAW_OPENID=1` `R5_STALE_3765_FIX=1`；末行 `RESULT: PASS` | 13 个 token 取断言列值 | scene 未解析/确认请求带伪造 openid → 对应 token 0；缺中文过期/失败/无效提示或取消/返回控件不可见 → 对应 token 0；页面未注册 → `R5_PAGE_REGISTERED=0`；基线 fixture 未同步为「选择登录点」→ `R5_STALE_3765_FIX=0`；全量 smoke 失败 → `R5_SMOKE_EXIT` 非 0；缺 token 崩溃/白屏 → `R5_PAGE_TEST_EXIT` 非 0 | dev |
+| R5 | `bash scripts/verify-3817.sh r5` | `docs/evidence/3817/R5-weapp-page.txt` | exit 0；首行 provenance；`R5_PAGE_TEST_EXIT=0` `R5_SMOKE_EXIT=0` `R5_PAGE_REGISTERED=1` `R5_SCENE_PARSED=1` `R5_CONFIRM_OK=1` `R5_CONFIRM_NO_FORGED_OPENID=1` `R5_CANCEL_OK=1` `R5_EXPIRED_CN=1` `R5_FAILURE_CN=1` `R5_INVALID_TOKEN_CN=1` `R5_RETRY_OR_BACK_VISIBLE=1` `R5_NO_RAW_OPENID=1` `R5_STALE_3765_FIX=1`；末行 `RESULT: PASS` | 13 个 token 取断言列值 | scene 未解析/确认请求带伪造 openid → 对应 token 0；缺中文过期/失败/无效提示或取消/返回控件不可见 → 对应 token 0；页面未注册 → `R5_PAGE_REGISTERED=0`；基线 fixture 未同步为「选择登录点」或后退仍为 `/`+`HOME_STUB_3765`/未改为 `to: '/profile'`+`PROFILE_STUB_3765` → `R5_STALE_3765_FIX=0`；全量 smoke 失败 → `R5_SMOKE_EXIT` 非 0；缺 token 崩溃/白屏 → `R5_PAGE_TEST_EXIT` 非 0 | dev |
 | R6 | `bash scripts/verify-3817.sh r6` | `docs/evidence/3817/R6-docs.txt` | exit 0；首行 provenance；`R6_DOC_AUDIT_EXIT=0` `R6_API_SPEC_ENDPOINTS=1` `R6_API_SPEC_MASKING=1` `R6_API_SPEC_KEEP_EXISTING=1` `R6_UI_SPEC_QR_FLOW=1` `R6_PERMISSION_SPEC=1` `R6_WECHAT_DOC_SYNC=1`；末行 `RESULT: PASS` | 7 个 token 取断言列值 | 任一份文档缺对应口径 → 对应 token 0；审计脚本异常 → `R6_DOC_AUDIT_EXIT` 非 0 | dev |
 | R7 | `bash scripts/verify-3817.sh r7` | `docs/evidence/3817/R7-build-lint.txt` | exit 0；首行 provenance；`R7_PC_ESLINT_EXIT=0` `R7_PC_ESLINT_ERRORS=0` `R7_PC_BUILD_EXIT=0` `R7_PC_BUILD_INDEX=1` `R7_MOBILE_ESLINT_EXIT=0` `R7_WEAPP_BUILD_EXIT=0` `R7_WEAPP_NO_RAW_HTML=1`；末行 `RESULT: PASS` | 7 个 token 取断言列值 | PC ESLint 有 error 或 exit 非 0 → 对应 token 失配；vite build 非 0/缺 `dist/index.html` → `R7_PC_BUILD_EXIT`/`R7_PC_BUILD_INDEX`；mobile ESLint 非 0 → `R7_MOBILE_ESLINT_EXIT`；build:weapp 失败 → `R7_WEAPP_BUILD_EXIT`；wxml 含原生 HTML 标签 → `R7_WEAPP_NO_RAW_HTML=0` | dev |
 
@@ -332,11 +369,13 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | D11 | 未知标签 `enhancement` / `code:cross-platform` 不映射 checks 模块，按头部说明内联覆盖（weapp 页面组件/E2E/构建探针） | Architect 已锁定 |
 | D12 | 单一权威：`target_semantics`（本单目标口径：personal_openid 必须扫码授权且响应脱敏）；历史 #3781/#3330 行为与既有测试为兼容保持项，不作为目标语义；不混用 historical_baseline 作为目标 | Architect 已锁定 |
 | D13 | Rev 2（fixture_mismatch）：`h5-page-header-pages-3765.test.jsx:59` 的 AccountSelect 期望标题同步为 #3792 的「选择登录点」（`选择账户` → `选择登录点`）纳入本单测试文件；保持 R5 全量 `npm run smoke` exit 0 强门禁，不做已知基线失败豁免；R5 新增 `R5_STALE_3765_FIX=1` | Architect 已锁定（Rev 2） |
+| D14 | Rev 3（plan_gap）：迁移改名为 `20261230002_settlement_receiver_auth.{up,down}.sql`（避开 #3824 已占用的 `20261230001`），同步 `defaultMigrationArtifacts` 三条工件版本 `20261230002`、R2/verify-3817.sh r2 断言与 Files；其余合同 token 不变 | Architect 已锁定（Rev 3） |
+| D15 | Rev 4（fixture_mismatch）：`h5-page-header-pages-3765.test.jsx` 的 AccountSelect 后退 fixture 同步为 #3792 的 `onBack={() => navigate('/profile')}`：`back` 改为 `{ type: 'route', to: '/profile', stub: PROFILE_STUB, marker: 'PROFILE_STUB_3765' }`，`withRouting` 按 `page.back.to || '/'` 注册 stub 路由，route 分支断言用 `page.back.marker || 'HOME_STUB_3765'`；不采用 `safeBack` spy（AccountSelect 不用 `navigation.safeBack`）；保持 R5 全量 `npm run smoke` exit 0 强门禁与 `R5_STALE_3765_FIX=1`（断言扩展为同时覆盖标题与 `/profile` 后退 fixture）；其余 R5 token 与 R1–R4/R6/R7 合同不变 | Architect 已锁定（Rev 4） |
 
 ## Out of Scope
 
 - 不实现真实微信支付服务商分账执行（添加分账接收方 API `/v3/profitsharing/receivers/add`、分账订单/转账、服务商 sp_mchid/sub_mchid 配置）；另立 Issue。
-- 不修改 `frontend-pc/src/utils/operationOutcome.js`、`frontend-pc/src/utils/createOutcome.js` 与 #3330/#3781/#3636 既有失败核对/比例/开关/作用域语义；不翻转既有业务测试断言（仅修正 Rev 2 登记的 `h5-page-header-pages-3765.test.jsx:59` 陈旧标题 fixture）。
+- 不修改 `frontend-pc/src/utils/operationOutcome.js`、`frontend-pc/src/utils/createOutcome.js` 与 #3330/#3781/#3636 既有失败核对/比例/开关/作用域语义；不翻转既有业务测试断言（仅修正 Rev 2/Rev 4 登记的 `h5-page-header-pages-3765.test.jsx` AccountSelect 条目陈旧标题与后退 fixture）。
 - 不修改 `wechat-bind` 既有绑定/合并/邀请流程与路由；不复用废弃 `users.wx_openid` 缓存列。
 - 不新增 H5 扫码页面/路由，不修改 `docs/cases/h5-weapp-differences.md`（PC 管理端 + weapp 扫码页，无 H5 同功能入口）；不改其他移动端页面。
 - 不新增角色/权限位或 IAM 端点；不修改既有公开接口的鉴权中间件；不改 `merchant_settlement_configs` 既有列语义与索引。
@@ -345,7 +384,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: L
-- Basis: 后端 5 个实现文件（main.go/billing.go/新 handler/模型/迁移与 db.go）+ 2 个测试夹具登记 + PC 2 个实现文件 + weapp 3 个页面文件与 app.config + 4 份文档 + 3 个前端测试/脚本 + 1 个基线 smoke fixture 陈旧标题断言修正（Rev 2）+ 7 行持久证据产物/pre-ready gate；含新表/新列迁移、4 个新端点（2 管理端 + 2 公开 token 端点）、全状态机与安全负例；无外部服务商分账实现、无新依赖。
+- Basis: 后端 5 个实现文件（main.go/billing.go/新 handler/模型/迁移与 db.go）+ 2 个测试夹具登记 + PC 2 个实现文件 + weapp 3 个页面文件与 app.config + 4 份文档 + 3 个前端测试/脚本 + 1 个基线 smoke fixture 陈旧条目修正（Rev 2 标题 + Rev 4 后退路由 stub，同一文件）+ 7 行持久证据产物/pre-ready gate；含新表/新列迁移、4 个新端点（2 管理端 + 2 公开 token 端点）、全状态机与安全负例；无外部服务商分账实现、无新依赖。
 - Confidence: medium（协议与安全边界在现状代码上可确定；weapp 真机扫码与微信授权失败分支依赖既有小程序/IAM 链路与 stub 测试，真机验收留人工侧；实现中若发现需服务商微信支付 API 配置 → 回 Architect）。
 
 ### Files（变更文件清单）
@@ -358,8 +397,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/models/models.go`
 - `backend/models/settlement_receiver_auth.go`
 - `backend/database/db.go`
-- `backend/database/migrations/20261230001_settlement_receiver_auth.up.sql`
-- `backend/database/migrations/20261230001_settlement_receiver_auth.down.sql`
+- `backend/database/migrations/20261230002_settlement_receiver_auth.up.sql`
+- `backend/database/migrations/20261230002_settlement_receiver_auth.down.sql`
 - `backend/handlers/testfixtures/db.go`
 - `backend/handlers/main_test.go`
 - `frontend-pc/src/pages/MerchantManagement.jsx`
