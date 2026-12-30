@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Descriptions, Input, Modal, Space, Typography } from 'antd';
+import { Alert, Button, Descriptions, Input, InputNumber, Modal, Radio, Space, Typography } from 'antd';
 import { CameraOutlined, DeleteOutlined } from '@ant-design/icons';
 import {
   ACCEPTANCE_PHOTO_MAX,
+  sanitizeDamageAmountInput,
   validateAcceptance,
 } from '../utils/warehouseAcceptance';
 
@@ -15,22 +16,28 @@ import {
 //
 // 照片采集用浏览器原生文件选择器：桌面端可直接拍照/选文件，不依赖非标准的
 // `getUserMedia` + `ImageCapture`（Safari/Firefox 缺失，桌面常无摄像头）。
+// #3820：无损坏 / 有损坏共用同一个验收对话框，分支在表单内选择。
 const MODE_COPY = {
   delivery: { title: '确认收货', okText: '确认收货' },
-  inspectPass: { title: '归还验收（无损坏）', okText: '确认验收通过' },
-  inspectReject: { title: '归还验收（有损坏）', okText: '提交定损' },
+  inspect: { title: '归还验收' },
 };
+
+function normalizeDecision(value) {
+  return value === 'reject' ? 'reject' : 'pass';
+}
 
 function copyFor(mode, decision) {
   if (mode === 'delivery') return MODE_COPY.delivery;
-  if (decision === 'reject') return MODE_COPY.inspectReject;
-  return MODE_COPY.inspectPass;
+  return {
+    title: MODE_COPY.inspect.title,
+    okText: decision === 'reject' ? '提交定损' : '确认验收通过',
+  };
 }
 
 export default function OrderAcceptanceModal({
   open,
   mode = 'delivery',
-  decision = 'pass',
+  decision: initialDecision = 'pass',
   orderNo = '',
   instrumentSn = '',
   submitting = false,
@@ -40,19 +47,24 @@ export default function OrderAcceptanceModal({
 }) {
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
+  const [decision, setDecision] = useState(normalizeDecision(initialDecision));
   const [damageAmount, setDamageAmount] = useState('');
+  const [valueFlavor, setValueFlavor] = useState(false);
   const [notes, setNotes] = useState('');
   const [limitWarning, setLimitWarning] = useState('');
   const inputRef = useRef(null);
+  const damageInputRef = useRef(null);
 
-  const isReject = mode === 'inspect' && decision === 'reject';
+  const isInspect = mode === 'inspect';
+  const effectiveDecision = isInspect ? decision : 'pass';
+  const isReject = isInspect && effectiveDecision === 'reject';
   const judgement = validateAcceptance({
     mode,
-    decision,
+    decision: effectiveDecision,
     photoCount: files.length,
     damageAmountYuan: damageAmount,
   });
-  const copy = copyFor(mode, decision);
+  const copy = copyFor(mode, effectiveDecision);
 
   const resetForm = () => {
     setFiles([]);
@@ -65,6 +77,11 @@ export default function OrderAcceptanceModal({
   useEffect(() => {
     if (!open) resetForm();
   }, [open]);
+
+  // 打开或父层初始选择变化时同步弹窗内的选择（父层校验入口作为初始快捷方式）。
+  useEffect(() => {
+    if (open) setDecision(normalizeDecision(initialDecision));
+  }, [open, initialDecision]);
 
   // 缩略图预览：文件变化时重建 blob URL，并在下一次变化/卸载时释放，避免泄漏。
   useEffect(() => {
@@ -99,10 +116,25 @@ export default function OrderAcceptanceModal({
   };
 
   const handleOk = () => {
-    // 前置校验不通过 → 不发请求（照片缺失 / 拒绝分支金额非法）。
+    // 前置校验不通过 → 不发请求（照片缺失 / 有损坏分支金额非法）。
     if (!judgement.ok) return;
-    if (onSubmit) onSubmit(files, judgement.damageAmountYuan, notes.trim());
+    if (onSubmit) onSubmit(files, judgement.damageAmountYuan, notes.trim(), effectiveDecision);
   };
+
+  const handleDamageInput = (raw) => {
+    const sanitized = sanitizeDamageAmountInput(raw);
+    // 净化前后值相同（如输入被完全剥离的汉字）时切换受控值表示，强制 InputNumber
+    // 以净化后的显示值重渲染，避免内部仍保留未净化文本。
+    if (sanitized === damageAmount) setValueFlavor((flavor) => !flavor);
+    setDamageAmount(sanitized);
+    if (damageInputRef.current && damageInputRef.current.value !== sanitized) {
+      damageInputRef.current.value = sanitized;
+    }
+  };
+
+  const damageFieldValue = damageAmount === ''
+    ? (valueFlavor ? '' : null)
+    : (valueFlavor ? damageAmount : Number(damageAmount));
 
   const handleCancel = () => {
     resetForm();
@@ -138,6 +170,21 @@ export default function OrderAcceptanceModal({
       {errorMessage ? (
         <div data-testid="acceptance-error" style={{ marginBottom: 12 }}>
           <Alert type="error" showIcon message={errorMessage} />
+        </div>
+      ) : null}
+
+      {isInspect ? (
+        <div style={{ marginBottom: 12 }}>
+          <Radio.Group
+            data-testid="acceptance-decision-toggle"
+            optionType="button"
+            buttonStyle="solid"
+            value={effectiveDecision}
+            onChange={(event) => setDecision(normalizeDecision(event.target.value))}
+          >
+            <Radio.Button value="pass">无损坏</Radio.Button>
+            <Radio.Button value="reject">有损坏</Radio.Button>
+          </Radio.Group>
         </div>
       ) : null}
 
@@ -199,14 +246,29 @@ export default function OrderAcceptanceModal({
             <div style={{ marginBottom: 4 }}>
               <Typography.Text>赔偿金额（元）</Typography.Text>
             </div>
-            <Input
+            <InputNumber
+              ref={damageInputRef}
               prefix="¥"
               inputMode="decimal"
+              stringMode
+              min={0}
+              step={0.01}
+              precision={2}
+              controls={false}
               data-testid="acceptance-damage-amount"
-              value={damageAmount}
-              onChange={(event) => setDamageAmount(event.target.value)}
+              style={{ width: '100%' }}
+              value={damageFieldValue}
+              parser={(text) => sanitizeDamageAmountInput(text)}
+              formatter={(value) => (value === null || value === undefined ? '' : sanitizeDamageAmountInput(value))}
+              onInput={handleDamageInput}
+              onChange={(value) => setDamageAmount(sanitizeDamageAmountInput(value === null || value === undefined ? '' : value))}
               placeholder="必须大于 0，最多两位小数"
             />
+            {judgement.errors.damage_amount ? (
+              <div data-testid="acceptance-damage-error" style={{ marginTop: 4 }}>
+                <Typography.Text type="danger">{judgement.errors.damage_amount}</Typography.Text>
+              </div>
+            ) : null}
           </div>
           <div>
             <div style={{ marginBottom: 4 }}>
