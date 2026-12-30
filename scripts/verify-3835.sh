@@ -9,7 +9,7 @@
 #   r2  docs/evidence/3835/R2-weapp-gift-input-render.txt
 #       weapp env jsdom render：乐币/优惠码输入框 inline style 契约 + 一致性 + 旧样式负例
 #   r3  docs/evidence/3835/R3-regression.txt
-#       Node 22 ESLint（no-undef=0）+ 全量 page-smoke 回归
+#       Node 22 ESLint（no-undef=0）+ page-smoke 回归（按计划 D9 排除基线陈旧测试）
 #   r4  docs/evidence/3835/R4-build.txt
 #       fresh build:h5 (Taro) + build (vite) + build:weapp + 产物存在性 + weapp wxml 原生 HTML 探针
 #
@@ -228,9 +228,11 @@ run_row() {
       fi
 
       local smoke_log="$WORK/r3-smoke.log" smoke_rc=0
+      local smoke_cmd="npm run smoke -- --retry=2 --exclude scripts/page-smoke/h5-page-header-pages-3765.test.jsx"
+      info "r3 smoke_cmd=$smoke_cmd (D9: exclude baseline-stale h5-page-header-pages-3765.test.jsx; owned by #3817 Rev 2 D13)"
       (
         cd "$MOBILE_DIR" || exit 2
-        heavy npm run smoke -- --retry=2
+        heavy npm run smoke -- --retry=2 --exclude scripts/page-smoke/h5-page-header-pages-3765.test.jsx
       ) > "$smoke_log" 2>&1 || smoke_rc=$?
       strip_ansi "$smoke_log" > "$WORK/r3-smoke.clean.log"
       local smoke_exit=0
