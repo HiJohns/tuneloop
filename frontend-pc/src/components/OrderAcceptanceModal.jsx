@@ -53,7 +53,6 @@ export default function OrderAcceptanceModal({
   const [notes, setNotes] = useState('');
   const [limitWarning, setLimitWarning] = useState('');
   const inputRef = useRef(null);
-  const damageInputRef = useRef(null);
 
   const isInspect = mode === 'inspect';
   const effectiveDecision = isInspect ? decision : 'pass';
@@ -127,9 +126,6 @@ export default function OrderAcceptanceModal({
     // 以净化后的显示值重渲染，避免内部仍保留未净化文本。
     if (sanitized === damageAmount) setValueFlavor((flavor) => !flavor);
     setDamageAmount(sanitized);
-    if (damageInputRef.current && damageInputRef.current.value !== sanitized) {
-      damageInputRef.current.value = sanitized;
-    }
   };
 
   const damageFieldValue = damageAmount === ''
@@ -247,7 +243,6 @@ export default function OrderAcceptanceModal({
               <Typography.Text>赔偿金额（元）</Typography.Text>
             </div>
             <InputNumber
-              ref={damageInputRef}
               prefix="¥"
               inputMode="decimal"
               stringMode

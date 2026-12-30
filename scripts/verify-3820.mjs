@@ -767,6 +767,9 @@ async function runModalMode() {
   const mainBundle = resolve(OUT_DIR, 'bundle-modal.js');
   await bundle(modalEntrySource('./src/components/OrderAcceptanceModal', MODAL_PRELUDE, MODAL_BODY), mainBundle);
   const main = runChromium(writePage('modal', './bundle-modal.js'));
+  if (main.details && Array.isArray(main.details.errors) && main.details.errors.length > 0) {
+    throw new Error(`R1_RUNTIME_ERRORS: ${JSON.stringify(main.details.errors)}`);
+  }
 
   plantOldTitleModal();
   const plantBundle = resolve(OUT_DIR, 'bundle-modal-plant.js');
