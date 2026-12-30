@@ -1,17 +1,17 @@
 # build=1.0.84fe2e98a7d7 # commit=84fe2e98a7d777b95300bde84c212b485d013c08 # dirty=false
 # go test ./handlers -run '^(TestIdentity3161R[1-8].*|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561)$' exit=0
-# r2 --- PASS: TestIdPhotoDeleteGuard3561 (1.46s)
-# r2 --- PASS: TestIdPhotoDeleteWithdrawsPending3561 (0.77s)
-# r2 --- PASS: TestIdentity3161R1UploadReplace (0.76s)
-# r2 --- PASS: TestIdentity3161R2OrderAfterChange (0.75s)
-# r2 --- PASS: TestIdentity3161R3DeleteInvalidate (0.78s)
-# r2 --- PASS: TestIdentity3161R4SecondDocNotify (0.74s)
-# r2 --- PASS: TestIdentity3161R5ReducedGate (0.82s)
-# r2 --- PASS: TestIdentity3161R6CreditPathFixed (0.72s)
-# r2 --- PASS: TestIdentity3161R7FullTierCredit (0.79s)
-# r2 --- PASS: TestIdentity3161R8ExistingOrderExempt (0.66s)
+# r2 --- PASS: TestIdPhotoDeleteGuard3561 (1.19s)
+# r2 --- PASS: TestIdPhotoDeleteWithdrawsPending3561 (0.67s)
+# r2 --- PASS: TestIdentity3161R1UploadReplace (0.71s)
+# r2 --- PASS: TestIdentity3161R2OrderAfterChange (0.65s)
+# r2 --- PASS: TestIdentity3161R3DeleteInvalidate (0.67s)
+# r2 --- PASS: TestIdentity3161R4SecondDocNotify (0.65s)
+# r2 --- PASS: TestIdentity3161R5ReducedGate (0.68s)
+# r2 --- PASS: TestIdentity3161R6CreditPathFixed (0.63s)
+# r2 --- PASS: TestIdentity3161R7FullTierCredit (0.63s)
+# r2 --- PASS: TestIdentity3161R8ExistingOrderExempt (0.62s)
 # r2 PASS
-# r2 ok  	tuneloop-backend/handlers	9.919s
+# r2 ok  	tuneloop-backend/handlers	7.819s
 R2_GO_TEST_EXIT=0
 R2_IDENTITY_R_PASS_COUNT=8
 R2_DELETE_GUARD_PASS_COUNT=2

@@ -1,8 +1,8 @@
 # build=1.0.84fe2e98a7d7 # commit=84fe2e98a7d777b95300bde84c212b485d013c08 # dirty=false
 # go test ./handlers -run '^TestIdentity3161R8ExistingOrderExempt$' exit=0
-# r1 --- PASS: TestIdentity3161R8ExistingOrderExempt (0.80s)
+# r1 --- PASS: TestIdentity3161R8ExistingOrderExempt (0.86s)
 # r1 PASS
-# r1 ok  	tuneloop-backend/handlers	3.756s
+# r1 ok  	tuneloop-backend/handlers	2.543s
 EXISTING_ORDER_DELETE_BLOCKED=1
 EXISTING_ORDER_PHOTO_UNCHANGED=1
 EXISTING_ORDER_REPLACE_INVALIDATED=1
