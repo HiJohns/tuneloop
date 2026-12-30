@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3816,
+  "build": "1.0.2702760dcb2f",
+  "commit": "2702760dcb2f9f6fca0e34880c746810c134e978",
+  "dirty": false,
+  "plan_sha256": "64a9a1d14b3958db1d7e49499f20face4c287655ad5247f506002263982d8b5a",
+  "environment": "heavy node worktree (branch issue-3816, base origin/develop bcec60e3f); Node v22.23.5; headless Chromium DOM render via esbuild; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3816.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3816/R1-pc-detail-view.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R1_UI_EXIT=0 R1_LIST_TABLE_PRESENT=1 R1_DETAIL_URL=1 R1_DETAIL_NO_LIST_TABLE=1 R1_DETAIL_NAME_VISIBLE=1 R1_BACK_RESTORES_PAGE=1 R1_DEEP_LINK_FETCHED=1 R1_NOT_FOUND_STATE=1 R1_MA_DETAIL_MEMBERS_TAB=1 R1_MA_CREATE_HIDDEN=1 R1_NO_JS_ERRORS=1；末行 RESULT: PASS",
+      "actual": "R1_UI_EXIT=0 R1_LIST_TABLE_PRESENT=1 R1_DETAIL_URL=1 R1_DETAIL_NO_LIST_TABLE=1 R1_DETAIL_NAME_VISIBLE=1 R1_BACK_RESTORES_PAGE=1 R1_DEEP_LINK_FETCHED=1 R1_NOT_FOUND_STATE=1 R1_MA_DETAIL_MEMBERS_TAB=1 R1_MA_CREATE_HIDDEN=1 R1_NO_JS_ERRORS=1 VERIFY_HIT=40 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "11 个 token 取断言列值",
+      "negative": "详情仍在表格下方（.ant-table 存在）→ R1_DETAIL_NO_LIST_TABLE=0；未跳转 URL → R1_DETAIL_URL=0；返回丢分页 → R1_BACK_RESTORES_PAGE=0；深链未调 GET /api/merchants/:id 或仍显旧提示 → R1_DEEP_LINK_FETCHED=0/R1_NOT_FOUND_STATE=0；商户管理员可见创建按钮/未落所有人 Tab → 对应 token 归零；Chromium 缺失或 JS 错误 → R1_UI_EXIT 非 0/R1_NO_JS_ERRORS=0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3816.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3816/R2-pc-form-view.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R2_UI_EXIT=0 R2_CREATE_URL=1 R2_CREATE_NO_LIST_TABLE=1 R2_CREATE_FORM_VISIBLE=1 R2_CREATE_CANCEL_RESTORES_PAGE=1 R2_EDIT_URL=1 R2_EDIT_NO_LIST_TABLE=1 R2_EDIT_FORM_VISIBLE=1 R2_EDIT_CANCEL_TO_DETAIL=1 R2_NO_JS_ERRORS=1；末行 RESULT: PASS",
+      "actual": "R2_UI_EXIT=0 R2_CREATE_URL=1 R2_CREATE_NO_LIST_TABLE=1 R2_CREATE_FORM_VISIBLE=1 R2_CREATE_CANCEL_RESTORES_PAGE=1 R2_EDIT_URL=1 R2_EDIT_NO_LIST_TABLE=1 R2_EDIT_FORM_VISIBLE=1 R2_EDIT_CANCEL_TO_DETAIL=1 R2_NO_JS_ERRORS=1 VERIFY_HIT=40 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "10 个 token 取断言列值",
+      "negative": "创建表单仍在表格下方 → R2_CREATE_NO_LIST_TABLE=0；未跳 /merchants/new → R2_CREATE_URL=0；取消丢分页 → R2_CREATE_CANCEL_RESTORES_PAGE=0；编辑未跳 mode=edit 或仍残留表格 → R2_EDIT_URL=0/R2_EDIT_NO_LIST_TABLE=0；编辑取消未回详情 → R2_EDIT_CANCEL_TO_DETAIL=0；Chromium 缺失或 JS 错误 → R2_UI_EXIT 非 0/R2_NO_JS_ERRORS=0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3816.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3816/R3-frontend-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R3_NODE_TEST_EXIT=0 R3_VIEW_RESOLVE=1 R3_LIST_QUERY_PRESERVE=1 R3_WIRING_GUARDS=1 R3_NEGATIVE_GUARD=1 R3_REGRESSION_2841_EXIT=0 R3_REGRESSION_3319_EXIT=0 R3_REGRESSION_3330_EXIT=0 R3_REGRESSION_3636_EXIT=0 R3_REGRESSION_3781_EXIT=0；末行 RESULT: PASS",
+      "actual": "R3_NODE_TEST_EXIT=0 R3_VIEW_RESOLVE=1 R3_LIST_QUERY_PRESERVE=1 R3_WIRING_GUARDS=1 R3_NEGATIVE_GUARD=1 R3_REGRESSION_2841_EXIT=0 R3_REGRESSION_3319_EXIT=0 R3_REGRESSION_3330_EXIT=0 R3_REGRESSION_3636_EXIT=0 R3_REGRESSION_3781_EXIT=0 VERIFY_HIT=40 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "10 个 token 取断言列值",
+      "negative": "路由映射错误/非法分页不兜底 → R3_VIEW_RESOLVE=0/R3_LIST_QUERY_PRESERVE=0；页面未接独立视图或负例未判红 → R3_WIRING_GUARDS=0/R3_NEGATIVE_GUARD=0；既有 2841/3319/3330/3636/3781 任一回归失败 → 对应 *_EXIT 非 0；Node 测试失败 → R3_NODE_TEST_EXIT 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3816.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3816/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R4_DOC_AUDIT_EXIT=0 R4_UI_INDEPENDENT_VIEW=1 R4_UI_ROUTES=1 R4_UI_BACK_PRESERVE_PAGE=1 R4_UI_OLD_LAYOUT_ABSENT=1；末行 RESULT: PASS",
+      "actual": "R4_DOC_AUDIT_EXIT=0 R4_UI_INDEPENDENT_VIEW=1 R4_UI_ROUTES=1 R4_UI_BACK_PRESERVE_PAGE=1 R4_UI_OLD_LAYOUT_ABSENT=1 VERIFY_HIT=40 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ui.md 未写独立视图/路由/返回保留分页/旧布局禁止 → 对应 token 归零；文档审计异常 → R4_DOC_AUDIT_EXIT 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3816.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3816/R5-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R5_ESLINT_ERRORS=0 R5_ESLINT_EXIT=0 R5_BUILD_EXIT=0 R5_BUILD_INDEX=1；末行 RESULT: PASS",
+      "actual": "R5_ESLINT_ERRORS=0 R5_ESLINT_EXIT=0 R5_BUILD_EXIT=0 R5_BUILD_INDEX=1 VERIFY_HIT=40 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "4 个 token 取断言列值",
+      "negative": "eslint errorCount>0 或 exit 非 0 → 对应 token 失配；vite build 非 0 或缺 dist/index.html → R5_BUILD_EXIT/R5_BUILD_INDEX 失配",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}
