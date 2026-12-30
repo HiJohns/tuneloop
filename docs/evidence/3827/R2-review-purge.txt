@@ -1,0 +1,80 @@
+# build=1.0.b732d4a55df5 # commit=b732d4a55df5f0c0d5bde2d863fc50f914796fa5 # dirty=false
+# FIX_REF=b732d4a55df5f0c0d5bde2d863fc50f914796fa5
+# #3827 R2：审核完成即删（approve/reject × primary/second_doc）+ 审计摘要 + 失败重试 + 隔离 + 派生/门槛/重提 + #3836 guards
+# cd backend && go build ./... exit=0
+# R2 --- PASS: TestDepositWaiver3171EligibilityRules (1.67s)
+# R2 --- PASS: TestDepositWaiver3171EligibilityEndpoint (0.98s)
+# R2 --- PASS: TestDepositWaiver3171ZeroGateSingle (1.75s)
+# R2 --- PASS: TestDepositWaiver3171ZeroGateBatch (1.13s)
+# R2 --- PASS: TestDepositWaiver3171FullTierRegression (1.51s)
+# R2 --- PASS: TestFaceCapture_Submit_StoresBatchAndFile (1.19s)
+# R2 --- PASS: TestFaceCapture_Status (1.16s)
+# R2 --- PASS: TestFaceCapture_Resubmit_InvalidatesOldPending (0.98s)
+# R2 --- PASS: TestFaceCapture_AppendVideo_AfterImage (1.16s)
+# R2 --- PASS: TestFaceCapture_Append_InvalidBatch (1.08s)
+# R2 --- PASS: TestFaceCapture_VideoSaveFail_NotSilent_2105 (1.06s)
+# R2 --- PASS: TestFaceCaptureStatusAssets_3491 (1.30s)
+# R2 --- PASS: TestFaceCaptureStatusAssets_3491_SecondDocExcluded (1.09s)
+# R2 --- PASS: TestFaceCapturePendingIndexPerKind3328 (1.06s)
+# R2 --- PASS: TestFaceReviewEmptyPending3560 (1.27s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827StatusDerivationAndGates (1.05s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocResubmitAllow (1.78s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827PrimaryApprove (0.93s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827PrimaryReject (0.95s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocApprove (1.09s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocReject (0.97s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827AuditAndIsolation (0.84s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827FailureRetry (0.98s)
+# R2 --- PASS: TestFaceReviewMediaPurge3827SecondDocSnapshotScope (0.85s)
+# R2 --- PASS: TestDeriveIdVerifyStatusAndReason_3486 (0.86s)
+# R2 --- PASS: TestGetCurrentUser_IdVerifyRejectReason_3486 (0.84s)
+# R2 --- PASS: TestDeriveIdVerifyStatus_SecondDocKind_3314 (0.67s)
+# R2 --- PASS: TestLatestFaceBatchStatuses_3314 (0.73s)
+# R2 --- PASS: TestCheckIdentityForOrder_SecondDocPending_3314 (0.78s)
+# R2 --- PASS: TestFaceCaptureStatus_SecondDocOnly_3314 (0.71s)
+# R2 --- PASS: TestIdPhotoDeleteGuard3561 (1.71s)
+# R2 --- PASS: TestIdPhotoDeleteWithdrawsPending3561 (0.88s)
+# R2 --- PASS: TestUploadIDPhoto_OtherRequiresFrontBack (0.83s)
+# R2 --- PASS: Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517 (0.84s)
+# R2 --- PASS: TestCheckIdentityForOrder (0.77s)
+# R2     --- PASS: TestCheckIdentityForOrder/缺照+未实名_→_40310_(两原因) (0.00s)
+# R2     --- PASS: TestCheckIdentityForOrder/有照但未实名_→_40310_(not_verified) (0.02s)
+# R2     --- PASS: TestCheckIdentityForOrder/已实名但缺照_→_放行（#3827_审核后清理） (0.01s)
+# R2     --- PASS: TestCheckIdentityForOrder/未实名且缺照_→_40310_(两原因) (0.00s)
+# R2     --- PASS: TestCheckIdentityForOrder/已实名+有照_→_放行 (0.00s)
+# R2 --- PASS: TestIdentityRequeueClosure3166 (1.04s)
+# R2 --- PASS: TestIdentityReverify3836StateMachine (1.05s)
+# R2 --- PASS: TestIdentityReverify3836ReviewGuard (0.91s)
+# R2 --- PASS: TestIdentityReverify3836LegacyCleanupConsistency (0.96s)
+# R2 --- PASS: TestFaceReviewSecondDoc3518 (0.83s)
+# R2 --- PASS: TestSecondDocResubmit3518 (0.85s)
+# R2 --- PASS: TestSecondDocInteraction3823 (0.86s)
+# R2 --- PASS: TestSecondDocRetire3162Review (2.40s)
+# R2 --- PASS: TestSecondDocType3562UploadAndRegistration (1.69s)
+# R2 --- PASS: TestSecondDocType3562UsersMeAndReview (0.86s)
+# R2 --- PASS: TestIdPhotoUploadPersistsAndDeletes (0.81s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	54.165s
+# go test ./handlers -run '^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*)$' exit=0
+R2_HANDLERS_TESTS_PASS=1
+# OK R2_HANDLERS_TESTS_PASS=1
+R2_PRIMARY_APPROVE_PURGED=1
+R2_PRIMARY_REJECT_PURGED=1
+R2_SECOND_DOC_APPROVE_PURGED=1
+R2_SECOND_DOC_REJECT_PURGED=1
+R2_AUDIT_NO_RAW_KEY=1
+R2_FAILURE_RETRY_VISIBLE=1
+R2_ISOLATION_INTACT=1
+R2_STATUS_DERIVATION_OK=1
+R2_SECOND_DOC_RESUBMIT_ALLOW=1
+# OK R2_PRIMARY_APPROVE_PURGED=1
+# OK R2_PRIMARY_REJECT_PURGED=1
+# OK R2_SECOND_DOC_APPROVE_PURGED=1
+# OK R2_SECOND_DOC_REJECT_PURGED=1
+# OK R2_AUDIT_NO_RAW_KEY=1
+# OK R2_FAILURE_RETRY_VISIBLE=1
+# OK R2_ISOLATION_INTACT=1
+# OK R2_STATUS_DERIVATION_OK=1
+# OK R2_SECOND_DOC_RESUBMIT_ALLOW=1
+R2_EXIT=0
+RESULT: PASS
