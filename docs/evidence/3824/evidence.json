@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3824,
-  "build": "1.0.0a56287861c6",
-  "commit": "0a56287861c6dd4c4bf634b9635c7aea1b6ebdb8",
+  "build": "1.0.9a1dd9eb3772",
+  "commit": "9a1dd9eb37727a879de58ecd1b7653d0e28f3c57",
   "plan_sha256": "64c506c8ba7b6078c25a78f33dd9fed3dc3a4f58e5d4df9fe6bcce1acc751413",
   "dirty": false,
   "environment": "heavy node worktree (branch issue-3824, base origin/develop @ 51794ea); Node 22; vitest jsdom page-smoke real render; headless Chromium DOM; Go 1.25 + real PostgreSQL testfixtures via heavy-run.sh --scope host",
@@ -22,9 +22,9 @@
         "docs/evidence/3824/R1-backend-context.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；定向 Go 用例 `-run 'TestNotificationContext3824'`；输出 `R1_CUSTOMER_CURRENT=1` `R1_STAFF_A_CURRENT=1` `R1_STAFF_B_CURRENT=1` `R1_LEGACY_HIDDEN_CURRENT=1` `R1_ALL_SELF_COUNT=4` `R1_OTHER_USER_HIDDEN=1` `R1_SOURCE_LABELS=1` `R1_UNREAD_CURRENT=1` `R1_MARK_ALL_A_ISOLATED=1` `R1_MARK_ALL_ALL_EXPLICIT=1` `R1_GROUP_LEGACY=1` `R1_GO_TEST_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_CUSTOMER_CURRENT=1; R1_STAFF_A_CURRENT=1; R1_STAFF_B_CURRENT=1; R1_LEGACY_HIDDEN_CURRENT=1; R1_ALL_SELF_COUNT=4; R1_OTHER_USER_HIDDEN=1; R1_SOURCE_LABELS=1; R1_UNREAD_CURRENT=1; R1_MARK_ALL_A_ISOLATED=1; R1_MARK_ALL_ALL_EXPLICIT=1; R1_GROUP_LEGACY=1; R1_GO_TEST_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R1_CUSTOMER_CURRENT=1; R1_STAFF_A_CURRENT=1; R1_STAFF_B_CURRENT=1; R1_LEGACY_HIDDEN_CURRENT=1; R1_ALL_SELF_COUNT=4; R1_OTHER_USER_HIDDEN=1; R1_SOURCE_LABELS=1; R1_UNREAD_CURRENT=1; R1_MARK_ALL_A_ISOLATED=1; R1_MARK_ALL_ALL_EXPLICIT=1; R1_GROUP_LEGACY=1; R1_GO_TEST_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R1_CUSTOMER_CURRENT=1` `R1_STAFF_A_CURRENT=1` `R1_STAFF_B_CURRENT=1` `R1_LEGACY_HIDDEN_CURRENT=1` `R1_ALL_SELF_COUNT=4` `R1_OTHER_USER_HIDDEN=1` `R1_SOURCE_LABELS=1` `R1_UNREAD_CURRENT=1` `R1_MARK_ALL_A_ISOLATED=1` `R1_MARK_ALL_ALL_EXPLICIT=1` `R1_GROUP_LEGACY=1` `R1_GO_TEST_EXIT=0`",
-      "negative": "仍按 user_id 全量返回或 legacy 进 current → 对应 token 归零；orgB 看到 A/C 或 all 看到他人 → `R1_STAFF_B_CURRENT=0` / `R1_OTHER_USER_HIDDEN=0`；来源错配 → `R1_SOURCE_LABELS=0`；orgA mark-all 改动其他上下文 → `R1_MARK_ALL_A_ISOLATED=0`；all 漏本人 legacy → `R1_ALL_SELF_COUNT!=4`",
+      "negative": "仍按 user_id 全量返回或 legacy 进入 current → 对应 token 0；org B 看见 A/C 或 all 看见他人 → `R1_STAFF_B_CURRENT=0` / `R1_OTHER_USER_HIDDEN=0`；来源错配 → `R1_SOURCE_LABELS=0`；orgA mark-all 改动其他上下文 → `R1_MARK_ALL_A_ISOLATED=0`；all 不包含本人 legacy → `R1_ALL_SELF_COUNT!=4`",
       "negative_result": "R1 可证伪负例：默认 current 若返回 legacy 或跨组织行即 CUSTOMER/STAFF/LEGACY token 归零；scope=all 若漏本人 legacy 或出现他人通知即 ALL_SELF_COUNT!=4 / OTHER_USER_HIDDEN=0；来源/未读/mark-all 未共用谓词即对应 token=0；当前 12 个 token 均符合期望且 go test exit 0",
       "pass": true
     },
@@ -36,9 +36,9 @@
         "docs/evidence/3824/R2-backend-audience-create.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；定向 Go 用例 `-run 'TestNotificationAudienceCreate3824'`；输出 `R2_CREATE_CUSTOMER=1` `R2_CREATE_STAFF=1` `R2_CREATE_SITE_BROADCAST=1` `R2_CREATE_MERCHANT_ADMIN=1` `R2_SECOND_DOC_CUSTOMER=1` `R2_SECOND_DOC_HIDDEN_FROM_STAFF=1` `R2_GO_TEST_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_CREATE_CUSTOMER=1; R2_CREATE_STAFF=1; R2_CREATE_SITE_BROADCAST=1; R2_CREATE_MERCHANT_ADMIN=1; R2_SECOND_DOC_CUSTOMER=1; R2_SECOND_DOC_HIDDEN_FROM_STAFF=1; R2_GO_TEST_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_CREATE_CUSTOMER=1; R2_CREATE_STAFF=1; R2_CREATE_SITE_BROADCAST=1; R2_CREATE_MERCHANT_ADMIN=1; R2_SECOND_DOC_CUSTOMER=1; R2_SECOND_DOC_HIDDEN_FROM_STAFF=1; R2_GO_TEST_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R2_CREATE_CUSTOMER=1` `R2_CREATE_STAFF=1` `R2_CREATE_SITE_BROADCAST=1` `R2_CREATE_MERCHANT_ADMIN=1` `R2_SECOND_DOC_CUSTOMER=1` `R2_SECOND_DOC_HIDDEN_FROM_STAFF=1` `R2_GO_TEST_EXIT=0`",
-      "negative": "任一创建点 audience/org 缺失或错误 → 对应 token 归零；第二证件通知进入 staff current 或 audience!=customer → `R2_SECOND_DOC_HIDDEN_FROM_STAFF=0` / `R2_SECOND_DOC_CUSTOMER=0`",
+      "negative": "任一创建点 audience/org 缺失或错误 → 对应 token 0；第二证件通知进入 staff current 或 audience!=customer → `R2_SECOND_DOC_HIDDEN_FROM_STAFF=0` / `R2_SECOND_DOC_CUSTOMER=0`",
       "negative_result": "R2 可证伪负例：NotifyCustomer/NotifyStaff/站点广播/商户管理员广播任一未写 audience 或目标 org 即对应创建 token=0；second_doc reject 通知若仍为 legacy/员工受众或在 staff current 可见即 SECOND_DOC token=0；当前 7 个 token 均为 1 且 go test exit 0",
       "pass": true
     },
@@ -50,9 +50,9 @@
         "docs/evidence/3824/R3-mobile-render.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；单文件 vitest jsdom + 真实 `render(` + `fireEvent` + `screen` + `waitFor`；输出 `R3_CURRENT_DEFAULT=1` `R3_ALL_TAB_SCOPE=1` `R3_SOURCE_GROUP_RENDER=1` `R3_GROUP_FILTER=1` `R3_MARK_ALL_CURRENT=1` `R3_MARK_ALL_ALL=1` `R3_H5_AND_WEAPP=1` `R3_PROFILE_BADGE_REFRESH=1` `R3_VITEST_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_CURRENT_DEFAULT=1; R3_ALL_TAB_SCOPE=1; R3_SOURCE_GROUP_RENDER=1; R3_GROUP_FILTER=1; R3_MARK_ALL_CURRENT=1; R3_MARK_ALL_ALL=1; R3_H5_AND_WEAPP=1; R3_PROFILE_BADGE_REFRESH=1; R3_VITEST_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R3_CURRENT_DEFAULT=1; R3_ALL_TAB_SCOPE=1; R3_SOURCE_GROUP_RENDER=1; R3_GROUP_FILTER=1; R3_MARK_ALL_CURRENT=1; R3_MARK_ALL_ALL=1; R3_H5_AND_WEAPP=1; R3_PROFILE_BADGE_REFRESH=1; R3_VITEST_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R3_CURRENT_DEFAULT=1` `R3_ALL_TAB_SCOPE=1` `R3_SOURCE_GROUP_RENDER=1` `R3_GROUP_FILTER=1` `R3_MARK_ALL_CURRENT=1` `R3_MARK_ALL_ALL=1` `R3_H5_AND_WEAPP=1` `R3_PROFILE_BADGE_REFRESH=1` `R3_VITEST_EXIT=0`",
-      "negative": "默认请求 all/legacy 进 current → `R3_CURRENT_DEFAULT=0`；全部 tab 缺 scope=all/不渲染来源 → `R3_ALL_TAB_SCOPE=0`/`R3_SOURCE_GROUP_RENDER=0`；来源筛选参数错 → `R3_GROUP_FILTER=0`；current mark-all 传 all → `R3_MARK_ALL_CURRENT=0`；Profile 未在登录点切换后刷新 → `R3_PROFILE_BADGE_REFRESH=0`",
+      "negative": "默认请求 all/legacy 进入 current → `R3_CURRENT_DEFAULT=0`；全部 tab 不带 scope=all/不渲染来源 → `R3_ALL_TAB_SCOPE=0`/`R3_SOURCE_GROUP_RENDER=0`；来源筛选参数错 → `R3_GROUP_FILTER=0`；current mark-all 传 all → `R3_MARK_ALL_CURRENT=0`；Profile 切换后不刷新 → `R3_PROFILE_BADGE_REFRESH=0`",
       "negative_result": "R3 可证伪负例：Messages 初始若请求 scope=all 或渲染 legacy 即 CURRENT_DEFAULT=0；切全部消息未带 scope=all 或来源名未渲染即 ALL_TAB_SCOPE/SOURCE_GROUP_RENDER=0；来源 chips 未发 group 参数即 GROUP_FILTER=0；mark-all scope 错或 Profile loginSuccess 后未重取当前上下文未读即对应 token=0；当前 9 个 token 均为 1 且 vitest exit 0",
       "pass": true
     },
@@ -64,7 +64,7 @@
         "docs/evidence/3824/R4-pc-message-center.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；Chromium DOM render `scripts/verify-3824-ui.mjs`；输出 `R4_PC_CURRENT_DEFAULT=1` `R4_PC_ALL_SWITCH=1` `R4_PC_SOURCE_LABEL=1` `R4_PC_MARK_ALL_CURRENT=1` `R4_PC_MARK_ALL_ALL=1` `R4_PC_DOM_ERRORS=0` `R4_UI_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_PC_CURRENT_DEFAULT=1; R4_PC_ALL_SWITCH=1; R4_PC_SOURCE_LABEL=1; R4_PC_MARK_ALL_CURRENT=1; R4_PC_MARK_ALL_ALL=1; R4_PC_DOM_ERRORS=0; R4_UI_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R4_PC_CURRENT_DEFAULT=1; R4_PC_ALL_SWITCH=1; R4_PC_SOURCE_LABEL=1; R4_PC_MARK_ALL_CURRENT=1; R4_PC_MARK_ALL_ALL=1; R4_PC_DOM_ERRORS=0; R4_UI_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R4_PC_CURRENT_DEFAULT=1` `R4_PC_ALL_SWITCH=1` `R4_PC_SOURCE_LABEL=1` `R4_PC_MARK_ALL_CURRENT=1` `R4_PC_MARK_ALL_ALL=1` `R4_PC_DOM_ERRORS=0` `R4_UI_EXIT=0`",
       "negative": "初始请求 all → `R4_PC_CURRENT_DEFAULT=0`；无全部切换/来源不显示 → `R4_PC_ALL_SWITCH=0`/`R4_PC_SOURCE_LABEL=0`；mark-all scope 错 → `R4_PC_MARK_ALL_CURRENT=0`/`R4_PC_MARK_ALL_ALL=0`；DOM 异常 → `R4_PC_DOM_ERRORS!=0`；Chromium 缺失 exit 2 判 FAIL",
       "negative_result": "R4 可证伪负例：NotificationCenter 初始若带 scope=all 即 CURRENT_DEFAULT=0；切全部消息未发 scope=all 或无来源标注即 ALL_SWITCH/SOURCE_LABEL=0；current/all 全部已读参数错即对应 token=0；DOM 异常即 DOM_ERRORS>0；当前 7 个 token 符合期望且 ui exit 0",
@@ -78,7 +78,7 @@
         "docs/evidence/3824/R5-build-migration-lint.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；Go build + 迁移工件定向测试 + 6 文件 ESLint + fresh 三端 build + wxml 探针；输出 `R5_GO_BUILD_EXIT=0` `R5_MIGRATION_TEST_EXIT=0` `R5_MIGRATION_ARTIFACT=1` `R5_ESLINT_EXIT=0` `R5_ESLINT_UNDEF=0` `R5_ESLINT_FILES=6` `R5_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_RAW_HTML=0` `R5_PC_BUILD_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R5_GO_BUILD_EXIT=0; R5_MIGRATION_TEST_EXIT=0; R5_MIGRATION_ARTIFACT=1; R5_ESLINT_EXIT=0; R5_ESLINT_UNDEF=0; R5_ESLINT_FILES=6; R5_H5_BUILD_EXIT=0; R5_WEAPP_BUILD_EXIT=0; R5_WEAPP_RAW_HTML=0; R5_PC_BUILD_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R5_GO_BUILD_EXIT=0; R5_MIGRATION_TEST_EXIT=0; R5_MIGRATION_ARTIFACT=1; R5_ESLINT_EXIT=0; R5_ESLINT_UNDEF=0; R5_ESLINT_FILES=6; R5_H5_BUILD_EXIT=0; R5_WEAPP_BUILD_EXIT=0; R5_WEAPP_RAW_HTML=0; R5_PC_BUILD_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R5_GO_BUILD_EXIT=0` `R5_MIGRATION_TEST_EXIT=0` `R5_MIGRATION_ARTIFACT=1` `R5_ESLINT_EXIT=0` `R5_ESLINT_UNDEF=0` `R5_ESLINT_FILES=6` `R5_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_RAW_HTML=0` `R5_PC_BUILD_EXIT=0`",
       "negative": "Go build 失败；迁移工件行缺失/up/down 缺失或测试失败 → `R5_MIGRATION_ARTIFACT=0`/`R5_MIGRATION_TEST_EXIT!=0`；ESLint `no-undef` 或文件数≠6；任一 build 失败；wxml 原生 HTML 命中非 0",
       "negative_result": "R5 可证伪负例：go build 失败即 GO_BUILD_EXIT=1；迁移文件或缺 db.go 登记或工件测试失败即 MIGRATION_ARTIFACT=0/MIGRATION_TEST_EXIT=1；6 源文件任一 no-undef 或数量不符即 ESLINT token 失配；H5/weapp/PC 构建失败或 wxml 探针命中原生标签即对应 token 非 0；当前全部达标",
@@ -92,9 +92,9 @@
         "docs/evidence/3824/R6-doc-sync.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；只读文档静态审计；输出 `R6_FEATURES_CONTRACT=1` `R6_API_CONTRACT=1` `R6_UI_CONTRACT=1` `R6_DOC_AUDIT_EXIT=0`",
-      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R6_FEATURES_CONTRACT=1; R6_API_CONTRACT=1; R6_UI_CONTRACT=1; R6_DOC_AUDIT_EXIT=0; provenance commit=0a56287861c6 dirty=false",
+      "actual": "RESULT: PASS; VERIFY_HIT=49; VERIFY_MISS=0; VERIFY_MISMATCH=0; R6_FEATURES_CONTRACT=1; R6_API_CONTRACT=1; R6_UI_CONTRACT=1; R6_DOC_AUDIT_EXIT=0; provenance commit=9a1dd9eb3772 dirty=false",
       "expected": "`R6_FEATURES_CONTRACT=1` `R6_API_CONTRACT=1` `R6_UI_CONTRACT=1` `R6_DOC_AUDIT_EXIT=0`",
-      "negative": "任一核心文档缺 `#3824`/新参数/字段/legacy 口径或仍保留旧「仅按 user_id」断言 → 对应 token 归零；审计脚本异常 → `R6_DOC_AUDIT_EXIT` 非 0",
+      "negative": "任一核心文档缺 `#3824`/新参数/字段/legacy 口径或仍保留旧「仅按 user_id」断言 → 对应 token 0；审计脚本异常 → `R6_DOC_AUDIT_EXIT` 非 0",
       "negative_result": "R6 可证伪负例：features/api/ui 任一缺少 #3824、scope/group/audience/source_*/legacy/当前身份/全部消息/当前组织/历史通知锚点，或 api.md 仍残留「handler 按 user_id 过滤」即对应 token=0 且 DOC_AUDIT_EXIT=1；当前 4 个 token 均为 1 且审计 exit 0",
       "pass": true
     }
