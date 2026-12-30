@@ -649,9 +649,15 @@ flowchart TD
    - 确认后调用 `POST /api/user/orders/batch` 批量创建订单
    - 订单状态为 `reserved`（已预约），乐器库存标记为 `reserved`
    - 创建成功后，从 `cart` 中移除已下单项，清空 `cart_checkout`
-   - **自动跳转统一支付页**：`/payment?type=rent&id={order_id}`
+   - **多单落点（#3833）**：有效订单 > 1 时进入批量支付汇总页 `/batch-payment?order_ids=id1,id2,...`（weapp `/pages-weapp/batch-payment/index?order_ids=...`），展示全部订单与合计 21960 元并按单提供「去支付/去评测」入口；仅 1 单时保持既有单订单路由判定（`/payment` 或 `/credit-assessment`），禁止只跳首单支付页
 
-3. **统一支付页（Payment）**
+3. **批量支付汇总页（BatchPayment，#3833）**
+   - 入参 `order_ids` 逐单调用 `GET /api/orders/:id?logs_limit=0` 取实时 `status` / `payable_amount`（分）/ `requires_assessment` / `credit_state`
+   - 展示订单合计与待支付合计；每行独立显示去支付、去评测或已支付/已取消状态
+   - 点击去支付/去评测跳转既有支付/评测页并带 `return_path` 回汇总页；支付成功回到汇总页继续支付其余订单
+   - 全部支付后显示完成态与「查看我的订单」；缺失 `order_ids` 显示「缺少订单信息」
+
+4. **统一支付页（Payment）**
    - 调用 `POST /api/pay/calculate { type: "rent", id }` 获取支付详情
     - 展示阶梯定价明细、押金、应付总额（物流费在发货后订单详情中展示，#1570）
     - 支持乐币抵扣（仅 `rent`/`renewal`；押金/物流/补缴/维修/定损/丢失赔偿/会员费/罚金等非租金项禁止）：乐币只抵扣券后租金 `R_after_coupon`，上限 = min(乐币余额, floor(券后租金 × 下单快照 `points_policy_snapshot` 比例))，1 乐币 = 1 元、整点使用；非 `rent`/`renewal` 类型不展示入口（`max_gift_amount = 0`）
@@ -660,12 +666,13 @@ flowchart TD
    - 点击支付 → `POST /api/pay/prepay { order_id, order_type:"rent", amount }`
    - 当前环境（mock=true）：直接显示"支付成功"，跳转 `/success?order_id=...`；付款页同时显示「模拟支付」按钮可跳过微信 JSAPI 调起
    - 生产环境：返回 prepay 参数，调起微信支付 JSAPI
+   - **return_path 回跳（#3833）**：仅 `type=rent` 携带合法站内 `return_path` 时，支付成功后返回该路径（批量汇总页），无 `return_path` 仍落 `/success?order_id=...`
 
-4. **完成页（Success）**
+5. **完成页（Success）**
    - 显示：订单号、支付状态
    - "完成"按钮 → 回到首页
 
-5. **我的租赁列表**
+6. **我的租赁列表**
    - 处于 `reserved` 状态的订单显示"立即支付"按钮
    - 点击直接跳转统一支付页：`/payment?type=rent&id={order_id}`（不经过订单详情）
 

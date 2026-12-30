@@ -9,7 +9,7 @@ import BottomNav from '../components/BottomNav'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
 import { getAppConfig } from '../platform/init'
-import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
+import { resolvePostOrderRoute, resolveOrdersPostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
@@ -957,12 +957,10 @@ function BatchCheckout({ navigate }) {
             storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
             storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
+            // #3833: 多单必须进入批量支付汇总页，禁止只取 orders[0] 跳首单支付。
             // #3834: 批量下单成功后替换 /checkout 历史（方案 B）——支付页返回落 /cart，
             // 不再回到已清空的 /checkout 空态页。
-            const route = resolvePostOrderRoute({
-              orderId: orders[0].order_id,
-              requiresAssessment: orders[0].requires_assessment,
-            })
+            const route = resolveOrdersPostOrderRoute({ orders })
             navigate(route.path, { replace: true })
           } else {
             dialog.alert(t("下单成功，但未生成订单"))

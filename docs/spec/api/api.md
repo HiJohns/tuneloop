@@ -3975,6 +3975,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **业务订单号（#3758）**：`data` 追加只读字段 `order_no`（业务订单号 `YL<YYYYMMDD>-<NNN>`；历史订单/未生成时为空串，不返回 UUID）。不新增端点、不改变既有字段可见性与语义。
 
+**批量支付 additive 字段（#3833 D3）**：`data` 追加只读字段 `requires_assessment`（bool，复用 `services.RequiresCreditAssessment` 唯一谓词 + `PAYSCORE_ENFORCE` 能力位）、`payable_amount`（应付合计，单位分，复用 `rentOrderPayableCents`，无 `pricing_breakdown` 时回落 `Deposit + ShippingFee`）、`payment_deadline`（RFC3339 或 `null`）。批量支付汇总页只消费这些字段，不得前端重算金额。
+
 **日志端点（#3515）**：`GET /api/orders/:id/logs` 分页返回 `logs`，每条新增 `event_label`（后端 `orderEventLabel` 单一来源，覆盖移动端 `EVENT_LABELS` 全部键及 `amount_edited`，未知/中文事件原样回显）；PC 只消费 `event_label`，不得本地复制事件文案映射。
 
 **日志结构化明细（#3516）**：`GET /api/orders/:id` 的 `order_logs[]` 与 `GET /api/orders/:id/logs` 的 `logs[]` 均返回 `detail` 字段——解析后的 JSON 对象（`json.RawMessage`；无明细时为 `null`），**不得返回转义字符串**。`amount_edited` 日志的 `detail` 结构见 §6.5.2。
