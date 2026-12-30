@@ -1,4 +1,4 @@
-# build=1.0.1fd4fac328c7 # commit=1fd4fac328c768d5bb58c2ef1b1b4dc31584cad0 # dirty=false
+# build=1.0.b228ef2ce38b # commit=b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0 # dirty=false
 # #3825 R3：移动端 EditProfile 第一证件未通过引导/等待文案（H5+weapp render/fireEvent）+ 既有第二证件测试 + 全量 smoke
 R3_GUIDANCE_NONE=1
 R3_GUIDANCE_UPLOADED=1
@@ -21,10 +21,8 @@ R3_TARGET_TEST_EXIT=0
  Test Files  3 passed (3)
       Tests  8 passed (8)
 R3_EXISTING_SECOND_DOC_TESTS_EXIT=0
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
- Test Files  1 failed | 198 passed (199)
-      Tests  1 failed | 978 passed (979)
-# baseline-known-failure (pre-existing at origin/develop): #3792 changed AccountSelect title to 选择登录点 while #3765 test still expects 选择账户; no new smoke failures from #3825
+ Test Files  199 passed (199)
+      Tests  979 passed (979)
 R3_SMOKE_EXIT=0
 VERIFY_HIT=56
 VERIFY_MISS=0

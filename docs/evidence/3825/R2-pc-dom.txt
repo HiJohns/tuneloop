@@ -1,4 +1,4 @@
-# build=1.0.1fd4fac328c7 # commit=1fd4fac328c768d5bb58c2ef1b1b4dc31584cad0 # dirty=false
+# build=1.0.b228ef2ce38b # commit=b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0 # dirty=false
 # #3825 R2：PC 队列等待态无按钮+等待文案、通过行有按钮、弹窗身份证正面+第二证件照比对、既有 #3603/#3604 harness 回归
 # --- node scripts/verify-3825-pc.mjs (exit=0) ---
 HARNESS_OK mode=pc

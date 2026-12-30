@@ -1,4 +1,4 @@
-# build=1.0.1fd4fac328c7 # commit=1fd4fac328c768d5bb58c2ef1b1b4dc31584cad0 # dirty=false
+# build=1.0.b228ef2ce38b # commit=b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0 # dirty=false
 # #3825 R4：cases/api/ui 文档口径静态审计（第一证件前置、PC 等待文案、移动端引导、身份证正面对比、存量 pending）
 R4_CASES_PREREQ=1
 R4_CASES_PC_WAIT_COPY=1
