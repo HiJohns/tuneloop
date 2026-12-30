@@ -664,6 +664,7 @@ steps:
 - `POST /api/pay/prepay` 的 `order_type=damage` 采用服务端定价（忽略客户端 `amount`；无待付金额返回 40900），优惠码在服务端基额上重算
 - prepay order_type=damage 金额 = 补差金额（优惠码重算后），openid 由后端按 iam_sub 回填
 - OREZ → amount=0 走 waive 记账（applySideEffects damage case → 订单 completed + 结算退款）
+- 定损 pending 幂等收敛（#3586）：定损到账（damage 回调）后幂等关闭同订单其余 pending damage 记录（已 paid 记录及金额不变）；重复 damage prepay 只保留最新 pending（旧 pending 置 closed），不产生多条悬空 pending；其它订单及其它 order_type 的 pending 记录不受影响
 - 支付完成回调 → 订单 completed → instrument 恢复 available
 
 **验收**：prepay damage 无 open_id 可支付；OREZ/ENO 优惠码生效；回调后订单完成。

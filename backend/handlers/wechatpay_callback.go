@@ -349,6 +349,17 @@ func reportVirtualGoodsShipping(db *gorm.DB, record *models.OrderPaymentRecord) 
 	}()
 }
 
+// closePendingDamagePaymentRecords closes pending damage payment records for one order.
+// excludeID skips the current record (a paid damage record must never be closed).
+func closePendingDamagePaymentRecords(tx *gorm.DB, orderID, excludeID string) error {
+	q := tx.Model(&models.OrderPaymentRecord{}).
+		Where("order_id = ? AND order_type = ? AND status = ?", orderID, "damage", "pending")
+	if excludeID != "" {
+		q = q.Where("id <> ?", excludeID)
+	}
+	return q.Update("status", "closed").Error
+}
+
 // applySideEffects updates order/repair/points state after payment is confirmed.
 // Called from both processPaymentCallback (real callback) and PrepayOrder (mock mode).
 func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.Time) error {
@@ -473,6 +484,9 @@ func applySideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now time.T
 		hasSt := tx.Where("order_id = ?", orderID).First(&existingSt).Error == nil
 		if err := settleShortfallPaymentTx(tx, orderID, record.Amount, record.UserID); err != nil {
 			return fmt.Errorf("settle damage payment: %w", err)
+		}
+		if err := closePendingDamagePaymentRecords(tx, orderID, record.ID); err != nil {
+			return fmt.Errorf("close pending damage records: %w", err)
 		}
 		if !hasSt {
 			var rentPaid int64
