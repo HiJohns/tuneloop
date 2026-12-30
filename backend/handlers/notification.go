@@ -46,17 +46,17 @@ func parseNotificationQueryParams(c *gin.Context) (notificationQueryParams, bool
 		group = notificationGroupAll
 	}
 	if scope != notificationScopeCurrent && scope != notificationScopeAll {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid scope"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "参数 scope 无效"})
 		return notificationQueryParams{}, false
 	}
 	switch group {
 	case notificationGroupAll, notificationGroupCustomer, notificationGroupOrg, notificationGroupLegacy:
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid group"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "参数 group 无效"})
 		return notificationQueryParams{}, false
 	}
 	if scope == notificationScopeCurrent && group != notificationGroupAll {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "group is only supported with scope=all"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "参数 group 仅支持与 scope=all 一起使用"})
 		return notificationQueryParams{}, false
 	}
 	return notificationQueryParams{Scope: scope, Group: group}, true
@@ -332,7 +332,7 @@ func GetNotificationDetail(c *gin.Context) {
 	withSource := []models.Notification{notification}
 	if err := populateNotificationSources(ctx, db, withSource); err != nil {
 		log.Printf("[GetNotificationDetail] Failed to populate sources: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "Failed to load notification"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加载通知失败"})
 		return
 	}
 	notification = withSource[0]
