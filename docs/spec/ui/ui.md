@@ -1954,6 +1954,7 @@ API 来源：
 - **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
   `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 租赁中`；
   **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- #3824：Profile 未读角标只显示**当前登录上下文未读**（`GET /api/notifications/unread-count` 默认 `scope=current`，不混入「全部消息」未读）；在 `loginSuccess`（登录点切换）后立即刷新，避免沿用上一身份未读
 - Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
@@ -4599,8 +4600,10 @@ components/
 > **历史口径（#2939）**：由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；错误文案/透出规则保持。v2 起改由 lookup 结果驱动表单为后续收敛方向。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
-- **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
+- **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询；#3824 默认 `scope=current`，只反映当前组织上下文，不把全量未读当工作台 badge）
 - **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
+- **#3824 上下文视图**：默认展示「当前组织」（`scope=current`，顾客上下文只显示顾客通知、组织上下文只显示当前组织员工通知）；提供「全部消息」切换（`scope=all`，本人跨组织与顾客通知）及来源标注（`source_name`：顾客 / 网点 / 商户 / 历史通知）；「全部已读」按当前 scope 传参（`scope=current` 或 `scope=all`），不触碰其他上下文未读
+- **移动端消息页（`/messages`，H5/weapp 共用 `Messages.jsx`，#3824）**：两个 Taro tab「当前身份」（默认，`scope=current`）与「全部消息」（`scope=all`）；全部消息顶部来源筛选 chips `全部 / 顾客 / 组织 / 历史`（`group=customer|org|legacy`），列表渲染 `source_name` 徽标；「全部已读」按当前视图与筛选发同 scope/group 参数，成功后 `eventBus.emit('unreadSync')`；不使用原生 HTML 交互/媒体标签
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
 - **转出申请通知（#3724）**：通知标题/正文必须包含**目标成员姓名 + 申请网点名**；`type=member_transfer_application` → 跳 `/staff/invites?tab=transfer`（转出申请 Tab）；`type=member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected` 为信息通知（`action_type=info`），不展示「去处理」、点击只标已读不跳转（兼容修复前旧数据 `action_type=invite_manage` 的三类结果通知同样不跳转）；`action_type=invite_manage` 的邀请申请仍跳 `/staff/invites`。
 - **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。

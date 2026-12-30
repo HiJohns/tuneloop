@@ -11,6 +11,8 @@ import { resolveNotificationRoute } from '../utils/notificationRoute'
 // resolveNotificationRoute 解析并直达 /repair/requests?tab=service&order_id=...
 // #3724：member_transfer_application 由路由直达 /staff/invites?tab=transfer；
 // member_transfer_requested/approved/rejected 返回 null（信息通知不展示「去处理」、不跳转）。
+// #3824：默认只展示当前登录组织上下文（scope=current），可切换「全部消息」
+// （scope=all，本人跨组织/顾客通知）并显示来源标注；全部已读按当前 scope 传参。
 
 const TYPE_TAG = {
   invite_application: { color: 'orange', text: '邀请申请' },
@@ -22,14 +24,19 @@ const TYPE_TAG = {
   member_transfer_rejected: { color: 'red', text: '转出被拒' },
 }
 
+const SCOPE_CURRENT = 'current'
+const SCOPE_ALL = 'all'
+
 export default function NotificationCenter() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [unread, setUnread] = useState(0)
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(false)
+  const [scope, setScope] = useState(SCOPE_CURRENT)
   const timerRef = useRef(null)
 
+  // Badge always reflects the current login context, never the all-messages count.
   const refreshCount = useCallback(async () => {
     try {
       const resp = await notificationsApi.unreadCount()
@@ -39,17 +46,20 @@ export default function NotificationCenter() {
     }
   }, [])
 
-  const fetchList = useCallback(async () => {
+  const fetchList = useCallback(async (nextScope = scope) => {
     setLoading(true)
     try {
-      const resp = await notificationsApi.list()
+      const resp = nextScope === SCOPE_ALL
+        ? await notificationsApi.list({ scope: SCOPE_ALL })
+        : await notificationsApi.list()
       if (resp.code === 20000) setList(resp.data?.list || [])
+      else setList([])
     } catch {
       /* non-critical */
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [scope])
 
   useEffect(() => {
     refreshCount()
@@ -60,9 +70,14 @@ export default function NotificationCenter() {
   const handleOpenChange = (next) => {
     setOpen(next)
     if (next) {
-      fetchList()
+      fetchList(scope)
       refreshCount()
     }
+  }
+
+  const switchScope = (nextScope) => {
+    setScope(nextScope)
+    fetchList(nextScope)
   }
 
   const handleClickItem = async (item) => {
@@ -84,7 +99,8 @@ export default function NotificationCenter() {
 
   const handleMarkAll = async () => {
     try {
-      await notificationsApi.markAllRead()
+      const params = scope === SCOPE_ALL ? { scope: SCOPE_ALL } : { scope: SCOPE_CURRENT }
+      await notificationsApi.markAllRead(params)
       setList((prev) => prev.map((n) => ({ ...n, status: 'read' })))
       setUnread(0)
     } catch {
@@ -92,13 +108,32 @@ export default function NotificationCenter() {
     }
   }
 
+  const listUnread = list.filter((n) => n.status !== 'read').length
+  const markAllDisabled = scope === SCOPE_CURRENT ? unread === 0 : listUnread === 0
+
   const content = (
     <div style={{ width: 340 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <Typography.Text strong>消息中心</Typography.Text>
-        <Button type="link" size="small" icon={<CheckOutlined />} onClick={handleMarkAll} disabled={unread === 0}>
+        <Button type="link" size="small" icon={<CheckOutlined />} onClick={handleMarkAll} disabled={markAllDisabled}>
           全部已读
         </Button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+        <span
+          data-testid="pc-notifications-tab-current"
+          onClick={() => switchScope(SCOPE_CURRENT)}
+          style={{ cursor: 'pointer', fontSize: 12, padding: '2px 8px', borderRadius: 4, background: scope === SCOPE_CURRENT ? '#e6f4ff' : 'transparent', color: scope === SCOPE_CURRENT ? '#1677ff' : '#888' }}
+        >
+          当前组织
+        </span>
+        <span
+          data-testid="pc-notifications-tab-all"
+          onClick={() => switchScope(SCOPE_ALL)}
+          style={{ cursor: 'pointer', fontSize: 12, padding: '2px 8px', borderRadius: 4, background: scope === SCOPE_ALL ? '#e6f4ff' : 'transparent', color: scope === SCOPE_ALL ? '#1677ff' : '#888' }}
+        >
+          全部消息
+        </span>
       </div>
       {loading ? (
         <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
@@ -131,6 +166,11 @@ export default function NotificationCenter() {
                       )}
                       {item.title}
                       {tag.text && <Tag color={tag.color} style={{ marginLeft: 6 }}>{tag.text}</Tag>}
+                      {item.source_name && (
+                        <span data-testid={`pc-notification-source-${item.id}`} style={{ marginLeft: 6 }}>
+                          <Tag color="default">{item.source_name}</Tag>
+                        </span>
+                      )}
                     </span>
                   }
                   description={

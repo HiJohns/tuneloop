@@ -83,6 +83,7 @@ func (m *LogisticsMonitor) check() {
 			ID:        uuid.New().String(),
 			TenantID:  s.TenantID,
 			OrgID:     s.OrgID,
+			Audience:  models.NotificationAudienceStaff,
 			Type:      "forwarding_lost",
 			Title:     "转发包裹超时丢失",
 			Content:   "转发会话 " + s.SessionCode + " 超过 7 天未更新，系统已自动标记为丢失。",

@@ -202,12 +202,21 @@ const (
 	ForwardingDirectionReturn   = "return"
 )
 
+const (
+	// #3824: notification audience — customer personal notices vs staff work
+	// notices scoped to a login organization. Empty/NULL rows are legacy data.
+	NotificationAudienceCustomer = "customer"
+	NotificationAudienceStaff    = "staff"
+)
+
 // Notification 通知消息表
 type Notification struct {
-	ID         string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID   string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
-	OrgID      string    `gorm:"type:uuid;index" json:"org_id"`
-	UserID     string    `gorm:"type:uuid;not null;index" json:"user_id"`
+	ID       string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	TenantID string `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	OrgID    string `gorm:"type:uuid;index" json:"org_id"`
+	UserID   string `gorm:"type:uuid;not null;index" json:"user_id"`
+	// #3824: audience=customer|staff; NULL/empty = legacy (pre-#3824 rows).
+	Audience   string    `gorm:"type:varchar(16);index" json:"audience"`
 	Type       string    `gorm:"type:varchar(64);not null;index" json:"type"`
 	Title      string    `gorm:"type:varchar(255);not null" json:"title"`
 	Content    string    `gorm:"type:text" json:"content"`
@@ -218,6 +227,12 @@ type Notification struct {
 	Status     string    `gorm:"type:varchar(20);default:'unread';index" json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+
+	// #3824: computed response fields for notification source labels.
+	SourceGroup string `gorm:"-" json:"source_group"`
+	SourceType  string `gorm:"-" json:"source_type"`
+	SourceName  string `gorm:"-" json:"source_name"`
+	SourceID    string `gorm:"-" json:"source_id"`
 }
 
 // InstrumentPhotoSpec 乐器拍照要求规范表

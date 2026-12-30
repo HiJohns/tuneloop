@@ -63,6 +63,7 @@ func (s *ReturnReminderScheduler) checkReturnReminders() {
 		notification := models.Notification{
 			ID:        uuid.New().String(),
 			TenantID:  order.TenantID,
+			Audience:  models.NotificationAudienceCustomer,
 			OrgID:     order.OrgID,
 			UserID:    order.UserID,
 			Type:      "return_reminder",

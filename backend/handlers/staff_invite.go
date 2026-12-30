@@ -677,7 +677,7 @@ func SendStaffInvite(c *gin.Context) {
 		return
 	}
 
-	services.Notify(db, tenantID, invitee.ID, "staff_invite",
+	services.NotifyStaff(db, tenantID, site.OrgID, invitee.ID, "staff_invite",
 		"网点加入邀请",
 		// #3061：正文角色必须走中文标签出口，不得透出 site_member 等业务码。
 		fmt.Sprintf("邀请你加入网点「%s」（角色：%s），是否接受？", site.Name, inviteRoleLabel("", role)),

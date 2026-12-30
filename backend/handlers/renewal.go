@@ -581,6 +581,7 @@ func applyRenewalSideEffects(tx *gorm.DB, record *models.OrderPaymentRecord, now
 		tx.Create(&models.Notification{
 			TenantID:   record.TenantID,
 			OrgID:      order.OrgID,
+			Audience:   models.NotificationAudienceCustomer,
 			UserID:     renewalUser.ID,
 			Type:       "renewal",
 			Title:      "续期成功",

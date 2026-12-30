@@ -131,14 +131,14 @@ func latestIdentityInvalidation(db *gorm.DB, userID string) (time.Time, string, 
 }
 
 func notifyPrimaryIdentityInvalidated(db *gorm.DB, tenantID, userID string) {
-	services.Notify(db, normalizeAuditTenantID(tenantID), userID, "id_verify",
+	services.NotifyCustomer(db, normalizeAuditTenantID(tenantID), userID, "id_verify",
 		"证件已变更，需重新核身",
 		"您的身份证照片已更新/删除，实名认证已失效。请重新完成实名核身后再下单；**已存在的订单不受影响**（支付、续期、归还、退款照常）。",
 		userID, "user")
 }
 
 func notifySecondDocInvalidated(db *gorm.DB, tenantID, userID string) {
-	services.Notify(db, normalizeAuditTenantID(tenantID), userID, "id_verify",
+	services.NotifyCustomer(db, normalizeAuditTenantID(tenantID), userID, "id_verify",
 		"第二证件已变更，需重新审核",
 		"您的第二证件照已更新/删除，认证已失效。如需零押金或差额押金下单，请重新提交并等待审核；已存在的订单不受影响。",
 		userID, "user")
