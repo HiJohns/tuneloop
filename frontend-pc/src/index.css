@@ -66,3 +66,14 @@
 .ql-editor {
   min-height: 140px;
 }
+
+/* #3818: shared RichTextEditor height chain — toolbar occupies flow height and
+   .ql-container takes the configured editor height so the wrapper covers the
+   whole editor (no bottom overflow past the upload overlay). */
+.rich-text-editor .quill {
+  height: auto !important;
+}
+
+.rich-text-editor .ql-container {
+  height: var(--rich-text-editor-height, 300px);
+}
