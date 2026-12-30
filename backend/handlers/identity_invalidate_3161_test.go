@@ -654,10 +654,45 @@ func TestIdentity3161R8ExistingOrderExempt(t *testing.T) {
 	beforeDeposit := before.Deposit
 	beforeUpdated := before.UpdatedAt
 
-	// Delete a primary ID photo after the order exists.
+	// #3831: deleting an ID photo while an in-lease order exists is blocked by
+	// the #3561 rental guard (409/40900) with zero side effects.
 	deleteRouter := identityRouter3161(testutil.MakeCustomer(tenantID, userID), false)
 	httpCode, body := deleteIDPhoto3161(t, deleteRouter, "back")
-	require.Equal(t, http.StatusOK, httpCode, body)
+	require.Equal(t, http.StatusConflict, httpCode, body)
+
+	var blocked struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &blocked), body)
+	emit3161(t, "EXISTING_ORDER_DELETE_BLOCKED", boolInt3161(
+		blocked.Code == unreturnedRentalCode && blocked.Message == unreturnedRentalDeleteMessage))
+	require.Equal(t, unreturnedRentalCode, blocked.Code, body)
+	require.Equal(t, unreturnedRentalDeleteMessage, blocked.Message, body)
+
+	var blockedUser models.User
+	require.NoError(t, db.Where("id = ?", userID).First(&blockedUser).Error)
+	photoUnchanged := blockedUser.FaceVerified &&
+		blockedUser.IdPhotoFront != nil && *blockedUser.IdPhotoFront == "/uploads/media/r8-front.jpg" &&
+		blockedUser.IdPhotoBack != nil && *blockedUser.IdPhotoBack == "/uploads/media/r8-back.jpg" &&
+		countAudit3161(t, db, userID, AuditActionIdentityInvalidated) == 0 &&
+		countNotify3161(t, db, userID) == 0
+	emit3161(t, "EXISTING_ORDER_PHOTO_UNCHANGED", boolInt3161(photoUnchanged))
+	require.True(t, photoUnchanged, "blocked delete must not modify photos, verification, audit, or notification")
+
+	// #3831: the legal path for identity invalidation while in lease is a
+	// replacement upload (POST /api/user/id-photo), which is not blocked by the
+	// delete guard. The existing order must stay exempt from re-verification.
+	upCode, upBody := uploadIDPhoto3161(t, deleteRouter, "back")
+	require.Equal(t, http.StatusOK, upCode, upBody)
+	var uploadedUser models.User
+	require.NoError(t, db.Where("id = ?", userID).First(&uploadedUser).Error)
+	replaceInvalidated := !uploadedUser.FaceVerified &&
+		uploadedUser.IdPhotoBack != nil && *uploadedUser.IdPhotoBack != "" &&
+		*uploadedUser.IdPhotoBack != "/uploads/media/r8-back.jpg" &&
+		countAudit3161(t, db, userID, AuditActionIdentityInvalidated) == 1
+	emit3161(t, "EXISTING_ORDER_REPLACE_INVALIDATED", boolInt3161(replaceInvalidated))
+	require.True(t, replaceInvalidated, "replacement upload must invalidate primary identity")
 
 	var after models.Order
 	require.NoError(t, db.Where("id = ?", orderID).First(&after).Error)
