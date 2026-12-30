@@ -2,16 +2,17 @@
 # =============================================================================
 # scripts/verify-2393.sh — 证据执行器（#2393 成员详情承载维修师档案）
 #
-# 用法：bash scripts/verify-2393.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck>   # 产物写到 stdout
+# 用法：bash scripts/verify-2393.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck>   # 产物写到 stdout
 #   bash scripts/verify-2393.sh r1 > docs/evidence/2393/R1-api-user-filter.txt 2>&1
 #
 #   r1  GET /api/technician-profiles?user_id= 过滤（go build ./... + 定向 go test）
 #   r2  technicianProfileForm.js 纯函数单测 + 真实导出 token
 #   r3  成员详情抽屉真实 DOM（esbuild + headless Chromium + window.fetch 路由表）
 #   r4  App 菜单与 /technician-profiles 路由下线真实 DOM
-#   r5  四份核心文档静态断言
+#   r5  五份核心文档静态断言
 #   r6  PC 构建（npm --prefix frontend-pc run build）
 #   r7  改动前端文件 ESLint
+#   r8  既有前端测试语义翻转回归（node --test 两个测试文件）
 #   selfcheck 只验证接线（provenance + 合同对账），不触发工具链
 #
 # #3046：验收 token 的唯一来源是 plan 的 `## Evidence Contract`；本脚本
@@ -49,9 +50,9 @@ HEAVY_LOCK_TIMEOUT="${HEAVY_LOCK_TIMEOUT:-3600}"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck) ;;
   *)
-    echo "usage: bash scripts/verify-2393.sh r1|r2|r3|r4|r5|r6|r7|selfcheck" >&2
+    echo "usage: bash scripts/verify-2393.sh r1|r2|r3|r4|r5|r6|r7|r8|selfcheck" >&2
     exit 2
     ;;
 esac
@@ -69,7 +70,7 @@ PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&
 
 if [ "$MODE" = "selfcheck" ]; then
   printf '%s\n' "$PROV"
-  echo "SELFCHECK: wiring ok (r1/r2/r3/r4/r5/r6/r7)"
+  echo "SELFCHECK: wiring ok (r1/r2/r3/r4/r5/r6/r7/r8)"
   verify_lib_finish "$ISSUE"
   exit $?
 fi
@@ -224,8 +225,9 @@ row_r4() {
 # R5：核心文档静态断言
 # ---------------------------------------------------------------------------
 row_r5() {
-  local ui="docs/spec/ui/ui.md" features="docs/spec/features.md" api="docs/spec/api/api.md" cases="docs/cases/user-management.md"
+  local ui="docs/spec/ui/ui.md" features="docs/spec/features.md" api="docs/spec/api/api.md" cases="docs/cases/user-management.md" permissions="docs/spec/permissions.md"
   local ui_detail=0 entry_removed=0 section_always=0 feat_detail=0 cases_detail=0 api_filter=0
+  local perm_entry_removed=0 ui_rt_simple=0 ui_no_redirect=0
 
   grep -qF '行点击打开成员详情抽屉' "$ui" && ui_detail=1
   if grep -qF '独立页/菜单/路由已下线' "$ui" && ! grep -qF '平台管理 → 维修师档案' "$ui"; then entry_removed=1; fi
@@ -233,17 +235,28 @@ row_r5() {
   if grep -qF '成员详情抽屉' "$features" && grep -qF '维修师档案' "$features"; then feat_detail=1; fi
   if grep -qF '历史档案（如 linghuqi）按 `user_id` 展示' "$cases" && grep -qF '停用不删档案' "$cases"; then cases_detail=1; fi
   if grep -qF '列表过滤（#2393）' "$api" && grep -qF '`user_id`' "$api" && grep -qF '400 / 40002' "$api"; then api_filter=1; fi
+  if ! grep -qF '| 组织管理 | 维修师档案 | /technician-profiles |' "$permissions" \
+    && ! grep -qF '同时承载维修师档案菜单/路由' "$permissions" \
+    && grep -qF '独立菜单/路由已下线，档案随 `/staff` 成员详情承载' "$permissions"; then perm_entry_removed=1; fi
+  if grep -qF '`StaffManagement.jsx` / `TechnicianProfileFields.jsx` 的 `bio` 简介' "$ui" \
+    && ! grep -qF '`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介' "$ui"; then ui_rt_simple=1; fi
+  if grep -qF '`/technician-profiles` 直接 404（不重定向，#2393）' "$ui" \
+    && ! grep -qF '`/technician-profiles` 的重定向落点即本页' "$ui"; then ui_no_redirect=1; fi
 
   printf '%s\n' "$PROV"
   echo "# R5 文档静态断言（只证明文档写了什么，不替代 R3/R4）："
-  echo "#   ui.md: 行点击打开成员详情抽屉 / 独立页·菜单·路由已下线且旧菜单描述已移除 / 档案段落始终显示"
+  echo "#   ui.md: 行点击打开成员详情抽屉 / 独立页·菜单·路由已下线且旧菜单描述已移除 / 档案段落始终显示 / §3.34 新组件 / §3.28.1 直接 404 不重定向"
   echo "#   features.md: 成员详情抽屉 + 维修师档案；user-management.md: linghuqi 历史档案 + 停用不删档案；api.md: user_id 过滤"
+  echo "#   permissions.md: 旧菜单/路由行移除 + member:invite 口径更新为档案端点/成员详情承载"
   emit "DOC_UI_DETAIL=$ui_detail"
   emit "DOC_UI_ENTRY_REMOVED=$entry_removed"
   emit "DOC_UI_SECTION_ALWAYS=$section_always"
   emit "DOC_FEATURES_DETAIL=$feat_detail"
   emit "DOC_CASES_DETAIL=$cases_detail"
   emit "DOC_API_USER_FILTER=$api_filter"
+  emit "DOC_PERMISSIONS_ENTRY_REMOVED=$perm_entry_removed"
+  emit "DOC_UI_RICHTEXT_SIMPLE_EDITORS=$ui_rt_simple"
+  emit "DOC_UI_NO_TECH_REDIRECT=$ui_no_redirect"
 
   verify_lib_finish "$ISSUE"
 }
@@ -293,6 +306,41 @@ row_r7() {
   verify_lib_finish "$ISSUE"
 }
 
+# ---------------------------------------------------------------------------
+# R8：既有前端测试语义翻转回归
+# ---------------------------------------------------------------------------
+row_r8() {
+  local access_log="$SCRATCH/r8-access.log" rich_log="$SCRATCH/r8-richtext.log"
+  local access_rc rich_rc
+
+  ( cd frontend-pc && node --test --test-reporter=tap tests/technicianProfilesAccess-3123.test.mjs ) > "$access_log" 2>&1
+  access_rc=$?
+  ( cd frontend-pc && node --test --test-reporter=tap tests/richTextEditorSingleSource-3733.test.mjs ) > "$rich_log" 2>&1
+  rich_rc=$?
+
+  printf '%s\n' "$PROV"
+  echo "# R8 既有前端测试语义翻转：node --test tests/technicianProfilesAccess-3123.test.mjs + tests/richTextEditorSingleSource-3733.test.mjs"
+  echo "# 日志：${access_log#"$ROOT"/} / ${rich_log#"$ROOT"/}"
+  emit "ACCESS_TEST_RC=$access_rc"
+  emit "RICH_TEXT_TEST_RC=$rich_rc"
+  emit "TECH_PROFILES_PERMISSION_CONST_ABSENT=$(tok "$access_log" TECH_PROFILES_PERMISSION_CONST_ABSENT)"
+  emit "TECH_PROFILES_MENU_ABSENT=$(tok "$access_log" TECH_PROFILES_MENU_ABSENT)"
+  emit "TECH_PROFILES_ROUTE_ABSENT=$(tok "$access_log" TECH_PROFILES_ROUTE_ABSENT)"
+  emit "STAFF_ROUTE_KEPT=$(tok "$access_log" STAFF_ROUTE_KEPT)"
+  emit "T3733_SIMPLE_EDITORS_AUDITED=$(tok "$rich_log" T3733_SIMPLE_EDITORS_AUDITED)"
+  emit "T3733_NO_THIRD_COPY=$(tok "$rich_log" T3733_NO_THIRD_COPY)"
+  if [ "$access_rc" != "0" ]; then
+    echo "# access test failed:"
+    sed -n '1,12p' "$access_log"
+  fi
+  if [ "$rich_rc" != "0" ]; then
+    echo "# rich text test failed:"
+    sed -n '1,12p' "$rich_log"
+  fi
+
+  verify_lib_finish "$ISSUE"
+}
+
 case "$MODE" in
   r1) row_r1 ;;
   r2) row_r2 ;;
@@ -301,4 +349,5 @@ case "$MODE" in
   r5) row_r5 ;;
   r6) row_r6 ;;
   r7) row_r7 ;;
+  r8) row_r8 ;;
 esac

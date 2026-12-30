@@ -4565,7 +4565,7 @@ components/
 #### 3.28.1 人员管理入口（`/staff`）
 - **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
   `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
-  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+  旧 URL `/staff/direct` 的重定向落点即本页 `?scope=`；`/technician-profiles` 直接 404（不重定向，#2393）。
 - **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
   网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
 - **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
@@ -4773,7 +4773,7 @@ components/
 
 - **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
 - **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
-- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfileFields.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 - **选区捕获与上传中状态（#3780）**：工具栏图片按钮的 handler 在同步阶段（`input.click()` 前）调用 `captureSelection(quill)` 保存当前选区 `{index,length}`；上传成功后 `insertImageAtCursor(quill, url, savedRange)` 按捕获的 `savedRange.index` 执行 `insertEmbed` 并 `setSelection(index+1)`，不依赖异步上传完成后的 `getSelection(true)`（其默认 savedRange 为 0 会把图片插到开头）。上传期间 `RichTextEditor` 渲染 `data-testid="rich-text-upload-overlay"` 覆盖层（文案「上传中...」，覆盖工具栏与编辑区）并在 handler 内阻断重复触发；上传成功/失败/异常后 `finally` 复位上传状态并移除覆盖层；失败仍显式提示「图片上传失败」。`modules` 仍保持稳定引用（#1927）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
