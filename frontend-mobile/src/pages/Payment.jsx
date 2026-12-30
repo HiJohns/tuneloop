@@ -30,6 +30,20 @@ import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
 
+// #3835: explicit input style shared by gift-point and coupon inputs so H5
+// never depends on generated Tailwind sizing classes.
+const PAY_INPUT_STYLE = {
+  height: 38,
+  padding: '8px 12px',
+  fontSize: 14,
+  lineHeight: '20px',
+  boxSizing: 'border-box',
+  border: '1px solid #e4e4e7',
+  borderRadius: 8,
+  flex: 1,
+  minWidth: 0,
+}
+
 function clampPoints(raw, max) {
   const v = parseInt(raw, 10)
   if (Number.isNaN(v)) return 0
@@ -271,7 +285,9 @@ export default function Payment() {
                 <input type="number" min={0} max={Math.floor(Math.min(maxGift, data.amount) / 100)} step={1}
                   value={giftUsed}
                   onChange={e => setGiftUsed(clampPoints(e.target.value, Math.floor(Math.min(maxGift, data.amount) / 100)))}
-                  className="flex-1 border border-zinc-200 rounded-lg px-2 py-1 text-right"
+                  data-testid="payment-gift-input"
+                  style={{ ...PAY_INPUT_STYLE, textAlign: 'right' }}
+                  className="border border-zinc-200 rounded-lg"
                 />
               </div>
               <span className="text-xs text-zinc-500 ml-1">{t("乐币")}</span>
@@ -297,7 +313,9 @@ export default function Payment() {
               value={couponCode}
               onChange={e => setCouponCode(e.target.value)}
               placeholder={t("输入优惠码（选填）")}
-              className="flex-1 border border-zinc-200 rounded-lg px-3 py-2 text-sm"
+              data-testid="payment-coupon-input"
+              style={PAY_INPUT_STYLE}
+              className="border border-zinc-200 rounded-lg"
             />
             <button
               style={{ backgroundColor: appliedCoupon ? '#f4f4f5' : '#915F38', color: appliedCoupon ? '#71717a' : '#fff', borderRadius: 10, padding: '0 16px', border: 'none', fontWeight: 600, fontSize: 13 }}
