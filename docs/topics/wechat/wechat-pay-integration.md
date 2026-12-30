@@ -611,3 +611,9 @@ curl -X POST -H "Content-Type: application/json" -d '{}' "https://api.weixin.qq.
 - **H5 拉起**：需 `jweixin` + 公众号 JSAPI（APIv2 密钥）在微信内浏览器打开 `openBusinessView`；微信外浏览器降级普通支付（待 v2/D6）。
 - **S3b 结算/退款差异**：`reduced`/`zero` 订单结算时只有实际收取的现金押金可退；支付分减免部分只做服务单 complete/cancel，**绝不返现**（`ResolveSettlementAction`）。
 - **上线开关**：S0 商务资质（service_id）就绪后置 `PAYSCORE_ENABLED=true` 并重启；未就绪保持 mock，不影响普通支付。
+
+## 分账个人接收方扫码授权（#3817）
+
+- **链路**：PC 商户详情「分账配置」选择「个人微信（扫码授权）」→ 后端创建授权会话并调用 `getwxacodeunlimit`（`wxacode.getunlimit` 小程序码，scene=`psr_<token>`，page=`pages-weapp/settlement-receiver-auth/index`，`check_path=false`）→ 个人微信扫码打开小程序页 → `wx.login` 取得 code → 小程序提交 `{wx_code, receiver_name}` 到 `POST /api/public/settlement-receiver-auth/:token/confirm` → 服务端通过 IAM `wx-accounts` 接口兑换 openid（不信任任何前端回传 openid）→ 保存 `receiver_name` / `receiver_account_masked` 并标记 `authorized` → PC 轮询到已授权后展示名称与脱敏标识并保存分账配置。
+- **安全边界**：`WX_APPID`/`WX_APPSECRET`、IAM 凭据与原始 openid 只存在服务端；PC 与小程序前端不接触 appsecret/私钥/原始 openid，仅展示脱敏标识；公开 confirm/cancel 端点仅以高熵 token 为凭证（无 JWT），confirm 同 openid 幂等、不同 openid 409、过期/取消 400，cancel 重复幂等。
+- **配置保存**：`PUT /api/admin/merchant/:id/settlement` 的个人类型必须携带有效 `receiver_auth_id` 或对既有 personal 配置携带 `keep_existing_receiver=true`；手工 `receiver_account` 一律 `400/40002` 拒绝；`GET/PUT` 响应不返回原始 openid。

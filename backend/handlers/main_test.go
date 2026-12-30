@@ -122,6 +122,7 @@ var allTestModels = []interface{}{
 	&models.InventoryTransfer{},
 	&models.Settlement{},
 	&models.SettlementCalculation{},
+	&models.SettlementReceiverAuth{},
 	&models.InvoiceApplication{},
 	&models.MaintenanceSession{},
 	&models.MaintenanceSessionRecord{},

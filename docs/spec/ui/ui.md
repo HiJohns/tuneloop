@@ -3918,6 +3918,10 @@ const handleSyncUsersFromIAM = async () => {
       - `profit_share_ratio` 为必填数字输入框（antd `InputNumber`，`min=0` / `max=100` / `step=1`，带 `%` 后缀与占位 `0–100`），仅接受 0–100 的有限数字；空值提示「请输入分账比例」，非数字/越界提示「分账比例必须为 0–100 的数字」并在保存前阻断提交（不发出 PUT）；范围与文案唯一来源 `frontend-pc/src/utils/settlementForm.js`，页面不得重复字面量/边界；
       - `is_enabled` 开关标签为「启用分账配置」，旁侧固定说明「仅启用后参与分账；关闭保留配置但暂不生效」；关闭开关保存保留配置行但不生效，保存后重新读取/刷新界面仍显示关闭与已保存比例（不实现关闭即清空配置）；
       - 后端 `PUT /api/admin/merchant/:id/settlement` 对 `profit_share_ratio` 同口径强校验：非有限数或超出 0–100 → `400/40002`「分账比例必须在 0–100 之间」，不落库（见 `docs/spec/api/api.md` §12.3.6）。
+      - **个人接收方扫码授权（#3817）**：接收方类型选项为「商户号」/「个人微信（扫码授权）」；选择「个人微信（扫码授权）」后**不渲染可编辑的 openid 输入框**（无「接收方账号」输入项、无手输 openid 输入框），自动创建扫码授权会话并展示小程序码图片（`data-testid="settlement-receiver-qr"`，`data:image/png;base64,...`）与固定提示「请使用微信扫一扫，在打开的小程序中确认授权」；页面每 2 秒轮询授权状态（`GET /admin/merchant/:id/settlement/receiver-auth/:auth_id`），组件卸载/切商户/切类型/成功/终态时清理定时器；
+      - 授权状态中文提示唯一来源 `settlementReceiverAuthStatusMessage`：`pending`「请使用微信扫一扫，在打开的小程序中确认授权」、`expired`「二维码已过期，请点击「刷新二维码」重新获取」、`cancelled`「授权已取消，请点击「刷新二维码」重新扫码」、`poll_failed`「授权状态查询失败，请点击「刷新二维码」重试」、`create_failed`「生成授权二维码失败，请稍后重试」；过期/取消/查询/创建失败均显示对应固定中文并保留「刷新二维码」按钮（`data-testid="settlement-receiver-auth-refresh"`），点击重新创建会话；
+      - 授权成功后停止轮询，展示绿色「已授权」标签、收款人名称（`data-testid="settlement-receiver-name"`）与脱敏标识（`data-testid="settlement-receiver-masked"`，仅展示 `receiver_account_masked`，绝不渲染原始 openid），表单隐藏字段记录 `receiver_auth_id` 并提供「重新扫码授权」；保存 `PUT` 对个人类型不发送 `receiver_account`（`buildSettlementPayload` 单一来源），未授权且无既有接收方时阻止提交并显示「请先完成微信扫码授权」；
+      - 已保存个人配置回显：展示既有 `receiver_name`/`receiver_account_masked`，不自动生成新二维码；表单保留 `keep_existing_receiver=true`，仅修改比例/开关保存时携带该字段（不发送 `receiver_account`）；点击「重新扫码授权」才替换接收方；商户号类型仍渲染「接收方账号」输入框（placeholder「请输入商户号」）并保存 `receiver_account`。
     - **提交后续（#2841）**：
       - **成功判定兼容 `20000` / `20100`**（创建类端点返回 `20100`）：统一走 `frontend-pc/src/utils/responseCodes.js` 的 `isBusinessSuccess(resp)`，禁止页面内联 `code !== 20000`（该写法会把成功创建判成失败 → 弹「操作失败」且不导航、不刷新列表）；
       - 成功 → `message.success`（创建/更新）→ 进入商户详情 → 刷新列表 → 路由到 `/merchants`；

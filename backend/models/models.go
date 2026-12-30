@@ -288,15 +288,17 @@ type Order struct {
 }
 
 type MerchantSettlementConfig struct {
-	ID               string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID         string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
-	ReceiverType     string    `gorm:"type:varchar(20);not null;default:'merchant'" json:"receiver_type"`
-	ReceiverAccount  string    `gorm:"type:varchar(128);not null" json:"receiver_account"`
-	ProfitShareRatio float64   `gorm:"type:decimal(5,2);not null;default:0" json:"profit_share_ratio"`
-	IsEnabled        bool      `gorm:"not null;default:true" json:"is_enabled"`
-	PaymentTimeout   *int      `gorm:"type:integer" json:"payment_timeout"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                    string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	TenantID              string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	ReceiverType          string    `gorm:"type:varchar(20);not null;default:'merchant'" json:"receiver_type"`
+	ReceiverAccount       string    `gorm:"type:varchar(128);not null" json:"receiver_account"`
+	ReceiverName          string    `gorm:"type:varchar(64);not null;default:''" json:"receiver_name"`
+	ReceiverAccountMasked string    `gorm:"type:varchar(64);not null;default:''" json:"receiver_account_masked"`
+	ProfitShareRatio      float64   `gorm:"type:decimal(5,2);not null;default:0" json:"profit_share_ratio"`
+	IsEnabled             bool      `gorm:"not null;default:true" json:"is_enabled"`
+	PaymentTimeout        *int      `gorm:"type:integer" json:"payment_timeout"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 
 type Settlement struct {

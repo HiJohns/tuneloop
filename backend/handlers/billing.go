@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"tuneloop-backend/bindmsg"
@@ -257,6 +258,40 @@ func firstN(s string, n int) string {
 	return s[:n]
 }
 
+// settlementConfigResponseView is the single API view for a settlement
+// config. For personal_openid receivers the raw openid is never returned; only
+// the displayed name and masked identifier are exposed (#3817).
+func settlementConfigResponseView(cfg models.MerchantSettlementConfig) gin.H {
+	receiverAccount := cfg.ReceiverAccount
+	receiverName := cfg.ReceiverName
+	receiverMasked := cfg.ReceiverAccountMasked
+	if cfg.ReceiverType == settlementReceiverTypePersonal {
+		receiverAccount = ""
+		if receiverName == "" {
+			receiverName = "微信用户"
+		}
+		if receiverMasked == "" && cfg.ReceiverAccount != "" {
+			receiverMasked = maskSettlementOpenid(cfg.ReceiverAccount)
+		}
+	} else {
+		receiverName = ""
+		receiverMasked = ""
+	}
+	return gin.H{
+		"id":                      cfg.ID,
+		"tenant_id":               cfg.TenantID,
+		"receiver_type":           cfg.ReceiverType,
+		"receiver_account":        receiverAccount,
+		"receiver_name":           receiverName,
+		"receiver_account_masked": receiverMasked,
+		"profit_share_ratio":      cfg.ProfitShareRatio,
+		"is_enabled":              cfg.IsEnabled,
+		"payment_timeout":         cfg.PaymentTimeout,
+		"created_at":              cfg.CreatedAt,
+		"updated_at":              cfg.UpdatedAt,
+	}
+}
+
 // GetSettlementConfig returns the settlement config for a merchant.
 // GET /api/admin/merchant/:id/settlement
 func GetSettlementConfig(c *gin.Context) {
@@ -285,7 +320,7 @@ func GetSettlementConfig(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": nil})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": cfg})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": settlementConfigResponseView(cfg)})
 }
 
 // UpsertSettlementConfig creates or updates a merchant's settlement config.
@@ -298,10 +333,12 @@ func UpsertSettlementConfig(c *gin.Context) {
 	}
 
 	var req struct {
-		ReceiverType     string  `json:"receiver_type"`
-		ReceiverAccount  string  `json:"receiver_account"`
-		ProfitShareRatio float64 `json:"profit_share_ratio"`
-		IsEnabled        *bool   `json:"is_enabled"`
+		ReceiverType         string  `json:"receiver_type"`
+		ReceiverAccount      string  `json:"receiver_account"`
+		ReceiverAuthID       string  `json:"receiver_auth_id"`
+		KeepExistingReceiver bool    `json:"keep_existing_receiver"`
+		ProfitShareRatio     float64 `json:"profit_share_ratio"`
+		IsEnabled            *bool   `json:"is_enabled"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
@@ -335,17 +372,72 @@ func UpsertSettlementConfig(c *gin.Context) {
 
 	var existing models.MerchantSettlementConfig
 	found := db.Where("tenant_id = ?", tenantID).First(&existing).Error == nil
+	now := time.Now()
 
 	cfg := models.MerchantSettlementConfig{
 		TenantID:         tenantID,
 		ReceiverType:     req.ReceiverType,
-		ReceiverAccount:  req.ReceiverAccount,
 		ProfitShareRatio: req.ProfitShareRatio,
 		IsEnabled:        true,
-		UpdatedAt:        time.Now(),
+		UpdatedAt:        now,
 	}
 	if req.IsEnabled != nil {
 		cfg.IsEnabled = *req.IsEnabled
+	}
+
+	if req.ReceiverType == settlementReceiverTypePersonal {
+		if strings.TrimSpace(req.ReceiverAccount) != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "个人接收方账号须通过微信扫码授权获取，不支持手工填写"})
+			return
+		}
+		authID := strings.TrimSpace(req.ReceiverAuthID)
+		switch {
+		case authID != "":
+			var auth models.SettlementReceiverAuth
+			if err := db.Where("id = ? AND tenant_id = ?", authID, tenantID).First(&auth).Error; err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "授权凭证无效，请重新扫码"})
+				return
+			}
+			if expireSettlementReceiverAuth(db, &auth, now) {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "授权已过期，请重新扫码"})
+				return
+			}
+			switch auth.Status {
+			case settlementReceiverAuthPending:
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先完成微信扫码授权"})
+				return
+			case settlementReceiverAuthCancelled:
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "授权已取消，请重新扫码"})
+				return
+			case settlementReceiverAuthExpired:
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "授权已过期，请重新扫码"})
+				return
+			case settlementReceiverAuthOK:
+				cfg.ReceiverAccount = auth.ReceiverOpenID
+				cfg.ReceiverName = auth.ReceiverName
+				cfg.ReceiverAccountMasked = auth.ReceiverAccountMasked
+				if cfg.ReceiverAccountMasked == "" && auth.ReceiverOpenID != "" {
+					cfg.ReceiverAccountMasked = maskSettlementOpenid(auth.ReceiverOpenID)
+				}
+			default:
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "授权凭证无效，请重新扫码"})
+				return
+			}
+		case req.KeepExistingReceiver && found && existing.ReceiverType == settlementReceiverTypePersonal && existing.ReceiverAccount != "":
+			cfg.ReceiverAccount = existing.ReceiverAccount
+			cfg.ReceiverName = existing.ReceiverName
+			cfg.ReceiverAccountMasked = existing.ReceiverAccountMasked
+			if cfg.ReceiverAccountMasked == "" {
+				cfg.ReceiverAccountMasked = maskSettlementOpenid(existing.ReceiverAccount)
+			}
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "个人接收方需先微信扫码授权"})
+			return
+		}
+	} else {
+		cfg.ReceiverAccount = req.ReceiverAccount
+		cfg.ReceiverName = ""
+		cfg.ReceiverAccountMasked = ""
 	}
 
 	if found {
@@ -357,18 +449,22 @@ func UpsertSettlementConfig(c *gin.Context) {
 		}
 	} else {
 		cfg.ID = uuid.New().String()
-		cfg.CreatedAt = time.Now()
+		cfg.CreatedAt = now
 		if err := db.Create(&cfg).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create settlement: " + err.Error()})
 			return
 		}
 	}
 
+	loggedAccount := cfg.ReceiverAccount
+	if req.ReceiverType == settlementReceiverTypePersonal {
+		loggedAccount = cfg.ReceiverAccountMasked
+	}
 	log.Printf("[SettlementConfig] %s merchant=%s receiver=%s/%s ratio=%.2f enabled=%v",
 		map[bool]string{true: "updated", false: "created"}[found],
-		merchantID, req.ReceiverType, req.ReceiverAccount, req.ProfitShareRatio, cfg.IsEnabled)
+		merchantID, req.ReceiverType, loggedAccount, req.ProfitShareRatio, cfg.IsEnabled)
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": cfg})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": settlementConfigResponseView(cfg)})
 }
 
 // isPlatformAdminSettlementScope（#3636）：平台管理员判定复用共享业务角色
