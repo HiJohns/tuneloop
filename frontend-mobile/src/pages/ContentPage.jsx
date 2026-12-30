@@ -6,7 +6,7 @@ import { apiFetch } from '../services/api'
 import { env, eventBus, storage } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
 import { safeBottomPadding } from '../utils/safeArea'
-import { AGREEMENT_CONSENT_EVENT, AGREEMENT_CONSENT_RESULT_KEY } from '../components/AgreementCheckbox'
+import { AGREEMENT_CONSENT_EVENT, AGREEMENT_CONSENT_REQUEST_KEY, AGREEMENT_CONSENT_RESULT_KEY, agreementConsentResultKey } from '../components/AgreementCheckbox'
 import RichContent from '../components/RichContent'
 import TerminalState from '../components/TerminalState'
 
@@ -77,7 +77,14 @@ export default function ContentPage() {
   }, [consentMode])
 
   const finishConsent = (agree) => {
-    storage.setItem(AGREEMENT_CONSENT_RESULT_KEY, agree ? 'agree' : 'disagree')
+    const requestId = searchParams.get('request_id')
+      || (!env.isMiniProgram ? (storage.getItem(AGREEMENT_CONSENT_REQUEST_KEY) || '') : '')
+    const result = agree ? 'agree' : 'disagree'
+    if (requestId) {
+      storage.setItem(agreementConsentResultKey(requestId), result)
+    } else {
+      storage.setItem(AGREEMENT_CONSENT_RESULT_KEY, result)
+    }
     eventBus.emit(AGREEMENT_CONSENT_EVENT)
     if (env.isMiniProgram) {
       Taro.navigateBack()
