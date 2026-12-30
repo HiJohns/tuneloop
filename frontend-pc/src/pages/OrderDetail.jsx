@@ -1,9 +1,18 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Card, Descriptions, Input, Modal, Select, Skeleton, Space, Tag, message } from 'antd'
+import { Alert, Button, Card, Descriptions, Input, InputNumber, Modal, Select, Skeleton, Space, Tag, message } from 'antd'
 import api from '../services/api'
 import { userFacingErrorMessage } from '../services/apiError'
 import { formatCents } from '../utils/money'
+import {
+  AMOUNT_INPUT_INVALID_MESSAGE,
+  AMOUNT_INPUT_MAX_YUAN,
+  EMPTY_AMOUNT_FIELD_ERRORS,
+  amountInputTextError,
+  buildAmountEditForm,
+  prefillAmountEditValues,
+  validateAmountInput,
+} from '../utils/orderAmountEdit'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/date'
 import { PC_ORDER_STATUS_MAP, PC_ORDER_NEXT_STEP_MAP } from '../utils/orderStatus'
 import { checkPermission, ORDER_AMOUNT_EDIT_PERMISSION } from '../config/menuPermissions'
@@ -82,16 +91,6 @@ const AMOUNT_EDIT_REASON_OPTIONS = [
   { value: 'compensation', label: '补偿' },
   { value: 'other', label: '其他' },
 ]
-
-function parseYuanToCents(value) {
-  const trimmed = String(value === undefined || value === null ? '' : value).trim()
-  if (!trimmed) return null
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return NaN
-  const parts = trimmed.split('.')
-  const frac = ((parts[1] || '') + '00').slice(0, 2)
-  const cents = Number(parts[0]) * 100 + Number(frac)
-  return Number.isSafeInteger(cents) ? cents : NaN
-}
 
 function genAmountEditRequestId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -180,7 +179,8 @@ export default function OrderDetail() {
   const [loadError, setLoadError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [editModalOpen, setEditModalOpen] = useState(false)
-  const [editForm, setEditForm] = useState({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+  const [editForm, setEditForm] = useState({ rent: null, deposit: null, shipping: null, reasonCode: 'other', reasonText: '' })
+  const [editFieldErrors, setEditFieldErrors] = useState(EMPTY_AMOUNT_FIELD_ERRORS)
   const [editRequestId, setEditRequestId] = useState('')
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [editError, setEditError] = useState('')
@@ -254,18 +254,31 @@ export default function OrderDetail() {
   const beforeRentCents = Number((order && order.pricing_breakdown && order.pricing_breakdown.total_amount) ?? (order && order.monthly_rent) ?? 0)
   const beforeDepositCents = Number((order && order.deposit) ?? 0)
   const beforeShippingCents = Number((order && order.shipping_fee) ?? 0)
-  const parsedRentCents = parseYuanToCents(editForm.rent)
-  const parsedDepositCents = parseYuanToCents(editForm.deposit)
-  const parsedShippingCents = parseYuanToCents(editForm.shipping)
-  const afterRentPreview = parsedRentCents === null ? beforeRentCents : parsedRentCents
-  const afterDepositPreview = parsedDepositCents === null ? beforeDepositCents : parsedDepositCents
-  const afterShippingPreview = parsedShippingCents === null ? beforeShippingCents : parsedShippingCents
-  const totalAfterPreview = (Number.isFinite(afterRentPreview) ? afterRentPreview : 0)
-    + (Number.isFinite(afterDepositPreview) ? afterDepositPreview : 0)
-    + (Number.isFinite(afterShippingPreview) ? afterShippingPreview : 0)
+  const parsedRent = validateAmountInput(editForm.rent)
+  const parsedDeposit = validateAmountInput(editForm.deposit)
+  const parsedShipping = validateAmountInput(editForm.shipping)
+  const rentInvalid = Boolean(parsedRent.error)
+  const depositInvalid = Boolean(parsedDeposit.error)
+  const shippingInvalid = Boolean(parsedShipping.error)
+  const afterRentPreview = parsedRent.cents === null ? beforeRentCents : parsedRent.cents
+  const afterDepositPreview = parsedDeposit.cents === null ? beforeDepositCents : parsedDeposit.cents
+  const afterShippingPreview = parsedShipping.cents === null ? beforeShippingCents : parsedShipping.cents
+  const anyPreviewInvalid = rentInvalid || depositInvalid || shippingInvalid
+  const totalAfterPreview = anyPreviewInvalid
+    ? null
+    : afterRentPreview + afterDepositPreview + afterShippingPreview
 
   const openEditModal = () => {
-    setEditForm({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+    setEditForm({
+      ...prefillAmountEditValues({
+        rent: beforeRentCents,
+        deposit: beforeDepositCents,
+        shipping: beforeShippingCents,
+      }),
+      reasonCode: 'other',
+      reasonText: '',
+    })
+    setEditFieldErrors(EMPTY_AMOUNT_FIELD_ERRORS)
     setEditRequestId(genAmountEditRequestId())
     setEditError('')
     setEditModalOpen(true)
@@ -279,21 +292,24 @@ export default function OrderDetail() {
 
   const submitAmountEdit = async () => {
     if (!order) return
+    const resolved = buildAmountEditForm(editForm, {
+      rent: beforeRentCents,
+      deposit: beforeDepositCents,
+      shipping: beforeShippingCents,
+    })
+    if (Object.values(editFieldErrors).some(Boolean) || resolved.hasInvalid) {
+      const msg = AMOUNT_INPUT_INVALID_MESSAGE
+      setEditError(msg)
+      message.error(msg)
+      return
+    }
     const body = {
       reason_code: editForm.reasonCode || 'other',
       reason_text: (editForm.reasonText || '').trim(),
       request_id: editRequestId || genAmountEditRequestId(),
     }
-    if (parsedRentCents !== null) body.monthly_rent_cents = parsedRentCents
-    if (parsedDepositCents !== null) body.deposit_cents = parsedDepositCents
-    if (parsedShippingCents !== null) body.shipping_fee_cents = parsedShippingCents
-    if ([parsedRentCents, parsedDepositCents, parsedShippingCents].some((v) => Number.isNaN(v))) {
-      const msg = '金额格式不正确，请输入非负金额（最多两位小数）'
-      setEditError(msg)
-      message.error(msg)
-      return
-    }
-    if (body.monthly_rent_cents === undefined && body.deposit_cents === undefined && body.shipping_fee_cents === undefined) {
+    Object.assign(body, resolved.fields)
+    if (resolved.changedCount === 0) {
       const msg = '请至少填写一项要修改的金额'
       setEditError(msg)
       message.error(msg)
@@ -319,7 +335,8 @@ export default function OrderDetail() {
       if (res && res.code === 20000) {
         message.success('修改金额成功')
         setEditModalOpen(false)
-        setEditForm({ rent: '', deposit: '', shipping: '', reasonCode: 'other', reasonText: '' })
+        setEditForm({ rent: null, deposit: null, shipping: null, reasonCode: 'other', reasonText: '' })
+        setEditFieldErrors(EMPTY_AMOUNT_FIELD_ERRORS)
         setEditRequestId('')
         setRefreshKey((v) => v + 1)
       } else {
@@ -824,34 +841,81 @@ export default function OrderDetail() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <div>租金（元，留空表示不修改）</div>
-            <Input
+            <InputNumber
+              min={0}
+              max={AMOUNT_INPUT_MAX_YUAN}
+              step={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              placeholder="请输入金额"
               value={editForm.rent}
-              placeholder={`修改前 ¥${formatCents(beforeRentCents)}`}
-              onChange={(e) => setEditForm((f) => ({ ...f, rent: e.target.value }))}
+              data-testid="amount-edit-rent"
+              onChange={(val) => setEditForm((f) => ({ ...f, rent: val === undefined ? null : val }))}
+              onInput={(raw) => setEditFieldErrors((e) => ({ ...e, rent: amountInputTextError(raw) }))}
+              onBlur={() => setEditFieldErrors((e) => ({ ...e, rent: '' }))}
             />
-            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeRentCents)} → 修改后 ¥{formatCents(afterRentPreview)}</div>
+            {editFieldErrors.rent && (
+              <div data-testid="amount-edit-rent-error" style={{ color: '#ff4d4f', fontSize: 12 }}>
+                {AMOUNT_INPUT_INVALID_MESSAGE}
+              </div>
+            )}
+            <div data-testid="amount-edit-rent-preview" style={{ fontSize: 12, color: '#666' }}>
+              修改前 ¥{formatCents(beforeRentCents)} → 修改后 {rentInvalid ? '—' : `¥${formatCents(afterRentPreview)}`}
+            </div>
           </div>
           <div>
             <div>押金（元，留空表示不修改）</div>
-            <Input
+            <InputNumber
+              min={0}
+              max={AMOUNT_INPUT_MAX_YUAN}
+              step={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              placeholder="请输入金额"
               value={editForm.deposit}
-              placeholder={`修改前 ¥${formatCents(beforeDepositCents)}`}
-              onChange={(e) => setEditForm((f) => ({ ...f, deposit: e.target.value }))}
+              data-testid="amount-edit-deposit"
+              onChange={(val) => setEditForm((f) => ({ ...f, deposit: val === undefined ? null : val }))}
+              onInput={(raw) => setEditFieldErrors((e) => ({ ...e, deposit: amountInputTextError(raw) }))}
+              onBlur={() => setEditFieldErrors((e) => ({ ...e, deposit: '' }))}
             />
-            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeDepositCents)} → 修改后 ¥{formatCents(afterDepositPreview)}</div>
+            {editFieldErrors.deposit && (
+              <div data-testid="amount-edit-deposit-error" style={{ color: '#ff4d4f', fontSize: 12 }}>
+                {AMOUNT_INPUT_INVALID_MESSAGE}
+              </div>
+            )}
+            <div data-testid="amount-edit-deposit-preview" style={{ fontSize: 12, color: '#666' }}>
+              修改前 ¥{formatCents(beforeDepositCents)} → 修改后 {depositInvalid ? '—' : `¥${formatCents(afterDepositPreview)}`}
+            </div>
           </div>
           <div>
             <div>物流费（元，留空表示不修改）</div>
-            <Input
+            <InputNumber
+              min={0}
+              max={AMOUNT_INPUT_MAX_YUAN}
+              step={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              placeholder="请输入金额"
               value={editForm.shipping}
-              placeholder={`修改前 ¥${formatCents(beforeShippingCents)}`}
-              onChange={(e) => setEditForm((f) => ({ ...f, shipping: e.target.value }))}
+              data-testid="amount-edit-shipping"
+              onChange={(val) => setEditForm((f) => ({ ...f, shipping: val === undefined ? null : val }))}
+              onInput={(raw) => setEditFieldErrors((e) => ({ ...e, shipping: amountInputTextError(raw) }))}
+              onBlur={() => setEditFieldErrors((e) => ({ ...e, shipping: '' }))}
             />
-            <div style={{ fontSize: 12, color: '#666' }}>修改前 ¥{formatCents(beforeShippingCents)} → 修改后 ¥{formatCents(afterShippingPreview)}</div>
+            {editFieldErrors.shipping && (
+              <div data-testid="amount-edit-shipping-error" style={{ color: '#ff4d4f', fontSize: 12 }}>
+                {AMOUNT_INPUT_INVALID_MESSAGE}
+              </div>
+            )}
+            <div data-testid="amount-edit-shipping-preview" style={{ fontSize: 12, color: '#666' }}>
+              修改前 ¥{formatCents(beforeShippingCents)} → 修改后 {shippingInvalid ? '—' : `¥${formatCents(afterShippingPreview)}`}
+            </div>
           </div>
           <div>
             <div>应付预览</div>
-            <div>¥{formatCents(totalAfterPreview)}</div>
+            <div data-testid="amount-edit-total-preview">
+              {totalAfterPreview === null ? '—' : `¥${formatCents(totalAfterPreview)}`}
+            </div>
           </div>
           <div>
             <div>原因分类</div>

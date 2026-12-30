@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3822,
+  "build": "1.0.1e7105b8ab18",
+  "commit": "1e7105b8ab181d2f3e6aa663965a47d14aace8e6",
+  "plan_sha256": "8e7bc54dff4eaabec745307d766f62f89b1c9826f49644fed2350725eabec278",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3822, base origin/develop @ bd55b7e81); PC unit tests via node v22, headless Chromium DOM, ESLint, fresh vite build; no backend/DB changes",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3822.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3822/R1-pc-amount-input-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；PC_AMOUNT_INPUTS_NUMERIC=1 PC_PREFILL_VALUES=1 PC_REJECTS_NON_NUMERIC=1 PC_REJECTS_NEGATIVE=1 PC_INVALID_SUBMIT_BLOCKED=1 PC_TWO_DECIMALS=1 PC_PREVIEW_AND_PAYABLE=1 PC_CHANGED_ONLY_PAYLOAD=1 PC_SAVE_SUCCESS_REFRESH=1 PC_PREFILL_REFRESHED=1 PC_UNCHANGED_NO_MODIFY=1 PC_CLEAR_KEEPS_UNMODIFIED=1 PC_NO_JS_ERRORS=1 PC_UI_EXIT=0",
+      "actual": "exit 0; PC_UI_EXIT=0 PC_AMOUNT_INPUTS_NUMERIC=1 PC_PREFILL_VALUES=1 PC_REJECTS_NON_NUMERIC=1 PC_REJECTS_NEGATIVE=1 PC_INVALID_SUBMIT_BLOCKED=1 PC_TWO_DECIMALS=1 PC_PREVIEW_AND_PAYABLE=1 PC_CHANGED_ONLY_PAYLOAD=1 PC_SAVE_SUCCESS_REFRESH=1 PC_PREFILL_REFRESHED=1 PC_UNCHANGED_NO_MODIFY=1 PC_CLEAR_KEEPS_UNMODIFIED=1 PC_NO_JS_ERRORS=1 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "14 个 token 取断言列值",
+      "negative": "控件仍为文本输入或预填缺失；abc/-5 无即时错误或 PUT 仍发出；未改/清空字段进入 PUT；未改金额仍 PUT；页面 JS error；任一 token 反向",
+      "negative_result": "Negative checks executed: invalid submit blocked (no PUT), non-numeric/negative inputs show immediate Chinese error, unchanged/cleared fields excluded from PUT payload, JS errors = 0; artifact ends with RESULT: PASS.",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3822.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3822/R2-unit-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；源码结构断言 + 纯函数断言（evidence_type: static）；PC_UNIT_TEST_EXIT=0 PC_UNIT_PREFILL=1 PC_UNIT_VALIDATE=1 PC_UNIT_BODY=1 PC_UNIT_WIRING=1 PC_UNIT_NEGATIVE_RED=1 PC_REGRESSION_TESTS_EXIT=0",
+      "actual": "exit 0; PC_UNIT_TEST_EXIT=0 PC_UNIT_PREFILL=1 PC_UNIT_VALIDATE=1 PC_UNIT_BODY=1 PC_UNIT_WIRING=1 PC_UNIT_NEGATIVE_RED=1 PC_REGRESSION_TESTS_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "纯函数允许负数/字母/超两位小数；预填或仅变化字段逻辑缺失；页面回退 Input 或删即时校验；既有 #3516/#3515/#3759/#3746 回归失败；任一 token 反向",
+      "negative_result": "Negative checks executed: injected mutations (InputNumber->Input, removed prefill, send-unchanged payload, removed immediate error node) detected red (PC_UNIT_NEGATIVE_RED=1); existing #3516/#3515/#3759/#3746 regressions exit 0.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3822.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3822/R3-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R3_ESLINT_ERRORS=0 R3_ESLINT_NOUNDEF=0 R3_ESLINT_EXIT=0 R3_BUILD_EXIT=0 R3_BUILD_INDEX=1 R3_LINT_BUILD_EXIT=0",
+      "actual": "exit 0; R3_ESLINT_ERRORS=0 R3_ESLINT_NOUNDEF=0 R3_ESLINT_EXIT=0 R3_BUILD_EXIT=0 R3_BUILD_INDEX=1 R3_LINT_BUILD_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "ESLint 有 error/no-undef；npm run build 非 0 或 dist/index.html 缺失；任一 token 反向",
+      "negative_result": "Negative checks executed: ESLint error count=0 no-undef=0 exit=0; fresh vite build exit=0 with dist/index.html present; no failures observed.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3822.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3822/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；DOC_UI_NUMERIC_INPUT=1 DOC_UI_PREFILL=1 DOC_UI_INVALID_MESSAGE=1 DOC_UI_UNCHANGED_SEMANTICS=1 R4_DOC_AUDIT_EXIT=0",
+      "actual": "exit 0; DOC_UI_NUMERIC_INPUT=1 DOC_UI_PREFILL=1 DOC_UI_INVALID_MESSAGE=1 DOC_UI_UNCHANGED_SEMANTICS=1 R4_DOC_AUDIT_EXIT=0 VERIFY_HIT=32 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0; RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ui.md 缺 #3822 新契约（InputNumber/预填/中文错误/不修改语义）；任一 token 反向",
+      "negative_result": "Negative checks executed: docs static contract requires #3822 InputNumber/prefill/Chinese error/unchanged semantics tokens; all present and audit exit=0.",
+      "pass": true
+    }
+  ]
+}
