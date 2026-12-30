@@ -479,7 +479,7 @@ none（未上传证件照）
 - **驳回后重传**：驳回同样立即删除旧媒体；编辑资料页不残留旧缩略图，显示「审核未通过 + 驳回原因 + 重新提交/发起人脸识别 CTA」。实名派生优先级：`face_verified=true` → `verified`（媒体已清理仍保持已认证）；最新有效人脸批次为真实 `rejected`（非自动作废 reason）→ `rejected` + 原原因（即使证件照已清理）；其余才按证件正反面是否齐全派生 `none`。第二证件：`id_photo_other_verified=true` → `approved`；最新 `second_doc` 真实驳回 → `rejected` + 原因（即使 `id_photo_other` 已清空）；再按空照片 → `none` 等。
 - **已认证用户重提第二证件（`face_verified` 豁免）**：`POST /api/user/id-photo` `side=other` 的前置「需先上传身份证正反面」对 `face_verified=true` 用户**豁免**（正反面已因审核完成被删除）；未认证用户仍保持 #2039 原前置。前端 `gateSecondDoc` 与提示同步对 `face_verified=true` 豁免，避免已认证用户被卡死。
 - **与媒体 GC 边界**：仅按 kind/source_type/source_id 与 `face_captures/{userID}/` 精确/前缀删除；既有 30 天孤儿 GC 与 agreement 豁免不变，未审核身份素材继续 GC 豁免；不误删其他用户、`content_image`/`avatar`/`instrument_media` 等非实名业务资产。
-- **迁移**：新增表 `identity_media_purge_tasks` 与 `media_assets.content_sha256`（可空，历史数据可 `unavailable`），up/down 成对，模型加入 `modelsToValidate` 与 `defaultMigrationArtifacts`（版本 `20261230001`）。
+- **迁移**：新增表 `identity_media_purge_tasks` 与 `media_assets.content_sha256`（可空，历史数据可 `unavailable`），up/down 成对，模型加入 `modelsToValidate` 与 `defaultMigrationArtifacts`（版本 `20261230002`，严格大于已被 #3824 占用的 `20261230001`）。
 
 ---
 

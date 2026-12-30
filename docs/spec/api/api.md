@@ -6251,7 +6251,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明（#2105/#3491）**: `video_saved` = 视频是否成功保存（仅当请求携带 `video` 时有意义；格式不支持或保存失败 → `false`，**接口仍 200**、批次照常创建但仅含照片）。前端不得在 `video_saved=false` 时静默成功：H5/weapp 均须展示持久提示「视频保存失败，仅照片已提交」并提供「重试视频」（带 `batch_id` 追加）或「仅提交照片」；失败不再静默。
 
-**存储**: `media_assets`（source_type=`face_capture`，source_id=batch_id，`uploads/media/face_captures/{userID}/{batchID}/`）——生物特征合规数据，**GC 豁免**（禁止按 180 天回收，见 docs/topics/media/media_directory.md）。
+**存储**: `media_assets`（source_type=`face_capture`，source_id=batch_id，`uploads/media/face_captures/{userID}/{batchID}/`）——生物特征合规数据，**未审核期间保留且 GC 豁免**（禁止按 180 天回收，见 docs/topics/media/media_directory.md）；**审核完成后立即删除（零宽限期，#3827）**，由 `identity_media_purge_tasks` 主动清理，存量历史不回溯。
 
 ---
 
