@@ -296,6 +296,18 @@
 - `{"damage_amount": X, "deposit": Y, "order_id": "..."}` — 定损类
 - 必须包含跳转所需的最小字段（如 order_id）
 
+### 7.4 通知受众与上下文隔离（#3824）
+
+> 来源：#3824 A10 验收问题——同一账号兼有顾客与员工身份时，顾客侧「第二证件审核未通过」通知出现在员工后台小铃铛。
+
+- **受众字段 `audience`**：`customer`（顾客身份/个人业务通知，含全部 `id_verify` 通知）或 `staff`（当前组织工作通知）；`staff` 必须带目标组织 `org_id`（接收人可登录的网点/商户组织）。存量未标记行（NULL/空）仅作为 `legacy` 兼容，不猜测性回填。
+- **当前上下文（`scope=current`，默认）**：服务端按登录上下文过滤——`org_id` 为空（顾客上下文）只返回 `audience=customer`；`org_id` 非空（组织上下文）只返回 `audience=staff AND org_id=当前组织`。`legacy` 永不进入当前上下文，防止历史顾客通知泄漏到员工工作台。
+- **全部消息（`scope=all`）**：仅返回当前账号本人的全部通知（跨组织与顾客身份），可按 `group=customer|org|legacy` 筛选；`legacy` 标注为「历史通知」。
+- **未读与全部已读同口径**：`unread-count` 与 `mark-all-read` 复用同一查询谓词；默认只作用当前上下文，`scope=all` 为显式全量，标记已读不得影响其他上下文未读。单条详情/已读仅限本人。
+- **来源标注**：列表逐项返回 `source_group` / `source_type` / `source_name` / `source_id`（顾客 / 某网点 / 商户 / 组织 / 历史通知）。
+- **创建侧强制**：所有生产通知创建点必须显式写入受众与目标组织（`NotifyCustomer` / `NotifyStaff`）；禁止新增不设置 `Audience` 的通知；新增测试必须断言 `Audience` 与 `OrgID`。
+- **跨端**：H5 / weapp 共用消息页提供「当前身份」与「全部消息」视图、来源筛选与徽标；PC 消息中心默认当前组织并提供全部消息切换；个人中心未读角标只跟当前上下文，切换登录点后刷新。
+
 ---
 ---
 

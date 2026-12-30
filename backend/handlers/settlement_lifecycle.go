@@ -161,6 +161,7 @@ func createSettlementNotificationTx(tx *gorm.DB, order models.Order, notifType, 
 	notif := models.Notification{
 		TenantID:   order.TenantID,
 		OrgID:      orgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     order.UserID,
 		Type:       notifType,
 		Title:      settlementNotificationTitle,
@@ -207,6 +208,7 @@ func createShortfallObligationNotificationTx(tx *gorm.DB, order models.Order, re
 	notif := models.Notification{
 		TenantID:   order.TenantID,
 		OrgID:      orgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     order.UserID,
 		Type:       "payment",
 		Title:      shortfallObligationTitle,
@@ -246,6 +248,7 @@ func createShortfallSuccessNotificationTx(tx *gorm.DB, order models.Order) error
 	notif := models.Notification{
 		TenantID:   order.TenantID,
 		OrgID:      orgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     userID,
 		Type:       "order",
 		Title:      shortfallSuccessTitle,

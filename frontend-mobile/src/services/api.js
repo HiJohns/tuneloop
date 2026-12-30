@@ -689,12 +689,21 @@ export const appealsApi = {
   get: (id) => api.get(`/appeals/${id}`),
 }
 
+// #3824: optional scope/group query params. Without params the URL is unchanged
+// (backward compatible default = current login context on the server).
+const buildNotificationQuery = (params = {}) => {
+  const parts = []
+  if (params && params.scope) parts.push(`scope=${encodeURIComponent(params.scope)}`)
+  if (params && params.group) parts.push(`group=${encodeURIComponent(params.group)}`)
+  return parts.length ? `?${parts.join('&')}` : ''
+}
+
 export const notificationApi = {
-  list: () => api.get('/notifications'),
+  list: (params) => api.get(`/notifications${buildNotificationQuery(params)}`),
   detail: (id) => api.get(`/notifications/${id}`),
-  unreadCount: () => api.get('/notifications/unread-count'),
+  unreadCount: (params) => api.get(`/notifications/unread-count${buildNotificationQuery(params)}`),
   markRead: (id) => api.post(`/notifications/${id}/read`),
-  markAllRead: () => api.post('/notifications/mark-all-read'),
+  markAllRead: (params) => api.post(`/notifications/mark-all-read${buildNotificationQuery(params)}`),
 }
 
 export const contractsApi = {

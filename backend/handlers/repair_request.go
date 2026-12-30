@@ -923,7 +923,7 @@ func (h *RepairRequestHandler) ReturnShipping(c *gin.Context) {
 	if err := database.GetDB().Where("iam_sub = ?", req.UserID).First(&customerUser).Error; err == nil {
 		title := "乐器已发回"
 		content := "您的送修乐器已发回，请注意查收。"
-		services.Notify(db, req.TenantID, customerUser.ID, "returned", title, content, req.ID, "repair_request")
+		services.NotifyCustomer(db, req.TenantID, customerUser.ID, "returned", title, content, req.ID, "repair_request")
 	}
 
 	createRepairRecord(db, id, middleware.GetUserID(ctx), "return_shipped", "已发还（"+body.ReturnCompany+" "+body.ReturnTrackingNumber+"）", nil)
@@ -1168,6 +1168,7 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 		actionType := "repair_request"
 		notif := models.Notification{
 			TenantID:   req.TenantID,
+			Audience:   models.NotificationAudienceCustomer,
 			UserID:     customerUser.ID,
 			Type:       "requote",
 			Title:      title,

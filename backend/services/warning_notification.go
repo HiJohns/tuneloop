@@ -78,10 +78,32 @@ func sendSystemMessage(warning *models.Warning, role string) {
 		log.Printf("[WarningNotify] Failed to query members for site %s: %v", warning.SiteID, err)
 		return
 	}
+	// #3824: staff warning notices must target the site's org (fallback to the
+	// warning merchant org) so the current-org bell can isolate them.
+	orgID := ""
+	if warning.SiteID != "" {
+		var site struct {
+			OrgID string
+		}
+		if err := db.Table("sites").Select("org_id").Where("id = ?", warning.SiteID).First(&site).Error; err != nil {
+			log.Printf("[WarningNotify] Failed to resolve site org for %s: %v", warning.SiteID, err)
+		} else {
+			orgID = site.OrgID
+		}
+	}
+	if orgID == "" {
+		orgID = warning.MerchantID
+	}
+	if orgID == "" {
+		log.Printf("[WarningNotify] missing org_id for warning %s; skip staff notifications", warning.ID)
+		return
+	}
 	for _, m := range members {
 		notif := models.Notification{
 			ID:        uuid.New().String(),
 			TenantID:  warning.MerchantID,
+			OrgID:     orgID,
+			Audience:  models.NotificationAudienceStaff,
 			UserID:    m.UserID,
 			Type:      "warning",
 			Title:     warning.Reason,

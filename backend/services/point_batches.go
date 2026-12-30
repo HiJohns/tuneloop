@@ -300,6 +300,7 @@ func ExpireDueBatches(db *gorm.DB) (int, models.Cents, error) {
 		notif := models.Notification{
 			ID:         uuid.New().String(),
 			TenantID:   tenantByUser[userID],
+			Audience:   models.NotificationAudienceCustomer,
 			OrgID:      orgByUser[userID],
 			UserID:     userID,
 			Type:       "points_expired",
@@ -347,6 +348,7 @@ func RemindExpiringBatches(db *gorm.DB) (int, error) {
 		notif := models.Notification{
 			ID:         uuid.New().String(),
 			TenantID:   u.TenantID,
+			Audience:   models.NotificationAudienceCustomer,
 			OrgID:      u.OrgID,
 			UserID:     b.UserID,
 			Type:       "points_expiring",

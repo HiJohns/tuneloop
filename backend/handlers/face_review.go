@@ -710,17 +710,17 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if targetUser.ID != "" {
 		if batch.Kind == "second_doc" {
 			if req.Action == "approve" {
-				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"认证已通过",
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"认证已通过",
 					"您的"+secondDocLabel+"已审核通过", targetUser.ID, "user")
 			} else {
-				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"审核未通过，请重新提交",
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"审核未通过，请重新提交",
 					"您的"+secondDocLabel+"审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
 			}
 		} else if req.Action == "approve" {
-			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {
-			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
 				"您的人脸核身审核未通过，请重新采集。原因："+rejectText, targetUser.ID, "user")
 		}
 	}

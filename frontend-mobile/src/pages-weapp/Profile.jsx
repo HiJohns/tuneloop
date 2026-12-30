@@ -219,10 +219,11 @@ export default function Profile() {
       }
       setLoading(false)
       fetchLoginPoints()
+      fetchUnread() // #3824: 登录点切换后按新上下文刷新未读角标
     }
     eventBus.on('loginSuccess', refreshUser)
     return () => eventBus.off('loginSuccess', refreshUser)
-  }, [baseUrl, fetchLoginPoints])
+  }, [baseUrl, fetchLoginPoints, fetchUnread])
 
   useEffect(() => {
     fetchUnread()

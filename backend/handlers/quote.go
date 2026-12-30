@@ -101,7 +101,7 @@ func SubmitQuote(c *gin.Context) {
 		if err := database.GetDB().Where("iam_sub = ?", reqModel.UserID).First(&customerUser).Error; err == nil {
 			title := "收到新报价"
 			content := "您的维修工单收到一份新报价，请查看并确认。"
-			services.Notify(db, reqModel.TenantID, customerUser.ID, "quote", title, content, repairRequestID, "repair_request")
+			services.NotifyCustomer(db, reqModel.TenantID, customerUser.ID, "quote", title, content, repairRequestID, "repair_request")
 		}
 	}
 

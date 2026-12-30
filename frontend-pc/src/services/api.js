@@ -779,10 +779,19 @@ export const transferApi = {
 }
 
 // #2114 PC 消息中心（复用既有 notifications 端点）
+// #3824: optional scope/group query params; no params keeps the original URL
+// (server default = current login context).
+const buildNotificationQuery = (params = {}) => {
+  const entries = Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== '')
+  if (entries.length === 0) return ''
+  const qs = new URLSearchParams(entries).toString()
+  return qs ? `?${qs}` : ''
+}
+
 export const notificationsApi = {
-  list: () => api.get('/notifications'),
-  unreadCount: () => api.get('/notifications/unread-count'),
-  markAllRead: () => api.post('/notifications/mark-all-read'),
+  list: (params) => api.get(`/notifications${buildNotificationQuery(params)}`),
+  unreadCount: (params) => api.get(`/notifications/unread-count${buildNotificationQuery(params)}`),
+  markAllRead: (params) => api.post(`/notifications/mark-all-read${buildNotificationQuery(params)}`),
   markRead: (id) => api.post(`/notifications/${id}/read`),
 }
 
