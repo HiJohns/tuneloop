@@ -229,6 +229,8 @@ export default function EditProfile() {
   }, [photoUploading, photoUploadFailures])
 
   const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
+  // #3823: 驳回态旧缩略图不展示，以状态为唯一权威并强制重挂清除旧预览。
+  const otherRejected = idPhotoOtherStatus === 'rejected'
   // #3561: state passed to IdPhotoUploader for blocked/confirm copy.
   const deleteContext = {
     faceVerified,
@@ -296,7 +298,8 @@ export default function EditProfile() {
           ...(idPhotoFront ? { id_photo_front: idPhotoFront } : {}),
           ...(idPhotoBack ? { id_photo_back: idPhotoBack } : {}),
           ...(idPhotoOther ? { id_photo_other: idPhotoOther } : {}),
-          ...(idPhotoOther && secondDocType ? { id_photo_other_type: secondDocType } : {}),
+          // #3823: 用户主动选择的类型在无照片时也可持久化（删除后 Picker 保留）。
+          ...(secondDocType ? { id_photo_other_type: secondDocType } : {}),
           // #1807: real_name/id_card_no 不再由顾客提交——实名信息由员工在
           // 审核流程根据身份证照核对填写（face_review approve）。
         }),
@@ -377,10 +380,9 @@ export default function EditProfile() {
   }
 
   // #3160: 身份证正反面是硬前置（后端 40902 `no_id_photo` 权威），必须**先于**其它判断拦截；
-  // #3562: 第二证件必须选择类型（无类型不可上传/重提）。
+  // #3823: 第二证件类型与选图解耦——先选图可本地预览，类型在提交/自动上传前校验。
   const gateSecondDoc = () => {
     if (!idPhotoFront || !idPhotoBack) return t('请先上传身份证正反面，再上传第二证件')
-    if (!secondDocType) return t('请先选择第二证件类型')
     return null
   }
 
@@ -506,12 +508,16 @@ export default function EditProfile() {
             </Text>
           )}
           <View>
-            <IdPhotoUploader ref={idPhotoOtherRef} side="other" initialUrl={idPhotoOther}
+            <IdPhotoUploader ref={idPhotoOtherRef} side="other"
+              key={otherRejected ? 'second-doc-rejected' : 'second-doc-active'}
+              initialUrl={otherRejected ? '' : idPhotoOther}
+              label={otherRejected ? '重新上传第二证件' : undefined}
+              holdUpload={!secondDocType}
               extraFields={{ second_doc_type: secondDocType }}
               beforeUpload={gateSecondDoc}
               deleteContext={deleteContext}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
-              onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
+              onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); markPhotoSaved(); refreshIdVerifyState() }} leftAligned />
           </View>
           {/* #3518/#3562: 第二证件审核状态/驳回重提入口（重提前须先选类型） */}
           {idPhotoOtherStatus === 'pending' && (
@@ -526,6 +532,7 @@ export default function EditProfile() {
               {idPhotoOtherRejectReason ? (
                 <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>{`驳回原因：${idPhotoOtherRejectReason}`}</Text>
               ) : null}
+              <Text data-testid="second-doc-rejected-expired" style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>原证件照已失效，请重新上传</Text>
               <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>仅需重新提交第二证件照，无需重新进行人脸识别</Text>
               <View data-testid="second-doc-resubmit" onClick={() => idPhotoOtherRef.current?.chooseFile()}
                 style={{ marginTop: 8, height: 36, backgroundColor: '#fee2e2', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
