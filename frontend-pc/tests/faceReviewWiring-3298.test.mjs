@@ -32,7 +32,7 @@ function pageUsesUtil(text) {
   const importsUtil = /from '\.\.\/\.\.\/\.\.\/utils\/faceReviewCheck'/.test(text)
   const literalCount = (text.match(/name_matches_id_card/g) || []).length
   const usesModals = /from '\.\.\/\.\.\/\.\.\/components\/FaceReviewModals'/.test(text) &&
-    /<FaceReviewApproveModal/.test(text) && /<FaceReviewRejectModal/.test(text)
+    /<FaceReviewReviewModal/.test(text) && /<FaceReviewRejectModal/.test(text)
   return importsUtil && literalCount === 0 && usesModals
 }
 
