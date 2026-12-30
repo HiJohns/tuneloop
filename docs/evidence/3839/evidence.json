@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "issue": 3839,
+  "build": "1.0.8de9468e8d56",
+  "commit": "8de9468e8d5667b3b4d52f9dfb2ad753244d8f05",
+  "dirty": false,
+  "plan_sha256": "723fb7c48b5dfac350e5613bb1e5497aa22a5cdc0f4a263b9aed4de5a85455b5",
+  "fix_commits": [
+    "8de9468e8d5667b3b4d52f9dfb2ad753244d8f05"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3839.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3839/R1-first-login-desktop-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_UI_EXIT=0` `UI3839_FIRST_LOGIN_DESKTOP_SHELL=1` `UI3839_FIRST_LOGIN_BRAND_LEFT=1` `UI3839_FIRST_LOGIN_FORM_VISIBLE=1` `UI3839_FIRST_LOGIN_SUBMIT_REDIRECT=1` `UI3839_FIRST_LOGIN_NO_OVERFLOW=1` `UI3839_FIRST_LOGIN_NO_JS_ERRORS=1` `UI3839_NEGATIVE_LEGACY_MOBILE_CARD_REJECTED=1`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R1_UI_EXIT=0 UI3839_FIRST_LOGIN_DESKTOP_SHELL=1 UI3839_FIRST_LOGIN_BRAND_LEFT=1 UI3839_FIRST_LOGIN_FORM_VISIBLE=1 UI3839_FIRST_LOGIN_SUBMIT_REDIRECT=1 UI3839_FIRST_LOGIN_NO_OVERFLOW=1 UI3839_FIRST_LOGIN_NO_JS_ERRORS=1 UI3839_NEGATIVE_LEGACY_MOBILE_CARD_REJECTED=1",
+      "expected": "8 个 token 取断言列值",
+      "negative": "首次登录仍用 `maxWidth:480` 根容器 → `UI3839_FIRST_LOGIN_DESKTOP_SHELL=0`；品牌栏缺失/非左侧/品牌色非 `rgb(0, 33, 64)` → `UI3839_FIRST_LOGIN_BRAND_LEFT=0`；Alert/密码框/提交按钮不可见 → `UI3839_FIRST_LOGIN_FORM_VISIBLE=0`；提交请求体/路由非 `/` → `UI3839_FIRST_LOGIN_SUBMIT_REDIRECT=0`；水平溢出 → `UI3839_FIRST_LOGIN_NO_OVERFLOW=0`；JS 错误 → `UI3839_FIRST_LOGIN_NO_JS_ERRORS=0`；旧 480 负例未被拒 → `UI3839_NEGATIVE_LEGACY_MOBILE_CARD_REJECTED=0`；Chromium 缺失/渲染失败 → `R1_UI_EXIT` 非 0",
+      "negative_result": "旧 480 窄卡片布局输入被同一 evaluateDesktopShell 判定函数拒绝（legacyRejected=true => UI3839_NEGATIVE_LEGACY_MOBILE_CARD_REJECTED=1）；实际布局 1440x900 下根宽=视口宽、shell 1080、品牌栏在左且 #002140、提交 POST body {new_password:Passw0rdA} 后跳转 /、无溢出与 JS 错误",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3839.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3839/R2-normal-mode-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_UI_EXIT=0` `UI3839_NORMAL_MODE_CARD_MAX480=1` `UI3839_NORMAL_MODE_NO_FIRST_LOGIN_ALERT=1` `UI3839_NORMAL_MODE_CANCEL_BACK=1` `UI3839_NORMAL_MODE_SUBMIT_COPY=1` `UI3839_NORMAL_MODE_NO_JS_ERRORS=1`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R2_UI_EXIT=0 UI3839_NORMAL_MODE_CARD_MAX480=1 UI3839_NORMAL_MODE_NO_FIRST_LOGIN_ALERT=1 UI3839_NORMAL_MODE_CANCEL_BACK=1 UI3839_NORMAL_MODE_SUBMIT_COPY=1 UI3839_NORMAL_MODE_NO_JS_ERRORS=1",
+      "expected": "6 个 token 取断言列值",
+      "negative": "普通模式卡片非 `maxWidth:480px`/`padding:24px`/透明背景 → `UI3839_NORMAL_MODE_CARD_MAX480=0`；出现首次登录 Alert/品牌栏 → `UI3839_NORMAL_MODE_NO_FIRST_LOGIN_ALERT=0`；取消缺失或未回 `/profile` → `UI3839_NORMAL_MODE_CANCEL_BACK=0`；按钮文案非「修改密码」→ `UI3839_NORMAL_MODE_SUBMIT_COPY=0`；JS 错误 → `UI3839_NORMAL_MODE_NO_JS_ERRORS=0`",
+      "negative_result": "普通模式保留 480 卡片/24px padding/透明背景、无首次登录 Alert 与品牌栏、取消返回 /profile、按钮文案「修改密码」、无 JS 错误",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3839.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3839/R3-wiring-and-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_NODE_TEST_EXIT=0` `T3839_WIRING_GUARDS=1` `T3839_NORMAL_MODE_PRESERVED=1` `T3839_DOCS_SYNCED=1` `T3839_NEGATIVE_OLD_MOBILE_ROOT_RED=1` `T3839_NEGATIVE_BRAND_COLOR_RED=1` `T3839_NEGATIVE_DOC_STALE_RED=1`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R3_NODE_TEST_EXIT=0 T3839_WIRING_GUARDS=1 T3839_NORMAL_MODE_PRESERVED=1 T3839_DOCS_SYNCED=1 T3839_NEGATIVE_OLD_MOBILE_ROOT_RED=1 T3839_NEGATIVE_BRAND_COLOR_RED=1 T3839_NEGATIVE_DOC_STALE_RED=1",
+      "expected": "7 个 token 取断言列值",
+      "negative": "首次登录缺桌面标记/常量或保留 480 根容器 → `T3839_WIRING_GUARDS=0`；普通模式丢失 480/取消/文案 → `T3839_NORMAL_MODE_PRESERVED=0`；`docs/spec/ui/ui.md` 缺 `#3839` 桌面布局条款 → `T3839_DOCS_SYNCED=0`；任一注入负例未判红 → 对应 `T3839_NEGATIVE_*_RED=0`；node --test 失败 → `R3_NODE_TEST_EXIT` 非 0",
+      "negative_result": "4 条注入负例均判红：480 壳宽/非 #002140 品牌色/文档缺 #3839/普通模式去 480 或取消按钮（T3839_NEGATIVE_OLD_MOBILE_ROOT_RED=1 T3839_NEGATIVE_BRAND_COLOR_RED=1 T3839_NEGATIVE_DOC_STALE_RED=1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3839.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3839/R4-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_ESLINT_EXIT=0` `R4_ESLINT_UNDEF=0` `R4_BUILD_EXIT=0`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R4_ESLINT_EXIT=0 R4_ESLINT_UNDEF=0 R4_BUILD_EXIT=0",
+      "expected": "3 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 `no-undef>0`；fresh PC 构建失败或复用旧 dist；出现全量 Go 测试/全量 pre-ready 痕迹 → 对应 token 非期望值",
+      "negative_result": "ESLint errorCount=0 且 no-undef=0；rm -rf dist 后 fresh vite build exit=0",
+      "pass": true
+    }
+  ]
+}
