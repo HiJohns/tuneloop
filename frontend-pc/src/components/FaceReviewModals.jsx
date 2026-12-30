@@ -3,13 +3,14 @@
 // 通过弹窗强制「姓名与身份证一致」的显式确认（注册核身批次）：
 //   * 证件照对照：正面/反面以 antd `Image` 展示（点击可放大预览）；
 //   * 待确认姓名：未采录 = 5 项输入；已采录 = 只读摘要；
-//   * 勾选框默认不勾选，未勾选时「确认通过」禁用（后端 400 双保险）。
+//   * 勾选框默认不勾选，未勾选时「通过」禁用（后端 400 双保险）。
+// #3826：审核对话框内含「拒绝」「通过」两个按钮；「拒绝」叠出既有驳回对话框。
 // #3562：第二证件复审批次只复核第二证件照与用户所选类型（只读展示、无类型选择、无介绍信、不要求姓名确认）。
 // 驳回弹窗要求结构化类型（5 类）；仅「其他（见审核备注）」必填原因（#3547），提交载荷 `{reject_code, reason}`。
 //
 // 运行时行为（渲染/点击/载荷）由 scripts/verify-3298.mjs 的真实 DOM 证据承担（R4/R5）。
 import { useState } from 'react'
-import { Checkbox, Image, Input, Modal, Select, Space, Tag, Typography } from 'antd'
+import { Button, Checkbox, Image, Input, Modal, Select, Space, Tag, Typography } from 'antd'
 import {
   NAME_CONFIRM_HINT,
   NAME_CONFIRM_LABEL,
@@ -20,7 +21,7 @@ import {
   canSubmitApprove,
   validateRejectForm,
 } from '../utils/faceReviewCheck'
-import { faceReviewQueueLabel, faceReviewApproveTitle, faceReviewRejectTitle } from '../utils/faceReviewKind'
+import { faceReviewQueueLabel, faceReviewReviewTitle, faceReviewRejectTitle } from '../utils/faceReviewKind'
 import { formatBeijingDateTimeShort } from '../utils/date'
 
 const { Text } = Typography
@@ -165,8 +166,9 @@ function SecondDocCompare({ record }) {
   )
 }
 
-// 通过弹窗。onSubmit 只在门控通过时被调用，载荷由 buildApprovePayload 唯一生成。
-export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onCancel }) {
+// 审核对话框（#3826）。onSubmit 只在门控通过时被调用，载荷由 buildApprovePayload 唯一生成；
+// onReject 叠出驳回对话框（取消驳回只关驳回框，审核框保留）。
+export function FaceReviewReviewModal({ open, record, submitting, onSubmit, onReject, onCancel }) {
   const [session, setSession] = useState(null)
   const [nameConfirmed, setNameConfirmed] = useState(false)
   const [realName, setRealName] = useState('')
@@ -224,13 +226,31 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
     <Modal
       open={open}
       width={760}
-      title={faceReviewApproveTitle(record)}
-      okText="确认通过"
-      cancelText="取消"
-      onOk={handleOk}
+      title={faceReviewReviewTitle(record)}
       onCancel={onCancel}
-      okButtonProps={{ loading: submitting, disabled: !gate.ok, 'data-testid': 'approve-submit' }}
+      footer={[
+        <Button
+          key="reject"
+          danger
+          data-testid="review-reject"
+          disabled={submitting}
+          onClick={onReject}
+        >
+          拒绝
+        </Button>,
+        <Button
+          key="approve"
+          type="primary"
+          data-testid="approve-submit"
+          loading={submitting}
+          disabled={!gate.ok}
+          onClick={handleOk}
+        >
+          通过
+        </Button>,
+      ]}
     >
+      <div data-testid="review-modal">
       <div data-testid="approve-modal">
         <Tag data-testid="approve-kind-label" style={{ marginBottom: 8 }}>
           {faceReviewQueueLabel(record && record.kind)}
@@ -339,11 +359,8 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
               <Text type="secondary">用户姓名：</Text>
               <Text strong data-testid="second-doc-user-name">{record.user_name || '-'}</Text>
             </Text>
-            {record && record.first_doc_approved === true ? (
-              <SecondDocCompare record={record} />
-            ) : (
-              <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
-            )}
+            <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
+            <SecondDocCompare record={record} />
             {record && record.id_photo_other_type ? (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
                 第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}（用户提交，只读）
@@ -373,6 +390,7 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
             <Text type="danger">{formError}</Text>
           </div>
         )}
+      </div>
       </div>
     </Modal>
   )
@@ -432,7 +450,7 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
             </Text>
           )
         )}
-        {record && record.kind === 'second_doc' && record.first_doc_approved === true && (
+        {record && record.kind === 'second_doc' && (
           <SecondDocCompare record={record} />
         )}
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>

@@ -777,7 +777,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	appendRepairServiceTimeline(db, rr.ID, userID, "created", "创建维修服务单")
 	// #2090：通知锁定的维修师（有新单待报价）；tenant_id 为 not null uuid，空值不发
 	if rr.TenantID != "" && rr.TechnicianID != nil && *rr.TechnicianID != "" {
-		services.Notify(db, rr.TenantID, *rr.TechnicianID, "repair", "有新维修单待报价",
+		services.NotifyStaff(db, rr.TenantID, rr.TenantID, *rr.TechnicianID, "repair", "有新维修单待报价",
 			fmt.Sprintf("顾客提交了维修服务单（%s），请及时报价。", code), rr.ID, "repair_service", "repair_svc_quote")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
@@ -1237,12 +1237,12 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	}
 	if rr.TenantID != "" {
 		if fromTech != "" && fromTech != body.TechnicianID {
-			services.Notify(db, rr.TenantID, resolveLocalUserIDAny(db, fromTech), "repair",
+			services.NotifyStaff(db, rr.TenantID, rr.TenantID, resolveLocalUserIDAny(db, fromTech), "repair",
 				"维修单已转派",
 				fmt.Sprintf("维修单（%s）已转派给其他维修师；原因：%s", codeStr, reason),
 				rr.ID, "repair_service", "repair_svc_reassign")
 		}
-		services.Notify(db, rr.TenantID, resolveLocalUserIDAny(db, body.TechnicianID), "repair",
+		services.NotifyStaff(db, rr.TenantID, rr.TenantID, resolveLocalUserIDAny(db, body.TechnicianID), "repair",
 			"收到转派维修单",
 			fmt.Sprintf("有一张维修单（%s）转派给您，请及时报价。", codeStr),
 			rr.ID, "repair_service", "repair_svc_reassign")
@@ -1350,7 +1350,7 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 		if rr.RepairCode != nil {
 			codeStr = *rr.RepairCode
 		}
-		services.Notify(db, rr.TenantID, customerID, "repair", "您的维修单已报价",
+		services.NotifyCustomer(db, rr.TenantID, customerID, "repair", "您的维修单已报价",
 			fmt.Sprintf("维修单（%s）已报价，请查看并确认支付。", codeStr), rr.ID, "repair_service", "repair_svc_review")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
@@ -1463,7 +1463,7 @@ func (h *RepairServiceHandler) DeclineQuote(c *gin.Context) {
 		if rr.RepairCode != nil {
 			codeStr = *rr.RepairCode
 		}
-		services.Notify(db, rr.TenantID, *rr.TechnicianID, "repair", "报价被拒绝",
+		services.NotifyStaff(db, rr.TenantID, rr.TenantID, *rr.TechnicianID, "repair", "报价被拒绝",
 			fmt.Sprintf("维修单（%s）的报价被顾客拒绝（%s），服务已关闭。", codeStr, reasonLabel), rr.ID, "repair_service", "repair_svc_declined")
 	}
 
@@ -1512,7 +1512,7 @@ func (h *RepairServiceHandler) Ship(c *gin.Context) {
 		code = *rr.RepairCode
 	}
 	if rr.TechnicianID != nil {
-		services.Notify(db, rr.TenantID, *rr.TechnicianID, "repair", "顾客已寄出",
+		services.NotifyStaff(db, rr.TenantID, rr.TenantID, *rr.TechnicianID, "repair", "顾客已寄出",
 			"维修单（"+code+"）顾客已寄出乐器，请留意收货并拍照确认。", rr.ID, "repair_service", "repair_svc_receive")
 	}
 	actionData := fmt.Sprintf(`{"repair_id":%q}`, rr.ID)
@@ -1587,7 +1587,7 @@ func (h *RepairServiceHandler) Receive(c *gin.Context) {
 		if rr.RepairCode != nil {
 			code = *rr.RepairCode
 		}
-		services.Notify(db, rr.TenantID, *rr.TechnicianID, "repair", "网点已代收货",
+		services.NotifyStaff(db, rr.TenantID, rr.TenantID, *rr.TechnicianID, "repair", "网点已代收货",
 			"维修单（"+code+"）乐器已由网点代收，请打开维修单点击「开始维修」。", rr.ID, "repair_service", "repair_svc_start")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": rr.ID, "status": newStatus}})
@@ -1871,7 +1871,7 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
 					yuanCents(effectiveLogistics), yuanCents(newFullTotal), note)
 			}
-			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
+			services.NotifyCustomer(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
 				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	} else {
@@ -1896,7 +1896,7 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 					codeStr, yuanCents(*body.AdjustLaborCents), yuanCents(*body.AdjustMaterialCents),
 					yuanCents(effectiveLogistics), yuanCents(newFullTotal), note)
 			}
-			services.Notify(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
+			services.NotifyCustomer(db, rr.TenantID, customerID, "repair", "维修单有新的加价申请",
 				notifyContent, rr.ID, "repair_service", "repair_svc_adjust")
 		}
 	}
@@ -2055,7 +2055,7 @@ func (h *RepairServiceHandler) Complete(c *gin.Context) {
 	if rr.RepairCode != nil {
 		code = *rr.RepairCode
 	}
-	services.Notify(db, rr.TenantID, resolveLocalUserIDAny(db, rr.UserID), "repair", "维修完成",
+	services.NotifyCustomer(db, rr.TenantID, resolveLocalUserIDAny(db, rr.UserID), "repair", "维修完成",
 		"您的维修单（"+code+"）已完成修理，待网点发回结算。", rr.ID, "repair_service", "info")
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"id": rr.ID, "status": models.RepairReqStatusDoneRepair}})
 }
@@ -2257,6 +2257,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 		notif := models.Notification{
 			TenantID:   rr.TenantID,
 			OrgID:      notifOrg,
+			Audience:   models.NotificationAudienceCustomer,
 			UserID:     resolveLocalUserIDAny(db, rr.UserID), // #2124：本地 id（消息列表口径）
 			Type:       "payment_shortfall",
 			Title:      "维修单需补缴物流费/上门费",
@@ -2272,7 +2273,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 			log.Printf("[RepairService.Dispatch] failed to create shortfall notification for %s: %v", rr.ID, err)
 		}
 	} else {
-		services.Notify(db, rr.TenantID, resolveLocalUserIDAny(db, rr.UserID), "repair", "维修单已发回",
+		services.NotifyCustomer(db, rr.TenantID, resolveLocalUserIDAny(db, rr.UserID), "repair", "维修单已发回",
 			"您的维修单已发回（运单号 "+body.TrackingNumber+"）。"+settleNote, rr.ID, "repair_service", "info")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": result})

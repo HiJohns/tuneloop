@@ -1,19 +1,19 @@
 // 实名核身人工审核队列（#1793 T5）
 // 权限：平台员工/系统管理员（SysPermUserUpdate = bit 18）
-// 列表：pending 批次 + 用户证件照三张 + 自拍图/视频 → 通过/驳回
+// 列表：pending 批次 + 用户证件照三张 + 自拍图/视频 → 开始审核 → 审核对话框 通过/拒绝（拒绝再弹驳回框，
+// #3826）
 // 字段边界：仅展示审核所需（姓名 + 证件照 + 自拍），不展示身份证号明文
 // #3298：通过必须显式确认「姓名与身份证一致」（证件照对照 + 勾选，默认不勾选）；
 //        姓名不一致只能驳回，并从 5 类结构化原因中选择。
 import { useState, useCallback, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Table, Card, Button, Space, Tag, Image, Modal, Input, Select, Tabs, message, Typography } from 'antd'
-import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
 import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTargetLabel, secondDocTypeLabel } from '../../../utils/faceReviewCheck'
 import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
-import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
+import { FaceReviewReviewModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
 
@@ -28,8 +28,9 @@ export default function FaceReviewPage() {
   const [reviewing, setReviewing] = useState(null) // 当前驳回的 batch record
   // #1807/#1822: 通过弹窗两态——未采录时员工录入 5 项实名信息（根据证件照核对）；
   // 已采录（id_info_collected=true）时仅展示只读摘要做证/人核验。
-  // #3298: 表单状态与确认门收敛到 FaceReviewApproveModal（载荷由 util 唯一生成）。
-  const [approving, setApproving] = useState(null) // 当前通过的 batch record
+  // #3298/#3826: 表单状态与确认门收敛到 FaceReviewReviewModal（载荷由 util 唯一生成）。
+  // #3826: approving 为审核对话框当前记录（框内通过/拒绝共用）；reviewing 为从审核框叠出的驳回记录。
+  const [approving, setApproving] = useState(null) // 当前审核对话框的 batch record
   const [previewVideo, setPreviewVideo] = useState(null) // #1921: 大窗播放的自拍视频 URL
   const [submitting, setSubmitting] = useState(false)
   // #2242: 审核历史（队列 | 历史）
@@ -92,7 +93,7 @@ export default function FaceReviewPage() {
     if (activeTab === 'history') fetchHistory()
   }, [activeTab, fetchHistory])
 
-  // #3298: 载荷由 FaceReviewApproveModal 经 util 生成，页面只负责提交与刷新。
+  // #3298/#3826: 载荷由 FaceReviewReviewModal 经 util 生成，页面只负责提交与刷新。
   // #1822: 已采录用户不带身份证字段（防覆盖已存实名）；#3162: 第二证件复审只置认证态。
   const handleApprove = async (payload) => {
     if (!approving?.batch_id) return
@@ -101,6 +102,7 @@ export default function FaceReviewPage() {
       const resp = await faceReviewApi.review(approving.batch_id, payload)
       if (resp.code === 20000) {
         message.success('已通过')
+        setReviewing(null)
         setApproving(null)
         fetchQueue()
       } else {
@@ -121,6 +123,7 @@ export default function FaceReviewPage() {
       if (resp.code === 20000) {
         message.success('已驳回')
         setReviewing(null)
+        setApproving(null)
         fetchQueue()
       } else {
         message.error(resp.message || '操作失败')
@@ -219,7 +222,7 @@ export default function FaceReviewPage() {
       title: '操作',
       key: 'action',
       render: (_, record) => {
-        // #3825: 第一证件未审核通过时，第二证件行不渲染通过/驳回按钮，仅显示等待文案
+        // #3825: 第一证件未审核通过时，第二证件行不渲染「开始审核」按钮，仅显示等待文案
         // （严格 === false，兼容既有 mock 缺字段时保持既有行为）。
         if (record.kind === 'second_doc' && record.first_doc_approved === false) {
           return (
@@ -229,24 +232,14 @@ export default function FaceReviewPage() {
           )
         }
         return (
-          <Space>
-            <Button
-              size="small"
-              type="primary"
-              icon={<CheckCircleOutlined />}
-              onClick={() => setApproving(record)}
-            >
-              通过
-            </Button>
-            <Button
-              size="small"
-              danger
-              icon={<CloseCircleOutlined />}
-              onClick={() => setReviewing(record)}
-            >
-              驳回
-            </Button>
-          </Space>
+          <Button
+            size="small"
+            type="primary"
+            data-testid="queue-start-review"
+            onClick={() => setApproving(record)}
+          >
+            开始审核
+          </Button>
         )
       },
     },
@@ -423,15 +416,16 @@ export default function FaceReviewPage() {
           },
         ]}
       />
-      {/* #3298: 通过弹窗（证件照对照 + 强制姓名一致确认 + 载荷由 util 生成） */}
-      <FaceReviewApproveModal
+      {/* #3298/#3826: 审核对话框（证件照对照 + 强制姓名一致确认 + 载荷由 util 生成；框内通过/拒绝） */}
+      <FaceReviewReviewModal
         open={!!approving}
         record={approving}
         submitting={submitting}
         onSubmit={handleApprove}
+        onReject={() => setReviewing(approving)}
         onCancel={() => setApproving(null)}
       />
-      {/* #3298: 驳回弹窗（结构化类型 + 原因） */}
+      {/* #3298/#3826: 驳回弹窗（结构化类型 + 原因；从审核框叠出，取消只关本框） */}
       <FaceReviewRejectModal
         open={!!reviewing}
         record={reviewing}

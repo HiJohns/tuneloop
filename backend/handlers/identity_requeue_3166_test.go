@@ -19,8 +19,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// #3166 integration tests. Tokens are emitted as `#3166 NAME=<n>` and picked
-// up by scripts/verify-3166.sh into docs/evidence/3166/R*.txt.
+// #3166 integration tests, flipped by #3836: replacing/deleting the primary ID
+// document no longer enqueues kind=identity pending batches; a fresh face
+// capture is required before re-verification.
 
 func emit3166(t *testing.T, name string, value int) {
 	t.Helper()
@@ -160,30 +161,34 @@ func installIAMSuccessMock3166(t *testing.T) {
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
 }
 
-// --- R1: customer upload requeues kind=identity (idempotent, collected only) ---
+// --- R1: upload no longer creates kind=identity batches (#3836) -------------
 
 func TestIdentityRequeueOnUpload3166(t *testing.T) {
 	f := newFixture3166(t)
 
-	// A: collected + both photos present (post-#3161 invalidated state).
+	// A: collected + both photos present → re-upload must NOT enqueue identity.
 	userA := f.seedUser(t, false, true, true, true)
 	routerA := f.routerFor(testutil.MakeCustomer(f.tenantID, userA))
 	code, body := uploadPhoto3166(t, routerA, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
 	afterFirst := f.countBatches(t, userA, IdentityReviewKind, "pending")
-	emit3166(t, "REQ_CREATE_IDENTITY_BATCH", boolInt3166(afterFirst == 1))
+	emit3166(t, "REQ_NO_IDENTITY_BATCH", boolInt3166(afterFirst == 0))
 
-	// Replace back, then replace front again: still exactly one pending batch.
+	// Replace back, then front again: still zero identity batches / zero pending.
 	code, body = uploadPhoto3166(t, routerA, "/api/user/id-photo", "back")
 	require.Equal(t, http.StatusOK, code, body)
 	code, body = uploadPhoto3166(t, routerA, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
-	afterRepeat := f.countBatches(t, userA, IdentityReviewKind, "pending")
+	afterRepeat := f.countBatches(t, userA, IdentityReviewKind, "")
 	totalPendingA := f.countBatches(t, userA, "", "pending")
-	emit3166(t, "REQ_IDEMPOTENT_REPEAT", boolInt3166(afterRepeat == 1))
-	emit3166(t, "REQ_SINGLE_PENDING", boolInt3166(totalPendingA == 1))
+	emit3166(t, "REQ_IDEMPOTENT_NO_BATCH", boolInt3166(afterRepeat == 0))
+	emit3166(t, "REQ_ZERO_PENDING", boolInt3166(totalPendingA == 0))
 
-	// B: never collected (no real_name / id_card_no) → no identity batch.
+	var ua models.User
+	require.NoError(t, f.db.Where("id = ?", userA).First(&ua).Error)
+	emit3166(t, "REQ_STATUS_UPLOADED", boolInt3166(deriveIdVerifyStatus(f.db, &ua) == IdVerifyStatusUploaded))
+
+	// B: never collected (no real_name / id_card_no) → still no identity batch.
 	userB := f.seedUser(t, false, false, false, false)
 	routerB := f.routerFor(testutil.MakeCustomer(f.tenantID, userB))
 	code, body = uploadPhoto3166(t, routerB, "/api/user/id-photo", "front")
@@ -192,35 +197,35 @@ func TestIdentityRequeueOnUpload3166(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, body)
 	emit3166(t, "REQ_FIRST_TIME_NO_BATCH", boolInt3166(f.countBatches(t, userB, IdentityReviewKind, "") == 0))
 
-	// C: collected but back photo missing → no batch yet.
-	userC := f.seedUser(t, false, true, true, false)
+	// C: collected + first-time upload → no identity batch.
+	userC := f.seedUser(t, false, true, false, true)
 	routerC := f.routerFor(testutil.MakeCustomer(f.tenantID, userC))
 	code, body = uploadPhoto3166(t, routerC, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
 	emit3166(t, "REQ_INCOMPLETE_PHOTOS_NO_BATCH", boolInt3166(f.countBatches(t, userC, IdentityReviewKind, "") == 0))
 }
 
-// --- R2: delete does not enqueue; admin paths share requeue; no preemption ---
+// --- R2: delete/admin paths share the no-requeue semantics -------------------
 
 func TestIdentityRequeueDeleteAndAdmin3166(t *testing.T) {
 	f := newFixture3166(t)
 
-	// Delete front: photos incomplete → no identity batch.
+	// Delete front: no identity batch.
 	userDel := f.seedUser(t, false, true, true, true)
 	routerDel := f.routerFor(testutil.MakeCustomer(f.tenantID, userDel))
 	code, body := deletePhoto3166(t, routerDel, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
 	emit3166(t, "REQ_DELETE_NO_BATCH", boolInt3166(f.countBatches(t, userDel, IdentityReviewKind, "") == 0))
 
-	// Admin upload back completes photos → exactly one identity batch.
+	// Admin upload back completing photos → still no identity batch.
 	userAdminUp := f.seedUser(t, false, true, true, false)
 	admin := testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String())
 	routerAdminUp := f.routerFor(admin)
 	code, body = uploadPhoto3166(t, routerAdminUp, "/api/admin/user-management/"+userAdminUp+"/id-photo", "back")
 	require.Equal(t, http.StatusOK, code, body)
-	emit3166(t, "REQ_ADMIN_UPLOAD_BATCH", boolInt3166(f.countBatches(t, userAdminUp, IdentityReviewKind, "pending") == 1))
+	emit3166(t, "REQ_ADMIN_UPLOAD_NO_BATCH", boolInt3166(f.countBatches(t, userAdminUp, IdentityReviewKind, "") == 0))
 
-	// Admin delete: no new batch.
+	// Admin delete: no identity batch.
 	userAdminDel := f.seedUser(t, false, true, true, true)
 	routerAdminDel := f.routerFor(admin)
 	code, body = deletePhoto3166(t, routerAdminDel, "/api/admin/user-management/"+userAdminDel+"/id-photo", "back")
@@ -236,11 +241,11 @@ func TestIdentityRequeueDeleteAndAdmin3166(t *testing.T) {
 	routerSecond := f.routerFor(testutil.MakeCustomer(f.tenantID, userSecond))
 	code, body = uploadPhoto3166(t, routerSecond, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
-	emit3166(t, "REQ_PENDING_SECOND_DOC_SKIP", boolInt3166(f.countBatches(t, userSecond, IdentityReviewKind, "") == 0))
+	emit3166(t, "REQ_PENDING_SECOND_DOC_NO_IDENTITY", boolInt3166(f.countBatches(t, userSecond, IdentityReviewKind, "") == 0))
 	emit3166(t, "REQ_SECOND_DOC_STILL_PENDING", boolInt3166(f.countBatches(t, userSecond, "second_doc", "pending") == 1))
 }
 
-// --- R3: PUT /api/users/me photo change requeues; same value does not -------
+// --- R3: PUT /api/users/me photo change: no requeue; same value no-op -------
 
 func TestIdentityRequeuePutMe3166(t *testing.T) {
 	f := newFixture3166(t)
@@ -258,9 +263,9 @@ func TestIdentityRequeuePutMe3166(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	afterChange := f.countBatches(t, userID, IdentityReviewKind, "pending")
-	emit3166(t, "PUTME_REQUEUE_BATCH", boolInt3166(afterChange == 1))
+	emit3166(t, "PUTME_NO_IDENTITY_BATCH", boolInt3166(afterChange == 0))
 
-	// Same value (the value now stored) must not create another batch.
+	// Same value must remain a no-op (still no batch).
 	body, err = json.Marshal(map[string]interface{}{
 		"id_photo_front": "id_photos/new-front-3166.jpg",
 	})
@@ -271,10 +276,10 @@ func TestIdentityRequeuePutMe3166(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	afterSame := f.countBatches(t, userID, IdentityReviewKind, "pending")
-	emit3166(t, "PUTME_SAME_VALUE_NO_BATCH", boolInt3166(afterSame == 1))
+	emit3166(t, "PUTME_SAME_VALUE_NO_BATCH", boolInt3166(afterSame == 0))
 }
 
-// --- R4: order closure (reupload → 40310 review message → approve → order OK) -
+// --- R4: order closure now requires a fresh face capture + approve ----------
 
 func postOrder3166(t *testing.T, router *gin.Engine, body map[string]interface{}) (int, int, string, map[string]interface{}) {
 	t.Helper()
@@ -298,25 +303,19 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 	userID := f.seedUser(t, true, true, true, true)
 
 	customerRouter := f.routerFor(testutil.MakeCustomer(f.tenantID, userID))
-	code, body := deletePhoto3166(t, customerRouter, "/api/user/id-photo", "front")
-	require.Equal(t, http.StatusOK, code, body)
-	code, body = deletePhoto3166(t, customerRouter, "/api/user/id-photo", "back")
-	require.Equal(t, http.StatusOK, code, body)
-	code, body = uploadPhoto3166(t, customerRouter, "/api/user/id-photo", "front")
+	code, body := uploadPhoto3166(t, customerRouter, "/api/user/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
 	code, body = uploadPhoto3166(t, customerRouter, "/api/user/id-photo", "back")
 	require.Equal(t, http.StatusOK, code, body)
 
-	// On the integrated branch the production endpoints themselves must clear
-	// face_verified (#3161) and enqueue the kind=identity batch (#3166).
-	// Assert both facts before touching the order gate.
+	// Re-upload clears face_verified (#3161) and no longer enqueues identity (#3836).
 	var afterReupload models.User
 	require.NoError(t, f.db.Where("id = ?", userID).First(&afterReupload).Error)
 	require.False(t, afterReupload.FaceVerified, "reupload must clear face_verified via endpoint flow")
 	require.Nil(t, afterReupload.FaceVerifyMethod, "reupload must clear face_verify_method")
 	require.Nil(t, afterReupload.FaceVerifiedAt, "reupload must clear face_verified_at")
-	require.Equal(t, int64(1), f.countBatches(t, userID, IdentityReviewKind, "pending"),
-		"reupload must enqueue exactly one kind=identity pending batch")
+	require.Equal(t, int64(0), f.countBatches(t, userID, IdentityReviewKind, ""),
+		"reupload must not enqueue kind=identity batches")
 
 	meReq := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
 	meW := httptest.NewRecorder()
@@ -326,8 +325,8 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 		Data map[string]interface{} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(meW.Body.Bytes(), &meResp))
-	require.Equal(t, "pending_review", meResp.Data["id_verify_status"],
-		"reuploaded primary ID must derive pending_review on /api/users/me")
+	require.Equal(t, "uploaded", meResp.Data["id_verify_status"],
+		"reuploaded primary ID must derive uploaded (needs fresh face capture)")
 
 	instID := seedTierInstrument(t, f.db, f.tenantID, f.orgID, 500, nil)
 	orderRouter := gin.New()
@@ -362,10 +361,20 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 	emit3166(t, "ORDER_REUPLOAD_REASONS_NOT_VERIFIED", boolInt3166(hasNotVerified))
 	emit3166(t, "ORDER_REUPLOAD_MSG_REVIEW", boolInt3166(bytes.Contains([]byte(msg), []byte("审核中"))))
 
-	// Approve the identity batch as a platform reviewer.
-	var batch models.FaceCaptureBatch
-	require.NoError(t, f.db.Where("user_id = ? AND kind = ? AND status = ?", userID, IdentityReviewKind, "pending").
-		First(&batch).Error)
+	// A fresh face capture batch (submitted after invalidation, with media
+	// asset) is required before re-verification.
+	submitAt := time.Now().Add(time.Second)
+	batchID := uuid.New().String()
+	require.NoError(t, f.db.Create(&models.FaceCaptureBatch{
+		ID: batchID, UserID: userID, Kind: "registration", Status: "pending",
+		SubmittedAt: submitAt, CreatedAt: submitAt,
+	}).Error)
+	require.NoError(t, f.db.Create(&models.MediaAsset{
+		ID: uuid.New().String(), StorageKey: "face_captures/" + userID + "/" + batchID + "/selfie.jpg",
+		SourceType: "face_capture", SourceID: batchID, FileType: "image", IsReferenced: true, RefCount: 1,
+		CreatedAt: submitAt, LastReferencedAt: submitAt,
+	}).Error)
+
 	adminRouter := gin.New()
 	adminActor := testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String())
 	adminRouter.Use(func(c *gin.Context) {
@@ -378,7 +387,7 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 		"name_matches_id_card": true,
 	})
 	require.NoError(t, err)
-	reviewReq := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batch.ID, bytes.NewReader(reviewBody))
+	reviewReq := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, bytes.NewReader(reviewBody))
 	reviewReq.Header.Set("Content-Type", "application/json")
 	reviewW := httptest.NewRecorder()
 	adminRouter.ServeHTTP(reviewW, reviewReq)
@@ -386,12 +395,12 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 
 	var u models.User
 	require.NoError(t, f.db.Where("id = ?", userID).First(&u).Error)
-	emit3166(t, "APPROVE_IDENTITY_RESTORES_VERIFIED", boolInt3166(u.FaceVerified))
+	emit3166(t, "APPROVE_NEW_FACE_RESTORES_VERIFIED", boolInt3166(u.FaceVerified))
 	method := ""
 	if u.FaceVerifyMethod != nil {
 		method = *u.FaceVerifyMethod
 	}
-	emit3166(t, "APPROVE_IDENTITY_METHOD_MANUAL", boolInt3166(method == "manual"))
+	emit3166(t, "APPROVE_NEW_FACE_METHOD_MANUAL", boolInt3166(method == "manual"))
 
 	_, afterCode, afterMsg, _ := postOrder3166(t, orderRouter, map[string]interface{}{
 		"instrument_id": instID, "start_date": "2026-12-15", "end_date": "2026-12-20",

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Button, Input } from '@tarojs/components'
 import {dialog, wxLogin, storage, session, env, request, eventBus, navigation } from '../../platform'
-import { resolveErrorMessage } from '../../services/api'
+import { resolveErrorMessage, openSinglePage } from '../../services/api'
 import { computeExpiryMs } from '../../services/sessionToken.mjs'
 import { parseJWT } from '../../platform/init'
 import AgreementCheckbox from '../../components/AgreementCheckbox'
@@ -43,7 +43,7 @@ async function handleWxLogin() {
       // New user (incl. GUEST from openid-not-found): must go to registration
       // FIRST — a stale post_auth_redirect must not hijack the flow (#1535).
       if (result.data.is_new === true) {
-        Taro.redirectTo({ url: '/pages-weapp/profile-complete/index' })
+        openSinglePage('/pages-weapp/profile-complete/index', { replace: true })
         return
       }
       const postAuth = session.getItem('post_auth_redirect')
@@ -153,6 +153,7 @@ export default function Login() {
   const [agreed, setAgreed] = useState(false) // #2206: 协议同意
   const [tapCount, setTapCount] = useState(0)
   const [showDevMode, setShowDevMode] = useState(false)
+  const loginInFlightRef = useRef(false)
 
   const handleVersionTap = () => {
     const next = tapCount + 1
@@ -164,20 +165,32 @@ export default function Login() {
   }
 
   // #2206: 协议同意校验（模块级函数无法访问组件 state，在组件内校验）
-  const handleWxLoginClick = () => {
+  const handleWxLoginClick = async () => {
     if (!agreed) {
       dialog.toast(t("请阅读并同意《相关协议》"))
       return
     }
-    handleWxLogin()
+    if (loginInFlightRef.current) return
+    loginInFlightRef.current = true
+    try {
+      await handleWxLogin()
+    } finally {
+      loginInFlightRef.current = false
+    }
   }
 
-  const handleIAMLoginClick = () => {
+  const handleIAMLoginClick = async () => {
     if (!agreed) {
       dialog.toast(t("请阅读并同意《相关协议》"))
       return
     }
-    handleIAMLogin(identifier, password)
+    if (loginInFlightRef.current) return
+    loginInFlightRef.current = true
+    try {
+      await handleIAMLogin(identifier, password)
+    } finally {
+      loginInFlightRef.current = false
+    }
   }
 
   return (

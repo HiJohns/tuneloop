@@ -187,25 +187,41 @@ describe('#3562 R3 移动端三入口第二证件类型必选', () => {
     expect(editSaveBlocked).toBe(1)
     cleanup()
 
-    // 3) 无类型选择上传：beforeUpload 阻断且零上传请求。
+    // 3) #3823 翻转：无类型先选图不弹类型提示、本地预览保留、零上传；
+    //    选择类型后自动上传且携带 second_doc_type。
     let otherUploadCount = 0
+    const uploadForms3 = []
     const fetchMock3 = vi.fn(async (input, init = {}) => {
       const url = String(input)
-      if (url.includes('/user/id-photo')) otherUploadCount += 1
+      const method = init.method || 'GET'
+      if (url.includes('/user/id-photo') && method === 'POST') {
+        otherUploadCount += 1
+        uploadForms3.push(init.body)
+        return jsonBody(200, { code: 20000, data: { url: '/uploads/media/other-3562-type.jpg', side: 'other' } })
+      }
       if (url.includes('/users/me')) {
-        return jsonBody(200, { code: 20000, data: meData({ id_photo_other_type: '' }) })
+        return jsonBody(200, { code: 20000, data: meData({ id_photo_other: '', id_photo_other_type: '', id_photo_other_status: '' }) })
       }
       return jsonBody(200, { code: 20000, data: {} })
     })
     vi.stubGlobal('fetch', fetchMock3)
     alertSpy.mockClear()
-    renderEditProfile()
+    view = renderEditProfile()
     await waitFor(() => expect(fileInputs().length).toBe(3))
     fireEvent.change(fileInputs()[2], { target: { files: [makeFile()] } })
-    await waitFor(() => expect(alertSpy.mock.calls.some(([m]) => String(m).includes('请先选择第二证件类型'))).toBe(true))
-    const editUploadBlocked = otherUploadCount === 0 ? 1 : 0
+    await waitFor(() => expect(view.container.querySelector('img')).toBeTruthy())
+    await act(async () => {})
+    const editUploadBlocked = otherUploadCount === 0 &&
+      !alertSpy.mock.calls.some(([m]) => String(m).includes('请先选择第二证件类型')) ? 1 : 0
     emit(`R3_EDIT_NO_TYPE_UPLOAD_BLOCKED=${editUploadBlocked}`)
     expect(editUploadBlocked).toBe(1)
+    await chooseType('edit-second-doc-type-picker', 'student')
+    await waitFor(() => expect(otherUploadCount).toBe(1))
+    const typedUploadForm = uploadForms3[0]
+    const typedUpload = typedUploadForm && typedUploadForm.get('side') === 'other' &&
+      typedUploadForm.get('second_doc_type') === 'student' ? 1 : 0
+    expect(typedUpload).toBe(1)
+    expect(otherUploadCount).toBe(1)
     cleanup()
 
     // 4) 驳回后重提：先选类型再上传，请求 formData 带 second_doc_type。

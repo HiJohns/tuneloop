@@ -10,7 +10,7 @@ import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
 import { getAppConfig } from '../platform/init'
-import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
+import { creditGate, buildAssessmentRoute, buildPaymentRoute, safeReturnPath, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
@@ -30,6 +30,20 @@ import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
 
+// #3835: explicit input style shared by gift-point and coupon inputs so H5
+// never depends on generated Tailwind sizing classes.
+const PAY_INPUT_STYLE = {
+  height: 38,
+  padding: '8px 12px',
+  fontSize: 14,
+  lineHeight: '20px',
+  boxSizing: 'border-box',
+  border: '1px solid #e4e4e7',
+  borderRadius: 8,
+  flex: 1,
+  minWidth: 0,
+}
+
 function clampPoints(raw, max) {
   const v = parseInt(raw, 10)
   if (Number.isNaN(v)) return 0
@@ -42,6 +56,10 @@ export default function Payment() {
   const pType = searchParams.get('type') || ''
   const pId = searchParams.get('id') || ''
   const giftAllowed = isGiftPointsAllowedType(pType)
+  // #3833 D5: 仅租金支付接受安全 return_path（批量汇总页回跳）。
+  const paymentReturnPath = pType === 'rent'
+    ? safeReturnPath(searchParams.get('return_path') || '')
+    : ''
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -179,7 +197,7 @@ export default function Payment() {
             </div>
             <button
               style={{ width: '100%', margin: '16px 0 0', padding: 0, height: 48, lineHeight: '48px', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 12, border: 'none' }}
-              onClick={() => navigate(buildAssessmentRoute({ orderId: pId, returnPath: `/payment?type=rent&id=${pId}` }))}
+              onClick={() => navigate(buildAssessmentRoute({ orderId: pId, returnPath: buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath }) }))}
             >
               {t("去微信完成评测")}
             </button>
@@ -271,7 +289,9 @@ export default function Payment() {
                 <input type="number" min={0} max={Math.floor(Math.min(maxGift, data.amount) / 100)} step={1}
                   value={giftUsed}
                   onChange={e => setGiftUsed(clampPoints(e.target.value, Math.floor(Math.min(maxGift, data.amount) / 100)))}
-                  className="flex-1 border border-zinc-200 rounded-lg px-2 py-1 text-right"
+                  data-testid="payment-gift-input"
+                  style={{ ...PAY_INPUT_STYLE, textAlign: 'right' }}
+                  className="border border-zinc-200 rounded-lg"
                 />
               </div>
               <span className="text-xs text-zinc-500 ml-1">{t("乐币")}</span>
@@ -297,7 +317,9 @@ export default function Payment() {
               value={couponCode}
               onChange={e => setCouponCode(e.target.value)}
               placeholder={t("输入优惠码（选填）")}
-              className="flex-1 border border-zinc-200 rounded-lg px-3 py-2 text-sm"
+              data-testid="payment-coupon-input"
+              style={PAY_INPUT_STYLE}
+              className="border border-zinc-200 rounded-lg"
             />
             <button
               style={{ backgroundColor: appliedCoupon ? '#f4f4f5' : '#915F38', color: appliedCoupon ? '#71717a' : '#fff', borderRadius: 10, padding: '0 16px', border: 'none', fontWeight: 600, fontSize: 13 }}
@@ -336,7 +358,7 @@ export default function Payment() {
               orderId: pId,
               tier: credit?.deposit_tier || '',
               riskAmountCents: credit?.risk_amount_cents || 0,
-              returnPath: `/payment?type=rent&id=${pId}`,
+              returnPath: buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath }),
             }))}
           >
             {t("去微信完成评测")}
@@ -426,6 +448,9 @@ export default function Payment() {
       // #3405：维修服务单支付成功回维修单详情（与 weapp #2115 等价），
       // 不落通用 /success（该页为租赁口径文案 + 仅「返回首页」）。
       navigate(`/repair-service-detail?order_id=${orderIdForSuccess}`, { replace: true })
+    } else if (pType === 'rent' && paymentReturnPath) {
+      // #3833 D5: 租金支付带合法 return_path → 回到批量支付汇总页继续支付其余订单。
+      navigate(paymentReturnPath, { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }

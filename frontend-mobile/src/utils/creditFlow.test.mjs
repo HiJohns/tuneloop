@@ -13,7 +13,11 @@ import {
   isCreditSettled,
   shouldShowPaymentDeadlineHint,
   resolvePostOrderRoute,
+  resolveOrdersPostOrderRoute,
   resolveAssessmentEnabled,
+  buildPaymentRoute,
+  buildBatchPaymentPath,
+  safeReturnPath,
 } from './creditFlow.mjs'
 import { toWeappRoute } from '../platform/navigation.js'
 
@@ -237,4 +241,56 @@ test('#3072 证据 token', () => {
   out(`HINT_SHOW_OK=${showOk ? 1 : 0}`)
   out(`HINT_HIDE_OK=${hideOk ? 1 : 0}`)
   out(`HINT_OLD_CONDITION_RED=${oldConditionRed ? 1 : 0}`)
+})
+
+// #3833 R1: 批量下单路由唯一判定（>1 单进汇总页；单订单保持既有行为；首单负例）。
+test('#3833 resolveOrdersPostOrderRoute：4 单 → 批量汇总页，单订单保持既有判定', () => {
+  const out = (line) => process.stdout.write(`${line}\n`)
+  const orders = [
+    { order_id: 'o1', requires_assessment: false },
+    { order_id: 'o2', requires_assessment: true },
+    { order_id: 'o3', requires_assessment: true },
+    { order_id: 'o4', requires_assessment: true },
+  ]
+  const route = resolveOrdersPostOrderRoute({ orders })
+  assert.equal(route.kind, 'batch')
+  assert.equal(route.path, '/batch-payment?order_ids=o1,o2,o3,o4')
+  assert.deepEqual(route.orderIds, ['o1', 'o2', 'o3', 'o4'])
+  assert.equal(toWeappRoute(route.path).url, '/pages-weapp/batch-payment/index?order_ids=o1,o2,o3,o4')
+
+  const singlePay = resolveOrdersPostOrderRoute({ orders: [{ order_id: 'o1', requires_assessment: false }] })
+  assert.equal(singlePay.kind, 'payment')
+  assert.equal(singlePay.path, '/payment?type=rent&id=o1')
+
+  const singleAssess = resolveOrdersPostOrderRoute({ orders: [{ order_id: 'o1', requires_assessment: true }] })
+  assert.equal(singleAssess.kind, 'assessment')
+  assert.equal(singleAssess.path, '/credit-assessment?order_id=o1')
+
+  // 负例：旧的首单逻辑只跳首单支付，与批量汇总路由不同。
+  const oldFirstOnly = resolvePostOrderRoute({
+    orderId: orders[0].order_id,
+    requiresAssessment: orders[0].requires_assessment,
+  })
+  assert.equal(oldFirstOnly.path, '/payment?type=rent&id=o1')
+  assert.notEqual(oldFirstOnly.path, route.path)
+
+  // return_path 保留与安全校验（拒绝 // 与外部 URL）。
+  const returnPath = '/batch-payment?order_ids=o1,o2'
+  const payPath = buildPaymentRoute({ orderId: 'o1', returnPath })
+  const payParams = new URLSearchParams(payPath.split('?')[1])
+  assert.equal(payParams.get('return_path'), returnPath)
+  const assessPath = buildAssessmentRoute({ orderId: 'o1', returnPath })
+  assert.ok(assessPath.includes('return_path='))
+  assert.ok(!assessPath.includes('return_path=/batch-payment'))
+  assert.equal(safeReturnPath(returnPath), returnPath)
+  assert.equal(safeReturnPath('//evil.example/x'), '')
+  assert.equal(safeReturnPath('https://evil.example/x'), '')
+  assert.equal(buildBatchPaymentPath(['o1', 'o2']), '/batch-payment?order_ids=o1,o2')
+
+  out(`BATCH_ROUTE_KIND_BATCH=${route.kind === 'batch' ? 1 : 0}`)
+  out(`BATCH_ROUTE_IDS=${route.orderIds.length}`)
+  out(`BATCH_ROUTE_SINGLE_PAY=${singlePay.kind === 'payment' ? 1 : 0}`)
+  out(`BATCH_ROUTE_SINGLE_ASSESS=${singleAssess.kind === 'assessment' ? 1 : 0}`)
+  out(`BATCH_RETURN_PATH_PRESERVED=${payParams.get('return_path') === returnPath ? 1 : 0}`)
+  out(`BATCH_NEG_FIRST_ONLY_DIFF=${oldFirstOnly.path !== route.path ? 1 : 0}`)
 })

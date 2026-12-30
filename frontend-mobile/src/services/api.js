@@ -1,3 +1,4 @@
+import Taro from '@tarojs/taro'
 import { storage, session, cookie, request as platformRequest, downloadFile as platformDownloadFile, dialog, navigation, env, wxLogin as wxLoginCode, eventBus } from '../platform'
 import { isContextDrift } from '../utils/sessionContext'
 // #2497：错误出口必须经统一解析层，5xx 内部诊断（code>=50000 的中文 err 串）不得透传。
@@ -7,6 +8,53 @@ import { isPublicPath, shouldDegrade } from './authRouting.mjs'
 
 export { resolveErrorMessage, ERROR_CODE_MAP, ERROR_MESSAGE_MAP } from './errorMessages'
 export const publicRoutes = ['/', '/instrument', '/content', '/cart', '/success', '/callback', '/mall']
+
+// #3838: 注册页（profile-complete）单实例页面栈导航——重复点击/重复入口不再堆叠
+// 多个相同路由实例。纯决策函数便于单测；执行器读取 Taro 页面栈。
+function normalizePageRoute(entry) {
+  let raw = ''
+  if (typeof entry === 'string') raw = entry
+  else if (entry && typeof entry === 'object') raw = entry.route || entry.path || ''
+  return String(raw || '').split('?')[0].split('#')[0].replace(/^\/+|\/+$/g, '')
+}
+
+export function decideSinglePageNav(stackRoutes, targetUrl, options = {}) {
+  const target = normalizePageRoute(targetUrl)
+  if (!target) return { type: options.replace ? 'redirect' : 'navigate' }
+  const routes = (Array.isArray(stackRoutes) ? stackRoutes : []).map(normalizePageRoute)
+  if (routes.length > 0 && routes[routes.length - 1] === target) return { type: 'noop' }
+  const idx = routes.lastIndexOf(target)
+  if (idx >= 0) {
+    const delta = routes.length - 1 - idx
+    return delta > 0 ? { type: 'back', delta } : { type: 'noop' }
+  }
+  return { type: options.replace ? 'redirect' : 'navigate' }
+}
+
+export function openSinglePage(url, options = {}) {
+  let pages = []
+  try {
+    if (typeof Taro.getCurrentPages === 'function') {
+      const current = Taro.getCurrentPages()
+      if (Array.isArray(current)) pages = current
+    }
+  } catch {
+    pages = []
+  }
+  const stack = pages.map((p) => normalizePageRoute(p))
+  const action = decideSinglePageNav(stack, url, options)
+  if (action.type === 'noop') return action
+  if (action.type === 'back') {
+    Taro.navigateBack({ delta: action.delta })
+    return action
+  }
+  if (action.type === 'redirect') {
+    Taro.redirectTo({ url })
+    return action
+  }
+  Taro.navigateTo({ url })
+  return action
+}
 
 function isPublicRoute() {
   // #2326: 小程序 getCurrentPath() 返回 /pages-weapp/xxx/index，H5 可能带 query；
@@ -245,7 +293,7 @@ export async function resolveLogin(source = 'profile') {
         if (!session.getItem('post_auth_redirect')) {
           session.setItem('post_auth_redirect', '/checkout')
         }
-        navigation.navigateTo(`/pages-weapp/profile-complete/index?mode=member`)
+        openSinglePage(`/pages-weapp/profile-complete/index?mode=member`)
       }
       return false
     }
@@ -265,7 +313,7 @@ export async function resolveLogin(source = 'profile') {
           const statusResp = await platformRequest(`${env.apiBaseUrl}/auth/registration-sessions/me?session_id=${encodeURIComponent(pendingSid)}`)
           const statusResult = await statusResp.json()
           if (statusResult.code === 20000 && statusResult.data?.status === 'pending') {
-            navigation.navigateTo(`/pages-weapp/profile-complete/index?session_id=${pendingSid}`)
+            openSinglePage(`/pages-weapp/profile-complete/index?session_id=${pendingSid}`)
             return false
           }
           // Session gone or already completed → clear the stale marker.
@@ -274,7 +322,7 @@ export async function resolveLogin(source = 'profile') {
           session.removeItem('pending_registration_session')
         }
       }
-      navigation.navigateTo('/pages-weapp/profile-complete/index')
+      openSinglePage('/pages-weapp/profile-complete/index')
       return false
     }
     if (contexts.length === 1) {
@@ -689,12 +737,21 @@ export const appealsApi = {
   get: (id) => api.get(`/appeals/${id}`),
 }
 
+// #3824: optional scope/group query params. Without params the URL is unchanged
+// (backward compatible default = current login context on the server).
+const buildNotificationQuery = (params = {}) => {
+  const parts = []
+  if (params && params.scope) parts.push(`scope=${encodeURIComponent(params.scope)}`)
+  if (params && params.group) parts.push(`group=${encodeURIComponent(params.group)}`)
+  return parts.length ? `?${parts.join('&')}` : ''
+}
+
 export const notificationApi = {
-  list: () => api.get('/notifications'),
+  list: (params) => api.get(`/notifications${buildNotificationQuery(params)}`),
   detail: (id) => api.get(`/notifications/${id}`),
-  unreadCount: () => api.get('/notifications/unread-count'),
+  unreadCount: (params) => api.get(`/notifications/unread-count${buildNotificationQuery(params)}`),
   markRead: (id) => api.post(`/notifications/${id}/read`),
-  markAllRead: () => api.post('/notifications/mark-all-read'),
+  markAllRead: (params) => api.post(`/notifications/mark-all-read${buildNotificationQuery(params)}`),
 }
 
 export const contractsApi = {

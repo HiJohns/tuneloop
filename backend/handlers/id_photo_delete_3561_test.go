@@ -547,7 +547,8 @@ func TestIdPhotoDeleteWithdrawsPending3561(t *testing.T) {
 		}
 		loaded := f.loadUser3561(t, u.ID)
 		secondCleared = strVal3561(loaded.IdPhotoOther) == "" &&
-			loaded.IdPhotoOtherType == nil && loaded.IntroLetterURL == nil &&
+			loaded.IdPhotoOtherType != nil && *loaded.IdPhotoOtherType == "student" &&
+			loaded.IntroLetterURL == nil &&
 			!loaded.IdPhotoOtherVerified
 		secB := f.loadBatch3561(t, sec)
 		secondPendingRejected = secB.Status == "rejected" &&

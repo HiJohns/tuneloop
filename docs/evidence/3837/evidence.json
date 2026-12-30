@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3837,
+  "build": "1.0.f813f4b37e54",
+  "commit": "f813f4b37e547dbe0d04ca1071b6a93bfd44e691",
+  "dirty": false,
+  "plan_sha256": "94bc8c98e53c0ee73da17cb5ce5d918f0c30dde16882f346b14b6e1ed72e0eb6",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3837.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3837/R1-bind-spacing-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R1_SUCCESS_ALL_TEXTS_BLOCK=1` `R1_SUCCESS_MARGINS_KEPT=1` `R1_SUCCESS_TEXT_CENTER=1` `R1_SUCCESS_RETURN_BUTTON=1` `R1_ERROR_ALL_TEXTS_BLOCK=1` `R1_MERGE_ERROR_ALL_TEXTS_BLOCK=1` `R1_NEGATIVE_INLINE_ONLY_GUARD_REJECTS=1` `R1_VITEST_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "R1_SUCCESS_ALL_TEXTS_BLOCK=1 R1_SUCCESS_MARGINS_KEPT=1 R1_SUCCESS_TEXT_CENTER=1 R1_SUCCESS_RETURN_BUTTON=1 R1_ERROR_ALL_TEXTS_BLOCK=1 R1_MERGE_ERROR_ALL_TEXTS_BLOCK=1 R1_NEGATIVE_INLINE_ONLY_GUARD_REJECTS=1 R1_VITEST_EXIT=0 VERIFY_HIT=14 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "8 个 token 取断言列值",
+      "negative": "修复前 success/error/merge_error 任一 Text 缺 `display:block` → 对应 block token 为 0；success marginBottom/textAlign 丢失 → 对应 token 为 0；返回按钮缺失 → token 为 0；合成旧 inline 样式未被守卫拒绝 → 负例 token 为 0；任一用例失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "负例守卫通过：仅含 fontSize/marginBottom 无 display 的合成 span 与旧 success 源码片段均被 isBlockText / hasBlockStyleInSource 拒绝（R1_NEGATIVE_INLINE_ONLY_GUARD_REJECTS=1）；三状态真实渲染 DOM 的 Text 均为 display:block 且 vitest exit 0（R1_VITEST_EXIT=0）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3837.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3837/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R2_ESLINT_EXIT=0` `R2_ESLINT_UNDEF=0` `R2_TARGETED_SMOKE_EXIT=0` `R2_TARGETED_SMOKE_PASSED=1` `R2_WEAPP_BUILD_EXIT=0` `R2_WEAPP_RAW_HTML=0`；末行 `RESULT: PASS",
+      "actual": "R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_TARGETED_SMOKE_EXIT=0 R2_TARGETED_SMOKE_PASSED=1 R2_WEAPP_BUILD_EXIT=0 R2_WEAPP_RAW_HTML=0 VERIFY_HIT=14 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 `no-undef` 大于 0；6 文件定向 smoke 失败、无 passed 或含 failed；`build:weapp` 非 0 或缺产物；wxml 探针命中非 0 原生 HTML 标签 → 对应 token 失配或 exit 非 0",
+      "negative_result": "负例检查通过：ESLint no-undef=0，6 个定向 Bind page-smoke 全部通过（无 failed），fresh build:weapp exit 0 且 wxml 原生 HTML 标签探针计数为 0（R2_WEAPP_RAW_HTML=0）；未运行全量 smoke/全量 Go 套件。",
+      "pass": true
+    }
+  ]
+}
