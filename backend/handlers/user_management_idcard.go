@@ -104,7 +104,7 @@ func (h *UserManagementHandler) UpdateIdCard(c *gin.Context) {
 		return
 	}
 
-	services.Notify(db, user.TenantID, user.ID, "id_verify", "实名信息已采集",
+	services.NotifyCustomer(db, user.TenantID, user.ID, "id_verify", "实名信息已采集",
 		"平台已完成您的实名信息采集，请继续完成人脸信息采集", user.ID, "user")
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "success"})
@@ -181,7 +181,7 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 		return
 	}
 
-	services.Notify(db, user.TenantID, user.ID, "id_verify", "证件照未通过，请重新上传",
+	services.NotifyCustomer(db, user.TenantID, user.ID, "id_verify", "证件照未通过，请重新上传",
 		"您提交的身份证照片未通过审核，请重新上传清晰的证件照", user.ID, "user")
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "success"})

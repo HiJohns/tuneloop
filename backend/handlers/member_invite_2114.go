@@ -329,7 +329,7 @@ func ApproveInvite(c *gin.Context) {
 	}
 
 	if inv.InviteeUserID != nil {
-		services.Notify(db, tenantID, *inv.InviteeUserID, "staff_invite", "加入邀请",
+		services.NotifyStaff(db, tenantID, inv.OrgID, *inv.InviteeUserID, "staff_invite", "加入邀请",
 			"你收到一个加入邀请，是否接受？", inv.ID, "staff_invite", "staff_invite")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": "pending"}})
@@ -374,7 +374,7 @@ func RejectInvite(c *gin.Context) {
 	}
 
 	if inv.RequestedBy != nil {
-		services.Notify(db, tenantID, *inv.RequestedBy, "invite_rejected", "邀请申请被拒绝",
+		services.NotifyStaff(db, tenantID, inv.OrgID, *inv.RequestedBy, "invite_rejected", "邀请申请被拒绝",
 			"你的成员邀请申请未获批准"+"："+req.Reason, inv.ID, "staff_invite", "info")
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": "rejected"}})
@@ -469,7 +469,7 @@ func InviteToMerchant(c *gin.Context) {
 		return
 	}
 	if invitee != nil {
-		services.Notify(db, tenantID, invitee.ID, "staff_invite", "加入商户邀请",
+		services.NotifyStaff(db, tenantID, inv.OrgID, invitee.ID, "staff_invite", "加入商户邀请",
 			fmt.Sprintf("邀请你加入「%s」，是否接受？", merchant.Name), inv.ID, "staff_invite", "staff_invite")
 	}
 
@@ -539,7 +539,7 @@ func InvitePlatformStaff(c *gin.Context) {
 		return
 	}
 	if invitee != nil {
-		services.Notify(db, tenantID, invitee.ID, "staff_invite", "平台邀请",
+		services.NotifyStaff(db, tenantID, inv.OrgID, invitee.ID, "staff_invite", "平台邀请",
 			"邀请你加入平台，是否接受？", inv.ID, "staff_invite", "staff_invite")
 	}
 

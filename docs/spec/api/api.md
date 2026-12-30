@@ -925,8 +925,8 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；`kind=identity` 参与派生（#3166） |
-| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），`kind=identity` 不参与派生（#3836，历史证件复审批次），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；#3836：存在最近 `identity_invalidated` 审计时仅接受 `submitted_at` 晚于该失效时间的人脸批次，旧批次（含失效前 `approved` / `rejected` / `pending`）不参与派生；主证件替换/删除后双面齐派生 `uploaded`、缺面派生 `none`，直到新的 `POST /api/user/face-capture` 批次提交 |
+| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 与 `kind=identity` 批次不参与，且忽略最近 `identity_invalidated` 之前的旧批次（#3836 同 `id_verify_status` 谓词）；兼容新增字段，旧客户端忽略 |
 | `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；#3562：第二证件类型恢复必选，`GET /api/users/me` 返回 `id_photo_other_type` 当前值（历史空值可为 null） |
 | `id_photo_other_reject_reason` | string | #3518：仅 `id_photo_other_status=rejected` 时为最新 `second_doc` 批次 `reject_reason` 去除首尾空白；其它状态恒为 `""`；兼容新增字段，旧客户端忽略；不得重新引入类型写入 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
@@ -6017,7 +6017,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: 上传身份证照片（multipart/form-data）
 
-**#3166/#3517（证件变更复审回流与全部入口一致）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化、`PUT /api/admin/user-management/:id` 替换/清空与同值 no-op），若用户已采录（`real_name`+`id_card_no`）、双面齐备且无任何 `status=pending` 批次 → 幂等投递 `kind=identity`、`status=pending` 批次供员工复审；删除任一面后双面不齐故不成批；未采录用户首次上传不入队；已有待审批次时不抢占、不新建。审核 approve `kind=identity` 恢复 `face_verified=true`、`face_verify_method=manual`。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。#3517：`PUT /admin/user-management/:id` 照片字段按归一化 key 比较，仅值实际变化写归一化 key 并同事务触发失效/回流；同值仅照片字段返回 `20000` 成功 no-op。
+**#3517/#3836（证件变更后重新人脸核身，取代 #3166 回流）**: `side=front|back` 写入后（以及 `DELETE /api/user/id-photo`、admin 版上传/删除、`PUT /api/users/me` 照片键实际变化、`PUT /api/admin/user-management/:id` 替换/清空与同值 no-op），主证件替换/删除在同一事务内置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次、写 `identity_invalidated` 审计并发通知；**不再投递 `kind=identity` 批次**（#3836），双面齐派生 `uploaded`、任一面缺失派生 `none`，必须重新完成 `POST /api/user/face-capture` 人脸采集并审核通过后才恢复实名；旧人脸批次（含失效前 approved/rejected/pending）不参与新状态/审核。审核 approve `kind=identity` 一律 `409/40900` 拒绝（固定消息 `该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核`）。`40310` 的 `data.reasons` 仍为 `["no_id_photo" | "not_verified"]`，不新增第二证件相关 reason（第二证件门槛另案）。#3517：`PUT /admin/user-management/:id` 照片字段按归一化 key 比较，仅值实际变化写归一化 key 并同事务触发失效；同值仅照片字段返回 `20000` 成功 no-op。
 
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
@@ -6279,9 +6279,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **字段说明**:
-- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），第二证件状态另由 `users.id_photo_other_verified` 承载
+- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），`kind=identity` 不参与（#3836），第二证件状态另由 `users.id_photo_other_verified` 承载；存在最近 `identity_invalidated` 审计时仅接受 `submitted_at` 晚于该失效时间的新采集批次（#3836）
 - `face_verify_method`: tencent/manual/null
-- `latest_batch`: 仅当存在**人脸/自拍批次**时返回（只取 `kind != second_doc` 的最新一条）；只有第二证件复审批次时该字段缺省（#3314）
+- `latest_batch`: 仅当存在**有效人脸/自拍批次**时返回（排除 `kind=second_doc` 与 `kind=identity`，且忽略最近 `identity_invalidated` 之前的旧批次，#3314/#3836）；只有第二证件复审批次、历史 identity 或失效前旧批次时该字段缺省
 - `latest_batch.status`：批次状态枚举（创建/追加后固定为 `pending`，人工/自动审核后为 `approved`/`rejected` 等审核结果值；**不是**用户五态 `pending_review`）。前端恢复判定与陈旧 marker 清理均以 `latest_batch.status === 'pending'` 为准
 - `latest_batch.has_image` / `latest_batch.has_video`（#3491，boolean）：批次素材完整度，唯一来源 = `media_assets` 中 `source_type=face_capture` 且 `source_id=batch_id` 的 `file_type` 是否包含 `image` / `video`。旧客户端忽略新增字段向后兼容。**查询失败不得猜为 false**：素材查询出错时状态接口显式返回 `50000 查询人脸采集素材状态失败`（HTTP 500）；前端收到非 20000/字段缺失/非布尔时显示「上传状态查询失败，请重试」+ 重试入口。`latest_batch` 字段缺省视为无批次（正常）。
 
@@ -6293,9 +6293,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **证件照分组（#3548）**：审核队列的 `id_photos` 按批次 `kind` 返回——`registration` / `identity` 仅返回身份证正面/反面（`id_photo_front` / `id_photo_back`），`second_doc` 仅返回第二证件照（`id_photo_other`），不再把三张混入同一数组。
 
-**空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration` / `identity`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
+**空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
 
-**最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
+**历史 identity 过滤（#3836）**：队列查询与 `total` 均过滤 `kind=identity`（历史证件复审批次不再展示/计数）；服务启动时 `WithdrawLegacyIdentityReviewBatches` 幂等将存量 pending `kind=identity` 置 `rejected`（固定 reason `证件复审已改为重新人脸核身，请重新完成人脸识别`）。
+
+**最近核身/注册核身批次素材（#3518/#3836）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条有效人脸批次（`kind` 非 `second_doc` 且非 `identity`，且 `submitted_at` 晚于最近 `identity_invalidated`，含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
 
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离
 
@@ -6402,6 +6404,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
+- **approve 服务端兜底（#3836）**：非 `second_doc` 批次 approve 在写事务前校验——`kind=identity` 一律 `409` + `code=40900` + 固定消息 `该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核`；存在最近 `identity_invalidated` 时，批次 `submitted_at` 必须晚于该失效时间（否则 `409/40900` + `证件已变更，该批次人脸素材已失效，请重新采集人脸后审核`），且该批次必须存在至少一条 `media_assets`（`source_type=face_capture`、`source_id=batch_id`；否则 `409/40900` + `未找到本次证件变更后新采集的人脸素材，禁止通过实名审核`）。拒绝时不改 `face_verified`、批次保持 `pending`；无失效历史的存量 `registration` 批次维持既有 approve 行为。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
 - reject → 批次 rejected + 结构化顾客可见文案（顾客可重新采集新批次）；`#3547`：标准 4 类文案恒为 `<类型标签>：<顾客指引>`（**不追加** `（审核备注：<reason>）`，员工可选备注仅写入审计快照 `audit_logs.details.reject_note`），仅 `reject_code=other` 追加 `（审核备注：<reason>）`；`#3604/#3828`：文案按 `batch.kind` 分流——`kind=second_doc` 使用用户所选证件类型语义（`secondDocTypeLabel`：`student→学生证`、`teacher→教职工证`、`work→工作证`、`other→其他证件`，历史空/未知类型回退「第二证件」且不输出内部英文码；如 `work` + `id_photo_unclear` → `工作证照片不清晰或不完整：请重新上传清晰、完整的工作证照片`；`other` 保持「其他（见审核备注）」），`face_capture_batches.reject_reason`、审计快照 `reject_reason`、审核历史 `reject_reason` 与通知正文同源复用 `rejectText`，`registration`/`identity` 逐字保持原身份证/人脸口径
 - **审核结果通知（#3545/#3828）**: 事务提交后按 `batch.kind` 发系统通知（`ntype=id_verify`、`ref_id=user_id`、`ref_type=user`；不新增通知类型、不改前端 `typeConfig`、无需数据迁移）；`kind=second_doc` 按用户所选证件类型 `users.id_photo_other_type` 生成具体类型名（`secondDocTypeLabel`：`student→学生证`、`teacher→教职工证`、`work→工作证`、`other→其他证件`；历史空/未知类型回退「第二证件」且不输出内部英文码），approve 标题「您的<类型>认证已通过」/正文「您的<类型>已审核通过」（如 `student` → 标题「您的学生证认证已通过」/正文「您的学生证已审核通过」），reject 标题「您的<类型>审核未通过，请重新提交」/正文「您的<类型>审核未通过，请重新提交。原因：<rejectText>」（如 `teacher` → 标题「您的教职工证审核未通过，请重新提交」），不得出现「人脸核身」「实名认证已通过/未通过」表述；其余 `kind` 保持既有人脸核身通知文案不变；`second_doc` 审核只更新 `id_photo_other_verified`，不改变 `face_verified` 与 `id_verify_status` 五态派生
@@ -6981,7 +6984,7 @@ POST /api/appeals/:id/agree
 
 | 接口 | 说明 |
 |------|------|
-| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read` | 系统消息列表/详情/已读（handler 按 user_id 过滤）。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858/#3709，字段与订单详情 `damage` 面板同源：`damage_amount` / `actual_rent_amount` / `shipping_fee` / `deposit` / `paid_total`（支付期实收现金，不含乐币）/ `payable_total` / `refund`（现金应退）/ `shortfall`（现金应补缴）/ `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` / `cash_refundable_gross` / `payable_shortfall_gross` / `status` 等，金额全部分、乐币点分列；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流；`refund`/`shortfall` 仅现金，乐币退还由 `points_refund`/`points_refund_cents` 单列，不得混加为「应退 ¥7/应退款 ¥9」类混合数字 |
+| `GET /api/notifications`、`GET /api/notifications/:id`、`POST /api/notifications/:id/read`、`POST /api/notifications/mark-all-read`、`GET /api/notifications/unread-count` | 系统消息列表/详情/已读（#3824 服务端按当前账号 + 登录上下文过滤，不依赖前端隐藏）。`GET /api/notifications`、`GET /api/notifications/unread-count`、`POST /api/notifications/mark-all-read` 支持 `scope=current\|all`（默认 `current`）与 `group=all\|customer\|org\|legacy`（仅 `scope=all` 可用，其余返回 400/40002）；`current` 在顾客上下文（无 org）匹配 `audience=customer`，组织上下文匹配 `audience=staff AND org_id=当前组织`；`all` 返回本人全部通知（跨组织/顾客），`legacy`（存量 NULL/空 audience）只在 `all` 出现并标注「历史通知」；未读数与全部已读复用同一谓词（默认仅当前上下文，`scope=all` 显式全量）。列表每项新增 `audience`（`customer\|staff\|legacy`）、`source_group`、`source_type`、`source_name`、`source_id`（来源标注：顾客 / 网点 / 商户 / 组织 / 历史通知）。详情/单条已读仅本人可读，不因上下文切换丢失全量入口；不新增路由。详情响应 `data.ref` 在 `ref_type=damage_report` 时额外挂载 `ref.damage`（#1858/#3709，字段与订单详情 `damage` 面板同源：`damage_amount` / `actual_rent_amount` / `shipping_fee` / `deposit` / `paid_total`（支付期实收现金，不含乐币）/ `payable_total` / `refund`（现金应退）/ `shortfall`（现金应补缴）/ `points_used` / `points_cap` / `points_consumed` / `points_refund` / `points_refund_cents` / `net_cash` / `net_cash_direction` / `cash_refundable_gross` / `payable_shortfall_gross` / `status` 等，金额全部分、乐币点分列；#3617 起 `photos` 仅当前订单本次验收照片——订单关联优先 + legacy 报告时间窗口回退，详见 `docs/cases/lease.md`）——消息详情据此展示结算方向并决定同意后分流；`refund`/`shortfall` 仅现金，乐币退还由 `points_refund`/`points_refund_cents` 单列，不得混加为「应退 ¥7/应退款 ¥9」类混合数字 |
 | `POST /api/repair-appeals` | 顾客维修工单申诉（列表/关闭/审核等仍为员工接口） |
 | `POST /api/appeals`、`POST /api/appeals/:id/agree` | 顾客定损申诉/同意 |
 | `GET /api/orders/by-instrument-sn` | 乐器详情页"当前租赁中"（顾客/员工共用） |

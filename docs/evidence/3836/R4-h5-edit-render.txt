@@ -1,0 +1,14 @@
+# build=1.0.fc474ac90100 # commit=fc474ac90100eec1762706ba04de9ed25c488942 # dirty=false
+# FIX_REF=fc474ac90100eec1762706ba04de9ed25c488942
+# #3836 R4：H5 编辑资料页重传后真实渲染（待完成人脸识别 + CTA + 失效提示，无待审核文案）
+# vitest  Test Files  1 passed (1)
+# vitest       Tests  1 passed | 1 skipped (2)
+# vitest identity-reverify-3836.test.jsx -t 'H5 identity reverify' exit=0
+H5_REUPLOAD_UPLOADED_SHOWS_PENDING_FACE=1
+H5_REUPLOAD_NO_PENDING_REVIEW_COPY=1
+H5_REUPLOAD_CTA_VISIBLE=1
+H5_REUPLOAD_CTA_NAVIGATES=1
+H5_INVALIDATED_HINT_VISIBLE=1
+H5_RENDER_ERRORS=0
+R4_EXIT=0
+RESULT: PASS

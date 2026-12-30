@@ -304,6 +304,7 @@ func (h *InvoiceHandler) Submit(c *gin.Context) {
 				notif := models.Notification{
 					TenantID:   anchor,
 					OrgID:      anchor,
+					Audience:   models.NotificationAudienceStaff,
 					UserID:     merchant.AdminUID,
 					Type:       "invoice",
 					Title:      "新的发票申请",

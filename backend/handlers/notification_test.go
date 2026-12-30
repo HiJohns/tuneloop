@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -35,6 +36,7 @@ func setupNotificationTest(t *testing.T) *gin.Engine {
 	router.GET("/api/user/notifications/unread-count", GetUnreadCount)
 	router.POST("/api/user/notifications/:id/read", MarkNotificationRead)
 	router.POST("/api/user/notifications/read-all", MarkAllNotificationsRead)
+	router.POST("/api/user/notifications/mark-all-read", MarkAllNotificationsRead)
 	return router
 }
 
@@ -62,11 +64,19 @@ func TestGetNotifications_MapsJWTSubToLocalID(t *testing.T) {
 	localID := createNotifyUser(t, notifyJWTSub)
 	require.NoError(t, db.Create(&models.Notification{
 		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
-		RefID: uuid.New().String(), Title: "n1", Status: "unread",
+		Audience: models.NotificationAudienceCustomer,
+		RefID:    uuid.New().String(), Title: "n1", Status: "unread",
 	}).Error)
 	require.NoError(t, db.Create(&models.Notification{
 		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: uuid.New().String(), Type: "order",
-		RefID: uuid.New().String(), Title: "other-user", Status: "unread",
+		Audience: models.NotificationAudienceCustomer,
+		RefID:    uuid.New().String(), Title: "other-user", Status: "unread",
+	}).Error)
+	// #3824: pre-audience legacy row must not leak into the default
+	// (current-context) list; it is only visible under scope=all.
+	require.NoError(t, db.Create(&models.Notification{
+		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
+		RefID: uuid.New().String(), Title: "legacy-row", Status: "unread",
 	}).Error)
 
 	w := httptest.NewRecorder()
@@ -83,8 +93,28 @@ func TestGetNotifications_MapsJWTSubToLocalID(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
-	require.Len(t, resp.Data.List, 1, "only the local-user's notification is visible")
+	require.Len(t, resp.Data.List, 1, "only the local-user's current-context notification is visible")
 	require.Equal(t, "n1", resp.Data.List[0].Title)
+
+	wAll := httptest.NewRecorder()
+	router.ServeHTTP(wAll, httptest.NewRequest("GET", "/api/user/notifications?scope=all", nil))
+	require.Equal(t, http.StatusOK, wAll.Code)
+	var allResp struct {
+		Code int `json:"code"`
+		Data struct {
+			List []struct {
+				Title    string `json:"title"`
+				Audience string `json:"audience"`
+			} `json:"list"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(wAll.Body.Bytes(), &allResp))
+	require.Len(t, allResp.Data.List, 2, "scope=all returns own rows including legacy")
+	titles := map[string]string{}
+	for _, item := range allResp.Data.List {
+		titles[item.Title] = item.Audience
+	}
+	require.Equal(t, "legacy", titles["legacy-row"])
 }
 
 func TestGetNotifications_NoLocalUser_ReturnsEmptyListNotError(t *testing.T) {
@@ -111,9 +141,15 @@ func TestGetUnreadCount_MapsJWTSubToLocalID(t *testing.T) {
 	for _, status := range []string{"unread", "unread", "read"} {
 		require.NoError(t, db.Create(&models.Notification{
 			TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
-			Title: "c-" + status, RefID: uuid.New().String(), Status: status,
+			Audience: models.NotificationAudienceCustomer,
+			Title:    "c-" + status, RefID: uuid.New().String(), Status: status,
 		}).Error)
 	}
+	// #3824: an unmarked legacy unread row must not be counted in the current context.
+	require.NoError(t, db.Create(&models.Notification{
+		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
+		Title: "legacy-unread", RefID: uuid.New().String(), Status: "unread",
+	}).Error)
 
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest("GET", "/api/user/notifications/unread-count", nil))
@@ -145,12 +181,14 @@ func TestMarkNotificationRead_ScopedToLocalUser(t *testing.T) {
 	localID := createNotifyUser(t, notifyJWTSub)
 	notif := models.Notification{
 		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
-		RefID: uuid.New().String(), Title: "mine", Status: "unread",
+		Audience: models.NotificationAudienceCustomer,
+		RefID:    uuid.New().String(), Title: "mine", Status: "unread",
 	}
 	require.NoError(t, db.Create(&notif).Error)
 	other := models.Notification{
 		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: uuid.New().String(), Type: "order",
-		RefID: uuid.New().String(), Title: "theirs", Status: "unread",
+		Audience: models.NotificationAudienceCustomer,
+		RefID:    uuid.New().String(), Title: "theirs", Status: "unread",
 	}
 	require.NoError(t, db.Create(&other).Error)
 
@@ -169,6 +207,52 @@ func TestMarkNotificationRead_ScopedToLocalUser(t *testing.T) {
 	var otherAfter models.Notification
 	require.NoError(t, db.Where("id = ?", other.ID).First(&otherAfter).Error)
 	require.Equal(t, "unread", otherAfter.Status, "must NOT mark another user's notification read")
+}
+
+func TestMarkAllNotificationsRead_CurrentContextOnly(t *testing.T) {
+	router := setupNotificationTest(t)
+	db := database.GetDB()
+
+	localID := createNotifyUser(t, notifyJWTSub)
+	customer := models.Notification{
+		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
+		Audience: models.NotificationAudienceCustomer,
+		RefID:    uuid.New().String(), Title: "customer-unread", Status: "unread",
+	}
+	legacy := models.Notification{
+		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
+		RefID: uuid.New().String(), Title: "legacy-unread", Status: "unread",
+	}
+	staff := models.Notification{
+		TenantID: notifyTenantUUID, OrgID: notifyTenantUUID, UserID: localID, Type: "order",
+		Audience: models.NotificationAudienceStaff,
+		RefID:    uuid.New().String(), Title: "staff-unread", Status: "unread",
+	}
+	require.NoError(t, db.Create(&customer).Error)
+	require.NoError(t, db.Create(&legacy).Error)
+	require.NoError(t, db.Create(&staff).Error)
+
+	// Default (no params) only marks the current context (customer) rows.
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest("POST", "/api/user/notifications/mark-all-read", nil))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, "read", reloadNotificationStatus(t, db, customer.ID))
+	require.Equal(t, "unread", reloadNotificationStatus(t, db, legacy.ID), "legacy row must remain untouched")
+	require.Equal(t, "unread", reloadNotificationStatus(t, db, staff.ID), "staff row must remain untouched")
+
+	// Explicit scope=all marks every own unread row.
+	wAll := httptest.NewRecorder()
+	router.ServeHTTP(wAll, httptest.NewRequest("POST", "/api/user/notifications/mark-all-read?scope=all", nil))
+	require.Equal(t, http.StatusOK, wAll.Code, wAll.Body.String())
+	require.Equal(t, "read", reloadNotificationStatus(t, db, legacy.ID))
+	require.Equal(t, "read", reloadNotificationStatus(t, db, staff.ID))
+}
+
+func reloadNotificationStatus(t *testing.T, db *gorm.DB, id string) string {
+	t.Helper()
+	var n models.Notification
+	require.NoError(t, db.Where("id = ?", id).First(&n).Error)
+	return n.Status
 }
 
 func TestLocalUserID_ReadOnlyNoShadowCreation(t *testing.T) {

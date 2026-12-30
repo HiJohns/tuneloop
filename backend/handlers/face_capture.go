@@ -220,10 +220,11 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 	idVerifyStatus := deriveIdVerifyStatus(db, &localUser)
 
 	var batch models.FaceCaptureBatch
-	// #3314：latest_batch 只取人脸批次（排除 second_doc 第二证件复审批次），
-	// 与五态派生同源谓词；无（人脸）批次时不返回该字段。
-	batchFound := db.Where("user_id = ? AND "+faceBatchKindPredicate, localUser.ID, faceCaptureKindSecondDoc).
-		Order("submitted_at DESC").First(&batch).Error == nil
+	// #3314/#3836：latest_batch 只取有效人脸批次（排除 second_doc/identity，
+	// 且忽略最近主证件失效前的旧批次），与五态派生同源谓词；无有效批次时不返回。
+	batchFound := applyFaceBatchEligibility(
+		db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", localUser.ID),
+	).Order("submitted_at DESC").First(&batch).Error == nil
 
 	data := gin.H{
 		"id_verify_status":   idVerifyStatus,

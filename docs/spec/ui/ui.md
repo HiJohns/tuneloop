@@ -954,14 +954,14 @@ API 来源：
 | 已认证 | `face_verified=true` 且正反面齐 | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517） |
 | 缺正反面（置灰占位） | 未认证且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
 | 已上传待采集 | 正反面齐且 `id_verify_status=uploaded`（或首帧空值） | 「身份证照片已上传」+「待完成人脸识别」（琥珀色标题，**非红色**） | 「发起人脸识别」CTA |
-| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
+| 待审核 | 正反面齐且 `id_verify_status=pending_review`（仅限真实新采集的人脸批次待审，#3836） | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
 | 已拒绝 | 正反面齐且 `id_verify_status=rejected` | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」） | 「发起人脸识别」CTA（重新发起入口） |
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
 **认证非一次性：删除/替换证件照后的状态回退与第二证件刷新（#3517）**：
 - `face_verified=true` 用户删除正面/反面任一张并刷新后，立即回退为置灰占位「上传身份证正反面后开启实名认证」（`id_verify_status=none`），不再显示已认证；
-- 已认证用户替换任一面并刷新后不再显示已认证：若 `id_verify_status=pending_review`（#3166 回流）显示「⏳ 实名认证待审核」，若 `uploaded` 显示「身份证照片已上传 / 待完成人脸识别 / 发起人脸识别」；
+- 已认证用户替换任一面并刷新后不再显示已认证：#3836 起不再回流 `pending_review`——主证件变更后（`identity_invalidated_at` 存在且 `face_verified=false`）双面齐统一显示「身份证照片已上传 / 待完成人脸识别 / 发起人脸识别」CTA（`uploaded`），并保留失效提示条「证件已变更，需重新完成实名核身」；不得显示「⏳ 实名认证待审核 / 已提交人脸采样」，只有真实新采集的人脸批次待审时才显示 `pending_review`；
 - 删除/替换第二证件不改变已认证绿卡（仅触发刷新 `GET /api/users/me` 第二证件态，本地 `id_photo_other` 与 `id_photo_other_verified` 同步重置）；
 - 数据来源为 `GET /api/users/me` 即时刷新，删除/替换后无需重新进入页面。
 
@@ -1954,6 +1954,7 @@ API 来源：
 - **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
   `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 租赁中`；
   **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- #3824：Profile 未读角标只显示**当前登录上下文未读**（`GET /api/notifications/unread-count` 默认 `scope=current`，不混入「全部消息」未读）；在 `loginSuccess`（登录点切换）后立即刷新，避免沿用上一身份未读
 - Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
@@ -4599,8 +4600,10 @@ components/
 > **历史口径（#2939）**：由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；错误文案/透出规则保持。v2 起改由 lookup 结果驱动表单为后续收敛方向。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
-- **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
+- **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询；#3824 默认 `scope=current`，只反映当前组织上下文，不把全量未读当工作台 badge）
 - **下拉列表**（`GET /api/notifications`）：类型标签（邀请申请 / 申请被拒 / 加入邀请 / **转出申请** / **转出申请已提交** / **转出通过** / **转出被拒**，后者 4 类为 #3623 转出通知）+ 标题 + 内容 + 未读高亮；「全部已读」（`POST /api/notifications/mark-all-read`）
+- **#3824 上下文视图**：默认展示「当前组织」（`scope=current`，顾客上下文只显示顾客通知、组织上下文只显示当前组织员工通知）；提供「全部消息」切换（`scope=all`，本人跨组织与顾客通知）及来源标注（`source_name`：顾客 / 网点 / 商户 / 历史通知）；「全部已读」按当前 scope 传参（`scope=current` 或 `scope=all`），不触碰其他上下文未读
+- **移动端消息页（`/messages`，H5/weapp 共用 `Messages.jsx`，#3824）**：两个 Taro tab「当前身份」（默认，`scope=current`）与「全部消息」（`scope=all`）；全部消息顶部来源筛选 chips `全部 / 顾客 / 组织 / 历史`（`group=customer|org|legacy`），列表渲染 `source_name` 徽标；「全部已读」按当前视图与筛选发同 scope/group 参数，成功后 `eventBus.emit('unreadSync')`；不使用原生 HTML 交互/媒体标签
 - **动作直达**：点击项 `POST /api/notifications/:id/read` 标记已读；`action_type=invite_manage` → 跳 `/staff/invites`；`staff_invite`（被邀请人）提示在移动端「我的 → 系统消息」处理。
 - **转出申请通知（#3724）**：通知标题/正文必须包含**目标成员姓名 + 申请网点名**；`type=member_transfer_application` → 跳 `/staff/invites?tab=transfer`（转出申请 Tab）；`type=member_transfer_requested` / `member_transfer_approved` / `member_transfer_rejected` 为信息通知（`action_type=info`），不展示「去处理」、点击只标已读不跳转（兼容修复前旧数据 `action_type=invite_manage` 的三类结果通知同样不跳转）；`action_type=invite_manage` 的邀请申请仍跳 `/staff/invites`。
 - **维修服务通知直达（#3656）**：`action_type` 为 `repair_svc_quote` / `repair_svc_receive` / `repair_svc_review` / `repair_svc_adjust` / `repair_svc_declined` / `repair_svc_reassign`，或 `ref_type=repair_service`（含 `info` 的顾客已寄出/商户管理员通知）时，先标已读再跳 `/repair/requests?tab=service&order_id=<ref_id>`（`ref_id` 缺省取 `action_data.repair_id`，仍缺则回退 `/repair/requests?tab=service`，不得点击无响应）。

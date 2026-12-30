@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3836,
+  "build": "1.0.fc474ac90100",
+  "commit": "fc474ac90100eec1762706ba04de9ed25c488942",
+  "dirty": false,
+  "plan_sha256": "cc5cd3dc44097a4695a10274789636ff821896d4971cff31de9c87f0693d744e",
+  "environment": "heavy node worktree (branch issue-3836, base origin/develop fd39ec984); Go 1.22.5; Node v22.23.5; Vitest jsdom + @testing-library/react real render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3836.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R1-reverify-state-machine.txt"
+      ],
+      "assert": "`R1_EXIT=0` `ALL_PATHS_NO_IDENTITY_BATCH=1` `REUPLOAD_STATUS_UPLOADED=1` `DELETE_STATUS_NONE=1` `OLD_FACE_BATCH_IGNORED=1` `NEW_CAPTURE_PENDING_REVIEW=1` `NEW_FACE_APPROVE_RESTORES_VERIFIED=1` `ORDER_GATE_NOT_REVIEWING=1`",
+      "actual": "ALL_PATHS_NO_IDENTITY_BATCH=1 REUPLOAD_STATUS_UPLOADED=1 DELETE_STATUS_NONE=1 OLD_FACE_BATCH_IGNORED=1 NEW_CAPTURE_PENDING_REVIEW=1 NEW_FACE_APPROVE_RESTORES_VERIFIED=1 ORDER_GATE_NOT_REVIEWING=1 R1_EXIT=0 RESULT: PASS",
+      "expected": "同左（token 全为 1 且 exit 0）",
+      "negative": "重传/删除/管理端/PUT 任一路径产生 kind=identity pending、重传后状态非 uploaded、旧 approved/rejected 批次被派生选中、新采集后非 pending_review、下单文案含审核中 → 对应 token 非 1 或 EXIT 非 0 即 FAIL；自检 FAIL/ERROR/MISMATCH/ANOMALY 进入 failures 判红",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3836.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R2-review-guard.txt"
+      ],
+      "assert": "`R2_EXIT=0` `APPROVE_IDENTITY_BLOCKED=1` `APPROVE_IDENTITY_NOT_VERIFIED=1` `APPROVE_IDENTITY_BATCH_STILL_PENDING=1` `APPROVE_PRE_INVALIDATION_BLOCKED=1` `APPROVE_NO_MEDIA_BLOCKED=1` `APPROVE_NEW_FACE_ALLOWED=1`",
+      "actual": "APPROVE_IDENTITY_BLOCKED=1 APPROVE_IDENTITY_NOT_VERIFIED=1 APPROVE_IDENTITY_BATCH_STILL_PENDING=1 APPROVE_PRE_INVALIDATION_BLOCKED=1 APPROVE_NO_MEDIA_BLOCKED=1 APPROVE_NEW_FACE_ALLOWED=1 R2_EXIT=0 RESULT: PASS",
+      "expected": "同左（token 全为 1 且 exit 0）",
+      "negative": "identity 批次被 approve 返回 200 或置 face_verified=true、失效前/无素材批次通过、拒绝后 batch 状态非 pending、新采集有效批次无法通过 → 对应 token 非 1 或 EXIT 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3836.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R3-legacy-cleanup-consistency.txt"
+      ],
+      "assert": "`R3_EXIT=0` `LEGACY_IDENTITY_CLEANUP_REJECTED=1` `LEGACY_IDENTITY_CLEANUP_IDEMPOTENT=1` `QUEUE_HIDES_IDENTITY=1` `QUEUE_TOTAL_EXCLUDES_IDENTITY=1` `BULK_DERIVE_AFTER_INVALIDATION_UPLOADED=1` `HASPENDING_IGNORES_IDENTITY=1` `STATUS_LATEST_BATCH_PRE_INVALIDATION_HIDDEN=1`",
+      "actual": "LEGACY_IDENTITY_CLEANUP_REJECTED=1 LEGACY_IDENTITY_CLEANUP_IDEMPOTENT=1 QUEUE_HIDES_IDENTITY=1 QUEUE_TOTAL_EXCLUDES_IDENTITY=1 BULK_DERIVE_AFTER_INVALIDATION_UPLOADED=1 HASPENDING_IGNORES_IDENTITY=1 STATUS_LATEST_BATCH_PRE_INVALIDATION_HIDDEN=1 R3_EXIT=0 RESULT: PASS",
+      "expected": "同左（token 全为 1 且 exit 0）",
+      "negative": "清理未将 pending identity 置 rejected 或重复调用非 0、队列 list/total 包含 identity、批量派生非 uploaded、hasPending 计入 identity、status.latest_batch 返回失效前旧批次 → 对应 token 非 1 或 EXIT 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3836.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R4-h5-edit-render.txt"
+      ],
+      "assert": "`R4_EXIT=0` `H5_REUPLOAD_UPLOADED_SHOWS_PENDING_FACE=1` `H5_REUPLOAD_NO_PENDING_REVIEW_COPY=1` `H5_REUPLOAD_CTA_VISIBLE=1` `H5_REUPLOAD_CTA_NAVIGATES=1` `H5_INVALIDATED_HINT_VISIBLE=1` `H5_RENDER_ERRORS=0`",
+      "actual": "H5_REUPLOAD_UPLOADED_SHOWS_PENDING_FACE=1 H5_REUPLOAD_NO_PENDING_REVIEW_COPY=1 H5_REUPLOAD_CTA_VISIBLE=1 H5_REUPLOAD_CTA_NAVIGATES=1 H5_INVALIDATED_HINT_VISIBLE=1 H5_RENDER_ERRORS=0 R4_EXIT=0 RESULT: PASS",
+      "expected": "同左（渲染 token 全为 1，errors=0，exit 0）",
+      "negative": "H5 实际 DOM 缺少「待完成人脸识别」或 CTA、出现「已提交人脸采样」/「实名认证待审核」、CTA 点击未导航到 /face-verify、失效提示条缺失、render 捕获到 JS 错误或 @testing-library/react render() 抛错 → 对应 token 非期望或 EXIT 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3836.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R5-weapp-edit-render.txt"
+      ],
+      "assert": "`R5_EXIT=0` `WEAPP_REUPLOAD_UPLOADED_SHOWS_PENDING_FACE=1` `WEAPP_REUPLOAD_NO_PENDING_REVIEW_COPY=1` `WEAPP_REUPLOAD_CTA_VISIBLE=1` `WEAPP_REUPLOAD_CTA_NAVIGATES=1` `WEAPP_INVALIDATED_HINT_VISIBLE=1` `WEAPP_RENDER_ERRORS=0`",
+      "actual": "WEAPP_REUPLOAD_UPLOADED_SHOWS_PENDING_FACE=1 WEAPP_REUPLOAD_NO_PENDING_REVIEW_COPY=1 WEAPP_REUPLOAD_CTA_VISIBLE=1 WEAPP_REUPLOAD_CTA_NAVIGATES=1 WEAPP_INVALIDATED_HINT_VISIBLE=1 WEAPP_RENDER_ERRORS=0 R5_EXIT=0 RESULT: PASS",
+      "expected": "同左（渲染 token 全为 1，errors=0，exit 0）",
+      "negative": "weapp 实际 DOM 缺少「待完成人脸识别」或 CTA、出现待审核/已提交人脸采样文案、CTA 未调用 Taro.navigateTo 到 `/pages-weapp/face-verify/index`、失效提示条缺失、render 捕获到 JS 错误或 @testing-library/react render() 抛错 → 对应 token 非期望或 EXIT 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3836.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R6-docs-sync.txt"
+      ],
+      "assert": "`R6_EXIT=0` `DOC_CASES_REVERIFY=1` `DOC_API_STATUS_EXCLUDES_IDENTITY=1` `DOC_API_REVIEW_GUARD=1` `DOC_UI_REUPLOAD_CTA=1` `DOC_FEATURES_REUPLOAD_FACE=1` `DOC_OLD_IDENTITY_REQUEUE_REMOVED=1`",
+      "actual": "DOC_CASES_REVERIFY=1 DOC_API_STATUS_EXCLUDES_IDENTITY=1 DOC_API_REVIEW_GUARD=1 DOC_UI_REUPLOAD_CTA=1 DOC_FEATURES_REUPLOAD_FACE=1 DOC_OLD_IDENTITY_REQUEUE_REMOVED=1 R6_EXIT=0 RESULT: PASS",
+      "expected": "同左（token 全为 1 且 exit 0）",
+      "negative": "任一文档缺少新语义、api.md 仍写 kind=identity 参与派生或缺 409/40900 guard、ui.md 仍含 #3166 pending_review 回流、旧投递 identity pending 措辞仍存在 → 对应 token 非 1 或 EXIT 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3836.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3836/R7-build-regression.txt"
+      ],
+      "assert": "`R7_EXIT=0` `GO3836_BUILD_EXIT=0` `GO3836_REGRESSION_EXIT=0` `FE3836_REGRESSION_EXIT=0`",
+      "actual": "GO3836_BUILD_EXIT=0 GO3836_REGRESSION_EXIT=0 FE3836_REGRESSION_EXIT=0 R7_EXIT=0 RESULT: PASS",
+      "expected": "同左（exit 均为 0 且 R7_EXIT=0）",
+      "negative": "go build 非 0、翻转后的 #3166 测试或 #3517/#3161/审核回归任一失败、既有前端核身 smoke 失败、自检异常/ERR → 对应 EXIT token 非 0 即 FAIL",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}
