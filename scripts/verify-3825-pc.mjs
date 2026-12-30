@@ -141,9 +141,11 @@ function findModal(testId) {
 const PAGE_BODY = `
 async function main() {
   const measurements = {
-    R2_WAITING_NO_ACTIONS: 0,
+    R2_WAITING_NO_START_BUTTON: 0,
     R2_WAITING_COPY: 0,
-    R2_VERIFIED_ACTIONS_VISIBLE: 0,
+    R2_VERIFIED_START_BUTTON: 0,
+    R2_START_OPENS_REVIEW_MODAL: 0,
+    R2_REVIEW_MODAL_DECISION_BUTTONS: 0,
     R2_APPROVE_COMPARE_FRONT: 0,
     R2_REJECT_COMPARE_FRONT: 0,
     R2_COMPARE_NO_BACK_OR_OTHER: 0,
@@ -175,27 +177,29 @@ async function main() {
     return;
   }
 
-  const waitApprove = rowButton(rowWait, '通过');
-  const waitReject = rowButton(rowWait, '驳回');
+  const waitButtons = Array.from(rowWait.querySelectorAll('button'));
   const waitEl = rowWait.querySelector('[data-testid="second-doc-waiting-first-doc"]');
-  measurements.R2_WAITING_NO_ACTIONS = !waitApprove && !waitReject ? 1 : 0;
+  measurements.R2_WAITING_NO_START_BUTTON = waitButtons.length === 0 ? 1 : 0;
   measurements.R2_WAITING_COPY =
     waitEl && norm(waitEl.textContent).includes(norm('等待身份证照审核结果')) ? 1 : 0;
   details.waitRowText = (rowWait.innerText || '').slice(0, 300);
+  details.waitButtons = waitButtons.map((b) => norm(b.textContent));
 
-  const okApprove = rowButton(rowOk, '通过');
-  const okReject = rowButton(rowOk, '驳回');
-  measurements.R2_VERIFIED_ACTIONS_VISIBLE = okApprove && okReject ? 1 : 0;
-  if (!okApprove || !okReject) {
+  const okButtons = Array.from(rowOk.querySelectorAll('button'));
+  const startBtn = okButtons.find((b) => b.getAttribute('data-testid') === 'queue-start-review') || null;
+  const startOnly = okButtons.length === 1 && startBtn && norm(startBtn.textContent) === norm('开始审核');
+  measurements.R2_VERIFIED_START_BUTTON = startOnly ? 1 : 0;
+  details.okButtons = okButtons.map((b) => ({ text: norm(b.textContent), testid: b.getAttribute('data-testid') }));
+  if (!startOnly) {
     measurements.R2_NO_JS_ERRORS = ERRORS.length === 0 ? 1 : 0;
     publish({ measurements, details, errors: ERRORS });
     return;
   }
 
   function compareCheck(modal) {
-    if (!modal) return { ok: false, noBackOrOther: false, text: '' };
+    if (!modal) return { ok: false, noBackOrOther: false, text: '', srcs: [] };
     const compare = modal.querySelector('[data-testid="second-doc-compare"]');
-    if (!compare) return { ok: false, noBackOrOther: false, text: '' };
+    if (!compare) return { ok: false, noBackOrOther: false, text: '', srcs: [] };
     const text = compare.innerText || compare.textContent || '';
     const imgs = Array.from(compare.querySelectorAll('img'));
     const srcs = imgs.map((img) => String(img.getAttribute('src') || ''));
@@ -211,15 +215,28 @@ async function main() {
     return { ok, noBackOrOther, text: allContent.slice(0, 600), srcs };
   }
 
-  okApprove.click();
-  let modal = await waitFor(() => findModal('approve-modal'), 8000);
-  const approveCheck = compareCheck(modal);
+  startBtn.click();
+  const reviewModal = await waitFor(() => findModal('review-modal'), 8000);
+  measurements.R2_START_OPENS_REVIEW_MODAL = reviewModal ? 1 : 0;
+  if (reviewModal) {
+    const rejectBtn = reviewModal.querySelector('[data-testid="review-reject"]');
+    const approveBtn = reviewModal.querySelector('[data-testid="approve-submit"]');
+    const hasDecisionButtons = rejectBtn && approveBtn &&
+      norm(rejectBtn.textContent).includes(norm('拒绝')) &&
+      norm(approveBtn.textContent).includes(norm('通过'));
+    measurements.R2_REVIEW_MODAL_DECISION_BUTTONS = hasDecisionButtons ? 1 : 0;
+  }
+  const approveCheck = compareCheck(reviewModal);
   measurements.R2_APPROVE_COMPARE_FRONT = approveCheck.ok ? 1 : 0;
   details.approveCompare = approveCheck;
 
-  okReject.click();
-  modal = await waitFor(() => findModal('reject-modal'), 8000);
-  const rejectCheck = compareCheck(modal);
+  let rejectCheck = { ok: false, noBackOrOther: false, text: '', srcs: [] };
+  const rejectBtnTrigger = reviewModal ? reviewModal.querySelector('[data-testid="review-reject"]') : null;
+  if (rejectBtnTrigger) {
+    rejectBtnTrigger.click();
+    const rejectModal = await waitFor(() => findModal('reject-modal'), 8000);
+    rejectCheck = compareCheck(rejectModal);
+  }
   measurements.R2_REJECT_COMPARE_FRONT = rejectCheck.ok ? 1 : 0;
   details.rejectCompare = rejectCheck;
 
@@ -232,9 +249,11 @@ async function main() {
 main().catch((error) => {
   publish({
     measurements: {
-      R2_WAITING_NO_ACTIONS: 0,
+      R2_WAITING_NO_START_BUTTON: 0,
       R2_WAITING_COPY: 0,
-      R2_VERIFIED_ACTIONS_VISIBLE: 0,
+      R2_VERIFIED_START_BUTTON: 0,
+      R2_START_OPENS_REVIEW_MODAL: 0,
+      R2_REVIEW_MODAL_DECISION_BUTTONS: 0,
       R2_APPROVE_COMPARE_FRONT: 0,
       R2_REJECT_COMPARE_FRONT: 0,
       R2_COMPARE_NO_BACK_OR_OTHER: 0,

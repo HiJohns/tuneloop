@@ -159,7 +159,7 @@ row_r1() {
   emit R1_GO_TEST_EXIT "$test_rc"
 
   ( cd "$REPO/backend" && heavy go test ./handlers -v -count=1 -timeout 15m \
-      -run '^(TestFaceReviewNotify3545_|TestFaceReviewSecondDoc3518$|TestSecondDocResubmit3518$|TestSecondDocType3562|TestFaceReviewSecondDoc3604_|TestFaceReview_SecondDoc_|TestFaceReviewQueueKindPhotos3548$|TestFaceReviewEmptyPending3560$|TestFaceReviewNameCheck_SecondDocNoConfirm_3298$|TestSecondDocRetire3162Review$|TestIntroLetter_2057_ReviewerApprovesWithoutTypeOrLetter$)' ) > "$reglog" 2>&1
+      -run '^(TestFaceReviewNotify3545_|TestFaceReviewSecondDoc3518$|TestSecondDocResubmit3518$|TestSecondDocType3562|TestFaceReviewSecondDoc3604_|TestFaceReviewSecondDocType3828_|TestFaceReview_SecondDoc_|TestFaceReviewQueueKindPhotos3548$|TestFaceReviewEmptyPending3560$|TestFaceReviewNameCheck_SecondDocNoConfirm_3298$|TestSecondDocRetire3162Review$|TestIntroLetter_2057_ReviewerApprovesWithoutTypeOrLetter$)' ) > "$reglog" 2>&1
   reg_rc=$?
   if ! bash "$REPO/scripts/go-test-guard.sh" --log "$reglog" "verify-3825 r1 regression" > "$WORK/guard-reg.out" 2>&1; then
     guard_reg_rc=1
@@ -169,21 +169,28 @@ row_r1() {
   if [ "$reg_rc" -ne 0 ] || [ "$guard_reg_rc" -ne 0 ]; then
     tail -40 "$reglog" | sed 's/^/# go-reg: /'
     emit R1_REGRESSION_FACE_REVIEW_EXIT 1
+    emit R1_REGRESSION_3828 0
   else
     emit R1_REGRESSION_FACE_REVIEW_EXIT 0
+    if grep -q -- '--- PASS: TestFaceReviewSecondDocType3828_NotifyMatrix' "$reglog"; then
+      emit R1_REGRESSION_3828 1
+    else
+      emit R1_REGRESSION_3828 0
+    fi
   fi
   verify_lib_finish "$ISSUE"
 }
 
 R2_TOKENS=(
-  R2_WAITING_NO_ACTIONS R2_WAITING_COPY R2_VERIFIED_ACTIONS_VISIBLE
+  R2_WAITING_NO_START_BUTTON R2_WAITING_COPY R2_VERIFIED_START_BUTTON
+  R2_START_OPENS_REVIEW_MODAL R2_REVIEW_MODAL_DECISION_BUTTONS
   R2_APPROVE_COMPARE_FRONT R2_REJECT_COMPARE_FRONT R2_COMPARE_NO_BACK_OR_OTHER R2_NO_JS_ERRORS
 )
 
 row_r2() {
   verify_lib_provenance "$ISSUE" || return 2
-  echo "# #3825 R2：PC 队列等待态无按钮+等待文案、通过行有按钮、弹窗身份证正面+第二证件照比对、既有 #3603/#3604 harness 回归"
-  local node_bin log="$WORK/r2.log" measure_file="$WORK/r2.json" rc token reg3603_rc=0 reg3604_rc=0
+  echo "# #3825 R2：PC 队列等待态无开始审核按钮+等待文案、满足行开始审核→审核框（拒绝/通过）→驳回框、两框身份证正面对比、#3826 现行 node 回归 7 文件"
+  local node_bin log="$WORK/r2.log" measure_file="$WORK/r2.json" rc token reg_files_count=0 reg_rc=0
   node_bin="$(pick_node)" || { echo "ERROR: node v22 not found (set NODE_BIN)" >&2; return 2; }
 
   VERIFY_OUT="$measure_file" heavy "$node_bin" scripts/verify-3825-pc.mjs > "$log" 2>&1
@@ -202,16 +209,25 @@ row_r2() {
   fi
   emit R2_PC_DOM_EXIT "$rc"
 
-  local reg3_log="$WORK/r2-reg3603.log" reg4_log="$WORK/r2-reg3604.log" reg4_json="$WORK/r2-reg3604.json"
-  heavy "$node_bin" scripts/verify-3603.mjs > "$reg3_log" 2>&1
-  reg3603_rc=$?
-  grep -E '^(HARNESS_OK|HARNESS_ASSERT_OK|HARNESS_FAILED)' "$reg3_log" | tail -5 || true
-  emit R2_REGRESSION_3603_EXIT "$reg3603_rc"
-
-  VERIFY_OUT="$reg4_json" heavy "$node_bin" scripts/verify-3604.mjs reject > "$reg4_log" 2>&1
-  reg3604_rc=$?
-  grep -E '^(HARNESS_OK|HARNESS_FAILED)' "$reg4_log" | tail -5 || true
-  emit R2_REGRESSION_3604_EXIT "$reg3604_rc"
+  local reg_log="$WORK/r2-reg3826.log"
+  local -a reg_files=(
+    tests/faceReviewStart-3826.test.mjs
+    tests/faceReviewKind.test.mjs
+    tests/faceReviewCheck-3298.test.mjs
+    tests/faceReviewCheck-3547.test.mjs
+    tests/faceReviewSecondDoc-3604.test.mjs
+    tests/faceReviewTarget-3603.test.mjs
+    tests/faceReviewWiring-3298.test.mjs
+  )
+  local f
+  for f in "${reg_files[@]}"; do
+    [ -f "$REPO/frontend-pc/$f" ] && reg_files_count=$((reg_files_count + 1))
+  done
+  ( cd "$REPO/frontend-pc" && heavy "$node_bin" --test "${reg_files[@]}" ) > "$reg_log" 2>&1
+  reg_rc=$?
+  tail -n 15 "$reg_log" | sed 's/^/# reg3826: /'
+  emit R2_REGRESSION_3826_FILES "$reg_files_count"
+  emit R2_REGRESSION_3826_EXIT "$reg_rc"
   verify_lib_finish "$ISSUE"
 }
 
@@ -244,6 +260,7 @@ row_r3() {
   ( cd "$REPO/frontend-mobile" && PATH="$node_dir:$PATH" heavy "$node_bin" ./node_modules/.bin/vitest run --config vitest.config.js \
       scripts/page-smoke/second-doc-type-3562.test.jsx \
       scripts/page-smoke/second-doc-resubmit-3518.test.jsx \
+      scripts/page-smoke/second-doc-interaction-3823.test.jsx \
       scripts/page-smoke/second-doc-retired-3162.test.jsx ) > "$exist_log" 2>&1
   exist_rc=$?
   grep -E 'Test Files|Tests ' "$exist_log" | tail -4 || true
@@ -270,7 +287,7 @@ row_r4() {
   emit R4_CASES_PREREQ "$v"
 
   v=0
-  if has_lit "$cases" '等待身份证照审核结果' && has_lit "$cases" '不渲染通过/驳回按钮'; then v=1; else fn=1; fi
+  if has_lit "$cases" '等待身份证照审核结果' && has_lit "$cases" '不渲染「开始审核」按钮' && has_lit "$cases" '开始审核'; then v=1; else fn=1; fi
   emit R4_CASES_PC_WAIT_COPY "$v"
 
   v=0
