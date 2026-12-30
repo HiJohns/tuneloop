@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3833,
+  "build": "1.0.b2fcc33bbca8",
+  "commit": "b2fcc33bbca8e0ed28904f4e143f958c3ce1c1c8",
+  "dirty": false,
+  "plan_sha256": "b97b388f460804a81a142b60129dcd42a7601b74ab89e2ad523cfada50cbecc1",
+  "environment": "heavy node worktree (branch issue-3833, base origin/develop bb5c95fbb); Go 1.22.5; Node v22; Vitest jsdom + @testing-library/react real render; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3833.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R1-batch-logic.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BATCH_ROUTE_KIND_BATCH=1` `BATCH_ROUTE_IDS=4` `BATCH_ROUTE_SINGLE_PAY=1` `BATCH_ROUTE_SINGLE_ASSESS=1` `BATCH_TOTAL_CENTS=2196000` `BATCH_PAY_ACTION_COUNT=2` `BATCH_ASSESS_ACTION_COUNT=2` `BATCH_RETURN_PATH_PRESERVED=1` `BATCH_NEG_FIRST_ONLY_DIFF=1` `R1_NODE_TEST_EXIT=0`",
+      "actual": "BATCH_ROUTE_KIND_BATCH=1 BATCH_ROUTE_IDS=4 BATCH_ROUTE_SINGLE_PAY=1 BATCH_ROUTE_SINGLE_ASSESS=1 BATCH_TOTAL_CENTS=2196000 BATCH_PAY_ACTION_COUNT=2 BATCH_ASSESS_ACTION_COUNT=2 BATCH_RETURN_PATH_PRESERVED=1 BATCH_NEG_FIRST_ONLY_DIFF=1 R1_NODE_TEST_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "10 个 token 取断言列值",
+      "negative": "把 `resolveOrdersPostOrderRoute` 改回首单逻辑 → `BATCH_ROUTE_KIND_BATCH=0`/`BATCH_ROUTE_IDS=1`；把金额改回元混用 → `BATCH_TOTAL_CENTS` 非 2196000；缺 return_path 保留 → `BATCH_RETURN_PATH_PRESERVED=0`；node --test 失败 → `R1_NODE_TEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3833.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R2-h5-batch-payment.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_CHECKOUT_BATCH_ROUTE=1` `H5_CHECKOUT_NOT_FIRST_ONLY=1` `H5_BATCH_ROWS=4` `H5_BATCH_TOTAL_OK=1` `H5_BATCH_PAY_ACTIONS=2` `H5_BATCH_ASSESS_ACTIONS=2` `H5_BATCH_PAY_RETURN_PATH=1` `H5_BATCH_PAID_ROW=1` `H5_BATCH_MISSING_IDS=1` `H5_VITEST_EXIT=0`",
+      "actual": "H5_CHECKOUT_BATCH_ROUTE=1 H5_CHECKOUT_NOT_FIRST_ONLY=1 H5_BATCH_ROWS=4 H5_BATCH_TOTAL_OK=1 H5_BATCH_PAY_ACTIONS=2 H5_BATCH_ASSESS_ACTIONS=2 H5_BATCH_PAY_RETURN_PATH=1 H5_BATCH_PAID_ROW=1 H5_BATCH_MISSING_IDS=1 H5_VITEST_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "10 个 token 取断言列值",
+      "negative": "Checkout 仍跳首单 → `H5_CHECKOUT_NOT_FIRST_ONLY=0`；汇总页只渲染首单 → `H5_BATCH_ROWS=1`；金额不显示 21960.00 → `H5_BATCH_TOTAL_OK=0`；动作分类错/缺 return_path → 对应 token 为 0；缺参白屏 → `H5_BATCH_MISSING_IDS=0`；vitest 失败 → `H5_VITEST_EXIT` 非 0；旧首单路径以真实 render 负例自证伪",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3833.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R3-weapp-batch-payment.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WEAPP_CHECKOUT_BATCH_ROUTE=1` `WEAPP_CHECKOUT_NOT_FIRST_ONLY=1` `WEAPP_BATCH_ROWS=4` `WEAPP_BATCH_TOTAL_OK=1` `WEAPP_BATCH_PAY_NAV=1` `WEAPP_BATCH_ASSESS_NAV=1` `WEAPP_BATCH_PAID_ROW=1` `WEAPP_VITEST_EXIT=0`",
+      "actual": "WEAPP_CHECKOUT_BATCH_ROUTE=1 WEAPP_CHECKOUT_NOT_FIRST_ONLY=1 WEAPP_BATCH_ROWS=4 WEAPP_BATCH_TOTAL_OK=1 WEAPP_BATCH_PAY_NAV=1 WEAPP_BATCH_ASSESS_NAV=1 WEAPP_BATCH_PAID_ROW=1 WEAPP_VITEST_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "weapp 重定向仍为 `/pages-weapp/payment/index` 首单 → `WEAPP_CHECKOUT_BATCH_ROUTE=0`；汇总页点击走 H5 路径或未导航到 `/pages-weapp/...` → `WEAPP_BATCH_PAY_NAV=0`/`WEAPP_BATCH_ASSESS_NAV=0`；只渲染首单/金额错/已支付行仍有支付动作 → 对应 token 为 0；vitest 失败 → `WEAPP_VITEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3833.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R4-payment-return.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_PAYMENT_RETURN_BATCH=1` `H5_PAYMENT_DEFAULT_SUCCESS=1` `WEAPP_PAYMENT_RETURN_BATCH=1` `WEAPP_PAYMENT_DEFAULT_SUCCESS=1` `R4_VITEST_EXIT=0`",
+      "actual": "H5_PAYMENT_RETURN_BATCH=1 H5_PAYMENT_DEFAULT_SUCCESS=1 WEAPP_PAYMENT_RETURN_BATCH=1 WEAPP_PAYMENT_DEFAULT_SUCCESS=1 R4_VITEST_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "5 个 token 取断言列值",
+      "negative": "带 return_path 仍落 `/success` → `*_RETURN_BATCH=0`；无 return_path 被误改落批量页 → `*_DEFAULT_SUCCESS=0`；vitest 失败 → `R4_VITEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3833.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R5-backend-order-fields.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BACKEND_REQUIRES_ASSESS_TRUE=1` `BACKEND_REQUIRES_ASSESS_FALSE=1` `BACKEND_PAYABLE_CENTS=627000` `BACKEND_LEGACY_PAYABLE_CENTS=600000` `BACKEND_DEADLINE_EMITTED=1` `BACKEND_GO_TEST_EXIT=0`",
+      "actual": "BACKEND_REQUIRES_ASSESS_TRUE=1 BACKEND_REQUIRES_ASSESS_FALSE=1 BACKEND_PAYABLE_CENTS=627000 BACKEND_LEGACY_PAYABLE_CENTS=600000 BACKEND_DEADLINE_EMITTED=1 BACKEND_GO_TEST_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "GetOrder 未下发 `requires_assessment`/`payable_amount`/`payment_deadline` → token 缺失或 0；金额用元而非分 → `BACKEND_PAYABLE_CENTS` 非 627000；旧单回落缺失 → `BACKEND_LEGACY_PAYABLE_CENTS` 非 600000；Go 测试失败 → `BACKEND_GO_TEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3833.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R6-build-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LINT_EXIT=0` `LINT_NO_UNDEF=0` `BUILD_H5_EXIT=0` `BUILD_WEAPP_EXIT=0` `WXML_NATIVE_TAGS=0` `WEAPP_FORBIDDEN_CLASSES=0` `APP_CONFIG_PAGES_OK=1`；DOM 探针扫描 dist-weapp wxml（排除 base.wxml）与页面注册静态断言",
+      "actual": "LINT_EXIT=0 LINT_NO_UNDEF=0 BUILD_H5_EXIT=0 BUILD_WEAPP_EXIT=0 WXML_NATIVE_TAGS=0 WEAPP_FORBIDDEN_CLASSES=0 APP_CONFIG_PAGES_OK=1 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "任一变更源文件 no-undef>0 或 eslint 非 0；H5/weapp fresh build 失败或复用旧 dist；wxml 命中 `<div/span/img/button/input/textarea/p/select/a>`（排除 base.wxml）→ `WXML_NATIVE_TAGS` 非 0；新页面出现 weapp 禁区类（space-y/space-x/w-1/2/任意值/变体/透明度）→ `WEAPP_FORBIDDEN_CLASSES` 非 0；漏注册 app.config/App-H5/ROUTE_MAP/薄壳 → `APP_CONFIG_PAGES_OK=0`",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3833.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3833/R7-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOCS_CASES_CART=1` `DOCS_CASES_BATCH=1` `DOCS_UI_SPEC=1` `DOCS_API_SPEC=1` `DOCS_FEATURES=1` `DOCS_SYNC_EXIT=0`",
+      "actual": "DOCS_CASES_CART=1 DOCS_CASES_BATCH=1 DOCS_UI_SPEC=1 DOCS_API_SPEC=1 DOCS_FEATURES=1 DOCS_SYNC_EXIT=0 VERIFY_HIT=52 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 RESULT: PASS",
+      "expected": "6 个 token 取断言列值",
+      "negative": "任一文档未写入多单汇总/逐单入口/return_path/additive 字段关键句 → 对应 token 为 0；只改代码不改文档 → `DOCS_SYNC_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}
