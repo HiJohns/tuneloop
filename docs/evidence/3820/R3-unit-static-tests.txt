@@ -1,0 +1,49 @@
+# build=1.0.f8abb422c3c5 # commit=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa # dirty=false
+GENERATED_AT_HEAD=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa
+# --- cd frontend-pc && node --test (6 files, exit=0) ---
+ok 22 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
+ok 23 - 负例 2：恢复通用兜底串 → 判据必须判红
+ok 24 - resolveInspectInstrumentSn：显式优先 / 行内回退 / 空安全
+ok 25 - 页面接线：delivery 0 prompt、全页仅 inspect 1 prompt、行内调用传 SN、扫码不变
+ok 26 - 弹窗只读摘要：订单号 + 乐器 SN，无 SN 输入控件，且父层传入 instrumentSn
+ok 27 - 负例 1：delivery 恢复 prompt → 判据必须判红
+ok 28 - 负例 2：行内调用丢掉 record.instrument_sn → 判据必须判红
+ok 29 - 负例 3：弹窗删掉只读 SN 节点 → 判据必须判红
+ok 30 - 统一弹窗：标题统一、无旧分支标题、存在 toggle 与无损坏/有损坏选项
+ok 31 - 赔偿金额使用 InputNumber 而非普通文本 Input；handleOk 回传第 4 参数 decision
+ok 32 - 父层只有一个 OrderAcceptanceModal 实例，submitAcceptance 使用 selectedDecision 构造载荷
+ok 33 - 负例 1：恢复旧分支标题 → 判据判红
+ok 34 - 负例 2：InputNumber 换回普通文本 Input → 判据判红
+ok 35 - 负例 3：去掉 acceptance-decision-toggle → 判据判红
+ok 36 - 负例 4：去掉 decision 回传参数 → 判据判红
+ok 37 - 列表行与扫码验收弹窗使用「无损坏」/「有损坏」且无动作文案通过/拒绝
+ok 38 - 弹窗统一标题并含分支选择（\#3820），主按钮为确认验收通过 / 提交定损，且无拒绝文案
+ok 39 - 成功提示按无短款 / 有短款 / 有损坏统一口径，不再保留旧简写
+ok 40 - 负例 1：把 无损坏/有损坏 注入还原为 通过/拒绝 → 判据必须判红
+ok 41 - 负例 2：注入旧分支标题（归还验收（无损坏））→ 统一弹窗判据必须判红
+ok 42 - 负例 3：恢复旧成功文案 `验收通过` → 判据必须判红
+# tests 42
+# pass 42
+# fail 0
+R3_UNIT_3820_EXIT=0
+EXPECT:R3_UNIT_3820_EXIT=0 OK
+R3_TERMINOLOGY_3566_EXIT=0
+EXPECT:R3_TERMINOLOGY_3566_EXIT=0 OK
+R3_WIRING_3267_EXIT=0
+EXPECT:R3_WIRING_3267_EXIT=0 OK
+R3_INLINE_3567_EXIT=0
+EXPECT:R3_INLINE_3567_EXIT=0 OK
+R3_NEG_UNIFIED_TITLE=1
+EXPECT:R3_NEG_UNIFIED_TITLE=1 OK
+R3_NEG_INPUT_NUMBER=1
+EXPECT:R3_NEG_INPUT_NUMBER=1 OK
+R3_NEG_TOGGLE=1
+EXPECT:R3_NEG_TOGGLE=1 OK
+R3_NEG_DECISION_ARG=1
+EXPECT:R3_NEG_DECISION_ARG=1 OK
+VERIFY_HIT=37
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
