@@ -54,6 +54,28 @@ export function collectPhotoUrls(urls) {
   return collected;
 }
 
+/**
+ * #3820：赔偿金额输入即时净化（供 InputNumber.parser 与受控 state 使用）。
+ * 只保留数字与小数分隔符，剥离汉字/字母/负号/空格/¥ 等非数字；只保留第一个小数点；
+ * 小数部分最多两位（第 3 位起截断）；前导单独 `.` 归一为 `0.`。
+ * 提交前仍由 validateAcceptance / buildReturnInspectBody 二次把关。
+ *
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function sanitizeDamageAmountInput(raw) {
+  if (raw === null || raw === undefined) return '';
+  const digits = String(raw).replace(/[^0-9.]/g, '');
+  if (digits === '') return '';
+  const firstDot = digits.indexOf('.');
+  if (firstDot < 0) return digits;
+  const intPart = digits.slice(0, firstDot);
+  const fracDigits = digits.slice(firstDot + 1).replace(/\./g, '');
+  const intNorm = intPart === '' ? '0' : intPart;
+  if (fracDigits === '') return `${intNorm}.`;
+  return `${intNorm}.${fracDigits.slice(0, 2)}`;
+}
+
 // 赔偿金额：必须是有限数且 > 0（0 会被服务端改写成 good），最多两位小数。
 function parseDamageAmount(rawValue) {
   const text = toTrimmedString(rawValue);
