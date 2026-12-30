@@ -1,0 +1,64 @@
+# build=1.0.fc474ac90100 # commit=fc474ac90100eec1762706ba04de9ed25c488942 # dirty=false
+# FIX_REF=fc474ac90100eec1762706ba04de9ed25c488942
+# #3836 R7：后端 go build + 定向 handler 回归（翻转 #3166/#3517/#3161/#3561/face-review）+ 前端既有 smoke 回归
+# cd backend && go build ./... exit=0
+GO3836_BUILD_EXIT=0
+# R7 --- PASS: TestFaceReview_Approve (0.87s)
+# R7 --- PASS: TestFaceReview_Approve_LongExpire (0.70s)
+# R7 --- PASS: TestFaceReview_Reject (0.70s)
+# R7 --- PASS: TestFaceReview_Queue (0.72s)
+# R7 --- PASS: TestFaceReview_Queue_NormalizeDoublePrefix (0.64s)
+# R7 --- PASS: TestFaceReview_Reject_RequiresReason (0.59s)
+# R7 --- PASS: TestFaceReview_Approve_RequiresRealInfo (0.61s)
+# R7 --- PASS: TestFaceReview_Approve_CollectedSkipsFields (0.60s)
+# R7 --- PASS: TestFaceReview_Queue_CollectedSummary (0.63s)
+# R7 --- PASS: TestFaceReview_Queue_Uncollected (0.56s)
+# R7 --- PASS: TestFaceReview_Queue_ZeroTenantCustomer (0.57s)
+# R7 --- PASS: TestFaceReview_UserBatches_ZeroTenantCustomer (0.55s)
+# R7 --- PASS: TestFaceReview_3519_QueuePartialNotCollected (0.57s)
+# R7 --- PASS: TestFaceReview_3519_PartialApproveRequiresFiveFields (0.56s)
+# R7 --- PASS: TestFaceReview_3519_PartialApproveWritesAllFiveAndSnapshot (0.58s)
+# R7 --- PASS: TestFaceReview_3519_CompleteStillProtected (0.69s)
+# R7 --- PASS: TestFaceReview_SecondDoc_ApproveSetsVerifiedOnly (0.63s)
+# R7 --- PASS: TestFaceReview_SecondDoc_NoTypeStillApproved (0.63s)
+# R7 --- PASS: TestFaceReview_Registration_ApprovesWithoutSecondDocType (0.63s)
+# R7 --- PASS: TestFaceReview_Registration_StudentTypeDoesNotRequireIntroLetter (0.62s)
+# R7 --- PASS: TestFaceReview_Registration_AutoEnqueuesSecondDoc_2435 (0.65s)
+# R7 --- PASS: TestFaceReview_Registration_NoRequeueWhenSecondDocVerified_2435 (0.61s)
+# R7 --- PASS: TestFaceReview_Registration_RejectedBatchAllowsOneNewOpen_2435 (0.63s)
+# R7 --- PASS: TestIdPhotoDeleteGuard3561 (1.06s)
+# R7 --- PASS: TestIdPhotoDeleteWithdrawsPending3561 (0.68s)
+# R7 --- PASS: Test_ZZZ3517_TestUserIdPhotoReset3517 (0.79s)
+# R7 --- PASS: Test_ZZZ3517_TestAdminIdPhotoReset3517 (0.66s)
+# R7 --- PASS: Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517 (0.72s)
+# R7 --- PASS: Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517 (0.69s)
+# R7 --- PASS: TestIdentity3161R1UploadReplace (0.67s)
+# R7 --- PASS: TestIdentity3161R2OrderAfterChange (0.67s)
+# R7 --- PASS: TestIdentity3161R3DeleteInvalidate (0.66s)
+# R7 --- PASS: TestIdentity3161R4SecondDocNotify (0.63s)
+# R7 --- PASS: TestIdentity3161R5ReducedGate (0.70s)
+# R7 --- PASS: TestIdentity3161R6CreditPathFixed (0.63s)
+# R7 --- PASS: TestIdentity3161R7FullTierCredit (0.65s)
+# R7 --- PASS: TestIdentity3161R8ExistingOrderExempt (0.63s)
+# R7 --- PASS: TestIdentityRequeueOnUpload3166 (0.74s)
+# R7 --- PASS: TestIdentityRequeueDeleteAndAdmin3166 (0.70s)
+# R7 --- PASS: TestIdentityRequeuePutMe3166 (0.68s)
+# R7 --- PASS: TestIdentityRequeueClosure3166 (0.71s)
+# R7 --- PASS: TestIdentityReverify3836StateMachine (0.82s)
+# R7 --- PASS: TestIdentityReverify3836ReviewGuard (0.70s)
+# R7 --- PASS: TestIdentityReverify3836LegacyCleanupConsistency (0.72s)
+# R7 --- PASS: TestIdPhotoUploadPersistsAndDeletes (0.69s)
+# R7 --- PASS: TestIdPhotoAdminUploadDelete (0.64s)
+# R7 PASS
+# R7 ok  	tuneloop-backend/handlers	32.735s
+# go test ./handlers -run '^(TestIdentityRequeue.*3166|TestIdentityReverify3836StateMachine|TestIdentityReverify3836ReviewGuard|TestIdentityReverify3836LegacyCleanupConsistency|Test_ZZZ3517_.*|TestIdentity3161.*|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestIdPhotoUploadPersistsAndDeletes|TestIdPhotoAdminUploadDelete|TestFaceReview_.*)$' exit=0
+GO3836_REGRESSION_EXIT=0
+# vitest stdout | scripts/page-smoke/id-photo-face-cta-3531.test.jsx > R2 上传失败阻断 CTA + 持久失败反馈 + 重试恢复 > blocks CTA while failed, shows persistent reason, and recovers after successful retry
+# vitest stdout | scripts/page-smoke/id-photo-face-cta-3531.test.jsx > R3 离页卸载/重挂恢复上传结果 > restores failed state after unmount and keeps CTA blocked
+# vitest stdout | scripts/page-smoke/id-photo-face-cta-3531.test.jsx > R3 离页卸载/重挂恢复上传结果 > restores failed state after unmount and keeps CTA blocked
+# vitest  Test Files  2 passed (2)
+# vitest       Tests  13 passed (13)
+# vitest 既有 #3161/#3531 smoke 回归 exit=0
+FE3836_REGRESSION_EXIT=0
+R7_EXIT=0
+RESULT: PASS

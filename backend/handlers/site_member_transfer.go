@@ -457,7 +457,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 	actionData := fmt.Sprintf(`{"request_id":%q}`, req.ID)
 	services.NotifyMerchantAdmins(idb, tenantID, "member_transfer_application", "新的成员转出申请",
 		content, req.ID, transferRefTypeRequest, "invite_manage", &actionData)
-	services.Notify(idb, tenantID, req.UserID, "member_transfer_requested", "转出申请已提交",
+	services.NotifyStaff(idb, tenantID, req.SiteOrgID, req.UserID, "member_transfer_requested", "转出申请已提交",
 		fmt.Sprintf("网点「%s」已提交成员 %s 的转出申请，等待商户管理员审批", siteName, targetName), req.ID, transferRefTypeRequest, "info")
 
 	c.JSON(http.StatusCreated, gin.H{
@@ -973,10 +973,10 @@ func notifyTransferApproved(ctx context.Context, req models.SiteMemberTransferRe
 		content = fmt.Sprintf("商户管理员已同意「%s」成员 %s 的转出申请：已执行商户级开除，账号保留为顾客", siteName, targetName)
 	}
 	if req.RequestedBy != "" {
-		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
+		services.NotifyStaff(idb, req.TenantID, req.SiteOrgID, req.RequestedBy, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 	if req.UserID != "" {
-		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
+		services.NotifyStaff(idb, req.TenantID, req.SiteOrgID, req.UserID, "member_transfer_approved", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 }
 
@@ -1060,10 +1060,10 @@ func RejectTransferRequest(c *gin.Context) {
 		content += "：" + reason
 	}
 	if req.RequestedBy != "" {
-		services.Notify(idb, req.TenantID, req.RequestedBy, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
+		services.NotifyStaff(idb, req.TenantID, req.SiteOrgID, req.RequestedBy, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 	if req.UserID != "" {
-		services.Notify(idb, req.TenantID, req.UserID, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
+		services.NotifyStaff(idb, req.TenantID, req.SiteOrgID, req.UserID, "member_transfer_rejected", title, content, req.ID, transferRefTypeRequest, "info")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": transferStatusRejected}})

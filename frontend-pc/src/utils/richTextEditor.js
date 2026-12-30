@@ -24,6 +24,37 @@ export function captureSelection(quill) {
   return null
 }
 
+// computeOverlayBounds (#3818) measures the union of the editor container,
+// the editable area and the toolbar relative to the container, so the upload
+// overlay covers the whole visible editor even if any child overflows.
+export function computeOverlayBounds(containerRect, editorRect, toolbarRect = null) {
+  if (!containerRect || !editorRect) return null
+  const rects = [containerRect, editorRect]
+  if (toolbarRect) rects.push(toolbarRect)
+  let minTop = Infinity
+  let minLeft = Infinity
+  let maxRight = -Infinity
+  let maxBottom = -Infinity
+  for (const rect of rects) {
+    const left = Number(rect.left) || 0
+    const top = Number(rect.top) || 0
+    const right = rect.right != null ? Number(rect.right) : left + (Number(rect.width) || 0)
+    const bottom = rect.bottom != null ? Number(rect.bottom) : top + (Number(rect.height) || 0)
+    if (top < minTop) minTop = top
+    if (left < minLeft) minLeft = left
+    if (right > maxRight) maxRight = right
+    if (bottom > maxBottom) maxBottom = bottom
+  }
+  const containerLeft = Number(containerRect.left) || 0
+  const containerTop = Number(containerRect.top) || 0
+  return {
+    top: minTop - containerTop,
+    left: minLeft - containerLeft,
+    width: maxRight - minLeft,
+    height: maxBottom - minTop,
+  }
+}
+
 export function insertImageAtCursor(quill, url, savedRange = null) {
   if (!quill) return false
   let index

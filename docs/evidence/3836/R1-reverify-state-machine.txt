@@ -1,0 +1,16 @@
+# build=1.0.fc474ac90100 # commit=fc474ac90100eec1762706ba04de9ed25c488942 # dirty=false
+# FIX_REF=fc474ac90100eec1762706ba04de9ed25c488942
+# #3836 R1：全部主证件变更入口无 identity 批次；重传 uploaded / 删除 none / 旧批次忽略 / 新采集审核恢复
+# R1 --- PASS: TestIdentityReverify3836StateMachine (0.98s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	2.151s
+# go test ./handlers -run '^TestIdentityReverify3836StateMachine$' exit=0
+ALL_PATHS_NO_IDENTITY_BATCH=1
+REUPLOAD_STATUS_UPLOADED=1
+DELETE_STATUS_NONE=1
+OLD_FACE_BATCH_IGNORED=1
+NEW_CAPTURE_PENDING_REVIEW=1
+NEW_FACE_APPROVE_RESTORES_VERIFIED=1
+ORDER_GATE_NOT_REVIEWING=1
+R1_EXIT=0
+RESULT: PASS

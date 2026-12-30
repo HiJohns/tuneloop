@@ -64,6 +64,23 @@ func validSecondDocType(t string) bool {
 	return false
 }
 
+// #3828: 第二证件类型中文标签唯一来源（与前端 SECOND_DOC_LABELS 对齐）。
+// known enum → 中文；空值/未知历史值 → 泛称回退，绝不输出内部英文码。
+func secondDocTypeLabel(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case "student":
+		return "学生证"
+	case "teacher":
+		return "教职工证"
+	case "work":
+		return "工作证"
+	case "other":
+		return "其他证件"
+	default:
+		return "第二证件"
+	}
+}
+
 // WithdrawEmptyPendingReviewBatches idempotently rejects legacy pending
 // batches that no longer have valid ID photo material (#3560). It is called
 // once at startup after BootstrapDatabase so pre-existing empty rows are
@@ -142,12 +159,14 @@ type latestFaceCapture struct {
 	SelfieURLs  []string `json:"selfie_urls"`
 }
 
-// latestFaceCaptureBatch returns the user's most recent face-capture batch
-// excluding second_doc (#3162/#3314) and identity (#3166) batches.
+// latestFaceCaptureBatch returns the user's most recent eligible face-capture
+// batch excluding second_doc (#3162/#3314), legacy identity (#3836) and batches
+// submitted at or before the most recent primary-ID invalidation (#3836).
 func latestFaceCaptureBatch(db *gorm.DB, userID string) (*models.FaceCaptureBatch, error) {
 	var batch models.FaceCaptureBatch
-	if err := db.Where("user_id = ? AND kind IS DISTINCT FROM ? AND kind IS DISTINCT FROM ?", userID, faceCaptureKindSecondDoc, "identity").
-		Order("submitted_at DESC").First(&batch).Error; err != nil {
+	if err := applyFaceBatchEligibility(
+		db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", userID),
+	).Order("submitted_at DESC").First(&batch).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
 		}
@@ -172,13 +191,6 @@ func maskIDCardNo(cardNo string) string {
 		return "****" + cardNo[len(cardNo)-4:]
 	}
 	return cardNo
-}
-
-// userHasCoreIDInfo 判断用户是否已采录核心实名信息（真实姓名 + 身份证号，#1822）。
-// 供身份照片复审队列（#3166）判定「先前曾采集过核心实名」使用；人工核身审核的
-// 「完整实名信息」判定以 userHasCompleteIDInfo 为准（#3519）。
-func userHasCoreIDInfo(u *models.User) bool {
-	return u.RealName != nil && *u.RealName != "" && u.IdCardNo != nil && *u.IdCardNo != ""
 }
 
 // trimmedDeref returns the trimmed string value of a nullable user field.
@@ -230,6 +242,9 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 
 	var batches []models.FaceCaptureBatch
 	q := db.Model(&models.FaceCaptureBatch{}).Where("status = ?", "pending")
+	// #3836: legacy kind=identity pending batches are not listed nor counted
+	// (they are withdrawn at startup and never produced anymore).
+	q = q.Where("kind IS DISTINCT FROM ?", IdentityReviewKind)
 	// #3560: only pending batches that still have valid photo material for
 	// their kind are listed/counted (empty legacy rows are hidden).
 	q = faceReviewValidMaterialWhere(q)
@@ -493,13 +508,48 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		}
 	}
 
+	// #3836: approve 的服务端兜底——没有本次证件变更后新采集的人脸素材时
+	// 禁止通过实名。legacy kind=identity 一律拒绝；存在主证件失效审计时，
+	// 批次必须提交于失效之后且带至少一条 face_capture 媒体素材。
+	if req.Action == "approve" && batch.Kind != faceCaptureKindSecondDoc {
+		if batch.Kind == IdentityReviewKind {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核"})
+			return
+		}
+		invalidatedAt, _, invalidated, err := latestIdentityInvalidationStrict(db, batch.UserID)
+		if err != nil {
+			log.Printf("[FaceReview] identity invalidation lookup failed for %s: %v", batch.UserID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
+			return
+		}
+		if invalidated {
+			if !batch.SubmittedAt.After(invalidatedAt) {
+				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "证件已变更，该批次人脸素材已失效，请重新采集人脸后审核"})
+				return
+			}
+			var assetCount int64
+			if err := db.Model(&models.MediaAsset{}).
+				Where("source_id = ? AND source_type = ?", batch.ID, services.SourceTypeFaceCapture).
+				Count(&assetCount).Error; err != nil {
+				log.Printf("[FaceReview] media asset count failed for batch %s: %v", batch.ID, err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
+				return
+			}
+			if assetCount == 0 {
+				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "未找到本次证件变更后新采集的人脸素材，禁止通过实名审核"})
+				return
+			}
+		}
+	}
+
 	// #3162: 介绍信门禁（40912）随类型退役一并删除。
 
 	// #3298/#3547: 结构化驳回 → 顾客可见文案（标准 4 类 = 标签 + 指引；仅 other 追加审核备注），落库/通知/快照同源。
 	// #3604: 文案按批次 kind 分流——second_doc 使用第二证件语义，其余 kind 保持既有人脸核身口径。
+	secondDocLabel := secondDocTypeLabel(trimmedDeref(targetUser.IdPhotoOtherType))
 	rejectText := ""
 	if req.Action == "reject" {
-		rejectText = rejectReasonTextForKind(batch.Kind, req.RejectCode, req.Reason)
+		rejectText = rejectReasonTextForKind(batch.Kind, trimmedDeref(targetUser.IdPhotoOtherType), req.RejectCode, req.Reason)
 	}
 
 	// 操作人姓名（本地 users 缓存，audit 留痕用）。
@@ -692,17 +742,17 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if targetUser.ID != "" {
 		if batch.Kind == "second_doc" {
 			if req.Action == "approve" {
-				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核已通过",
-					"您的第二证件已审核通过", targetUser.ID, "user")
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"认证已通过",
+					"您的"+secondDocLabel+"已审核通过", targetUser.ID, "user")
 			} else {
-				services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "第二证件审核未通过，请重新提交",
-					"您的第二证件审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"审核未通过，请重新提交",
+					"您的"+secondDocLabel+"审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
 			}
 		} else if req.Action == "approve" {
-			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {
-			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
 				"您的人脸核身审核未通过，请重新采集。原因："+rejectText, targetUser.ID, "user")
 		}
 	}
@@ -758,35 +808,37 @@ func rejectReasonText(code, note string) string {
 	return text
 }
 
-// #3604: secondDocRejectCodeText 返回第二证件复审批次（kind=second_doc）的驳回（标签, 顾客指引）。
+// #3604/#3828: secondDocRejectCodeText 返回第二证件复审批次（kind=second_doc）的驳回（标签, 顾客指引）。
+// label 为 secondDocTypeLabel 解析后的具体证件类型名（空/未知回退「第二证件」）。
 // wire 值保持与 validRejectCode 相同的 5 个枚举（兼容旧客户端/历史记录），文案不得出现身份证/人脸/实名认证口径。
-func secondDocRejectCodeText(code string) (string, string) {
+func secondDocRejectCodeText(label, code string) (string, string) {
 	switch code {
 	case "name_mismatch":
-		return "第二证件信息与提交信息不一致", "请核对并重新上传本人第二证件照片"
+		return label + "信息与提交信息不一致", "请核对并重新上传本人" + label + "照片"
 	case "id_photo_unclear":
-		return "第二证件照片不清晰或不完整", "请重新上传清晰、完整的第二证件照片"
+		return label + "照片不清晰或不完整", "请重新上传清晰、完整的" + label + "照片"
 	case "selfie_mismatch":
-		return "第二证件照片与提交信息不符", "请重新上传清晰、完整的第二证件照片"
+		return label + "照片与提交信息不符", "请重新上传清晰、完整的" + label + "照片"
 	case "id_expired":
-		return "第二证件已过期", "请更新有效证件后重新上传证件照"
+		return label + "已过期", "请更新有效" + label + "后重新上传证件照"
 	default:
 		return "其他（见审核备注）", "请按审核备注补充材料后重新提交"
 	}
 }
 
-// #3604: rejectCodeTextForKind 按批次 kind 选择驳回文案；仅 second_doc 使用第二证件口径，
-// 其余 kind（registration / identity / 历史空值等）逐字沿用既有人脸核身口径。
-func rejectCodeTextForKind(kind, code string) (string, string) {
+// #3604/#3828: rejectCodeTextForKind 按批次 kind 选择驳回文案；仅 second_doc 使用第二证件口径
+// （类型名由 docType 经 secondDocTypeLabel 解析），其余 kind（registration / identity / 历史空值等）
+// 逐字沿用既有人脸核身口径。
+func rejectCodeTextForKind(kind, docType, code string) (string, string) {
 	if kind == faceCaptureKindSecondDoc {
-		return secondDocRejectCodeText(code)
+		return secondDocRejectCodeText(secondDocTypeLabel(docType), code)
 	}
 	return rejectCodeText(code)
 }
 
-// #3604: rejectReasonTextForKind 按批次 kind 拼装顾客可见驳回文案（规则与 rejectReasonText 一致）。
-func rejectReasonTextForKind(kind, code, note string) string {
-	label, guidance := rejectCodeTextForKind(kind, code)
+// #3604/#3828: rejectReasonTextForKind 按批次 kind 拼装顾客可见驳回文案（规则与 rejectReasonText 一致）。
+func rejectReasonTextForKind(kind, docType, code, note string) string {
+	label, guidance := rejectCodeTextForKind(kind, docType, code)
 	text := label + "：" + guidance
 	if code == "other" && strings.TrimSpace(note) != "" {
 		text += "（审核备注：" + strings.TrimSpace(note) + "）"

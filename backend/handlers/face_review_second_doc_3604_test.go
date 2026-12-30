@@ -119,7 +119,7 @@ func TestFaceReviewSecondDoc3604_RejectSemantics(t *testing.T) {
 	registration := seedFaceReview3604Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter3604(t, uuid.New().String())
 
-	wantText := "第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片"
+	wantText := "工作证照片不清晰或不完整：请重新上传清晰、完整的工作证照片"
 	w := postReview(t, router, secondDoc.ID, map[string]interface{}{
 		"action": "reject", "reject_code": "id_photo_unclear", "reason": "证件模糊",
 	})
@@ -140,12 +140,13 @@ func TestFaceReviewSecondDoc3604_RejectSemantics(t *testing.T) {
 	t.Logf("S3604_SD_NO_ID_CARD_COPY=%d", boolToken3604(noIDCardCopy))
 	assert.Equal(t, wantText, *batchAfter.RejectReason)
 	assert.NotContains(t, *batchAfter.RejectReason, "身份证")
+	assert.NotContains(t, *batchAfter.RejectReason, "第二证件")
 	assert.NotContains(t, *batchAfter.RejectReason, "审核备注")
 	assert.NotContains(t, *batchAfter.RejectReason, "证件模糊")
 
 	notif := notificationsFor3604(t, db, user.ID)
-	wantTitle := "第二证件审核未通过，请重新提交"
-	wantContent := "您的第二证件审核未通过，请重新提交。原因：" + wantText
+	wantTitle := "您的工作证审核未通过，请重新提交"
+	wantContent := "您的工作证审核未通过，请重新提交。原因：" + wantText
 	notifyMatches := notif.Title == wantTitle && notif.Content == wantContent
 	notifyNoFace := !strings.Contains(notif.Title, "身份证") &&
 		!strings.Contains(notif.Content, "身份证") &&
@@ -156,6 +157,8 @@ func TestFaceReviewSecondDoc3604_RejectSemantics(t *testing.T) {
 	assert.Equal(t, wantTitle, notif.Title)
 	assert.Equal(t, wantContent, notif.Content)
 	assert.NotContains(t, notif.Content, "身份证")
+	assert.NotContains(t, notif.Title, "第二证件")
+	assert.NotContains(t, notif.Content, "第二证件")
 	assert.NotContains(t, notif.Content, "人脸核身")
 	assert.NotContains(t, notif.Content, "实名认证")
 
@@ -215,8 +218,8 @@ func TestFaceReviewSecondDoc3604_AllWireCodes(t *testing.T) {
 
 	allOK := true
 	for _, code := range wireCodes {
-		text := rejectReasonTextForKind("second_doc", code, "内部备注")
-		hasSecondDocSemantic := strings.Contains(text, "第二证件") || strings.Contains(text, "其他")
+		text := rejectReasonTextForKind("second_doc", "work", code, "内部备注")
+		hasSecondDocSemantic := strings.Contains(text, "工作证") || strings.Contains(text, "其他")
 		forbidden := strings.Contains(text, "身份证") ||
 			strings.Contains(text, "人脸") ||
 			strings.Contains(text, "实名认证")
@@ -227,9 +230,9 @@ func TestFaceReviewSecondDoc3604_AllWireCodes(t *testing.T) {
 			allOK = false
 		}
 	}
-	exactUnclear := rejectReasonTextForKind("second_doc", "id_photo_unclear", "内部备注") ==
-		"第二证件照片不清晰或不完整：请重新上传清晰、完整的第二证件照片"
-	exactOther := rejectReasonTextForKind("second_doc", "other", "内部备注") ==
+	exactUnclear := rejectReasonTextForKind("second_doc", "work", "id_photo_unclear", "内部备注") ==
+		"工作证照片不清晰或不完整：请重新上传清晰、完整的工作证照片"
+	exactOther := rejectReasonTextForKind("second_doc", "work", "other", "内部备注") ==
 		"其他（见审核备注）：请按审核备注补充材料后重新提交（审核备注：内部备注）"
 	t.Logf("S3604_SD_ALL_CODES_NO_ID_CARD=%d", boolToken3604(allOK))
 	require.True(t, allOK, "second_doc 全部 wire 码文案必须是第二证件语义且无身份证/人脸/实名认证")
@@ -271,7 +274,7 @@ func TestFaceReviewSecondDoc3604_RegistrationRegression(t *testing.T) {
 	assert.Equal(t, wantText, snap["reject_reason"])
 	assert.Equal(t, "registration", snap["kind"])
 
-	identityUnchanged := rejectReasonTextForKind("identity", "id_photo_unclear", "") == wantText
+	identityUnchanged := rejectReasonTextForKind("identity", "", "id_photo_unclear", "") == wantText
 	t.Logf("S3604_IDENTITY_TEXT_UNCHANGED=%d", boolToken3604(identityUnchanged))
 	require.True(t, identityUnchanged, "identity 批次文案必须逐字保持旧口径")
 	require.True(t, batchUnchanged)

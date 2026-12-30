@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3826,
+  "build": "1.0.e54385417d08",
+  "commit": "e54385417d0804d188b5b23b6d4a1602fa8773d1",
+  "plan_sha256": "744d7fb87693f8ec4dd1603b91f776bc999365be6661cbe33a2b2930b5ca4e7d",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3826, base origin/develop @ bcec60e3f); Node 22; esbuild + headless Chromium real DOM render; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3826.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3826/R1-frontend-unit.txt"
+      ],
+      "assert": "FR3826_TITLE_REGISTRATION=1` `FR3826_TITLE_IDENTITY=1` `FR3826_TITLE_SECOND_DOC=1` `FR3826_TITLE_NULL_FALLBACK=1` `FR3826_WIRING_START_BUTTON=1` `FR3826_WIRING_REVIEW_BUTTONS=1` `FR3826_WIRING_REJECT_CALLBACK=1` `FR3826_WIRING_CANCEL_KEEPS_REVIEW=1` `FR3826_NEG_ROW_TWO_BUTTONS_RED=1` `FR3826_NEG_REJECT_BUTTON_MISSING_RED=1` `FR3826_REGRESSION_FILES_PASSED=7` `R1_EXIT=0",
+      "actual": "RESULT: PASS; FR3826_TITLE_REGISTRATION=1; FR3826_TITLE_IDENTITY=1; FR3826_TITLE_SECOND_DOC=1; FR3826_TITLE_NULL_FALLBACK=1; FR3826_WIRING_START_BUTTON=1; FR3826_WIRING_REVIEW_BUTTONS=1; FR3826_WIRING_REJECT_CALLBACK=1; FR3826_WIRING_CANCEL_KEEPS_REVIEW=1; FR3826_NEG_ROW_TWO_BUTTONS_RED=1; FR3826_NEG_REJECT_BUTTON_MISSING_RED=1; FR3826_REGRESSION_FILES_PASSED=7; R1_EXIT=0; provenance commit=e54385417d08 dirty=false",
+      "expected": "同左（token 全为 1，文件数 7，exit 0）",
+      "negative": "注入旧行内「通过」「驳回」双按钮副本 → `FR3826_NEG_ROW_TWO_BUTTONS_RED` 变 0；去掉拒绝回调/拒绝按钮副本 → `FR3826_NEG_REJECT_BUTTON_MISSING_RED` 变 0；任一既有 faceReview 测试失败或 node exit 非 0 → `FR3826_REGRESSION_FILES_PASSED` 小于 7 或 `R1_EXIT` 非 0 即 FAIL；自检 FAIL/ERROR/MISMATCH/ANOMALY → 对应 token 归零即 FAIL",
+      "negative_result": "R1 可证伪负例按计划触发对应 token 偏离/判红；修复后全部 token 为期望值、artifact 末行 RESULT: PASS、exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3826.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3826/R2-review-flow-dom.txt"
+      ],
+      "assert": "FR3826_DOM_ROWS_RENDERED=4` `FR3826_DOM_ROW_ONLY_START_REVIEW=1` `FR3826_DOM_REVIEW_MODAL_TITLE_REG=1` `FR3826_DOM_REVIEW_MODAL_TITLE_IDENTITY=1` `FR3826_DOM_REVIEW_MODAL_TITLE_SECOND=1` `FR3826_DOM_REVIEW_SHOWS_MATERIALS=1` `FR3826_DOM_CHECKBOX_DEFAULT_UNCHECKED=1` `FR3826_DOM_APPROVE_DISABLED_WITHOUT_CONFIRM=1` `FR3826_DOM_APPROVE_ENABLED_AFTER_CONFIRM=1` `FR3826_DOM_APPROVE_PAYLOAD_OK=1` `FR3826_DOM_UNCOLLECTED_PAYLOAD_OK=1` `FR3826_DOM_SECOND_DOC_NO_CONFIRM=1` `FR3826_DOM_REJECT_OPENS_FROM_REVIEW=1` `FR3826_DOM_REJECT_CANCEL_RETURNS_TO_REVIEW=1` `FR3826_DOM_REJECT_OPTIONS_SECOND_DOC=2` `FR3826_DOM_REJECT_OPTIONS_REG=5` `FR3826_DOM_REJECT_PAYLOAD_OK=1` `FR3826_DOM_MODALS_CLOSE_AFTER_ACTION=1` `FR3826_DOM_QUEUE_REFRESHED=1` `FR3826_DOM_NO_JS_ERRORS=1` `FR3826_DOM_NEG_OLD_ROW_BUTTONS_DETECTED=1` `R2_EXIT=0",
+      "actual": "RESULT: PASS; FR3826_DOM_ROWS_RENDERED=4; FR3826_DOM_ROW_ONLY_START_REVIEW=1; FR3826_DOM_REVIEW_MODAL_TITLE_REG=1; FR3826_DOM_REVIEW_MODAL_TITLE_IDENTITY=1; FR3826_DOM_REVIEW_MODAL_TITLE_SECOND=1; FR3826_DOM_REVIEW_SHOWS_MATERIALS=1; FR3826_DOM_CHECKBOX_DEFAULT_UNCHECKED=1; FR3826_DOM_APPROVE_DISABLED_WITHOUT_CONFIRM=1; FR3826_DOM_APPROVE_ENABLED_AFTER_CONFIRM=1; FR3826_DOM_APPROVE_PAYLOAD_OK=1; FR3826_DOM_UNCOLLECTED_PAYLOAD_OK=1; FR3826_DOM_SECOND_DOC_NO_CONFIRM=1; FR3826_DOM_REJECT_OPENS_FROM_REVIEW=1; FR3826_DOM_REJECT_CANCEL_RETURNS_TO_REVIEW=1; FR3826_DOM_REJECT_OPTIONS_SECOND_DOC=2; FR3826_DOM_REJECT_OPTIONS_REG=5; FR3826_DOM_REJECT_PAYLOAD_OK=1; FR3826_DOM_MODALS_CLOSE_AFTER_ACTION=1; FR3826_DOM_QUEUE_REFRESHED=1; FR3826_DOM_NO_JS_ERRORS=1; FR3826_DOM_NEG_OLD_ROW_BUTTONS_DETECTED=1; R2_EXIT=0; FR3826_DOM_ERRORS=0; provenance commit=e54385417d08 dirty=false",
+      "expected": "同左（行数=4、选项数 2/5，其余 token 为 1，exit 0）",
+      "negative": "行内仍渲染通过/驳回双按钮 → `FR3826_DOM_ROW_ONLY_START_REVIEW` 变 0；未勾选时「通过」可提交或载荷缺 `name_matches_id_card` → 对应 APPROVE token 变 0；点拒绝未弹驳回框或取消误关审核框 → 对应 token 变 0；second_doc 出现 5 项或身份证文案替换项数 → `FR3826_DOM_REJECT_OPTIONS_SECOND_DOC` 非 2；植入旧双按钮副本未被识别 → `FR3826_DOM_NEG_OLD_ROW_BUTTONS_DETECTED` 变 0；JS error 或 Chromium 缺失 rc=2 → `FR3826_DOM_NO_JS_ERRORS` 非 1 或 `R2_EXIT` 非 0 即 FAIL",
+      "negative_result": "R2 可证伪负例按计划触发对应 token 偏离/判红；修复后全部 token 为期望值、artifact 末行 RESULT: PASS、exit 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3826.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3826/R3-pc-build.txt"
+      ],
+      "assert": "FR3826_ESLINT_EXIT=0` `FR3826_ESLINT_NO_UNDEF=0` `FR3826_PC_BUILD_EXIT=0` `R3_EXIT=0",
+      "actual": "RESULT: PASS; FR3826_ESLINT_EXIT=0; FR3826_ESLINT_NO_UNDEF=0; FR3826_PC_BUILD_EXIT=0; R3_EXIT=0; provenance commit=e54385417d08 dirty=false",
+      "expected": "同左（exit 0，no-undef 0）",
+      "negative": "ESLint 退出非 0 或 no-undef 大于 0、vite build 退出非 0、自检异常 → 对应 token 非 0 即 FAIL",
+      "negative_result": "R3 可证伪负例按计划触发对应 token 偏离/判红；修复后全部 token 为期望值、artifact 末行 RESULT: PASS、exit 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3826.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3826/R4-docs.txt"
+      ],
+      "assert": "FR3826_DOC_UI_FLOW=1` `FR3826_DOC_CASES_FLOW=1` `FR3826_DOC_SCOPE_KEPT=1` `R4_EXIT=0",
+      "actual": "RESULT: PASS; FR3826_DOC_UI_FLOW=1; FR3826_DOC_CASES_FLOW=1; FR3826_DOC_SCOPE_KEPT=1; R4_EXIT=0; provenance commit=e54385417d08 dirty=false",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "删除任一文档新流程锚点（`#3826`、`开始审核`、审核对话框、拒绝、通过、驳回）→ 对应 token 变 0；删除历史/权限/审计不变锚点 → `FR3826_DOC_SCOPE_KEPT` 变 0；文档未更新 → `R4_EXIT` 非 0 即 FAIL",
+      "negative_result": "R4 可证伪负例按计划触发对应 token 偏离/判红；修复后全部 token 为期望值、artifact 末行 RESULT: PASS、exit 0",
+      "pass": true
+    }
+  ]
+}

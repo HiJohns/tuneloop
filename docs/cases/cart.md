@@ -99,6 +99,13 @@ steps:
 - **成功后清理**：批量下单成功（生成订单并跳评测页）后，H5 与 weapp 都删除 `cart_checkout`
 - **唯一判定**：`frontend-mobile/src/utils/checkoutSelection.mjs`（`itemKey` / `cartSignature` / `buildCheckoutSnapshot` / `resolveCheckoutItems`），H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 只 import 复用，禁止各自复制判定
 
+### 批量结算支付（#3833）
+- **多单路由**：批量下单成功且有效订单 > 1 时，H5 与 weapp 都进入批量支付汇总页（H5 `/batch-payment?order_ids=id1,id2,...`；weapp `/pages-weapp/batch-payment/index?order_ids=...`），禁止只取 `orders[0]` 跳首单支付；仅 1 单时保持既有单订单路由判定
+- **汇总页展示**：逐单 `GET /api/orders/:id?logs_limit=0` 取实时状态，展示全部订单行、订单合计与待支付合计（金额取后端 `payable_amount` 分口径，前端只 `formatCents` 展示，不得重算）
+- **逐单支付入口**：每行按状态独立动作——`reserved` 且需评测未 approved → 「去评测」；其余 `reserved` → 「去支付」；已支付/已取消行无支付动作；点击跳转既有支付/评测页并携带 `return_path` 回汇总页，支付成功后回到汇总页继续支付其余订单
+- **完成态与缺参**：全部订单支付后显示「全部订单已支付」+「查看我的订单」；缺失/非法 `order_ids` 显示「缺少订单信息」+ 返回我的订单入口；单行加载失败不阻塞其它行
+- **唯一判定**：`resolveOrdersPostOrderRoute`（`frontend-mobile/src/utils/creditFlow.mjs`）+ `parseOrderIds` / `resolveBatchOrderRow` / `summarizeBatchOrders`（`frontend-mobile/src/utils/batchPayment.mjs`），两端 Checkout 只消费
+
 ### 条目点击与识别码全文（#2963）
 - **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
 - **不导航**：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」

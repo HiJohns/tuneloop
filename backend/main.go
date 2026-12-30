@@ -1112,6 +1112,13 @@ func main() {
 	} else if n > 0 {
 		log.Printf("[FaceReview] withdrew %d empty pending review batch(es)", n)
 	}
+	// #3836: 启动时幂等撤回存量 pending kind=identity 批次（已不再产生）；
+	// 失败只告警不阻塞启动（Queue/Review 读取/写入侧同样拦截）。
+	if n, err := handlers.WithdrawLegacyIdentityReviewBatches(db); err != nil {
+		log.Printf("[FaceReview] withdraw legacy identity review batches failed: %v", err)
+	} else if n > 0 {
+		log.Printf("[FaceReview] withdrew %d legacy identity pending batch(es)", n)
+	}
 
 	// #2457 / #2459: 只读漂移报告（sites.name / merchants.name vs IAM organizations.name）。
 	// 没有任何写路径：存量对齐由 Owner 裁定后交 ops 执行（Decision Lock D6）。

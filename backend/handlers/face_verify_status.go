@@ -18,6 +18,44 @@ const (
 	faceBatchKindPredicate   = "kind IS DISTINCT FROM ?"
 )
 
+// #3836: 「有效人脸采集批次」统一谓词——排除第二证件复审（second_doc）与
+// 历史证件复审批次（identity，legacy never produced），并要求批次提交时间
+// 严格晚于最近一次主证件失效（identity_invalidated）审计；单条派生、批量
+// 派生、face-capture/status、下单 gate 与审核素材查询全部复用同一谓词，
+// 避免旧人脸批次或 identity 批次污染新状态。
+const (
+	faceBatchFaceKindPredicate         = "kind IS DISTINCT FROM ? AND kind IS DISTINCT FROM ?"
+	faceBatchPostInvalidationPredicate = "NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.user_id = face_capture_batches.user_id AND a.action = ? AND a.created_at >= face_capture_batches.submitted_at)"
+)
+
+func faceBatchFaceKindArgs() []interface{} {
+	return []interface{}{faceCaptureKindSecondDoc, IdentityReviewKind}
+}
+
+func faceBatchPostInvalidationArgs() []interface{} {
+	return []interface{}{AuditActionIdentityInvalidated}
+}
+
+// faceBatchEligiblePredicate returns the shared SQL predicate + args for
+// eligible face-capture batches (kind filter + post-invalidation truncation +
+// auto-invalidated rejected filter). Callers must use this helper instead of
+// hand-building arg order.
+func faceBatchEligiblePredicate() (string, []interface{}) {
+	sql := faceBatchFaceKindPredicate + " AND " + faceBatchPostInvalidationPredicate +
+		" AND " + faceBatchExcludeInvalidatedPredicate
+	args := make([]interface{}, 0, 7)
+	args = append(args, faceBatchFaceKindArgs()...)
+	args = append(args, faceBatchPostInvalidationArgs()...)
+	args = append(args, faceBatchExcludeInvalidatedArgs()...)
+	return sql, args
+}
+
+// applyFaceBatchEligibility applies the shared eligible face-batch predicate.
+func applyFaceBatchEligibility(q *gorm.DB) *gorm.DB {
+	sql, args := faceBatchEligiblePredicate()
+	return q.Where(sql, args...)
+}
+
 // #3518: 第二证件审核状态（与实名核身五态严格独立）。
 const (
 	SecondDocStatusNone       = "none"
@@ -78,8 +116,7 @@ func deriveIdVerifyStatusAndReason(db *gorm.DB, user *models.User) (status strin
 	}
 	// 3. 查最新人脸批次（#3314：second_doc 批次不参与；#3517：忽略自动作废批次）。
 	var batch models.FaceCaptureBatch
-	queryArgs := append([]interface{}{user.ID, faceCaptureKindSecondDoc}, faceBatchExcludeInvalidatedArgs()...)
-	if err := db.Where("user_id = ? AND "+faceBatchKindPredicate+" AND "+faceBatchExcludeInvalidatedPredicate, queryArgs...).
+	if err := applyFaceBatchEligibility(db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", user.ID)).
 		Order("submitted_at DESC").First(&batch).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			// 无批次 → uploaded（已上传证件照未提交自拍）。
@@ -125,9 +162,10 @@ func latestFaceBatchStatuses(db *gorm.DB, userIDs []string) (map[string]string, 
 		UserID string
 		Status string
 	}{}
-	rawArgs := append([]interface{}{userIDs, faceCaptureKindSecondDoc}, faceBatchExcludeInvalidatedArgs()...)
+	eligibleSQL, eligibleArgs := faceBatchEligiblePredicate()
+	rawArgs := append([]interface{}{userIDs}, eligibleArgs...)
 	if err := db.Raw(`SELECT DISTINCT ON (user_id) user_id, status FROM face_capture_batches
-		WHERE user_id IN ? AND `+faceBatchKindPredicate+` AND `+faceBatchExcludeInvalidatedPredicate+`
+		WHERE user_id IN ? AND `+eligibleSQL+`
 		ORDER BY user_id, submitted_at DESC`, rawArgs...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("latest face batch statuses: %w", err)
 	}

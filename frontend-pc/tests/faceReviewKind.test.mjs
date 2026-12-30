@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {
   faceReviewKindLabel,
   faceReviewQueueLabel,
-  faceReviewApproveTitle,
+  faceReviewReviewTitle,
   faceReviewRejectTitle,
 } from '../src/utils/faceReviewKind.js'
 
@@ -33,12 +33,12 @@ test('#3548 faceReviewQueueLabel maps all kinds + empty/unknown', () => {
   assert.equal(faceReviewQueueLabel('unknown'), '实名核身审核（身份证+人脸）')
 })
 
-test('#3548 approve/reject modal titles vary by kind and stay null-safe', () => {
-  assert.equal(faceReviewApproveTitle({ kind: 'registration' }), '通过实名核身审核')
-  assert.equal(faceReviewApproveTitle({ kind: 'second_doc' }), '通过第二证件复审')
-  assert.equal(faceReviewApproveTitle({ kind: 'identity' }), '通过身份证复审')
-  assert.equal(faceReviewApproveTitle(null), '通过实名核身审核')
-  assert.equal(faceReviewApproveTitle({}), '通过实名核身审核')
+test('#3548/#3826 review/reject modal titles vary by kind and stay null-safe', () => {
+  assert.equal(faceReviewReviewTitle({ kind: 'registration' }), '审核实名核身')
+  assert.equal(faceReviewReviewTitle({ kind: 'second_doc' }), '审核第二证件复审')
+  assert.equal(faceReviewReviewTitle({ kind: 'identity' }), '审核身份证复审')
+  assert.equal(faceReviewReviewTitle(null), '审核实名核身')
+  assert.equal(faceReviewReviewTitle({}), '审核实名核身')
 
   assert.equal(faceReviewRejectTitle({ kind: 'registration' }), '驳回实名核身审核')
   assert.equal(faceReviewRejectTitle({ kind: 'second_doc' }), '驳回第二证件复审')

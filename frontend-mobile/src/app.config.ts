@@ -17,6 +17,7 @@ const weappPages = [
   'pages-weapp/order-detail/index',
   'pages-weapp/search/index',
   'pages-weapp/payment/index',
+  'pages-weapp/batch-payment/index', // #3833: 批量支付汇总页
   'pages-weapp/credit-assessment/index',
   'pages-weapp/renewal/index',
   'pages-weapp/content/index',
@@ -81,6 +82,7 @@ const h5Pages = [
   'pages/my-repairs/index',
   'pages/order-detail/index',
   'pages/payment-complete/index',
+  'pages/batch-payment/index', // #3833: 批量支付汇总页
   'pages/credit-assessment/index',
   'pages/profile/index',
   'pages/receive-confirm/index',

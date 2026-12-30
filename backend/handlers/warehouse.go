@@ -849,6 +849,7 @@ func (h *WarehouseHandler) InspectReturn(c *gin.Context) {
 	notification := models.Notification{
 		TenantID:   tenantID,
 		OrgID:      orgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     order.UserID,
 		Type:       "order",
 		Title:      notificationTitle,
@@ -1002,6 +1003,7 @@ func (h *WarehouseHandler) AssessDamage(c *gin.Context) {
 	notification := models.Notification{
 		TenantID:   tenantID,
 		OrgID:      orgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     order.UserID,
 		Type:       "damage",
 		Title:      "定损通知",

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3818,
+  "build": "1.0.4fac9cb7f958",
+  "commit": "4fac9cb7f9582d4f5cecafc30449288040cf7b65",
+  "dirty": false,
+  "plan_sha256": "d5528ad4a4ba8aa38b956652925b8910186daaa6a01e7247227c4550996f4038",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3818.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3818/R1-richtext-overlay-unit.txt"
+      ],
+      "assert": "`RT3818_OVERLAY_COVERS_OVERFLOW_EDITOR=1` `RT3818_OVERLAY_UNION_BOUNDS=1` `RT3818_OVERLAY_NULL_FALLBACK=1` `RT3818_NEGATIVE_CONTAINER_ONLY_GAP=1` `RT3818_3733_3780_REGRESSION=1` `R1_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; RT3818_OVERLAY_COVERS_OVERFLOW_EDITOR=1 RT3818_OVERLAY_UNION_BOUNDS=1 RT3818_OVERLAY_NULL_FALLBACK=1 RT3818_NEGATIVE_CONTAINER_ONLY_GAP=1 RT3818_3733_3780_REGRESSION=1 R1_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "container-only 矩形未覆盖溢出 editor（420 < 462）判红；null 输入返回非 null 或抛错；#3780/#3733 回归任一 token 缺失/为 0；自检 FAIL/ERROR/MISMATCH/ANOMALY → 对应 token 归零或 EXIT 非 0 即 FAIL",
+      "negative_result": "node --test negative assertions RT3818_NEGATIVE_CONTAINER_ONLY_GAP=1 executed and passed; legacy container-only bounds gap (420 < 462) detected, null fallback verified, #3733/#3780 regression green",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3818.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3818/R2-richtext-overlay-dom.txt"
+      ],
+      "assert": "`UI3818_NO_WRAPPER_OVERFLOW=1` `UI3818_OVERLAY_COVERS_FULL_EDITOR=1` `UI3818_OVERLAY_COVERS_LAST_LINE=1` `UI3818_MOUSE_BLOCKED_LAST_LINE=1` `UI3818_KEYBOARD_BLOCKED_DURING_UPLOAD=1` `UI3818_DUPLICATE_CLICK_BLOCKED=1` `UI3818_OVERLAY_GONE_AFTER_UPLOAD=1` `UI3818_EDITOR_RESTORED_AFTER_SUCCESS=1` `UI3818_CURSOR_INSERT_PRESERVED=1` `UI3818_EDITOR_RESTORED_AFTER_FAILURE=1` `UI3818_NO_JS_ERRORS=1` `UI3818_NEGATIVE_OLD_INSET_GAP_DETECTED=1` `R2_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; UI3818_NO_WRAPPER_OVERFLOW=1 UI3818_OVERLAY_COVERS_FULL_EDITOR=1 UI3818_OVERLAY_COVERS_LAST_LINE=1 UI3818_MOUSE_BLOCKED_LAST_LINE=1 UI3818_KEYBOARD_BLOCKED_DURING_UPLOAD=1 UI3818_DUPLICATE_CLICK_BLOCKED=1 UI3818_OVERLAY_GONE_AFTER_UPLOAD=1 UI3818_EDITOR_RESTORED_AFTER_SUCCESS=1 UI3818_CURSOR_INSERT_PRESERVED=1 UI3818_EDITOR_RESTORED_AFTER_FAILURE=1 UI3818_NO_JS_ERRORS=1 UI3818_NEGATIVE_OLD_INSET_GAP_DETECTED=1 R2_EXIT=0",
+      "expected": "同左（token 全为 1，exit 0）",
+      "negative": "overlay 未覆盖 editor/toolbar/最后一行、最后一行点击命中 editor、上传中 contenteditable 非 false 或输入改变内容、重复点击 upload 计数大于 1、成功后/失败后 overlay 未消失或未恢复可编辑、图片不在光标位置、JS error、旧 inset 缺口未被识别、Chromium 缺失 rc=2 → 对应 token 归零或 EXIT 非 0 即 FAIL",
+      "negative_result": "headless Chromium DOM negative UI3818_NEGATIVE_OLD_INSET_GAP_DETECTED=1; contenteditable=false + keydown defaultPrevented + execCommand insertText left content unchanged; duplicate click upload count=1; zero JS errors",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3818.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3818/R3-pc-build.txt"
+      ],
+      "assert": "`T3818_PC_ESLINT_EXIT=0` `T3818_PC_ESLINT_UNDEF=0` `T3818_PC_BUILD_EXIT=0` `R3_EXIT=0`",
+      "actual": "exit 0; RESULT: PASS; T3818_PC_ESLINT_EXIT=0 T3818_PC_ESLINT_UNDEF=0 T3818_PC_BUILD_EXIT=0 R3_EXIT=0",
+      "expected": "同左（exit 0，undef 0）",
+      "negative": "ESLint 退出非 0 或 no-undef 大于 0、PC fresh build 退出非 0、自检异常 → 对应 token 非 0 即 FAIL",
+      "negative_result": "ESLint exit=0 no-undef=0; fresh PC build exit=0",
+      "pass": true
+    }
+  ]
+}

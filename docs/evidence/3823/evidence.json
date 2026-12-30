@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3823,
+  "build": "1.0.0bb8c7a92471",
+  "commit": "0bb8c7a92471eaa69a12500dd9f42ed75c4a3d65",
+  "dirty": false,
+  "plan_sha256": "2eb660803419aeb498d9a2dd98433ad3a69df85c046c748b79fbae8ffa4141e1",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3823.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3823/R1-backend-delete-type.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`VERIFY_MISS=0`；`B3823_USER_DELETE_TYPE_KEPT=1` `B3823_USER_DELETE_PHOTO_CLEARED=1` `B3823_USER_DELETE_VERIFIED_RESET=1` `B3823_USER_DELETE_PENDING_REJECTED=1` `B3823_USER_ME_TYPE_KEPT=1` `B3823_REUPLOAD_WITH_RETAINED_TYPE=1` `B3823_ADMIN_DELETE_TYPE_KEPT=1` `B3823_ADMIN_DELETE_PHOTO_CLEARED=1` `B3823_REJECT_KEEPS_TYPE=1` `B3823_REJECT_STATUS_REJECTED=1` `B3823_GO_TEST_EXIT=0`",
+      "actual": "go test -run ^TestSecondDocInteraction3823$ 通过（真实 handler 路由 + testfixtures PostgreSQL）：用户 DELETE /api/user/id-photo?side=other 200 后照片清空、id_photo_other_type 保留 student、verified=false、intro 清空、pending second_doc rejected；GET /api/users/me 返回保留类型且 id_photo_other_status=none；携保留类型 POST /api/user/id-photo 重传 200 且 pending=1；管理员 DELETE /api/admin/user-management/:id/id-photo?side=other 对称保留 teacher；POST /api/admin/face-review/:batchId 驳回 second_doc 后照片/类型保留、me 派生 rejected+原因、快照记录 second_doc_type=teacher；首行 provenance，末行 RESULT: PASS",
+      "expected": "11 个 token 取上述值",
+      "negative": "删除后类型被清空 → `B3823_USER_DELETE_TYPE_KEPT=0` 或 `B3823_ADMIN_DELETE_TYPE_KEPT=0` 且 Go 断言失败；照片未清/认证未重置/pending 未拒 → 对应 token 0；驳回后照片或类型丢失/状态非 rejected → `B3823_REJECT_* = 0`",
+      "negative_result": "Go 断言锁定删除后类型保留、照片/认证/pending 副作用与驳回后拒绝状态；本次 11 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3823.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3823/R2-h5-edit-interaction.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`VERIFY_MISS=0`；真实 `render(`/`fireEvent` DOM 断言；`H5_3823_SELECT_BEFORE_TYPE=1` `H5_3823_SAVE_NO_TYPE_BLOCKED=1` `H5_3823_TYPE_THEN_UPLOAD=1` `H5_3823_DELETE_KEEPS_TYPE=1` `H5_3823_RESELECT_AFTER_DELETE=1` `H5_3823_REJECTED_THUMB_HIDDEN=1` `H5_3823_REJECTED_HINT_AND_CTA=1` `H5_3823_RESUBMIT_NEW_PHOTO=1` `H5_3823_VITEST_EXIT=0`",
+      "actual": "vitest 真实 render/fireEvent（H5 平台）通过：无类型选图无 alert、本地预览保留、零 POST；保存无类型 toast 阻断且零 PUT、预览保留；选 student 后自动上传一次且 FormData 含 side=other/second_doc_type=student；删除后刷新保留 Picker=student、重选图片直接上传带 student 且无类型提示；驳回态旧缩略图不渲染，失效提示与 CTA 可见，重提后新缩略图与 pending 提示显示；既有 #3562 编辑资料/注册页测试同步通过；首行 provenance，末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "选图无类型 alert/丢图/发 POST → `H5_3823_SELECT_BEFORE_TYPE=0`；保存无类型仍 PUT → `H5_3823_SAVE_NO_TYPE_BLOCKED=0`；上传缺 type → `H5_3823_TYPE_THEN_UPLOAD=0`；删除清类型或重选再阻断 → `H5_3823_DELETE_KEEPS_TYPE=0` 或 `H5_3823_RESELECT_AFTER_DELETE=0`；驳回旧 img 仍渲染/缺失效提示与 CTA → `H5_3823_REJECTED_* = 0`；重提新图未显示 → `H5_3823_RESUBMIT_NEW_PHOTO=0`",
+      "negative_result": "真实 DOM 断言锁定三条 Owner 反馈路径与既有 #3562 回归；本次 9 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3823.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3823/R3-weapp-edit-interaction.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`VERIFY_MISS=0`；真实 `render(`/`fireEvent` DOM（weapp mock）+ `-t 'R3-WEAPP'`；`WEAPP_3823_SELECT_BEFORE_TYPE=1` `WEAPP_3823_SAVE_NO_TYPE_BLOCKED=1` `WEAPP_3823_TYPE_THEN_UPLOAD=1` `WEAPP_3823_DELETE_KEEPS_TYPE=1` `WEAPP_3823_RESELECT_AFTER_DELETE=1` `WEAPP_3823_REJECTED_THUMB_HIDDEN=1` `WEAPP_3823_REJECTED_HINT_AND_CTA=1` `WEAPP_3823_RESUBMIT_NEW_PHOTO=1` `WEAPP_3823_VITEST_EXIT=0`",
+      "actual": "vitest 真实 render/fireEvent（weapp Taro mock：chooseImage/uploadFile/request）通过：chooseImage 先选图无类型无 toast、预览保留、零上传；保存无类型 toast 阻断且零 PUT；选类型后 Taro.uploadFile formData 含 side=other/second_doc_type=student 且仅一次；删除后 Picker 仍显示学生证、重选图片直接带 student 上传；驳回态旧缩略图不渲染，失效提示与 CTA 可见，重提后新缩略图与 pending 提示显示；首行 provenance，末行 RESULT: PASS",
+      "expected": "9 个 token 取上述值",
+      "negative": "任一 weapp 场景出现阻断/丢图/缺 type/删除清类型/旧图残留/缺提示或 CTA/新图不显示 → WEAPP_3823_*=0；产物混入 H5 token → 失败",
+      "negative_result": "weapp DOM 断言与 H5 对等覆盖三类场景且产物不含 H5 token；本次 9 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3823.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3823/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`VERIFY_MISS=0`；`DOC_3823_API_DELETE_KEEPS_TYPE=1` `DOC_3823_UI_EDIT_DECOUPLED=1` `DOC_3823_UI_REJECTED_HIDDEN=1` `DOC_3823_CASES_SYNC=1` `DOC_3823_FEATURES_SYNC=1` `DOC_3823_STALE_DELETE_CLEARS_TYPE_ABSENT=1`",
+      "actual": "四份文档静态断言通过：api.md 记录删除 side=other 保留 id_photo_other_type 且移除旧清空类型现行句；ui.md 记录编辑资料先选图/holdUpload/保存前类型校验与驳回旧缩略图隐藏 + second-doc-rejected-expired/CTA；cases/id-photos.md 与 features.md 同步删除保留类型、先选图、驳回失效提示/重提；#3562 枚举/介绍信退役语义保留；首行 provenance，末行 RESULT: PASS",
+      "expected": "6 个 token 取上述值",
+      "negative": "任一文档缺 #3823 条款 → 对应 token 0；api.md 仍存在删除清空 id_photo_other_type 旧现行句 → DOC_3823_STALE_DELETE_CLEARS_TYPE_ABSENT=0；误改 #3562 枚举/恢复介绍信 → 对应 token 0",
+      "negative_result": "静态 grep 断言锁定四份文档新条款与旧现行句移除；本次 6 个 token 均期望值",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3823.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3823/R5-regression-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`VERIFY_MISS=0`；`REG_3823_GO_BUILD_EXIT=0` `REG_3823_MOBILE_ESLINT_UNDEF=0` `REG_3823_MOBILE_ESLINT_EXIT=0` `REG_3823_H5_BUILD_EXIT=0` `REG_3823_WEAPP_BUILD_EXIT=0` `REG_3823_WEAPP_RAW_HTML_COUNT=0` `REG_3823_OLD_MOBILE_TESTS_EXIT=0` `REG_3823_OLD_GO_TESTS_EXIT=0`",
+      "actual": "go build ./... exit 0；移动改动文件 ESLint no-undef=0/exit=0；移动 build:h5 与 build:weapp exit 0，weapp wxml 原生 HTML 探针命中 0；既有移动定向 page-smoke（3160/3517/3531/3561/3518/3562）exit 0；既有定向 Go 测试集合（3517/3518/3561/3562/3604 + 翻转的 2305 删除用例）exit 0；首行 provenance，末行 RESULT: PASS",
+      "expected": "8 个 token 取上述值",
+      "negative": "Go build 失败 → REG_3823_GO_BUILD_EXIT≠0；ESLint no-undef>0 或失败 → REG_3823_MOBILE_ESLINT_*=0；H5/weapp 构建失败 → REG_3823_*_BUILD_EXIT≠0；weapp wxml 原生 HTML 命中 >0 → REG_3823_WEAPP_RAW_HTML_COUNT>0；既有 page-smoke/Go 定向测试失败 → REG_3823_OLD_*_TESTS_EXIT≠0",
+      "negative_result": "构建/ESLint/探针/既有 Go 与移动回归全部 exit 0；本次 8 个 token 均期望值",
+      "pass": true
+    }
+  ]
+}

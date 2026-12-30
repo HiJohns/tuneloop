@@ -314,12 +314,19 @@ export default function WarehouseManagement() {
     return true;
   };
 
-  const submitAcceptance = async (files, damageAmountYuan, notes) => {
+  const submitAcceptance = async (files, damageAmountYuan, notes, selectedDecision) => {
     const current = acceptance;
     if (!current || !current.order || !current.order.id) {
       setAcceptanceError('未找到订单，请刷新后重试');
       return false;
     }
+    const isDeliveryRequest = current.mode === 'delivery';
+    // #3820：弹窗内切换后的 decision 是提交与成功文案的唯一权威（缺省回退入口初始选择）。
+    const effectiveDecision = isDeliveryRequest
+      ? 'pass'
+      : (selectedDecision === 'reject' || selectedDecision === 'pass'
+        ? selectedDecision
+        : (current.decision === 'reject' ? 'reject' : 'pass'));
     setAcceptanceSubmitting(true);
     setAcceptanceError('');
     try {
@@ -335,13 +342,13 @@ export default function WarehouseManagement() {
         return false;
       }
 
-      const isDelivery = current.mode === 'delivery';
+      const isDelivery = isDeliveryRequest;
       const body = isDelivery
         ? buildDeliveryBody({ deliveredAtIso: new Date().toISOString(), photoUrls })
         : buildReturnInspectBody({
           instrumentSn: current.instrumentSn,
           scanTimeIso: new Date().toISOString(),
-          decision: current.decision,
+          decision: effectiveDecision,
           photoUrls,
           damageAmountYuan,
           notes,
@@ -361,7 +368,7 @@ export default function WarehouseManagement() {
       let successText = '操作成功';
       if (isDelivery) {
         successText = '收货确认成功';
-      } else if (current.decision === 'pass') {
+      } else if (effectiveDecision === 'pass') {
         const shortfall = resp.data && resp.data.shortfall_amount;
         if (typeof shortfall === 'number' && shortfall > 0) {
           successText = `已发起结算，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;

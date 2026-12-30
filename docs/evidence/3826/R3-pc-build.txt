@@ -1,0 +1,26 @@
+# build=1.0.e54385417d08 # commit=e54385417d0804d188b5b23b6d4a1602fa8773d1 # dirty=false
+GENERATED_AT_HEAD=e54385417d0804d188b5b23b6d4a1602fa8773d1
+# eslint files=4 no-undef=0 exit=0
+FR3826_ESLINT_EXIT=0
+EXPECT:FR3826_ESLINT_EXIT=0 OK
+FR3826_ESLINT_NO_UNDEF=0
+EXPECT:FR3826_ESLINT_NO_UNDEF=0 OK
+# --- cd frontend-pc && vite build (exit=0) ---
+dist/assets/index-EO11_iHt.js   2,741.73 kB │ gzip: 847.46 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 38.38s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798627476588 hold_ms=39363
+FR3826_PC_BUILD_EXIT=0
+EXPECT:FR3826_PC_BUILD_EXIT=0 OK
+R3_EXIT=0
+EXPECT:R3_EXIT=0 OK
+VERIFY_HIT=42
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

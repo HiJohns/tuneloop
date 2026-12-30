@@ -150,9 +150,9 @@ export default function Bind() {
 
       {status === 'success' && (
         <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontSize: 48, marginBottom: 16 }}>✅</Text>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>绑定成功</Text>
-          <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24 }}>PC 端将自动刷新</Text>
+          <Text style={{ display: 'block', fontSize: 48, marginBottom: 16 }}>✅</Text>
+          <Text style={{ display: 'block', fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8, textAlign: 'center' }}>绑定成功</Text>
+          <Text style={{ display: 'block', fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center' }}>PC 端将自动刷新</Text>
           <Button onClick={() => navigation.safeBack()} style={primaryBtn}>返回</Button>
         </View>
       )}
@@ -221,13 +221,13 @@ export default function Bind() {
 
       {status === 'merge_error' && (
         <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Text style={{ fontSize: 48, marginBottom: 16 }}>❌</Text>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>合并失败</Text>
-          <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 8, textAlign: 'center', lineHeight: '22px' }}>
+          <Text style={{ display: 'block', fontSize: 48, marginBottom: 16 }}>❌</Text>
+          <Text style={{ display: 'block', fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>合并失败</Text>
+          <Text style={{ display: 'block', fontSize: 14, color: '#71717a', marginBottom: 8, textAlign: 'center', lineHeight: '22px' }}>
             {failText || '合并失败，请稍后重试'}
           </Text>
           {showMergeHint && (
-            <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
+            <Text style={{ display: 'block', fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
               请让管理员重新生成绑定二维码后再扫码。
             </Text>
           )}
@@ -237,9 +237,9 @@ export default function Bind() {
 
       {status === 'error' && (
         <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Text style={{ fontSize: 48, marginBottom: 16 }}>❌</Text>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>绑定失败</Text>
-          <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
+          <Text style={{ display: 'block', fontSize: 48, marginBottom: 16 }}>❌</Text>
+          <Text style={{ display: 'block', fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>绑定失败</Text>
+          <Text style={{ display: 'block', fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
             {failText || '绑定失败，请稍后重试'}
           </Text>
           <Button onClick={() => navigation.safeBack()} style={primaryBtn}>返回</Button>

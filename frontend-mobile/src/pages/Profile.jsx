@@ -238,26 +238,29 @@ export default function Profile() {
     fetchLoginPoints()
   }, [fetchUser, fetchLoginPoints])
 
-  // #3792: 切换登录点成功（loginSuccess）后刷新用户/登录点/角色，避免沿用旧上下文。
-  useEffect(() => {
-    const onLoginSuccess = () => {
-      fetchUser()
-      fetchLoginPoints()
-      setRefreshKey(k => k + 1)
-    }
-    eventBus.on('loginSuccess', onLoginSuccess)
-    return () => eventBus.off('loginSuccess', onLoginSuccess)
-  }, [fetchUser, fetchLoginPoints])
-
-  // #2135: 未读数提升为组件作用域，供挂载/轮询/事件总线（unreadSync）共用
+  // #2135: 未读数提升为组件作用域，供挂载/轮询/事件总线（unreadSync）/登录点切换共用
   const fetchUnread = useCallback(async () => {
     // #1903: guest state must not poll the backend
     if (!getToken()) { setUnreadCount(0); return }
     try {
+      // #3824: default (no params) = current login context unread only.
       const resp = await notificationApi.unreadCount()
       setUnreadCount(resp?.data?.count ?? 0)
     } catch {}
   }, [])
+
+  // #3792: 切换登录点成功（loginSuccess）后刷新用户/登录点/角色，避免沿用旧上下文。
+  // #3824: 未读角标同样按新上下文刷新，不沿用上一身份的未读数。
+  useEffect(() => {
+    const onLoginSuccess = () => {
+      fetchUser()
+      fetchLoginPoints()
+      fetchUnread()
+      setRefreshKey(k => k + 1)
+    }
+    eventBus.on('loginSuccess', onLoginSuccess)
+    return () => eventBus.off('loginSuccess', onLoginSuccess)
+  }, [fetchUser, fetchLoginPoints, fetchUnread])
 
   useEffect(() => {
     fetchUnread()
@@ -268,6 +271,7 @@ export default function Profile() {
       eventBus.off('unreadSync', fetchUnread)
     }
   }, [fetchUnread])
+
 
   const displayName = user?.nickname || user?.name || user?.username || '路人'
   const token = getToken()
@@ -300,6 +304,7 @@ export default function Profile() {
     // #3792: 从 /account-select 返回或 bfcache 返回时刷新身份/登录点入口
     fetchUser()
     fetchLoginPoints()
+    fetchUnread() // #3824: 页面显示时刷新当前上下文未读角标
     if (!isStaff) fetchOrderCounts()
   })
 

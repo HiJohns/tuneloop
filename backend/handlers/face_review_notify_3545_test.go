@@ -26,8 +26,8 @@ func boolToken3545(ok bool) int {
 	return 0
 }
 
-// seedFaceReviewNotify3545User 创建带证件照的目标用户（可带第二证件照）。
-func seedFaceReviewNotify3545User(t *testing.T, db *gorm.DB, withOther, faceVerified bool) models.User {
+// seedFaceReviewNotify3545User 创建带证件照的目标用户（可带第二证件照与类型）。
+func seedFaceReviewNotify3545User(t *testing.T, db *gorm.DB, withOther, faceVerified bool, otherType string) models.User {
 	t.Helper()
 	user := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
@@ -40,6 +40,9 @@ func seedFaceReviewNotify3545User(t *testing.T, db *gorm.DB, withOther, faceVeri
 	}
 	if withOther {
 		user.IdPhotoOther = strPtr3545("/uploads/media/other.jpg")
+	}
+	if otherType != "" {
+		user.IdPhotoOtherType = strPtr3545(otherType)
 	}
 	require.NoError(t, db.Create(&user).Error)
 	return user
@@ -68,7 +71,7 @@ func notificationsFor3545(t *testing.T, db *gorm.DB, userID string) models.Notif
 
 func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, true, false)
+	user := seedFaceReviewNotify3545User(t, db, true, false, "student")
 	secondDoc := seedFaceReviewNotify3545Batch(t, db, user.ID, "second_doc", time.Now().Add(-time.Minute))
 	registration := seedFaceReviewNotify3545Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
@@ -95,8 +98,8 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	require.False(t, userAfter.FaceVerified)
 
 	notif := notificationsFor3545(t, db, user.ID)
-	wantTitle := "第二证件审核未通过，请重新提交"
-	wantContent := "您的第二证件审核未通过，请重新提交。原因：" + *secondDocAfter.RejectReason
+	wantTitle := "您的学生证审核未通过，请重新提交"
+	wantContent := "您的学生证审核未通过，请重新提交。原因：" + *secondDocAfter.RejectReason
 
 	titleOK := notif.Title == wantTitle
 	contentOK := notif.Content == wantContent
@@ -114,6 +117,8 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 
 	require.Equal(t, wantTitle, notif.Title)
 	require.Equal(t, wantContent, notif.Content)
+	require.NotContains(t, notif.Title, "第二证件")
+	require.NotContains(t, notif.Content, "第二证件")
 	require.NotContains(t, notif.Title, "实名认证未通过，请重新采集")
 	require.NotContains(t, notif.Content, "人脸核身")
 	require.NotContains(t, notif.Content, "实名认证未通过")
@@ -123,7 +128,7 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 
 func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, true, false)
+	user := seedFaceReviewNotify3545User(t, db, true, false, "teacher")
 	secondDoc := seedFaceReviewNotify3545Batch(t, db, user.ID, "second_doc", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
 
@@ -136,8 +141,8 @@ func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 	require.False(t, userAfter.FaceVerified, "second_doc 通过不得修改 face_verified")
 
 	notif := notificationsFor3545(t, db, user.ID)
-	wantTitle := "第二证件审核已通过"
-	wantContent := "您的第二证件已审核通过"
+	wantTitle := "您的教职工证认证已通过"
+	wantContent := "您的教职工证已审核通过"
 	titleOK := notif.Title == wantTitle
 	contentOK := notif.Content == wantContent
 	noFaceCopy := !strings.Contains(notif.Title, "实名认证已通过") &&
@@ -155,6 +160,8 @@ func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 
 	require.Equal(t, wantTitle, notif.Title)
 	require.Equal(t, wantContent, notif.Content)
+	require.NotContains(t, notif.Title, "第二证件")
+	require.NotContains(t, notif.Content, "第二证件")
 	require.NotContains(t, notif.Title, "实名认证已通过")
 	require.NotContains(t, notif.Content, "人脸核身")
 	require.NotContains(t, notif.Content, "实名认证已通过")
@@ -164,7 +171,7 @@ func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 
 func TestFaceReviewNotify3545_Registration_Approve(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, false, false)
+	user := seedFaceReviewNotify3545User(t, db, false, false, "")
 	registration := seedFaceReviewNotify3545Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
 
@@ -190,7 +197,7 @@ func TestFaceReviewNotify3545_Registration_Approve(t *testing.T) {
 
 func TestFaceReviewNotify3545_Registration_Reject(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, false, false)
+	user := seedFaceReviewNotify3545User(t, db, false, false, "")
 	registration := seedFaceReviewNotify3545Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
 

@@ -160,6 +160,7 @@ func (h *MerchantInvoiceHandler) Reply(c *gin.Context) {
 	notif := models.Notification{
 		TenantID:   tenantID,
 		OrgID:      tenantID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     app.UserID,
 		Type:       "invoice",
 		Title:      "发票申请已回复",

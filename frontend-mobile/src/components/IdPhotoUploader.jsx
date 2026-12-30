@@ -6,6 +6,7 @@
 //   onSelect(file): 延迟上传模式下用户新选图（父组件感知已选图）
 //   onClear(): 点击删除当前图片后回调（父组件撤销 onSelect 侧的状态——#1845 R1）
 //   defer: 延迟上传模式（注册页专用）——仅本地预览，通过 uploadPending() 显式上传
+//   holdUpload: 类型未就绪时暂存本地预览，holdUpload 变为 false 后自动上传（#3823）
 //   sessionUpload: { sessionId } — 延迟上传时使用会话级端点（无 token）
 import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
 import Taro from '@tarojs/taro'
@@ -61,11 +62,16 @@ const normalizeDeleteResponse = (res) => ({
   data: res?.data,
 })
 
-const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange, deleteContext = null }, ref) {
+const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, holdUpload = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, uploadPath = '', label: customLabel, onUploadStateChange, deleteContext = null }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
   const fileInputRef = useRef(null)
+  // #3823: 最新 extraFields 通过 ref 读取，保证类型变化触发自动上传时携带最新类型，
+  // 且不因对象 identity 变化重跑自动上传 effect。
+  const extraFieldsRef = useRef(extraFields)
+  extraFieldsRef.current = extraFields
+  const pendingUploadRef = useRef(null)
 
   // #1686: initialUrl arrives asynchronously (EditProfile fetchUser) — the
   // component state must follow the prop after mount, otherwise the saved
@@ -168,30 +174,25 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
         return
       }
     }
-    if (defer) {
+    if (defer || holdUpload) {
       setPendingFile(fileOrPath)
       setUrl(env.isMiniProgram ? fileOrPath : URL.createObjectURL(fileOrPath))
       if (onSelect) onSelect(fileOrPath) // #1845: 通知父组件已选图
       return
     }
+    // #3823: 清除陈旧待上传状态，避免即时上传与 pendingFile 双状态并存。
+    setPendingFile(null)
     uploadToServer(fileOrPath)
   }
 
-  useImperativeHandle(ref, () => ({
-    // #3518: 父组件（编辑资料「重新提交第二证件照」CTA）触发重新选择文件。
-    chooseFile: () => {
-      if (env.isMiniProgram) handleWeappChoose()
-      else fileInputRef.current?.click()
-    },
-    // True when the user picked a local image (defer) or an uploaded URL exists.
-    hasFile: () => !!(pendingFile || url),
-    // Explicit upload for defer mode (registration pages): returns URL or null.
-    // overrideSessionId (#1807): 新建注册 session 后显式传入新 sid——
-    // prop 更新有 React 批处理时序延迟，注册页在创建 session 后立即上传时
-    // 直接传 sid，避免走 user/id-photo 端点（匿名 401 上传失败）。
-    uploadPending: async (overrideSessionId, overrideExtraFields) => {
-      // 'skip' = 该槽未选图（注册页勿判为失败——#1845：空槽误报上传失败）。
-      if (!pendingFile) return 'skip'
+  // #3823: 待上传文件的唯一上传实现（uploadPending 与 holdUpload 自动上传共用），
+  // 以 in-flight promise 防重入：重复调用返回同一结果，不并发重复请求。
+  const uploadPendingNow = (overrideSessionId, overrideExtraFields) => {
+    if (pendingUploadRef.current) return pendingUploadRef.current
+    // 'skip' = 该槽未选图（注册页勿判为失败——#1845：空槽误报上传失败）。
+    if (!pendingFile) return Promise.resolve('skip')
+    const fileToUpload = pendingFile
+    const task = (async () => {
       setUploading(true)
       reportUploadState('uploading')
       try {
@@ -205,10 +206,11 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
             ? `${base}/auth/registration-sessions/${useSession}/id-photo`
             : `${base}/user/id-photo`
 
+        const mergedExtra = { ...extraFieldsRef.current, ...(overrideExtraFields || {}) }
         // #2184: 统一走 platform.uploadFile；会话上传匿名 auth:false，用户上传自动注入 token
-        const resp = await uploadFile(uploadUrl, pendingFile, {
+        const resp = await uploadFile(uploadUrl, fileToUpload, {
           name: 'file',
-          formData: customUpload ? { ...extraFields, ...(overrideExtraFields || {}) } : { side, ...extraFields, ...(overrideExtraFields || {}) },
+          formData: customUpload ? { ...mergedExtra } : { side, ...mergedExtra },
           auth: !useSession,
         })
         // #3160: 与立即上传同一顺序——先解析响应体，再判定（延迟上传同样要展示服务端原文）。
@@ -220,21 +222,55 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
         if (authErr) throw new Error(authErr)
         if (json.code === 20000) {
           setPendingFile(null)
+          const uploadedUrl = json.data?.url || ''
+          if (uploadedUrl) {
+            setUrl(uploadedUrl)
+            if (onChange) onChange(uploadedUrl)
+          }
           reportUploadState('done')
-          return json.data?.url || side // session upload returns no url
+          return uploadedUrl || side // session upload returns no url
         }
         throw new Error(resolveErrorMessage(json, 'upload failed'))
       } catch (err) {
-        // #3007: 失败显式可见（中文原因 + 父组件可感知），不静默返回 null。
+        // #3007: 失败显式可见（中文原因 + 父组件可感知），不静默返回 null；保留 pendingFile 供重试/重选。
         const reason = describeUploadError(err, t('证件照上传失败，请检查网络后重试'))
         notifyFailure(reason)
         reportUploadState('failed', reason)
         return null
       } finally {
         setUploading(false)
+        pendingUploadRef.current = null
       }
+    })()
+    pendingUploadRef.current = task
+    return task
+  }
+
+  useImperativeHandle(ref, () => ({
+    // #3518: 父组件（编辑资料「重新提交第二证件照」CTA）触发重新选择文件。
+    chooseFile: () => {
+      if (env.isMiniProgram) handleWeappChoose()
+      else fileInputRef.current?.click()
     },
+    // True when the user picked a local image (defer/holdUpload) or an uploaded URL exists.
+    hasFile: () => !!(pendingFile || url),
+    // Explicit upload for defer mode (registration pages): returns URL or null.
+    // overrideSessionId (#1807): 新建注册 session 后显式传入新 sid——
+    // prop 更新有 React 批处理时序延迟，注册页在创建 session 后立即上传时
+    // 直接传 sid，避免走 user/id-photo 端点（匿名 401 上传失败）。
+    uploadPending: async (overrideSessionId, overrideExtraFields) => (
+      uploadPendingNow(overrideSessionId, overrideExtraFields)
+    ),
   }))
+
+  // #3823: 类型就绪（holdUpload=false）且有本地暂存文件 → 自动上传一次；
+  // 依赖只用 [defer, holdUpload, pendingFile]，extraFields 经 ref 读取最新值。
+  // 失败保留 pendingFile 且依赖不变，不会无限重试；重选/切类型后可再次触发。
+  useEffect(() => {
+    if (defer || holdUpload || !pendingFile) return
+    uploadPendingNow()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defer, holdUpload, pendingFile])
 
   const handleWeappChoose = () => {
     Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
@@ -260,6 +296,14 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   const handleRemove = async () => {
+    // #3823: defer/holdUpload 的本地待上传预览仅清本地，不发 DELETE、不影响已存照片。
+    if ((defer || holdUpload) && pendingFile) {
+      setPendingFile(null)
+      setUrl(initialUrl || '')
+      if (onClear) onClear()
+      reportUploadState('done')
+      return
+    }
     // #3561: with deleteContext (EditProfile), block while an instrument is
     // unreturned and pick the copy by verification status. Without it
     // (register/Checkout callers) keep the legacy confirmation flow (#3160).

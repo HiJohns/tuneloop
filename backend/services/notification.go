@@ -9,13 +9,25 @@ import (
 	"gorm.io/gorm"
 )
 
-// Notify creates a notification for a user (dual-channel: system message + WeChat).
-// WeChat sending is a log stub until template IDs and WeChat API client are configured.
-// tenantID must be provided explicitly (avoid auto-scoping issues with cross-tenant notifications).
-// Notify creates a notification. Optional variadic arg: actionType string
-// (e.g. "repair_request", "payment") — stored in ActionType for frontend
-// action-button rendering (default "info").
-func Notify(db *gorm.DB, tenantID, userID, ntype, title, content, refID, refType string, action ...string) {
+// #3824: notification creation requires an explicit audience. customer notices
+// belong to the personal (no-org) context; staff notices must carry the target
+// login organization so the current-org bell never mixes in customer notices.
+func NotifyCustomer(db *gorm.DB, tenantID, userID, ntype, title, content, refID, refType string, action ...string) {
+	notifyForAudience(db, models.NotificationAudienceCustomer, tenantID, "", userID, ntype, title, content, refID, refType, action...)
+}
+
+// NotifyStaff creates a work notification addressed to a user's org context.
+// A missing org_id is rejected explicitly (staff rows without an org would be
+// invisible in every current-org view, so creating them would silently drop).
+func NotifyStaff(db *gorm.DB, tenantID, orgID, userID, ntype, title, content, refID, refType string, action ...string) {
+	if orgID == "" {
+		log.Printf("[NotifyStaff] missing org_id; skip notification for user %s (type=%s, ref=%s)", userID, ntype, refID)
+		return
+	}
+	notifyForAudience(db, models.NotificationAudienceStaff, tenantID, orgID, userID, ntype, title, content, refID, refType, action...)
+}
+
+func notifyForAudience(db *gorm.DB, audience, tenantID, orgID, userID, ntype, title, content, refID, refType string, action ...string) {
 	actionType := "info"
 	if len(action) > 0 && action[0] != "" {
 		actionType = action[0]
@@ -23,6 +35,8 @@ func Notify(db *gorm.DB, tenantID, userID, ntype, title, content, refID, refType
 	notif := models.Notification{
 		ID:         uuid.New().String(),
 		TenantID:   tenantID,
+		OrgID:      orgID,
+		Audience:   audience,
 		UserID:     userID,
 		Type:       ntype,
 		Title:      title,
@@ -34,7 +48,8 @@ func Notify(db *gorm.DB, tenantID, userID, ntype, title, content, refID, refType
 		CreatedAt:  time.Now(),
 	}
 	if err := notifyCreate(db, &notif); err != nil {
-		log.Printf("[Notify] Failed to create notification for user %s: %v", userID, err)
+		log.Printf("[Notify] Failed to create %s notification for user %s: %v", audience, userID, err)
+		return
 	}
 	log.Printf("[Notify] WeChat stub: would send template message to user %s (type=%s, ref=%s)", userID, ntype, refID)
 }
@@ -49,6 +64,20 @@ func notifyCreate(db *gorm.DB, notif *models.Notification) error {
 	return db.Create(notif).Error
 }
 
+func resolveSiteOrgID(db *gorm.DB, siteID string) string {
+	if siteID == "" {
+		return ""
+	}
+	var site struct {
+		OrgID string
+	}
+	if err := db.Table("sites").Select("org_id").Where("id = ?", siteID).First(&site).Error; err != nil {
+		log.Printf("[Notify] Failed to resolve org_id for site %s: %v", siteID, err)
+		return ""
+	}
+	return site.OrgID
+}
+
 // NotifyUsersBySite sends a notification to all site_members with the given roles at a site.
 func NotifyUsersBySite(db *gorm.DB, tenantID, siteID, ntype, title, content, refID, refType string, roles []string) {
 	var members []struct {
@@ -61,8 +90,13 @@ func NotifyUsersBySite(db *gorm.DB, tenantID, siteID, ntype, title, content, ref
 		log.Printf("[NotifyUsersBySite] Failed to query site_members for site %s: %v", siteID, err)
 		return
 	}
+	orgID := resolveSiteOrgID(db, siteID)
+	if orgID == "" {
+		log.Printf("[NotifyUsersBySite] site %s has no org_id; skip staff notifications", siteID)
+		return
+	}
 	for _, m := range members {
-		Notify(db, tenantID, m.UserID, ntype, title, content, refID, refType)
+		NotifyStaff(db, tenantID, orgID, m.UserID, ntype, title, content, refID, refType)
 	}
 }
 
@@ -79,20 +113,17 @@ func NotifyUsersBySiteWithAction(db *gorm.DB, tenantID, siteID, ntype, title, co
 		log.Printf("[NotifyUsersBySiteWithAction] Failed to query site_members for site %s: %v", siteID, err)
 		return
 	}
-	// Resolve the site's org_id for the notification (notifications.org_id
-	// is a uuid column — empty string raises SQLSTATE 22P02).
-	orgID := ""
-	var site struct {
-		OrgID string
-	}
-	if err := db.Table("sites").Select("org_id").Where("id = ?", siteID).First(&site).Error; err == nil {
-		orgID = site.OrgID
+	orgID := resolveSiteOrgID(db, siteID)
+	if orgID == "" {
+		log.Printf("[NotifyUsersBySiteWithAction] site %s has no org_id; skip staff notifications", siteID)
+		return
 	}
 	for _, m := range members {
 		notif := models.Notification{
 			ID:         uuid.New().String(),
 			TenantID:   tenantID,
 			OrgID:      orgID,
+			Audience:   models.NotificationAudienceStaff,
 			UserID:     m.UserID,
 			Type:       ntype,
 			Title:      title,
@@ -116,7 +147,7 @@ func NotifyTechniciansOfSite(db *gorm.DB, tenantID, siteID, ntype, title, conten
 }
 
 // NotifyMerchantAdmins sends a notification to all merchant admin users within a tenant.
-// Optional variadic args (mirroring Notify): actionType string, actionData *string.
+// Optional variadic args (mirroring NotifyCustomer): actionType string, actionData *string.
 func NotifyMerchantAdmins(db *gorm.DB, tenantID, ntype, title, content, refID, refType string, action ...interface{}) {
 	var admins []struct {
 		ID    string
@@ -144,12 +175,17 @@ func NotifyMerchantAdmins(db *gorm.DB, tenantID, ntype, title, content, refID, r
 	for _, a := range admins {
 		orgID := a.OrgID
 		if orgID == "" {
-			orgID = "00000000-0000-0000-0000-000000000000"
+			orgID = tenantID
+		}
+		if orgID == "" {
+			log.Printf("[NotifyMerchantAdmins] admin %s has no org_id/tenant_id; skip", a.ID)
+			continue
 		}
 		notif := models.Notification{
 			ID:         uuid.New().String(),
 			TenantID:   tenantID,
 			OrgID:      orgID,
+			Audience:   models.NotificationAudienceStaff,
 			UserID:     a.ID,
 			Type:       ntype,
 			Title:      title,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { Alert, Card, Table, Button, Form, Input, Select, Switch, message, Space, Popconfirm, Tag, InputNumber, Tabs, Descriptions, Empty } from 'antd';
+import { Alert, Card, Table, Button, Form, Input, Select, Switch, message, Space, Popconfirm, Tag, InputNumber, Tabs, Descriptions, Empty, Spin } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import api from '../services/api';
 import { formatBeijingDate } from '../utils/date';
@@ -44,6 +44,16 @@ import {
   SETTLEMENT_APPLIED_NOTICE,
   SETTLEMENT_UNKNOWN_NOTICE,
 } from '../utils/operationOutcome';
+// #3816：路由驱动的独立列表/详情/创建/编辑视图与分页 query 规范化（纯函数单一来源）。
+import {
+  resolveMerchantView,
+  parseListPagination,
+  buildListSearch,
+  merchantListPath,
+  merchantDetailPath,
+  merchantEditPath,
+  merchantCreatePath,
+} from '../utils/merchantView';
 
 // #2489 Rev.9 D9：列表视图（删除这类无输入可改的动作）不做常驻提示，
 // 用停留 30 秒的 toast 呈现；表单/弹窗仍用 FormConflictAlert 常驻。
@@ -57,9 +67,11 @@ const MerchantManagement = () => {
   const businessRole = localStorage.getItem('user_business_role') || '';
   const isMerchantAdmin = businessRole === 'merchant_admin';
   const [merchants, setMerchants] = useState([]);
-  // #2154：服务端分页
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  // #3816：视图由路由派生（list / detail / create / edit），列表表格仅 list 视图渲染。
+  const view = resolveMerchantView(location.pathname, location.search);
+  // #2154：服务端分页（#3816：初值来自 URL query，翻页同步回 URL）。
+  const [page, setPage] = useState(() => parseListPagination(location.search).page);
+  const [pageSize, setPageSize] = useState(() => parseListPagination(location.search).pageSize);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [editingMerchant, setEditingMerchant] = useState(null);
@@ -76,7 +88,15 @@ const MerchantManagement = () => {
   const receiverAuthPollRef = useRef(null);
   const receiverAuthSeqRef = useRef(0);
   const [selectedMerchant, setSelectedMerchant] = useState(null);
-  const [viewMode, setViewMode] = useState('detail'); // 'detail' | 'form'
+  // #3816：深链详情/编辑目标不在当前页列表时经 GET /api/merchants/:id 加载。
+  const [detailLookup, setDetailLookup] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'not_found'
+  // 始终读最新列表，供 route effect 判断目标是否已在当前页；不把 merchants 放进该 effect 依赖，
+  // 避免列表刷新 cleanup 取消在途单条请求（Round 1 Bug 1：StrictMode/乱序返回下永久 loading）。
+  const merchantsRef = useRef(merchants);
+  merchantsRef.current = merchants;
+  const selectedMerchantRef = useRef(selectedMerchant);
+  selectedMerchantRef.current = selectedMerchant;
+  const prevViewRef = useRef(null);
   const [formMode, setFormMode] = useState('create'); // 'create' | 'edit'
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
@@ -104,35 +124,101 @@ const MerchantManagement = () => {
     }
   }, []);
 
-  // Sync URL → state (detail or create form)
+  // #3816：URL → 视图状态。create 重置表单；detail/edit 先查当前页列表，
+  // 不在当前页（深链/跨页）则经 GET /api/merchants/:id 加载单条（失败/不存在 → 未找到）。
+  // 依赖只含路由目标（id/view）：列表刷新或 StrictMode 重放都不会取消在途请求或阻止重试。
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (location.pathname === '/merchants/new') {
-      setViewMode('form');
+    const enteringView = prevViewRef.current !== view;
+    prevViewRef.current = view;
+    if (view === 'create') {
       setFormMode('create');
       setEditingMerchant(null);
-      form.resetFields();
-      setMerchantType('full');
-    } else if (params.get('mode') === 'edit' && id) {
-      setViewMode('form');
-      setFormMode('edit');
-      const found = merchants.find(m => m.id === id);
-      if (found) {
-        setEditingMerchant(found);
-        form.setFieldsValue(found);
-        setMerchantType(found.merchant_type || 'full');
-      }
-    } else if (id) {
-      setViewMode('detail');
-      setFormMode('create');
-      const found = merchants.find(m => m.id === id);
-      if (found) setSelectedMerchant(found);
-    } else {
-      setViewMode('detail');
       setSelectedMerchant(null);
+      setDetailLookup('idle');
+      if (enteringView) {
+        form.resetFields();
+        setMerchantType('full');
+      }
+      return undefined;
     }
+    if (view === 'list') {
+      setSelectedMerchant(null);
+      setDetailLookup('idle');
+      return undefined;
+    }
+    // detail / edit
+    setFormMode(view === 'edit' ? 'edit' : 'create');
+    const existing = id
+      ? (merchantsRef.current.find(m => m.id === id)
+        || (selectedMerchantRef.current && selectedMerchantRef.current.id === id ? selectedMerchantRef.current : null))
+      : null;
+    if (existing) {
+      setSelectedMerchant(existing);
+      if (view === 'edit') {
+        setEditingMerchant(existing);
+        form.setFieldsValue(existing);
+        setMerchantType(existing.merchant_type || 'full');
+      }
+      setDetailLookup('ready');
+      return undefined;
+    }
+    if (!id) {
+      setSelectedMerchant(null);
+      setDetailLookup('not_found');
+      return undefined;
+    }
+    setSelectedMerchant(null);
+    setDetailLookup('loading');
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await api.get(`/merchants/${id}`);
+        if (cancelled) return;
+        if (resp && resp.code === 20000 && resp.data) {
+          const record = resp.data;
+          setSelectedMerchant(record);
+          if (view === 'edit') {
+            setEditingMerchant(record);
+            form.setFieldsValue(record);
+            setMerchantType(record.merchant_type || 'full');
+          }
+          setDetailLookup('ready');
+        } else if (!merchantsRef.current.some(m => m.id === id)) {
+          setDetailLookup('not_found');
+        }
+      } catch (error) {
+        // 红线：加载失败不得静默吞错——留痕并展示可读「未找到该商户」。
+        console.error('Fetch merchant detail error:', error);
+        if (!cancelled && !merchantsRef.current.some(m => m.id === id)) setDetailLookup('not_found');
+      }
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, location.pathname, location.search]);
+  }, [id, view]);
+
+  // #3816：列表刷新后若目标已出现在当前页则同步详情/编辑（不取消在途单条请求）。
+  useEffect(() => {
+    if (view !== 'detail' && view !== 'edit') return;
+    if (!id) return;
+    const found = merchants.find(m => m.id === id);
+    if (!found) return;
+    setSelectedMerchant(found);
+    if (view === 'edit') {
+      setEditingMerchant(found);
+      form.setFieldsValue(found);
+      setMerchantType(found.merchant_type || 'full');
+    }
+    setDetailLookup('ready');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchants, id, view]);
+
+  // #3816：浏览器前进/后退或直接打开 /merchants?page=2 时，URL query 同步回分页 state。
+  useEffect(() => {
+    if (view !== 'list') return;
+    const parsed = parseListPagination(location.search);
+    setPage((prev) => (prev === parsed.page ? prev : parsed.page));
+    setPageSize((prev) => (prev === parsed.pageSize ? prev : parsed.pageSize));
+  }, [location.search, view]);
 
   const fetchMerchants = async (opts = {}) => {
     // #3319 D5：opts.page / opts.pageSize 显式覆盖当前分页（结果核对固定 page=1）；
@@ -185,6 +271,8 @@ const MerchantManagement = () => {
       // Table 的 current 仍是旧页（翻页后内容与页码不一致）。
       await fetchMerchants({ page: 1 });
       setPage(1);
+      // #3816：URL 同步规范化回列表第 1 页。
+      navigate({ pathname: '/merchants', search: buildListSearch({ page: 1, pageSize }) }, { replace: true });
     }
 
     const notice = createFailureNotice({
@@ -216,11 +304,9 @@ const MerchantManagement = () => {
       : null;
     if (target) {
       setSelectedMerchant(target);
-      setViewMode('detail');
-      navigate('/merchants/' + target.id);
+      navigate(merchantDetailPath(target.id, ''));
       return;
     }
-    setViewMode('detail');
     navigate('/merchants');
   };
 
@@ -229,28 +315,26 @@ const MerchantManagement = () => {
     setOperationOutcome(null);
     await fetchMerchants({ page: 1 });
     setPage(1);
-    setViewMode('detail');
     navigate('/merchants');
   };
 
   // #3330：分账「结果未知」的恢复入口——重新读取服务端配置（由用户点击触发，D9）。
 
   const handleCreate = () => {
-    navigate('/merchants/new');
+    navigate(merchantCreatePath(location.search));
   };
 
   const handleEdit = (record) => {
     setEditingMerchant(record);
-    setViewMode('form');
     setFormMode('edit');
     form.setFieldsValue(record);
     setMerchantType(record.merchant_type || 'full');
-    navigate('/merchants/' + record.id + '?mode=edit');
+    navigate(merchantEditPath(record.id, location.search));
   };
 
   const handleBackToList = () => {
     setSelectedMerchant(null);
-    navigate('/merchants');
+    navigate(merchantListPath(location.search));
   };
 
   // #3330：best-effort 核对「上一次删除是否其实已执行」。永不抛错。
@@ -281,7 +365,7 @@ const MerchantManagement = () => {
       await fetchMerchants();
       if (selectedMerchant?.id === merchantId) {
         setSelectedMerchant(null);
-        navigate('/merchants');
+        navigate(merchantListPath(location.search));
       }
       return;
     }
@@ -308,7 +392,7 @@ const MerchantManagement = () => {
       fetchMerchants();
       if (selectedMerchant?.id === merchantId) {
         setSelectedMerchant(null);
-        navigate('/merchants');
+        navigate(merchantListPath(location.search));
       }
     } catch (error) {
       // 400 族由传输层抛 ApiError（code/message 挂在 error 上，无 response 属性）。
@@ -606,9 +690,8 @@ const MerchantManagement = () => {
       const pendingNotice = pendingActivationNotice(resp?.data);
       if (pendingNotice) message.info(pendingNotice);
       setFormConflict('');
-      setViewMode('detail');
       fetchMerchants();
-      navigate('/merchants');
+      navigate(merchantListPath(location.search));
     } catch (error) {
       // #2489 Round 9：400/403/5xx 为抛出的 ApiError（code/message/data 挂在 error 上，无 response）。
       // #3319：传输层失败（断网/中断/响应丢失）不等于未创建——ambiguous 形态由
@@ -635,7 +718,7 @@ const MerchantManagement = () => {
       dataIndex: 'name',
       key: 'name',
       render: (name, record) => (
-        <Button type="link" style={{ padding: 0 }} onClick={() => { setSelectedMerchant(record); navigate('/merchants/' + record.id); }}>
+        <Button type="link" style={{ padding: 0 }} onClick={() => { setSelectedMerchant(record); navigate(merchantDetailPath(record.id, location.search)); }}>
           {name}
         </Button>
       ),
@@ -681,10 +764,26 @@ const MerchantManagement = () => {
     },
   ];
 
+  // #3816 Round 1 Bug 2：不存在态同样提供「返回列表」（保留分页 query），不依赖布局面包屑。
+  const renderNotFound = () => (
+    <Card>
+      <div data-testid="merchant-detail-not-found">
+        <Empty description="未找到该商户" style={{ marginTop: 40 }} />
+        <div style={{ textAlign: 'center', marginTop: 16 }}>
+          <Button data-testid="merchant-back-to-list" onClick={handleBackToList}>返回列表</Button>
+        </div>
+      </div>
+    </Card>
+  );
+
   // Detail panel with tabs
   const renderDetail = () => {
-    if (!selectedMerchant) {
-      return <Empty description="请点击左侧商户查看详情" style={{ marginTop: 80 }} />;
+    if (!id || detailLookup === 'not_found') {
+      return renderNotFound();
+    }
+    // 深链首次渲染（idle）或单条读取中均按 loading 处理，避免闪现「未找到该商户」。
+    if (detailLookup !== 'ready' || !selectedMerchant || selectedMerchant.id !== id) {
+      return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
     }
     const m = selectedMerchant;
     return (
@@ -701,6 +800,7 @@ const MerchantManagement = () => {
               </Space>
             </div>
             <Space wrap>
+              <Button data-testid="merchant-back-to-list" onClick={handleBackToList}>返回列表</Button>
               {!isMerchantAdmin && (
                 <Popconfirm
                   title="确定要删除此商户吗？"
@@ -886,7 +986,17 @@ const MerchantManagement = () => {
   };
 
   // Create/edit form view
-  const renderForm = () => (
+  const renderForm = () => {
+    if (view === 'edit') {
+      if (!id || detailLookup === 'not_found') {
+        return renderNotFound();
+      }
+      // 深链编辑在目标加载完成前显示 loading（不闪现空标题表单）。
+      if (detailLookup !== 'ready' || !editingMerchant || editingMerchant.id !== id) {
+        return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
+      }
+    }
+    return (
     <Card
       title={
         <Space>
@@ -975,11 +1085,12 @@ const MerchantManagement = () => {
           <Button type="primary" htmlType="submit" loading={saving}>
             {formMode === 'create' ? '创建商户' : '保存修改'}
           </Button>
-          <Button onClick={() => { setFormConflict(''); setViewMode('detail'); if (editingMerchant) navigate('/merchants/' + editingMerchant.id); else navigate('/merchants'); }}>取消</Button>
+          <Button onClick={() => { setFormConflict(''); if (view === 'edit' && editingMerchant) navigate(merchantDetailPath(editingMerchant.id, location.search)); else navigate(merchantListPath(location.search)); }}>取消</Button>
         </Space>
       </Form>
     </Card>
-  );
+    );
+  };
 
   return (
     <div style={{ padding: 24 }}>
@@ -1010,43 +1121,41 @@ const MerchantManagement = () => {
             : <Button size="small" onClick={reopenSettlementConfig}>重新读取分账配置</Button>}
         />
       )}
-      <Card
-        title="商户管理"
-        extra={
-          !isMerchantAdmin && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-              创建商户
-            </Button>
-          )
-        }
-      >
-        <Table
-          columns={columns}
-          dataSource={merchants}
-          loading={loading}
-          rowKey="id"
-          pagination={{
-            current: page, pageSize, total, showSizeChanger: true,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p, ps) => { setPage(p); setPageSize(ps); },
-          }}
-          onRow={(record) => ({
-            onClick: () => { setSelectedMerchant(record); navigate('/merchants/' + record.id); },
-            style: { cursor: 'pointer' },
-          })}
-        />
-      </Card>
+      {view === 'list' && (
+        <Card
+          title="商户管理"
+          extra={
+            !isMerchantAdmin && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+                创建商户
+              </Button>
+            )
+          }
+        >
+          <Table
+            columns={columns}
+            dataSource={merchants}
+            loading={loading}
+            rowKey="id"
+            pagination={{
+              current: page, pageSize, total, showSizeChanger: true,
+              showTotal: (t) => `共 ${t} 条`,
+              onChange: (p, ps) => {
+                setPage(p);
+                setPageSize(ps);
+                navigate({ pathname: '/merchants', search: buildListSearch({ page: p, pageSize: ps }) }, { replace: true });
+              },
+            }}
+            onRow={(record) => ({
+              onClick: () => { setSelectedMerchant(record); navigate(merchantDetailPath(record.id, location.search)); },
+              style: { cursor: 'pointer' },
+            })}
+          />
+        </Card>
+      )}
 
-      {viewMode === 'detail' && (
-        <div style={{ marginTop: 24 }}>
-          {renderDetail()}
-        </div>
-      )}
-      {viewMode === 'form' && (
-        <div style={{ marginTop: 24 }}>
-          {renderForm()}
-        </div>
-      )}
+      {view === 'detail' && renderDetail()}
+      {(view === 'create' || view === 'edit') && renderForm()}
     </div>
   );
 };

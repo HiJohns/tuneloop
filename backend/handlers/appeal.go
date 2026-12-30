@@ -354,6 +354,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 	customerNotif := models.Notification{
 		TenantID:   tenantID,
 		OrgID:      notifOrgID,
+		Audience:   models.NotificationAudienceCustomer,
 		UserID:     order.UserID,
 		Type:       notifType,
 		Title:      settlementNotificationTitle,
@@ -527,6 +528,7 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 		notification := models.Notification{
 			TenantID:   tenantID,
 			OrgID:      middleware.GetOrgID(ctx),
+			Audience:   models.NotificationAudienceCustomer,
 			UserID:     localUserID,
 			Type:       "appeal",
 			Title:      "申诉已提交",
