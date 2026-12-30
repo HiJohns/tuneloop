@@ -1,12 +1,12 @@
 {
-  "issue": 3827,
+  "issue": 3835,
   "overall": "PASS",
-  "plan": "docs/evidence/3827/plan.md",
-  "plan_sha256": "51b346d84593017db637fa40c55b7b03469d73fd77b65641055ac9f34503e181",
+  "plan": "/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3835/tmp/pre-ready-3835.tS4rW1/plan.md",
+  "plan_sha256": "bdff592df79ea30b1cfbe2983bba9305152a6c7e1bdb2d44feb31bcab0f46b1f",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.d2aedaa7e1cc",
-    "commit": "d2aedaa7e1cc260c1597405bfe20ad6b7ec542d7",
+    "build": "1.0.7cc85a6f8f8c",
+    "commit": "7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3827.md",
-  "timestamp": "20261230-203936",
+  "summary": "tmp/work-summary-3835.md",
+  "timestamp": "20261230-164311",
   "checks": [
     {
       "id": "P1",
@@ -34,7 +34,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -49,12 +49,12 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (5 artifacts)"
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -68,8 +68,8 @@
     },
     {
       "id": "P16",
-      "status": "PASS",
-      "detail": "UI rows use render evidence or a recorded static exemption"
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
     },
     {
       "id": "P17",
@@ -93,8 +93,8 @@
     },
     {
       "id": "P22",
-      "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=fcb357ded020f530059e94afdc447027871a2df0 trunk=origin/develop"
+      "status": "N/A",
+      "detail": "diff does not touch backend/handlers or backend/middleware"
     },
     {
       "id": "P23",
@@ -113,8 +113,8 @@
     },
     {
       "id": "P7",
-      "status": "PASS",
-      "detail": "contract three-way section present"
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
     },
     {
       "id": "P8",
@@ -134,12 +134,12 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3827; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3827"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3835; worktree guard: PASS isolated worktree=/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3835"
     },
     {
       "id": "P13",
       "status": "PASS",
-      "detail": "fix commit and evidence artifacts are on origin/issue-3827"
+      "detail": "fix commit and evidence artifacts are on origin/issue-3835"
     }
   ]
 }

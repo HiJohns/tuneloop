@@ -1,0 +1,162 @@
+# build=1.0.232ff76ebc7e # commit=232ff76ebc7ee52ffdc4b8479298de71691d6a2a # dirty=false
+GENERATED_AT_HEAD=232ff76ebc7ee52ffdc4b8479298de71691d6a2a
+# --- node --test frontend-pc/tests/{catchGuardWiring-2700,createOutcome-3319,createOutcomeWiring-3319}.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d3d00b1d at_ms=1798659486924 wait_ms=218
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d3d00b1d wait_ms=218
+TAP version 13
+# WIRING_SITES=3
+# WIRING_RAW=0
+# Subtest: MerchantProfile 读取商户资料：catch 走 userFacingErrorMessage，无裸透传
+ok 1 - MerchantProfile 读取商户资料：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 3.16997
+  type: 'test'
+  ...
+# Subtest: MerchantProfile 保存：catch 走 userFacingErrorMessage，无裸透传
+ok 2 - MerchantProfile 保存：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 0.240848
+  type: 'test'
+  ...
+# Subtest: MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+ok 3 - MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 1.603801
+  type: 'test'
+  ...
+# UNIT_TRIM_MATCH=1
+# UNIT_CASE_INSENSITIVE=1
+# UNIT_NOT_FOUND=1
+# UNIT_NULL_SAFE=1
+# UNIT_AMBIGUOUS_5XX=1
+# UNIT_CREATED_NOTICE=1
+# UNIT_UNKNOWN_NOTICE=1
+# UNIT_FALLBACK_TEXT=1
+# Subtest: findCreatedMerchant: exact same-name row is returned with its id
+ok 4 - findCreatedMerchant: exact same-name row is returned with its id
+  ---
+  duration_ms: 2.049705
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+ok 5 - findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+  ---
+  duration_ms: 1.865449
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+ok 6 - findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+  ---
+  duration_ms: 0.63376
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+ok 7 - findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+  ---
+  duration_ms: 0.821516
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+ok 8 - findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+  ---
+  duration_ms: 0.62276
+  type: 'test'
+  ...
+# Subtest: isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+ok 9 - isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+  ---
+  duration_ms: 0.878538
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+ok 10 - createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+  ---
+  duration_ms: 0.850067
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+ok 11 - createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+  ---
+  duration_ms: 0.479865
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+ok 12 - createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+  ---
+  duration_ms: 1.058814
+  type: 'test'
+  ...
+# WIRING_RECONCILE_CALL=1
+# WIRING_REFRESH_ON_FOUND=1
+# WIRING_FOUND_PAGE_SYNC=1
+# WIRING_NOTICE_TESTID=1
+# WIRING_RECOVERY_ACTION=1
+# WIRING_CONFLICT_RECONCILE=1
+# WIRING_EDIT_PATH_UNCHANGED=1
+# WIRING_SUCCESS_PREDICATE=1
+# WIRING_OLD_FORM_RED=1
+# WIRING_FOUND_PAGE_SYNC_RED=1
+# Subtest: real page wiring: all guards green
+ok 13 - real page wiring: all guards green
+  ---
+  duration_ms: 6.231648
+  type: 'test'
+  ...
+# Subtest: synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+ok 14 - synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+  ---
+  duration_ms: 1.361383
+  type: 'test'
+  ...
+# Subtest: synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+ok 15 - synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+  ---
+  duration_ms: 0.31778
+  type: 'test'
+  ...
+# Subtest: synthetic found-without-setPage fragment is rejected by foundPageSync (Rev 2 / D14)
+ok 16 - synthetic found-without-setPage fragment is rejected by foundPageSync (Rev 2 / D14)
+  ---
+  duration_ms: 0.6255
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 385.857496
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798659487456 hold_ms=532
+STATIC_NODE_EXIT=0
+EXPECT:STATIC_NODE_EXIT=0 OK
+STATIC_CATCH_SITES=3
+EXPECT:STATIC_CATCH_SITES=3 OK
+STATIC_CATCH_RAW=0
+EXPECT:STATIC_CATCH_RAW=0 OK
+STATIC_OLD_FORM_RED=1
+EXPECT:STATIC_OLD_FORM_RED=1 OK
+UNIT_CREATED_NOTICE=1
+EXPECT:UNIT_CREATED_NOTICE=1 OK
+UNIT_UNKNOWN_NOTICE=1
+EXPECT:UNIT_UNKNOWN_NOTICE=1 OK
+STATIC_LOAD_FALLBACK=1
+EXPECT:STATIC_LOAD_FALLBACK=1 OK
+STATIC_SAVE_FALLBACK=1
+EXPECT:STATIC_SAVE_FALLBACK=1 OK
+STATIC_SUBMIT_FALLBACK=1
+EXPECT:STATIC_SUBMIT_FALLBACK=1 OK
+STATIC_CREATED_NOTICE=1
+EXPECT:STATIC_CREATED_NOTICE=1 OK
+STATIC_UNKNOWN_NOTICE=1
+EXPECT:STATIC_UNKNOWN_NOTICE=1 OK
+STATIC_RECOVERY_ACTIONS=2
+EXPECT:STATIC_RECOVERY_ACTIONS=2 OK
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

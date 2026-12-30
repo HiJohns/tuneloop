@@ -271,7 +271,8 @@ func TestFaceReviewMediaPurge3827SecondDocReject(t *testing.T) {
 	task := purgeTaskByBatch3827(t, db, batch.ID)
 	var remaining int64
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", otherKey).Count(&remaining).Error)
-	ok := !u.IdPhotoOtherVerified && u.IdPhotoOtherType == nil && ptrEmpty3827(u.IdPhotoOther) &&
+	// #3823: 驳回保留类型；#3827: 照片/列值/登记仍按审核完成规则删除。
+	ok := !u.IdPhotoOtherVerified && u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "work" && ptrEmpty3827(u.IdPhotoOther) &&
 		fileMissing3827(otherKey) && remaining == 0 && task.Status == services.IdentityMediaPurgeStatusDone
 	emit3827(t, "R2_SECOND_DOC_REJECT_PURGED", ok)
 	require.True(t, ok, "second_doc reject must purge other media and reset verification")
@@ -428,4 +429,66 @@ func TestFaceReviewMediaPurge3827FailureRetry(t *testing.T) {
 	require.NoError(t, services.PurgeIdentityMediaByTask(task.ID))
 	done := purgeTaskByBatch3827(t, db, batch.ID)
 	require.Equal(t, services.IdentityMediaPurgeStatusDone, done.Status)
+}
+
+func TestFaceReviewMediaPurge3827SecondDocSnapshotScope(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	if db == nil {
+		return
+	}
+	id := uuid.NewString()[:8]
+	frontKey := "id_photos/3827_scope_front_" + id + ".jpg"
+	backKey := "id_photos/3827_scope_back_" + id + ".jpg"
+	otherKey := "id_photos/3827_scope_other_" + id + ".jpg"
+	user := seedUserPurge3827(t, db, frontKey, backKey, otherKey, "teacher")
+	primaryBatch := seedBatchPurge3827(t, db, user.ID, "registration")
+	primaryBatch.Status = "approved"
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).Where("id = ?", primaryBatch.ID).
+		Updates(map[string]interface{}{"status": "approved", "SubmittedAt": time.Now().Add(-time.Hour)}).Error)
+	selfieKey := "face_captures/" + user.ID + "/" + primaryBatch.ID + "/selfie.jpg"
+	writeMediaFile3827(t, frontKey, "front")
+	writeMediaFile3827(t, backKey, "back")
+	writeMediaFile3827(t, otherKey, "other")
+	writeMediaFile3827(t, selfieKey, "selfie-keep")
+	seedAssetPurge3827(t, db, frontKey, services.SourceTypeIDPhoto, user.ID, "image", 5, "")
+	seedAssetPurge3827(t, db, backKey, services.SourceTypeIDPhoto, user.ID, "image", 4, "")
+	seedAssetPurge3827(t, db, otherKey, services.SourceTypeIDPhoto, user.ID, "image", 5, "sha-other-scope")
+	seedAssetPurge3827(t, db, selfieKey, services.SourceTypeFaceCapture, primaryBatch.ID, "image", 6, "sha-selfie-scope")
+
+	secondBatch := seedBatchPurge3827(t, db, user.ID, "second_doc")
+	router := faceReviewRouter(t, uuid.NewString())
+	w := postReview3827(t, router, secondBatch.ID, map[string]interface{}{"action": "approve"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var audit models.AuditLog
+	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_approve", user.ID).
+		Order("created_at DESC").First(&audit).Error)
+	require.NotNil(t, audit.Details)
+	raw := *audit.Details
+	var snap map[string]interface{}
+	require.NoError(t, json.Unmarshal([]byte(raw), &snap))
+	purge, _ := snap["media_purge"].(map[string]interface{})
+	media, _ := purge["media"].([]interface{})
+	onlyOther := len(media) == 1
+	if onlyOther {
+		m, _ := media[0].(map[string]interface{})
+		onlyOther = m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey)
+	}
+	ctxField, _ := snap["latest_face_capture_media"].(map[string]interface{})
+	ctxRetained, _ := ctxField["retained"].(bool)
+	ctxMedia, _ := ctxField["media"].([]interface{})
+	ctxHasSelfie := false
+	for _, e := range ctxMedia {
+		m, _ := e.(map[string]interface{})
+		if m["key_ref"] == services.IdentityMediaPurgeKeyRef(selfieKey) {
+			ctxHasSelfie = true
+		}
+	}
+	_ = id
+	ok := onlyOther && ctxRetained && ctxHasSelfie &&
+		!strings.Contains(raw, otherKey) && !strings.Contains(raw, selfieKey) &&
+		!fileMissing3827(selfieKey)
+	emit3827(t, "R2_SECOND_DOC_SNAPSHOT_SCOPE", ok)
+	require.True(t, ok, "media_purge.media must only list purged items; latest face capture is separate retained context: purge=%v ctxRetained=%v ctxHasSelfie=%v raw=%s",
+		media, ctxRetained, ctxHasSelfie, raw)
 }

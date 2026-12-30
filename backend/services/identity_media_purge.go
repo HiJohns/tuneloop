@@ -137,13 +137,10 @@ func sanitizePurgeError(err error, items []IdentityMediaPurgeItem, prefix string
 }
 
 func deleteIdentityMediaKey(ctx context.Context, storage MediaStorage, key string) error {
-	_, exists, err := storage.Stat(ctx, key)
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return nil
-	}
+	// #3827: Delete unconditionally — Stat only inspects the DualStorage primary
+	// (OSS) and would skip the local cold backup when the primary object is
+	// missing (e.g. OSS write fallback or historical gap). Local/OSS Delete are
+	// idempotent for absent keys; DualStorage.Delete removes both backends.
 	return storage.Delete(ctx, key)
 }
 

@@ -66,7 +66,7 @@ steps:
       - {method: POST, path: /user/id-photo, params: [file, side, second_doc_type]}
       - {method: DELETE, path: /user/id-photo, params: [side]}
       - {method: PUT, path: /users/me, params: [id_photo_other_type]}
-    rule: "#3562: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；恢复第二证件类型 Picker 四选项，GET /users/me id_photo_other_type 预填；历史照片无类型时显示「历史数据未指定类型，请选择」）；已有照片/新照但类型为空 → 保存 toast「请先选择第二证件类型」且零 PUT，上传/重提 beforeUpload 同规则（提示、零请求）；PUT body 在 idPhotoOther && secondDocType 时携带 id_photo_other_type；已认证时仍可选类型，仅类型变化由后端 40903 拦截；无介绍信控件（#3162 维持退役）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示；#3518: 第二证件驳回时显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」CTA（data-testid=second-doc-resubmit），重提前必须选择类型，点击上传 side=other 后转「第二证件照审核中」，不重做人脸、不影响 face_verified/五态；#3561: 删除分档（在租禁止删除提示「您有乐器未归还，不允许删除」；已认证→「删除后您将无法租赁乐器，确认吧？」；身份证未认证/待审→「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件 pending→「删除后您提交的第二证件认证申请将自动作废，是否确认？」），取消/失败零副作用，成功后刷新 /users/me 同步 face_verified/id_verify_status/id_photo_other_status/none/unverified"
+    rule: "#3562: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；恢复第二证件类型 Picker 四选项，GET /users/me id_photo_other_type 预填；历史照片无类型时显示「历史数据未指定类型，请选择」）；已有照片/新照但类型为空 → 保存 toast「请先选择第二证件类型」且零 PUT；#3823: 编辑资料允许先选图（本地预览、无 alert、零上传），类型与选图解耦（holdUpload），选类型后自动上传并携带 second_doc_type；PUT body 在 secondDocType 非空时始终携带 id_photo_other_type（无照片时用户主动切换类型也可持久化）；删除第二证件保留 id_photo_other_type，重选图片直接上传；驳回态隐藏旧缩略图并显示「原证件照已失效，请重新上传」+ 重提 CTA，重提后显示新缩略图；已认证时仍可选类型，仅类型变化由后端 40903 拦截；无介绍信控件（#3162 维持退役）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示；#3518: 第二证件驳回时显示「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」CTA（data-testid=second-doc-resubmit），重提前必须选择类型，点击上传 side=other 后转「第二证件照审核中」，不重做人脸、不影响 face_verified/五态；#3561: 删除分档（在租禁止删除提示「您有乐器未归还，不允许删除」；已认证→「删除后您将无法租赁乐器，确认吧？」；身份证未认证/待审→「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件 pending→「删除后您提交的第二证件认证申请将自动作废，是否确认？」），取消/失败零副作用，成功后刷新 /users/me 同步 face_verified/id_verify_status/id_photo_other_status/none/unverified"
 
   # ── 查看/替换入口（PC 管理员） ──
   - seq: 5
@@ -274,10 +274,10 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 ### 上传规则
 - 仅接受 JPEG、PNG、WebP
 - 单张 ≤ 5MB
-- **前置规则（#2037/R1，前端拦截见 #3160）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）。前端在编辑资料页 `gateSecondDoc` **先行拦截，不发请求**（提示「请先上传身份证正反面，再上传第二证件」），判据先于证件类型/介绍信分支；后端 `40902` 仍是权威。
+- **前置规则（#2037/R1，前端拦截见 #3160）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）。前端在编辑资料页 `gateSecondDoc` **先行拦截，不发请求**（提示「请先上传身份证正反面，再上传第二证件」）；#3823：编辑资料页该前置仅保留身份证正反面判断，第二证件类型改为在保存/上传前校验（允许先选图本地预览、不丢图），注册页仍保留选择前类型门禁；后端 `40902` 仍是权威。
 - **一致性规则（#2037/R2）**：第二证件照须与身份证照**对照一致**——列为员工审核（实名队列 / 第二证件复审）的**评审项**；自动校验暂缺（长期目标，本期人工）
 - **第二证件类型必选（#3562 恢复，取代 #3162 类型退役口径）**：第二证件枚举 `student | teacher | work | other`（学生证/教职工证/工作证/其他）；介绍信仍维持 #3162 退役
-  - 写入：注册页（H5 Register / weapp ProfileComplete）与编辑资料页必须选择类型后才能提交/上传/保存；类型随上传/注册完成写入 `users.id_photo_other_type`；替换/重提同步更新类型、重置 `id_photo_other_verified=false` 并重新进入 `second_doc` 复审；`PUT /api/users/me` 未认证时更新类型，已认证改类型 `40903`
+  - 写入：注册页（H5 Register / weapp ProfileComplete）与编辑资料页提交/上传/保存前必须已选类型；#3823：编辑资料允许先选图后选类型（本地预览、选类型后自动上传），注册页维持选择前类型门禁；类型随上传/注册完成写入 `users.id_photo_other_type`；替换/重提同步更新类型、重置 `id_photo_other_verified=false` 并重新进入 `second_doc` 复审；删除第二证件保留用户所选类型（`id_photo_other_type`），重选/重进页面 Picker 保持原选择；`PUT /api/users/me` 未认证时更新类型（无照片时也可保存合法类型），已认证改类型 `40903`
   - 校验：`side=other` 缺类型/非法类型 → `40002`（先于文件保存，零副作用），旧客户端不传类型同样拒绝；`PUT /api/users/me` 已有第二证件照时清空类型 → `40002`
   - 历史兼容：历史无类型数据只读可读（PC 显示「未指定（历史数据）」、审核 approve 不阻塞）；介绍信 `intro_letter_url` 仍接受并忽略（不落库、不返回 `40902 no_intro_letter` / `40912`）
   - 已退役表述（保留追溯）：~~`student` 且未传介绍信 → `40902` + `data.reasons=["no_intro_letter"]`~~、~~员工指定 `student` 而用户无介绍信 → `40912`~~、~~介绍信经 `POST /api/upload` 落 `users.intro_letter_url`~~
@@ -300,7 +300,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 员工（site_admin/site_member/repair_technician）可查看所辖用户身份证（tenant 隔离）
 - PC 管理员（namespace_admin）可查看和替换任意用户身份证
 - 无身份证时显示「未上传」占位，不显示空白或错误
-- **删除规则（#3160/#3561）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25，按认证/审核状态分档）；取消时零副作用（不发 `DELETE`）。**#3561 在租拦截**：`GET /api/users/me` 的 `has_unreturned_rental=true`（订单状态 `in_lease` / `returning` / `expired`）时点击删除只提示「您有乐器未归还，不允许删除」，不弹确认、不发 `DELETE`、保留预览；后端所有删除/清空入口同样返回 `409` + `40900` + 同一文案并零副作用。**#3561 分档确认**：身份证已认证 / 第二证件已认证 →「删除后您将无法租赁乐器，确认吧？」；身份证未认证/上传/待审/驳回 →「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件非 approved（pending）→「删除后您提交的第二证件认证申请将自动作废，是否确认？」。**删除即撤回/重置**：删除身份证任一面（即使只删正面或反面）撤回 pending `registration`/`identity` 申请并重置 `face_verified`/method/at；第二证件 pending 删除同事务作废 pending `second_doc` 并重置 `id_photo_other_verified=false`（不影响 `face_verified`）；删除成功后刷新 `/api/users/me`，UI 同步 `none`/未认证状态。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因（含服务端 409 文案）；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
+- **删除规则（#3160/#3561）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25，按认证/审核状态分档）；取消时零副作用（不发 `DELETE`）。**#3561 在租拦截**：`GET /api/users/me` 的 `has_unreturned_rental=true`（订单状态 `in_lease` / `returning` / `expired`）时点击删除只提示「您有乐器未归还，不允许删除」，不弹确认、不发 `DELETE`、保留预览；后端所有删除/清空入口同样返回 `409` + `40900` + 同一文案并零副作用。**#3561 分档确认**：身份证已认证 / 第二证件已认证 →「删除后您将无法租赁乐器，确认吧？」；身份证未认证/上传/待审/驳回 →「删除后您提交的身份证认证申请将自动作废，是否确认？」；第二证件非 approved（pending）→「删除后您提交的第二证件认证申请将自动作废，是否确认？」。**删除即撤回/重置**：删除身份证任一面（即使只删正面或反面）撤回 pending `registration`/`identity` 申请并重置 `face_verified`/method/at；第二证件 pending 删除同事务作废 pending `second_doc` 并重置 `id_photo_other_verified=false`（不影响 `face_verified`），**保留用户所选 `id_photo_other_type`（#3823）**；删除成功后刷新 `/api/users/me`，UI 同步 `none`/未认证状态且 Picker 保持原类型；纯本地待上传预览（未上传）点 ✕ 仅清本地预览，不发 `DELETE`（#3823）。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因（含服务端 409 文案）；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
 - **用户详情补录（#3519）**：已核身缺字段可补录 3 项（有效期/签发机关/住址，姓名/证号锁定），保存后补齐；补齐后历史快照展示回退补齐（快照缺字段回退 users 当前值，仅展示不回写）；已核身且 5 项完整只读。
 
 ### 人脸识别核身规则（#1787，#1807 修订）
@@ -354,7 +354,7 @@ none（未上传证件照）
 
 | 状态 | 判定 | 顾客端展示 | 员工端 |
 |------|------|-----------|--------|
-| `none` | 身份证 front/back 任一缺失（front/back 任一缺失；#3517） | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
+| `none` | 未认证（`face_verified=false`）且身份证 front/back 任一缺失（front/back 任一缺失；#3517/#3827：`face_verified=true` 优先 `verified`，真实驳回保留 `rejected`） | 编辑资料页缺正反面时显示置灰占位「上传身份证正反面后开启实名认证」，**无自指「去上传身份证」按钮 / 无可点 CTA**（#3486） | 待发货列表角标「未核身」 |
 | `uploaded` | 有照片未提交自拍 | 正反面齐（或首帧空值）显示「身份证照片已上传 / 待完成人脸识别」（琥珀色，非红）+ CTA「发起人脸识别」→ 人脸识别页（weapp 全屏 Camera 引导采集 / H5 卡片式上传）；不得出现「审核未通过」/「重新发起」 | 角标「未核身」+ 发货按钮置灰 |
 | `pending_review` | 自拍已提交，审核中 | 琥珀色标题「⏳ 实名认证待审核」+ 审核中说明（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）；常规**无 CTA**，不显示「审核未通过」/「重新发起」；当后端存在未完成批次（`latest_batch.status=pending && has_image=true && has_video=false`）时显示「查看实名认证进度」入口（`edit-face-verify-resume-cta`）进入核身页继续上传视频/重新采集/仅提交照片，不自动跳转（#3605） | 角标「审核中」（发货按钮置灰） |
 | `verified` | 审核/比对通过 | 无警告 | 正常发货 |
@@ -474,7 +474,7 @@ none（未上传证件照）
 - **删除范围（按 `face_capture_batches.kind`）**：
   - `registration` / `identity` / 空或未知（primary）：清空 `users.id_photo_front`、`users.id_photo_back`，删除该用户 `face_capture_batches.id` 关联的 `media_assets(source_type='face_capture')` 对象与该用户前缀 `face_captures/{userID}/` 下的对象；不触碰 `id_photo_other`。
   - `second_doc`：仅清空 `users.id_photo_other` 并删除对应 `media_assets(source_type='id_photo')` 对象；不触碰身份证正反面与 `face_captures/`。
-- **保留元数据**：审核结论、批次状态/审核人/时间、驳回原因/驳回类型、实名 5 项、`id_photo_other_verified` / `id_photo_other_type`（second_doc approve）、实名五态与第二证件状态派生结果保留；媒体仅保留摘要 `{source_type, file_type, size_bytes, sha256, key_ref}`，写入审计快照 `media_purge`（`{policy:"delete_after_review", grace_days:0, media:[...]}`）。`key_ref` 为存储键 SHA-256 前 16 位摘要，**不含原始存储 key/URL**；新快照不再写原始 `second_doc_photo` / `latest_face_capture_media_keys`（历史快照只读兼容）。
+- **保留元数据**：审核结论、批次状态/审核人/时间、驳回原因/驳回类型、实名 5 项、`id_photo_other_verified` / `id_photo_other_type`（second_doc approve/reject 保留用户类型）、实名五态与第二证件状态派生结果保留；媒体仅保留摘要 `{source_type, file_type, size_bytes, sha256, key_ref}`，写入审计快照 `media_purge`（`{policy:"delete_after_review", grace_days:0, media:[...]}`；`media` 仅列本次删除项，`second_doc` 的最近核身素材另放 `latest_face_capture_media:{retained:true, media:[...]}` 只读上下文）。`key_ref` 为存储键 SHA-256 前 16 位摘要，**不含原始存储 key/URL**；新快照不再写原始 `second_doc_photo` / `latest_face_capture_media_keys`（历史快照只读兼容）。
 - **持久化任务与失败语义**：清理任务落表 `identity_media_purge_tasks`（`idempotency_key='batch:'+batch_id` 唯一、`payload`、`status=pending|done|failed`、`attempts`、`last_error`、`completed_at`）。物理删除失败时保留 `pending`、`attempts++`、记录 `last_error`，并打印 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（含 `task`/`user`/`key_ref`，不含原始 key），由 5 分钟调度器重试；重试耗尽（`attempts >= 10`）转 `failed`，写 `audit_logs action=identity_media_purge_failed` 并打 `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`。**绝不静默吞错**；存储删除失败不回滚已提交的审核业务结果（列已清、任务持久化、可观测可重试）。
 - **驳回后重传**：驳回同样立即删除旧媒体；编辑资料页不残留旧缩略图，显示「审核未通过 + 驳回原因 + 重新提交/发起人脸识别 CTA」。实名派生优先级：`face_verified=true` → `verified`（媒体已清理仍保持已认证）；最新有效人脸批次为真实 `rejected`（非自动作废 reason）→ `rejected` + 原原因（即使证件照已清理）；其余才按证件正反面是否齐全派生 `none`。第二证件：`id_photo_other_verified=true` → `approved`；最新 `second_doc` 真实驳回 → `rejected` + 原因（即使 `id_photo_other` 已清空）；再按空照片 → `none` 等。
 - **已认证用户重提第二证件（`face_verified` 豁免）**：`POST /api/user/id-photo` `side=other` 的前置「需先上传身份证正反面」对 `face_verified=true` 用户**豁免**（正反面已因审核完成被删除）；未认证用户仍保持 #2039 原前置。前端 `gateSecondDoc` 与提示同步对 `face_verified=true` 豁免，避免已认证用户被卡死。
@@ -491,21 +491,22 @@ none（未上传证件照）
 2. 注册完成（支付回调/legacy register）→ 服务端幂等创建 `kind=second_doc`、`status=pending` 批次；重复回调/重试不产生重复批次。
 3. 注册核身批次 approve：只写 `face_verified`/`face_verify_method=manual` 与实名 5 项；不要求 `second_doc_type`，不写 `id_photo_other_verified`。
 4. 独立 second_doc 批次 approve（#3562）：用户类型为唯一权威 —— 请求体不要求也不采用 `second_doc_type`（传了也忽略），只写 `id_photo_other_verified=true`；队列/弹窗只读展示用户所选类型（历史空值显示「未指定（历史数据）」不阻塞）；审计快照在用户类型非空时记录 `second_doc_type`。
-4a. 驳回后重提（#3518/#3562）：`second_doc` 驳回后用户在编辑资料看到「第二证件审核未通过」+ 驳回原因 +「重新提交第二证件照」（重提前必须选择类型，入口触发 `POST /api/user/id-photo` `side=other` 带 `second_doc_type`）→ 类型同步更新、新建 pending `second_doc` 批次、旧 rejected 保留、`face_verified` 与五态不变。
-5. 删除第二证件（`side=other`，#3561）：同一事务内清空 `id_photo_other`、`id_photo_other_type`、`id_photo_other_verified`、`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`（reason=`second document deleted`），失败显式 5xx 回滚；不残留空待审行、`id_photo_other_status` 转 `none`；有未归还乐器（`in_lease`/`returning`/`expired`）时先返回 `409/40900`「您有乐器未归还，不允许删除」零副作用；不改 `face_verified`。
+4a. 驳回后重提（#3518/#3562/#3823）：`second_doc` 驳回后用户在编辑资料看到「第二证件审核未通过」+ 驳回原因 + 失效提示「原证件照已失效，请重新上传」+「重新提交第二证件照」；**驳回态旧缩略图不展示**（`initialUrl=''` + 状态 `key` 重挂，占位标签「重新上传第二证件」），重提前必须选择类型/携保留类型，入口触发 `POST /api/user/id-photo` `side=other` 带 `second_doc_type` → 类型同步更新、新建 pending `second_doc` 批次、旧 rejected 保留、重提成功后显示新缩略图、`face_verified` 与五态不变。
+5. 删除第二证件（`side=other`，#3561/#3823）：同一事务内清空 `id_photo_other`、`intro_letter_url`，重置 `id_photo_other_verified=false`，**保留 `id_photo_other_type`**（用户主动选择的类型在删除后仍有效，重选/重进页面 Picker 保持原选择），并把 pending `second_doc` 批次置 `rejected`（reason=`second document deleted`），失败显式 5xx 回滚；不残留空待审行、`id_photo_other_status` 转 `none`；有未归还乐器（`in_lease`/`returning`/`expired`）时先返回 `409/40900`「您有乐器未归还，不允许删除」零副作用；不改 `face_verified`。
 6. 断言：实名通过后第二证件仍可为未认证；第二证件通过/驳回不影响 `face_verified`。
 7. **人脸重提只作废人脸批次（#3328）**：`POST /api/user/face-capture` 创建模式只把 `kind != 'second_doc'` 的 pending 置 `rejected`（reason「已重新提交」）；`second_doc` pending **保留**并由 face-review 队列独立审结。唯一不变式是**每 (user_id, kind) 至多一个 pending**（索引 `uq_face_capture_batches_user_kind_pending`），因此「人脸待审 + 第二证件待审」可共存；人脸审结后 `ensureSecondDocBatch` 幂等，不重复造批。批量 requeue 也按 kind 判定：人脸 pending 不再阻塞第二证件批次入队。
 
 ## 第二证件类型（#2435 恢复 → #3562；取代 #3162 类型退役口径）
 
 > **#3562（Owner 2026-12-17 明确要求）**：恢复第二证件类型选择。注册页（weapp `ProfileComplete` + H5 `Register`）与个人资料页（`EditProfile`，含驳回后重提/替换）一致**必选**类型后才能提交；类型随第二证件持久化并重入 `second_doc` 复审；PC 审核页只读展示用户所选类型；历史无类型数据只读兼容。
+> **#3823（Owner 2026-12-30 交互调整）**：编辑资料允许先选图后选类型（本地预览、选类型后自动上传）；删除第二证件保留 `id_photo_other_type`（重选/重进页面 Picker 保持原选择）；驳回后旧缩略图隐藏并显示失效提示/重提 CTA；注册页保持 #3562 选择前类型门禁不变。
 
 **现行口径（target_semantics）**：
 
 - 枚举唯一真值：`student | teacher | work | other`（学生证 / 教职工证 / 工作证 / 其他）；历史未知值只读展示回退原串，新写入非法值 `40002`。
-- 提交：注册页/会话上传/`PUT /api/users/me` 与 `POST /api/user/id-photo` 均强制类型；无类型（含旧客户端不传）→ `40002`（上传先于文件保存，零副作用）；`PUT /api/users/me` 已有第二证件照时清空类型 → `40002`；已认证改类型 → `40903`（须替换第二证件照重审）。
-- 持久化：`POST /api/user/id-photo` `side=other`、注册会话 `form_data.id_photo_other_type`、注册完成（预留+legacy）、`PUT /api/users/me`（未认证）写 `users.id_photo_other_type`；`GET /api/users/me` 返回当前值（历史空值可为 null）。
-- 展示：用户侧三入口 Picker 四选项 + `GET /users/me` 预填；历史照片空类型显示「历史数据未指定类型，请选择」并要求补选；PC 审核队列合并后的「认证对象」列（身份证显示「身份证」；第二证件显示所选类型中文，历史未指定类型显示「第二证件（未指定类型）」；无独立「第二证件类型」列/前缀）+ 通过/驳回弹窗只读行 + 历史详情展示类型（空值「未指定（历史数据）」）；不提供审核员类型选择控件；快照记录用户当前类型（空类型省略键）。
+- 提交：注册页/会话上传/`PUT /api/users/me` 与 `POST /api/user/id-photo` 均强制类型；无类型（含旧客户端不传）→ `40002`（上传先于文件保存，零副作用）；`PUT /api/users/me` 已有第二证件照时清空类型 → `40002`；已认证改类型 → `40903`（须替换第二证件照重审）；#3823：编辑资料允许先选图（本地暂存、不丢失），类型在上传/保存前必选并随自动上传携带，保存门禁阻断零 PUT；注册页维持 #3562 选择前类型校验。
+- 持久化：`POST /api/user/id-photo` `side=other`、注册会话 `form_data.id_photo_other_type`、注册完成（预留+legacy）、`PUT /api/users/me`（未认证，含无照片时仅更新类型）写 `users.id_photo_other_type`；`GET /api/users/me` 返回当前值（历史空值可为 null）；#3823：删除 `side=other`（用户/管理员）保留 `id_photo_other_type`，仅清 `id_photo_other`/`intro_letter_url` 并重置 `id_photo_other_verified=false`。
+- 展示：用户侧三入口 Picker 四选项 + `GET /users/me` 预填；历史照片空类型显示「历史数据未指定类型，请选择」并要求补选；#3823：删除第二证件后 Picker 保持用户原选择，重选图片直接上传；驳回态旧缩略图不展示，显示「原证件照已失效，请重新上传」（`data-testid="second-doc-rejected-expired"`）+ 驳回原因 + 重提 CTA，重提成功后显示新缩略图；PC 审核队列合并后的「认证对象」列（身份证显示「身份证」；第二证件显示所选类型中文，历史未指定类型显示「第二证件（未指定类型）」；无独立「第二证件类型」列/前缀）+ 通过/驳回弹窗只读行 + 历史详情展示类型（空值「未指定（历史数据）」）；不提供审核员类型选择控件；快照记录用户当前类型（空类型省略键）。
 - 介绍信：`users.intro_letter_url` 仍为历史只读列（#3162 退役），任何入口不再写入，不恢复 `40912` / `40902 no_intro_letter`。
 
 **展示状态（现行）**：
@@ -514,6 +515,7 @@ none（未上传证件照）
 |---|---|---|
 | 有类型 | `id_photo_other` 有值且 `id_photo_other_type` 非空 | Picker 显示中文类型；PC 队列「认证对象」列只读显示所选类型中文，弹窗/历史只读中文标签；快照记录该值 |
 | 空类型（历史） | `id_photo_other` 有值且类型为空 | Picker 占位「请选择第二证件类型」+「历史数据未指定类型，请选择」；保存/上传/重提前必须补选；PC 队列「认证对象」列显示「第二证件（未指定类型）」（不空白/不显示 `-`/不误显身份证），弹窗/历史显示「未指定（历史数据）」，审核不被阻塞 |
+| 删除后/无照片保留类型 | `id_photo_other` 为空且 `id_photo_other_type` 非空 | 第二证件照仍选填；Picker 保持用户原选择（#3823 删除保留类型），重选图片直接带该类型上传；`PUT /api/users/me` 无照片时允许保存合法类型 |
 | 无照片 | `id_photo_other` 为空 | 第二证件照仍选填；Picker 可预选，不强制保存类型 |
 | 已认证 | `id_photo_other_verified=true` | 显示「已认证」；类型只读语义由后端 40903 保障（更换类型须替换照片） |
 
@@ -556,7 +558,7 @@ PC 实名审核队列（`/face-review`）的展示列与待审集合按以下口
 1. **已认证后替换/删除 front 或 back**（全部入口一致：用户 `POST/DELETE /api/user/id-photo`、管理员 `POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换、`PUT /api/admin/user-management/:id`）：同事务重置 `face_verified=false`、`face_verified_at=nil`、`face_verify_method=nil`；作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason `证件已变更，请重新采集`；`second_doc` pending 保留）；写 `identity_invalidated` 审计（reason `id_photo_<side>_changed|deleted`）并通知「证件已变更，需重新核身」；**不创建新批次**（#3836，取消 #3166 回流），必须重新完成人脸采集并审核通过后才恢复实名。
 2. **删除任一面后状态回退**：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）派生 `none`，不满足实名条件；编辑资料页立即显示置灰占位「上传身份证正反面后开启实名认证」，无已认证绿卡。**例外（#3827）**：审核完成后媒体清理导致证件照缺失时，`face_verified=true` 仍派生 `verified`（不退化 `none`）；真实驳回后的 `rejected` + 原因同样保留，不因照片清理丢失。
 3. **替换后状态**：双面齐 → `id_verify_status=uploaded`（等待重新人脸采集），任一面缺失 → `none`；仅当新的 `POST /api/user/face-capture` 批次提交（晚于最近失效）后派生 `pending_review`；`GET /api/users/me` 即时反映。
-4. **第二证件（other）独立**：替换第二证件 → `id_photo_other_verified=false` + 待审核 `second_doc` 批次（幂等保留 pending），**不改变 `face_verified`**；删除第二证件 → 清空照片 + `id_photo_other_verified=false` + 拒绝 pending `second_doc` 批次，**不改变 `face_verified`**；编辑资料页删除/替换第二证件刷新 `/api/users/me` 并保留已认证绿卡。
+4. **第二证件（other）独立**：替换第二证件 → `id_photo_other_verified=false` + 待审核 `second_doc` 批次（幂等保留 pending），**不改变 `face_verified`**；删除第二证件 → 清空照片 + `id_photo_other_verified=false` + 拒绝 pending `second_doc` 批次，**保留 `id_photo_other_type`（#3823）**，**不改变 `face_verified`**；编辑资料页删除/替换第二证件刷新 `/api/users/me` 并保留已认证绿卡。
 5. **同值不误重置**：`PUT /api/users/me` 与管理员 `PUT /api/admin/user-management/:id` 按归一化 key 比较，同值重提交不写列、不重置、不写审计/通知、不新建批次（#1807 语义保持）；管理员 PUT 仅有同值照片字段时返回 `code:20000` 成功 no-op。
 6. **作废 reason 忽略**：派生/批量派生时，`rejected` 批次若 `reject_reason` 为 `证件已变更，请重新采集` 或 `身份信息已变更，请重新采集`，视为无效批次（不显示审核未通过）；真实审核驳回原因保持 `rejected` + 原原因（#3486）。
 7. **未认证首次上传链路不变**：首次上传（该侧旧值为空）不触发失效/审计/通知；#3836 起任何入口均不产生 `kind=identity` 批次；`second_doc` 不影响 `face_verified`（#3314 保持）。

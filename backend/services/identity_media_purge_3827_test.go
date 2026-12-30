@@ -84,8 +84,10 @@ func openPurge3827DB(t *testing.T) *gorm.DB {
 }
 
 type fakePurgeStorage3827 struct {
-	deleteErr error
-	deleted   []string
+	deleteErr  error
+	deleted    []string
+	statExists bool
+	statCalled bool
 }
 
 func (f *fakePurgeStorage3827) Upload(context.Context, string, io.Reader, string) error { return nil }
@@ -100,7 +102,8 @@ func (f *fakePurgeStorage3827) Rename(context.Context, string, string) error {
 	return nil
 }
 func (f *fakePurgeStorage3827) Stat(context.Context, string) (int64, bool, error) {
-	return 10, true, nil
+	f.statCalled = true
+	return 10, f.statExists, nil
 }
 func (f *fakePurgeStorage3827) List(context.Context, string) ([]MediaObject, error) {
 	return nil, nil
@@ -240,4 +243,49 @@ func TestIdentityMediaPurge3827RetryExhaustedAlert(t *testing.T) {
 	if !alertOK {
 		t.Fatalf("exhaustion alert missing: task=%+v auditDetails=%s", stored, details)
 	}
+}
+
+func TestIdentityMediaPurge3827DualStorageDeletesLocalColdBackup(t *testing.T) {
+	db := openPurge3827DB(t)
+	userID := "00000000-0000-4000-8000-000000003829"
+	photoKey := "id_photos/3827_dual_local_only.jpg"
+	now := time.Now()
+	payload, _ := json.Marshal([]IdentityMediaPurgeItem{
+		{Key: photoKey, SourceType: SourceTypeIDPhoto, SourceID: userID, FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
+	})
+	task := models.IdentityMediaPurgeTask{
+		ID: "22222222-0000-4000-8000-000000003829", IdempotencyKey: "batch:3829",
+		UserID: userID, BatchID: "33333333-0000-4000-8000-000000003829", Kind: "registration",
+		Payload: string(payload), Status: IdentityMediaPurgeStatusPending, CreatedAt: now, UpdatedAt: now,
+	}
+	if err := db.Create(&task).Error; err != nil {
+		t.Fatalf("seed task: %v", err)
+	}
+	// Primary (OSS) reports the object missing while the local cold backup still
+	// holds it; purge must not skip the local copy based on primary Stat.
+	primary := &fakePurgeStorage3827{statExists: false}
+	local := &fakePurgeStorage3827{statExists: true}
+	dual := NewDualStorage(primary, local)
+
+	if err := purgeIdentityMediaByTask(db, dual, task.ID); err != nil {
+		t.Fatalf("dual purge failed: %v", err)
+	}
+	contains := func(slice []string, want string) bool {
+		for _, s := range slice {
+			if s == want {
+				return true
+			}
+		}
+		return false
+	}
+	bothDeleted := contains(primary.deleted, photoKey) && contains(local.deleted, photoKey)
+	var stored models.IdentityMediaPurgeTask
+	if err := db.Where("id = ?", task.ID).First(&stored).Error; err != nil {
+		t.Fatalf("reload task: %v", err)
+	}
+	if !bothDeleted || stored.Status != IdentityMediaPurgeStatusDone {
+		t.Fatalf("dual purge must delete both backends: primary=%v local=%v status=%s",
+			primary.deleted, local.deleted, stored.Status)
+	}
+	t.Logf("#3827 R3_DUAL_STORAGE_LOCAL_PURGED=1")
 }

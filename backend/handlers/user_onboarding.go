@@ -407,7 +407,8 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	}
 	updates := map[string]interface{}{col: ""}
 	if side == "other" {
-		updates["id_photo_other_type"] = nil
+		// #3823: 删除照片仅清照片/重置认证态；用户主动选择的 id_photo_other_type 保留，
+		// 以便删除后/重进页面 Picker 仍预填，重选照片无需再次选类型。
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}
@@ -690,7 +691,7 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	primaryDeleted := side != "other" && oldKey != ""
 	updates := map[string]interface{}{col: ""}
 	if side == "other" {
-		updates["id_photo_other_type"] = nil
+		// #3823: 管理员删除与用户删除同一口径——保留用户所选第二证件类型。
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
 	}

@@ -839,7 +839,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		if batch.Kind == faceCaptureKindSecondDoc {
 			rejectUserUpdates["id_photo_other"] = ""
 			rejectUserUpdates["id_photo_other_verified"] = false
-			rejectUserUpdates["id_photo_other_type"] = nil
+			// #3823: 驳回保留用户所选类型（与删除保留类型一致）；#3827 清理照片文件。
 		} else {
 			rejectUserUpdates["id_photo_front"] = ""
 			rejectUserUpdates["id_photo_back"] = ""
@@ -916,6 +916,8 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 	// #3827: 审计快照仅保留安全摘要（key_ref/sha256/size/type），新快照不再
 	// 写原始 second_doc_photo / latest_face_capture_media_keys（历史快照只读兼容）。
+	// media_purge.media 只列出本次审核实际进入删除任务的媒体摘要；最近核身
+	// 批次素材（second_doc 范围下保留、不删除）放在独立只读上下文字段。
 	snapshotMedia := make([]services.IdentityMediaPurgeSummary, 0, len(purgeItems))
 	for _, item := range purgeItems {
 		snapshotMedia = append(snapshotMedia, item.PurgeSummary())
@@ -931,8 +933,13 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			if captureAssets, err := faceCaptureMediaAssets(tx, captureBatch.ID); err != nil {
 				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
 			} else {
+				captureMedia := make([]services.IdentityMediaPurgeSummary, 0, len(captureAssets))
 				for _, asset := range captureAssets {
-					snapshotMedia = append(snapshotMedia, mediaAssetSummary(asset))
+					captureMedia = append(captureMedia, mediaAssetSummary(asset))
+				}
+				snapshot["latest_face_capture_media"] = map[string]interface{}{
+					"retained": true,
+					"media":    captureMedia,
 				}
 			}
 		}

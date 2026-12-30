@@ -195,12 +195,30 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	} else {
 		summaryOK = false
 	}
+	// #3827 Bug 4: media_purge.media 只列本次删除项（second_doc 仅 otherKey）；
+	// 最近核身批次素材是保留上下文，单独放 latest_face_capture_media。
+	ctxField, _ := snapshot["latest_face_capture_media"].(map[string]interface{})
+	ctxRetained, _ := ctxField["retained"].(bool)
+	ctxRefs := map[string]bool{}
+	if ctxList, ok := ctxField["media"].([]interface{}); ok {
+		for _, entry := range ctxList {
+			m, _ := entry.(map[string]interface{})
+			if ref, _ := m["key_ref"].(string); ref != "" {
+				ctxRefs[ref] = true
+			}
+		}
+	}
+	ctxRefsOK := ctxRetained &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		!ctxRefs[services.IdentityMediaPurgeKeyRef(otherKey)]
 	refsOK := refs[services.IdentityMediaPurgeKeyRef(otherKey)] &&
-		refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
-		refs[services.IdentityMediaPurgeKeyRef(videoKey)]
+		!refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		ctxRefsOK
 	snapshotPhotoOK := noRawKeys && policyOK && summaryOK && refsOK && !hasOldPhotoKey && !hasOldFaceKeys
 	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID &&
-		noRawKeys && snapshot["second_doc_type"] == "student"
+		noRawKeys && snapshot["second_doc_type"] == "student" && ctxRefsOK
 
 	// Review reject second_doc also records snapshot refs.
 	otherKey3 := "/uploads/media/id_photos/3518_other3.jpg"

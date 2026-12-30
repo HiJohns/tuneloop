@@ -187,17 +187,61 @@ export function buildAssessmentRoute({ orderId, tier, riskAmountCents, returnPat
   return `/credit-assessment?${params.toString()}`
 }
 
+// #3833 D5: return_path 安全校验。只接受站内单斜杠相对路径，
+// 拒绝 //host、外部 URL、协议注入与控制字符；非法一律返回空串（调用方走缺省落点）。
+export function safeReturnPath(raw) {
+  if (!raw || typeof raw !== 'string') return ''
+  const decoded = decodeReturnPath(raw)
+  if (!decoded || typeof decoded !== 'string') return ''
+  if (!decoded.startsWith('/') || decoded.startsWith('//')) return ''
+  if (/[\r\n\t]/.test(decoded)) return ''
+  if (/^\/[A-Za-z][A-Za-z0-9+.-]*:/.test(decoded)) return ''
+  return decoded
+}
+
+// #3833 D5: 租金支付页路由（可携带 return_path 回跳批量汇总页）。
+export function buildPaymentRoute({ orderId, returnPath } = {}) {
+  const params = new URLSearchParams()
+  params.set('type', 'rent')
+  params.set('id', orderId || '')
+  const safeReturn = safeReturnPath(returnPath)
+  if (safeReturn) params.set('return_path', safeReturn)
+  return `/payment?${params.toString()}`
+}
+
+// #3833 D2: 批量汇总页地址（order_ids 逗号分隔，保持原始顺序）。
+export function buildBatchPaymentPath(orderIds) {
+  const ids = (Array.isArray(orderIds) ? orderIds : [])
+    .map(id => String(id || '').trim())
+    .filter(Boolean)
+  return `/batch-payment?order_ids=${ids.map(encodeURIComponent).join(',')}`
+}
+
 // #3172 D1: 下单成功后的唯一路由判定（4 个调用点共用，禁止页面内联判断）。
 // 只有严格 requiresAssessment === false 才跳到支付页；true/缺失/null/非布尔一律
 // 落评测页（fail-closed，旧后端与灰度不得被误放行）。
 export function resolvePostOrderRoute({ orderId, requiresAssessment, returnPath } = {}) {
   if (requiresAssessment === false) {
-    const params = new URLSearchParams()
-    params.set('type', 'rent')
-    params.set('id', orderId || '')
-    return { kind: 'payment', path: `/payment?${params.toString()}` }
+    return { kind: 'payment', path: buildPaymentRoute({ orderId, returnPath }) }
   }
   return { kind: 'assessment', path: buildAssessmentRoute({ orderId: orderId || '', returnPath }) }
+}
+
+// #3833 D2: 批量下单后的唯一路由判定。
+// 有效订单 >1 → 批量支付汇总页（绝不只跳首单）；==1 → 复用既有单订单判定；
+// 0 个有效 id → 回退既有判定（缺失 id 走 fail-closed 评测页）。
+export function resolveOrdersPostOrderRoute({ orders } = {}) {
+  const list = Array.isArray(orders) ? orders : []
+  const valid = list.filter(o => o && String(o.order_id || '').trim())
+  if (valid.length > 1) {
+    const orderIds = valid.map(o => String(o.order_id).trim())
+    return { kind: 'batch', path: buildBatchPaymentPath(orderIds), orderIds }
+  }
+  const first = valid[0] || (list[0] && typeof list[0] === 'object' ? list[0] : {})
+  return resolvePostOrderRoute({
+    orderId: first.order_id,
+    requiresAssessment: first.requires_assessment,
+  })
 }
 
 // pollDelay 轮询退避：1.5s 起，最长 8s（避免打爆 status 接口）。

@@ -205,6 +205,20 @@ row_r1() {
     info "MISSING_3836_SEMANTICS"
   fi
 
+  # Contradictory legacy derivation wording must be gone (Bug 2 regression guard).
+  local contradict_patterns=(
+    'none 优先于 `face_verified`'
+    '证件不齐（front/back 任一缺失）派生 `none`'
+    '审核驳回保留用户照片'
+  )
+  local cp
+  for cp in "${contradict_patterns[@]}"; do
+    if grep -qF -- "$cp" docs/spec/api/api.md docs/spec/features.md 2>/dev/null; then
+      anchors_ok=0
+      info "CONTRADICTORY_DERIVATION $cp"
+    fi
+  done
+
   [ "$anchors_ok" = "1" ] && [ "$count" = "5" ] && anchors_ok_out=1 || anchors_ok_out=0
   emit R1_DOCS_OK "$anchors_ok_out"
   emit R1_DOCS_FILES "$count"
@@ -248,7 +262,7 @@ row_r2() {
   [ "$brc" = "0" ] || { tail -20 "$blog" | tee -a "$BODY"; MODE_FAIL=1; }
 
   local log="$WORK/r2.log" rc
-  local selector='^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestCheckIdentityForOrder|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes)$'
+  local selector='^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*)$'
   run_go_test "R2" ./handlers "$selector" "$log"
   rc=$?
   info "go test ./handlers -run '$selector' exit=$rc"
@@ -334,9 +348,9 @@ row_r4() {
   [ "$rc" = "0" ] || MODE_FAIL=1
 
   local rlog="$WORK/r4.regression.log" rrc
-  run_vitest "scripts/page-smoke/second-doc-resubmit-3518.test.jsx" "scripts/page-smoke/second-doc-type-3562.test.jsx" "$rlog"
+  run_vitest "scripts/page-smoke/second-doc-resubmit-3518.test.jsx" "scripts/page-smoke/second-doc-type-3562.test.jsx" "scripts/page-smoke/second-doc-interaction-3823.test.jsx" "$rlog"
   rrc=$?
-  info "vitest second-doc-resubmit-3518 + second-doc-type-3562 exit=$rrc"
+  info "vitest second-doc-resubmit-3518 + second-doc-type-3562 + second-doc-interaction-3823 exit=$rrc"
   [ "$rrc" = "0" ] || MODE_FAIL=1
 
   local render_pass=0
