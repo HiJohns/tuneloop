@@ -3272,6 +3272,14 @@ const handleSyncUsersFromIAM = async () => {
 | site_admin / site_member | 仅本网点成员（不含师傅） | 同上但**隐藏「所属网点」列**（既有 `isSiteLevel` 按 `site_name` 键过滤） |
 | system_admin | 平台员工 + 中转网点成员 | 同商户管理员；平台员工显示「平台」、中转网点成员显示网点名 |
 
+**#2393 成员详情抽屉（维修师档案承载位置）**：
+- **入口**：人员管理 `/staff` 成员列表**行点击打开成员详情抽屉**（`MemberDetailDrawer`，受控 `open/member/onClose`）；行内操作按钮/勾选/删除确认不触发行点击。
+- **四块内容（顺序固定）**：基础信息（展示名/姓名/用户名/手机/邮箱/状态）、身份（`identity_labels` 中文标签）、网点（`sites[]` 名称与角色）、**维修师档案（仅与维修师相关）**。
+- **档案段落始终显示**：标题固定「维修师档案（仅与维修师相关）」，即使非维修师成员或无权限角色也渲染该段落（无权限显示权限提示，不发起档案请求）；置于详情靠后位置。
+- **档案查看/编辑/补录**：按 `user_id` 读取 `GET /api/technician-profiles?user_id=...`（1:1，历史档案如 linghuqi 直接显示，不做迁移）；编辑复用 `PUT /api/technician-profiles/:id`、照片经 `POST /api/technician-profiles/:id/photo`（FormData 媒体管线）、无档案的维修师提供「补录档案」`POST /api/technician-profiles`（带 `user_id`，非技师成员不提供）。
+- **权限/状态语义**：`merchant_admin` 与平台只读角色（`system_admin`/`platform_staff`）可查看，`site_admin`/`site_member` 只显示权限提示且不请求档案接口；仅 `merchant_admin` 且成员 active 且档案 active（或不存在）时可编辑/补录；成员停用/未激活或档案 inactive 时只读，不删除档案行。
+- **独立入口下线**：无独立「维修师档案」菜单/路由入口；`/technician-profiles` 直接 404（不重定向）。
+
 **#3778 列表展示名（display_name）**：
 - 列表新增只读「展示名」列（取后端 `display_name`，`dataIndex: 'display_name'`；空值仅做显示回退 `record.name || '-'`）；
 - 「展示名」由后端按工作场合解析：组织昵称 → 个人姓名；无组织昵称或清空后回退个人姓名，不得回退个人昵称；跨商户互不影响；前端不得自拼 `nickname || name`；
@@ -3841,9 +3849,11 @@ const handleSyncUsersFromIAM = async () => {
 > - 间距/颜色：行高一律 px 字符串（禁 `lineHeight: <数字>` 倍数陷阱）；颜色全部沿用页面/仓库既有色值
 > - 双端：交互控件只用跨端组件（`View/Text/Image/Button`），禁止原生 `div/img/button`
 >
-> **#2049 维修师档案（PC `System/TechnicianProfiles.jsx`）**：
-> - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
-> - **照片**：本地选择后预览，保存时经 `POST /technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`）；列表列用 `photo_thumb`（48px），无照片显示 `-`/占位符
+"> **#2049 维修师档案（PC，入口已下线，#2393 起由成员详情承载）**：
+> - **独立页/菜单/路由已下线**：独立「维修师档案」菜单项、面包屑映射、`openKeys`、`/technician-profiles` 路由与 `System/TechnicianProfiles.jsx` 已删除；访问 `/technician-profiles` 直接 404（不重定向）。
+> - **成员详情承载**：人员管理 `/staff` 行点击打开成员详情抽屉（`MemberDetailDrawer`），其中「维修师档案（仅与维修师相关）」段落**始终显示**（靠后位置）；档案按 `user_id` 与成员 1:1 关联（历史档案如 linghuqi 按 `user_id` 显示，不做数据迁移）。
+> - **查看/编辑/补录**：仅 `merchant_admin` 且成员 active 且档案 active（或无档案技师）时可编辑/补录；无档案维修师提供「补录档案」（`POST /api/technician-profiles` 带 `user_id`），非技师成员不提供；停用/未激活成员或停用档案只读，不删除档案行；平台只读角色仅查看。
+> - **照片**：本地选择后预览，保存时经 `POST /api/technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`，FormData）。
 > - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `summarizePlainText(bio, …)`（按句截断，helper 在 `frontend-mobile/src/utils/content.js`，#3227）
 > - 维修师列表/详情：无照片 → 人像占位符「师」（列表优先 `avatar_thumb`，详情用 `avatar` 原图）
 
@@ -4555,7 +4565,7 @@ components/
 #### 3.28.1 人员管理入口（`/staff`）
 - **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
   `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
-  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+  旧 URL `/staff/direct` 的重定向落点即本页 `?scope=`；`/technician-profiles` 直接 404（不重定向，#2393）。
 - **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
   网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
 - **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
@@ -4763,7 +4773,7 @@ components/
 
 - **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
 - **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
-- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfileFields.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 - **选区捕获与上传中状态（#3780）**：工具栏图片按钮的 handler 在同步阶段（`input.click()` 前）调用 `captureSelection(quill)` 保存当前选区 `{index,length}`；上传成功后 `insertImageAtCursor(quill, url, savedRange)` 按捕获的 `savedRange.index` 执行 `insertEmbed` 并 `setSelection(index+1)`，不依赖异步上传完成后的 `getSelection(true)`（其默认 savedRange 为 0 会把图片插到开头）。上传期间 `RichTextEditor` 渲染 `data-testid="rich-text-upload-overlay"` 覆盖层（文案「上传中...」，覆盖工具栏与编辑区）并在 handler 内阻断重复触发；上传成功/失败/异常后 `finally` 复位上传状态并移除覆盖层；失败仍显式提示「图片上传失败」。`modules` 仍保持稳定引用（#1927）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
