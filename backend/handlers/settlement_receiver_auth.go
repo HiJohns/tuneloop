@@ -59,20 +59,20 @@ func newSettlementReceiverToken() (string, error) {
 func resolveSettlementMerchantForAuth(c *gin.Context) (models.Merchant, bool) {
 	merchantID := c.Param("id")
 	if merchantID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "merchant id required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少商户 ID"})
 		return models.Merchant{}, false
 	}
 	db := database.GetDB().WithContext(database.IdentityCtx(c.Request.Context()))
 	var merchant models.Merchant
 	if err := db.Where("id = ?", merchantID).First(&merchant).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "merchant not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商户不存在"})
 		return models.Merchant{}, false
 	}
 	if !settlementConfigAllowed(c, merchant) {
 		return models.Merchant{}, false
 	}
 	if merchant.OrgID == "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "merchant org anchor is missing"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "商户组织标识缺失"})
 		return models.Merchant{}, false
 	}
 	return merchant, true
@@ -187,7 +187,7 @@ func GetSettlementReceiverAuth(c *gin.Context) {
 	}
 	authID := c.Param("auth_id")
 	if authID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "auth id required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少授权会话 ID"})
 		return
 	}
 	now := time.Now()
