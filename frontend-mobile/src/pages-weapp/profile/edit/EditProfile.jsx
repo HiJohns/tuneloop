@@ -385,7 +385,6 @@ export default function EditProfile() {
     // #3827: 已认证用户审核完成后正反面已被清理，豁免正反面前置（与后端一致）。
     if (!faceVerified && (!idPhotoFront || !idPhotoBack)) return t('请先上传身份证正反面，再上传第二证件')
     return null
-    return null
   }
 
   // #3531: 上传中/失败未重试的聚合展示与「发起人脸识别」CTA 弱化样式。

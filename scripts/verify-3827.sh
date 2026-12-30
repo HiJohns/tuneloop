@@ -262,7 +262,7 @@ row_r2() {
   [ "$brc" = "0" ] || { tail -20 "$blog" | tee -a "$BODY"; MODE_FAIL=1; }
 
   local log="$WORK/r2.log" rc
-  local selector='^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*)$'
+  local selector='^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*|TestFaceReview_(Approve|Reject|Queue|UserBatches).*|TestFaceReview_3519_.*|TestFaceReviewHistory_3519_.*|TestFaceReviewNameCheck_.*|TestFaceReviewNotify3545_.*|TestFaceReviewRejectReason_.*_3547|TestFaceReviewSecondDoc3604_.*|TestFaceReviewSecondDocType3828_.*|TestFaceReview_SecondDoc_.*|TestFaceReview_Registration_.*|TestFaceSubmit.*3328|TestFaceResubmit.*3328|TestFaceApproveNoDuplicateSecondDoc3328|TestSecondDocBatchCoexistsWithFacePending3328|TestUploadSecondDocWhileFacePending3328|TestFaceReviewQueueKindPhotos3548)$'
   run_go_test "R2" ./handlers "$selector" "$log"
   rc=$?
   info "go test ./handlers -run '$selector' exit=$rc"
@@ -348,9 +348,9 @@ row_r4() {
   [ "$rc" = "0" ] || MODE_FAIL=1
 
   local rlog="$WORK/r4.regression.log" rrc
-  run_vitest "scripts/page-smoke/second-doc-resubmit-3518.test.jsx" "scripts/page-smoke/second-doc-type-3562.test.jsx" "scripts/page-smoke/second-doc-interaction-3823.test.jsx" "$rlog"
+  run_vitest "scripts/page-smoke/second-doc-resubmit-3518.test.jsx" "scripts/page-smoke/second-doc-type-3562.test.jsx" "scripts/page-smoke/second-doc-interaction-3823.test.jsx" "scripts/page-smoke/identity-reverify-3836.test.jsx" "$rlog"
   rrc=$?
-  info "vitest second-doc-resubmit-3518 + second-doc-type-3562 + second-doc-interaction-3823 exit=$rrc"
+  info "vitest second-doc-resubmit-3518 + second-doc-type-3562 + second-doc-interaction-3823 + identity-reverify-3836 exit=$rrc"
   [ "$rrc" = "0" ] || MODE_FAIL=1
 
   local render_pass=0
@@ -379,6 +379,12 @@ row_r4() {
   info "eslint EditProfile.jsx exit=$erc no-undef=$undef"
   emit R4_ESLINT_UNDEF "$undef"
   check R4_ESLINT_UNDEF 0 "$undef" || true
+  # Bug 1 regression guard: a non-zero ESLint exit (e.g. no-unreachable) must fail R4,
+  # not be masked by the no-undef count alone.
+  if [ "$erc" != "0" ]; then
+    info "ESLINT_EXIT_NONZERO $erc"
+    MODE_FAIL=1
+  fi
 
   if [ "$MODE_FAIL" = "0" ]; then emit R4_EXIT 0; else emit R4_EXIT 1; fi
   return $MODE_FAIL
