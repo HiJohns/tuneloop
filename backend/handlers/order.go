@@ -873,6 +873,22 @@ func GetOrder(c *gin.Context) {
 		"damage":                damageData,
 	}
 
+	// #3833 D3: additive read-only fields for the batch payment summary page.
+	// requires_assessment reuses the single authority predicate; payable_amount
+	// is in cents and shares rentOrderPayableCents with /api/pay/calculate.
+	orderData["requires_assessment"] = services.RequiresCreditAssessment(
+		order.DepositTier, order.DepositCreditPath, orderDepositCents(&order), wechatpay.CreditAssessmentEnabled())
+	if payable, ok := rentOrderPayableCents(order); ok {
+		orderData["payable_amount"] = int64(payable)
+	} else {
+		orderData["payable_amount"] = int64(order.Deposit + order.ShippingFee)
+	}
+	if order.PaymentDeadline != nil {
+		orderData["payment_deadline"] = order.PaymentDeadline.Format(time.RFC3339)
+	} else {
+		orderData["payment_deadline"] = nil
+	}
+
 	// #1739: expose actual rent figures for ALL statuses so the detail page
 	// renders server-computed values and never sums/derives amounts client-side.
 	// Amount unit is cents, matching settlement.actual_rent_amount.

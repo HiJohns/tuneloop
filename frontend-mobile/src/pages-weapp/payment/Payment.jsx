@@ -6,9 +6,9 @@ import { NOTICE_WARNING } from '../../utils/noticeStyles.mjs'
 import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { View, Text, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, resolveLogin, resolveErrorMessage, guarantorsApi } from '../../services/api'
-import {dialog, env, session, storage, wxLogin, getSafeAreaBottomInset } from '../../platform'
+import {dialog, env, session, storage, wxLogin, getSafeAreaBottomInset, toWeappRoute } from '../../platform'
 import { getAppConfig } from '../../platform/init'
-import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../../utils/creditFlow.mjs'
+import { creditGate, buildAssessmentRoute, buildPaymentRoute, safeReturnPath, resolveAssessmentEnabled } from '../../utils/creditFlow.mjs'
 import { t } from '../../i18n'
 import { isStaffRole } from '../../utils/role'
 import { postMembershipLanding } from '../../utils/identityGate'
@@ -47,12 +47,15 @@ export default function Payment() {
     id: params.id || params.order_id || '',
     amount: params.amount || '',
     session_id: params.session_id || '',
+    return_path: params.return_path || '',
   })
   const pType = paramState.type
   const pId = paramState.id
   const giftAllowed = isGiftPointsAllowedType(pType)
   const pAmount = parseFloat(paramState.amount || '0')
   const pSessionId = paramState.session_id
+  // #3833 D5: 仅租金支付接受安全 return_path（批量汇总页回跳）。
+  const paymentReturnPath = pType === 'rent' ? safeReturnPath(paramState.return_path || '') : ''
   // #3765: sync the weapp native navigation title with the H5 dynamic payment title.
   const paymentNavTitle = pType === 'appeal' ? t('申诉结果确认') : pType === 'payment_shortfall' ? t('补缴确认') : ['refund', 'deposit-refund'].includes(pType) ? t('退款确认') : t('支付确认')
   useEffect(() => {
@@ -75,6 +78,7 @@ export default function Payment() {
         id: options.id || options.order_id || '',
         amount: options.amount || '',
         session_id: options.session_id || '',
+        return_path: options.return_path || '',
       })
     }
   })
@@ -85,7 +89,7 @@ export default function Payment() {
       setParamState((prev) =>
         prev.type === cur.type && prev.id === curId
           ? prev
-          : { type: cur.type, id: curId, amount: cur.amount || '', session_id: cur.session_id || '' }
+          : { type: cur.type, id: curId, amount: cur.amount || '', session_id: cur.session_id || '', return_path: cur.return_path || '' }
       )
     }
   })
@@ -212,7 +216,7 @@ export default function Payment() {
           </Text>
           <Button
             style={{ margin: '16px 0 0', padding: 0, backgroundColor: '#B98E5F', color: '#fff', borderRadius: 12, height: 48, fontSize: 16, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            onClick={() => Taro.navigateTo({ url: `/pages-weapp/credit-assessment/index?order_id=${pId}&return_path=${encodeURIComponent(`/pages-weapp/payment/index?type=rent&id=${pId}`)}` })}
+            onClick={() => Taro.navigateTo({ url: `/pages-weapp/credit-assessment/index?order_id=${pId}&return_path=${encodeURIComponent((toWeappRoute(buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath })) || {}).url || `/pages-weapp/payment/index?type=rent&id=${pId}`)}` })}
           >
             <Text style={{ color: '#fff', fontWeight: 700 }}>{t('去微信完成评测')}</Text>
           </Button>
@@ -518,6 +522,19 @@ export default function Payment() {
         })
         return
       }
+      if (pType === 'rent' && paymentReturnPath) {
+        // #3833 D5: 租金支付带合法 return_path → 回到批量支付汇总页继续支付其余订单。
+        const target = paymentReturnPath.startsWith('/pages')
+          ? { url: paymentReturnPath }
+          : toWeappRoute(paymentReturnPath)
+        if (target && target.url) {
+          Taro.redirectTo({
+            url: target.url,
+            fail: () => Taro.switchTab({ url: '/pages-weapp/home/index' }),
+          })
+          return
+        }
+      }
       Taro.redirectTo({
         url: `/pages-weapp/success/index?order_id=${orderIdForSuccess}`,
         fail: () => Taro.switchTab({ url: '/pages-weapp/home/index' }),
@@ -743,7 +760,7 @@ export default function Payment() {
             </Text>
             <Button
               style={{ margin: '12px 0 0', padding: 0, backgroundColor: '#B98E5F', color: '#fff', borderRadius: 12, height: 48, fontSize: 16, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              onClick={() => Taro.navigateTo({ url: '/pages-weapp/credit-assessment/index?order_id=' + pId + '&return_path=' + encodeURIComponent(`/pages-weapp/payment/index?type=rent&id=${pId}`) })}
+              onClick={() => Taro.navigateTo({ url: '/pages-weapp/credit-assessment/index?order_id=' + pId + '&return_path=' + encodeURIComponent((toWeappRoute(buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath })) || {}).url || `/pages-weapp/payment/index?type=rent&id=${pId}`) })}
             >
               <Text style={{ color: '#fff', fontWeight: 700 }}>{t('去微信完成评测')}</Text>
             </Button>

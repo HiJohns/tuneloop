@@ -6,7 +6,7 @@ import { apiFetch, getToken, redirectToLogin, ordersApi, guarantorsApi, getCartK
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, toWeappRoute, getSafeAreaBottomInset } from '../platform'
 import { getAppConfig } from '../platform/init'
-import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
+import { resolvePostOrderRoute, resolveOrdersPostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { formatAddressSnapshot } from '../utils/addressFlow.mjs'
 import AddressSelector from '../components/AddressSelector'
@@ -881,11 +881,8 @@ function BatchCheckout({ nav }) {
           // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
           storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
-          // #3172 D1: 批量下单后按首单 requires_assessment 走同一下单后路由判定。
-          const route = resolvePostOrderRoute({
-            orderId: orders[0].order_id,
-            requiresAssessment: orders[0].requires_assessment,
-          })
+          // #3833: 多单必须进入批量支付汇总页，禁止只取 orders[0] 跳首单支付。
+          const route = resolveOrdersPostOrderRoute({ orders })
           const target = toWeappRoute(route.path)
           Taro.redirectTo({ url: target ? target.url : route.path })
         } else {

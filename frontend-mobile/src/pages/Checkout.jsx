@@ -8,7 +8,7 @@ import H5PageHeader from '../components/H5PageHeader'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
 import { getAppConfig } from '../platform/init'
-import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
+import { resolvePostOrderRoute, resolveOrdersPostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
@@ -957,10 +957,8 @@ function BatchCheckout({ navigate }) {
             storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
             // Keep /checkout in history so payment back button returns here (#1629)
-            const route = resolvePostOrderRoute({
-              orderId: orders[0].order_id,
-              requiresAssessment: orders[0].requires_assessment,
-            })
+            // #3833: 多单必须进入批量支付汇总页，禁止只取 orders[0] 跳首单支付。
+            const route = resolveOrdersPostOrderRoute({ orders })
             navigate(route.path)
           } else {
             dialog.alert(t("下单成功，但未生成订单"))
