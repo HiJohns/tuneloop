@@ -22,6 +22,7 @@ import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 import { CHECKOUT_BAR_MIN_CLEARANCE, computeBarClearance } from '../utils/scrollLayout'
 import { fetchWaiverEligibility, secondDocVerifiedOf, downloadGuaranteeContractTemplate } from '../utils/depositWaiver'
+import BottomNavWeapp from '../components-weapp/BottomNav'
 
 // #3371：下单页底栏高度运行时测量（同 Home.jsx #2343 口径）；无 selector query
 // （smoke/H5/jsdom）一律回落下限，分支不得抛错。
@@ -943,8 +944,25 @@ function BatchCheckout({ nav }) {
 
   if (cartItems.length === 0) {
     return (
-      <View style={{ minHeight: '100vh', backgroundColor: '#fafafa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#a1a1aa' }}>{t("购物车为空")}</Text>
+      <View data-testid="checkout-batch-empty" style={{ minHeight: '100vh', backgroundColor: '#fafafa', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <View style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingLeft: 24, paddingRight: 24, paddingBottom: 96 }}>
+          <Text data-testid="checkout-batch-empty-title" style={{ color: '#a1a1aa', fontSize: 16, fontWeight: '700', marginBottom: 24 }}>{t("购物车为空")}</Text>
+          <Button
+            data-testid="weapp-checkout-empty-cart"
+            onClick={() => Taro.redirectTo({ url: '/pages-weapp/cart/index' })}
+            style={{ width: '100%', height: 48, margin: 0, marginBottom: 12, backgroundColor: '#B98E5F', color: '#fff', borderRadius: 12, border: 'none', fontSize: 16, fontWeight: '600', lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            {t("去购物车")}
+          </Button>
+          <Button
+            data-testid="weapp-checkout-empty-home"
+            onClick={() => Taro.switchTab({ url: '/pages-weapp/home/index' })}
+            style={{ width: '100%', height: 48, margin: 0, backgroundColor: '#fff', color: '#52525b', borderRadius: 12, border: '1px solid #e4e4e7', fontSize: 16, fontWeight: '600', lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            {t("去首页")}
+          </Button>
+        </View>
+        <BottomNavWeapp active="" />
       </View>
     )
   }
