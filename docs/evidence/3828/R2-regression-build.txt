@@ -1,0 +1,36 @@
+# build=1.0.f6699bbda91b # commit=f6699bbda91b7cd86a89eb0cc16f7104cadaffc4 # dirty=false
+# #3828 R2：既有 #3545/#3604 测试翻转后通过 + registration/identity 文案逐字未变 + go build ./...
+TESTS_EXECUTED=7
+TESTS_PASSED=7
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+--- PASS: TestFaceReviewNotify3545_SecondDoc_Reject (0.73s)
+--- PASS: TestFaceReviewNotify3545_SecondDoc_Approve (0.63s)
+--- PASS: TestFaceReviewNotify3545_Registration_Approve (0.60s)
+--- PASS: TestFaceReviewNotify3545_Registration_Reject (0.61s)
+--- PASS: TestFaceReviewSecondDoc3604_RejectSemantics (0.63s)
+--- PASS: TestFaceReviewSecondDoc3604_AllWireCodes (0.00s)
+--- PASS: TestFaceReviewSecondDoc3604_RegistrationRegression (0.61s)
+ok  	tuneloop-backend/handlers	4.512s
+# --- cd backend && go build ./... (exit=0) ---
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-28bde044 at_ms=1798610769659 wait_ms=14135
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-28bde044 wait_ms=14135
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798610783715 hold_ms=14056
+N3545_REG_APPROVE_TITLE=1
+N3545_REG_APPROVE_CONTENT=1
+N3545_REG_REJECT_TITLE=1
+N3545_REG_REJECT_CONTENT=1
+S3604_REG_BATCH_TEXT_UNCHANGED=1
+S3604_REG_NOTIFY_UNCHANGED=1
+S3604_IDENTITY_TEXT_UNCHANGED=1
+T3828_R2_TEST_EXIT=0
+T3828_R2_GO_BUILD_EXIT=0
+T3828_R2_FLIPPED_PASS=1
+T3828_R2_REG_UNCHANGED=1
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
