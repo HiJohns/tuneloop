@@ -1,0 +1,15 @@
+# build=1.0.fc474ac90100 # commit=fc474ac90100eec1762706ba04de9ed25c488942 # dirty=false
+# FIX_REF=fc474ac90100eec1762706ba04de9ed25c488942
+# #3836 R2：审核 approve 兜底（identity / 失效前 / 无素材拒绝，新采集有效批次通过）
+# R2 --- PASS: TestIdentityReverify3836ReviewGuard (0.82s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.708s
+# go test ./handlers -run '^TestIdentityReverify3836ReviewGuard$' exit=0
+APPROVE_IDENTITY_BLOCKED=1
+APPROVE_IDENTITY_NOT_VERIFIED=1
+APPROVE_IDENTITY_BATCH_STILL_PENDING=1
+APPROVE_PRE_INVALIDATION_BLOCKED=1
+APPROVE_NO_MEDIA_BLOCKED=1
+APPROVE_NEW_FACE_ALLOWED=1
+R2_EXIT=0
+RESULT: PASS

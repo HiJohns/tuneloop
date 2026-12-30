@@ -159,12 +159,14 @@ type latestFaceCapture struct {
 	SelfieURLs  []string `json:"selfie_urls"`
 }
 
-// latestFaceCaptureBatch returns the user's most recent face-capture batch
-// excluding second_doc (#3162/#3314) and identity (#3166) batches.
+// latestFaceCaptureBatch returns the user's most recent eligible face-capture
+// batch excluding second_doc (#3162/#3314), legacy identity (#3836) and batches
+// submitted at or before the most recent primary-ID invalidation (#3836).
 func latestFaceCaptureBatch(db *gorm.DB, userID string) (*models.FaceCaptureBatch, error) {
 	var batch models.FaceCaptureBatch
-	if err := db.Where("user_id = ? AND kind IS DISTINCT FROM ? AND kind IS DISTINCT FROM ?", userID, faceCaptureKindSecondDoc, "identity").
-		Order("submitted_at DESC").First(&batch).Error; err != nil {
+	if err := applyFaceBatchEligibility(
+		db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", userID),
+	).Order("submitted_at DESC").First(&batch).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
 		}
@@ -189,13 +191,6 @@ func maskIDCardNo(cardNo string) string {
 		return "****" + cardNo[len(cardNo)-4:]
 	}
 	return cardNo
-}
-
-// userHasCoreIDInfo 判断用户是否已采录核心实名信息（真实姓名 + 身份证号，#1822）。
-// 供身份照片复审队列（#3166）判定「先前曾采集过核心实名」使用；人工核身审核的
-// 「完整实名信息」判定以 userHasCompleteIDInfo 为准（#3519）。
-func userHasCoreIDInfo(u *models.User) bool {
-	return u.RealName != nil && *u.RealName != "" && u.IdCardNo != nil && *u.IdCardNo != ""
 }
 
 // trimmedDeref returns the trimmed string value of a nullable user field.
@@ -247,6 +242,9 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 
 	var batches []models.FaceCaptureBatch
 	q := db.Model(&models.FaceCaptureBatch{}).Where("status = ?", "pending")
+	// #3836: legacy kind=identity pending batches are not listed nor counted
+	// (they are withdrawn at startup and never produced anymore).
+	q = q.Where("kind IS DISTINCT FROM ?", IdentityReviewKind)
 	// #3560: only pending batches that still have valid photo material for
 	// their kind are listed/counted (empty legacy rows are hidden).
 	q = faceReviewValidMaterialWhere(q)
@@ -505,6 +503,40 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			// 姓名与身份证一致（bool 零值与显式 false 语义相同）。
 			if !req.NameMatchesIDCard {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": nameMatchesRequiredMessage})
+				return
+			}
+		}
+	}
+
+	// #3836: approve 的服务端兜底——没有本次证件变更后新采集的人脸素材时
+	// 禁止通过实名。legacy kind=identity 一律拒绝；存在主证件失效审计时，
+	// 批次必须提交于失效之后且带至少一条 face_capture 媒体素材。
+	if req.Action == "approve" && batch.Kind != faceCaptureKindSecondDoc {
+		if batch.Kind == IdentityReviewKind {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核"})
+			return
+		}
+		invalidatedAt, _, invalidated, err := latestIdentityInvalidationStrict(db, batch.UserID)
+		if err != nil {
+			log.Printf("[FaceReview] identity invalidation lookup failed for %s: %v", batch.UserID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
+			return
+		}
+		if invalidated {
+			if !batch.SubmittedAt.After(invalidatedAt) {
+				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "证件已变更，该批次人脸素材已失效，请重新采集人脸后审核"})
+				return
+			}
+			var assetCount int64
+			if err := db.Model(&models.MediaAsset{}).
+				Where("source_id = ? AND source_type = ?", batch.ID, services.SourceTypeFaceCapture).
+				Count(&assetCount).Error; err != nil {
+				log.Printf("[FaceReview] media asset count failed for batch %s: %v", batch.ID, err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
+				return
+			}
+			if assetCount == 0 {
+				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "未找到本次证件变更后新采集的人脸素材，禁止通过实名审核"})
 				return
 			}
 		}

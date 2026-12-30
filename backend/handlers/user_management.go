@@ -179,7 +179,6 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 	backInvalidated := false
 	frontVerb := ""
 	backVerb := ""
-	photoChanged := false
 	if req.IdPhotoFront != nil {
 		cur := ""
 		if user.IdPhotoFront != nil {
@@ -188,7 +187,6 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		next := normalizeMediaKey(*req.IdPhotoFront)
 		if normalizeMediaKey(cur) != next {
 			updates["id_photo_front"] = next
-			photoChanged = true
 			if normalizeMediaKey(cur) != "" {
 				frontInvalidated = true
 				if next == "" {
@@ -207,7 +205,6 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		next := normalizeMediaKey(*req.IdPhotoBack)
 		if normalizeMediaKey(cur) != next {
 			updates["id_photo_back"] = next
-			photoChanged = true
 			if normalizeMediaKey(cur) != "" {
 				backInvalidated = true
 				if next == "" {
@@ -246,11 +243,7 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 			}
 			primaryInvalidated = true
 		}
-		if photoChanged {
-			if err := requeueIdentityReview(tx, user.ID); err != nil {
-				return err
-			}
-		}
+		// #3836: no kind=identity requeue after a primary ID photo change.
 		return nil
 	}); err != nil {
 		log.Printf("[UserManagement.Update] update failed for %s: %v", user.ID, err)
