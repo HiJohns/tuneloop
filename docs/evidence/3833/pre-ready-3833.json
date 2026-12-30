@@ -1,12 +1,12 @@
 {
   "issue": 3833,
   "overall": "PASS",
-  "plan": "/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3833/tmp/pre-ready-3833.63Y7oi/plan.md",
+  "plan": "/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3833/tmp/pre-ready-3833.67eogk/plan.md",
   "plan_sha256": "b97b388f460804a81a142b60129dcd42a7601b74ab89e2ad523cfada50cbecc1",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.b2fcc33bbca8",
-    "commit": "b2fcc33bbca8e0ed28904f4e143f958c3ce1c1c8",
+    "build": "1.0.2e5ae1185647",
+    "commit": "2e5ae1185647cac5cc09b75ff09f33a16454d5d2",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3833.md",
-  "timestamp": "20261230-160146",
+  "timestamp": "20261230-164705",
   "checks": [
     {
       "id": "P1",
