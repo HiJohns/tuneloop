@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2393,
-  "build": "1.0.ef7ca5d866ad",
-  "commit": "ef7ca5d866ad340ec124697289daa41fd7f3ec7d",
+  "build": "1.0.77a43a98b29d",
+  "commit": "77a43a98b29d103f554f2d48b7d899ca15d3d8ab",
   "dirty": false,
-  "plan_sha256": "b26cbbc0558c7607fdf7b653d016a9f98a799e19f50c319c5372132b0c7a6e4f",
+  "plan_sha256": "3c6546dd8547d19b42a2a880210047ed8080fb4767a71c0a9eebb74e31724c18",
   "fix_commits": [
-    "ef7ca5d866ad340ec124697289daa41fd7f3ec7d"
+    "77a43a98b29d103f554f2d48b7d899ca15d3d8ab"
   ],
   "checks_applied": [
     "light-heavy.md",
@@ -23,10 +23,10 @@
       "artifacts": [
         "docs/evidence/2393/R1-api-user-filter.txt"
       ],
-      "assert": "GO_BUILD_EXIT=0、GO_TEST_EXIT=0、FILTER_MATCHES_OWNER=1、FILTER_EMPTY_WHEN_NONE=1、FILTER_ISOLATES_TENANT=1、FILTER_INVALID_USER_ID_400=1",
+      "assert": "GO_BUILD_EXIT=0`、`GO_TEST_EXIT=0`、`FILTER_MATCHES_OWNER=1`、`FILTER_EMPTY_WHEN_NONE=1`、`FILTER_ISOLATES_TENANT=1`、`FILTER_INVALID_USER_ID_400=1",
       "actual": "exit=0; RESULT: PASS; GO_BUILD_EXIT=0 GO_TEST_EXIT=0 FILTER_MATCHES_OWNER=1 FILTER_EMPTY_WHEN_NONE=1 FILTER_ISOLATES_TENANT=1 FILTER_INVALID_USER_ID_400=1",
-      "expected": "0 / 0 / 1 / 1 / 1 / 1",
-      "negative": "去掉过滤 → FILTER_MATCHES_OWNER 变 0；接受非法 UUID → FILTER_INVALID_USER_ID_400 变 0",
+      "expected": "0` / `0` / `1` / `1` / `1` / `1",
+      "negative": "去掉过滤 → `FILTER_MATCHES_OWNER` 变 0；接受非法 UUID → `FILTER_INVALID_USER_ID_400` 变 0",
       "negative_result": "定向用例断言有效：去掉 user_id 过滤或接受非法 UUID 会使对应 token 变 0；测试内同时 assert 四项（日志见 artifact 对应 go test 运行）。",
       "pass": true
     },
@@ -37,10 +37,10 @@
       "artifacts": [
         "docs/evidence/2393/R2-units.txt"
       ],
-      "assert": "UNITS_FAIL=0、PARSE_ARRAY_LEN=2、PARSE_BAD_JSON_EMPTY=1、BUILD_EXPERIENCE_FILTERS_BLANK=1、PICK_PROFILE_BY_USER=1、PICK_PROFILE_MISSING=1、VIEW_MERCHANT_ALLOWED=1、VIEW_PLATFORM_ALLOWED=1、VIEW_SITE_DENIED=1、EDIT_MERCHANT_ALLOWED=1、EDIT_SITE_DENIED=1、EDIT_INACTIVE_MEMBER_DENIED=1",
+      "assert": "UNITS_FAIL=0`、`PARSE_ARRAY_LEN=2`、`PARSE_BAD_JSON_EMPTY=1`、`BUILD_EXPERIENCE_FILTERS_BLANK=1`、`PICK_PROFILE_BY_USER=1`、`PICK_PROFILE_MISSING=1`、`VIEW_MERCHANT_ALLOWED=1`、`VIEW_PLATFORM_ALLOWED=1`、`VIEW_SITE_DENIED=1`、`EDIT_MERCHANT_ALLOWED=1`、`EDIT_SITE_DENIED=1`、`EDIT_INACTIVE_MEMBER_DENIED=1",
       "actual": "exit=0; RESULT: PASS; UNITS_FAIL=0 PARSE_ARRAY_LEN=2 PARSE_BAD_JSON_EMPTY=1 BUILD_EXPERIENCE_FILTERS_BLANK=1 PICK_PROFILE_BY_USER=1 PICK_PROFILE_MISSING=1 VIEW_MERCHANT_ALLOWED=1 VIEW_PLATFORM_ALLOWED=1 VIEW_SITE_DENIED=1 EDIT_MERCHANT_ALLOWED=1 EDIT_SITE_DENIED=1 EDIT_INACTIVE_MEMBER_DENIED=1",
-      "expected": "0 / 2 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1",
-      "negative": "允许网点角色编辑 → EDIT_SITE_DENIED 变 0；坏 JSON 抛错 → PARSE_BAD_JSON_EMPTY 变 0",
+      "expected": "0` / `2` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1",
+      "negative": "允许网点角色编辑 → `EDIT_SITE_DENIED` 变 0；坏 JSON 抛错 → `PARSE_BAD_JSON_EMPTY` 变 0",
       "negative_result": "node --test 含坏 JSON/空 craft/权限矩阵负例与断言；允许命中时对应 token 翻转（false/true 均被断言覆盖）。",
       "pass": true
     },
@@ -51,10 +51,10 @@
       "artifacts": [
         "docs/evidence/2393/R3-member-detail-dom.txt"
       ],
-      "assert": "DOM_ERRORS=0、DOM_ROW_CLICK_OPEN=1、DOM_SECTIONS=4、DOM_PROFILE_SECTION_ALWAYS=1、DOM_PROFILE_LABEL=1、DOM_LEGACY_DISPLAYED=1、DOM_LEGACY_NO_CREATE=1、DOM_EDIT_SAVES_PUT=1、DOM_PHOTO_USES_FORM_DATA=1、DOM_CREATE_EMPTY_PROFILE_ENTRY=1、DOM_CREATE_POST_USER_ID=1、DOM_INACTIVE_READONLY=1、DOM_SITE_ADMIN_READONLY=1",
+      "assert": "DOM_ERRORS=0`、`DOM_ROW_CLICK_OPEN=1`、`DOM_SECTIONS=4`、`DOM_PROFILE_SECTION_ALWAYS=1`、`DOM_PROFILE_LABEL=1`、`DOM_LEGACY_DISPLAYED=1`、`DOM_LEGACY_NO_CREATE=1`、`DOM_EDIT_SAVES_PUT=1`、`DOM_PHOTO_USES_FORM_DATA=1`、`DOM_CREATE_EMPTY_PROFILE_ENTRY=1`、`DOM_CREATE_POST_USER_ID=1`、`DOM_INACTIVE_READONLY=1`、`DOM_SITE_ADMIN_READONLY=1",
       "actual": "exit=0; RESULT: PASS; DOM_ERRORS=0 DOM_ROW_CLICK_OPEN=1 DOM_SECTIONS=4 DOM_PROFILE_SECTION_ALWAYS=1 DOM_PROFILE_LABEL=1 DOM_LEGACY_DISPLAYED=1 DOM_LEGACY_NO_CREATE=1 DOM_EDIT_SAVES_PUT=1 DOM_PHOTO_USES_FORM_DATA=1 DOM_CREATE_EMPTY_PROFILE_ENTRY=1 DOM_CREATE_POST_USER_ID=1 DOM_INACTIVE_READONLY=1 DOM_SITE_ADMIN_READONLY=1",
-      "expected": "0 / 1 / 4 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1 / 1",
-      "negative": "去掉行点击 → DOM_ROW_CLICK_OPEN 变 0；历史档案发起创建 → DOM_LEGACY_NO_CREATE 变 0；照片走 JSON → DOM_PHOTO_USES_FORM_DATA 变 0",
+      "expected": "0` / `1` / `4` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1",
+      "negative": "去掉行点击 → `DOM_ROW_CLICK_OPEN` 变 0；历史档案发起创建 → `DOM_LEGACY_NO_CREATE` 变 0；照片走 JSON → `DOM_PHOTO_USES_FORM_DATA` 变 0",
       "negative_result": "真实 DOM harness 对历史档案 linghuqi 确认 0 次创建请求且无补录按钮；照片上传断言 request body 为 FormData；只读/site_admin 场景无编辑入口且无档案请求。",
       "pass": true
     },
@@ -65,10 +65,10 @@
       "artifacts": [
         "docs/evidence/2393/R4-entry-removal-dom.txt"
       ],
-      "assert": "DOM_MENU_NO_TECH_PROFILES=1、DOM_ROUTE_TECH_PROFILES_404=1、DOM_STAFF_ROUTE_OK=1、TECH_PROFILES_PAGE_FILE_ABSENT=1",
-      "actual": "exit=0; RESULT: PASS; DOM_MENU_NO_TECH_PROFILES=1 DOM_ROUTE_TECH_PROFILES_404=1 DOM_STAFF_ROUTE_OK=1 TECH_PROFILES_PAGE_FILE_ABSENT=1",
-      "expected": "1 / 1 / 1 / 1",
-      "negative": "恢复菜单项 → DOM_MENU_NO_TECH_PROFILES 变 0；恢复路由 → DOM_ROUTE_TECH_PROFILES_404 变 0",
+      "assert": "DOM_MENU_NO_TECH_PROFILES=1`、`DOM_ROUTE_TECH_PROFILES_404=1`、`DOM_STAFF_ROUTE_OK=1`、`TECH_PROFILES_PAGE_FILE_ABSENT=1",
+      "actual": "exit=0; RESULT: PASS; DOM_ERRORS=0 DOM_MENU_NO_TECH_PROFILES=1 DOM_ROUTE_TECH_PROFILES_404=1 DOM_STAFF_ROUTE_OK=1 TECH_PROFILES_PAGE_FILE_ABSENT=1",
+      "expected": "1` / `1` / `1` / `1",
+      "negative": "恢复菜单项 → `DOM_MENU_NO_TECH_PROFILES` 变 0；恢复路由 → `DOM_ROUTE_TECH_PROFILES_404` 变 0",
       "negative_result": "App 在 /staff 的菜单文本不含「维修师档案」，/technician-profiles 不渲染旧页（无「新增维修师」/「维修师档案」内容），旧页文件已删除。",
       "pass": true
     },
@@ -79,11 +79,11 @@
       "artifacts": [
         "docs/evidence/2393/R5-docs.txt"
       ],
-      "assert": "DOC_UI_DETAIL=1、DOC_UI_ENTRY_REMOVED=1、DOC_UI_SECTION_ALWAYS=1、DOC_FEATURES_DETAIL=1、DOC_CASES_DETAIL=1、DOC_API_USER_FILTER=1",
-      "actual": "exit=0; RESULT: PASS; DOC_UI_DETAIL=1 DOC_UI_ENTRY_REMOVED=1 DOC_UI_SECTION_ALWAYS=1 DOC_FEATURES_DETAIL=1 DOC_CASES_DETAIL=1 DOC_API_USER_FILTER=1",
-      "expected": "1 / 1 / 1 / 1 / 1 / 1",
-      "negative": "删 api 文档行 → DOC_API_USER_FILTER 变 0；保留独立页描述 → DOC_UI_ENTRY_REMOVED 变 0",
-      "negative_result": "文档静态断言：旧菜单描述已移除且新口径（入口下线/始终显示/user_id 过滤/linghuqi 历史档案/停用不删档案）均命中。",
+      "assert": "DOC_UI_DETAIL=1`、`DOC_UI_ENTRY_REMOVED=1`、`DOC_UI_SECTION_ALWAYS=1`、`DOC_FEATURES_DETAIL=1`、`DOC_CASES_DETAIL=1`、`DOC_API_USER_FILTER=1`、`DOC_PERMISSIONS_ENTRY_REMOVED=1`、`DOC_UI_RICHTEXT_SIMPLE_EDITORS=1`、`DOC_UI_NO_TECH_REDIRECT=1",
+      "actual": "exit=0; RESULT: PASS; DOC_UI_DETAIL=1 DOC_UI_ENTRY_REMOVED=1 DOC_UI_SECTION_ALWAYS=1 DOC_FEATURES_DETAIL=1 DOC_CASES_DETAIL=1 DOC_API_USER_FILTER=1 DOC_PERMISSIONS_ENTRY_REMOVED=1 DOC_UI_RICHTEXT_SIMPLE_EDITORS=1 DOC_UI_NO_TECH_REDIRECT=1",
+      "expected": "1` / `1` / `1` / `1` / `1` / `1` / `1` / `1` / `1",
+      "negative": "删 api 文档行 → `DOC_API_USER_FILTER` 变 0；保留独立页描述 → `DOC_UI_ENTRY_REMOVED` 变 0；恢复 permissions 旧菜单行 → `DOC_PERMISSIONS_ENTRY_REMOVED` 变 0；ui §3.34 保留旧组件名 → `DOC_UI_RICHTEXT_SIMPLE_EDITORS` 变 0；ui 恢复重定向描述 → `DOC_UI_NO_TECH_REDIRECT` 变 0",
+      "negative_result": "文档静态断言：permissions 旧菜单行与旧口径已移除，ui §3.34 指向 TechnicianProfileFields.jsx，ui §3.28.1 明确 /technician-profiles 直接 404 不重定向；其余口径（入口下线/始终显示/user_id 过滤/linghuqi 历史档案/停用不删档案）均命中。",
       "pass": true
     },
     {
@@ -93,10 +93,10 @@
       "artifacts": [
         "docs/evidence/2393/R6-build.txt"
       ],
-      "assert": "BUILD_RC=0、BUILD_INDEX_HTML=1",
+      "assert": "BUILD_RC=0`、`BUILD_INDEX_HTML=1",
       "actual": "exit=0; RESULT: PASS; BUILD_RC=0 BUILD_INDEX_HTML=1",
-      "expected": "0 / 1",
-      "negative": "引入未定义标识符 → BUILD_RC 非 0",
+      "expected": "0` / `1",
+      "negative": "引入未定义标识符 → `BUILD_RC` 非 0",
       "negative_result": "fresh vite build exit 0 且生成 frontend-pc/dist/index.html。",
       "pass": true
     },
@@ -107,11 +107,25 @@
       "artifacts": [
         "docs/evidence/2393/R7-eslint.txt"
       ],
-      "assert": "ESLINT_EXIT=0、ESLINT_ERRORS=0",
+      "assert": "ESLINT_EXIT=0`、`ESLINT_ERRORS=0",
       "actual": "exit=0; RESULT: PASS; ESLINT_EXIT=0 ESLINT_ERRORS=0",
-      "expected": "0 / 0",
-      "negative": "加未定义变量 → ESLINT_ERRORS 大于 0",
+      "expected": "0` / `0",
+      "negative": "加未定义变量 → `ESLINT_ERRORS` 大于 0",
       "negative_result": "七个改动前端文件 ESLint 0 errors（8 warnings，均非 no-undef）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2393.sh r8 > docs/evidence/2393/R8-existing-tests.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2393/R8-existing-tests.txt"
+      ],
+      "assert": "ACCESS_TEST_RC=0`、`RICH_TEXT_TEST_RC=0`、`TECH_PROFILES_PERMISSION_CONST_ABSENT=1`、`TECH_PROFILES_MENU_ABSENT=1`、`TECH_PROFILES_ROUTE_ABSENT=1`、`STAFF_ROUTE_KEPT=1`、`T3733_SIMPLE_EDITORS_AUDITED=1`、`T3733_NO_THIRD_COPY=1",
+      "actual": "exit=0; RESULT: PASS; ACCESS_TEST_RC=0 RICH_TEXT_TEST_RC=0 TECH_PROFILES_PERMISSION_CONST_ABSENT=1 TECH_PROFILES_MENU_ABSENT=1 TECH_PROFILES_ROUTE_ABSENT=1 STAFF_ROUTE_KEPT=1 T3733_SIMPLE_EDITORS_AUDITED=1 T3733_NO_THIRD_COPY=1",
+      "expected": "0` / `0` / `1` / `1` / `1` / `1` / `1` / `1",
+      "negative": "恢复常量导出/引用 → `TECH_PROFILES_PERMISSION_CONST_ABSENT` 变 0；恢复菜单/路由 → `TECH_PROFILES_MENU_ABSENT`/`TECH_PROFILES_ROUTE_ABSENT` 变 0；`SIMPLE_EDITORS` 保留旧页 → `RICH_TEXT_TEST_RC` 非 0 且 `T3733_SIMPLE_EDITORS_AUDITED` 变 0",
+      "negative_result": "改写后的 technicianProfilesAccess-3123 测试断言常量/菜单/路由均不存在且 /staff 保留（4 token=1）；richTextEditorSingleSource-3733 五个子测试全 pass，SIMPLE_EDITORS 指向 TechnicianProfileFields.jsx 且负例注入仍可检出。",
       "pass": true
     }
   ]

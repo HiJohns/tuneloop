@@ -1,9 +1,9 @@
-# build=1.0.ef7ca5d866ad # commit=ef7ca5d866ad340ec124697289daa41fd7f3ec7d # dirty=false
+# build=1.0.77a43a98b29d # commit=77a43a98b29d103f554f2d48b7d899ca15d3d8ab # dirty=false
 # R6 npm --prefix frontend-pc run build（经 heavy-run host 锁）
 # 日志：tmp/verify-2393/r6-build.log
 BUILD_RC=0
 BUILD_INDEX_HTML=1
-VERIFY_HIT=45
+VERIFY_HIT=56
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

@@ -1,14 +1,18 @@
-# build=1.0.ef7ca5d866ad # commit=ef7ca5d866ad340ec124697289daa41fd7f3ec7d # dirty=false
+# build=1.0.77a43a98b29d # commit=77a43a98b29d103f554f2d48b7d899ca15d3d8ab # dirty=false
 # R5 文档静态断言（只证明文档写了什么，不替代 R3/R4）：
-#   ui.md: 行点击打开成员详情抽屉 / 独立页·菜单·路由已下线且旧菜单描述已移除 / 档案段落始终显示
+#   ui.md: 行点击打开成员详情抽屉 / 独立页·菜单·路由已下线且旧菜单描述已移除 / 档案段落始终显示 / §3.34 新组件 / §3.28.1 直接 404 不重定向
 #   features.md: 成员详情抽屉 + 维修师档案；user-management.md: linghuqi 历史档案 + 停用不删档案；api.md: user_id 过滤
+#   permissions.md: 旧菜单/路由行移除 + member:invite 口径更新为档案端点/成员详情承载
 DOC_UI_DETAIL=1
 DOC_UI_ENTRY_REMOVED=1
 DOC_UI_SECTION_ALWAYS=1
 DOC_FEATURES_DETAIL=1
 DOC_CASES_DETAIL=1
 DOC_API_USER_FILTER=1
-VERIFY_HIT=45
+DOC_PERMISSIONS_ENTRY_REMOVED=1
+DOC_UI_RICHTEXT_SIMPLE_EDITORS=1
+DOC_UI_NO_TECH_REDIRECT=1
+VERIFY_HIT=56
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
