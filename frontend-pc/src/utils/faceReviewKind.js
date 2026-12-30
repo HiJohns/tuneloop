@@ -13,12 +13,13 @@ export function faceReviewQueueLabel(kind) {
   return '实名核身审核（身份证+人脸）'
 }
 
-// #3548: 弹窗标题随批次类型变化（record 为 null/缺省时按 registration）。
-export function faceReviewApproveTitle(record) {
+// #3548/#3826: 审核对话框标题随批次类型变化（record 为 null/缺省时按 registration）。
+// #3826 起对话框为中性「审核…」对话框（内含通过/拒绝），不再用旧「通过…」标题。
+export function faceReviewReviewTitle(record) {
   const kind = record && record.kind
-  if (kind === 'identity') return '通过身份证复审'
-  if (kind === 'second_doc') return '通过第二证件复审'
-  return '通过实名核身审核'
+  if (kind === 'identity') return '审核身份证复审'
+  if (kind === 'second_doc') return '审核第二证件复审'
+  return '审核实名核身'
 }
 
 export function faceReviewRejectTitle(record) {

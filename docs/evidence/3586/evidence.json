@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3586,
+  "build": "1.0.57c96e9b4c7e",
+  "commit": "57c96e9b4c7e9334ed5e477057ae2f4dc36f4891",
+  "dirty": false,
+  "plan_sha256": "da9373364803ca4cd00b6fe695a431d98d57330b146c40ccfce1daaccad47b49",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3586.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3586/R1-damage-callback-closes-pending.txt"
+      ],
+      "assert": "`DMG3586_CALLBACK_PENDING_LEFT=0` `DMG3586_CALLBACK_CLOSED_DUP=1` `DMG3586_CALLBACK_PAID_DAMAGE=1` `DMG3586_CALLBACK_PAID_AMOUNT_CENTS=20` `DMG3586_CALLBACK_ORDER_COMPLETED=1` `DMG3586_CALLBACK_CASH_PAID_CENTS=120` `DMG3586_CALLBACK_REFUND_RECORDS=0` `DMG3586_CALLBACK_REFUND_CALLS=0` `DMG3586_CALLBACK_OTHER_TYPE_PENDING=1` `DMG3586_CALLBACK_OTHER_ORDER_PENDING=1`",
+      "actual": "go test ./handlers -run '^TestDamagePendingClosure3586_Callback$' -count=1 -v 通过：applySideEffects(damage) 后同订单 pending damage=0、closed damage=1、paid damage=1 且金额 20 分，订单 completed、cash_paid=120，退款记录=0、退款调用=0，同订单其它类型（loss）pending=1、其它订单 damage pending=1；产物 token 取上述 10 值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 `PENDING_LEFT` 非 0、`CLOSED_DUP` 非 1、`PAID_DAMAGE` 非 1、`PAID_AMOUNT_CENTS` 非 20、`ORDER_COMPLETED` 非 1、`CASH_PAID_CENTS` 非 120、`REFUND_RECORDS` 或 `REFUND_CALLS` 非 0、跨类型或跨订单 pending 非 1 即 FAIL",
+      "negative_result": "红样本/负例：任一 pending 残留、closed≠1、paid≠1、金额≠20、订单非 completed、cash_paid≠120、退款记录/调用≠0，或跨类型/跨订单 pending 被误关（loss pending≠1 / 其它订单 damage pending≠1）即 FAIL；本轮产物 10 个 token 全为期望值，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3586.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3586/R2-damage-repeat-callback-idempotent.txt"
+      ],
+      "assert": "`DMG3586_REPEAT_FIRST_OK=1` `DMG3586_REPEAT_SECOND_OK=1` `DMG3586_REPEAT_CASH_PAID_CENTS=120` `DMG3586_REPEAT_PAID_DAMAGE=1` `DMG3586_REPEAT_PENDING_LEFT=0` `DMG3586_REPEAT_CLOSED_DUP=1` `DMG3586_REPEAT_OTHER_TYPE_PENDING=1`",
+      "actual": "go test ./handlers -run '^TestDamagePendingClosure3586_RepeatCallback$' -count=1 -v 通过：两次 processPaymentCallback 均返回 true，第一次后 cash_paid=120、paid damage=1、pending damage=0、closed damage=1，第二次后 cash_paid 仍 120 且计数不变，其它类型（loss）pending=1；产物 token 取上述 7 值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一 `*_OK` 非 1、第二次后 `CASH_PAID_CENTS` 非 120、`PAID_DAMAGE` 非 1、pending 非 0、closed 非 1 或其它类型 pending 非 1 即 FAIL",
+      "negative_result": "红样本/负例：任一次回调失败、第二次后 cash_paid≠120（重复入账）、paid damage≠1、pending≠0、closed≠1 或其它类型 loss pending≠1 即 FAIL；本轮产物 7 个 token 全为期望值，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3586.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3586/R3-damage-prepay-dedup.txt"
+      ],
+      "assert": "`DMG3586_PREPAY_PENDING_AFTER_1=1` `DMG3586_PREPAY_PENDING_AFTER_2=1` `DMG3586_PREPAY_CLOSED_AFTER_2=2` `DMG3586_PREPAY_PAID_KEPT=1` `DMG3586_PREPAY_OTHER_TYPE_PENDING=1` `DMG3586_PREPAY_OTHER_ORDER_PENDING=1` `DMG3586_PREPAY_OUTTRADE_ROTATED=1`",
+      "actual": "go test ./handlers -run '^TestDamagePendingDedup3586_Prepay$' -count=1 -v 通过：连续两次 POST /api/pay/prepay（order_type=damage, browser Native）均返回 200/code 20000；每次后 pending damage=1，第二次后 closed damage=2、paid damage 保持 1、新 pending out_trade_no 与旧不同，同订单 loss pending=1、其它订单 damage pending=1；产物 token 取上述 7 值，首行 provenance，末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一次 pending 非 1、第二次 closed 非 2、paid 被改/非 1、跨类型或跨订单 pending 非 1、单号未轮换即 FAIL",
+      "negative_result": "红样本/负例：任一次 prepay 失败或 pending≠1、第二次后 closed≠2、paid damage 被改/≠1、跨类型 loss 或跨订单 damage pending≠1、out_trade_no 未轮换即 FAIL；本轮产物 7 个 token 全为期望值，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3586.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3586/R4-build-regression.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `EXISTING_DAMAGE_3551_EXIT=0` `EXISTING_SHORTFALL_1838_EXIT=0` `EXISTING_LOSS_1948_EXIT=0` `EXISTING_DAMAGE_1855_EXIT=0` `EXISTING_GIFT_CALLBACK_3521_EXIT=0`",
+      "actual": "go build ./... exit=0；既有回归 TestDamagePayment3551_NoAutoRefund、TestPrepayShortfall_OREZ、TestInstrumentLoss_ShortfallPayCallback、TestApplySideEffects_DamageWaive_NoRollback、TestGiftCallbackPersist_3521 均 exit=0（产物 token 取上述 6 值，首行 provenance，末行 RESULT: PASS）",
+      "expected": "同左",
+      "negative": "任一 exit 非 0 即 FAIL",
+      "negative_result": "负例：go build 或任一既有回归测试 exit≠0 即 FAIL；本轮 6 个 exit token 均为 0，未触发负例",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3586.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3586/R5-docs.txt"
+      ],
+      "assert": "`DOC_DAMAGE_PENDING_CLOSE_RULE=1` `DOC_DAMAGE_PREPAY_DEDUP_RULE=1` `DOC_LEASE_DAMAGE_PENDING_RULE=1`",
+      "actual": "docs/cases/settlement-accounting-rules.md 含 damage 到账关闭 pending 与重复 prepay 只留最新 pending 口径；docs/cases/lease.md L-04B 含同口径规则（产物 token 取上述 3 值，首行 provenance，末行 RESULT: PASS）",
+      "expected": "同左",
+      "negative": "任一文档规则 token 为 0 即 FAIL",
+      "negative_result": "负例：任一文档规则 token 为 0（规则句子缺失）即 FAIL；本轮 3 个 token 均为 1，未触发负例",
+      "pass": true
+    }
+  ]
+}

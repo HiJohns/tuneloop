@@ -838,3 +838,5 @@
 - 2026-12-29: Batch processing completed, including tasks: Resolved Issues: #3760
 - 2026-12-30: Batch processing completed, including tasks: Resolved Issues: #3819
 - 2026-12-30: Batch processing completed, including tasks: Resolved Issues: #3818
+- 2026-12-30: Batch processing completed, including tasks: Resolved Issues: #3828
+- 2026-12-30: Batch processing completed, including tasks: Resolved Issues: #3826
