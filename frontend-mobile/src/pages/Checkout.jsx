@@ -5,6 +5,7 @@ import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components
 import { apiFetch, getToken, redirectToLogin, ordersApi, getCartKey , resolveErrorMessage, guarantorsApi } from '../services/api'
 import { MapPin, Clock, Calendar, Plus, CheckCircle } from 'lucide-react'
 import H5PageHeader from '../components/H5PageHeader'
+import BottomNav from '../components/BottomNav'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
 import { getAppConfig } from '../platform/init'
@@ -956,12 +957,13 @@ function BatchCheckout({ navigate }) {
             storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
             storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
-            // Keep /checkout in history so payment back button returns here (#1629)
+            // #3834: 批量下单成功后替换 /checkout 历史（方案 B）——支付页返回落 /cart，
+            // 不再回到已清空的 /checkout 空态页。
             const route = resolvePostOrderRoute({
               orderId: orders[0].order_id,
               requiresAssessment: orders[0].requires_assessment,
             })
-            navigate(route.path)
+            navigate(route.path, { replace: true })
           } else {
             dialog.alert(t("下单成功，但未生成订单"))
           }
@@ -986,8 +988,28 @@ function BatchCheckout({ navigate }) {
 
   if (cartItems.length === 0) {
     return (
-      <View className="min-h-screen bg-zinc-50 flex items-center justify-center">
-        <Text className="text-zinc-400">{t("购物车为空")}</Text>
+      <View data-testid="checkout-batch-empty" className="min-h-screen bg-zinc-50 flex flex-col relative">
+        <H5PageHeader title={t("确认订单")} onBack={() => navigate(-1)} />
+        <View className="flex-1 flex flex-col items-center justify-center px-6 pb-24">
+          <Text data-testid="checkout-batch-empty-title" className="text-zinc-400" style={{ fontSize: 16, fontWeight: 700, marginBottom: 24 }}>
+            {t("购物车为空")}
+          </Text>
+          <Button
+            data-testid="checkout-batch-empty-cart"
+            onClick={() => navigate('/cart', { replace: true })}
+            style={{ width: '100%', height: 48, margin: 0, marginBottom: 12, backgroundColor: '#B98E5F', color: '#fff', borderRadius: 12, border: 'none', outline: 'none', fontSize: 16, fontWeight: 600, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            {t("去购物车")}
+          </Button>
+          <Button
+            data-testid="checkout-batch-empty-home"
+            onClick={() => navigate('/')}
+            style={{ width: '100%', height: 48, margin: 0, backgroundColor: '#fff', color: '#52525b', borderRadius: 12, border: '1px solid #e4e4e7', outline: 'none', fontSize: 16, fontWeight: 600, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            {t("去首页")}
+          </Button>
+        </View>
+        <BottomNav active="" navigate={navigate} />
       </View>
     )
   }
