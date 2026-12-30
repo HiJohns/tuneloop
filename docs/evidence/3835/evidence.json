@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3835,
+  "build": "1.0.7cc85a6f8f8c",
+  "commit": "7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8",
+  "plan_sha256": "bdff592df79ea30b1cfbe2983bba9305152a6c7e1bdb2d44feb31bcab0f46b1f",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3835.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3835/R1-h5-gift-input-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_GIFT_INPUT_STYLE_CONTRACT=1` `R1_H5_GIFT_COUPON_CONSISTENT=1` `R1_H5_GIFT_INPUT_ACCEPTS_VALUE=1` `R1_H5_NEGATIVE_OLD_STYLE_RED=1` `R1_RENDER_EXIT=0",
+      "actual": "exit 0; RESULT: PASS; R1_H5_GIFT_INPUT_STYLE_CONTRACT=1; R1_H5_GIFT_COUPON_CONSISTENT=1; R1_H5_GIFT_INPUT_ACCEPTS_VALUE=1; R1_H5_NEGATIVE_OLD_STYLE_RED=1; R1_RENDER_EXIT=0; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance commit=7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8 dirty=false",
+      "expected": "5 个 token 取断言列值",
+      "negative": "乐币输入缺 height/padding/fontSize/lineHeight/boxSizing/textAlign、与优惠码输入框不一致、输入 `12` 后值不等于 `12`、旧 class-only 片段被判 true → 对应 token 非期望值；vitest 失败 → `R1_RENDER_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "All negative assertions executed in real jsdom render: styleContract rejects the old class-only input (R1_H5_NEGATIVE_OLD_STYLE_RED=1); missing inline height/padding/fontSize/lineHeight/boxSizing/textAlign, gift/coupon mismatch or a value-change regression zeroes the matching token; vitest failure makes R1_RENDER_EXIT nonzero; none observed."
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3835.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3835/R2-weapp-gift-input-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_WEAPP_GIFT_INPUT_STYLE_CONTRACT=1` `R2_WEAPP_GIFT_COUPON_CONSISTENT=1` `R2_WEAPP_NEGATIVE_OLD_STYLE_RED=1` `R2_RENDER_EXIT=0",
+      "actual": "exit 0; RESULT: PASS; R2_WEAPP_GIFT_INPUT_STYLE_CONTRACT=1; R2_WEAPP_GIFT_COUPON_CONSISTENT=1; R2_WEAPP_NEGATIVE_OLD_STYLE_RED=1; R2_RENDER_EXIT=0; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance commit=7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8 dirty=false",
+      "expected": "4 个 token 取断言列值",
+      "negative": "weapp 乐币输入 style 契约任一缺失、与优惠码输入框不一致、旧内联样式片段被判 true → 对应 token 非期望值；vitest 失败 → `R2_RENDER_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "All negative assertions executed in real jsdom weapp-env render: styleContract rejects the old weapp inline style lacking height/lineHeight/boxSizing (R2_WEAPP_NEGATIVE_OLD_STYLE_RED=1); missing style contract or gift/coupon mismatch zeroes the matching token; vitest failure makes R2_RENDER_EXIT nonzero; none observed."
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3835.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3835/R3-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_UNDEF=0` `R3_ESLINT_EXIT=0` `R3_SMOKE_EXIT=0` `R3_SMOKE_TESTS_PASS=1",
+      "actual": "exit 0; RESULT: PASS; R3_ESLINT_UNDEF=0; R3_ESLINT_EXIT=0; R3_SMOKE_EXIT=0; R3_SMOKE_TESTS_PASS=1; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance commit=7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8 dirty=false",
+      "expected": "4 个 token 取断言列值",
+      "negative": "ESLint no-undef>0 或 exit 非 0、排除 D9 基线陈旧测试后 `npm run smoke` 仍失败/输出含 failed/无 passed → 对应 token 非期望值；未按 D9 排除时基线陈旧测试失败 → `R3_SMOKE_EXIT` 非 0",
+      "pass": true,
+      "negative_result": "ESLint reports no-undef=0 and exit 0; page-smoke (with D9 exclusion of the baseline-stale h5-page-header-pages-3765.test.jsx) exits 0 with passed tests and no failed line; any ESLint failure, remaining smoke failure or dirty tree would make the matching token non-expected; none observed."
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3835.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3835/R4-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_H5_BUILD_EXIT=0` `R4_H5_TARO_APP_JS=1` `R4_H5_VITE_BUILD_EXIT=0` `R4_H5_INDEX=1` `R4_WEAPP_BUILD_EXIT=0` `R4_WEAPP_PAGE_JS=1` `R4_WEAPP_RAW_HTML=0",
+      "actual": "exit 0; RESULT: PASS; R4_H5_BUILD_EXIT=0; R4_H5_VITE_BUILD_EXIT=0; R4_WEAPP_BUILD_EXIT=0; R4_H5_TARO_APP_JS=1; R4_H5_INDEX=1; R4_WEAPP_PAGE_JS=1; R4_WEAPP_RAW_HTML=0; VERIFY_HIT=20; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_MISS=0; VERIFY_MISMATCH=0; provenance commit=7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8 dirty=false",
+      "expected": "7 个 token 取断言列值",
+      "negative": "Taro H5/vite H5/weapp 任一构建失败或复用旧 dist、`dist-h5/js/app.js` 缺失、`dist/index.html` 缺失、`dist-weapp/pages-weapp/payment/index.js` 缺失、wxml 命中原生 HTML 交互/媒体标签 → 对应 token 非期望值或 exit 非 0",
+      "pass": true,
+      "negative_result": "Fresh Taro H5, vite H5 and weapp builds all exit 0 after deleting stale dist dirs; dist-h5/js/app.js, dist/index.html and dist-weapp/pages-weapp/payment/index.js exist; wxml raw-HTML probe count is 0; any build failure, missing artifact or probe hit would make the matching token non-expected; none observed."
+    }
+  ]
+}
