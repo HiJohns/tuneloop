@@ -119,6 +119,52 @@ function IDPhotoCompare({ photos, variant }) {
   )
 }
 
+// #3825: 第二证件复审比对区——第一证件审核通过后用身份证正面与第二证件照比对。
+// 只展示身份证正面（id_front_photo），不展示反面或其他资料；缺失正面显示占位。
+function SecondDocCompare({ record }) {
+  const frontUrl = record && record.id_front_photo
+  const photos = Array.isArray(record && record.id_photos) ? record.id_photos : []
+  return (
+    <div data-testid="second-doc-compare" style={{ marginTop: 12 }}>
+      <Space size={24} align="start" wrap>
+        <Space direction="vertical" size={4}>
+          <Text type="secondary" style={{ fontSize: 12 }}>身份证正面</Text>
+          {frontUrl ? (
+            <Image
+              src={frontUrl}
+              width={180}
+              height={120}
+              style={{ objectFit: 'cover', borderRadius: 4, background: '#f4f4f5' }}
+              preview={{ src: frontUrl }}
+            />
+          ) : (
+            <Text type="secondary">未返回身份证正面照片</Text>
+          )}
+        </Space>
+        <Space direction="vertical" size={4}>
+          <Text type="secondary" style={{ fontSize: 12 }}>第二证件照</Text>
+          {photos.length > 0 ? (
+            <Space size={12} wrap>
+              {photos.map((url, index) => (
+                <Image
+                  key={`${url}-${index}`}
+                  src={url}
+                  width={180}
+                  height={120}
+                  style={{ objectFit: 'cover', borderRadius: 4, background: '#f4f4f5' }}
+                  preview={{ src: url }}
+                />
+              ))}
+            </Space>
+          ) : (
+            <Text type="secondary">未返回第二证件照</Text>
+          )}
+        </Space>
+      </Space>
+    </div>
+  )
+}
+
 // 通过弹窗。onSubmit 只在门控通过时被调用，载荷由 buildApprovePayload 唯一生成。
 export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onCancel }) {
   const [session, setSession] = useState(null)
@@ -293,7 +339,11 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
               <Text type="secondary">用户姓名：</Text>
               <Text strong data-testid="second-doc-user-name">{record.user_name || '-'}</Text>
             </Text>
-            <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
+            {record && record.first_doc_approved === true ? (
+              <SecondDocCompare record={record} />
+            ) : (
+              <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
+            )}
             {record && record.id_photo_other_type ? (
               <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
                 第二证件类型：{secondDocTypeLabel(record.id_photo_other_type)}（用户提交，只读）
@@ -381,6 +431,9 @@ export function FaceReviewRejectModal({ open, record, submitting, onSubmit, onCa
               第二证件类型：未指定（历史数据）
             </Text>
           )
+        )}
+        {record && record.kind === 'second_doc' && record.first_doc_approved === true && (
+          <SecondDocCompare record={record} />
         )}
         <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
           驳回类型会展示给顾客；仅「其他（见审核备注）」需要填写驳回原因/审核备注。

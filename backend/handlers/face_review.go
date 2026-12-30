@@ -148,6 +148,12 @@ type faceReviewItem struct {
 	// #3518: 仅 second_doc 队列条目返回用户最近一次核身/注册核身批次的
 	// 自拍照片与视频（来源 batch_id/kind/提交时间）；无可取批次时缺省。
 	LatestFaceCapture *latestFaceCapture `json:"latest_face_capture,omitempty"`
+	// #3825: 第一证件（身份证正/反 + 实名核身）审核是否通过（deriveIdVerifyStatus == verified）。
+	// 始终序列化（false 不省略），second_doc 等待态判定依赖该字段。
+	FirstDocApproved bool `json:"first_doc_approved"`
+	// #3825: 仅 kind=second_doc 且 id_photo_front 非空时返回身份证正面 URL，供审核比对；
+	// 不返回反面或其他资料。
+	IDFrontPhoto string `json:"id_front_photo,omitempty"`
 }
 
 // latestFaceCapture is the latest non-second_doc/non-identity capture batch
@@ -278,14 +284,18 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 			continue // 用户不存在（可能已删除）跳过
 		}
 		item := faceReviewItem{
-			BatchID:       b.ID,
-			UserID:        user.ID,
-			UserName:      user.Name,
-			SubmittedAt:   b.SubmittedAt.Format(time.RFC3339),
-			Kind:          b.Kind,
-			HasSecondDoc:  user.IdPhotoOther != nil && *user.IdPhotoOther != "",
-			OtherVerified: user.IdPhotoOtherVerified,
-			FaceVerified:  user.FaceVerified,
+			BatchID:          b.ID,
+			UserID:           user.ID,
+			UserName:         user.Name,
+			SubmittedAt:      b.SubmittedAt.Format(time.RFC3339),
+			Kind:             b.Kind,
+			HasSecondDoc:     user.IdPhotoOther != nil && *user.IdPhotoOther != "",
+			OtherVerified:    user.IdPhotoOtherVerified,
+			FaceVerified:     user.FaceVerified,
+			FirstDocApproved: deriveIdVerifyStatus(db, &user) == IdVerifyStatusVerified,
+		}
+		if b.Kind == faceCaptureKindSecondDoc && user.IdPhotoFront != nil && *user.IdPhotoFront != "" {
+			item.IDFrontPhoto = resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront)
 		}
 		if user.IdPhotoOtherType != nil {
 			item.OtherType = *user.IdPhotoOtherType // #2057: 用户自报/审核指定类型
@@ -481,9 +491,21 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	// - 未采录：员工必须填写 5 项实名信息（按证件照抄录，防顾客手输伪造）
 	// 目标用户（#1924：审核涉及第二证件状态）。
 	var targetUser models.User
-	targetUserFound := db.Select("id, tenant_id, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, id_photo_other, id_photo_other_type, id_photo_other_verified, intro_letter_url, face_verified").
+	targetUserFound := db.Select("id, tenant_id, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified, intro_letter_url, face_verified").
 		Where("id = ?", batch.UserID).First(&targetUser).Error == nil
 	secondDocPresent := targetUserFound && targetUser.IdPhotoOther != nil && *targetUser.IdPhotoOther != ""
+	// #3825: second_doc 复审的前置门禁——第一证件（身份证正反面 + 实名核身）审核通过后才可审核。
+	// 第一证件未提交/已上传/待审/驳回均返回 409/40902，批次保持 pending、无写入/审计/通知。
+	if batch.Kind == faceCaptureKindSecondDoc && deriveIdVerifyStatus(db, &targetUser) != IdVerifyStatusVerified {
+		c.JSON(http.StatusConflict, gin.H{
+			"code":    40902,
+			"message": "请先完成身份证照审核后再审核第二证件",
+			"data": gin.H{
+				"reasons": []string{"first_doc_not_approved"},
+			},
+		})
+		return
+	}
 
 	collected := false
 	if req.Action == "approve" {

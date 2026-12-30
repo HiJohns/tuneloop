@@ -6295,6 +6295,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration` / `identity`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
 
+**第一证件前置状态与身份证正面对比（#3825）**：每个队列条目新增 `first_doc_approved`（bool，始终序列化，`false` 不省略）——按 `deriveIdVerifyStatus(db, user) == verified`（身份证正反面齐全且 `face_verified=true`）派生，`none`/`uploaded`/`pending_review`/`rejected` 均为 `false`；`kind=second_doc` 且 `id_photo_front` 非空时另返回 `id_front_photo`（string，经 `resolveSelfieURL` 解析的**仅身份证正面** URL，不返回反面/其他资料），供 PC 审核弹窗与身份证正面比对；`id_photos` 既有分组语义不变。存量 pending `second_doc` 在第一证件未通过时不迁移、不自动驳回、不隐藏（仍出现在队列，`first_doc_approved=false`），第一证件通过后自动变为 `true` 并恢复可审核。
+
 **最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
 
 **权限**: 平台员工/系统管理员（`SysPermUserUpdate`），**非 org 隔离**（全用户可见）；商户数据仍 tenant 隔离
@@ -6321,7 +6323,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
         "kind": "second_doc",
         "id_photos": ["/uploads/media/id_photos/other.jpg"],
         "selfie_urls": [],
-        "submitted_at": "2026-08-28T10:05:00Z"
+        "submitted_at": "2026-08-28T10:05:00Z",
+        "first_doc_approved": true,
+        "id_front_photo": "/uploads/media/id_photos/front.jpg"
       }
     ],
     "total": 2
@@ -6400,6 +6404,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
+**第二证件第一证件前置门禁（#3825）**:
+- `kind=second_doc` 的 `approve` 与 `reject` 在执行前校验第一证件是否审核通过（唯一判定 `deriveIdVerifyStatus(db, user) == verified`，即正反面齐全且 `face_verified=true`）；第一证件未提交/已上传/待审/驳回（非 `verified`）时返回 HTTP `409` + `{"code":40902,"message":"请先完成身份证照审核后再审核第二证件","data":{"reasons":["first_doc_not_approved"]}}`，批次保持 `pending`、用户字段不变、不写 `audit_logs`、不产生通知（零副作用）。
+- 仅 `kind=second_doc` 受限；`registration` / `identity` / 缺省 kind 行为不变。第一证件通过后既有审核语义（#3562/#3604/#3545）不变；存量 pending `second_doc` 不自动驳回、不迁移，第一证件通过后自动可审。
+
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
@@ -6410,6 +6418,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **响应**:
 ```json
 { "code": 20000, "data": { "status": "approved" } }
+```
+
+越序审核 `second_doc`（第一证件非 `verified`）响应（#3825）：
+```json
+{ "code": 40902, "message": "请先完成身份证照审核后再审核第二证件", "data": { "reasons": ["first_doc_not_approved"] } }
 ```
 
 **历史字段（#3298，可追溯）**:

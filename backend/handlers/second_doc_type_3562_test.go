@@ -259,7 +259,7 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, tenantID, userID := setupIdPhotoTestDB(t)
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
-		Updates(map[string]interface{}{"id_photo_front": "front.jpg", "id_photo_back": "back.jpg"}).Error)
+		Updates(map[string]interface{}{"id_photo_front": "front.jpg", "id_photo_back": "back.jpg", "face_verified": true}).Error)
 
 	// IAM mock for PUT /api/users/me.
 	srv := newRegisterMockServer(t, userID, "SecondDoc3562Me")
@@ -383,7 +383,7 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	require.NotNil(t, audit.Details)
 	var snap map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snap))
-	snapshotOK := u.IdPhotoOtherVerified && !u.FaceVerified &&
+	snapshotOK := u.IdPhotoOtherVerified && u.FaceVerified &&
 		snap["second_doc_type"] == "work" && snap["second_doc_photo"] != nil
 	emit3562(t, "R2_SNAPSHOT_TYPE_RECORDED", snapshotOK)
 	require.True(t, snapshotOK)
@@ -417,9 +417,12 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	// 历史空类型用户：队列返回空类型、approve 仍 200 不被阻塞、快照不写 second_doc_type。
 	legacyID := uuid.New().String()
 	legacyOther := "id_photos/legacy_other_3562.jpg"
+	legacyFront := "id_photos/legacy_front_3562.jpg"
+	legacyBack := "id_photos/legacy_back_3562.jpg"
 	require.NoError(t, db.Create(&models.User{
 		ID: legacyID, IAMSub: legacyID, TenantID: tenantID, OrgID: tenantID,
 		Username: "legacy-" + legacyID[:8], Status: "active", Role: "USER",
+		IdPhotoFront: &legacyFront, IdPhotoBack: &legacyBack, FaceVerified: true,
 		IdPhotoOther: &legacyOther,
 	}).Error)
 	legacyBatch := models.FaceCaptureBatch{

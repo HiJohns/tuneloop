@@ -229,6 +229,11 @@ export default function EditProfile() {
   }, [photoUploading, photoUploadFailures])
 
   const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
+  // #3825: 第一证件审核通过判定——优先服务端 id_verify_status；旧响应缺字段时回退
+  // face_verified 且正反面齐全（与后端 deriveIdVerifyStatus == verified 同口径）。
+  const firstDocApproved = idVerifyStatus
+    ? idVerifyStatus === 'verified'
+    : (faceVerified && hasIdCardPair)
   // #3561: state passed to IdPhotoUploader for blocked/confirm copy.
   const deleteContext = {
     faceVerified,
@@ -476,6 +481,11 @@ export default function EditProfile() {
           )}
           {/* #3562: 第二证件必须选择类型（student/teacher/work/other），介绍信仍退役 */}
           <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
+          {!firstDocApproved && (
+            <Text data-testid="second-doc-first-id-hint" style={{ fontSize: 12, color: '#b45309', marginBottom: 6, display: 'block' }}>
+              请先提交身份证照并完成实名认证
+            </Text>
+          )}
           <Text style={{ fontSize: 12, color: '#6b7280', marginBottom: 4, display: 'block' }}>第二证件类型</Text>
           <View style={{ marginBottom: 10 }}>
             {env.isMiniProgram ? (
@@ -514,7 +524,12 @@ export default function EditProfile() {
               onChange={(u) => { setIdPhotoOther(u || ''); setIdPhotoOtherVerified(false); refreshIdVerifyState() }} leftAligned />
           </View>
           {/* #3518/#3562: 第二证件审核状态/驳回重提入口（重提前须先选类型） */}
-          {idPhotoOtherStatus === 'pending' && (
+          {idPhotoOtherStatus === 'pending' && !firstDocApproved && (
+            <View data-testid="second-doc-pending">
+              <Text data-testid="second-doc-waiting-first-doc" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>等待身份证照审核结果</Text>
+            </View>
+          )}
+          {idPhotoOtherStatus === 'pending' && firstDocApproved && (
             <Text data-testid="second-doc-pending" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>第二证件照审核中</Text>
           )}
           {idPhotoOtherStatus === 'approved' && (
