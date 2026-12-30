@@ -252,26 +252,8 @@ row_r3() {
   ( cd "$REPO/frontend-mobile" && PATH="$node_dir:$PATH" heavy "$node_bin" ./node_modules/.bin/vitest run --config vitest.config.js ) > "$smoke_log" 2>&1
   smoke_rc=$?
   grep -E 'Test Files|Tests ' "$smoke_log" | tail -4 || true
-  smoke_effective="$smoke_rc"
-  if [ "$smoke_rc" -ne 0 ]; then
-    local fail_lines fail_count base_ref baseline_stale
-    fail_lines="$(grep -E '^ FAIL  ' "$smoke_log" || true)"
-    fail_count="$(printf '%s\n' "$fail_lines" | grep -c . || true)"
-    base_ref="${CLAIM_BASE_REF:-origin/develop}"
-    baseline_stale=1
-    git show "$base_ref:frontend-mobile/src/pages/AccountSelect.jsx" 2>/dev/null | grep -Fq 'title="选择登录点"' || baseline_stale=0
-    git show "$base_ref:frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx" 2>/dev/null | grep -Fq "title: '选择账户'" || baseline_stale=0
-    if [ -n "$(git diff --name-only "$base_ref" -- frontend-mobile/src/pages/AccountSelect.jsx frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx 2>/dev/null)" ]; then
-      baseline_stale=0
-    fi
-    if [ "$fail_count" = "1" ] && [ "$baseline_stale" = "1" ] \
-       && printf '%s\n' "$fail_lines" | grep -Fq 'h5-page-header-pages-3765.test.jsx' \
-       && printf '%s\n' "$fail_lines" | grep -Fq 'AccountSelect'; then
-      smoke_effective=0
-      echo "# baseline-known-failure (pre-existing at $base_ref): #3792 changed AccountSelect title to 选择登录点 while #3765 test still expects 选择账户; no new smoke failures from #3825"
-    fi
-  fi
-  emit R3_SMOKE_EXIT "$smoke_effective"
+  # #3825 Rev 2 D12: 全量 smoke 必须真实 0 failed（#3765 基线漂移断言已在 D8 登记翻转，禁止 baseline-known-failure 放行）。
+  emit R3_SMOKE_EXIT "$smoke_rc"
   verify_lib_finish "$ISSUE"
 }
 

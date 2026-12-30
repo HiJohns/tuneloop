@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3825 — [Requirement][Review] 第二证件审核前置门禁：身份证未审核/未通过/未提交时禁止审核第二证件；小程序提示先实名；通过后与身份证正面比对
 Checks-Index: v1
@@ -13,6 +13,14 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 
 > `[Core Update Required]`：本单同步核心文档 `docs/spec/api/api.md`（审核队列新增 `first_doc_approved` / `id_front_photo` 字段；`POST /api/admin/face-review/:batchId` 的第二证件前置门禁 409/40902）、`docs/spec/ui/ui.md`（PC 队列等待态无审核按钮 + 弹窗与身份证正面对比；移动端提示先提交身份证照并完成实名认证），并按 Owner 强制先更新 `docs/cases/id-photos.md`；详见 `## Core Update`。
 
+## 0.1 Rev 2 修订（Plan Gap 回补，2026-12-30）
+
+> 来源：Issue 评论 #2 `## Plan Gap Escalation (#3825)`（`root_cause: plan_gap`）。本 revision 只修补计划缺口，不扩大/缩小实现范围，也不弱化既有验收目标。
+
+- **G1（pre-ready P16 `E_UI_RENDER` 静态豁免）**：R5 行组件列含 `FaceReviewModals.jsx`（命中 UI/Modal 规则），而 R5 证据类型为 `static`（ESLint / PC Vite 构建 / H5 与 weapp 构建 + wxml 原生 HTML 产物探针）。为 R5 记录 **Owner 豁免（UI static exemption）**：R5 无业务 UI 行为声称，UI 可观察行为已由 R2（真实 Chromium DOM）与 R3（`render(`/`fireEvent`）承担；见 Decision Lock D11。
+- **G2（基线漂移测试纳入本单）**：`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59`（#3765）对 AccountSelect 的期望标题仍为 `选择账户`，而 `origin/develop` 的 `frontend-mobile/src/pages/AccountSelect.jsx:127` 已是 `选择登录点`（#3792 未同步该测试），导致全量 `npm run smoke` 978 passed / 1 failed。处置：**将该测试纳入本单 Files 与旧断言翻转清单**，仅把期望标题翻转为 `选择登录点`（不修改 AccountSelect 生产代码）；同时移除 `scripts/verify-3825.sh` r3 中 `baseline-known-failure` 放行逻辑，使 `R3_SMOKE_EXIT` 只反映全量 `vitest run` 的真实退出码（0 failed 才为 0）。见 D12、D8、R3。
+- **G3（P7 Work Summary 契约三向核对）**：`/work` 的 Work Summary 必须包含 `### 契约三向核对` 小节（Plan/API ↔ docs ↔ handler/frontend），避免 P7 FAIL；pre-ready `--affected-cmd` 运行 Go 定向测试时须带既有测试库环境变量（避免 P4 因缺 env 失败）。见 D13。
+
 ## 0. 现状核对（只读，baseline `origin/develop` @ `bcec60e3f`）
 
 | # | 事实（可复现） | 位置 | 判定 |
@@ -24,6 +32,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 | F5 | 移动端 `EditProfile`（H5/weapp 共用）读取 `/users/me` 的 `id_verify_status` 与 `id_photo_other_*`，但第二证件区只有「审核中/已认证/驳回重提」状态与 `#2039` 正反面已上传提示，没有「身份证未审核通过 → 请先提交身份证照并完成实名认证」提示，也没有 pending 等待文案 | `frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:140-200,474-545` | 小程序缺少先实名引导 |
 | F6 | 现有 `second_doc` 审核成功用例的夹具多为 `face_verified=false`（或与第一证件状态无关），并断言 `face_verified` 仍为 false/不变；新增门禁后这些用例需要把夹具置于第一证件已通过态（正反面 + `face_verified=true`）并翻转「仍为 true（不被第二证件审核改动）」断言 | `backend/handlers/face_review_notify_3545_test.go:66-150`；`backend/handlers/second_doc_3518_test.go:45-160`；`backend/handlers/second_doc_type_3562_test.go:350-445`；`backend/handlers/face_review_second_doc_3604_test.go:52-130` | 属语义变更，需在计划内显式登记并更新夹具/断言 |
 | F7 | 关联流程已稳定：#2039 只要求身份证正反面已上传才可上传第二证件；#3518 第二证件驳回重提不重做人脸；#3562 类型由用户提交；#3604 驳回文案按 kind 分流；注册核身通过时 `ensureSecondDocBatch` 补建 `second_doc` 批次 | `backend/handlers/user_onboarding.go:113-127`；`backend/handlers/registration_helpers.go:150-170`；`backend/handlers/face_review.go:550-565` | 本单不破坏上述行为；仅增加审核前置门禁/等待态/比对素材/引导文案 |
+| F8 | 基线既有失败：`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` AccountSelect 期望标题仍为 `选择账户`，而 `origin/develop` 的 `frontend-mobile/src/pages/AccountSelect.jsx:127` 已是 `选择登录点`（#3792 未同步测试）→ 全量 `npm run smoke` 978 passed / 1 failed | `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59`；`frontend-mobile/src/pages/AccountSelect.jsx:127` | 与本单无关的基线漂移；本单纳入 Files 翻转旧断言以恢复全量 smoke 0 failed（D12） |
 
 ## Issue 要求 → 计划处置（plan-completeness）
 
@@ -104,6 +113,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
   2. `backend/handlers/second_doc_3518_test.go`：`TestFaceReviewSecondDoc3518` 中执行 second_doc approve/reject 的用户夹具补正反面 + `face_verified=true`（或等效状态），原「`!updated.FaceVerified` / `faceVerifiedUnchanged := !user.After.FaceVerified`」翻转为「保持 true」；队列 `id_photos` 分组断言不变；新增队列 `first_doc_approved=true` 与 `id_front_photo` 断言。纯队列无审核的 user2 保持未通过态并断言 `first_doc_approved=false`。
   3. `backend/handlers/second_doc_type_3562_test.go`：审核相关夹具用户补正反面 + `face_verified=true`，`snapshotOK := u.IdPhotoOtherVerified && !u.FaceVerified` 翻转为 `&& u.FaceVerified`（说明 second_doc 审核不修改已通过的第一证件状态）；历史空类型用户同样补齐第一证件通过态以继续覆盖「approve 不被类型阻塞」；队列类型只读断言不变。
   4. `backend/handlers/face_review_second_doc_3604_test.go`：`seedFaceReview3604User(..., withOther)` 夹具调整为第一证件已通过（`FaceVerified: true` + 正反面）后继续验证 second_doc 驳回文案/通知/快照/历史；`registration` 回归用例保持原语义（不再选其中未通过 second_doc 的既有断言）。
+  5. `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx`（#3765 基线漂移，非本单行为变更）：第 59 行 `{ name: 'AccountSelect', ..., title: '选择账户', ... }` 的唯一期望值翻转为 `title: '选择登录点'`，对齐 `frontend-mobile/src/pages/AccountSelect.jsx:127`（#3792 `H5PageHeader title="选择登录点"`）；其余页面标题/返回断言不变；禁止修改 AccountSelect 生产实现（该文件不在本单 Files）；同时 `scripts/verify-3825.sh` r3 删除 `baseline-known-failure` 放行分支，全量 `npm run smoke` 必须真实 0 failed。
 - 不需翻转、必须继续通过：`face_second_doc_1924_test.go`、`second_doc_retire_3162_test.go`、`intro_letter_2057_test.go`、`face_review_name_check_3298_test.go`（已用 `faceVerified=true` 夹具）；`face_review_empty_3560_test.go`、`face_review_kind_3548_test.go`（仅队列/素材）；所有既有 PC verify harness（#3518/#3548/#3560/#3562/#3603/#3604，mock 缺 `first_doc_approved` 时按严格 `=== false` 保持原行为）。
 - 新增正向/负向用例写入 `backend/handlers/second_doc_first_doc_gate_3825_test.go`（R1 证据源）。
 
@@ -119,7 +129,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 
 ## 既有旧断言翻转清单（强制）
 
-- 见 D8：仅翻转/更新 `face_review_notify_3545_test.go`、`second_doc_3518_test.go`、`second_doc_type_3562_test.go` 中「第二证件审核可发生在第一证件未通过时 / 审核后 `face_verified` 仍为 false」的断言与夹具，以及 `face_review_second_doc_3604_test.go` 的夹具第一证件通过态；其余 `second_doc`/face-review 既有测试断言保持通过。
+- 见 D8：仅翻转/更新 `face_review_notify_3545_test.go`、`second_doc_3518_test.go`、`second_doc_type_3562_test.go` 中「第二证件审核可发生在第一证件未通过时 / 审核后 `face_verified` 仍为 false」的断言与夹具，以及 `face_review_second_doc_3604_test.go` 的夹具第一证件通过态；另翻转 `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59` 的基线漂移期望 `选择账户` → `选择登录点`（#3792，D12）。其余 `second_doc`/face-review 既有测试断言保持通过。
 - 生产行为变更登记（非测试断言）：
 
 | 行为 | 修改前 | 修改后 | 依据 |
@@ -172,7 +182,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 |---|---|---|---|---|---|---|
 | R1 后端第一证件前置门禁 + 队列状态/正面对比字段 + 既有 face-review 回归（Go 定向真实 handler 用例） | `backend/handlers/face_review.go`、`backend/handlers/second_doc_first_doc_gate_3825_test.go`、`backend/handlers/face_review_notify_3545_test.go`、`backend/handlers/second_doc_3518_test.go`、`backend/handlers/second_doc_type_3562_test.go`、`backend/handlers/face_review_second_doc_3604_test.go` | `bash scripts/verify-3825.sh r1`（`GET /api/admin/face-review/queue` + `POST /api/admin/face-review/:batchId` 真实 gin handler + `testfixtures.SetupTestDB`） | 第一证件 none/uploaded/pending_review/rejected/verified × second_doc approve/reject；队列字段；通过后既有 approve/reject 回归 | Go（真实 handler + 测试库） | 队列对 4 种未通过态 `first_doc_approved=false`、verified 为 true；`second_doc` 返回 `id_front_photo` 为正面解析 URL（不含反面）；未通过态 approve/reject 均 409 + code 40902 + reasons `first_doc_not_approved`，批次保持 pending、零审计、零通知；verified 后既有 approve/reject 成功且既有类型/文案/快照/通知回归通过；`R1_GO_BUILD_EXIT=0`、`R1_GO_TEST_EXIT=0`、`R1_TESTS_RAN=1`、`R1_QUEUE_FALSE_NONE=1`、`R1_QUEUE_FALSE_UPLOADED=1`、`R1_QUEUE_FALSE_PENDING=1`、`R1_QUEUE_FALSE_REJECTED=1`、`R1_QUEUE_TRUE_VERIFIED=1`、`R1_QUEUE_FRONT_PHOTO_OK=1`、`R1_REVIEW_APPROVE_BLOCKED_409=1`、`R1_REVIEW_REJECT_BLOCKED_409=1`、`R1_BLOCK_CODE_40902=1`、`R1_BLOCK_BATCH_PENDING=1`、`R1_BLOCK_NO_SIDE_EFFECT=1`、`R1_VERIFIED_APPROVE_OK=1`、`R1_VERIFIED_REJECT_OK=1`、`R1_REGRESSION_FACE_REVIEW_EXIT=0` | `bash scripts/verify-3825.sh r1` → `docs/evidence/3825/R1-backend-gate.txt` |
 | R2 PC 实名审核队列等待态真实 DOM + 弹窗身份证正面对比 + 既有 PC harness 回归 | `frontend-pc/src/pages/admin/face-review/index.jsx`、`frontend-pc/src/components/FaceReviewModals.jsx`、`scripts/verify-3825-pc.mjs` | `bash scripts/verify-3825.sh r2`（esbuild 打包真实 FaceReviewPage/Modals → headless Chromium 真实 DOM + mock API） | second_doc `first_doc_approved=false` 行；`first_doc_approved=true` 行；打开通过/驳回弹窗；既有 #3603/#3604 harness | PC（真实 DOM） | 等待行操作列无通过/驳回按钮且显示「等待身份证照审核结果」；通过行有按钮并可打开弹窗；弹窗显示「身份证正面」+「第二证件照」比对（含正面 img/占位、不出现反面标签/资料）；既有 #3603/#3604 DOM harness 通过；无 JS 错误；`R2_PC_DOM_EXIT=0`、`R2_WAITING_NO_ACTIONS=1`、`R2_WAITING_COPY=1`、`R2_VERIFIED_ACTIONS_VISIBLE=1`、`R2_APPROVE_COMPARE_FRONT=1`、`R2_REJECT_COMPARE_FRONT=1`、`R2_COMPARE_NO_BACK_OR_OTHER=1`、`R2_REGRESSION_3603_EXIT=0`、`R2_REGRESSION_3604_EXIT=0`、`R2_NO_JS_ERRORS=1` | `bash scripts/verify-3825.sh r2` → `docs/evidence/3825/R2-pc-dom.txt` |
-| R3 移动端编辑资料第一证件未通过引导/等待文案 + 既有第二证件状态回归（`render(`/`fireEvent` + 全量 smoke） | `frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx`、`frontend-mobile/scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx` | `bash scripts/verify-3825.sh r3`（Vitest jsdom + `@testing-library/react` `render(`/`fireEvent`/`screen`；H5 与 weapp mock 状态各跑；`npm run smoke`） | `id_verify_status` = none/uploaded/pending_review/rejected/verified；`id_photo_other_status` = pending/rejected/approved；H5/weapp 共享组件 | 移动端（H5 + weapp jsdom 渲染） | 未通过态显示「请先提交身份证照并完成实名认证」；pending + 未通过显示「等待身份证照审核结果」；verified 隐藏引导且显示既有「第二证件照审核中/已认证/驳回重提」；既有 #3518/#3562 第二证件测试与全量 smoke 通过；`R3_TARGET_TEST_EXIT=0`、`R3_SMOKE_EXIT=0`、`R3_GUIDANCE_NONE=1`、`R3_GUIDANCE_UPLOADED=1`、`R3_GUIDANCE_PENDING=1`、`R3_GUIDANCE_REJECTED=1`、`R3_WAITING_COPY=1`、`R3_GUIDANCE_HIDDEN_VERIFIED=1`、`R3_EXISTING_SECOND_DOC_TESTS_EXIT=0`、`R3_NO_JS_ERRORS=1` | `bash scripts/verify-3825.sh r3` → `docs/evidence/3825/R3-mobile-render.txt` |
+| R3 移动端编辑资料第一证件未通过引导/等待文案 + 既有第二证件状态回归（`render(`/`fireEvent` + 全量 smoke） | `frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx`、`frontend-mobile/scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx`、`frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx` | `bash scripts/verify-3825.sh r3`（Vitest jsdom + `@testing-library/react` `render(`/`fireEvent`/`screen`；H5 与 weapp mock 状态各跑；全量 `npm run smoke`） | `id_verify_status` = none/uploaded/pending_review/rejected/verified；`id_photo_other_status` = pending/rejected/approved；H5/weapp 共享组件；基线 #3765 AccountSelect 标题断言翻转 | 移动端（H5 + weapp jsdom 渲染） | 未通过态显示「请先提交身份证照并完成实名认证」；pending + 未通过显示「等待身份证照审核结果」；verified 隐藏引导且显示既有「第二证件照审核中/已认证/驳回重提」；既有 #3518/#3562 第二证件测试通过；全量 `npm run smoke` 真实 0 failed（含 #3765 标题翻转，不使用 baseline-known-failure 放行）；`R3_TARGET_TEST_EXIT=0`、`R3_SMOKE_EXIT=0`、`R3_GUIDANCE_NONE=1`、`R3_GUIDANCE_UPLOADED=1`、`R3_GUIDANCE_PENDING=1`、`R3_GUIDANCE_REJECTED=1`、`R3_WAITING_COPY=1`、`R3_GUIDANCE_HIDDEN_VERIFIED=1`、`R3_EXISTING_SECOND_DOC_TESTS_EXIT=0`、`R3_NO_JS_ERRORS=1` | `bash scripts/verify-3825.sh r3` → `docs/evidence/3825/R3-mobile-render.txt` |
 | R4 文档先行同步（cases / api / ui 口径一致，evidence_type: static） | `docs/cases/id-photos.md`、`docs/spec/api/api.md`、`docs/spec/ui/ui.md` | `bash scripts/verify-3825.sh r4`（只读文档静态审计） | 修后工作树 | 文档（静态） | cases 含第一证件前置/PC 等待文案/移动端引导/身份证正面对比/存量 pending 规则；api 含队列 `first_doc_approved`/`id_front_photo` 与审核 409/40902 门禁；ui 含 PC 等待行无按钮/弹窗比对/移动端引导与等待文案；`R4_DOC_AUDIT_EXIT=0`、`R4_CASES_PREREQ=1`、`R4_CASES_PC_WAIT_COPY=1`、`R4_CASES_MOBILE_GUIDANCE=1`、`R4_CASES_COMPARE_FRONT=1`、`R4_CASES_LEGACY_PENDING=1`、`R4_API_QUEUE_FIELDS=1`、`R4_API_REVIEW_GATE_409=1`、`R4_UI_QUEUE_WAIT=1`、`R4_UI_POPUP_COMPARE_FRONT=1`、`R4_UI_MOBILE_GUIDANCE=1` | `bash scripts/verify-3825.sh r4` → `docs/evidence/3825/R4-docs.txt` |
 | R5 PC/移动端 ESLint + 构建 + weapp 原生 HTML 标签探针（evidence_type: static） | `frontend-pc/src/pages/admin/face-review/index.jsx`、`frontend-pc/src/components/FaceReviewModals.jsx`、`frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx` | `bash scripts/verify-3825.sh r5`（Node 22 ESLint + PC `vite build` + mobile `npm run build` + `npm run build:weapp` + wxml 探针） | fix commit 后干净工作树 | PC + H5 + weapp（lint/build/产物探针） | PC ESLint errorCount=0 且 exit 0、`vite build` exit 0 且 `dist/index.html` 存在；mobile 修改文件 ESLint 0 error；`npm run build`（H5）与 `npm run build:weapp` exit 0；weapp wxml（排除 `base.wxml`）无原生 HTML 交互/媒体标签；`R5_PC_ESLINT_EXIT=0`、`R5_PC_ESLINT_ERRORS=0`、`R5_PC_BUILD_EXIT=0`、`R5_PC_BUILD_INDEX=1`、`R5_MOBILE_ESLINT_EXIT=0`、`R5_MOBILE_H5_BUILD_EXIT=0`、`R5_WEAPP_BUILD_EXIT=0`、`R5_WEAPP_NO_RAW_HTML=1` | `bash scripts/verify-3825.sh r5` → `docs/evidence/3825/R5-build-lint.txt` |
 
@@ -192,7 +202,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 |---|---|---|---|
 | R1 | 测试 DB 建用户：第一证件状态分别造 `none`（无照片）/`uploaded`（有照片无 face_verified 无批次）/`pending_review`（有 pending 人脸批次）/`rejected`（有 rejected 人脸批次）/`verified`（正反面+face_verified=true）；每用户带 `id_photo_other` 与 pending `second_doc` 批次；另建 operator；对每种状态发 approve 与 reject 请求 | `bash scripts/verify-3825.sh r1`（真实 `FaceReviewHandler.Queue` + `FaceReviewHandler.Review` + gin 路由 + `testfixtures.SetupTestDB`） | `docs/evidence/3825/R1-backend-gate.txt`（文本：provenance + token + RESULT） |
 | R2 | 真实 FaceReviewPage + FaceReviewModals esbuild bundle；mock 队列含 `second_doc first_doc_approved=false` 与 `=true` 两行（含 `id_front_photo`、`id_photos`）；mock 历史/审核 API；Chromium 点击打开通过/驳回弹窗 | `bash scripts/verify-3825.sh r2`（headless Chromium `--dump-dom` 真实 DOM 交互） | `docs/evidence/3825/R2-pc-dom.txt`（文本） |
-| R3 | 真实 `EditProfile.jsx` 经 `render(` 渲染；mock `/users/me` 的 `id_verify_status` × `id_photo_other_status` 矩阵；H5/weapp 环境状态各跑；`fireEvent` 触发既有重提/保存流 | `bash scripts/verify-3825.sh r3`（Vitest jsdom + 全量 `npm run smoke`） | `docs/evidence/3825/R3-mobile-render.txt`（文本） |
+| R3 | 真实 `EditProfile.jsx` 经 `render(` 渲染；mock `/users/me` 的 `id_verify_status` × `id_photo_other_status` 矩阵；H5/weapp 环境状态各跑；`fireEvent` 触发既有重提/保存流；基线 #3765 测试期望标题翻转为 `选择登录点` 后全量 smoke 运行 | `bash scripts/verify-3825.sh r3`（Vitest jsdom + 全量 `npm run smoke`，无 baseline 放行） | `docs/evidence/3825/R3-mobile-render.txt`（文本） |
 | R4 | 修后 `docs/cases/id-photos.md`、`docs/spec/api/api.md`、`docs/spec/ui/ui.md` | `bash scripts/verify-3825.sh r4`（只读静态审计） | `docs/evidence/3825/R4-docs.txt`（文本） |
 | R5 | 修后 PC/移动端源文件 + 可用 `node_modules` + Node 22 | `bash scripts/verify-3825.sh r5`（ESLint + PC/H5/weapp 构建 + wxml 探针，经 heavy-run） | `docs/evidence/3825/R5-build-lint.txt`（文本） |
 
@@ -202,7 +212,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 - **对账**：token 唯一来源为本计划 `### Evidence Contract`；`verify_lib_finish 3825 --dir docs/evidence/3825` 调用 `contract-tokens.sh --verify`，任一 MISS/VALUE_MISMATCH/PROVENANCE_MISSING → 末行 `RESULT: FAIL`。
 - **R1**：队列对 none/uploaded/pending_review/rejected 四种状态 `first_doc_approved=false`、verified 为 true；second_doc 行 `id_photos` 仍只含第二证件照且 `id_front_photo` 为 front URL（测试断言不等于 back/other URL）；未通过态 approve 与 reject 均 HTTP 409 + body `code=40902` + `data.reasons` 含 `first_doc_not_approved`，批次仍 pending，audit_logs/notifications 无新增，用户 `id_photo_other_verified`/`face_verified` 不变；verified 后既有 approve/reject 成功，既有 face-review/second_doc 定向回归 exit 0。
 - **R2**：真实 DOM 中 `first_doc_approved=false` 行无「通过」「驳回」按钮且出现文本「等待身份证照审核结果」；`first_doc_approved=true` 行有「通过」「驳回」按钮；通过弹窗与驳回弹窗均出现 `身份证正面` 标签与正面图/占位、`第二证件照` 标签，且不出现 `证件照反面` 或把反面作为比对；既有 #3603/#3604 harness exit 0；无 `pageerror`/`console.error`。
-- **R3**：`render(` 渲染后 `id_verify_status` 为 none/uploaded/pending_review/rejected 时均可见「请先提交身份证照并完成实名认证」；`id_photo_other_status=pending` 且未通过时可见「等待身份证照审核结果」；verified 时引导文本不可见且 pending 显示「第二证件照审核中」；H5 与 weapp mock 状态下文案一致；既有第二证件测试与 `npm run smoke` exit 0。
+- **R3**：`render(` 渲染后 `id_verify_status` 为 none/uploaded/pending_review/rejected 时均可见「请先提交身份证照并完成实名认证」；`id_photo_other_status=pending` 且未通过时可见「等待身份证照审核结果」；verified 时引导文本不可见且 pending 显示「第二证件照审核中」；H5 与 weapp mock 状态下文案一致；既有第二证件测试通过；全量 `npm run smoke` 真实 exit 0 且 0 failed（含 #3765 AccountSelect 标题期望 `选择登录点`；`verify-3825.sh` r3 不得再使用 baseline-known-failure 放行）。
 - **R4**：`docs/cases/id-photos.md` 含第一证件前置、PC「等待身份证照审核结果」、小程序「请先提交身份证照并完成实名认证」、身份证正面对比、存量 pending 规则关键词；`docs/spec/api/api.md` 含 `first_doc_approved`、`id_front_photo`、`40902`、`first_doc_not_approved`；`docs/spec/ui/ui.md` 含等待态无按钮、身份证正面对比、移动端引导与等待文案。
 - **R5**：PC ESLint `errorCount=0` 且 exit 0；`vite build` exit 0 且 `frontend-pc/dist/index.html` 存在；mobile 修改文件 ESLint 0 error；`npm run build` 与 `npm run build:weapp` exit 0；`grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' dist-weapp --include='*.wxml' | grep -v '/base.wxml$'` 输出为空（脚本记录 `R5_WEAPP_NO_RAW_HTML=1`）。
 - **negative（全局）**：任何产物出现 `FULL_SUITE_EXIT=`、`FULL_GATE_NEW_FAILURES=`、`PANIC_COUNT=` → pre-ready P20 判红（本单不跑全量套件）。
@@ -213,7 +223,7 @@ Tags: enhancement, code:go, code:js, code:cross-platform, doc, api-contract
 |-------|------|----------------------|--------------------|--------|------|--------|
 | R1 | `bash scripts/verify-3825.sh r1` | `docs/evidence/3825/R1-backend-gate.txt` | exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_QUEUE_FALSE_NONE=1` `R1_QUEUE_FALSE_UPLOADED=1` `R1_QUEUE_FALSE_PENDING=1` `R1_QUEUE_FALSE_REJECTED=1` `R1_QUEUE_TRUE_VERIFIED=1` `R1_QUEUE_FRONT_PHOTO_OK=1` `R1_REVIEW_APPROVE_BLOCKED_409=1` `R1_REVIEW_REJECT_BLOCKED_409=1` `R1_BLOCK_CODE_40902=1` `R1_BLOCK_BATCH_PENDING=1` `R1_BLOCK_NO_SIDE_EFFECT=1` `R1_VERIFIED_APPROVE_OK=1` `R1_VERIFIED_REJECT_OK=1` `R1_REGRESSION_FACE_REVIEW_EXIT=0`；末行 `RESULT: PASS` | 18 个 token 取断言列值 | 未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0 | dev |
 | R2 | `bash scripts/verify-3825.sh r2` | `docs/evidence/3825/R2-pc-dom.txt` | exit 0；首行 provenance；`R2_PC_DOM_EXIT=0` `R2_WAITING_NO_ACTIONS=1` `R2_WAITING_COPY=1` `R2_VERIFIED_ACTIONS_VISIBLE=1` `R2_APPROVE_COMPARE_FRONT=1` `R2_REJECT_COMPARE_FRONT=1` `R2_COMPARE_NO_BACK_OR_OTHER=1` `R2_REGRESSION_3603_EXIT=0` `R2_REGRESSION_3604_EXIT=0` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS` | 10 个 token 取断言列值 | 等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0` | dev |
-| R3 | `bash scripts/verify-3825.sh r3` | `docs/evidence/3825/R3-mobile-render.txt` | exit 0；首行 provenance；`R3_TARGET_TEST_EXIT=0` `R3_SMOKE_EXIT=0` `R3_GUIDANCE_NONE=1` `R3_GUIDANCE_UPLOADED=1` `R3_GUIDANCE_PENDING=1` `R3_GUIDANCE_REJECTED=1` `R3_WAITING_COPY=1` `R3_GUIDANCE_HIDDEN_VERIFIED=1` `R3_EXISTING_SECOND_DOC_TESTS_EXIT=0` `R3_NO_JS_ERRORS=1`；末行 `RESULT: PASS` | 10 个 token 取断言列值 | 任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0` | dev |
+| R3 | `bash scripts/verify-3825.sh r3` | `docs/evidence/3825/R3-mobile-render.txt` | exit 0；首行 provenance；`R3_TARGET_TEST_EXIT=0` `R3_SMOKE_EXIT=0` `R3_GUIDANCE_NONE=1` `R3_GUIDANCE_UPLOADED=1` `R3_GUIDANCE_PENDING=1` `R3_GUIDANCE_REJECTED=1` `R3_WAITING_COPY=1` `R3_GUIDANCE_HIDDEN_VERIFIED=1` `R3_EXISTING_SECOND_DOC_TESTS_EXIT=0` `R3_NO_JS_ERRORS=1`；末行 `RESULT: PASS` | 10 个 token 取断言列值 | 任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；全量 smoke 出现任何失败（含 #3765 标题漂移未修）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0` | dev |
 | R4 | `bash scripts/verify-3825.sh r4` | `docs/evidence/3825/R4-docs.txt` | exit 0；首行 provenance；`R4_DOC_AUDIT_EXIT=0` `R4_CASES_PREREQ=1` `R4_CASES_PC_WAIT_COPY=1` `R4_CASES_MOBILE_GUIDANCE=1` `R4_CASES_COMPARE_FRONT=1` `R4_CASES_LEGACY_PENDING=1` `R4_API_QUEUE_FIELDS=1` `R4_API_REVIEW_GATE_409=1` `R4_UI_QUEUE_WAIT=1` `R4_UI_POPUP_COMPARE_FRONT=1` `R4_UI_MOBILE_GUIDANCE=1`；末行 `RESULT: PASS` | 11 个 token 取断言列值 | 任一文档缺对应口径 → 对应 token 0；审计脚本异常 → `R4_DOC_AUDIT_EXIT` 非 0 | dev |
 | R5 | `bash scripts/verify-3825.sh r5` | `docs/evidence/3825/R5-build-lint.txt` | exit 0；首行 provenance；`R5_PC_ESLINT_EXIT=0` `R5_PC_ESLINT_ERRORS=0` `R5_PC_BUILD_EXIT=0` `R5_PC_BUILD_INDEX=1` `R5_MOBILE_ESLINT_EXIT=0` `R5_MOBILE_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_NO_RAW_HTML=1`；末行 `RESULT: PASS` | 8 个 token 取断言列值 | PC ESLint 有 error/非 0 → 对应 token 失配；PC/H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0 或 `R5_PC_BUILD_INDEX=0`；wxml 含原生 HTML 标签 → `R5_WEAPP_NO_RAW_HTML=0`；mobile ESLint 非 0 → `R5_MOBILE_ESLINT_EXIT` | dev |
 
@@ -240,9 +250,12 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | D5 | 移动端共享 `EditProfile.jsx`（H5/weapp 同源）在 `id_verify_status !== verified` 显示「请先提交身份证照并完成实名认证」，pending 且未通过显示「等待身份证照审核结果」；不改变 #2039/#3518/#3562/#3823 上传/重提/类型门禁 | Architect 已锁定 |
 | D6 | 文档先行：先更新 `docs/cases/id-photos.md`，同步 `docs/spec/api/api.md`、`docs/spec/ui/ui.md`，再改代码 | Architect 已锁定 |
 | D7 | 存量 pending `second_doc` 且第一证件未通过：不迁移、不自动驳回、不隐藏；PC 无按钮显示等待文案、服务端禁审；第一证件通过后同一 pending 行自动恢复可审；第一证件后续失效时自动回到等待态 | Architect 已锁定 |
-| D8 | 既有测试断言翻转仅限 D8 登记的三文件夹具/断言（第一证件已通过态与 `face_verified` 保持 true）；其余既有断言/PC harness 回归保持通过；不修改 `faceReviewCheck.js`/`faceReviewKind.js` 既有校验与文案词表 | Architect 已锁定 |
+| D8 | 既有测试断言翻转仅限 D8 登记的夹具/断言（后端第一证件已通过态与 `face_verified` 保持 true；`h5-page-header-pages-3765.test.jsx:59` 基线漂移期望 `选择账户` → `选择登录点`）；其余既有断言/PC harness 回归保持通过；不修改 `faceReviewCheck.js`/`faceReviewKind.js` 既有校验与文案词表，不修改 AccountSelect 生产代码 | Architect 已锁定 |
 | D9 | `enhancement` / `code:cross-platform` 为未知 checks 标签，内联覆盖对应检查面（不打开未选模块） | Architect 已锁定 |
 | D10 | 单一权威：`target_semantics`（本单目标口径：第二证件审核必须晚于第一证件 verified）；既有 #2039/#3518/#3562/#3604 行为为兼容保持项；不混用 historical_baseline 作为目标 | Architect 已锁定 |
+| D11 | Owner 豁免（UI static exemption）：R5 行组件列含 `FaceReviewModals.jsx` 被 pre-ready P16 识别为 UI 行，但 R5 仅覆盖 ESLint / PC Vite 构建 / H5 与 weapp 构建 / wxml 原生 HTML 产物探针，无业务 UI 行为声称；UI 可观察行为由 R2（真实 Chromium DOM）与 R3（`render(`/`fireEvent`）承担，R5 保留 `evidence_type: static` 并适用静态豁免 | Architect/Owner 已锁定 |
+| D12 | 基线漂移测试 `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx:59`（#3765）期望 `选择账户` 与 #3792 后 `frontend-mobile/src/pages/AccountSelect.jsx:127` 实际标题 `选择登录点` 不一致：纳入本单 Files 与旧断言翻转，仅改测试期望为 `选择登录点`（不改生产代码）；`scripts/verify-3825.sh` r3 移除 `baseline-known-failure` 放行，`R3_SMOKE_EXIT` 只取全量 `vitest run` 真实退出码 | Architect 已锁定 |
+| D13 | `/work` 的 Work Summary 必须含 `### 契约三向核对`（Plan/API ↔ docs ↔ handler/frontend）以通过 pre-ready P7；pre-ready `--affected-cmd` 跑 Go 定向测试时须带既有测试库环境变量（避免 P4 缺 env 失败） | Architect 已锁定 |
 
 ## Out of Scope
 
@@ -255,7 +268,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: M
-- Basis: 后端 1 个实现文件 + 4 个既有测试文件夹具/断言更新 + 1 个新测试文件；PC 2 个实现文件 + 1 个 DOM harness 脚本；移动端 1 个共享实现文件 + 1 个组件测试；3 份文档（cases/api/ui）；1 个证据 runner + 5 份持久产物 + evidence.json + pre-ready gate；无迁移/新表/新路由/新依赖。
+- Basis: 后端 1 个实现文件 + 4 个既有测试文件夹具/断言更新 + 1 个新测试文件；PC 2 个实现文件 + 1 个 DOM harness 脚本；移动端 1 个共享实现文件 + 1 个组件测试 + 1 个基线漂移测试标题翻转（#3765）；3 份文档（cases/api/ui）；1 个证据 runner + 5 份持久产物 + evidence.json + pre-ready gate；无迁移/新表/新路由/新依赖。
 - Confidence: high（所有入口、派生函数、现有测试夹具与 harness 均已在只读核对中定位；实现边界清晰；真机/部署回执不在本单）。
 
 ### Files（变更文件清单）
@@ -281,6 +294,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/second_doc_type_3562_test.go`
 - `backend/handlers/face_review_second_doc_3604_test.go`
 - `frontend-mobile/scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx`
+- `frontend-mobile/scripts/page-smoke/h5-page-header-pages-3765.test.jsx`
 - `scripts/verify-3825-pc.mjs`
 - `scripts/verify-3825.sh`
 
@@ -296,4 +310,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3825/pre-ready-3825.json`
 
 *Model: DeepSeek V4.1 Flash 1214*
+
 
