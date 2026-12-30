@@ -1,0 +1,16 @@
+# build=1.0.fc474ac90100 # commit=fc474ac90100eec1762706ba04de9ed25c488942 # dirty=false
+# FIX_REF=fc474ac90100eec1762706ba04de9ed25c488942
+# #3836 R3：历史 identity 清理幂等 + 队列隐藏/不计数 + 批量派生/hasPending/status 同谓词
+# R3 --- PASS: TestIdentityReverify3836LegacyCleanupConsistency (0.79s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.662s
+# go test ./handlers -run '^TestIdentityReverify3836LegacyCleanupConsistency$' exit=0
+LEGACY_IDENTITY_CLEANUP_REJECTED=1
+LEGACY_IDENTITY_CLEANUP_IDEMPOTENT=1
+QUEUE_HIDES_IDENTITY=1
+QUEUE_TOTAL_EXCLUDES_IDENTITY=1
+BULK_DERIVE_AFTER_INVALIDATION_UPLOADED=1
+HASPENDING_IGNORES_IDENTITY=1
+STATUS_LATEST_BATCH_PRE_INVALIDATION_HIDDEN=1
+R3_EXIT=0
+RESULT: PASS

@@ -110,13 +110,18 @@ func rejectPendingFaceBatches(tx *gorm.DB, userID, reason string) error {
 	return nil
 }
 
-// latestIdentityInvalidation returns the most recent primary-identity
+// latestIdentityInvalidationStrict returns the most recent primary-identity
 // invalidation time and reason for a user; ok=false when never invalidated.
-func latestIdentityInvalidation(db *gorm.DB, userID string) (time.Time, string, bool) {
+// Query failures are returned explicitly so callers that gate identities on it
+// (face review approve guard, #3836) can fail closed.
+func latestIdentityInvalidationStrict(db *gorm.DB, userID string) (time.Time, string, bool, error) {
 	var log models.AuditLog
 	if err := db.Where("user_id = ? AND action = ?", userID, AuditActionIdentityInvalidated).
 		Order("created_at DESC").First(&log).Error; err != nil {
-		return time.Time{}, "", false
+		if err == gorm.ErrRecordNotFound {
+			return time.Time{}, "", false, nil
+		}
+		return time.Time{}, "", false, fmt.Errorf("latest identity invalidation: %w", err)
 	}
 	reason := ""
 	if log.Details != nil && *log.Details != "" {
@@ -127,7 +132,19 @@ func latestIdentityInvalidation(db *gorm.DB, userID string) (time.Time, string, 
 			reason = details.Reason
 		}
 	}
-	return log.CreatedAt, reason, true
+	return log.CreatedAt, reason, true, nil
+}
+
+// latestIdentityInvalidation returns the most recent primary-identity
+// invalidation time and reason for a user; ok=false when never invalidated.
+// Read failures degrade to ok=false for read-only display paths; guard paths
+// must use latestIdentityInvalidationStrict.
+func latestIdentityInvalidation(db *gorm.DB, userID string) (time.Time, string, bool) {
+	invalidatedAt, reason, ok, err := latestIdentityInvalidationStrict(db, userID)
+	if err != nil {
+		return time.Time{}, "", false
+	}
+	return invalidatedAt, reason, ok
 }
 
 func notifyPrimaryIdentityInvalidated(db *gorm.DB, tenantID, userID string) {

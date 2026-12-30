@@ -229,9 +229,9 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 			return
 		}
 	} else {
-		// #3166: primary ID photo changed → requeue kind=identity review in the
-		// same transaction as the column write (only when collected + both
-		// sides present + no pending batch).
+		// #3161/#3836: primary ID photo change keeps invalidation in the same
+		// transaction; no kind=identity batch is enqueued anymore (a fresh face
+		// capture is required before re-verification).
 		if err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
 				return err
@@ -241,7 +241,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 					return err
 				}
 			}
-			return requeueIdentityReview(tx, userID)
+			return nil
 		}); err != nil {
 			log.Printf("id photo persist/requeue failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
@@ -420,10 +420,7 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 				return err
 			}
 		}
-		// #3166: 删除任一面后双面不齐，显式走同一回流入口（条件不成立 → 不成批）。
-		if err := requeueIdentityReview(tx, userID); err != nil {
-			return err
-		}
+		// #3836: no kind=identity requeue; a fresh face capture is required.
 		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
 		return withdrawPendingPhotoReviewBatches(tx, userID, side)
 	}); err != nil {
@@ -594,8 +591,8 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 		targetTenantID = middleware.GetTenantID(ctx)
 	}
 	primaryReplaced := oldKey != ""
-	// #3161/#3166/#3517: admin primary ID photo replacement uses the same
-	// invalidation + identity requeue as the customer endpoint.
+	// #3161/#3517/#3836: admin primary ID photo replacement uses the same
+	// invalidation semantics as the customer endpoint; no kind=identity requeue.
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Update(col, filename).Error; err != nil {
 			return err
@@ -605,7 +602,7 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 				return err
 			}
 		}
-		return requeueIdentityReview(tx, targetID)
+		return nil
 	}); err != nil {
 		log.Printf("admin id photo persist/requeue failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
@@ -698,14 +695,12 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
 			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
 		}
-		// #3166/#3517: admin deletion uses the same invalidation + requeue.
+		// #3161/#3517/#3836: admin deletion uses the same invalidation semantics;
+		// no kind=identity requeue.
 		if primaryDeleted {
 			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
 				return err
 			}
-		}
-		if err := requeueIdentityReview(tx, targetID); err != nil {
-			return err
 		}
 		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
 		return withdrawPendingPhotoReviewBatches(tx, targetID, side)
