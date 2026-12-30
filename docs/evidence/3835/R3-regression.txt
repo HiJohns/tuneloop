@@ -1,0 +1,18 @@
+# build=1.0.7cc85a6f8f8c # commit=7cc85a6f8f8c421ccec3a54b3f71f07836b0deb8 # dirty=false
+# r3 eslint_rc=0 no_undef=0
+R3_ESLINT_UNDEF=0
+R3_ESLINT_EXIT=0
+# CHECK:R3_ESLINT_UNDEF=OK
+# CHECK:R3_ESLINT_EXIT=OK
+# r3 smoke_cmd=npm run smoke -- --retry=2 --exclude scripts/page-smoke/h5-page-header-pages-3765.test.jsx (D9: exclude baseline-stale h5-page-header-pages-3765.test.jsx; owned by #3817 Rev 2 D13)
+# r3 smoke_rc=0 smoke_pass=1
+R3_SMOKE_EXIT=0
+R3_SMOKE_TESTS_PASS=1
+# CHECK:R3_SMOKE_EXIT=OK
+# CHECK:R3_SMOKE_TESTS_PASS=OK
+VERIFY_HIT=20
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

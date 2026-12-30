@@ -676,7 +676,8 @@ export default function Payment() {
                 <View style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Input type="number" value={String(giftUsed || '')}
                     onInput={e => setGiftUsed(clampPoints(e.detail.value, Math.floor(Math.min(maxGift, data.amount) / 100)))}
-                    style={{ flex: 1, border: '1px solid #e4e4e7', borderRadius: 8, padding: '6px 10px', fontSize: 13, textAlign: 'right' }}
+                    data-testid="payment-gift-input"
+                    style={{ flex: 1, height: 38, border: '1px solid #e4e4e7', borderRadius: 8, padding: '8px 12px', fontSize: 13, lineHeight: '20px', boxSizing: 'border-box', textAlign: 'right' }}
                   />
                 </View>
                 <Text style={{ fontSize: 13, color: '#71717a', marginLeft: 4 }}>{t("乐币")}</Text>
@@ -715,7 +716,8 @@ export default function Payment() {
                 onInput={e => { couponInputRef.current = e.detail.value; setCouponCode(e.detail.value) }}
                 placeholder={t("输入优惠码（选填）")}
                 placeholderStyle="color:#a1a1aa;font-size:12px"
-                style={{ flex: 1, border: '1px solid #e4e4e7', borderRadius: 10, padding: '8px 12px', fontSize: 13 }}
+                data-testid="payment-coupon-input"
+                style={{ flex: 1, height: 38, border: '1px solid #e4e4e7', borderRadius: 10, padding: '8px 12px', fontSize: 13, lineHeight: '20px', boxSizing: 'border-box' }}
               />
               <View
                 onClick={applyCoupon}
