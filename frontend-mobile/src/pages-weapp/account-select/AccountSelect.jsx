@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import {dialog, request, wxLogin as wxLoginCode, storage, session, env, eventBus, navigation } from '../../platform'
-import { resolveErrorMessage, getToken } from '../../services/api'
+import { resolveErrorMessage, getToken, openSinglePage } from '../../services/api'
 import { identityRoleText } from '../../utils/identity'
 import {
   decideAfterSelectFailure,
@@ -389,7 +389,7 @@ export default function AccountSelect() {
   }
 
   const goRegister = () => {
-    Taro.redirectTo({ url: '/pages-weapp/profile-complete/index' })
+    openSinglePage('/pages-weapp/profile-complete/index', { replace: true })
   }
 
   const renderRow = (item, onSelect, allowCurrent = false) => {

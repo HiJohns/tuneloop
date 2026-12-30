@@ -1,21 +1,51 @@
 // #2244：协议勾选（显性阅读同意流，方案 1：复用 #2258 合并阅读页）
 // 行为：未选中点击 → 进入合并阅读页的「同意流」；已选中点击 → 直接取消。
 // 结果回写：storage 标记 + eventBus（H5 SPA/整页返回）+ useDidShow（weapp 返回栈）。
+// #3838：多个注册页实例堆叠时，同意结果按 request_id 隔离，实例只消费自己的结果。
 
 import Taro from '@tarojs/taro'
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, useRef } from 'react'
 import { Text, View } from '@tarojs/components'
 import { env, eventBus, navigation, storage, useDidShow } from '../platform'
 import { t } from '../i18n'
 
 export const AGREEMENT_CONSENT_RESULT_KEY = 'agreement_consent_result'
 export const AGREEMENT_CONSENT_EVENT = 'agreementConsentChanged'
+export const AGREEMENT_CONSENT_REQUEST_KEY = 'agreement_consent_request'
+export const agreementConsentResultKey = (requestId) => `agreement_consent_result:${requestId}`
 
 const CONSENT_URL_H5 = '/content?key=related_agreements&consent=1'
 const CONSENT_URL_WEAPP = '/pages-weapp/content/index?key=related_agreements&consent=1'
 
+let consentRequestSeq = 0
+function nextConsentRequestId() {
+  consentRequestSeq += 1
+  const rand = Math.random().toString(36).slice(2, 8)
+  return `${Date.now().toString(36)}-${consentRequestSeq}-${rand}`
+}
+
 export default function AgreementCheckbox({ agreed, onChange, style, onOpenConsent, onOpenRead }) {
+  const pendingRequestRef = useRef('')
+
   const applyResult = useCallback(() => {
+    const isWeapp = env.isMiniProgram
+    const pendingId = pendingRequestRef.current || (!isWeapp ? (storage.getItem(AGREEMENT_CONSENT_REQUEST_KEY) || '') : '')
+    if (pendingId) {
+      const result = storage.getItem(agreementConsentResultKey(pendingId))
+      if (result) {
+        storage.removeItem(agreementConsentResultKey(pendingId))
+        if (!isWeapp && storage.getItem(AGREEMENT_CONSENT_REQUEST_KEY) === pendingId) {
+          storage.removeItem(AGREEMENT_CONSENT_REQUEST_KEY)
+        }
+        pendingRequestRef.current = ''
+        onChange(result === 'agree')
+        return
+      }
+      if (!isWeapp) {
+        storage.removeItem(AGREEMENT_CONSENT_REQUEST_KEY)
+      }
+      return
+    }
     const result = storage.getItem(AGREEMENT_CONSENT_RESULT_KEY)
     if (!result) return
     storage.removeItem(AGREEMENT_CONSENT_RESULT_KEY)
@@ -36,10 +66,13 @@ export default function AgreementCheckbox({ agreed, onChange, style, onOpenConse
   // #2244 审计修复（Bug 1）：H5 必须走 SPA 路由（保留页面状态 + 返回时挂载回填确定），
   // 由调用页传入 useNavigate 包装；weapp 保持 navigateTo。未传回调时降级为整页跳转。
   const openConsent = () => {
+    const requestId = nextConsentRequestId()
+    pendingRequestRef.current = requestId
     if (env.isMiniProgram) {
-      Taro.navigateTo({ url: CONSENT_URL_WEAPP })
+      Taro.navigateTo({ url: `${CONSENT_URL_WEAPP}&request_id=${encodeURIComponent(requestId)}` })
       return
     }
+    storage.setItem(AGREEMENT_CONSENT_REQUEST_KEY, requestId)
     if (onOpenConsent) {
       onOpenConsent()
       return
