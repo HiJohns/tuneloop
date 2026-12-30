@@ -29,25 +29,83 @@ export const injectResponsiveImageStyle = (html) => {
 // Returns an ordered array: [{type:'html',content}, {type:'img',src}, ...].
 // Non-image segments are preserved verbatim; when no image exists a single
 // html segment is returned.
+const extractImgSrc = (tag) => {
+  const match = tag.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i)
+  if (!match) return ''
+  return match[1] ?? match[2] ?? match[3] ?? ''
+}
+
+const isEmptyParaWrapper = (fragment) => {
+  if (!fragment) return true
+  const stripped = fragment.replace(/<\/?p\b[^>]*>/gi, '').trim()
+  return stripped === ''
+}
+
 export const splitRichTextImages = (html) => {
   if (!html) return [{ type: 'html', content: html || '' }]
   const hasImage = /<img[\s>]/i.test(html)
   if (!hasImage) return [{ type: 'html', content: html }]
 
   const segments = []
-  const imgBlockRe = /<p[^>]*>[^<]*<img[^>]*src="([^"]+)"[^>]*>[^<]*<\/p>/gi
+  let buffer = ''
+  const openParas = []
+
+  const flush = () => {
+    if (isEmptyParaWrapper(buffer)) {
+      buffer = ''
+      return
+    }
+    segments.push({ type: 'html', content: buffer })
+    buffer = ''
+  }
+
+  const tagRe = /<[^>]*>/g
   let lastIndex = 0
   let match
-  while ((match = imgBlockRe.exec(html)) !== null) {
+  while ((match = tagRe.exec(html)) !== null) {
     if (match.index > lastIndex) {
-      segments.push({ type: 'html', content: html.slice(lastIndex, match.index) })
+      buffer += html.slice(lastIndex, match.index)
     }
-    segments.push({ type: 'img', src: match[1] })
-    lastIndex = imgBlockRe.lastIndex
+    const tag = match[0]
+    lastIndex = tagRe.lastIndex
+    const nameMatch = tag.match(/^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)/)
+    const closing = nameMatch ? nameMatch[1] === '/' : false
+    const name = nameMatch ? nameMatch[2].toLowerCase() : ''
+
+    if (name === 'p' && !closing) {
+      buffer += tag
+      if (!/\/\s*>$/.test(tag)) openParas.push(tag)
+      continue
+    }
+    if (name === 'p' && closing) {
+      if (openParas.length > 0) openParas.pop()
+      buffer += tag
+      continue
+    }
+    if (name === 'img' && !closing) {
+      const src = extractImgSrc(tag)
+      if (!src) {
+        buffer += tag
+        continue
+      }
+      if (openParas.length > 0) {
+        const openTag = openParas.pop()
+        buffer += '</p>'
+        flush()
+        segments.push({ type: 'img', src })
+        buffer = openTag
+        openParas.push(openTag)
+      } else {
+        flush()
+        segments.push({ type: 'img', src })
+      }
+      continue
+    }
+    buffer += tag
   }
-  if (lastIndex < html.length) {
-    segments.push({ type: 'html', content: html.slice(lastIndex) })
-  }
+  if (lastIndex < html.length) buffer += html.slice(lastIndex)
+  flush()
+
   return segments.length > 0 ? segments : [{ type: 'html', content: html }]
 }
 
