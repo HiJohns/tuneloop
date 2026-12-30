@@ -954,14 +954,14 @@ API 来源：
 | 已认证 | `face_verified=true` 且正反面齐 | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517） |
 | 缺正反面（置灰占位） | 未认证且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
 | 已上传待采集 | 正反面齐且 `id_verify_status=uploaded`（或首帧空值） | 「身份证照片已上传」+「待完成人脸识别」（琥珀色标题，**非红色**） | 「发起人脸识别」CTA |
-| 待审核 | 正反面齐且 `id_verify_status=pending_review` | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
+| 待审核 | 正反面齐且 `id_verify_status=pending_review`（仅限真实新采集的人脸批次待审，#3836） | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
 | 已拒绝 | 正反面齐且 `id_verify_status=rejected` | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」） | 「发起人脸识别」CTA（重新发起入口） |
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
 **认证非一次性：删除/替换证件照后的状态回退与第二证件刷新（#3517）**：
 - `face_verified=true` 用户删除正面/反面任一张并刷新后，立即回退为置灰占位「上传身份证正反面后开启实名认证」（`id_verify_status=none`），不再显示已认证；
-- 已认证用户替换任一面并刷新后不再显示已认证：若 `id_verify_status=pending_review`（#3166 回流）显示「⏳ 实名认证待审核」，若 `uploaded` 显示「身份证照片已上传 / 待完成人脸识别 / 发起人脸识别」；
+- 已认证用户替换任一面并刷新后不再显示已认证：#3836 起不再回流 `pending_review`——主证件变更后（`identity_invalidated_at` 存在且 `face_verified=false`）双面齐统一显示「身份证照片已上传 / 待完成人脸识别 / 发起人脸识别」CTA（`uploaded`），并保留失效提示条「证件已变更，需重新完成实名核身」；不得显示「⏳ 实名认证待审核 / 已提交人脸采样」，只有真实新采集的人脸批次待审时才显示 `pending_review`；
 - 删除/替换第二证件不改变已认证绿卡（仅触发刷新 `GET /api/users/me` 第二证件态，本地 `id_photo_other` 与 `id_photo_other_verified` 同步重置）；
 - 数据来源为 `GET /api/users/me` 即时刷新，删除/替换后无需重新进入页面。
 
