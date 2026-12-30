@@ -2997,13 +2997,8 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 						return err
 					}
 				}
-				// #3166: photo key actually changed → requeue kind=identity review
-				// after voiding old pending batches (same transaction).
-				if idPhotoFrontChanged || idPhotoBackChanged {
-					if err := requeueIdentityReview(tx, localUser.ID); err != nil {
-						return err
-					}
-				}
+				// #3836: no kind=identity requeue after a primary ID photo change;
+				// a fresh face capture is required before re-verification.
 				return nil
 			}); err != nil {
 				log.Printf("[UpdateCurrentUser] identity change transaction failed for %s: %v", userID, err)
