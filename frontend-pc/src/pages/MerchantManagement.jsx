@@ -75,7 +75,12 @@ const MerchantManagement = () => {
   const [selectedMerchant, setSelectedMerchant] = useState(null);
   // #3816：深链详情/编辑目标不在当前页列表时经 GET /api/merchants/:id 加载。
   const [detailLookup, setDetailLookup] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'not_found'
-  const detailLookupRef = useRef(null);
+  // 始终读最新列表，供 route effect 判断目标是否已在当前页；不把 merchants 放进该 effect 依赖，
+  // 避免列表刷新 cleanup 取消在途单条请求（Round 1 Bug 1：StrictMode/乱序返回下永久 loading）。
+  const merchantsRef = useRef(merchants);
+  merchantsRef.current = merchants;
+  const selectedMerchantRef = useRef(selectedMerchant);
+  selectedMerchantRef.current = selectedMerchant;
   const prevViewRef = useRef(null);
   const [formMode, setFormMode] = useState('create'); // 'create' | 'edit'
   const [form] = Form.useForm();
@@ -97,6 +102,7 @@ const MerchantManagement = () => {
 
   // #3816：URL → 视图状态。create 重置表单；detail/edit 先查当前页列表，
   // 不在当前页（深链/跨页）则经 GET /api/merchants/:id 加载单条（失败/不存在 → 未找到）。
+  // 依赖只含路由目标（id/view）：列表刷新或 StrictMode 重放都不会取消在途请求或阻止重试。
   useEffect(() => {
     const enteringView = prevViewRef.current !== view;
     prevViewRef.current = view;
@@ -105,62 +111,82 @@ const MerchantManagement = () => {
       setEditingMerchant(null);
       setSelectedMerchant(null);
       setDetailLookup('idle');
-      detailLookupRef.current = null;
       if (enteringView) {
         form.resetFields();
         setMerchantType('full');
       }
       return undefined;
     }
-    if (view === 'detail' || view === 'edit') {
-      setFormMode(view === 'edit' ? 'edit' : 'create');
-      const found = merchants.find(m => m.id === id)
-        || (selectedMerchant && selectedMerchant.id === id ? selectedMerchant : null);
-      if (found) {
-        setSelectedMerchant(found);
-        if (view === 'edit') {
-          setEditingMerchant(found);
-          form.setFieldsValue(found);
-          setMerchantType(found.merchant_type || 'full');
-        }
-        setDetailLookup('ready');
-        return undefined;
-      }
-      if (!id || detailLookupRef.current === id) return undefined;
-      detailLookupRef.current = id;
-      setDetailLookup('loading');
-      let cancelled = false;
-      (async () => {
-        try {
-          const resp = await api.get(`/merchants/${id}`);
-          if (cancelled) return;
-          if (resp && resp.code === 20000 && resp.data) {
-            const record = resp.data;
-            setSelectedMerchant(record);
-            if (view === 'edit') {
-              setEditingMerchant(record);
-              form.setFieldsValue(record);
-              setMerchantType(record.merchant_type || 'full');
-            }
-            setDetailLookup('ready');
-          } else {
-            setDetailLookup('not_found');
-          }
-        } catch (error) {
-          // 红线：加载失败不得静默吞错——留痕并展示可读「未找到该商户」。
-          console.error('Fetch merchant detail error:', error);
-          if (!cancelled) setDetailLookup('not_found');
-        }
-      })();
-      return () => { cancelled = true; };
+    if (view === 'list') {
+      setSelectedMerchant(null);
+      setDetailLookup('idle');
+      return undefined;
     }
-    // list
+    // detail / edit
+    setFormMode(view === 'edit' ? 'edit' : 'create');
+    const existing = id
+      ? (merchantsRef.current.find(m => m.id === id)
+        || (selectedMerchantRef.current && selectedMerchantRef.current.id === id ? selectedMerchantRef.current : null))
+      : null;
+    if (existing) {
+      setSelectedMerchant(existing);
+      if (view === 'edit') {
+        setEditingMerchant(existing);
+        form.setFieldsValue(existing);
+        setMerchantType(existing.merchant_type || 'full');
+      }
+      setDetailLookup('ready');
+      return undefined;
+    }
+    if (!id) {
+      setSelectedMerchant(null);
+      setDetailLookup('not_found');
+      return undefined;
+    }
     setSelectedMerchant(null);
-    setDetailLookup('idle');
-    detailLookupRef.current = null;
-    return undefined;
+    setDetailLookup('loading');
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await api.get(`/merchants/${id}`);
+        if (cancelled) return;
+        if (resp && resp.code === 20000 && resp.data) {
+          const record = resp.data;
+          setSelectedMerchant(record);
+          if (view === 'edit') {
+            setEditingMerchant(record);
+            form.setFieldsValue(record);
+            setMerchantType(record.merchant_type || 'full');
+          }
+          setDetailLookup('ready');
+        } else if (!merchantsRef.current.some(m => m.id === id)) {
+          setDetailLookup('not_found');
+        }
+      } catch (error) {
+        // 红线：加载失败不得静默吞错——留痕并展示可读「未找到该商户」。
+        console.error('Fetch merchant detail error:', error);
+        if (!cancelled && !merchantsRef.current.some(m => m.id === id)) setDetailLookup('not_found');
+      }
+    })();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, view, location.pathname, merchants]);
+  }, [id, view]);
+
+  // #3816：列表刷新后若目标已出现在当前页则同步详情/编辑（不取消在途单条请求）。
+  useEffect(() => {
+    if (view !== 'detail' && view !== 'edit') return;
+    if (!id) return;
+    const found = merchants.find(m => m.id === id);
+    if (!found) return;
+    setSelectedMerchant(found);
+    if (view === 'edit') {
+      setEditingMerchant(found);
+      form.setFieldsValue(found);
+      setMerchantType(found.merchant_type || 'full');
+    }
+    setDetailLookup('ready');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchants, id, view]);
 
   // #3816：浏览器前进/后退或直接打开 /merchants?page=2 时，URL query 同步回分页 state。
   useEffect(() => {
@@ -564,17 +590,26 @@ const MerchantManagement = () => {
     },
   ];
 
+  // #3816 Round 1 Bug 2：不存在态同样提供「返回列表」（保留分页 query），不依赖布局面包屑。
+  const renderNotFound = () => (
+    <Card>
+      <div data-testid="merchant-detail-not-found">
+        <Empty description="未找到该商户" style={{ marginTop: 40 }} />
+        <div style={{ textAlign: 'center', marginTop: 16 }}>
+          <Button data-testid="merchant-back-to-list" onClick={handleBackToList}>返回列表</Button>
+        </div>
+      </div>
+    </Card>
+  );
+
   // Detail panel with tabs
   const renderDetail = () => {
-    if (detailLookup === 'loading') {
-      return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
+    if (!id || detailLookup === 'not_found') {
+      return renderNotFound();
     }
-    if (detailLookup === 'not_found' || !selectedMerchant) {
-      return (
-        <div data-testid="merchant-detail-not-found">
-          <Empty description="未找到该商户" style={{ marginTop: 80 }} />
-        </div>
-      );
+    // 深链首次渲染（idle）或单条读取中均按 loading 处理，避免闪现「未找到该商户」。
+    if (detailLookup !== 'ready' || !selectedMerchant || selectedMerchant.id !== id) {
+      return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
     }
     const m = selectedMerchant;
     return (
@@ -689,15 +724,14 @@ const MerchantManagement = () => {
 
   // Create/edit form view
   const renderForm = () => {
-    if (view === 'edit' && detailLookup === 'loading') {
-      return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
-    }
-    if (view === 'edit' && detailLookup === 'not_found') {
-      return (
-        <div data-testid="merchant-detail-not-found">
-          <Empty description="未找到该商户" style={{ marginTop: 80 }} />
-        </div>
-      );
+    if (view === 'edit') {
+      if (!id || detailLookup === 'not_found') {
+        return renderNotFound();
+      }
+      // 深链编辑在目标加载完成前显示 loading（不闪现空标题表单）。
+      if (detailLookup !== 'ready' || !editingMerchant || editingMerchant.id !== id) {
+        return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>;
+      }
     }
     return (
     <Card

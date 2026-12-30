@@ -277,7 +277,9 @@ run_row() {
         tail -n 80 "$eslint_log" >&2 || true
       fi
       local build_log="$WORK/r5-build.log" build_rc=0
-      ( cd "$PC_DIR" || exit 2; TMPDIR="$WORK/tmp" heavy npm run build ) > "$build_log" 2>&1 || build_rc=$?
+      # Keep the host TMPDIR (e.g. /home/coder/var/tmp on the large root fs); forcing TMPDIR
+      # into the worktree tmpfs can hit the /tmp quota (EDQUOT, Unknown system error -122).
+      ( cd "$PC_DIR" || exit 2; heavy npm run build ) > "$build_log" 2>&1 || build_rc=$?
       local build_exit=0 build_index=0
       [ "$build_rc" -eq 0 ] || build_exit=1
       [ -f "$PC_DIR/dist/index.html" ] && build_index=1

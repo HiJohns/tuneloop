@@ -155,18 +155,30 @@ async function mount(entries) {
   const root = createRoot(container);
   __root = root;
   root.render(
-    React.createElement(MemoryRouter, { initialEntries: entries },
-      React.createElement(React.Fragment, null,
-        React.createElement(LocSpy, null),
-        React.createElement(Routes, null,
-          React.createElement(Route, { path: '/merchants', element: React.createElement(MerchantManagement) }),
-          React.createElement(Route, { path: '/merchants/new', element: React.createElement(MerchantManagement) }),
-          React.createElement(Route, { path: '/merchants/:id', element: React.createElement(MerchantManagement) })
+    React.createElement(React.StrictMode, null,
+      React.createElement(MemoryRouter, { initialEntries: entries },
+        React.createElement(React.Fragment, null,
+          React.createElement(LocSpy, null),
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/merchants', element: React.createElement(MerchantManagement) }),
+            React.createElement(Route, { path: '/merchants/new', element: React.createElement(MerchantManagement) }),
+            React.createElement(Route, { path: '/merchants/:id', element: React.createElement(MerchantManagement) })
+          )
         )
       )
     )
   );
   return root;
+}
+function watchFlash(text) {
+  let seen = false;
+  const check = () => {
+    if ((document.body && document.body.textContent || '').includes(text)) seen = true;
+  };
+  check();
+  const observer = new MutationObserver(check);
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  return () => { observer.disconnect(); check(); return seen; };
 }
 const MERCHANTS = {
   m1: {
@@ -194,6 +206,8 @@ async function mockHandler(url, method) {
   }
   const detailMatch = url.match(/\\/api\\/merchants\\/([^/?]+)(\\?|$)/);
   if (method === 'GET' && detailMatch) {
+    // 真实网络下单条读取通常晚于列表响应返回：延迟以覆盖「列表先回 → 取消深链请求」竞态。
+    await wait(180);
     const id = decodeURIComponent(detailMatch[1]);
     if (MERCHANTS[id]) return [200, { code: 20000, data: MERCHANTS[id] }];
     return [404, { code: 40400, message: 'Merchant not found' }];
@@ -229,17 +243,26 @@ async function scenarioR1() {
     && !!activePage && (activePage.textContent || '').trim() === '2';
 
   const callsBeforeDeep = CALLS.length;
+  const stopDeepFlashWatch = watchFlash('未找到该商户');
   await mount(['/merchants/m2']);
   const deepLoaded = await waitFor(() => fullText().includes('深链商户') && fullText().includes('商户ID'));
+  const deepNotFoundFlash = stopDeepFlashWatch();
+  const deepSpinning = !!document.querySelector('.ant-spin-spinning');
   const deepFetched = CALLS.slice(callsBeforeDeep).some((c) => c.method === 'GET' && /\\/api\\/merchants\\/m2(\\?|$)/.test(c.url));
-  const deepReady = deepLoaded && deepFetched && !document.querySelector('.ant-table');
+  const deepReady = deepLoaded && deepFetched && !deepNotFoundFlash && !deepSpinning && !document.querySelector('.ant-table');
 
   await mount(['/merchants/missing']);
   const notFoundReady = await waitFor(() =>
     !!document.querySelector('[data-testid="merchant-detail-not-found"]') && fullText().includes('未找到该商户'));
+  const notFoundNoTable = !document.querySelector('.ant-table');
+  const notFoundBack = document.querySelector('[data-testid="merchant-back-to-list"]');
+  if (notFoundBack) notFoundBack.click();
+  const notFoundBackReady = await waitFor(() => globalThis.__LOC === '/merchants' && !!document.querySelector('.ant-table'));
   const notFoundState = notFoundReady
-    && !fullText().includes('请点击左侧商户查看详情')
-    && !document.querySelector('.ant-table');
+    && notFoundNoTable
+    && !!notFoundBack
+    && notFoundBackReady
+    && !fullText().includes('请点击左侧商户查看详情');
 
   setTestStorage('merchant_admin');
   await mount(['/merchants/m1']);
@@ -387,7 +410,7 @@ function runChromium(pageFile) {
       '--no-sandbox',
       '--disable-gpu',
       '--disable-dev-shm-usage',
-      '--virtual-time-budget=30000',
+      '--virtual-time-budget=90000',
       '--dump-dom',
       `file://${pageFile}`,
     ],
