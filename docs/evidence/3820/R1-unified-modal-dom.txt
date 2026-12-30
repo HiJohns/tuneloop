@@ -1,5 +1,5 @@
-# build=1.0.80f3403c2a51 # commit=80f3403c2a51d58a2922fcc56c3bc21e77923075 # dirty=false
-GENERATED_AT_HEAD=80f3403c2a51d58a2922fcc56c3bc21e77923075
+# build=1.0.f8abb422c3c5 # commit=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa # dirty=false
+GENERATED_AT_HEAD=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa
 # --- node scripts/verify-3820.mjs modal (exit=0) ---
 HARNESS_OK mode=modal
 R1_SINGLE_MODAL=1
@@ -12,7 +12,7 @@ R1_INLINE_ERROR_DISABLED=1
 R1_PASS_REJECT_PAYLOAD=1
 R1_PHOTO_GATE_ERROR_ALERT=1
 R1_NEG_OLD_COPY=1
-DETAILS={"main":{"titlePass":"归还验收·YL20261230-001","titleReject":"归还验收·YL20261230-001","cjkVal":"","decimalVal":"12.34","negativeVal":"5","emptyErr":"请填写赔偿金额","zeroErr":"请填写赔偿金额","rejectSub":{"files":1,"amount":500,"notes":"","decision":"reject"},"passSub":{"files":1,"amount":0,"notes":"","decision":"pass"},"alertText":"参数不合法：照片不能为空","photoReasonOk":true,"noPhotoDisabled":true,"disabledText":"请先至少上传1张照片","errors":["Script error.","Script error.","Script error."]},"plant":{"title":"归还验收（无损坏）·YL20261230-001","errors":[]}}
+DETAILS={"main":{"titlePass":"归还验收·YL20261230-001","titleReject":"归还验收·YL20261230-001","cjkVal":"","decimalVal":"12.34","negativeVal":"5","emptyErr":"请填写赔偿金额","zeroErr":"请填写赔偿金额","rejectSub":{"files":1,"amount":500,"notes":"","decision":"reject"},"passSub":{"files":1,"amount":0,"notes":"","decision":"pass"},"alertText":"参数不合法：照片不能为空","photoReasonOk":true,"noPhotoDisabled":true,"disabledText":"请先至少上传1张照片","errors":[]},"plant":{"title":"归还验收（无损坏）·YL20261230-001","errors":[]}}
 R1_CHROME_EXIT=0
 R1_SINGLE_MODAL=1
 R1_UNIFIED_TITLE=1

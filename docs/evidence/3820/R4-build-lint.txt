@@ -1,5 +1,5 @@
-# build=1.0.80f3403c2a51 # commit=80f3403c2a51d58a2922fcc56c3bc21e77923075 # dirty=false
-GENERATED_AT_HEAD=80f3403c2a51d58a2922fcc56c3bc21e77923075
+# build=1.0.f8abb422c3c5 # commit=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa # dirty=false
+GENERATED_AT_HEAD=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa
 # --- cd frontend-pc && npm run build (exit=0) ---
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
@@ -8,20 +8,20 @@ rendering chunks...
 computing gzip size...
 dist/index.html                     0.53 kB │ gzip:   0.34 kB
 dist/assets/index-CNYVXiSY.css     38.12 kB │ gzip:   7.09 kB
-dist/assets/index-BQpyD-D6.js   2,741.06 kB │ gzip: 847.06 kB
+dist/assets/index-BgfjNnTL.js   2,740.99 kB │ gzip: 847.03 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 39.11s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798607394662 hold_ms=40319
+✓ built in 43.12s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798629327560 hold_ms=44397
 R4_PC_BUILD_EXIT=0
 EXPECT:R4_PC_BUILD_EXIT=0 OK
 # eslint exit=0 files=src/components/OrderAcceptanceModal.jsx src/pages/WarehouseManagement.jsx src/utils/warehouseAcceptance.js tests/warehouseAcceptance-3820.test.mjs tests/warehouseModalUnified-3820.test.mjs tests/warehouseTerminology-3566.test.mjs 
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-ed447b23 at_ms=1798607945109 wait_ms=548909
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-ed447b23 wait_ms=548909
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798607952113 hold_ms=7004
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-996281f1 at_ms=1798629388541 wait_ms=59546
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-996281f1 wait_ms=59546
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798629390822 hold_ms=2281
 R4_PC_ESLINT_EXIT=0
 R4_PC_ESLINT_UNDEF=0
 EXPECT:R4_PC_ESLINT_EXIT=0 OK

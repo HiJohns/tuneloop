@@ -1,5 +1,5 @@
-# build=1.0.80f3403c2a51 # commit=80f3403c2a51d58a2922fcc56c3bc21e77923075 # dirty=false
-GENERATED_AT_HEAD=80f3403c2a51d58a2922fcc56c3bc21e77923075
+# build=1.0.f8abb422c3c5 # commit=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa # dirty=false
+GENERATED_AT_HEAD=f8abb422c3c5005c5056bf1a2633ebaf794fa2aa
 # --- cd frontend-pc && node --test (6 files, exit=0) ---
 ok 22 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
 ok 23 - 负例 2：恢复通用兜底串 → 判据必须判红
