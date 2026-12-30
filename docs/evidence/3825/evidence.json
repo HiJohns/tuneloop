@@ -20,7 +20,7 @@
       "artifacts": [
         "docs/evidence/3825/R1-backend-gate.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_QUEUE_FALSE_NONE=1` `R1_QUEUE_FALSE_UPLOADED=1` `R1_QUEUE_FALSE_PENDING=1` `R1_QUEUE_FALSE_REJECTED=1` `R1_QUEUE_TRUE_VERIFIED=1` `R1_QUEUE_FRONT_PHOTO_OK=1` `R1_REVIEW_APPROVE_BLOCKED_409=1` `R1_REVIEW_REJECT_BLOCKED_409=1` `R1_BLOCK_CODE_40902=1` `R1_BLOCK_BATCH_PENDING=1` `R1_BLOCK_NO_SIDE_EFFECT=1` `R1_VERIFIED_APPROVE_OK=1` `R1_VERIFIED_REJECT_OK=1` `R1_REGRESSION_FACE_REVIEW_EXIT=0`；末行 `RESULT: PASS",
+      "assert": "exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_QUEUE_FALSE_NONE=1` `R1_QUEUE_FALSE_UPLOADED=1` `R1_QUEUE_FALSE_PENDING=1` `R1_QUEUE_FALSE_REJECTED=1` `R1_QUEUE_TRUE_VERIFIED=1` `R1_QUEUE_FRONT_PHOTO_OK=1` `R1_REVIEW_APPROVE_BLOCKED_409=1` `R1_REVIEW_REJECT_BLOCKED_409=1` `R1_BLOCK_CODE_40902=1` `R1_BLOCK_BATCH_PENDING=1` `R1_BLOCK_NO_SIDE_EFFECT=1` `R1_VERIFIED_APPROVE_OK=1` `R1_VERIFIED_REJECT_OK=1` `R1_REGRESSION_FACE_REVIEW_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "R1_GO_BUILD_EXIT=0; R1_GO_TEST_EXIT=0; R1_TESTS_RAN=1; R1_QUEUE_FALSE_NONE=1; R1_QUEUE_FALSE_UPLOADED=1; R1_QUEUE_FALSE_PENDING=1; R1_QUEUE_FALSE_REJECTED=1; R1_QUEUE_TRUE_VERIFIED=1; R1_QUEUE_FRONT_PHOTO_OK=1; R1_REVIEW_APPROVE_BLOCKED_409=1; R1_REVIEW_REJECT_BLOCKED_409=1; R1_BLOCK_CODE_40902=1; R1_BLOCK_BATCH_PENDING=1; R1_BLOCK_NO_SIDE_EFFECT=1; R1_VERIFIED_APPROVE_OK=1; R1_VERIFIED_REJECT_OK=1; R1_REGRESSION_FACE_REVIEW_EXIT=0",
       "expected": "18 个 token 取断言列值",
       "negative": "未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0",
@@ -34,11 +34,11 @@
       "artifacts": [
         "docs/evidence/3825/R2-pc-dom.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R2_PC_DOM_EXIT=0` `R2_WAITING_NO_ACTIONS=1` `R2_WAITING_COPY=1` `R2_VERIFIED_ACTIONS_VISIBLE=1` `R2_APPROVE_COMPARE_FRONT=1` `R2_REJECT_COMPARE_FRONT=1` `R2_COMPARE_NO_BACK_OR_OTHER=1` `R2_REGRESSION_3603_EXIT=0` `R2_REGRESSION_3604_EXIT=0` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS",
+      "assert": "exit 0；首行 provenance；`R2_PC_DOM_EXIT=0` `R2_WAITING_NO_ACTIONS=1` `R2_WAITING_COPY=1` `R2_VERIFIED_ACTIONS_VISIBLE=1` `R2_APPROVE_COMPARE_FRONT=1` `R2_REJECT_COMPARE_FRONT=1` `R2_COMPARE_NO_BACK_OR_OTHER=1` `R2_REGRESSION_3603_EXIT=0` `R2_REGRESSION_3604_EXIT=0` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
       "actual": "R2_PC_DOM_EXIT=0; R2_WAITING_NO_ACTIONS=1; R2_WAITING_COPY=1; R2_VERIFIED_ACTIONS_VISIBLE=1; R2_APPROVE_COMPARE_FRONT=1; R2_REJECT_COMPARE_FRONT=1; R2_COMPARE_NO_BACK_OR_OTHER=1; R2_REGRESSION_3603_EXIT=0; R2_REGRESSION_3604_EXIT=0; R2_NO_JS_ERRORS=1",
       "expected": "10 个 token 取断言列值",
-      "negative": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0",
-      "negative_result": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0`",
+      "negative_result": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
@@ -48,11 +48,11 @@
       "artifacts": [
         "docs/evidence/3825/R3-mobile-render.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R3_TARGET_TEST_EXIT=0` `R3_SMOKE_EXIT=0` `R3_GUIDANCE_NONE=1` `R3_GUIDANCE_UPLOADED=1` `R3_GUIDANCE_PENDING=1` `R3_GUIDANCE_REJECTED=1` `R3_WAITING_COPY=1` `R3_GUIDANCE_HIDDEN_VERIFIED=1` `R3_EXISTING_SECOND_DOC_TESTS_EXIT=0` `R3_NO_JS_ERRORS=1`；末行 `RESULT: PASS",
+      "assert": "exit 0；首行 provenance；`R3_TARGET_TEST_EXIT=0` `R3_SMOKE_EXIT=0` `R3_GUIDANCE_NONE=1` `R3_GUIDANCE_UPLOADED=1` `R3_GUIDANCE_PENDING=1` `R3_GUIDANCE_REJECTED=1` `R3_WAITING_COPY=1` `R3_GUIDANCE_HIDDEN_VERIFIED=1` `R3_EXISTING_SECOND_DOC_TESTS_EXIT=0` `R3_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
       "actual": "R3_TARGET_TEST_EXIT=0; R3_SMOKE_EXIT=0; R3_GUIDANCE_NONE=1; R3_GUIDANCE_UPLOADED=1; R3_GUIDANCE_PENDING=1; R3_GUIDANCE_REJECTED=1; R3_WAITING_COPY=1; R3_GUIDANCE_HIDDEN_VERIFIED=1; R3_EXISTING_SECOND_DOC_TESTS_EXIT=0; R3_NO_JS_ERRORS=1",
       "expected": "10 个 token 取断言列值",
-      "negative": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0",
-      "negative_result": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；全量 smoke 出现任何失败（含 #3765 标题漂移未修）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0`",
+      "negative_result": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；全量 smoke 出现任何失败（含 #3765 标题漂移未修）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
@@ -62,7 +62,7 @@
       "artifacts": [
         "docs/evidence/3825/R4-docs.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R4_DOC_AUDIT_EXIT=0` `R4_CASES_PREREQ=1` `R4_CASES_PC_WAIT_COPY=1` `R4_CASES_MOBILE_GUIDANCE=1` `R4_CASES_COMPARE_FRONT=1` `R4_CASES_LEGACY_PENDING=1` `R4_API_QUEUE_FIELDS=1` `R4_API_REVIEW_GATE_409=1` `R4_UI_QUEUE_WAIT=1` `R4_UI_POPUP_COMPARE_FRONT=1` `R4_UI_MOBILE_GUIDANCE=1`；末行 `RESULT: PASS",
+      "assert": "exit 0；首行 provenance；`R4_DOC_AUDIT_EXIT=0` `R4_CASES_PREREQ=1` `R4_CASES_PC_WAIT_COPY=1` `R4_CASES_MOBILE_GUIDANCE=1` `R4_CASES_COMPARE_FRONT=1` `R4_CASES_LEGACY_PENDING=1` `R4_API_QUEUE_FIELDS=1` `R4_API_REVIEW_GATE_409=1` `R4_UI_QUEUE_WAIT=1` `R4_UI_POPUP_COMPARE_FRONT=1` `R4_UI_MOBILE_GUIDANCE=1`；末行 `RESULT: PASS`",
       "actual": "R4_DOC_AUDIT_EXIT=0; R4_CASES_PREREQ=1; R4_CASES_PC_WAIT_COPY=1; R4_CASES_MOBILE_GUIDANCE=1; R4_CASES_COMPARE_FRONT=1; R4_CASES_LEGACY_PENDING=1; R4_API_QUEUE_FIELDS=1; R4_API_REVIEW_GATE_409=1; R4_UI_QUEUE_WAIT=1; R4_UI_POPUP_COMPARE_FRONT=1; R4_UI_MOBILE_GUIDANCE=1",
       "expected": "11 个 token 取断言列值",
       "negative": "任一文档缺对应口径 → 对应 token 0；审计脚本异常 → `R4_DOC_AUDIT_EXIT` 非 0",
@@ -76,11 +76,11 @@
       "artifacts": [
         "docs/evidence/3825/R5-build-lint.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R5_PC_ESLINT_EXIT=0` `R5_PC_ESLINT_ERRORS=0` `R5_PC_BUILD_EXIT=0` `R5_PC_BUILD_INDEX=1` `R5_MOBILE_ESLINT_EXIT=0` `R5_MOBILE_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_NO_RAW_HTML=1`；末行 `RESULT: PASS",
+      "assert": "exit 0；首行 provenance；`R5_PC_ESLINT_EXIT=0` `R5_PC_ESLINT_ERRORS=0` `R5_PC_BUILD_EXIT=0` `R5_PC_BUILD_INDEX=1` `R5_MOBILE_ESLINT_EXIT=0` `R5_MOBILE_H5_BUILD_EXIT=0` `R5_WEAPP_BUILD_EXIT=0` `R5_WEAPP_NO_RAW_HTML=1`；末行 `RESULT: PASS`",
       "actual": "R5_PC_ESLINT_EXIT=0; R5_PC_ESLINT_ERRORS=0; R5_PC_BUILD_EXIT=0; R5_PC_BUILD_INDEX=1; R5_MOBILE_ESLINT_EXIT=0; R5_MOBILE_H5_BUILD_EXIT=0; R5_WEAPP_BUILD_EXIT=0; R5_WEAPP_NO_RAW_HTML=1",
       "expected": "8 个 token 取断言列值",
-      "negative": "PC ESLint 有 error/非 0 → 对应 token 失配；PC/H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0 或 `R5_PC_BUILD_INDEX=0`；wxml 含原生 HTML 标签 → `R5_WEAPP_NO_RAW_HTML=0`；mobile ESLint 非 0 → `R5_MOBILE_ESLINT_EXIT",
-      "negative_result": "PC ESLint 有 error/非 0 → 对应 token 失配；PC/H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0 或 `R5_PC_BUILD_INDEX=0`；wxml 含原生 HTML 标签 → `R5_WEAPP_NO_RAW_HTML=0`；mobile ESLint 非 0 → `R5_MOBILE_ESLINT_EXIT -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "PC ESLint 有 error/非 0 → 对应 token 失配；PC/H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0 或 `R5_PC_BUILD_INDEX=0`；wxml 含原生 HTML 标签 → `R5_WEAPP_NO_RAW_HTML=0`；mobile ESLint 非 0 → `R5_MOBILE_ESLINT_EXIT`",
+      "negative_result": "PC ESLint 有 error/非 0 → 对应 token 失配；PC/H5/weapp 构建失败 → 对应 `*_BUILD_EXIT` 非 0 或 `R5_PC_BUILD_INDEX=0`；wxml 含原生 HTML 标签 → `R5_WEAPP_NO_RAW_HTML=0`；mobile ESLint 非 0 → `R5_MOBILE_ESLINT_EXIT` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     }
   ]
