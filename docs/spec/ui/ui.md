@@ -1660,6 +1660,13 @@ API 来源：
 - 补缴页（`payment_shortfall`）不引用退款进度，按服务端 details 展示券后租金 / 物流费 / 逾期费 / 损坏赔偿 / 应付合计 / 已收现金 / 乐币消耗 / 乐币退还分列；weapp 仍使用 Taro 组件。
 
 
+**批量支付汇总页（#3833）**:
+- **路由**：H5 `/batch-payment?order_ids=id1,id2,...`；weapp `/pages-weapp/batch-payment/index?order_ids=...`（共享 `pages/BatchPayment.jsx`，两端同批注册 `ROUTE_MAP` / `app.config.ts` / 薄壳）
+- **展示**：汇总卡展示订单数量、订单合计与待支付合计（`¥` 两位小数，取后端 `payable_amount` 分口径）；逐单行展示乐器名/订单号/状态/应付金额
+- **逐单入口**：`reserved` 且需评测未 approved →「去评测」；其余 `reserved` →「去支付」；已支付/已取消无支付按钮；点击跳转 `/payment?...&return_path=...` 或 `/credit-assessment?...&return_path=...`
+- **回跳**：支付成功后按合法 `return_path` 回到汇总页（仅 `type=rent`）；无 `return_path` 保持 `/success?order_id=...`
+- **终态**：全部订单已支付显示完成态与「查看我的订单」；缺失 `order_ids` 显示「缺少订单信息」+「返回我的订单」
+
 ---
 
 ### 2.14a 结算四段式分账展示契约（#3709 / #3710 / #3711）

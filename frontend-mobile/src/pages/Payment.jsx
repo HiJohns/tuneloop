@@ -10,7 +10,7 @@ import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
 import H5PageHeader from '../components/H5PageHeader'
 import { getAppConfig } from '../platform/init'
-import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
+import { creditGate, buildAssessmentRoute, buildPaymentRoute, safeReturnPath, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
@@ -56,6 +56,10 @@ export default function Payment() {
   const pType = searchParams.get('type') || ''
   const pId = searchParams.get('id') || ''
   const giftAllowed = isGiftPointsAllowedType(pType)
+  // #3833 D5: 仅租金支付接受安全 return_path（批量汇总页回跳）。
+  const paymentReturnPath = pType === 'rent'
+    ? safeReturnPath(searchParams.get('return_path') || '')
+    : ''
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -193,7 +197,7 @@ export default function Payment() {
             </div>
             <button
               style={{ width: '100%', margin: '16px 0 0', padding: 0, height: 48, lineHeight: '48px', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 12, border: 'none' }}
-              onClick={() => navigate(buildAssessmentRoute({ orderId: pId, returnPath: `/payment?type=rent&id=${pId}` }))}
+              onClick={() => navigate(buildAssessmentRoute({ orderId: pId, returnPath: buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath }) }))}
             >
               {t("去微信完成评测")}
             </button>
@@ -354,7 +358,7 @@ export default function Payment() {
               orderId: pId,
               tier: credit?.deposit_tier || '',
               riskAmountCents: credit?.risk_amount_cents || 0,
-              returnPath: `/payment?type=rent&id=${pId}`,
+              returnPath: buildPaymentRoute({ orderId: pId, returnPath: paymentReturnPath }),
             }))}
           >
             {t("去微信完成评测")}
@@ -444,6 +448,9 @@ export default function Payment() {
       // #3405：维修服务单支付成功回维修单详情（与 weapp #2115 等价），
       // 不落通用 /success（该页为租赁口径文案 + 仅「返回首页」）。
       navigate(`/repair-service-detail?order_id=${orderIdForSuccess}`, { replace: true })
+    } else if (pType === 'rent' && paymentReturnPath) {
+      // #3833 D5: 租金支付带合法 return_path → 回到批量支付汇总页继续支付其余订单。
+      navigate(paymentReturnPath, { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }
