@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "issue": 3831,
+  "build": "1.0.84fe2e98a7d7",
+  "commit": "84fe2e98a7d777b95300bde84c212b485d013c08",
+  "plan_sha256": "c471bce4f6d13e56628466beee48e7555c78adc2772a6f16b030d17658940657",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3831, base origin/develop @ 51794ea); Go handler targeted tests on PostgreSQL test DB tuneloop_test_3831 + go build ./...; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3831.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3831/R1-r8-guard-renewal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；EXISTING_ORDER_DELETE_BLOCKED=1 EXISTING_ORDER_PHOTO_UNCHANGED=1 EXISTING_ORDER_REPLACE_INVALIDATED=1 EXISTING_ORDER_ROW_UNCHANGED=1 EXISTING_ORDER_RENEWAL_CODE=20000 EXISTING_ORDER_PAY_GATE_EXIT=0 R1_GO_TEST_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=11; VERIFY_MISS=0; VERIFY_MISMATCH=0; EXISTING_ORDER_DELETE_BLOCKED=1; EXISTING_ORDER_PHOTO_UNCHANGED=1; EXISTING_ORDER_REPLACE_INVALIDATED=1; EXISTING_ORDER_ROW_UNCHANGED=1; EXISTING_ORDER_RENEWAL_CODE=20000; EXISTING_ORDER_PAY_GATE_EXIT=0; R1_GO_TEST_EXIT=0; provenance commit=84fe2e98a7d7 dirty=false",
+      "expected": "同左",
+      "negative": "删除仍返回 200（旧断言未更新）→ R1_GO_TEST_EXIT 非 0；在租删除产生副作用或照片/认证态被动/审计或通知新增 → EXISTING_ORDER_PHOTO_UNCHANGED 变 0 且测试失败；替换上传未使 face_verified=false → EXISTING_ORDER_REPLACE_INVALIDATED 变 0；订单行被修改 → EXISTING_ORDER_ROW_UNCHANGED 变 0；续期被身份门禁拦截 → EXISTING_ORDER_RENEWAL_CODE 非 20000 或 EXISTING_ORDER_PAY_GATE_EXIT 变 1",
+      "negative_result": "R1 负例由测试断言执行并通过：在租 DELETE 返回 409 + code=40900 + message 逐字匹配（否则 require 失败）；blockedUser 照片/face_verified/审计/通知逐项断言零变化；替换上传 200 且 face_verified=false、审计=1；订单行 status/deposit/deposit_tier/updated_at 不变；续期返回 20000。当前修复后全部 token 取期望值且 R1_GO_TEST_EXIT=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3831.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3831/R2-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；R2_GO_TEST_EXIT=0 R2_IDENTITY_R_PASS_COUNT=8 R2_DELETE_GUARD_PASS_COUNT=2 R2_BUILD_EXIT=0",
+      "actual": "RESULT: PASS; VERIFY_HIT=11; VERIFY_MISS=0; VERIFY_MISMATCH=0; R2_GO_TEST_EXIT=0; R2_IDENTITY_R_PASS_COUNT=8; R2_DELETE_GUARD_PASS_COUNT=2; R2_BUILD_EXIT=0; provenance commit=84fe2e98a7d7 dirty=false",
+      "expected": "同左",
+      "negative": "任一 TestIdentity3161R* 失败 → R2_IDENTITY_R_PASS_COUNT ≠ 8 或 R2_GO_TEST_EXIT 非 0；TestIdPhotoDeleteGuard3561/TestIdPhotoDeleteWithdrawsPending3561 失败 → R2_DELETE_GUARD_PASS_COUNT ≠ 2；go build ./... 失败 → R2_BUILD_EXIT 非 0；出现全量 go test ./... 痕迹 → 判 FAIL",
+      "negative_result": "R2 负例由 runner 计数与退出码断言执行：Top-level PASS 计数 TestIdentity3161R[1-8]=8、两个删除守卫测试=2、go test rc=0、go build rc=0；仅运行定向 -run 正则，不跑全量 go test ./...。当前全部期望值满足",
+      "pass": true
+    }
+  ]
+}
