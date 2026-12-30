@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3819,
+  "build": "1.0.10afddf58ab1",
+  "commit": "10afddf58ab1dfb6106384fa5dc0cf22263aeb90",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3819.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3819/R1-rich-content-mixed-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_MIXED_TEXT_VISIBLE=1` `R1_MIXED_IMAGE_PREVIEW_H5=1` `R1_PURE_IMAGE_BLOCK_ONLY=1` `R1_MULTI_ORDER_PRESERVED=1` `R1_URL_NORMALIZED=1` `R1_WEAPP_TEXT_VISIBLE=1` `R1_WEAPP_PREVIEW_CALLED=1` `R1_LEGACY_REGEX_DROPS=1` `R1_VITEST_EXIT` 归零",
+      "actual": "R1_MIXED_TEXT_VISIBLE=1 R1_MIXED_IMAGE_PREVIEW_H5=1 R1_PURE_IMAGE_BLOCK_ONLY=1 R1_MULTI_ORDER_PRESERVED=1 R1_URL_NORMALIZED=1 R1_WEAPP_TEXT_VISIBLE=1 R1_WEAPP_PREVIEW_CALLED=1 R1_LEGACY_REGEX_DROPS=1 R1_VITEST_EXIT=0",
+      "expected": "9 个 token 取断言列值",
+      "negative": "混合段落丢文字 → `R1_MIXED_TEXT_VISIBLE` 归零；纯图片段落多出空 html 段/不可预览 → `R1_PURE_IMAGE_BLOCK_ONLY` 归零；多图顺序或计数错乱 → `R1_MULTI_ORDER_PRESERVED` 归零；相对 URL 未归一化 → `R1_URL_NORMALIZED` 归零；H5 点击无预览/当前图错 → `R1_MIXED_IMAGE_PREVIEW_H5` 归零；weapp 文字不可见或 previewImage 未调用 → `R1_WEAPP_TEXT_VISIBLE` 归零/`R1_WEAPP_PREVIEW_CALLED` 归零；无法检出旧正则漏文本 → `R1_LEGACY_REGEX_DROPS` 归零；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "R1_LEGACY_REGEX_DROPS=1 命中（旧正则对混合段落丢失 AAA / 33光标测试 BBB），其余负例 token 均按期望保持 1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3819.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3819/R2-lint-regression-build-h5.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ESLINT_EXIT=0` `R2_ESLINT_UNDEF=0` `R2_REGRESSION_TESTS=3` `R2_REGRESSION_EXIT=0` `R2_BUILD_H5_EXIT=0`",
+      "actual": "R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_REGRESSION_TESTS=3 R2_REGRESSION_EXIT=0 R2_BUILD_H5_EXIT=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 `no-undef` 非 0；回归失败或回归文件数非 3；fresh H5 构建失败；跑全量 smoke/全量 Go 测试 → 对应 token 非期望值",
+      "negative_result": "所有负例检查通过：ESLint no-undef=0、3 个定向回归全部通过、fresh build:h5 exit 0，未出现全量 smoke/全量 Go 痕迹。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3819.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3819/R3-build-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_BUILD_WEAPP_EXIT=0` `R3_WXML_NATIVE_TAGS=0`",
+      "actual": "R3_BUILD_WEAPP_EXIT=0 R3_WXML_NATIVE_TAGS=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "weapp 构建失败/复用旧 dist/缺 app.json；wxml 命中原生 HTML 交互/媒体标签（排除 base.wxml）→ 对应 token 非期望值",
+      "negative_result": "所有负例检查通过：fresh build:weapp exit 0、dist-weapp/app.json 存在、wxml 原生标签探针计数 0。",
+      "pass": true
+    }
+  ]
+}
