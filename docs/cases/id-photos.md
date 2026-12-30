@@ -322,7 +322,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 |------|-----------------|----------------|
 | 证件照上传（三张） | ✅ | ✅ |
 | 自拍采集界面（图+视频） | ✅ | ✅（小程序相机组件，采集照常） |
-| 自拍数据存储 `face_captures/{userID}/` | ✅ 长期保存 | ✅ 长期保存（GC 豁免） |
+| 自拍数据存储 `face_captures/{userID}/` | ✅ 审核完成后删除（零宽限期，未审核期间保留且 GC 豁免；#3827） | ✅ 同左 |
 | 身份证信息提取（OCR，#1782） | ✅（腾讯云 OCR） | ❌ 跳过（人工看照片） |
 | 生物特征比对（人脸） | ✅（E证通跳转 / 慧眼 FaceID） | ❌ 跳过 → **人工审核** |
 | 核身确认 | 自动（method=tencent） | 人工（method=manual） |
@@ -394,9 +394,9 @@ none（未上传证件照）
 - 人脸识别页（weapp）：全屏 Camera 前摄预览 + 快门（拍照帧 → 过渡界面[确认照片 + 重新拍摄/继续录视频] → 录像 5s → 最后 2s 随机动作引导 → 停止）→ 分离上传 → 自动返回编辑资料页
 - 人脸识别页（H5）：卡片式上传（FaceCaptureUploader，自拍照片 + 动态视频，下期统一为前摄引导）
 
-**隐私声明**（注册/核身页明示）：自拍数据用途（实名核身）+ 存储期限（长期保存）+ 隐私政策链接；生物特征数据合规留存。
+**隐私声明**（注册/核身页明示）：自拍数据用途（实名核身）+ 存储期限（**审核完成后删除，零宽限期**；未审核期间保留，见 #3827）+ 隐私政策链接；生物特征数据合规留存（审核结论/摘要元数据长期保留，原始照片/视频不长期保留）。
 
-**采集界面一致性**：无论腾讯云是否配置，顾客端核身页均出现自拍采集界面（#1811：weapp 全屏 Camera 前摄引导 + 快门拍照录像；H5 卡片式上传，自拍照片 + 可选视频）；weapp 在拍照与录像之间新增过渡界面（确认照片 + 点击继续），录像阶段随机提示 1 个动作（眨眨眼/左右转头/张嘴/微笑）；自拍数据上传至 `face_captures/{userID}/`（长期保存，GC 豁免），配置缺失时采集照常进行，仅跳过自动比对。
+**采集界面一致性**：无论腾讯云是否配置，顾客端核身页均出现自拍采集界面（#1811：weapp 全屏 Camera 前摄引导 + 快门拍照录像；H5 卡片式上传，自拍照片 + 可选视频）；weapp 在拍照与录像之间新增过渡界面（确认照片 + 点击继续），录像阶段随机提示 1 个动作（眨眨眼/左右转头/张嘴/微笑）；自拍数据上传至 `face_captures/{userID}/`（**未审核期间保留且 GC 豁免；审核完成（通过或驳回）后立即删除，#3827**），配置缺失时采集照常进行，仅跳过自动比对。
 
 **动作池与随机规则**（#1815）：
 - weapp 人脸核身采集使用随机动作提示替代固定眨眼引导，用于活体防伪（防录制固定眨眼视频绕过检测）
@@ -464,7 +464,22 @@ none（未上传证件照）
 ## 已知缺口
 - 未定义身份证过期/重新认证机制（首次上传即永久有效）——#1807 起记录有效期 id_card_expire（员工填写），到期提醒/重认证机制未定义
 - 未定义 OCR 自动识别（身份信息全靠人工查看）→ #1782 已 accepted
-- 未定义存储清理策略（旧文件被替换后残留于 media storage）
+- 未定义存储清理策略（旧文件被替换后残留于 media storage）——#3827 仅覆盖**审核完成后**的身份媒体主动删除；替换/删除旧文件的孤儿回收仍由既有媒体登记/GC 机制承担（存量历史审核完成数据不回溯，见下）
+
+## 审核完成后媒体删除（#3827，Owner 2026-12-30 规则变更）
+
+> **规则变更**：此前提到的「长期保存/GC 豁免」仅适用于**未审核（pending）**期间。审核完成后（approve 或 reject 结果提交）立即删除实名认证上传的照片与视频。**零宽限期**，无申诉保留窗口/延期删除；本规则取代旧文档中「审核后仍长期保留」的表述。**存量不回溯**：本规则只对部署后新完成的审核生效；部署前已审核完成的历史媒体不回溯清理（需 Owner 另行授权与执行计划）。
+
+- **删除时机**：`POST /api/admin/face-review/:batchId` 的 approve/reject 在审核结果落库的同一 DB 事务中完成媒体列清空、`media_assets` 登记删除与清理任务写入；事务提交后同步尝试物理删除。零宽限期（`grace_days=0`）。
+- **删除范围（按 `face_capture_batches.kind`）**：
+  - `registration` / `identity` / 空或未知（primary）：清空 `users.id_photo_front`、`users.id_photo_back`，删除该用户 `face_capture_batches.id` 关联的 `media_assets(source_type='face_capture')` 对象与该用户前缀 `face_captures/{userID}/` 下的对象；不触碰 `id_photo_other`。
+  - `second_doc`：仅清空 `users.id_photo_other` 并删除对应 `media_assets(source_type='id_photo')` 对象；不触碰身份证正反面与 `face_captures/`。
+- **保留元数据**：审核结论、批次状态/审核人/时间、驳回原因/驳回类型、实名 5 项、`id_photo_other_verified` / `id_photo_other_type`（second_doc approve）、实名五态与第二证件状态派生结果保留；媒体仅保留摘要 `{source_type, file_type, size_bytes, sha256, key_ref}`，写入审计快照 `media_purge`（`{policy:"delete_after_review", grace_days:0, media:[...]}`）。`key_ref` 为存储键 SHA-256 前 16 位摘要，**不含原始存储 key/URL**；新快照不再写原始 `second_doc_photo` / `latest_face_capture_media_keys`（历史快照只读兼容）。
+- **持久化任务与失败语义**：清理任务落表 `identity_media_purge_tasks`（`idempotency_key='batch:'+batch_id` 唯一、`payload`、`status=pending|done|failed`、`attempts`、`last_error`、`completed_at`）。物理删除失败时保留 `pending`、`attempts++`、记录 `last_error`，并打印 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（含 `task`/`user`/`key_ref`，不含原始 key），由 5 分钟调度器重试；重试耗尽（`attempts >= 10`）转 `failed`，写 `audit_logs action=identity_media_purge_failed` 并打 `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`。**绝不静默吞错**；存储删除失败不回滚已提交的审核业务结果（列已清、任务持久化、可观测可重试）。
+- **驳回后重传**：驳回同样立即删除旧媒体；编辑资料页不残留旧缩略图，显示「审核未通过 + 驳回原因 + 重新提交/发起人脸识别 CTA」。实名派生优先级：`face_verified=true` → `verified`（媒体已清理仍保持已认证）；最新有效人脸批次为真实 `rejected`（非自动作废 reason）→ `rejected` + 原原因（即使证件照已清理）；其余才按证件正反面是否齐全派生 `none`。第二证件：`id_photo_other_verified=true` → `approved`；最新 `second_doc` 真实驳回 → `rejected` + 原因（即使 `id_photo_other` 已清空）；再按空照片 → `none` 等。
+- **已认证用户重提第二证件（`face_verified` 豁免）**：`POST /api/user/id-photo` `side=other` 的前置「需先上传身份证正反面」对 `face_verified=true` 用户**豁免**（正反面已因审核完成被删除）；未认证用户仍保持 #2039 原前置。前端 `gateSecondDoc` 与提示同步对 `face_verified=true` 豁免，避免已认证用户被卡死。
+- **与媒体 GC 边界**：仅按 kind/source_type/source_id 与 `face_captures/{userID}/` 精确/前缀删除；既有 30 天孤儿 GC 与 agreement 豁免不变，未审核身份素材继续 GC 豁免；不误删其他用户、`content_image`/`avatar`/`instrument_media` 等非实名业务资产。
+- **迁移**：新增表 `identity_media_purge_tasks` 与 `media_assets.content_sha256`（可空，历史数据可 `unavailable`），up/down 成对，模型加入 `modelsToValidate` 与 `defaultMigrationArtifacts`（版本 `20261230001`）。
 
 ---
 
@@ -539,7 +554,7 @@ PC 实名审核队列（`/face-review`）的展示列与待审集合按以下口
 ## 证件照变更与认证重置（#3517）
 
 1. **已认证后替换/删除 front 或 back**（全部入口一致：用户 `POST/DELETE /api/user/id-photo`、管理员 `POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换、`PUT /api/admin/user-management/:id`）：同事务重置 `face_verified=false`、`face_verified_at=nil`、`face_verify_method=nil`；作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason `证件已变更，请重新采集`；`second_doc` pending 保留）；写 `identity_invalidated` 审计（reason `id_photo_<side>_changed|deleted`）并通知「证件已变更，需重新核身」；**不创建新批次**（#3836，取消 #3166 回流），必须重新完成人脸采集并审核通过后才恢复实名。
-2. **删除任一面后状态回退**：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）派生 `none`，不满足实名条件；编辑资料页立即显示置灰占位「上传身份证正反面后开启实名认证」，无已认证绿卡。
+2. **删除任一面后状态回退**：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）派生 `none`，不满足实名条件；编辑资料页立即显示置灰占位「上传身份证正反面后开启实名认证」，无已认证绿卡。**例外（#3827）**：审核完成后媒体清理导致证件照缺失时，`face_verified=true` 仍派生 `verified`（不退化 `none`）；真实驳回后的 `rejected` + 原因同样保留，不因照片清理丢失。
 3. **替换后状态**：双面齐 → `id_verify_status=uploaded`（等待重新人脸采集），任一面缺失 → `none`；仅当新的 `POST /api/user/face-capture` 批次提交（晚于最近失效）后派生 `pending_review`；`GET /api/users/me` 即时反映。
 4. **第二证件（other）独立**：替换第二证件 → `id_photo_other_verified=false` + 待审核 `second_doc` 批次（幂等保留 pending），**不改变 `face_verified`**；删除第二证件 → 清空照片 + `id_photo_other_verified=false` + 拒绝 pending `second_doc` 批次，**不改变 `face_verified`**；编辑资料页删除/替换第二证件刷新 `/api/users/me` 并保留已认证绿卡。
 5. **同值不误重置**：`PUT /api/users/me` 与管理员 `PUT /api/admin/user-management/:id` 按归一化 key 比较，同值重提交不写列、不重置、不写审计/通知、不新建批次（#1807 语义保持）；管理员 PUT 仅有同值照片字段时返回 `code:20000` 成功 no-op。
@@ -554,4 +569,4 @@ Owner 明确（2026-12-30，A10 审核界面）：PC「平台管理 → 实名�
 - **审核对话框标题**：按 `kind` 为「审核实名核身」（`registration`/缺省/未知）、「审核身份证复审」（`identity`）、「审核第二证件复审」（`second_doc`），不再使用旧「通过…」标题；驳回对话框标题保持「驳回实名核身审核」/「驳回身份证复审」/「驳回第二证件复审」。
 - **审核对话框按钮**：底部仅「拒绝」（`data-testid="review-reject"`）与「通过」（`data-testid="approve-submit"`）两个操作按钮；「通过」保留既有门控与载荷——注册核身必须勾选姓名一致（默认未勾选、未勾选禁用）、未采录批次必填 5 项实名信息、`second_doc` 无需姓名确认（既有规则）；点击通过直接提交通过并关闭审核对话框、刷新队列。
 - **拒绝再弹驳回框**：点「拒绝」叠出既有驳回对话框（审核对话框仍保留在下层）；驳回类型/原因/文案不变（注册核身与身份证复审 5 类、`second_doc` 仅 2 类；仅「其他（见审核备注）」必填原因）；取消驳回只关闭驳回对话框并回到审核对话框；确认驳回成功后关闭两层对话框并刷新队列。
-- **不变量**：待审核列表/认证对象列/审核历史/状态文案、权限（`SysPermUserUpdate`）与审计留痕不变；顾客侧文案与通知不变；前置门禁（第一证件未通过时第二证件无审核入口）与审核后媒体删除按配套需求单实现，不在本单范围；既有历史用例 #1807/#3298/#3547/#3560/#3603/#3604 语义保持。
+- **不变量**：待审核列表/认证对象列/审核历史/状态文案、权限（`SysPermUserUpdate`）与审计留痕不变；顾客侧文案与通知不变；前置门禁（第一证件未通过时第二证件无审核入口）不变；审核后媒体删除由 #3827 实现（见「审核完成后媒体删除（#3827）」）；既有历史用例 #1807/#3298/#3547/#3560/#3603/#3604 语义保持。
