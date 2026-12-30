@@ -1,0 +1,15 @@
+# build=1.0.ef7ca5d866ad # commit=ef7ca5d866ad340ec124697289daa41fd7f3ec7d # dirty=false
+# R4 真实 DOM：esbuild 打包真实 App（BrowserRouter），http server 下分别渲染 /staff 与 /technician-profiles
+# harness rc=0 日志：tmp/verify-2393/r4-dom.log
+# r4 staff path=/staff menu_len=28 tech path=/technician-profiles errors=
+DOM_ERRORS=0
+DOM_MENU_NO_TECH_PROFILES=1
+DOM_ROUTE_TECH_PROFILES_404=1
+DOM_STAFF_ROUTE_OK=1
+TECH_PROFILES_PAGE_FILE_ABSENT=1
+VERIFY_HIT=45
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
