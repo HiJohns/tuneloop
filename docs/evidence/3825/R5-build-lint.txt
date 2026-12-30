@@ -1,0 +1,45 @@
+# build=1.0.1fd4fac328c7 # commit=1fd4fac328c768d5bb58c2ef1b1b4dc31584cad0 # dirty=false
+# #3825 R5：PC/mobile ESLint + PC vite build + mobile H5/weapp build + weapp wxml 原生 HTML 标签探针
+# pc eslint exit=0 errors=0
+R5_PC_ESLINT_EXIT=0
+R5_PC_ESLINT_ERRORS=0
+# pc-build: - Using dynamic import() to code-split the application
+# pc-build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+# pc-build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+# pc-build: ✓ built in 42.38s
+# pc-build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798632801919 hold_ms=43627
+R5_PC_BUILD_EXIT=0
+R5_PC_BUILD_INDEX=1
+# mobile-eslint:   598:101  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint:   599:96   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint:   601:85   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint:   608:80   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint:   617:80   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint:   621:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                         i18n/no-hardcoded-ui-string
+# mobile-eslint: 
+# mobile-eslint: ✖ 51 problems (0 errors, 51 warnings)
+# mobile-eslint: 
+# mobile-eslint: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798632828392 hold_ms=2779
+R5_MOBILE_ESLINT_EXIT=0
+# h5-build: - Using dynamic import() to code-split the application
+# h5-build: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+# h5-build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+# h5-build: ✓ built in 38.76s
+# h5-build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798632922165 hold_ms=40017
+R5_MOBILE_H5_BUILD_EXIT=0
+# weapp-build: 
+# weapp-build: Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp-build:   npx update-browserslist-db@latest
+# weapp-build:   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp-build: Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+# weapp-build:   npx update-browserslist-db@latest
+# weapp-build:   Why you should do it regularly: https://github.com/browserslist/update-db#readme
+# weapp-build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798633048371 hold_ms=113061
+R5_WEAPP_BUILD_EXIT=0
+R5_WEAPP_NO_RAW_HTML=1
+VERIFY_HIT=56
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
