@@ -24,7 +24,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_DOCS_OK=1` `R1_DOCS_FILES=5` `R1_ABSTRACT_RAW_KEY_ABSENT=1`",
       "actual": "R1_DOCS_OK=1 R1_DOCS_FILES=5 R1_ABSTRACT_RAW_KEY_ABSENT=1 R1_EXIT=0 RESULT: PASS",
       "expected": "3 个 token 取断言列值",
-      "negative": "任一文档缺 #3827/删除/重试/豁免锚点或丢失 #3836 语义 → `R1_DOCS_OK` 归零或 `R1_DOCS_FILES` 非 5；新快照仍写原始 `second_doc_photo`/`latest_face_capture_media_keys` → `R1_ABSTRACT_RAW_KEY_ABSENT` 归零；文档仍含旧自相矛盾派生（`none 优先于 face_verified` / `证件不齐…派生 none` / `审核驳回保留用户照片`）→ R1_DOCS_OK 归零",
+      "negative": "任一文档缺 #3827/删除/重试/豁免锚点或丢失 #3836 语义 → `R1_DOCS_OK` 归零或 `R1_DOCS_FILES` 非 5；新快照仍写原始 `second_doc_photo`/`latest_face_capture_media_keys` → `R1_ABSTRACT_RAW_KEY_ABSENT` 归零",
       "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
       "pass": true
     },
@@ -38,7 +38,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_HANDLERS_TESTS_PASS=1` `R2_PRIMARY_APPROVE_PURGED=1` `R2_PRIMARY_REJECT_PURGED=1` `R2_SECOND_DOC_APPROVE_PURGED=1` `R2_SECOND_DOC_REJECT_PURGED=1` `R2_AUDIT_NO_RAW_KEY=1` `R2_FAILURE_RETRY_VISIBLE=1` `R2_ISOLATION_INTACT=1` `R2_STATUS_DERIVATION_OK=1` `R2_SECOND_DOC_RESUBMIT_ALLOW=1`",
       "actual": "R2_HANDLERS_TESTS_PASS=1 R2_PRIMARY_APPROVE_PURGED=1 R2_PRIMARY_REJECT_PURGED=1 R2_SECOND_DOC_APPROVE_PURGED=1 R2_SECOND_DOC_REJECT_PURGED=1 R2_AUDIT_NO_RAW_KEY=1 R2_FAILURE_RETRY_VISIBLE=1 R2_ISOLATION_INTACT=1 R2_STATUS_DERIVATION_OK=1 R2_SECOND_DOC_RESUBMIT_ALLOW=1 R2_EXIT=0 RESULT: PASS",
       "expected": "10 个 token 取断言列值",
-      "negative": "审核后媒体/列/登记未清 → 对应 PURGED 归零；快照含原始 key → `R2_AUDIT_NO_RAW_KEY` 归零；删除失败静默 → `R2_FAILURE_RETRY_VISIBLE` 归零；误删其他资产 → `R2_ISOLATION_INTACT` 归零；派生退化/原因丢失/verified 下单或免押被误拦 → `R2_STATUS_DERIVATION_OK` 归零；verified 重提第二证件被 40902 拒 → `R2_SECOND_DOC_RESUBMIT_ALLOW` 归零；测试失败或 #3836 guard 失效 → `R2_HANDLERS_TESTS_PASS` 归零；second_doc 快照 media_purge.media 混入未删除的核身素材 → 快照作用域回归断言/测试失败（R2_HANDLERS_TESTS_PASS 归零）",
+      "negative": "审核后媒体/列/登记未清 → 对应 PURGED 归零；快照含原始 key → `R2_AUDIT_NO_RAW_KEY` 归零；删除失败静默 → `R2_FAILURE_RETRY_VISIBLE` 归零；误删其他资产 → `R2_ISOLATION_INTACT` 归零；派生退化/原因丢失/verified 下单或免押被误拦 → `R2_STATUS_DERIVATION_OK` 归零；verified 重提第二证件被 40902 拒 → `R2_SECOND_DOC_RESUBMIT_ALLOW` 归零；测试失败或 #3836 guard 失效 → `R2_HANDLERS_TESTS_PASS` 归零",
       "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
       "pass": true
     },
@@ -52,7 +52,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_SERVICE_TESTS_PASS=1` `R3_MIGRATION_OK=1` `R3_SCHEMA_VALIDATE_REGISTERED=1` `R3_RETRY_EXHAUST_ALERT=1` `R3_GC_UNREVIEWED_KEEP=1` `R3_GC_BUSINESS_INTACT=1`",
       "actual": "R3_SERVICE_TESTS_PASS=1 R3_MIGRATION_OK=1 R3_SCHEMA_VALIDATE_REGISTERED=1 R3_RETRY_EXHAUST_ALERT=1 R3_GC_UNREVIEWED_KEEP=1 R3_GC_BUSINESS_INTACT=1 R3_EXIT=0 RESULT: PASS",
       "expected": "6 个 token 取断言列值",
-      "negative": "重试耗尽无 failed/审计/ERROR → `R3_RETRY_EXHAUST_ALERT` 归零；迁移缺 up/down、误用 20261230001 或表列缺失 → `R3_MIGRATION_OK` 归零；模型/工件未登记 → `R3_SCHEMA_VALIDATE_REGISTERED` 归零；GC 误删未审核/业务资产 → 对应 token 归零；测试失败 → `R3_SERVICE_TESTS_PASS` 归零；DualStorage primary 缺失时跳过删除本地冷备 → TestIdentityMediaPurge3827DualStorageDeletesLocalColdBackup 失败（R3_SERVICE_TESTS_PASS 归零）",
+      "negative": "重试耗尽无 failed/审计/ERROR → `R3_RETRY_EXHAUST_ALERT` 归零；迁移缺 up/down、误用 20261230001 或表列缺失 → `R3_MIGRATION_OK` 归零；模型/工件未登记 → `R3_SCHEMA_VALIDATE_REGISTERED` 归零；GC 误删未审核/业务资产 → 对应 token 归零；测试失败 → `R3_SERVICE_TESTS_PASS` 归零",
       "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
       "pass": true
     },
