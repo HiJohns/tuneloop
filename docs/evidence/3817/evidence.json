@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3817,
-  "build": "1.0.39ed309268b6",
-  "commit": "39ed309268b660cf6ea3f83d6544c8f0f64313ef",
+  "build": "1.0.fb1de9415137",
+  "commit": "fb1de9415137c807f41f990e9860f504088614a3",
   "dirty": false,
   "plan_sha256": "e1b662a0e318c2fdf4ec66b6a5503b27d65c018af747eb9f3b20a9c7b92d9647",
   "environment": "heavy node worktree (branch issue-3817, base origin/develop 48b61b944); Node v22.23.5; headless Chromium DOM render via esbuild; heavy-run.sh --scope host",

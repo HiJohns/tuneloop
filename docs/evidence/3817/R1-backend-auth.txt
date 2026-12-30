@@ -1,26 +1,26 @@
-# build=1.0.39ed309268b6 # commit=39ed309268b660cf6ea3f83d6544c8f0f64313ef # dirty=false
+# build=1.0.fb1de9415137 # commit=fb1de9415137c807f41f990e9860f504088614a3 # dirty=false
 R1_GO_BUILD_EXIT=0
 # CHECK:R1_GO_BUILD_EXIT=OK
 # --- cd backend && go test ./handlers -run TestSettlementReceiverAuth_3817 -count=1 -v (exit=0) ---
 [WARNING] No .env file found in common paths
 TEST_DB_NAME=tuneloop_test_3817
 TEST_DB_WORKER=0
-2026/12/30 21:47:15 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817 sslmode=disable
+2026/12/30 22:44:56 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817 sslmode=disable
 [test-template] migrations replayed: files=447 up=241 statements=1902 create_table=14 create_index=0 index_guard=304 dml_guard=55 alter_table=1043 add_column=6 version=20261230002
 Built test template tuneloop_test_template
-2026/12/30 21:47:26 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817
-2026/12/30 21:47:26 [DB] Connected to database 'tuneloop_test_3817'
+2026/12/30 22:45:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817
+2026/12/30 22:45:13 [DB] Connected to database 'tuneloop_test_3817'
 === RUN   TestSettlementReceiverAuth_3817
-2026/12/30 21:47:27 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817 sslmode=disable
-2026/12/30 21:47:27 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817
-2026/12/30 21:47:27 [DB] Connected to database 'tuneloop_test_3817'
+2026/12/30 22:45:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817 sslmode=disable
+2026/12/30 22:45:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3817
+2026/12/30 22:45:13 [DB] Connected to database 'tuneloop_test_3817'
 
-2026/12/30 21:47:27 [32m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/testfixtures/db.go:409 [33mSLOW SQL >= 200ms
-[0m[31;1m[674.507ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/30 22:45:14 [32m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/testfixtures/db.go:409 [33mSLOW SQL >= 200ms
+[0m[31;1m[760.415ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
     settlement_receiver_auth_3817_test.go:183: R1_AUTH_CREATE_OK=200
-    settlement_receiver_auth_3817_test.go:192: SCENE=psr_d6e14a807d1ba2f02868b2ed PAGE=pages-weapp/settlement-receiver-auth/index CHECK_PATH=false
+    settlement_receiver_auth_3817_test.go:192: SCENE=psr_1ef68199d946b3dc71f34aad PAGE=pages-weapp/settlement-receiver-auth/index CHECK_PATH=false
     settlement_receiver_auth_3817_test.go:197: R1_SCENE_PREFIX_OK=1
-2026/12/30 21:47:27 [SettlementReceiverAuth] wxacode generation failed merchant=044af175-252a-4977-81ef-c3540239fac4: wxacode error: stub wxacode failure (errcode=50001)
+2026/12/30 22:45:14 [SettlementReceiverAuth] wxacode generation failed merchant=0c784477-5dbf-4cc9-9420-795f482691bc: wxacode error: stub wxacode failure (errcode=50001)
     settlement_receiver_auth_3817_test.go:211: R1_WXACODE_FAIL_SURFACED=500
     settlement_receiver_auth_3817_test.go:225: R1_CONFIRM_PENDING_OK=200
     settlement_receiver_auth_3817_test.go:237: R1_CONFIRM_FORGED_OPENID_IGNORED=1
@@ -32,43 +32,43 @@ Built test template tuneloop_test_template
     settlement_receiver_auth_3817_test.go:290: R1_CANCEL_IDEMPOTENT=200
     settlement_receiver_auth_3817_test.go:296: R1_CONFIRM_CANCELLED_REJECTED=400
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.322ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'da2e9115-ea98-4f5b-9c62-49b4f7019c16' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.400ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '94b57571-86e2-4a7d-9c2b-2dee5beaa609' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
     settlement_receiver_auth_3817_test.go:308: R1_PUT_PERSONAL_MANUAL_REJECTED=400
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.276ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'da2e9115-ea98-4f5b-9c62-49b4f7019c16' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.349ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '94b57571-86e2-4a7d-9c2b-2dee5beaa609' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
     settlement_receiver_auth_3817_test.go:322: R1_PUT_PERSONAL_REQUIRES_AUTH=400
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.327ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'da2e9115-ea98-4f5b-9c62-49b4f7019c16' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
-2026/12/30 21:47:27 [SettlementConfig] created merchant=044af175-252a-4977-81ef-c3540239fac4 receiver=personal_openid/wx-o****7890 ratio=15.00 enabled=true
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.783ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '94b57571-86e2-4a7d-9c2b-2dee5beaa609' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [SettlementConfig] created merchant=0c784477-5dbf-4cc9-9420-795f482691bc receiver=personal_openid/wx-o****7890 ratio=15.00 enabled=true
     settlement_receiver_auth_3817_test.go:334: R1_PUT_PERSONAL_WITH_AUTH_OK=200
     settlement_receiver_auth_3817_test.go:343: R1_PUT_PERSONAL_RESPONSE_MASKED=1
     settlement_receiver_auth_3817_test.go:354: R1_GET_PERSONAL_NO_RAW_OPENID=1
-2026/12/30 21:47:27 [SettlementConfig] updated merchant=044af175-252a-4977-81ef-c3540239fac4 receiver=personal_openid/wx-o****7890 ratio=20.00 enabled=false
+2026/12/30 22:45:14 [SettlementConfig] updated merchant=0c784477-5dbf-4cc9-9420-795f482691bc receiver=personal_openid/wx-o****7890 ratio=20.00 enabled=false
     settlement_receiver_auth_3817_test.go:364: R1_PUT_PERSONAL_KEEP_EXISTING_OK=200
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.424ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '7c88b5b9-2577-4aa9-9248-f9e88c3604b9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.633ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'f77800d7-1cdc-4e08-bfb7-1a1f293ae7f9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
     settlement_receiver_auth_3817_test.go:381: R1_PUT_PERSONAL_KEEP_WITHOUT_EXISTING_REJECTED=400
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.374ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '7c88b5b9-2577-4aa9-9248-f9e88c3604b9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.257ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'f77800d7-1cdc-4e08-bfb7-1a1f293ae7f9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:397 [35;1mrecord not found
-[0m[33m[0.316ms] [34;1m[rows:0][0m SELECT * FROM "settlement_receiver_auths" WHERE id = 'edeaba7a-cbba-4686-a455-5a7a554180a4' AND tenant_id = '7c88b5b9-2577-4aa9-9248-f9e88c3604b9' ORDER BY "settlement_receiver_auths"."id" LIMIT 1
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:397 [35;1mrecord not found
+[0m[33m[0.333ms] [34;1m[rows:0][0m SELECT * FROM "settlement_receiver_auths" WHERE id = 'f7da8b2e-7265-4751-a7fb-3603d114d039' AND tenant_id = 'f77800d7-1cdc-4e08-bfb7-1a1f293ae7f9' ORDER BY "settlement_receiver_auths"."id" LIMIT 1
     settlement_receiver_auth_3817_test.go:392: R1_PUT_CROSS_MERCHANT_AUTH_REJECTED=400
 
-2026/12/30 21:47:27 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
-[0m[33m[0.320ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = '7c88b5b9-2577-4aa9-9248-f9e88c3604b9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
-2026/12/30 21:47:27 [SettlementConfig] created merchant=b5e66f33-9cdd-402d-ac90-525a5dcc5a72 receiver=merchant/1900003817 ratio=5.00 enabled=true
+2026/12/30 22:45:14 [31;1m/home/coder/.cache/opencode-worktrees/tuneloop/wt-3817/backend/handlers/billing.go:374 [35;1mrecord not found
+[0m[33m[0.373ms] [34;1m[rows:0][0m SELECT * FROM "merchant_settlement_configs" WHERE tenant_id = 'f77800d7-1cdc-4e08-bfb7-1a1f293ae7f9' ORDER BY "merchant_settlement_configs"."id" LIMIT 1
+2026/12/30 22:45:14 [SettlementConfig] created merchant=6c22b89d-5a03-4419-90a4-98291bb84b9a receiver=merchant/1900003817 ratio=5.00 enabled=true
     settlement_receiver_auth_3817_test.go:403: R1_EXISTING_MERCHANT_TYPE_OK=200
     settlement_receiver_auth_3817_test.go:409: R1_CROSS_MERCHANT_SCOPE=404
     settlement_receiver_auth_3817_test.go:419: R1_MIGRATION_TABLE_OK=1
---- PASS: TestSettlementReceiverAuth_3817 (0.87s)
+--- PASS: TestSettlementReceiverAuth_3817 (1.04s)
 PASS
-ok  	tuneloop-backend/handlers	12.957s
+ok  	tuneloop-backend/handlers	18.110s
 # go-test-guard exit=0
 TESTS_EXECUTED=1
 TESTS_PASSED=1
