@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 3834,
+  "build": "1.0.cba6fc0ae145",
+  "commit": "cba6fc0ae14521e3b2c4daaf49e00477f1f5a807",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3834.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3834/R1-batch-return-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_H5_BATCH_REPLACE_BACK=1` `R1_H5_BATCH_CART_CLEARED=1` `R1_H5_EMPTY_HEADER_BACK=1` `R1_H5_EMPTY_ACTIONS=1` `R1_H5_EMPTY_BOTTOM_NAV=1` `R1_WEAPP_BATCH_REDIRECT=1` `R1_WEAPP_EMPTY_ACTIONS=1` `R1_WEAPP_EMPTY_BOTTOM_NAV=1` `R1_LEGACY_PUSH_BACK_TO_CHECKOUT=1` `R1_VITEST_EXIT=0`",
+      "actual": "R1_H5_BATCH_REPLACE_BACK=1 R1_H5_BATCH_CART_CLEARED=1 R1_H5_EMPTY_HEADER_BACK=1 R1_H5_EMPTY_ACTIONS=1 R1_H5_EMPTY_BOTTOM_NAV=1 R1_WEAPP_BATCH_REDIRECT=1 R1_WEAPP_EMPTY_ACTIONS=1 R1_WEAPP_EMPTY_BOTTOM_NAV=1 R1_LEGACY_PUSH_BACK_TO_CHECKOUT=1 R1_VITEST_EXIT=0",
+      "expected": "10 个 token 取断言列值",
+      "negative": "旧 push 返回落 `/checkout` → `R1_H5_BATCH_REPLACE_BACK` 归零；空态裸文本无出口 → `R1_H5_EMPTY_HEADER_BACK`/`R1_H5_EMPTY_ACTIONS`/`R1_H5_EMPTY_BOTTOM_NAV` 归零；weapp 未 redirect → `R1_WEAPP_BATCH_REDIRECT` 归零；weapp 空态无出口 → `R1_WEAPP_EMPTY_ACTIONS`/`R1_WEAPP_EMPTY_BOTTOM_NAV` 归零；负例不能区分 push → `R1_LEGACY_PUSH_BACK_TO_CHECKOUT` 归零；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "所有负例检查通过：旧 push 负例夹具从 /payment 返回落 /checkout（命中负例路径），空态出口/底栏与 weapp redirect 的 token 均按期望保持 1，vitest exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3834.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3834/R2-lint-regression-build-h5.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ESLINT_EXIT=0` `R2_ESLINT_UNDEF=0` `R2_REGRESSION_TESTS=3` `R2_REGRESSION_EXIT=0` `R2_BUILD_H5_EXIT=0`",
+      "actual": "R2_ESLINT_EXIT=0 R2_ESLINT_UNDEF=0 R2_REGRESSION_TESTS=3 R2_REGRESSION_EXIT=0 R2_BUILD_H5_EXIT=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 `no-undef` 非 0；回归失败或回归文件数非 3；fresh H5 构建失败；跑全量 smoke/全量 Go 测试 → 对应 token 非期望值",
+      "negative_result": "所有负例检查通过：ESLint no-undef=0、3 个定向回归全部通过、fresh build:h5 exit 0，未出现全量 smoke / 全量 Go 测试痕迹。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3834.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3834/R3-build-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_BUILD_WEAPP_EXIT=0` `R3_WXML_NATIVE_TAGS=0`",
+      "actual": "R3_BUILD_WEAPP_EXIT=0 R3_WXML_NATIVE_TAGS=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "weapp 构建失败/复用旧 dist/缺 app.json；wxml 命中原生 HTML 交互/媒体标签（排除 base.wxml）→ 对应 token 非期望值",
+      "negative_result": "所有负例检查通过：fresh build:weapp exit 0，dist-weapp/app.json 存在，wxml 原生 HTML 交互/媒体标签命中 0（排除 base.wxml）。",
+      "pass": true
+    }
+  ]
+}
