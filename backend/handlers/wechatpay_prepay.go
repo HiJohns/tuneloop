@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -53,6 +54,23 @@ type PrepayData struct {
 	Package    string `json:"package,omitempty"`
 	SignType   string `json:"sign_type,omitempty"`
 	PaySign    string `json:"pay_sign,omitempty"`
+}
+
+// createPendingDamageRecord closes any stale pending damage records for the
+// order and inserts the new pending record inside one transaction. Locking the
+// order row serializes concurrent prepay calls for the same order.
+func createPendingDamageRecord(db *gorm.DB, record *models.OrderPaymentRecord, orderID string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var locked models.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Select("id").Where("id = ?", orderID).First(&locked).Error; err != nil {
+			return err
+		}
+		if err := closePendingDamagePaymentRecords(tx, orderID, ""); err != nil {
+			return err
+		}
+		return tx.Create(record).Error
+	})
 }
 
 func PrepayOrder(c *gin.Context) {
@@ -596,8 +614,14 @@ func PrepayOrder(c *gin.Context) {
 			}
 			record.Method = strPtr("native")
 			record.CodeURL = &result.CodeURL
-			if err := db.Create(&record).Error; err != nil {
-				log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+			var saveErr error
+			if req.OrderType == "damage" {
+				saveErr = createPendingDamageRecord(db, &record, effectiveOrderID)
+			} else {
+				saveErr = db.Create(&record).Error
+			}
+			if saveErr != nil {
+				log.Printf("[PrepayOrder] failed to save payment record: %v", saveErr)
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
@@ -638,8 +662,14 @@ func PrepayOrder(c *gin.Context) {
 		}
 		record.Method = strPtr("jsapi")
 		record.PrepayID = &result.PrepayID
-		if err := db.Create(&record).Error; err != nil {
-			log.Printf("[PrepayOrder] failed to save payment record: %v", err)
+		var saveErr error
+		if req.OrderType == "damage" {
+			saveErr = createPendingDamageRecord(db, &record, effectiveOrderID)
+		} else {
+			saveErr = db.Create(&record).Error
+		}
+		if saveErr != nil {
+			log.Printf("[PrepayOrder] failed to save payment record: %v", saveErr)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 			return
 		}
