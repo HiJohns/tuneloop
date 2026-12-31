@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3302,
+  "build": "1.0.4ba8655312e4",
+  "commit": "4ba8655312e4daea5f7fdb9511dec8a3819fb96e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3302.sh r1 > docs/evidence/3302/R1-staff-personnel.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3302/R1-staff-personnel.txt"
+      ],
+      "assert": "`R1_PERSONNEL_MERCHANT_ORG_NAME=1`、`R1_PERSONNEL_SITE_ORG_NAME=1`、`R1_PERSONNEL_SYSTEM_ORG_NAME=1`、`R1_PERSONNEL_FALLBACK_PERSONAL_NAME=1`、`R1_STAFF_LIST_ORG_NAME=1`、`R1_STAFF_DETAIL_NAME_IS_PERSONAL=1`、`R1_STAFF_DETAIL_DISPLAY_NAME_IS_ORG=1`、`R1_MEMBERS_LIST_ORG_NAME=1`、`R1_NAMESPACE_TARGET_TENANT_ORG_NAME=1`、`R1_NAMESPACE_OTHER_TENANT_ISOLATED=1`、`R1_CASES_PASSED=4`",
+      "actual": "R1_PERSONNEL_MERCHANT_ORG_NAME=1 R1_PERSONNEL_SITE_ORG_NAME=1 R1_PERSONNEL_SYSTEM_ORG_NAME=1 R1_PERSONNEL_FALLBACK_PERSONAL_NAME=1 R1_STAFF_LIST_ORG_NAME=1 R1_STAFF_DETAIL_NAME_IS_PERSONAL=1 R1_STAFF_DETAIL_DISPLAY_NAME_IS_ORG=1 R1_MEMBERS_LIST_ORG_NAME=1 R1_NAMESPACE_TARGET_TENANT_ORG_NAME=1 R1_NAMESPACE_OTHER_TENANT_ISOLATED=1 R1_CASES_PASSED=4 VERIFY_HIT=11 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R1_CASES_PASSED=4`",
+      "negative": "未设组织昵称未回退个人姓名 → `R1_PERSONNEL_FALLBACK_PERSONAL_NAME` 变 0；详情 `name` 被改成组织昵称 → `R1_STAFF_DETAIL_NAME_IS_PERSONAL` 变 0；跨租户用 JWT 租户解析 → `R1_NAMESPACE_OTHER_TENANT_ISOLATED` 变 0",
+      "negative_result": "未触发：R1–R3 生产入口断言覆盖正负例（无组织昵称回退个人姓名、顾客场合个人昵称、跨租户隔离、name 保持个人姓名）；R4 静态断言覆盖文档锚点/PC 接线/无自写拼接残留；任一条件失效对应 token 反向且脚本 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3302.sh r2 > docs/evidence/3302/R2-staff-workbench.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3302/R2-staff-workbench.txt"
+      ],
+      "assert": "`R2_ORDER_LIST_CUSTOMER_ORG=1`、`R2_ORDER_LOG_OPERATOR_ORG=1`、`R2_REPAIR_WORKER_ORG=1`、`R2_REPAIR_SERVICE_TECH_ORG=1`、`R2_INVOICE_CUSTOMER_ORG=1`、`R2_AUDIT_ACTOR_ORG=1`、`R2_ACTIVITY_OPERATOR_NAME=1`、`R2_NOTIFICATION_CUSTOMER_ORG=1`、`R2_PROPERTY_SUBMITTER_ORG=1`、`R2_MERCHANT_ADMIN_ORG=1`、`R2_CASES_PASSED=5`",
+      "actual": "R2_ORDER_LIST_CUSTOMER_ORG=1 R2_ORDER_LOG_OPERATOR_ORG=1 R2_REPAIR_WORKER_ORG=1 R2_REPAIR_SERVICE_TECH_ORG=1 R2_INVOICE_CUSTOMER_ORG=1 R2_AUDIT_ACTOR_ORG=1 R2_ACTIVITY_OPERATOR_NAME=1 R2_NOTIFICATION_CUSTOMER_ORG=1 R2_PROPERTY_SUBMITTER_ORG=1 R2_MERCHANT_ADMIN_ORG=1 R2_CASES_PASSED=5 VERIFY_HIT=11 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R2_CASES_PASSED=5`",
+      "negative": "任一改点仍读 `users.name` → 对应 token 变 0；活动日志仍返回 UUID → `R2_ACTIVITY_OPERATOR_NAME` 变 0",
+      "negative_result": "未触发：R1–R3 生产入口断言覆盖正负例（无组织昵称回退个人姓名、顾客场合个人昵称、跨租户隔离、name 保持个人姓名）；R4 静态断言覆盖文档锚点/PC 接线/无自写拼接残留；任一条件失效对应 token 反向且脚本 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3302.sh r3 > docs/evidence/3302/R3-audience-negative.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3302/R3-audience-negative.txt"
+      ],
+      "assert": "`R3_NO_ORG_NICKNAME_IS_PERSONAL_NAME=1`、`R3_NO_ORG_NICKNAME_NOT_PERSONAL_NICKNAME=1`、`R3_CUSTOMER_ORDER_LOG_IS_PERSONAL_NICKNAME=1`、`R3_CUSTOMER_NEVER_SEES_ORG_NICKNAME=1`、`R3_CUSTOMER_APPEAL_IS_PERSONAL_NICKNAME=1`、`R3_CUSTOMER_REPAIR_TECH_IS_PERSONAL_NICKNAME=1`、`R3_TENANT_A_NICKNAME_NOT_IN_TENANT_B=1`、`R3_CASES_PASSED=3`",
+      "actual": "R3_NO_ORG_NICKNAME_IS_PERSONAL_NAME=1 R3_NO_ORG_NICKNAME_NOT_PERSONAL_NICKNAME=1 R3_CUSTOMER_ORDER_LOG_IS_PERSONAL_NICKNAME=1 R3_CUSTOMER_NEVER_SEES_ORG_NICKNAME=1 R3_CUSTOMER_APPEAL_IS_PERSONAL_NICKNAME=1 R3_CUSTOMER_REPAIR_TECH_IS_PERSONAL_NICKNAME=1 R3_TENANT_A_NICKNAME_NOT_IN_TENANT_B=1 R3_CASES_PASSED=3 VERIFY_HIT=8 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R3_CASES_PASSED=3`",
+      "negative": "顾客读到组织昵称 → `R3_CUSTOMER_NEVER_SEES_ORG_NICKNAME` 变 0；未设昵称回退个人昵称 → `R3_NO_ORG_NICKNAME_NOT_PERSONAL_NICKNAME` 变 0；跨租户串号 → `R3_TENANT_A_NICKNAME_NOT_IN_TENANT_B` 变 0",
+      "negative_result": "未触发：R1–R3 生产入口断言覆盖正负例（无组织昵称回退个人姓名、顾客场合个人昵称、跨租户隔离、name 保持个人姓名）；R4 静态断言覆盖文档锚点/PC 接线/无自写拼接残留；任一条件失效对应 token 反向且脚本 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3302.sh r4 > docs/evidence/3302/R4-docs-static.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3302/R4-docs-static.txt"
+      ],
+      "assert": "`R4_API_DISPLAY_SECTION=1`、`R4_UI_DISPLAY_ANNOTATION=1`、`R4_PC_COLUMN_WIRING=1`、`R4_SELF_CONCAT_REMAINING=0`、`R4_HELPERS_DELEGATE=2`、`R4_RESOLVER_CALLSITES_AT_LEAST_15=1`、`R4_CASES_PASSED=1`",
+      "actual": "R4_API_DISPLAY_SECTION=1 R4_UI_DISPLAY_ANNOTATION=1 R4_PC_COLUMN_WIRING=1 R4_SELF_CONCAT_REMAINING=0 R4_HELPERS_DELEGATE=2 R4_RESOLVER_CALLSITES_AT_LEAST_15=1 R4_CASES_PASSED=1 VERIFY_HIT=7 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R4_SELF_CONCAT_REMAINING=0`、`R4_HELPERS_DELEGATE=2`",
+      "negative": "删任一文档锚点 → 对应 token 变 0；残留 `n := u.Name` 自写链 → `R4_SELF_CONCAT_REMAINING` 变非 0；列表列未接 `display_name` → `R4_PC_COLUMN_WIRING` 变 0",
+      "negative_result": "未触发：R1–R3 生产入口断言覆盖正负例（无组织昵称回退个人姓名、顾客场合个人昵称、跨租户隔离、name 保持个人姓名）；R4 静态断言覆盖文档锚点/PC 接线/无自写拼接残留；任一条件失效对应 token 反向且脚本 exit 1。",
+      "pass": true
+    }
+  ]
+}
