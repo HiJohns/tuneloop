@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3173,
+  "build": "1.0.0ce0ee7c432e",
+  "commit": "0ce0ee7c432e1ea267ee06e456702f1d2d7a49d0",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3173.sh r1 > docs/evidence/3173/R1-lease.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R1-lease.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LEASE_PAUSED_DIRECT_PAY=1`；`LEASE_ENABLED_FLOW=1`；`LEASE_ZERO_DOUBLE_DOC=1`；`LEASE_LEGACY_MARKED=1`；`LEASE_OLD_PHRASE_ABSENT=1",
+      "actual": "LEASE_PAUSED_DIRECT_PAY=1 LEASE_ENABLED_FLOW=1 LEASE_ZERO_DOUBLE_DOC=1 LEASE_LEGACY_MARKED=1 LEASE_OLD_PHRASE_ABSENT=1",
+      "expected": "停用期三档直接进支付页、启用期保留评测页、零押金双证 5 字段、#1867 标注「历史口径，已停用」、旧无条件句清零",
+      "negative": "保留「所有订单进入评测页」或零押金仍写信用分/推荐信/学生教师条件 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3173.sh r2 > docs/evidence/3173/R2-features.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R2-features.txt"
+      ],
+      "assert": "exit 0；`FEAT_PAUSED_HEADER=1`；`FEAT_RESUME_CONDITION=1`；`FEAT_ZERO_DOUBLE_DOC=1`；`FEAT_REDUCED_OTHER_ISSUE=1`；`FEAT_OLD_PHRASE_ABSENT=1",
+      "actual": "FEAT_PAUSED_HEADER=1 FEAT_RESUME_CONDITION=1 FEAT_ZERO_DOUBLE_DOC=1 FEAT_REDUCED_OTHER_ISSUE=1 FEAT_OLD_PHRASE_ABSENT=1",
+      "expected": "标注评测暂停（`PAYSCORE_ENFORCE=0`）与恢复条件；零押金双证；差额档注明归属 #3427/#3428；无「所有订单必经」",
+      "negative": "缺暂停标注/恢复条件或仍写「所有订单必经」→ 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3173.sh r3 > docs/evidence/3173/R3-ui.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R3-ui.txt"
+      ],
+      "assert": "exit 0；`UI_PAUSED_HIDDEN=1`；`UI_PAUSED_ROUTE=1`；`UI_ENABLED_FLOW=1`；`UI_ZERO_DOUBLE_DOC=1`；`UI_CAPABILITY_FALLBACK=1",
+      "actual": "UI_PAUSED_HIDDEN=1 UI_PAUSED_ROUTE=1 UI_ENABLED_FLOW=1 UI_ZERO_DOUBLE_DOC=1 UI_CAPABILITY_FALLBACK=1",
+      "expected": "停用期不展示入口且评测页不可达；下单直接支付页；启用期原口径保留；零押金双证；能力位缺 key 按启用",
+      "negative": "停用期仍写展示入口或未写直接支付页 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3173.sh r4 > docs/evidence/3173/R4-api-pause.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R4-api-pause.txt"
+      ],
+      "assert": "exit 0；`API_CONFIG_CAPABILITY=1`；`API_PAUSED_40002=1`；`API_PAUSED_GATE=1`；`API_153_SWITCH=1`；`API_ORDER_REQUIRES_ASSESSMENT=1",
+      "actual": "API_CONFIG_CAPABILITY=1 API_PAUSED_40002=1 API_PAUSED_GATE=1 API_153_SWITCH=1 API_ORDER_REQUIRES_ASSESSMENT=1",
+      "expected": "§3.0 登记 `credit_assessment.enabled`；§15.2 停用期 `requires_assessment=false`/400/`40002`「信用评测已停用」/闸门放行；§15.3 登记 `PAYSCORE_ENFORCE`；下单响应含 `requires_assessment",
+      "negative": "缺能力位/配置行或 40002 文案不逐字一致 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3173.sh r5 > docs/evidence/3173/R5-api-eligibility.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R5-api-eligibility.txt"
+      ],
+      "assert": "exit 0；`API_ELIG_DOUBLE_DOC=1`；`API_ELIG_REASONS=1`；`API_ZERO_40301=1`；`API_ELIG_OLD_ABSENT=1",
+      "actual": "API_ELIG_DOUBLE_DOC=1 API_ELIG_REASONS=1 API_ZERO_40301=1 API_ELIG_OLD_ABSENT=1",
+      "expected": "§6.3b 双证 5 字段 + 新 reasons + `id_card_ready` 响应；无 `credit_below_threshold`/`credit_score`/`DEPOSIT_WAIVER_MIN_CREDIT`；§6.2/§14.3 一致",
+      "negative": "仍写旧信用分条件/reason 或漏新 reason/40301 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3173.sh r6 > docs/evidence/3173/R6-h5-weapp.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R6-h5-weapp.txt"
+      ],
+      "assert": "exit 0；`H5W_A20_PAUSED_SCOPED=1`；`H5W_ENTRY_SCOPED=1",
+      "actual": "H5W_A20_PAUSED_SCOPED=1 H5W_ENTRY_SCOPED=1",
+      "expected": "A20 与 §6 明确启用期/停用期差异，停用期两端均直接支付页且入口隐藏",
+      "negative": "A20 无限定或 §6 未写停用期隐藏 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3173.sh r7 > docs/evidence/3173/R7-global.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3173/R7-global.txt"
+      ],
+      "assert": "exit 0；`GLOBAL_OLD_PHRASE_HITS=0`；`GLOBAL_OLD_TERM_HITS=0`；`GLOBAL_DOUBLE_DOC_CONSISTENT=1`；`GLOBAL_SYNONYM_HITS=0`；`ENDPOINT_CHANGED_UNKNOWN=0`；`ENDPOINT_BASELINE_OK=1",
+      "actual": "GLOBAL_OLD_PHRASE_HITS=0 GLOBAL_OLD_TERM_HITS=0 GLOBAL_DOUBLE_DOC_CONSISTENT=1 GLOBAL_SYNONYM_HITS=0 ENDPOINT_CHANGED_UNKNOWN=0 ENDPOINT_BASELINE_OK=1",
+      "expected": "5 份文档旧矛盾短语/旧 term 清零；4 份核心文档双证字段逐字一致且无 `second_doc_verified`；改动区间端点 0 UNKNOWN；全文件 UNKNOWN 不超过 `origin/develop` 基线",
+      "negative": "任一旧短语/旧 term/同义字段残留，或改动区间端点 UNKNOWN>0，或全文件 UNKNOWN 超基线 → 对应 token 变 0",
+      "negative_result": "negative assertions verified: forbidden phrase/term/endpoint absence checks passed",
+      "pass": true
+    }
+  ]
+}
