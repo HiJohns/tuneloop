@@ -1,16 +1,16 @@
-# build=1.0.b228ef2ce38b # commit=b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0 # dirty=false
+# build=1.0.a47450d16c2b # commit=a47450d16c2b06e0976f763621e2cca26031ee85 # dirty=false
 # #3825 R1：第二证件审核前置门禁（第一证件 none/uploaded/pending_review/rejected/verified × approve/reject）+ 队列字段 + 既有 face-review/second_doc 回归
 # --- cd backend && go build ./... (exit=0) ---
-# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-6bf1eee9 at_ms=1798652742481 wait_ms=678570
-# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-6bf1eee9 wait_ms=678570
-# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798652753679 hold_ms=11198
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-fc40d7cc at_ms=1798681344628 wait_ms=40490
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-fc40d7cc wait_ms=40490
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798681362996 hold_ms=18368
 TESTS_EXECUTED=1
 TESTS_PASSED=1
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
---- PASS: TestSecondDocFirstDocGate3825 (0.96s)
-ok  	tuneloop-backend/handlers	12.813s
+--- PASS: TestSecondDocFirstDocGate3825 (1.14s)
+ok  	tuneloop-backend/handlers	19.088s
 R1_TESTS_RAN=1
 R1_QUEUE_FALSE_NONE=1
 R1_QUEUE_FALSE_UPLOADED=1
@@ -27,14 +27,15 @@ R1_VERIFIED_APPROVE_OK=1
 R1_VERIFIED_REJECT_OK=1
 R1_GO_BUILD_EXIT=0
 R1_GO_TEST_EXIT=0
-TESTS_EXECUTED=18
-TESTS_PASSED=18
+TESTS_EXECUTED=26
+TESTS_PASSED=26
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
-ok  	tuneloop-backend/handlers	13.989s
+ok  	tuneloop-backend/handlers	15.242s
 R1_REGRESSION_FACE_REVIEW_EXIT=0
-VERIFY_HIT=56
+R1_REGRESSION_3828=1
+VERIFY_HIT=59
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

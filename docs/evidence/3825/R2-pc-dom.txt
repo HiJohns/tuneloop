@@ -1,21 +1,35 @@
-# build=1.0.b228ef2ce38b # commit=b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0 # dirty=false
-# #3825 R2：PC 队列等待态无按钮+等待文案、通过行有按钮、弹窗身份证正面+第二证件照比对、既有 #3603/#3604 harness 回归
+# build=1.0.a47450d16c2b # commit=a47450d16c2b06e0976f763621e2cca26031ee85 # dirty=false
+# #3825 R2：PC 队列等待态无开始审核按钮+等待文案、满足行开始审核→审核框（拒绝/通过）→驳回框、两框身份证正面对比、#3826 现行 node 回归 7 文件
 # --- node scripts/verify-3825-pc.mjs (exit=0) ---
 HARNESS_OK mode=pc
-R2_WAITING_NO_ACTIONS=1
+R2_WAITING_NO_START_BUTTON=1
 R2_WAITING_COPY=1
-R2_VERIFIED_ACTIONS_VISIBLE=1
+R2_VERIFIED_START_BUTTON=1
+R2_START_OPENS_REVIEW_MODAL=1
+R2_REVIEW_MODAL_DECISION_BUTTONS=1
 R2_APPROVE_COMPARE_FRONT=1
 R2_REJECT_COMPARE_FRONT=1
 R2_COMPARE_NO_BACK_OR_OTHER=1
 R2_NO_JS_ERRORS=1
 R2_PC_DOM_EXIT=0
-HARNESS_OK=8
-HARNESS_ASSERT_OK=1
-R2_REGRESSION_3603_EXIT=0
-HARNESS_OK mode=reject
-R2_REGRESSION_3604_EXIT=0
-VERIFY_HIT=56
+# reg3826: ok 31 - 历史列表/详情接入姓名一致性、确认时间与驳回类型
+# reg3826:   ---
+# reg3826:   duration_ms: 1.680403
+# reg3826:   type: 'test'
+# reg3826:   ...
+# reg3826: 1..31
+# reg3826: # tests 31
+# reg3826: # suites 0
+# reg3826: # pass 31
+# reg3826: # fail 0
+# reg3826: # cancelled 0
+# reg3826: # skipped 0
+# reg3826: # todo 0
+# reg3826: # duration_ms 1060.733593
+# reg3826: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798678126290 hold_ms=758
+R2_REGRESSION_3826_FILES=7
+R2_REGRESSION_3826_EXIT=0
+VERIFY_HIT=59
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

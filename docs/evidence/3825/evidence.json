@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3825,
-  "build": "1.0.b228ef2ce38b",
-  "commit": "b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0",
+  "build": "1.0.a47450d16c2b",
+  "commit": "a47450d16c2b06e0976f763621e2cca26031ee85",
   "dirty": false,
-  "plan_sha256": "7eb26c93a6a6612e94e47e6de96d560aab9bae541624a9a71df9aa6b88193f30",
+  "plan_sha256": "20b94e828035f3c4af07ae8911c681c9ca2ab154367ad0b5eba69aa8fa3c5b1c",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -20,11 +20,11 @@
       "artifacts": [
         "docs/evidence/3825/R1-backend-gate.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_QUEUE_FALSE_NONE=1` `R1_QUEUE_FALSE_UPLOADED=1` `R1_QUEUE_FALSE_PENDING=1` `R1_QUEUE_FALSE_REJECTED=1` `R1_QUEUE_TRUE_VERIFIED=1` `R1_QUEUE_FRONT_PHOTO_OK=1` `R1_REVIEW_APPROVE_BLOCKED_409=1` `R1_REVIEW_REJECT_BLOCKED_409=1` `R1_BLOCK_CODE_40902=1` `R1_BLOCK_BATCH_PENDING=1` `R1_BLOCK_NO_SIDE_EFFECT=1` `R1_VERIFIED_APPROVE_OK=1` `R1_VERIFIED_REJECT_OK=1` `R1_REGRESSION_FACE_REVIEW_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "R1_GO_BUILD_EXIT=0; R1_GO_TEST_EXIT=0; R1_TESTS_RAN=1; R1_QUEUE_FALSE_NONE=1; R1_QUEUE_FALSE_UPLOADED=1; R1_QUEUE_FALSE_PENDING=1; R1_QUEUE_FALSE_REJECTED=1; R1_QUEUE_TRUE_VERIFIED=1; R1_QUEUE_FRONT_PHOTO_OK=1; R1_REVIEW_APPROVE_BLOCKED_409=1; R1_REVIEW_REJECT_BLOCKED_409=1; R1_BLOCK_CODE_40902=1; R1_BLOCK_BATCH_PENDING=1; R1_BLOCK_NO_SIDE_EFFECT=1; R1_VERIFIED_APPROVE_OK=1; R1_VERIFIED_REJECT_OK=1; R1_REGRESSION_FACE_REVIEW_EXIT=0",
-      "expected": "18 个 token 取断言列值",
-      "negative": "未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0",
-      "negative_result": "未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "assert": "exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_QUEUE_FALSE_NONE=1` `R1_QUEUE_FALSE_UPLOADED=1` `R1_QUEUE_FALSE_PENDING=1` `R1_QUEUE_FALSE_REJECTED=1` `R1_QUEUE_TRUE_VERIFIED=1` `R1_QUEUE_FRONT_PHOTO_OK=1` `R1_REVIEW_APPROVE_BLOCKED_409=1` `R1_REVIEW_REJECT_BLOCKED_409=1` `R1_BLOCK_CODE_40902=1` `R1_BLOCK_BATCH_PENDING=1` `R1_BLOCK_NO_SIDE_EFFECT=1` `R1_VERIFIED_APPROVE_OK=1` `R1_VERIFIED_REJECT_OK=1` `R1_REGRESSION_FACE_REVIEW_EXIT=0` `R1_REGRESSION_3828=1`；末行 `RESULT: PASS`",
+      "actual": "R1_GO_BUILD_EXIT=0; R1_GO_TEST_EXIT=0; R1_TESTS_RAN=1; R1_QUEUE_FALSE_NONE=1; R1_QUEUE_FALSE_UPLOADED=1; R1_QUEUE_FALSE_PENDING=1; R1_QUEUE_FALSE_REJECTED=1; R1_QUEUE_TRUE_VERIFIED=1; R1_QUEUE_FRONT_PHOTO_OK=1; R1_REVIEW_APPROVE_BLOCKED_409=1; R1_REVIEW_REJECT_BLOCKED_409=1; R1_BLOCK_CODE_40902=1; R1_BLOCK_BATCH_PENDING=1; R1_BLOCK_NO_SIDE_EFFECT=1; R1_VERIFIED_APPROVE_OK=1; R1_VERIFIED_REJECT_OK=1; R1_REGRESSION_FACE_REVIEW_EXIT=0; R1_REGRESSION_3828=1",
+      "expected": "19 个 token 取断言列值",
+      "negative": "未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0；#3828 夹具未翻转（仍 `face_verified=false`）→ `TestFaceReviewSecondDocType3828_NotifyMatrix` 6 子用例 409 FAIL，`R1_REGRESSION_3828=0` 且 `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0",
+      "negative_result": "未通过态 approve/reject 仍 200 或批次被改 → 对应 BLOCKED token 为 0；错误码非 40902 → `R1_BLOCK_CODE_40902=0`；失败路径写审计/通知或改用户态 → `R1_BLOCK_NO_SIDE_EFFECT=0`；队列对未通过态返回 true 或 verified 返回 false → 对应 QUEUE token 为 0；`id_front_photo` 缺失或等于反面/其他 → `R1_QUEUE_FRONT_PHOTO_OK=0`；既有回归坏 → `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0；#3828 夹具未翻转（仍 `face_verified=false`）→ `TestFaceReviewSecondDocType3828_NotifyMatrix` 6 子用例 409 FAIL，`R1_REGRESSION_3828=0` 且 `R1_REGRESSION_FACE_REVIEW_EXIT` 非 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
@@ -34,11 +34,11 @@
       "artifacts": [
         "docs/evidence/3825/R2-pc-dom.txt"
       ],
-      "assert": "exit 0；首行 provenance；`R2_PC_DOM_EXIT=0` `R2_WAITING_NO_ACTIONS=1` `R2_WAITING_COPY=1` `R2_VERIFIED_ACTIONS_VISIBLE=1` `R2_APPROVE_COMPARE_FRONT=1` `R2_REJECT_COMPARE_FRONT=1` `R2_COMPARE_NO_BACK_OR_OTHER=1` `R2_REGRESSION_3603_EXIT=0` `R2_REGRESSION_3604_EXIT=0` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
-      "actual": "R2_PC_DOM_EXIT=0; R2_WAITING_NO_ACTIONS=1; R2_WAITING_COPY=1; R2_VERIFIED_ACTIONS_VISIBLE=1; R2_APPROVE_COMPARE_FRONT=1; R2_REJECT_COMPARE_FRONT=1; R2_COMPARE_NO_BACK_OR_OTHER=1; R2_REGRESSION_3603_EXIT=0; R2_REGRESSION_3604_EXIT=0; R2_NO_JS_ERRORS=1",
-      "expected": "10 个 token 取断言列值",
-      "negative": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0`",
-      "negative_result": "等待行仍渲染通过/驳回按钮 → `R2_WAITING_NO_ACTIONS=0`；缺等待文案 → `R2_WAITING_COPY=0`；通过后无按钮 → `R2_VERIFIED_ACTIONS_VISIBLE=0`；弹窗缺身份证正面/错展反面或其他 → 对应 COMPARE token 为 0；既有 harness 坏 → 对应 REGRESSION 非 0；JS 错误 → `R2_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "assert": "exit 0；首行 provenance；`R2_PC_DOM_EXIT=0` `R2_WAITING_NO_START_BUTTON=1` `R2_WAITING_COPY=1` `R2_VERIFIED_START_BUTTON=1` `R2_START_OPENS_REVIEW_MODAL=1` `R2_REVIEW_MODAL_DECISION_BUTTONS=1` `R2_APPROVE_COMPARE_FRONT=1` `R2_REJECT_COMPARE_FRONT=1` `R2_COMPARE_NO_BACK_OR_OTHER=1` `R2_REGRESSION_3826_FILES=7` `R2_REGRESSION_3826_EXIT=0` `R2_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
+      "actual": "R2_PC_DOM_EXIT=0; R2_WAITING_NO_START_BUTTON=1; R2_WAITING_COPY=1; R2_VERIFIED_START_BUTTON=1; R2_START_OPENS_REVIEW_MODAL=1; R2_REVIEW_MODAL_DECISION_BUTTONS=1; R2_APPROVE_COMPARE_FRONT=1; R2_REJECT_COMPARE_FRONT=1; R2_COMPARE_NO_BACK_OR_OTHER=1; R2_REGRESSION_3826_FILES=7; R2_REGRESSION_3826_EXIT=0; R2_NO_JS_ERRORS=1",
+      "expected": "12 个 token 取断言列值（文件数=7）",
+      "negative": "等待行仍渲染「开始审核」按钮 → `R2_WAITING_NO_START_BUTTON=0`；缺等待文案 → `R2_WAITING_COPY=0`；满足行无「开始审核」→ `R2_VERIFIED_START_BUTTON=0`；点击未打开审核框或框内缺拒绝/通过 → `R2_START_OPENS_REVIEW_MODAL=0` 或 `R2_REVIEW_MODAL_DECISION_BUTTONS=0`；审核框/驳回框缺身份证正面或错展反面/其他 → 对应 COMPARE token 为 0；#3826 node 回归任一失败或退出非 0 → `R2_REGRESSION_3826_FILES` 小于 7 或 `R2_REGRESSION_3826_EXIT` 非 0（含 `faceReviewSecondDoc-3604.test.mjs` helper 未适配动态 `label + \"...\"` → 第 19 项 FAIL → exit 非 0）；JS 错误 → `R2_NO_JS_ERRORS=0`",
+      "negative_result": "等待行仍渲染「开始审核」按钮 → `R2_WAITING_NO_START_BUTTON=0`；缺等待文案 → `R2_WAITING_COPY=0`；满足行无「开始审核」→ `R2_VERIFIED_START_BUTTON=0`；点击未打开审核框或框内缺拒绝/通过 → `R2_START_OPENS_REVIEW_MODAL=0` 或 `R2_REVIEW_MODAL_DECISION_BUTTONS=0`；审核框/驳回框缺身份证正面或错展反面/其他 → 对应 COMPARE token 为 0；#3826 node 回归任一失败或退出非 0 → `R2_REGRESSION_3826_FILES` 小于 7 或 `R2_REGRESSION_3826_EXIT` 非 0（含 `faceReviewSecondDoc-3604.test.mjs` helper 未适配动态 `label + \"...\"` → 第 19 项 FAIL → exit 非 0）；JS 错误 → `R2_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
@@ -51,8 +51,8 @@
       "assert": "exit 0；首行 provenance；`R3_TARGET_TEST_EXIT=0` `R3_SMOKE_EXIT=0` `R3_GUIDANCE_NONE=1` `R3_GUIDANCE_UPLOADED=1` `R3_GUIDANCE_PENDING=1` `R3_GUIDANCE_REJECTED=1` `R3_WAITING_COPY=1` `R3_GUIDANCE_HIDDEN_VERIFIED=1` `R3_EXISTING_SECOND_DOC_TESTS_EXIT=0` `R3_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
       "actual": "R3_TARGET_TEST_EXIT=0; R3_SMOKE_EXIT=0; R3_GUIDANCE_NONE=1; R3_GUIDANCE_UPLOADED=1; R3_GUIDANCE_PENDING=1; R3_GUIDANCE_REJECTED=1; R3_WAITING_COPY=1; R3_GUIDANCE_HIDDEN_VERIFIED=1; R3_EXISTING_SECOND_DOC_TESTS_EXIT=0; R3_NO_JS_ERRORS=1",
       "expected": "10 个 token 取断言列值",
-      "negative": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；全量 smoke 出现任何失败（含 #3765 标题漂移未修）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0`",
-      "negative_result": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0；全量 smoke 出现任何失败（含 #3765 标题漂移未修）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0（含 #3823 两个驳回重提用例夹具未补 `verified` → 仍断言「第二证件照审核中」而失败）；全量 smoke 出现任何失败（含 #3765 标题/返回 path 未对齐）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0`",
+      "negative_result": "任一未通过态缺引导 → 对应 GUIDANCE token 为 0；pending 缺等待文案 → `R3_WAITING_COPY=0`；verified 仍显示引导 → `R3_GUIDANCE_HIDDEN_VERIFIED=0`；既有测试/smoke 坏 → 对应 `*_EXIT` 非 0（含 #3823 两个驳回重提用例夹具未补 `verified` → 仍断言「第二证件照审核中」而失败）；全量 smoke 出现任何失败（含 #3765 标题/返回 path 未对齐）→ `R3_SMOKE_EXIT` 非 0（禁止 baseline-known-failure 放行）；渲染崩溃/JS 错误 → `R3_NO_JS_ERRORS=0` -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
