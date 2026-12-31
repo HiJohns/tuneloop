@@ -47,6 +47,72 @@ function backendRejectCodes(source) {
   return Array.from(body.matchAll(/"([a-z_]+)"/g)).map((m) => m[1])
 }
 
+// 按顶层逗号切分（忽略字符串字面量内的逗号）。
+function splitTopLevelComma(raw) {
+  const parts = []
+  let cur = ''
+  let inStr = false
+  let esc = false
+  for (const ch of raw) {
+    if (inStr) {
+      cur += ch
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+      continue
+    }
+    if (ch === '"') {
+      inStr = true
+      cur += ch
+      continue
+    }
+    if (ch === ',') {
+      parts.push(cur.trim())
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  if (cur.trim()) parts.push(cur.trim())
+  return parts
+}
+
+// #3828: secondDocRejectCodeText 现以动态表达式（label + "..."）返回；
+// 以 label='第二证件' 对 Go 字符串拼接表达式求值。
+function evalSecondDocExpr(expr, labelValue) {
+  const operands = []
+  let cur = ''
+  let inStr = false
+  let esc = false
+  for (const ch of expr) {
+    if (inStr) {
+      cur += ch
+      if (esc) esc = false
+      else if (ch === '\\') esc = true
+      else if (ch === '"') inStr = false
+      continue
+    }
+    if (ch === '"') {
+      inStr = true
+      cur += ch
+      continue
+    }
+    if (ch === '+') {
+      operands.push(cur.trim())
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  if (cur.trim()) operands.push(cur.trim())
+  return operands.map((operand) => {
+    if (operand === 'label') return labelValue
+    const m = operand.match(/^"((?:[^"\\]|\\.)*)"$/)
+    assert.ok(m, `secondDocRejectCodeText 返回表达式无法求值: ${operand}`)
+    return m[1].replace(/\\(.)/g, '$1')
+  }).join('')
+}
+
 // 解析后端 secondDocRejectCodeText 的 (code -> [label, guidance]) 映射（含 default → other）。
 function backendSecondDocCopy(source) {
   const start = source.indexOf('func secondDocRejectCodeText(')
@@ -55,13 +121,19 @@ function backendSecondDocCopy(source) {
   assert.ok(end > start, 'secondDocRejectCodeText 函数体未闭合')
   const body = source.slice(start, end)
   const map = {}
-  const caseRe = /case "([a-z_]+)":\s*\n\s*return "([^"]*)", "([^"]*)"/g
-  for (const m of body.matchAll(caseRe)) {
-    map[m[1]] = [m[2], m[3]]
+  const labelValue = '第二证件'
+  const returnPair = (raw) => {
+    const parts = splitTopLevelComma(raw)
+    assert.equal(parts.length, 2, `secondDocRejectCodeText 返回值必须成对: ${raw}`)
+    return parts.map((p) => evalSecondDocExpr(p, labelValue))
   }
-  const defRe = /default:\s*\n\s*return "([^"]*)", "([^"]*)"/m
+  const caseRe = /case "([a-z_]+)":\s*\n\s*return ([^\n]+)/g
+  for (const m of body.matchAll(caseRe)) {
+    map[m[1]] = returnPair(m[2].trim())
+  }
+  const defRe = /default:\s*\n\s*return ([^\n]+)/m
   const def = body.match(defRe)
-  if (def) map.other = [def[1], def[2]]
+  if (def) map.other = returnPair(def[1].trim())
   return map
 }
 
@@ -159,8 +231,8 @@ test('前后端码表/第二证件标签一致性（解析 Go 源码）', async 
 
   // 注入负例 ②：后端 secondDocRejectCodeText 的 id_photo_unclear 标签退回身份证口径 → 一致性判据必须判红。
   const mutatedBackend = backendSource.replace(
-    'return "第二证件照片不清晰或不完整", "请重新上传清晰、完整的第二证件照片"',
-    'return "身份证照片不清晰或不完整", "请重新上传清晰、完整的第二证件照片"',
+    'return label + "照片不清晰或不完整", "请重新上传清晰、完整的" + label + "照片"',
+    'return "身份证照片不清晰或不完整", "请重新上传清晰、完整的" + label + "照片"',
   )
   assert.notEqual(mutatedBackend, backendSource, '负例注入失败：未找到后端 id_photo_unclear 第二证件标签')
   const driftedMap = backendSecondDocCopy(mutatedBackend)
