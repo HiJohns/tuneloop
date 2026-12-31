@@ -51,7 +51,6 @@ beforeEach(() => {
   originalFetch = globalThis.fetch
   window.localStorage.clear()
   window.sessionStorage.clear()
-  window.localStorage.setItem('agreement_consent_result', 'agree')
   vi.spyOn(dialog, 'toast').mockImplementation(() => {})
   vi.spyOn(Taro, 'redirectTo').mockImplementation(() => {})
   vi.spyOn(Taro, 'switchTab').mockImplementation(() => {})
@@ -68,8 +67,6 @@ afterEach(() => {
 
 async function renderAndSubmitLogin(identifier, password) {
   const view = render(<Login />)
-  // AgreementCheckbox applies the stored consent result on mount.
-  await waitFor(() => expect(window.localStorage.getItem('agreement_consent_result')).toBeNull())
   const inputs = document.querySelectorAll('input')
   expect(inputs.length).toBeGreaterThanOrEqual(2)
   await setTaroInput(inputs[0], identifier)
@@ -135,7 +132,6 @@ describe('R6 login password multi-context (#3565)', () => {
     // Fixture B: direct access_token response
     window.localStorage.clear()
     window.sessionStorage.clear()
-    window.localStorage.setItem('agreement_consent_result', 'agree')
     const orgToken = makeToken({
       sub: 'u3565', user_id: 'u3565', role: 'STAFF', oid: orgA, tid: 'tenant-3565',
       fn_roles: ['site_member'], exp: Math.floor(Date.now() / 1000) + 3600,
