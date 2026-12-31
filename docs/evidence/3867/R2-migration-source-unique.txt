@@ -1,0 +1,25 @@
+# build=1.0.4bcb3d36ad9b # commit=4bcb3d36ad9ba597abc617485a9ad572382ae5b3 # dirty=false
+# r2 go_test_rc=0
+# log: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a4800af7 at_ms=1798695492743 wait_ms=533934
+# log: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a4800af7 wait_ms=533934
+# log: [WARNING] No .env file found in common paths
+# log: === RUN   TestMigrationVersionsUnique3299
+# log:     tenant_user_profiles_3299_test.go:201: R3_VERSIONS_UNIQUE=1
+# log: --- PASS: TestMigrationVersionsUnique3299 (0.02s)
+# log: PASS
+# log: ok  	tuneloop-backend/database	0.039s
+# log: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798695497629 hold_ms=4886
+R2_DATABASE_TEST_EXIT=0
+R2_DATABASE_TEST_RAN=1
+R2_VERSIONS_UNIQUE=1
+R2_DUPLICATE_ERROR_ABSENT=1
+# CHECK:R2_DATABASE_TEST_EXIT=OK
+# CHECK:R2_DATABASE_TEST_RAN=OK
+# CHECK:R2_VERSIONS_UNIQUE=OK
+# CHECK:R2_DUPLICATE_ERROR_ABSENT=OK
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

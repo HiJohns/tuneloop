@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "issue": 3867,
+  "build": "1.0.4bcb3d36ad9b",
+  "commit": "4bcb3d36ad9ba597abc617485a9ad572382ae5b3",
+  "dirty": false,
+  "plan_sha256": "c0b3c0a360742b45f19c37323a7065657713b805af49023b5188a3ad4b415088",
+  "fix_commits": [
+    "4bcb3d36ad9ba597abc617485a9ad572382ae5b3"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3867.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3867/R1-migration-version.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R1_UP_DOWN_PAIR_EXIT=0` `R1_UP_HAS_TABLE=1` `R1_UP_HAS_COLUMNS=1` `R1_DOWN_DROPS=1` `R1_OLD_FILES_ABSENT=1` `R1_DB_ARTIFACTS_NEW=1` `R1_DB_ARTIFACTS_OLD_ABSENT=1` `R1_VERIFY_3817_UPDATED=1` `R1_3827_INTACT=1` `R1_DUPLICATE_VERSION_COUNT=0`；末行 `RESULT: PASS`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R1_UP_DOWN_PAIR_EXIT=0 R1_UP_HAS_TABLE=1 R1_UP_HAS_COLUMNS=1 R1_DOWN_DROPS=1 R1_OLD_FILES_ABSENT=1 R1_DB_ARTIFACTS_NEW=1 R1_DB_ARTIFACTS_OLD_ABSENT=1 R1_VERIFY_3817_UPDATED=1 R1_3827_INTACT=1 R1_DUPLICATE_VERSION_COUNT=0",
+      "expected": "10 个 token 取断言列值",
+      "negative": "迁移未改名或旧文件残留 → `R1_OLD_FILES_ABSENT=0`；`db.go` 缺任一新版本工件或仍有旧版本断言 → `R1_DB_ARTIFACTS_NEW=0`/`R1_DB_ARTIFACTS_OLD_ABSENT=0`；`verify-3817.sh` 仍指旧名或未改 grep → `R1_VERIFY_3817_UPDATED=0`；#3827 被改动/删改 20261230002 → `R1_3827_INTACT=0`；仍存在重复版本迁移 → `R1_DUPLICATE_VERSION_COUNT` 非 0",
+      "negative_result": "未触发：迁移已改名为 20261230003 且旧名不存在，up/down 成对且建表/两列/删表/删列齐全，db.go 三条 #3817 工件为 20261230003 且无旧版本断言，verify-3817.sh 已同步新路径/版本，#3827 的 20261230002 迁移与两条工件保持不动，全目录重复版本计数为 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3867.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3867/R2-migration-source-unique.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R2_DATABASE_TEST_EXIT=0` `R2_DATABASE_TEST_RAN=1` `R2_VERSIONS_UNIQUE=1` `R2_DUPLICATE_ERROR_ABSENT=1`；末行 `RESULT: PASS`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R2_DATABASE_TEST_EXIT=0 R2_DATABASE_TEST_RAN=1 R2_VERSIONS_UNIQUE=1 R2_DUPLICATE_ERROR_ABSENT=1",
+      "expected": "4 个 token 取断言列值",
+      "negative": "重复版本未修复 → 测试 exit 非 0 且 `R2_DUPLICATE_ERROR_ABSENT=0`；测试未执行 → `R2_DATABASE_TEST_RAN=0`；`R3_VERSIONS_UNIQUE` 缺失/非 1 → `R2_VERSIONS_UNIQUE=0`",
+      "negative_result": "红绿实证：临时放回同号 `20261230002_settlement_receiver_auth.{up,down}.sql` 后 `go test ./database -run '^TestMigrationVersionsUnique3299$' -count=1 -v` FAIL（exit 1，输出 `failed to init driver with path migrations: duplicate migration file: 20261230002_settlement_receiver_auth.down.sql`）；移除后 PASS 并输出 `R3_VERSIONS_UNIQUE=1`（R2 产物）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3867.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3867/R3-handlers-prepare.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R3_HANDLERS_TEST_EXIT=0` `R3_HANDLERS_TEST_RAN=1` `R3_HANDLERS_PREPARE_OK=1` `R3_DUPLICATE_ERROR_ABSENT=1`；末行 `RESULT: PASS`",
+      "actual": "exit=0; provenance dirty=false; RESULT: PASS; R3_HANDLERS_TEST_EXIT=0 R3_HANDLERS_TEST_RAN=1 R3_HANDLERS_PREPARE_OK=1 R3_DUPLICATE_ERROR_ABSENT=1",
+      "expected": "4 个 token 取断言列值",
+      "negative": "handlers `TestMain` prepare 仍 FATAL → exit 非 0、`R3_HANDLERS_PREPARE_OK=0`、`R3_DUPLICATE_ERROR_ABSENT=0`；未执行用例 → `R3_HANDLERS_TEST_RAN=0`；PG/模板基础设施失败 → exit 非 0 且不得伪装 PASS",
+      "negative_result": "红绿实证：修复前 gate-wave 失败日志即 `FATAL: prepare run database: template: build failed: migration source: iofs: failed to init driver with path .: duplicate migration file: 20261230002_settlement_receiver_auth.down.sql`；临时放回同号迁移后复现同一 FATAL（exit 1）。移除后 `go test ./handlers -run '^TestDatabaseIsolation$' -count=1 -v` PASS（TestMain 重建模板 `version=20261230003`，无 FATAL/duplicate），产出 R3 证据。",
+      "pass": true
+    }
+  ]
+}
