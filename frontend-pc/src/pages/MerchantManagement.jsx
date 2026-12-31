@@ -17,6 +17,13 @@ import {
   SETTLEMENT_RATIO_REQUIRED_MESSAGE,
   SETTLEMENT_ENABLED_HINT,
   settlementRatioValidatorRule,
+  SETTLEMENT_RECEIVER_TYPE_MERCHANT,
+  SETTLEMENT_RECEIVER_TYPE_PERSONAL,
+  SETTLEMENT_RECEIVER_OPTION_LABELS,
+  SETTLEMENT_RECEIVER_AUTH_POLL_FAILED_MESSAGE,
+  settlementReceiverAuthStatusMessage,
+  personalReceiverAuthError,
+  buildSettlementPayload,
 } from '../utils/settlementForm';
 // #3319：创建失败 ≠ 未创建。失败后先 best-effort 核对服务端结果，命中同名则给
 // 「已创建 + 查看该商户」，核对失败且原失败为传输层/5xx 则给「结果未知 + 刷新列表核对」。
@@ -72,6 +79,14 @@ const MerchantManagement = () => {
   const [settlementMerchant, setSettlementMerchant] = useState(null);
   const [settlementForm] = Form.useForm();
   const [settlementLoading, setSettlementLoading] = useState(false);
+  // #3817：个人接收方扫码授权状态（页面仅消费固定中文文案，不渲染原始 openid）。
+  const [settlementReceiverType, setSettlementReceiverType] = useState(SETTLEMENT_RECEIVER_TYPE_MERCHANT);
+  const [receiverAuthState, setReceiverAuthState] = useState(null);
+  const [receiverAuthError, setReceiverAuthError] = useState('');
+  const [receiverAuthLoading, setReceiverAuthLoading] = useState(false);
+  const [savedPersonalReceiver, setSavedPersonalReceiver] = useState(null);
+  const receiverAuthPollRef = useRef(null);
+  const receiverAuthSeqRef = useRef(0);
   const [selectedMerchant, setSelectedMerchant] = useState(null);
   // #3816：深链详情/编辑目标不在当前页列表时经 GET /api/merchants/:id 加载。
   const [detailLookup, setDetailLookup] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'not_found'
@@ -99,6 +114,15 @@ const MerchantManagement = () => {
   useEffect(() => {
     fetchMerchants();
   }, [page, pageSize]);
+
+  // #3817：组件卸载时清理个人接收方授权轮询定时器。
+  useEffect(() => () => {
+    receiverAuthSeqRef.current += 1;
+    if (receiverAuthPollRef.current) {
+      clearInterval(receiverAuthPollRef.current);
+      receiverAuthPollRef.current = null;
+    }
+  }, []);
 
   // #3816：URL → 视图状态。create 重置表单；detail/edit 先查当前页列表，
   // 不在当前页（深链/跨页）则经 GET /api/merchants/:id 加载单条（失败/不存在 → 未找到）。
@@ -377,17 +401,154 @@ const MerchantManagement = () => {
     }
   };
 
+  // #3817：个人接收方扫码授权面板的创建/轮询/清理唯一实现。
+  const stopReceiverAuthPolling = () => {
+    receiverAuthSeqRef.current += 1;
+    if (receiverAuthPollRef.current) {
+      clearInterval(receiverAuthPollRef.current);
+      receiverAuthPollRef.current = null;
+    }
+  };
+
+  const startReceiverAuthPolling = (merchantId, authId) => {
+    stopReceiverAuthPolling();
+    const seq = receiverAuthSeqRef.current;
+    const poll = async () => {
+      if (seq !== receiverAuthSeqRef.current) return;
+      try {
+        const resp = await api.get(`/admin/merchant/${merchantId}/settlement/receiver-auth/${authId}`);
+        if (seq !== receiverAuthSeqRef.current) return;
+        if (!resp || !resp.data || Number(resp.code) !== 20000) {
+          stopReceiverAuthPolling();
+          setReceiverAuthState((prev) => ({ ...(prev || { authId }), authId, status: 'poll_failed' }));
+          setReceiverAuthError(SETTLEMENT_RECEIVER_AUTH_POLL_FAILED_MESSAGE);
+          return;
+        }
+        const nextStatus = resp.data.status;
+        setReceiverAuthState((prev) => ({
+          ...(prev || { authId }),
+          authId,
+          status: nextStatus,
+          receiverName: resp.data.receiver_name || (prev && prev.receiverName) || '',
+          receiverAccountMasked: resp.data.receiver_account_masked || (prev && prev.receiverAccountMasked) || '',
+        }));
+        if (nextStatus === 'authorized') {
+          stopReceiverAuthPolling();
+          setReceiverAuthError('');
+          settlementForm.setFieldsValue({ receiver_auth_id: authId, keep_existing_receiver: false });
+        } else if (nextStatus === 'expired' || nextStatus === 'cancelled') {
+          stopReceiverAuthPolling();
+          setReceiverAuthError(settlementReceiverAuthStatusMessage(nextStatus));
+        } else {
+          setReceiverAuthError('');
+        }
+      } catch {
+        if (seq !== receiverAuthSeqRef.current) return;
+        stopReceiverAuthPolling();
+        setReceiverAuthState((prev) => ({ ...(prev || { authId }), authId, status: 'poll_failed' }));
+        setReceiverAuthError(SETTLEMENT_RECEIVER_AUTH_POLL_FAILED_MESSAGE);
+      }
+    };
+    receiverAuthPollRef.current = setInterval(poll, 2000);
+  };
+
+  const startReceiverAuth = async (merchantId) => {
+    if (!merchantId) return;
+    stopReceiverAuthPolling();
+    const seq = receiverAuthSeqRef.current;
+    setReceiverAuthError('');
+    setReceiverAuthLoading(true);
+    setSavedPersonalReceiver(null);
+    settlementForm.setFieldsValue({ receiver_auth_id: '', keep_existing_receiver: false });
+    try {
+      const resp = await api.post(`/admin/merchant/${merchantId}/settlement/receiver-auth`);
+      if (seq !== receiverAuthSeqRef.current) return;
+      if (resp && resp.code === 20000 && resp.data && resp.data.auth_id) {
+        const authId = resp.data.auth_id;
+        setReceiverAuthState({
+          authId,
+          status: resp.data.status || 'pending',
+          wxacodeBase64: resp.data.wxacode_base64 || '',
+          receiverName: resp.data.receiver_name || '',
+          receiverAccountMasked: resp.data.receiver_account_masked || '',
+          expiresAt: resp.data.expires_at || null,
+        });
+        startReceiverAuthPolling(merchantId, authId);
+      } else {
+        setReceiverAuthState({ status: 'create_failed', wxacodeBase64: '' });
+        setReceiverAuthError(settlementReceiverAuthStatusMessage('create_failed'));
+      }
+    } catch (error) {
+      if (seq !== receiverAuthSeqRef.current) return;
+      setReceiverAuthState({ status: 'create_failed', wxacodeBase64: '' });
+      setReceiverAuthError(settlementReceiverAuthStatusMessage('create_failed'));
+    } finally {
+      setReceiverAuthLoading(false);
+    }
+  };
+
+  const handleSettlementValuesChange = (changed) => {
+    if (settlementConflict) setSettlementConflict('');
+    if (!Object.prototype.hasOwnProperty.call(changed, 'receiver_type')) return;
+    const nextType = changed.receiver_type;
+    setSettlementReceiverType(nextType);
+    stopReceiverAuthPolling();
+    setReceiverAuthError('');
+    setReceiverAuthState(null);
+    settlementForm.setFieldsValue({ receiver_auth_id: '', keep_existing_receiver: false });
+    if (nextType === SETTLEMENT_RECEIVER_TYPE_PERSONAL) {
+      if (savedPersonalReceiver) {
+        settlementForm.setFieldsValue({ keep_existing_receiver: true });
+      } else if (settlementMerchant?.id) {
+        startReceiverAuth(settlementMerchant.id);
+      }
+    }
+  };
+
+  const restartReceiverAuth = () => {
+    if (!settlementMerchant?.id) return;
+    setSavedPersonalReceiver(null);
+    settlementForm.setFieldsValue({ receiver_auth_id: '', keep_existing_receiver: false });
+    startReceiverAuth(settlementMerchant.id);
+  };
+
   const openSettlement = async (record) => {
     setSettlementMerchant(record);
+    stopReceiverAuthPolling();
+    setSettlementReceiverType(SETTLEMENT_RECEIVER_TYPE_MERCHANT);
+    setReceiverAuthState(null);
+    setReceiverAuthError('');
+    setReceiverAuthLoading(false);
+    setSavedPersonalReceiver(null);
+    settlementForm.setFieldsValue({ receiver_auth_id: '', keep_existing_receiver: false });
     setSettlementLoading(true);
     try {
       const resp = await api.get(`/admin/merchant/${record.id}/settlement`)
       if (resp.code === 20000 && resp.data) {
-        settlementForm.setFieldsValue(resp.data)
+        const data = resp.data
+        settlementForm.setFieldsValue(data)
+        setSettlementReceiverType(data.receiver_type || SETTLEMENT_RECEIVER_TYPE_MERCHANT)
+        if (data.receiver_type === SETTLEMENT_RECEIVER_TYPE_PERSONAL) {
+          setSavedPersonalReceiver({
+            receiverName: data.receiver_name || '微信用户',
+            receiverAccountMasked: data.receiver_account_masked || '',
+          })
+          settlementForm.setFieldsValue({
+            receiver_account: '',
+            receiver_auth_id: '',
+            keep_existing_receiver: true,
+          })
+        } else {
+          settlementForm.setFieldsValue({ receiver_auth_id: '', keep_existing_receiver: false })
+        }
       } else {
         settlementForm.resetFields()
+        setSettlementReceiverType(SETTLEMENT_RECEIVER_TYPE_MERCHANT)
       }
-    } catch { settlementForm.resetFields() }
+    } catch {
+      settlementForm.resetFields()
+      setSettlementReceiverType(SETTLEMENT_RECEIVER_TYPE_MERCHANT)
+    }
     setSettlementLoading(false)
   };
 
@@ -437,11 +598,23 @@ const MerchantManagement = () => {
 
   const saveSettlement = async () => {
     let values;
+    let payload;
     try {
       setSettlementConflict('') // #2489 D8：提交开始即清空
       setOperationOutcome(null) // #3330：新一轮保存清空上一轮的结果核对结论
+      const currentValues = settlementForm.getFieldsValue()
+      const authError = personalReceiverAuthError({
+        receiverType: currentValues.receiver_type,
+        receiverAuthId: currentValues.receiver_auth_id,
+        keepExistingReceiver: currentValues.keep_existing_receiver === true,
+      })
+      if (authError) {
+        setReceiverAuthError(authError)
+        return
+      }
       values = await settlementForm.validateFields()
-      const resp = await api.put(`/admin/merchant/${settlementMerchant.id}/settlement`, values)
+      payload = buildSettlementPayload(values)
+      const resp = await api.put(`/admin/merchant/${settlementMerchant.id}/settlement`, payload)
       // #2489 Round 9：传输层（#2563）对 404/409 **返回对象**（不抛错），不判 code 会
       // 直接落到下方 message.success —— 即「假成功」（404 merchant not found 可达）。
       if (resp && resp.code !== 20000) {
@@ -449,19 +622,20 @@ const MerchantManagement = () => {
         const failureText = asConflict
           ? conflictText(resp, '保存失败，请调整后重试')
           : (resp.message || '保存失败')
-        await reportSettlementFailure({ values, failureText, ambiguous: false, asConflict })
+        await reportSettlementFailure({ values: payload, failureText, ambiguous: false, asConflict })
         return
       }
       setSettlementConflict('')
       message.success('分账配置保存成功')
     } catch (err) {
       if (err.errorFields) return // validation error
+      const failureValues = payload || {}
       // #2489 Round 9：400/403/5xx 由传输层抛 ApiError，code/message/data 直接挂在
       // 错误对象上（**不带** response 属性）；取 response.data 会让本分支恒为死代码。
       if (isBusinessCorrectableConflict(err)) {
         // #2489：分账比例/账号等业务冲突改为表单内持久提示。
         await reportSettlementFailure({
-          values,
+          values: failureValues,
           failureText: conflictText(err, '保存失败，请调整后重试'),
           ambiguous: isAmbiguousCreateFailure(err),
           asConflict: true,
@@ -469,7 +643,7 @@ const MerchantManagement = () => {
         return
       }
       await reportSettlementFailure({
-        values,
+        values: failureValues,
         failureText: userFacingErrorMessage(err, '保存失败'),
         ambiguous: isAmbiguousCreateFailure(err),
         asConflict: false,
@@ -666,18 +840,107 @@ const MerchantManagement = () => {
                 layout="vertical"
                 onFinish={saveSettlement}
                 // #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示（与提交开始/取消/成功共四处）。
-                onValuesChange={() => { if (settlementConflict) setSettlementConflict(''); }}
+                onValuesChange={handleSettlementValuesChange}
               >
                 <FormConflictAlert text={settlementConflict} testId="merchant-settlement-conflict" />
                 <Form.Item name="receiver_type" label="接收方类型" rules={[{ required: true, message: '请选择类型' }]}>
                   <Select>
-                    <Select.Option value="merchant">商户号</Select.Option>
-                    <Select.Option value="personal_openid">个人 openid</Select.Option>
+                    <Select.Option value={SETTLEMENT_RECEIVER_TYPE_MERCHANT}>
+                      {SETTLEMENT_RECEIVER_OPTION_LABELS.merchant}
+                    </Select.Option>
+                    <Select.Option value={SETTLEMENT_RECEIVER_TYPE_PERSONAL}>
+                      {SETTLEMENT_RECEIVER_OPTION_LABELS.personal_openid}
+                    </Select.Option>
                   </Select>
                 </Form.Item>
-                <Form.Item name="receiver_account" label="接收方账号" rules={[{ required: true, message: '请输入账号' }]}>
-                  <Input placeholder="商户号或个人 openid" />
+                {settlementReceiverType !== SETTLEMENT_RECEIVER_TYPE_PERSONAL && (
+                  <Form.Item name="receiver_account" label="接收方账号" rules={[{ required: true, message: '请输入账号' }]}>
+                    <Input placeholder="请输入商户号" />
+                  </Form.Item>
+                )}
+                <Form.Item
+                  name="receiver_auth_id"
+                  hidden
+                  rules={[{
+                    validator: () => {
+                      const vals = settlementForm.getFieldsValue();
+                      const err = personalReceiverAuthError({
+                        receiverType: vals.receiver_type,
+                        receiverAuthId: vals.receiver_auth_id,
+                        keepExistingReceiver: vals.keep_existing_receiver === true,
+                      });
+                      return err ? Promise.reject(new Error(err)) : Promise.resolve();
+                    },
+                  }]}
+                >
+                  <Input />
                 </Form.Item>
+                <Form.Item name="keep_existing_receiver" hidden valuePropName="checked">
+                  <Switch />
+                </Form.Item>
+                {settlementReceiverType === SETTLEMENT_RECEIVER_TYPE_PERSONAL && (
+                  <div data-testid="settlement-receiver-auth-panel" style={{ marginBottom: 16 }}>
+                    {receiverAuthState && receiverAuthState.status === 'pending' && receiverAuthState.wxacodeBase64 && (
+                      <div style={{ marginBottom: 12 }}>
+                        <img
+                          data-testid="settlement-receiver-qr"
+                          alt="微信授权二维码"
+                          src={`data:image/png;base64,${receiverAuthState.wxacodeBase64}`}
+                          style={{ width: 180, height: 180, display: 'block' }}
+                        />
+                      </div>
+                    )}
+                    {receiverAuthState && receiverAuthState.status === 'pending' && (
+                      <div data-testid="settlement-receiver-auth-status" style={{ marginBottom: 12 }}>
+                        {settlementReceiverAuthStatusMessage('pending')}
+                      </div>
+                    )}
+                    {receiverAuthState && receiverAuthState.status === 'authorized' && (
+                      <div style={{ marginBottom: 12 }}>
+                        <Tag color="green">已授权</Tag>
+                        <div data-testid="settlement-receiver-name">{receiverAuthState.receiverName}</div>
+                        <div data-testid="settlement-receiver-masked">{receiverAuthState.receiverAccountMasked}</div>
+                      </div>
+                    )}
+                    {!receiverAuthState && savedPersonalReceiver && (
+                      <div style={{ marginBottom: 12 }}>
+                        <Tag color="green">已授权</Tag>
+                        <div data-testid="settlement-receiver-name">{savedPersonalReceiver.receiverName}</div>
+                        <div data-testid="settlement-receiver-masked">{savedPersonalReceiver.receiverAccountMasked}</div>
+                      </div>
+                    )}
+                    {receiverAuthError && (
+                      <div data-testid="settlement-receiver-auth-error" style={{ color: '#b45309', marginBottom: 12 }}>
+                        {receiverAuthError}
+                      </div>
+                    )}
+                    {receiverAuthState && receiverAuthState.status === 'authorized' ? (
+                      <Button
+                        data-testid="settlement-receiver-auth-rescan"
+                        onClick={restartReceiverAuth}
+                        loading={receiverAuthLoading}
+                      >
+                        重新扫码授权
+                      </Button>
+                    ) : !receiverAuthState && savedPersonalReceiver ? (
+                      <Button
+                        data-testid="settlement-receiver-auth-rescan"
+                        onClick={restartReceiverAuth}
+                        loading={receiverAuthLoading}
+                      >
+                        重新扫码授权
+                      </Button>
+                    ) : (
+                      <Button
+                        data-testid="settlement-receiver-auth-refresh"
+                        onClick={restartReceiverAuth}
+                        loading={receiverAuthLoading}
+                      >
+                        刷新二维码
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <Form.Item
                   name="profit_share_ratio"
                   label="分账比例（%）"

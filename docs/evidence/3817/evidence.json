@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3817,
+  "build": "1.0.1653c2f539ac",
+  "commit": "1653c2f539ac17873f4c29577f570d2a291a6566",
+  "dirty": false,
+  "plan_sha256": "e1b662a0e318c2fdf4ec66b6a5503b27d65c018af747eb9f3b20a9c7b92d9647",
+  "environment": "heavy node worktree (branch issue-3817, base origin/develop 48b61b944); Node v22.23.5; headless Chromium DOM render via esbuild; heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3817.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R1-backend-auth.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R1_GO_BUILD_EXIT=0` `R1_GO_TEST_EXIT=0` `R1_TESTS_RAN=1` `R1_AUTH_CREATE_OK=200` `R1_SCENE_PREFIX_OK=1` `R1_WXACODE_FAIL_SURFACED=500` `R1_CONFIRM_PENDING_OK=200` `R1_CONFIRM_IDEMPOTENT_SAME=200` `R1_CONFIRM_DIFFERENT_OPENID_REJECTED=409` `R1_CONFIRM_EXPIRED_REJECTED=400` `R1_CANCEL_OK=200` `R1_CANCEL_IDEMPOTENT=200` `R1_CONFIRM_CANCELLED_REJECTED=400` `R1_CONFIRM_FORGED_OPENID_IGNORED=1` `R1_MASK_NO_RAW_OPENID=1` `R1_PUT_PERSONAL_MANUAL_REJECTED=400` `R1_PUT_PERSONAL_REQUIRES_AUTH=400` `R1_PUT_PERSONAL_WITH_AUTH_OK=200` `R1_PUT_PERSONAL_RESPONSE_MASKED=1` `R1_GET_PERSONAL_NO_RAW_OPENID=1` `R1_PUT_PERSONAL_KEEP_EXISTING_OK=200` `R1_PUT_PERSONAL_KEEP_WITHOUT_EXISTING_REJECTED=400` `R1_PUT_CROSS_MERCHANT_AUTH_REJECTED=400` `R1_EXISTING_MERCHANT_TYPE_OK=200` `R1_CROSS_MERCHANT_SCOPE=404` `R1_MIGRATION_TABLE_OK=1` `R1_EXISTING_SETTLEMENT_TESTS_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R1_GO_BUILD_EXIT=0 TEST_DB_WORKER=0 TESTS_EXECUTED=1 TESTS_PASSED=1 TESTS_SKIPPED=0 R1_GO_TEST_EXIT=0 R1_TESTS_RAN=1 R1_AUTH_CREATE_OK=200 R1_SCENE_PREFIX_OK=1 R1_WXACODE_FAIL_SURFACED=500 R1_CONFIRM_PENDING_OK=200 R1_CONFIRM_IDEMPOTENT_SAME=200 R1_CONFIRM_DIFFERENT_OPENID_REJECTED=409 R1_CONFIRM_EXPIRED_REJECTED=400 R1_CANCEL_OK=200 R1_CANCEL_IDEMPOTENT=200 R1_CONFIRM_CANCELLED_REJECTED=400 R1_CONFIRM_FORGED_OPENID_IGNORED=1 R1_MASK_NO_RAW_OPENID=1 R1_PUT_PERSONAL_MANUAL_REJECTED=400 R1_PUT_PERSONAL_REQUIRES_AUTH=400 R1_PUT_PERSONAL_WITH_AUTH_OK=200 R1_PUT_PERSONAL_RESPONSE_MASKED=1 R1_GET_PERSONAL_NO_RAW_OPENID=1 R1_PUT_PERSONAL_KEEP_EXISTING_OK=200 R1_PUT_PERSONAL_KEEP_WITHOUT_EXISTING_REJECTED=400 R1_PUT_CROSS_MERCHANT_AUTH_REJECTED=400 R1_EXISTING_MERCHANT_TYPE_OK=200 R1_CROSS_MERCHANT_SCOPE=404 R1_MIGRATION_TABLE_OK=1 R1_EXISTING_SETTLEMENT_TESTS_EXIT=0 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "29 个 token 取断言列值",
+      "negative": "二维码失败仍 200/落库 → `R1_WXACODE_FAIL_SURFACED` 非 500；伪造 openid 生效 → `R1_CONFIRM_FORGED_OPENID_IGNORED=0`；响应含原始 openid → `R1_MASK_NO_RAW_OPENID=0`/`R1_GET_PERSONAL_NO_RAW_OPENID=0`；手工 openid 可保存 → `R1_PUT_PERSONAL_MANUAL_REJECTED` 非 400；不同 openid 覆盖 → `R1_CONFIRM_DIFFERENT_OPENID_REJECTED` 非 409；过期/取消可确认 → 对应 token 非 400；跨商户授权可写 → `R1_PUT_CROSS_MERCHANT_AUTH_REJECTED` 非 400；既有分账回归坏 → `R1_EXISTING_SETTLEMENT_TESTS_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3817.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R2-migration-registration.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R2_MIGRATION_PAIR_EXIT=0` `R2_UP_HAS_TABLE=1` `R2_UP_HAS_COLUMNS=1` `R2_DOWN_DROPS=1` `R2_MODEL_IN_MAIN_TEST_MODELS=1` `R2_MODEL_IN_TESTFIXTURE_TABLES=1` `R2_MODEL_IN_MODELS_TO_VALIDATE=1` `R2_ARTIFACTS_REGISTERED=1`；末行 `RESULT: PASS`",
+      "actual": "R2_MIGRATION_PAIR_EXIT=0 R2_UP_HAS_TABLE=1 R2_UP_HAS_COLUMNS=1 R2_DOWN_DROPS=1 R2_MODEL_IN_MAIN_TEST_MODELS=1 R2_MODEL_IN_TESTFIXTURE_TABLES=1 R2_MODEL_IN_MODELS_TO_VALIDATE=1 R2_ARTIFACTS_REGISTERED=1 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "8 个 token 取断言列值",
+      "negative": "缺 down 或删列 → `R2_DOWN_DROPS=0`/`R2_MIGRATION_PAIR_EXIT` 非 0；模型未登记任一清单 → 对应 token 0；工件断言缺一条 → `R2_ARTIFACTS_REGISTERED=0`",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3817.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R3-frontend-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R3_NODE_TEST_EXIT=0` `R3_PAYLOAD_PERSONAL_NO_OPENID=1` `R3_PAYLOAD_PERSONAL_AUTH_ID=1` `R3_PAYLOAD_KEEP_EXISTING=1` `R3_PAYLOAD_MERCHANT_ACCOUNT=1` `R3_STATUS_MESSAGES_CN=1` `R3_NO_VISIBLE_OPENID_INPUT=1` `R3_QR_PANEL_WIRED=1` `R3_REGRESSION_3330_EXIT=0` `R3_REGRESSION_3781_EXIT=0` `R3_REGRESSION_3636_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R3_NODE_TEST_EXIT=0 R3_PAYLOAD_PERSONAL_NO_OPENID=1 R3_PAYLOAD_PERSONAL_AUTH_ID=1 R3_PAYLOAD_KEEP_EXISTING=1 R3_PAYLOAD_MERCHANT_ACCOUNT=1 R3_STATUS_MESSAGES_CN=1 R3_NO_VISIBLE_OPENID_INPUT=1 R3_QR_PANEL_WIRED=1 R3_REGRESSION_3330_EXIT=0 R3_REGRESSION_3781_EXIT=0 R3_REGRESSION_3636_EXIT=0 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "11 个 token 取断言列值",
+      "negative": "payload 对 personal 带 receiver_account → `R3_PAYLOAD_PERSONAL_NO_OPENID=0`；缺 auth/keep → 对应 token 0；页面含可见 openid Input 或未接二维码面板 → 对应 token 0；注入负例未判红 → `R3_NODE_TEST_EXIT` 非 0；既有分账回归坏 → 对应 `*_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3817.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R4-pc-dom.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R4_UI_EXIT=0` `R4_NO_MANUAL_OPENID_INPUT=1` `R4_QR_VISIBLE=1` `R4_EXPIRED_PROMPT=1` `R4_CANCELLED_PROMPT=1` `R4_POLL_FAILED_PROMPT=1` `R4_AUTHORIZED_DISPLAY=1` `R4_AUTHORIZED_MASKED_NO_RAW=1` `R4_PUT_AUTH_ID_ONLY=1` `R4_KEEP_EXISTING_PAYLOAD=1` `R4_MERCHANT_INPUT_STILL_WORKS=1` `R4_NO_JS_ERRORS=1`；末行 `RESULT: PASS`",
+      "actual": "R4_UI_EXIT=0 R4_NO_MANUAL_OPENID_INPUT=1 R4_QR_VISIBLE=1 R4_EXPIRED_PROMPT=1 R4_CANCELLED_PROMPT=1 R4_POLL_FAILED_PROMPT=1 R4_AUTHORIZED_DISPLAY=1 R4_AUTHORIZED_MASKED_NO_RAW=1 R4_PUT_AUTH_ID_ONLY=1 R4_KEEP_EXISTING_PAYLOAD=1 R4_MERCHANT_INPUT_STILL_WORKS=1 R4_NO_JS_ERRORS=1 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "12 个 token 取断言列值",
+      "negative": "页面仍渲染可编辑 openid 输入框 → `R4_NO_MANUAL_OPENID_INPUT=0`；二维码不可见/无状态提示 → 对应 token 0；保存仍发 receiver_account 或漏 auth_id → `R4_PUT_AUTH_ID_ONLY=0`；DOM 出现原始 openid → `R4_AUTHORIZED_MASKED_NO_RAW=0`；商户号输入被破坏 → `R4_MERCHANT_INPUT_STILL_WORKS=0`；Chromium 缺失或 JS 错误 → `R4_UI_EXIT` 非 0/`R4_NO_JS_ERRORS=0`",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3817.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R5-weapp-page.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R5_PAGE_TEST_EXIT=0` `R5_SMOKE_EXIT=0` `R5_PAGE_REGISTERED=1` `R5_SCENE_PARSED=1` `R5_CONFIRM_OK=1` `R5_CONFIRM_NO_FORGED_OPENID=1` `R5_CANCEL_OK=1` `R5_EXPIRED_CN=1` `R5_FAILURE_CN=1` `R5_INVALID_TOKEN_CN=1` `R5_RETRY_OR_BACK_VISIBLE=1` `R5_NO_RAW_OPENID=1` `R5_STALE_3765_FIX=1`；末行 `RESULT: PASS`",
+      "actual": "R5_PAGE_TEST_EXIT=0 R5_PAGE_REGISTERED=1 R5_SCENE_PARSED=1 R5_CONFIRM_OK=1 R5_CONFIRM_NO_FORGED_OPENID=1 R5_CANCEL_OK=1 R5_EXPIRED_CN=1 R5_FAILURE_CN=1 R5_INVALID_TOKEN_CN=1 R5_RETRY_OR_BACK_VISIBLE=1 R5_NO_RAW_OPENID=1 R5_STALE_3765_FIX=1 R5_SMOKE_EXIT=0 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "13 个 token 取断言列值",
+      "negative": "scene 未解析/确认请求带伪造 openid → 对应 token 0；缺中文过期/失败/无效提示或取消/返回控件不可见 → 对应 token 0；页面未注册 → `R5_PAGE_REGISTERED=0`；基线 fixture 未同步为「选择登录点」或后退仍为 `/`+`HOME_STUB_3765`/未改为 `to: '/profile'`+`PROFILE_STUB_3765` → `R5_STALE_3765_FIX=0`；全量 smoke 失败 → `R5_SMOKE_EXIT` 非 0；缺 token 崩溃/白屏 → `R5_PAGE_TEST_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3817.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R6-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R6_DOC_AUDIT_EXIT=0` `R6_API_SPEC_ENDPOINTS=1` `R6_API_SPEC_MASKING=1` `R6_API_SPEC_KEEP_EXISTING=1` `R6_UI_SPEC_QR_FLOW=1` `R6_PERMISSION_SPEC=1` `R6_WECHAT_DOC_SYNC=1`；末行 `RESULT: PASS`",
+      "actual": "R6_API_SPEC_ENDPOINTS=1 R6_API_SPEC_MASKING=1 R6_API_SPEC_KEEP_EXISTING=1 R6_UI_SPEC_QR_FLOW=1 R6_PERMISSION_SPEC=1 R6_WECHAT_DOC_SYNC=1 R6_DOC_AUDIT_EXIT=0 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "任一份文档缺对应口径 → 对应 token 0；审计脚本异常 → `R6_DOC_AUDIT_EXIT` 非 0",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3817.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3817/R7-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R7_PC_ESLINT_EXIT=0` `R7_PC_ESLINT_ERRORS=0` `R7_PC_BUILD_EXIT=0` `R7_PC_BUILD_INDEX=1` `R7_MOBILE_ESLINT_EXIT=0` `R7_WEAPP_BUILD_EXIT=0` `R7_WEAPP_NO_RAW_HTML=1`；末行 `RESULT: PASS`",
+      "actual": "R7_PC_ESLINT_ERRORS=0 R7_PC_ESLINT_EXIT=0 R7_PC_BUILD_EXIT=0 R7_PC_BUILD_INDEX=1 R7_MOBILE_ESLINT_EXIT=0 R7_WEAPP_BUILD_EXIT=0 R7_WEAPP_NO_RAW_HTML=1 VERIFY_HIT=85 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "7 个 token 取断言列值",
+      "negative": "PC ESLint 有 error 或 exit 非 0 → 对应 token 失配；vite build 非 0/缺 `dist/index.html` → `R7_PC_BUILD_EXIT`/`R7_PC_BUILD_INDEX`；mobile ESLint 非 0 → `R7_MOBILE_ESLINT_EXIT`；build:weapp 失败 → `R7_WEAPP_BUILD_EXIT`；wxml 含原生 HTML 标签 → `R7_WEAPP_NO_RAW_HTML=0`",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}

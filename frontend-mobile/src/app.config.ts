@@ -64,6 +64,7 @@ const weappPages = [
   'pages-weapp/account-cancel/index',
   'pages-weapp/membership-handbook/index', // #3780: 会员规则与权益手册独立页
   'pages-weapp/agreement-sign/index', // #3428: 担保协议签署件上传（weapp 原生页）
+  'pages-weapp/settlement-receiver-auth/index', // #3817: 分账个人接收方扫码授权确认页
 ]
 
 const h5Pages = [

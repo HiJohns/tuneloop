@@ -9331,6 +9331,23 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 - `is_enabled=false` 保存后配置行保留，`GET` 仍返回该配置（`is_enabled=false`）；重新启用再次 `PUT` 更新同一行；
 - 读取/写入作用域与权限沿用 #2261/#3636：平台管理员可访问本租户全部商户，商户管理员仅本商户，跨租户 `40400`。
 
+#### 12.3.7 分账个人接收方扫码授权（#3817）
+
+**接口**:
+- `POST /api/admin/merchant/:id/settlement/receiver-auth` — 创建个人接收方扫码授权会话；响应返回 `auth_id` / `status` / `wxacode_base64` / `expires_at`；二维码生成失败 → `HTTP 500` / `code 50000`「生成授权二维码失败，请稍后重试」且不落库；
+- `GET /api/admin/merchant/:id/settlement/receiver-auth/:auth_id` — 轮询会话状态（`pending|authorized|expired|cancelled`），授权成功返回 `receiver_name` 与 `receiver_account_masked`，**不返回原始 openid 或 token**；
+- `POST /api/public/settlement-receiver-auth/:token/confirm` — 公开端点（仅高熵 token 凭证，无 JWT）：请求体 `{wx_code, receiver_name?}`；服务端用 `wx.login` code 经 IAM `wx-accounts` 兑换 openid，**忽略任何客户端 openid 字段**；同 openid 重复确认幂等 `20000`，不同 openid → `409/40900`「该二维码已被使用，请重新生成」；过期/取消/无效 token → `400/40002` 固定中文；IAM 兑换失败 → `502/50200`「微信授权失败，请稍后重试」；
+- `POST /api/public/settlement-receiver-auth/:token/cancel` — 公开取消端点（token-only）：pending → `cancelled`，重复取消幂等 `20000`，已授权 → `400/40002`「已完成授权，无法取消」。
+
+**状态机与幂等**：会话状态 `pending → authorized | cancelled | expired`；新会话作废同商户旧 `pending`；pending 有效期 5 分钟、authorized 保存窗口 30 分钟；confirm/cancel 在事务内对会话行加锁（`SELECT ... FOR UPDATE`）；所有响应只返回脱敏标识，不返回原始 openid。
+
+**请求/响应字段（管理端 `PUT /api/admin/merchant/:id/settlement` 扩展）**:
+- `receiver_auth_id`（string）：个人接收方必须携带有效已授权会话 ID，且会话 `tenant_id` 必须等于目标商户 `org_id`（跨商户 → `400/40002`「授权凭证无效，请重新扫码」）；
+- `keep_existing_receiver`（bool）：保留既有个人接收方配置，仅更新比例/开关（须既有 `receiver_type=personal_openid` 且账号非空）；
+- `receiver_type=personal_openid` 时，任何非空 `receiver_account` → `400/40002`「个人接收方账号须通过微信扫码授权获取，不支持手工填写」，不落库；无授权且无保留既有配置 → `400/40002`「个人接收方需先微信扫码授权」；
+- 个人类型 `GET/PUT` 响应中 `receiver_account` 为空串，返回 `receiver_name` 与 `receiver_account_masked`（历史 personal 行现场推导掩码，名称缺省「微信用户」）；`merchant` 及其他历史类型响应与既有行为一致；
+- 管理端作用域沿用 `settlementConfigAllowed`（平台管理员本租户全部商户 / 商户管理员本商户，跨租户 `404/40400`）。
+
 ### 12.4 审计日志
 
 #### 12.4.1 查询审计日志列表
