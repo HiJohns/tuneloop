@@ -264,7 +264,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 | 审计日志回填 `actor_name`、属性提交人、商户管理员、网点负责人 | 对应展示字段 | staff | 组织昵称 → 个人姓名；已落库审计快照/导出列不可变 |
 | `GET /api/admin/platform-staff`（平台员工管理） | `name` 保持个人姓名；`display_name`（只读） | staff | 按平台租户解析组织昵称 → 个人姓名；PC 平台员工管理页「姓名」列绑定 `display_name || name` |
 | 成员列表（网点 `GET /api/sites/:id/members`、商户 `GET /api/merchants/:id/members`、中转网点成员）/ 成员转出申请列表与详情（`GET /api/sites/:id/transfer-requests`、`GET /api/admin/member-transfer-requests`、`GET /api/admin/member-transfer-requests/:id`）/ 待审协议队列 | `user_name` / `requested_by_name` / `customer_name` | staff | 组织昵称 → 个人姓名；展示租户 = 成员/申请/订单所属租户；`requested_by_name` 按申请行租户批量解析，快照仅在用户行不可查时兜底 |
-| 账单报表与 CSV 导出 / 逾期租约列表 / 仓库订单列表 / 用户查重 `GET /api/users/check` / 创建用户响应 | `user_name` / `display_name` | staff | 组织昵称 → 个人姓名；`name` 保持个人姓名；账单报表按（订单租户, 用户）解析，`system_admin` 跨租户同一用户不串号；`/api/users/check` 跨租户命中按目标用户行租户解析 |
+| 账单报表与 CSV 导出 / 逾期租约列表 / 仓库订单列表 / 用户查重 `GET /api/users/check` / 创建用户响应 / `POST /api/users` 与 `PUT /api/users/:id` 409 冲突名单 | `user_name` / `display_name` | staff | 组织昵称 → 个人姓名；`name` 保持个人姓名；账单报表按（订单租户, 用户）解析，`system_admin` 跨租户同一用户不串号；`/api/users/check` 跨租户命中按目标用户行租户解析；409 冲突名单每条目附只读 `display_name`（按冲突用户行租户批量解析，禁止 N+1），PC 撞库弹窗/冲突提示绑定 `display_name \|\| name`；商户添加成员 `40901` 冲突命中本地用户行时按该行租户解析并返回 `display_name`，仅 IAM 用户保留 IAM 姓名兜底 |
 | 邀请管理 `GET /api/admin/invites` / `POST /api/sites/:id/invites/send` / 成员与权限 `GET /api/admin/users` | `invitee_name` / `name` | staff | 组织昵称 → 个人姓名（按邀请/查询租户批量解析）；无目标用户的历史邀请保留快照/identifier 回退；`user_id` 语义不变 |
 | `GET /api/appeals`（staff）/ `GET /api/user/appeals`（customer） | `user_name` | staff / customer | staff=组织昵称 → 个人姓名；customer=个人昵称 → 个人姓名 |
 | `GET /api/users/me/referrals`（推荐列表） | `name` | customer | 个人昵称 → 个人姓名（按请求受众解析；顾客不展示组织昵称） |

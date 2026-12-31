@@ -311,7 +311,7 @@ export default function StaffManagement() {
         // #2402 Rev.2：撞库不自动发邀请；先提示冲突，由管理员显式选择。
         const users = checkResult.data.users || []
         const existing = users[0] || {}
-        const who = existing.name || existing.phone || existing.email || ''
+        const who = existing.display_name || existing.name || existing.phone || existing.email || ''
         const identifier = values.phone || values.email || values.username || ''
         let merchantId = null
         if (createMode.userType === 'merchant_direct') {
@@ -450,7 +450,7 @@ export default function StaffManagement() {
       } else if (isBusinessCorrectableConflict(result)) {
         // #2480 v2：业务冲突改为表单内持久提示（D7 共享件），不再用 3 秒 toast。
         const users = Array.isArray(result.data) ? result.data : []
-        const names = users.map(u => `${u.name}(${u.phone})`).join(', ')
+        const names = users.map(u => `${u.display_name || u.name}(${u.phone})`).join(', ')
         setFormConflict(
           names
             ? `创建员工失败：姓名、手机号或邮箱与以下员工冲突: ${names}`

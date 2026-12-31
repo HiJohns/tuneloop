@@ -266,12 +266,18 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		log.Printf("[CreateUser] #2247: cannot resolve merchant for org=%s tenant=%s (fallback to tenant)", opOrgID, tenantID)
 	}
 	var conflicts []gin.H
+	var conflictUsers []models.User
+	appendConflict := func(u models.User, row gin.H) {
+		row["display_name"] = ""
+		conflicts = append(conflicts, row)
+		conflictUsers = append(conflictUsers, u)
+	}
 
 	// Check username（#2366 D3：username 恒查）
 	{
 		var existingUser models.User
 		if err := db.Where("tenant_id = ? AND username = ? AND deleted_at IS NULL", tenantID, req.Username).First(&existingUser).Error; err == nil {
-			conflicts = append(conflicts, gin.H{
+			appendConflict(existingUser, gin.H{
 				"id":       existingUser.ID,
 				"name":     existingUser.Name,
 				"phone":    existingUser.Phone,
@@ -285,7 +291,7 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	if req.Phone != "" {
 		var existingUser models.User
 		if err := db.Where("tenant_id = ? AND phone = ? AND deleted_at IS NULL", tenantID, req.Phone).First(&existingUser).Error; err == nil {
-			conflicts = append(conflicts, gin.H{
+			appendConflict(existingUser, gin.H{
 				"id":    existingUser.ID,
 				"name":  existingUser.Name,
 				"phone": existingUser.Phone,
@@ -298,7 +304,7 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	if req.Email != "" {
 		var existingUser models.User
 		if err := db.Where("tenant_id = ? AND email = ? AND deleted_at IS NULL", tenantID, req.Email).First(&existingUser).Error; err == nil {
-			conflicts = append(conflicts, gin.H{
+			appendConflict(existingUser, gin.H{
 				"id":    existingUser.ID,
 				"name":  existingUser.Name,
 				"phone": existingUser.Phone,
@@ -309,6 +315,12 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 
 	// Return conflicts if any
 	if len(conflicts) > 0 {
+		// #3302：冲突名单是工作场景人员展示，按各冲突用户行租户批量解析展示名
+		// （每租户一次 LoadTenantNicknames）；name 保持个人姓名。
+		displayNames := loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), conflictUsers)
+		for i, u := range conflictUsers {
+			conflicts[i]["display_name"] = displayNames[u.ID]
+		}
 		c.JSON(http.StatusConflict, gin.H{
 			"code":    40900,
 			"message": "该手机号/邮箱/用户名已在本平台注册，不能由管理员直接添加；请让本人登录后自助加入（作为员工加入 / 注册为顾客）",
@@ -1898,12 +1910,18 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	// Check uniqueness constraints for updated fields
 	var conflicts []gin.H
+	var conflictUsers []models.User
+	appendConflict := func(u models.User, row gin.H) {
+		row["display_name"] = ""
+		conflicts = append(conflicts, row)
+		conflictUsers = append(conflictUsers, u)
+	}
 
 	// Check phone
 	if req.Phone != "" && req.Phone != existingUser.Phone {
 		var existingUserTemp models.User
 		if err := db.Where("tenant_id = ? AND phone = ? AND deleted_at IS NULL AND id != ?", tenantID, req.Phone, userID).First(&existingUserTemp).Error; err == nil {
-			conflicts = append(conflicts, gin.H{
+			appendConflict(existingUserTemp, gin.H{
 				"id":    existingUserTemp.ID,
 				"name":  existingUserTemp.Name,
 				"phone": existingUserTemp.Phone,
@@ -1916,7 +1934,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	if req.Email != "" && req.Email != existingUser.Email {
 		var existingUserTemp models.User
 		if err := db.Where("tenant_id = ? AND email = ? AND deleted_at IS NULL AND id != ?", tenantID, req.Email, userID).First(&existingUserTemp).Error; err == nil {
-			conflicts = append(conflicts, gin.H{
+			appendConflict(existingUserTemp, gin.H{
 				"id":    existingUserTemp.ID,
 				"name":  existingUserTemp.Name,
 				"phone": existingUserTemp.Phone,
@@ -1927,6 +1945,11 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	// Return conflicts if any
 	if len(conflicts) > 0 {
+		// #3302：冲突名单按各冲突用户行租户批量解析展示名（name 保持个人姓名）。
+		displayNames := loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), conflictUsers)
+		for i, u := range conflictUsers {
+			conflicts[i]["display_name"] = displayNames[u.ID]
+		}
 		c.JSON(http.StatusConflict, gin.H{
 			"code":    40900,
 			"message": "该手机号/邮箱/用户名已在本平台注册，不能由管理员直接添加；请让本人登录后自助加入（作为员工加入 / 注册为顾客）",

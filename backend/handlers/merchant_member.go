@@ -282,12 +282,29 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 						Where("merchant_members.user_id = ? AND merchant_members.tenant_id = ?", conflictErr.UserID, merchantAnchor).
 						Scan(&merchants)
 
+					// #3302：冲突提示是工作场景人员展示；命中本地用户行时按该行租户
+					// 解析组织昵称（name 保持个人姓名），仅 IAM 用户保留 IAM 姓名兜底。
+					conflictName := conflictErr.Name
+					conflictDisplay := conflictErr.Name
+					if lookupErr == nil {
+						if strings.TrimSpace(localConflict.Name) != "" {
+							conflictName = localConflict.Name
+						}
+						conflictDisplay = conflictName
+						ctx := c.Request.Context()
+						resolved := loadDisplayNamesForUsers(ctx, db.WithContext(database.IdentityCtx(ctx)),
+							merchant.OrgID, displayAudience(ctx), []models.User{localConflict})
+						if name := strings.TrimSpace(resolved[localConflict.ID]); name != "" {
+							conflictDisplay = name
+						}
+					}
 					c.JSON(http.StatusConflict, gin.H{
 						"code": 40901,
 						"data": gin.H{
 							"conflicts": []gin.H{{
 								"user_id":         conflictErr.UserID,
-								"name":            conflictErr.Name,
+								"name":            conflictName,
+								"display_name":    conflictDisplay,
 								"email_masked":    services.MaskEmail(conflictErr.Email),
 								"phone_masked":    services.MaskPhone(conflictErr.Phone),
 								"username_masked": services.MaskUsername(conflictErr.Username),

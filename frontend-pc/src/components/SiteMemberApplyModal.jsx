@@ -327,7 +327,7 @@ export default function SiteMemberApplyModal({
             />
             <div style={{ marginBottom: 24, padding: 12, background: '#fafafa', borderRadius: 6 }}>
               <p><strong>用户名：</strong>{existingUser.username || '-'}</p>
-              <p><strong>姓名：</strong>{existingUser.name || '-'}</p>
+              <p><strong>姓名：</strong>{existingUser.display_name || existingUser.name || '-'}</p>
               <p><strong>邮箱：</strong>{existingUser.email || '-'}</p>
               <p><strong>手机：</strong>{existingUser.phone_masked || '-'}</p>
             </div>

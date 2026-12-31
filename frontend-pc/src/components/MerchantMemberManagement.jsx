@@ -392,17 +392,17 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
             // 场景 A：同商户成员 → 确认后直接绑定
             Modal.confirm({
               title: '用户已存在',
-              content: `用户 ${c.name || c.username}（${c.phone || '无电话'} / ${c.email || '无邮箱'}）已是「${c.merchants.map(o => o.merchant_name).join('、')}」成员，是否直接加入本商户？`,
+              content: `用户 ${c.display_name || c.name || c.username}（${c.phone || '无电话'} / ${c.email || '无邮箱'}）已是「${c.merchants.map(o => o.merchant_name).join('、')}」成员，是否直接加入本商户？`,
               onOk: () => bindExistingUser(c.user_id),
             });
           } else if (c.same_merchant) {
             // 场景 B：已是本商户成员（兜底）
-            message.warning(`用户 ${c.name || c.username} 已在成员列表中`);
+            message.warning(`用户 ${c.display_name || c.name || c.username} 已在成员列表中`);
           } else {
             // 场景 C：与商户无关
             Modal.info({
               title: '用户已存在',
-              content: `用户 ${c.name || c.username}（${c.email || '无邮箱'}）已注册但未加入本商户，如需邀请请联系商户管理员。`,
+              content: `用户 ${c.display_name || c.name || c.username}（${c.email || '无邮箱'}）已注册但未加入本商户，如需邀请请联系商户管理员。`,
             });
           }
         } else {
@@ -611,7 +611,7 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
             />
             <div style={{ marginBottom: 24, padding: 12, background: '#fafafa', borderRadius: 6 }}>
               <p><strong>用户名：</strong>{existingUser.username || '-'}</p>
-              <p><strong>姓名：</strong>{existingUser.name || '-'}</p>
+              <p><strong>姓名：</strong>{existingUser.display_name || existingUser.name || '-'}</p>
               <p><strong>邮箱：</strong>{existingUser.email || '-'}</p>
               <p><strong>手机：</strong>{existingUser.phone_masked || '-'}</p>
             </div>

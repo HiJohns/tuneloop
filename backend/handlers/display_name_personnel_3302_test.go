@@ -147,7 +147,7 @@ func TestPersonnelDisplayNameViews3302(t *testing.T) {
 	// tenant_user_profiles（建号即写组织昵称，S2）；用一次性触发器把初值改成与
 	// users.name 不同的值，证明 display_name 不是直接回显个人姓名。name 仍为个人姓名。
 	// 放在最后：setupCreateUser2800 会重置测试库。
-	_, cuSiteID, cuRouter, cuDB, _ := setupCreateUser2800(t)
+	cuTenantID, cuSiteID, cuRouter, cuDB, _ := setupCreateUser2800(t)
 	syncTenantNicknameOnInsert3302(t, cuDB, "新建员工组织昵称")
 	cuCode, cuResp := postCreateUser2800(t, cuRouter, map[string]interface{}{
 		"username": "u3302created",
@@ -170,6 +170,95 @@ func TestPersonnelDisplayNameViews3302(t *testing.T) {
 	cuCreated := cuData["display_name"] == "新建员工组织昵称" && cuData["name"] == "新建员工3302"
 	t.Logf("R1_CREATE_USER_DISPLAY_NAME=%d", boolToken(cuCreated))
 	assert.True(t, cuCreated, "create user data=%v", cuData)
+
+	// #3302 Round 4 Bug 2：POST /api/users 与 PUT /api/users/:id 的 409 冲突名单
+	// 也必须经解析器：有组织昵称 → 组织昵称；未设 → 个人姓名（不回退个人昵称）；
+	// name 保持个人姓名。每个冲突集合按行租户批量解析（无 N+1）。
+	conflictOrgID := uuid.NewString()
+	require.NoError(t, cuDB.Create(&models.User{
+		ID: conflictOrgID, IAMSub: uuid.NewString(), TenantID: cuTenantID, OrgID: cuTenantID,
+		Username: "u3302conflictorg", Name: "冲突组织员工", Nickname: "冲突个人昵称甲",
+		Phone: "13933020311", Email: "conflictorg@example.com", Role: "member", Status: "active",
+	}).Error)
+	require.NoError(t, cuDB.Create(&models.TenantUserProfile{
+		TenantID: cuTenantID, UserID: conflictOrgID, Nickname: "占位",
+	}).Error)
+	// setupCreateUser2800 的 suite 内一次性 BEFORE INSERT 触发器会把插入值改写为
+	// "新建员工组织昵称"，这里显式改回顾虑的组织昵称（触发器仅作用于 INSERT）。
+	require.NoError(t, cuDB.Model(&models.TenantUserProfile{}).
+		Where("tenant_id = ? AND user_id = ?", cuTenantID, conflictOrgID).
+		Update("nickname", "冲突组织昵称").Error)
+	conflictFallbackID := uuid.NewString()
+	require.NoError(t, cuDB.Create(&models.User{
+		ID: conflictFallbackID, IAMSub: uuid.NewString(), TenantID: cuTenantID, OrgID: cuTenantID,
+		Username: "u3302conflictfallback", Name: "冲突回退员工", Nickname: "冲突个人昵称乙",
+		Phone: "13933020312", Email: "conflictfallback@example.com", Role: "member", Status: "active",
+	}).Error)
+	updateTargetID := uuid.NewString()
+	require.NoError(t, cuDB.Create(&models.User{
+		ID: updateTargetID, IAMSub: uuid.NewString(), TenantID: cuTenantID, OrgID: cuTenantID,
+		Username: "u3302updatetarget", Name: "待编辑员工", Phone: "13933020313",
+		Email: "updatetarget@example.com", Role: "member", Status: "active",
+	}).Error)
+
+	conflictRowByID := func(resp map[string]interface{}, id string) map[string]interface{} {
+		raw, _ := resp["data"].([]interface{})
+		for _, it := range raw {
+			if m, ok := it.(map[string]interface{}); ok && m["id"] == id {
+				return m
+			}
+		}
+		return nil
+	}
+	cuCodeConflict, cuRespConflict := postCreateUser2800(t, cuRouter, map[string]interface{}{
+		"username": "u3302conflictorg",
+		"name":     "冲突请求3302",
+		"phone":    "13933020312",
+	})
+	require.Equal(t, http.StatusConflict, cuCodeConflict, "resp=%v", cuRespConflict)
+	createOrgRow := conflictRowByID(cuRespConflict, conflictOrgID)
+	createFallbackRow := conflictRowByID(cuRespConflict, conflictFallbackID)
+	require.NotNil(t, createOrgRow, "create conflict org row missing: %v", cuRespConflict)
+	require.NotNil(t, createFallbackRow, "create conflict fallback row missing: %v", cuRespConflict)
+	createConflictOrg := createOrgRow["display_name"] == "冲突组织昵称" && createOrgRow["name"] == "冲突组织员工"
+	createConflictFallback := createFallbackRow["display_name"] == "冲突回退员工" &&
+		createFallbackRow["display_name"] != "冲突个人昵称乙" && createFallbackRow["name"] == "冲突回退员工"
+	t.Logf("R1_CREATE_CONFLICT_ORG_NAME=%d", boolToken(createConflictOrg))
+	t.Logf("R1_CREATE_CONFLICT_FALLBACK_PERSONAL_NAME=%d", boolToken(createConflictFallback))
+	assert.True(t, createConflictOrg, "create conflict org row=%v", createOrgRow)
+	assert.True(t, createConflictFallback, "create conflict fallback row=%v", createFallbackRow)
+
+	rUpdate := actorRouter3302(testutil.TestActor{
+		TenantID: cuTenantID, OrgID: cuTenantID, UserID: uuid.NewString(),
+		Role: "ADMIN", SysPerm: -1, CusPerm: -1,
+	}, func(r *gin.Engine) {
+		r.PUT("/users/:id", (&UserStaffHandler{}).UpdateUser)
+	})
+	putPhone := func(targetID, phone string) (int, map[string]interface{}) {
+		raw, _ := json.Marshal(map[string]interface{}{"phone": phone})
+		req := httptest.NewRequest(http.MethodPut, "/users/"+targetID, strings.NewReader(string(raw)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		rUpdate.ServeHTTP(w, req)
+		var out map[string]interface{}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out), "body=%s", w.Body.String())
+		return w.Code, out
+	}
+	updCodeOrg, updRespOrg := putPhone(updateTargetID, "13933020311")
+	require.Equal(t, http.StatusConflict, updCodeOrg, "resp=%v", updRespOrg)
+	updOrgRow := conflictRowByID(updRespOrg, conflictOrgID)
+	require.NotNil(t, updOrgRow, "update conflict org row missing: %v", updRespOrg)
+	updateConflictOrg := updOrgRow["display_name"] == "冲突组织昵称" && updOrgRow["name"] == "冲突组织员工"
+	updCodeFallback, updRespFallback := putPhone(updateTargetID, "13933020312")
+	require.Equal(t, http.StatusConflict, updCodeFallback, "resp=%v", updRespFallback)
+	updFallbackRow := conflictRowByID(updRespFallback, conflictFallbackID)
+	require.NotNil(t, updFallbackRow, "update conflict fallback row missing: %v", updRespFallback)
+	updateConflictFallback := updFallbackRow["display_name"] == "冲突回退员工" &&
+		updFallbackRow["display_name"] != "冲突个人昵称乙" && updFallbackRow["name"] == "冲突回退员工"
+	t.Logf("R1_UPDATE_CONFLICT_ORG_NAME=%d", boolToken(updateConflictOrg))
+	t.Logf("R1_UPDATE_CONFLICT_FALLBACK_PERSONAL_NAME=%d", boolToken(updateConflictFallback))
+	assert.True(t, updateConflictOrg, "update conflict org row=%v", updOrgRow)
+	assert.True(t, updateConflictFallback, "update conflict fallback row=%v", updFallbackRow)
 }
 
 func getPersonnel3302(t *testing.T, r *gin.Engine, query string) (int, map[string]interface{}) {
