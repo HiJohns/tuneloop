@@ -228,8 +228,8 @@ run_row() {
       return "$failed"
       ;;
     r2)
-      local up="backend/database/migrations/20261230002_settlement_receiver_auth.up.sql"
-      local down="backend/database/migrations/20261230002_settlement_receiver_auth.down.sql"
+      local up="backend/database/migrations/20261230003_settlement_receiver_auth.up.sql"
+      local down="backend/database/migrations/20261230003_settlement_receiver_auth.down.sql"
       local pair_exit=1
       if [ -s "$up" ] && [ -s "$down" ]; then pair_exit=0; fi
       local up_table=0 up_cols=0 down_drops=0
@@ -242,9 +242,9 @@ run_row() {
       if grep -q '&models.SettlementReceiverAuth{}' backend/handlers/main_test.go 2>/dev/null; then main_model=1; fi
       if grep -q '&models.SettlementReceiverAuth{}' backend/handlers/testfixtures/db.go 2>/dev/null; then fixture_model=1; fi
       if grep -q '&models.SettlementReceiverAuth{}' backend/database/db.go 2>/dev/null; then validate_model=1; fi
-      if grep -q '{20261230002, "settlement_receiver_auths"' backend/database/db.go 2>/dev/null \
-         && grep -q '{20261230002, "merchant_settlement_configs", "receiver_name"' backend/database/db.go 2>/dev/null \
-         && grep -q '{20261230002, "merchant_settlement_configs", "receiver_account_masked"' backend/database/db.go 2>/dev/null; then artifacts=1; fi
+      if grep -q '{20261230003, "settlement_receiver_auths"' backend/database/db.go 2>/dev/null \
+         && grep -q '{20261230003, "merchant_settlement_configs", "receiver_name"' backend/database/db.go 2>/dev/null \
+         && grep -q '{20261230003, "merchant_settlement_configs", "receiver_account_masked"' backend/database/db.go 2>/dev/null; then artifacts=1; fi
       emit R2_MIGRATION_PAIR_EXIT "$pair_exit"
       emit R2_UP_HAS_TABLE "$up_table"
       emit R2_UP_HAS_COLUMNS "$up_cols"
