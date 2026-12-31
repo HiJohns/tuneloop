@@ -149,6 +149,7 @@ async function main() {
     R2_APPROVE_COMPARE_FRONT: 0,
     R2_REJECT_COMPARE_FRONT: 0,
     R2_COMPARE_NO_BACK_OR_OTHER: 0,
+    R2_VERIFIED_FRONT_IMAGE: 0,
     R2_NO_JS_ERRORS: 0,
   };
   const details = {};
@@ -197,9 +198,9 @@ async function main() {
   }
 
   function compareCheck(modal) {
-    if (!modal) return { ok: false, noBackOrOther: false, text: '', srcs: [] };
+    if (!modal) return { ok: false, noBackOrOther: false, hasFrontImg: false, text: '', srcs: [] };
     const compare = modal.querySelector('[data-testid="second-doc-compare"]');
-    if (!compare) return { ok: false, noBackOrOther: false, text: '', srcs: [] };
+    if (!compare) return { ok: false, noBackOrOther: false, hasFrontImg: false, text: '', srcs: [] };
     const text = compare.innerText || compare.textContent || '';
     const imgs = Array.from(compare.querySelectorAll('img'));
     const srcs = imgs.map((img) => String(img.getAttribute('src') || ''));
@@ -207,12 +208,13 @@ async function main() {
     const hasFrontLabel = norm(text).includes(norm('身份证正面'));
     const hasSecondLabel = norm(text).includes(norm('第二证件照'));
     const hasFrontImg = srcs.some((s) => s.includes('3825_front_ok.jpg'));
-    const ok = hasFrontLabel && hasSecondLabel && (hasFrontImg || norm(text).includes(norm('未返回身份证正面照片')));
+    // #3825 D17/D18: 满足行必须真实身份证正面图片，不得以存量占位（未返回身份证正面照片）通过。
+    const ok = hasFrontLabel && hasSecondLabel && hasFrontImg;
     const noBackOrOther = !norm(allContent).includes(norm('证件照反面')) &&
       !norm(allContent).includes(norm('身份证反面')) &&
       !srcs.some((s) => s.includes('back') || s.includes('3825_other_wait')) &&
       !norm(text).includes(norm('其他资料'));
-    return { ok, noBackOrOther, text: allContent.slice(0, 600), srcs };
+    return { ok, noBackOrOther, hasFrontImg, text: allContent.slice(0, 600), srcs };
   }
 
   startBtn.click();
@@ -242,6 +244,8 @@ async function main() {
 
   measurements.R2_COMPARE_NO_BACK_OR_OTHER =
     approveCheck.noBackOrOther && rejectCheck.noBackOrOther ? 1 : 0;
+  measurements.R2_VERIFIED_FRONT_IMAGE =
+    approveCheck.hasFrontImg && rejectCheck.hasFrontImg ? 1 : 0;
   measurements.R2_NO_JS_ERRORS = ERRORS.length === 0 ? 1 : 0;
   details.errors = ERRORS;
   publish({ measurements, details, errors: ERRORS });
@@ -257,6 +261,7 @@ main().catch((error) => {
       R2_APPROVE_COMPARE_FRONT: 0,
       R2_REJECT_COMPARE_FRONT: 0,
       R2_COMPARE_NO_BACK_OR_OTHER: 0,
+      R2_VERIFIED_FRONT_IMAGE: 0,
       R2_NO_JS_ERRORS: 0,
     },
     details: { error: String((error && error.stack) || error) },

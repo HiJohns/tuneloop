@@ -127,6 +127,9 @@ R1_TOKENS=(
   R1_REVIEW_APPROVE_BLOCKED_409 R1_REVIEW_REJECT_BLOCKED_409
   R1_BLOCK_CODE_40902 R1_BLOCK_BATCH_PENDING R1_BLOCK_NO_SIDE_EFFECT
   R1_VERIFIED_APPROVE_OK R1_VERIFIED_REJECT_OK
+  R1_COMBO_PRIMARY_APPROVE_OK R1_COMBO_FRONT_RETAINED R1_COMBO_BACK_PURGED
+  R1_COMBO_QUEUE_FRONT_URL R1_COMBO_SECOND_APPROVE_OK R1_COMBO_FRONT_PURGED_AFTER_SECOND
+  R1_COMBO_DELETE_SECOND_PURGES_FRONT R1_LEGACY_NO_FRONT_OMITTED
 )
 
 row_r1() {
@@ -159,7 +162,7 @@ row_r1() {
   emit R1_GO_TEST_EXIT "$test_rc"
 
   ( cd "$REPO/backend" && heavy go test ./handlers -v -count=1 -timeout 15m \
-      -run '^(TestFaceReviewNotify3545_|TestFaceReviewSecondDoc3518$|TestSecondDocResubmit3518$|TestSecondDocType3562|TestFaceReviewSecondDoc3604_|TestFaceReviewSecondDocType3828_|TestFaceReview_SecondDoc_|TestFaceReviewQueueKindPhotos3548$|TestFaceReviewEmptyPending3560$|TestFaceReviewNameCheck_SecondDocNoConfirm_3298$|TestSecondDocRetire3162Review$|TestIntroLetter_2057_ReviewerApprovesWithoutTypeOrLetter$)' ) > "$reglog" 2>&1
+      -run '^(TestFaceReviewNotify3545_|TestFaceReviewSecondDoc3518$|TestSecondDocResubmit3518$|TestSecondDocType3562|TestFaceReviewSecondDoc3604_|TestFaceReviewSecondDocType3828_|TestFaceReviewMediaPurge3827|TestFaceReview_SecondDoc_|TestFaceReviewQueueKindPhotos3548$|TestFaceReviewEmptyPending3560$|TestFaceReviewNameCheck_SecondDocNoConfirm_3298$|TestSecondDocRetire3162Review$|TestIntroLetter_2057_ReviewerApprovesWithoutTypeOrLetter$)' ) > "$reglog" 2>&1
   reg_rc=$?
   if ! bash "$REPO/scripts/go-test-guard.sh" --log "$reglog" "verify-3825 r1 regression" > "$WORK/guard-reg.out" 2>&1; then
     guard_reg_rc=1
@@ -170,12 +173,21 @@ row_r1() {
     tail -40 "$reglog" | sed 's/^/# go-reg: /'
     emit R1_REGRESSION_FACE_REVIEW_EXIT 1
     emit R1_REGRESSION_3828 0
+    emit R1_REGRESSION_3827 0
   else
     emit R1_REGRESSION_FACE_REVIEW_EXIT 0
     if grep -q -- '--- PASS: TestFaceReviewSecondDocType3828_NotifyMatrix' "$reglog"; then
       emit R1_REGRESSION_3828 1
     else
       emit R1_REGRESSION_3828 0
+    fi
+    if grep -q -- '--- PASS: TestFaceReviewMediaPurge3827PrimaryApprove' "$reglog" &&
+       grep -q -- '--- PASS: TestFaceReviewMediaPurge3827SecondDocApprove' "$reglog" &&
+       grep -q -- '--- PASS: TestFaceReviewMediaPurge3827SecondDocReject' "$reglog" &&
+       grep -q -- '--- PASS: TestFaceReviewMediaPurge3827SecondDocSnapshotScope' "$reglog"; then
+      emit R1_REGRESSION_3827 1
+    else
+      emit R1_REGRESSION_3827 0
     fi
   fi
   verify_lib_finish "$ISSUE"
@@ -184,7 +196,8 @@ row_r1() {
 R2_TOKENS=(
   R2_WAITING_NO_START_BUTTON R2_WAITING_COPY R2_VERIFIED_START_BUTTON
   R2_START_OPENS_REVIEW_MODAL R2_REVIEW_MODAL_DECISION_BUTTONS
-  R2_APPROVE_COMPARE_FRONT R2_REJECT_COMPARE_FRONT R2_COMPARE_NO_BACK_OR_OTHER R2_NO_JS_ERRORS
+  R2_APPROVE_COMPARE_FRONT R2_REJECT_COMPARE_FRONT R2_COMPARE_NO_BACK_OR_OTHER
+  R2_VERIFIED_FRONT_IMAGE R2_NO_JS_ERRORS
 )
 
 row_r2() {
@@ -303,6 +316,10 @@ row_r4() {
   emit R4_CASES_LEGACY_PENDING "$v"
 
   v=0
+  if has_lit "$cases" '保留' && has_lit "$cases" '第二证件审核完成' && has_lit "$cases" 'id_photo_front' && has_lit "$cases" '未返回身份证正面照片'; then v=1; else fn=1; fi
+  emit R4_CASES_FRONT_RETENTION "$v"
+
+  v=0
   if has_lit "$api" 'first_doc_approved' && has_lit "$api" 'id_front_photo' && has_lit "$api" 'deriveIdVerifyStatus'; then v=1; else fn=1; fi
   emit R4_API_QUEUE_FIELDS "$v"
 
@@ -311,11 +328,15 @@ row_r4() {
   emit R4_API_REVIEW_GATE_409 "$v"
 
   v=0
+  if has_lit "$api" '保留' && has_lit "$api" '第二证件审核完成' && has_lit "$api" 'id_photo_front' && has_lit "$api" 'side=other'; then v=1; else fn=1; fi
+  emit R4_API_FRONT_RETENTION "$v"
+
+  v=0
   if has_lit "$ui" 'second-doc-waiting-first-doc' && has_lit "$ui" '等待身份证照审核结果' && has_lit "$ui" '不渲染'; then v=1; else fn=1; fi
   emit R4_UI_QUEUE_WAIT "$v"
 
   v=0
-  if has_lit "$ui" 'second-doc-compare' && has_lit "$ui" '身份证正面' && has_lit "$ui" '第二证件照'; then v=1; else fn=1; fi
+  if has_lit "$ui" 'second-doc-compare' && has_lit "$ui" '身份证正面' && has_lit "$ui" '第二证件照' && has_lit "$ui" '未返回身份证正面照片' && has_lit "$ui" '真实'; then v=1; else fn=1; fi
   emit R4_UI_POPUP_COMPARE_FRONT "$v"
 
   v=0
