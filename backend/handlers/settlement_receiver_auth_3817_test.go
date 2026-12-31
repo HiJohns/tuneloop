@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSettlementReceiverAuth_3817(t *testing.T) {
+func Test_zzzzSettlementReceiverAuth_3817(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 

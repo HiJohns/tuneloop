@@ -167,7 +167,7 @@ run_row() {
       local build_log="$WORK/r1-build.log" log="$WORK/r1.log" existing_log="$WORK/r1-existing.log"
       local cmd_build cmd_test cmd_existing
       cmd_build="cd '$REPO/backend' || exit 2; go build ./... > '$build_log' 2>&1; echo \$? > '$WORK/r1-build.rc'"
-      cmd_test="cd '$REPO/backend' || exit 2; go test ./handlers -run 'TestSettlementReceiverAuth_3817' -count=1 -v > '$log' 2>&1; echo \$? > '$WORK/r1.rc'"
+      cmd_test="cd '$REPO/backend' || exit 2; go test ./handlers -run 'Test_zzzzSettlementReceiverAuth_3817' -count=1 -v > '$log' 2>&1; echo \$? > '$WORK/r1.rc'"
       cmd_existing="cd '$REPO/backend' || exit 2; go test ./handlers -run 'TestSettlementConfig_RatioRangeAndSwitch_3781|TestSettlementConfig_ExplicitMerchantScope_2261|TestSettlementConfig_3636' -count=1 > '$existing_log' 2>&1; echo \$? > '$WORK/r1-existing.rc'"
       heavy_batch "$cmd_build" "$cmd_test" "$cmd_existing" > "$WORK/r1-lock.log" 2>&1 || true
 
@@ -183,7 +183,7 @@ run_row() {
 
       local rc guard_out guard_rc tests_ran=0
       rc="$(rc_of "$WORK/r1.rc")"
-      printf '# --- cd backend && go test ./handlers -run TestSettlementReceiverAuth_3817 -count=1 -v (exit=%s) ---\n' "$rc"
+      printf '# --- cd backend && go test ./handlers -run Test_zzzzSettlementReceiverAuth_3817 -count=1 -v (exit=%s) ---\n' "$rc"
       cat "$log"
       guard_out="$(bash "$REPO/scripts/go-test-guard.sh" --log "$log" "r1" 2>&1)"
       guard_rc=$?
