@@ -1,12 +1,12 @@
 {
   "issue": 3825,
   "overall": "PASS",
-  "plan": "docs/evidence/3825/plan.md",
-  "plan_sha256": "20b94e828035f3c4af07ae8911c681c9ca2ab154367ad0b5eba69aa8fa3c5b1c",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3825/tmp/pre-ready-3825.IJP2xW/plan.md",
+  "plan_sha256": "cb51753a46e8b5642c1906132f5411d21e173f9ed39253722a3915bc4a9a37ea",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.a47450d16c2b",
-    "commit": "a47450d16c2b06e0976f763621e2cca26031ee85",
+    "build": "1.0.4058cd0f283f",
+    "commit": "4058cd0f283f64174cd306b3f31bbcd50099a213",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3825.md",
-  "timestamp": "20261231-015827",
+  "timestamp": "20261231-121629",
   "checks": [
     {
       "id": "P1",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 06ff45e is an ancestor of HEAD"
+      "detail": "claim-time base b7ac3a4 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=06ff45ec9f0fe622c1e83241dd0a795500d6434a trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=b7ac3a48078450646a1594d27a7b012e1fdd60b4 trunk=origin/develop"
     },
     {
       "id": "P23",
