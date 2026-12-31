@@ -105,7 +105,7 @@ export default function PlatformStaffPage() {
   }
 
   const columns = [
-    { title: '姓名', dataIndex: 'name', key: 'name', render: (v) => v || '-' },
+    { title: '姓名', dataIndex: 'display_name', key: 'name', render: (displayName, record) => displayName || record.name || '-' },
     { title: '用户名', dataIndex: 'username', key: 'username' },
     { title: '手机号', dataIndex: 'phone', key: 'phone', render: (v) => v || '-' },
     {

@@ -315,6 +315,13 @@ func prepareTransferRequestDisplay(ctx context.Context, db *gorm.DB, rows []mode
 			}
 			tenantByUser[row.UserID] = row.TenantID
 		}
+		if row.RequestedBy != "" {
+			if !seenUser[row.RequestedBy] {
+				seenUser[row.RequestedBy] = true
+				userIDs = append(userIDs, row.RequestedBy)
+			}
+			tenantByUser[row.RequestedBy] = row.TenantID
+		}
 	}
 	if len(siteIDs) > 0 {
 		var sites []models.Site
@@ -344,6 +351,10 @@ func transferSiteRequestRow(req models.SiteMemberTransferRequest, siteNames map[
 	if userName == "" {
 		userName = users[req.UserID].Name
 	}
+	requestedByName := strings.TrimSpace(userNames[req.RequestedBy])
+	if requestedByName == "" {
+		requestedByName = strings.TrimSpace(req.RequestedByName)
+	}
 	return gin.H{
 		"id":                req.ID,
 		"site_id":           req.SiteID,
@@ -351,7 +362,7 @@ func transferSiteRequestRow(req models.SiteMemberTransferRequest, siteNames map[
 		"user_id":           req.UserID,
 		"user_name":         userName,
 		"requested_by":      req.RequestedBy,
-		"requested_by_name": req.RequestedByName,
+		"requested_by_name": requestedByName,
 		"requested_at":      req.RequestedAt,
 		"status":            req.Status,
 		"reject_reason":     req.RejectReason,
@@ -448,6 +459,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 	}
 
 	roles := targetMember.EffectiveRoles()
+	requestedByName := loadDisplayNames(ctx, idb, tenantID, services.AudienceStaff, []models.User{actor})[actor.ID]
 	req := models.SiteMemberTransferRequest{
 		ID:               uuid.NewString(),
 		TenantID:         tenantID,
@@ -460,7 +472,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 		Roles:            roles,
 		Status:           transferStatusPending,
 		RequestedBy:      actor.ID,
-		RequestedByName:  firstNonEmpty(actor.Name, actor.Nickname, actor.Username),
+		RequestedByName:  requestedByName,
 		RequestNote:      strings.TrimSpace(input.Note),
 		RequestedAt:      time.Now(),
 		IdentitySnapshot: []models.MemberIdentity{},
@@ -488,7 +500,7 @@ func CreateSiteTransferRequest(c *gin.Context) {
 		"requested_by":    req.RequestedBy,
 	})
 
-	siteName, targetName := transferNotificationSubject(idb, req)
+	siteName, targetName := transferNotificationSubject(ctx, idb, req)
 	content := fmt.Sprintf("网点「%s」申请将 %s 从本网点转出，等待审批", siteName, targetName)
 	actionData := fmt.Sprintf(`{"request_id":%q}`, req.ID)
 	services.NotifyMerchantAdmins(idb, tenantID, "member_transfer_application", "新的成员转出申请",
@@ -654,6 +666,10 @@ func ListMerchantTransferRequests(c *gin.Context) {
 		if userName == "" {
 			userName = user.Name
 		}
+		requestedByName := strings.TrimSpace(userNames[row.RequestedBy])
+		if requestedByName == "" {
+			requestedByName = strings.TrimSpace(row.RequestedByName)
+		}
 		list = append(list, gin.H{
 			"id":                row.ID,
 			"site_id":           row.SiteID,
@@ -663,7 +679,7 @@ func ListMerchantTransferRequests(c *gin.Context) {
 			"user_phone":        user.Phone,
 			"user_email":        user.Email,
 			"requested_by":      row.RequestedBy,
-			"requested_by_name": row.RequestedByName,
+			"requested_by_name": requestedByName,
 			"requested_at":      row.RequestedAt,
 			"status":            row.Status,
 			"decision_scope":    ptrText3623(row.DecisionScope),
@@ -732,18 +748,36 @@ func GetMerchantTransferRequest(c *gin.Context) {
 		siteName = site.Name
 	}
 	stale, action, outcome := transferPrediction(siteName, identities, req.SiteID)
-	var user models.User
-	if err := idb.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").Where("id = ?", req.UserID).First(&user).Error; err != nil {
-		log.Printf("[SiteTransfer] detail user lookup failed request=%s: %v", req.ID, err)
+	userIDs := make([]string, 0, 2)
+	if strings.TrimSpace(req.UserID) != "" {
+		userIDs = append(userIDs, req.UserID)
 	}
-	userName := ""
-	if user.ID != "" {
-		// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
-		names := loadDisplayNamesForRowTenants(ctx, idb, middleware.GetTenantID(ctx), displayAudience(ctx), []models.User{user}, map[string]string{user.ID: req.TenantID})
-		userName = names[user.ID]
-		if userName == "" {
-			userName = user.Name
+	if strings.TrimSpace(req.RequestedBy) != "" && req.RequestedBy != req.UserID {
+		userIDs = append(userIDs, req.RequestedBy)
+	}
+	var users []models.User
+	if len(userIDs) > 0 {
+		if err := idb.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").
+			Where("id IN ?", userIDs).Find(&users).Error; err != nil {
+			log.Printf("[SiteTransfer] detail user lookup failed request=%s: %v", req.ID, err)
 		}
+	}
+	userByID := make(map[string]models.User, len(users))
+	tenantByUser := make(map[string]string, len(users))
+	for _, u := range users {
+		userByID[u.ID] = u
+		tenantByUser[u.ID] = req.TenantID
+	}
+	user := userByID[req.UserID]
+	// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名），申请人与目标成员都按申请行租户批量解析。
+	names := loadDisplayNamesForRowTenants(ctx, idb, middleware.GetTenantID(ctx), displayAudience(ctx), users, tenantByUser)
+	userName := strings.TrimSpace(names[req.UserID])
+	if userName == "" {
+		userName = strings.TrimSpace(user.Name)
+	}
+	requestedByName := strings.TrimSpace(names[req.RequestedBy])
+	if requestedByName == "" {
+		requestedByName = strings.TrimSpace(req.RequestedByName)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -757,7 +791,7 @@ func GetMerchantTransferRequest(c *gin.Context) {
 			"user_phone":             user.Phone,
 			"user_email":             user.Email,
 			"requested_by":           req.RequestedBy,
-			"requested_by_name":      req.RequestedByName,
+			"requested_by_name":      requestedByName,
 			"requested_at":           req.RequestedAt,
 			"status":                 req.Status,
 			"decision_scope":         ptrText3623(req.DecisionScope),
@@ -971,9 +1005,9 @@ func writeTransferDismissError(c *gin.Context, err error) {
 }
 
 // transferNotificationSubject 解析转出通知使用的网点名与目标成员展示名（#3724）。
-// 目标展示名沿用 services.ResolveDisplayName 的工作场景口径（组织昵称 → 姓名 → 用户名）；
-// 查询失败只回退 ID，不阻断审批主流程。
-func transferNotificationSubject(idb *gorm.DB, req models.SiteMemberTransferRequest) (siteName, targetName string) {
+// 目标展示名经唯一适配层按工作场景口径解析（组织昵称 → 个人姓名）；
+// 查询失败只回退 ID，不阻断审批主流程；禁止 handler 自拼 phone/email 回退链。
+func transferNotificationSubject(ctx context.Context, idb *gorm.DB, req models.SiteMemberTransferRequest) (siteName, targetName string) {
 	siteName = strings.TrimSpace(req.SiteID)
 	if siteID := strings.TrimSpace(req.SiteID); siteID != "" {
 		var site models.Site
@@ -986,13 +1020,10 @@ func transferNotificationSubject(idb *gorm.DB, req models.SiteMemberTransferRequ
 	targetName = strings.TrimSpace(req.UserID)
 	if userID := strings.TrimSpace(req.UserID); userID != "" {
 		var user models.User
-		if err := idb.Select("id, name, nickname, username, phone, email").Where("id = ?", userID).First(&user).Error; err == nil {
-			orgNickname, err := lookupTenantNickname(idb, req.TenantID, userID)
-			if err != nil {
-				log.Printf("[SiteTransfer] org nickname lookup failed request=%s user=%s: %v", req.ID, userID, err)
-			}
-			display := services.ResolveDisplayName(user, orgNickname, services.AudienceStaff)
-			if v := firstNonEmpty(display, user.Phone, user.Email, user.ID, req.UserID); v != "" {
+		if err := idb.Select("id, name, nickname, username, tenant_id, org_id").
+			Where("id = ?", userID).First(&user).Error; err == nil {
+			names := loadDisplayNamesForRowTenants(ctx, idb, req.TenantID, services.AudienceStaff, []models.User{user}, map[string]string{user.ID: req.TenantID})
+			if v := strings.TrimSpace(names[user.ID]); v != "" {
 				targetName = v
 			}
 		}
@@ -1003,7 +1034,7 @@ func transferNotificationSubject(idb *gorm.DB, req models.SiteMemberTransferRequ
 func notifyTransferApproved(ctx context.Context, req models.SiteMemberTransferRequest, identities []models.MemberIdentity, scope string, unbindOrgs []string) {
 	db := database.GetDB().WithContext(ctx)
 	idb := db.WithContext(database.IdentityCtx(ctx))
-	siteName, targetName := transferNotificationSubject(idb, req)
+	siteName, targetName := transferNotificationSubject(ctx, idb, req)
 	title := fmt.Sprintf("转出申请已通过：%s · %s", targetName, siteName)
 	content := fmt.Sprintf("商户管理员已同意「%s」成员 %s 的转出申请：已解除申请网点身份，其它身份保留", siteName, targetName)
 	if scope == transferScopeMerchantDismiss {
@@ -1090,7 +1121,7 @@ func RejectTransferRequest(c *gin.Context) {
 		return
 	}
 
-	siteName, targetName := transferNotificationSubject(idb, req)
+	siteName, targetName := transferNotificationSubject(ctx, idb, req)
 	title := fmt.Sprintf("转出申请被拒绝：%s · %s", targetName, siteName)
 	content := fmt.Sprintf("商户管理员已拒绝「%s」成员 %s 的转出申请", siteName, targetName)
 	if reason != "" {
@@ -1284,15 +1315,6 @@ func auditOperatorUUID(operatorID string) string {
 		return id
 	}
 	return uuid.Nil.String()
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
 }
 
 func isDuplicateKeyError(err error) bool {

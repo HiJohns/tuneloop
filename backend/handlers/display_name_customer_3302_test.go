@@ -141,6 +141,29 @@ func TestCustomerAudienceNegative3302(t *testing.T) {
 		ID: uuid.NewString(), UserID: w.staffID, TenantID: w.tenant, Status: "active",
 	}).Error)
 
+	// #3302 Bug 4：顾客推荐列表（GET /api/users/me/referrals）按顾客口径解析被推荐人展示名
+	// （有个人昵称→个人昵称，无昵称→个人姓名），且不展示组织昵称。
+	refereeNick := models.User{
+		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: w.tenant, OrgID: w.org,
+		Username: "refnick3302", Name: "被推荐人个人名", Nickname: "被推荐人个人昵称",
+		Role: "USER", Status: "active",
+	}
+	require.NoError(t, db.Create(&refereeNick).Error)
+	refereeNoNick := models.User{
+		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: w.tenant, OrgID: w.org,
+		Username: "refnonick3302", Name: "被推荐人乙", Role: "USER", Status: "active",
+	}
+	require.NoError(t, db.Create(&refereeNoNick).Error)
+	seedOrgNick3302(t, w.tenant, refereeNick.ID, "被推荐人组织昵称")
+	require.NoError(t, db.Create(&models.Referral{
+		ID: uuid.NewString(), ReferrerID: w.custID, RefereeID: refereeNick.ID,
+		RefCode: "REFNICK3302", Status: "registered", CreatedAt: time.Now(),
+	}).Error)
+	require.NoError(t, db.Create(&models.Referral{
+		ID: uuid.NewString(), ReferrerID: w.custID, RefereeID: refereeNoNick.ID,
+		RefCode: "REFNONICK3302", Status: "registered", CreatedAt: time.Now(),
+	}).Error)
+
 	customer := testutil.TestActor{UserID: w.custSub, Role: "USER"}
 	r := actorRouter3302(customer, func(r *gin.Engine) {
 		r.GET("/orders/:id/logs", GetOrderLogs)
@@ -148,6 +171,7 @@ func TestCustomerAudienceNegative3302(t *testing.T) {
 		r.GET("/user/repair-services/:id", (&RepairServiceHandler{}).Get)
 		r.GET("/common/repair-technicians", (&TechnicianProfileHandler{}).PublicList)
 		r.GET("/common/repair-technicians/:id", (&TechnicianProfileHandler{}).PublicGet)
+		r.GET("/users/me/referrals", NewReferralHandler().ListReferrals)
 	})
 
 	// 1) 顾客订单日志
@@ -210,6 +234,20 @@ func TestCustomerAudienceNegative3302(t *testing.T) {
 	t.Logf("R3_CUSTOMER_PUBLIC_TECH_DETAIL_IS_PERSONAL_NICKNAME=%d", boolToken(pubGetPersonal))
 	assert.True(t, pubGetPersonal, "public detail=%v", pubGetResp)
 	assert.NotContains(t, toString3302(pubGetResp), "员工组织昵称", "customer public detail leaked org nickname")
+
+	// 5) 顾客推荐列表：个人昵称 → 个人姓名；不展示组织昵称
+	codeRef, refResp := doJSON3302(t, r, http.MethodGet, "/users/me/referrals")
+	require.Equal(t, http.StatusOK, codeRef, "resp=%v", refResp)
+	refRows := rowsFromList3302(t, refResp, "list")
+	refNickRow := findRow3302(refRows, "ref_code", "REFNICK3302")
+	refNoNickRow := findRow3302(refRows, "ref_code", "REFNONICK3302")
+	require.NotNil(t, refNickRow, "referral nick row missing resp=%v", refResp)
+	require.NotNil(t, refNoNickRow, "referral no-nick row missing resp=%v", refResp)
+	refPersonal := refNickRow["name"] == "被推荐人个人昵称" && refNoNickRow["name"] == "被推荐人乙"
+	assert.True(t, refPersonal, "referral rows nick=%v noNick=%v",
+		refNickRow["name"], refNoNickRow["name"])
+	assert.NotContains(t, toString3302(refResp), "被推荐人组织昵称",
+		"customer referrals leaked org nickname")
 }
 
 // TestTenantIsolation3302：同一用户在不同租户的组织昵称互不串号。

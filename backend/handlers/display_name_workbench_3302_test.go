@@ -501,6 +501,35 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 		RequestedByName: "发起人", RequestedAt: time.Now(),
 		IdentitySnapshot: []models.MemberIdentity{}, UnbindScope: []string{},
 	}).Error)
+	// #3302 Bug 1：申请人展示名走解析器——无组织昵称回退个人姓名（不是个人昵称/旧快照），
+	// 用户行不可查时才回退创建时快照。
+	requesterID := uuid.NewString()
+	require.NoError(t, db.Create(&models.User{
+		ID: requesterID, IAMSub: uuid.NewString(), TenantID: w.tenant, OrgID: w.org,
+		Username: "requester3302", Name: "申请人个人名", Nickname: "申请人个人昵称",
+		Role: "ADMIN", Status: "active",
+	}).Error)
+	transferID3 := uuid.NewString()
+	require.NoError(t, db.Create(&models.SiteMemberTransferRequest{
+		ID: transferID3, TenantID: w.tenant, MerchantID: w.merchantID, MerchantOrgID: w.org,
+		SiteID: siteID, SiteOrgID: w.org, UserID: requesterID, Role: "site_member",
+		Roles: []string{"site_member"}, Status: "pending", RequestedBy: requesterID,
+		RequestedByName: "旧快照申请人", RequestedAt: time.Now(),
+		IdentitySnapshot: []models.MemberIdentity{}, UnbindScope: []string{},
+	}).Error)
+	extraTargetID := uuid.NewString()
+	require.NoError(t, db.Create(&models.User{
+		ID: extraTargetID, IAMSub: uuid.NewString(), TenantID: w.tenant, OrgID: w.org,
+		Username: "transfertarget3302", Name: "目标成员丁", Role: "STAFF", Status: "active",
+	}).Error)
+	transferID4 := uuid.NewString()
+	require.NoError(t, db.Create(&models.SiteMemberTransferRequest{
+		ID: transferID4, TenantID: w.tenant, MerchantID: w.merchantID, MerchantOrgID: w.org,
+		SiteID: siteID, SiteOrgID: w.org, UserID: extraTargetID, Role: "site_member",
+		Roles: []string{"site_member"}, Status: "pending", RequestedBy: uuid.NewString(),
+		RequestedByName: "历史快照申请人", RequestedAt: time.Now(),
+		IdentitySnapshot: []models.MemberIdentity{}, UnbindScope: []string{},
+	}).Error)
 
 	// 待审协议（列表 customer_name）
 	now := time.Now()
@@ -609,6 +638,19 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 	transferOrg := transferRow["user_name"] == "管理员组织昵称"
 	t.Logf("R2_TRANSFER_LIST_USER_ORG=%d", boolToken(transferOrg))
 	assert.True(t, transferOrg, "transfer row=%v", transferRow)
+	// Bug 1：申请人 requested_by_name 走解析器（组织昵称），不是创建时快照"发起人"。
+	transferReqOrg := transferRow["requested_by_name"] == "管理员组织昵称"
+	assert.True(t, transferReqOrg, "transfer requested_by_name=%v", transferRow["requested_by_name"])
+	rowReqFallback := findRow3302(transferRows, "id", transferID3)
+	require.NotNil(t, rowReqFallback, "transfer3 missing resp=%v", transfersResp)
+	transferReqFallback := rowReqFallback["requested_by_name"] == "申请人个人名" &&
+		rowReqFallback["requested_by_name"] != "申请人个人昵称" &&
+		rowReqFallback["requested_by_name"] != "旧快照申请人"
+	assert.True(t, transferReqFallback, "transfer3 requested_by_name=%v", rowReqFallback["requested_by_name"])
+	rowReqSnapshot := findRow3302(transferRows, "id", transferID4)
+	require.NotNil(t, rowReqSnapshot, "transfer4 missing resp=%v", transfersResp)
+	transferReqSnapshot := rowReqSnapshot["requested_by_name"] == "历史快照申请人"
+	assert.True(t, transferReqSnapshot, "transfer4 requested_by_name=%v", rowReqSnapshot["requested_by_name"])
 
 	code, transferDetailResp := doJSON3302(t, rMerchant, http.MethodGet, "/admin/member-transfer-requests/"+transferID)
 	require.Equal(t, http.StatusOK, code, "resp=%v", transferDetailResp)
@@ -616,6 +658,8 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 	transferDetailOrg := transferDetailData != nil && transferDetailData["user_name"] == "管理员组织昵称"
 	t.Logf("R2_TRANSFER_DETAIL_USER_ORG=%d", boolToken(transferDetailOrg))
 	assert.True(t, transferDetailOrg, "transfer detail=%v", transferDetailResp)
+	assert.True(t, transferDetailData != nil && transferDetailData["requested_by_name"] == "管理员组织昵称",
+		"transfer detail requested_by_name=%v", transferDetailResp)
 
 	// #3302 Bug 2 / Bug 5：网点侧转出申请列表（GET /api/sites/:id/transfer-requests）
 	// user_name 走组织昵称，且两条不同申请人仅触发 ≤1 次 LoadTenantNicknames（无 N+1）。
@@ -630,6 +674,10 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 	siteTransferOrg := stRow1["user_name"] == "管理员组织昵称" && stRow2["user_name"] == "顾客组织昵称"
 	t.Logf("R2_SITE_TRANSFER_LIST_USER_ORG=%d", boolToken(siteTransferOrg))
 	assert.True(t, siteTransferOrg, "row1=%v row2=%v", stRow1["user_name"], stRow2["user_name"])
+	siteReqOrg := stRow1["requested_by_name"] == "管理员组织昵称" &&
+		stRow2["requested_by_name"] == "管理员组织昵称"
+	assert.True(t, siteReqOrg, "site transfer requested_by_name row1=%v row2=%v",
+		stRow1["requested_by_name"], stRow2["requested_by_name"])
 	t.Logf("R2_SITE_TRANSFER_NICK_QUERIES=%d", atomic.LoadInt64(siteNickQueries))
 	assert.LessOrEqual(t, atomic.LoadInt64(siteNickQueries), int64(1),
 		"site transfer list tenant nickname queries must be batched per tenant")
@@ -660,6 +708,41 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 	billingCSVOrg := bytes.Contains(wCSV.Body.Bytes(), []byte("顾客组织昵称"))
 	t.Logf("R2_BILLING_CSV_CUSTOMER_ORG=%d", boolToken(billingCSVOrg))
 	assert.True(t, billingCSVOrg, "billing csv=%s", wCSV.Body.String())
+
+	// #3302 Bug 3：system_admin 跨租户账单——同一用户在不同租户各有组织昵称时按
+	// （订单租户, 用户）解析，不得按 UserID 扁平缓存互相覆盖（串号）。
+	tenantB := uuid.NewString()
+	orgB := uuid.NewString()
+	instB := uuid.NewString()
+	orderB := uuid.NewString()
+	testfixtures.SeedTenantFK(t, db, tenantB)
+	require.NoError(t, db.Create(&models.Instrument{
+		ID: instB, TenantID: tenantB, OrgID: &orgB, SN: "SN-3302-BILL-B", StockStatus: "available",
+	}).Error)
+	startB, endB := "2026-12-01", "2026-12-31"
+	require.NoError(t, db.Create(&models.Order{
+		ID: orderB, TenantID: tenantB, OrgID: orgB, UserID: w.custID, InstrumentID: instB,
+		Level: "standard", LeaseTerm: 1, MonthlyRent: models.FromYuan(100), Deposit: models.FromYuan(500),
+		CashPaid: models.FromYuan(500), Status: models.OrderStatusPaid,
+		OrderNo: "YL3302-BILL-B-" + orderB[:6], StartDate: &startB, EndDate: &endB,
+	}).Error)
+	seedOrgNick3302(t, tenantB, w.custID, "乙店顾客组织昵称")
+	sysAdmin := testutil.TestActor{OrgID: orgB, UserID: "sysadmin-3302", Role: "ADMIN", SysPerm: -1, CusPerm: -1}
+	rSys := actorRouter3302(sysAdmin, func(r *gin.Engine) {
+		r.GET("/admin/billing/report", GetBillingReport)
+	})
+	codeSys, sysResp := doJSON3302(t, rSys, http.MethodGet, "/admin/billing/report?page=1&page_size=50")
+	require.Equal(t, http.StatusOK, codeSys, "resp=%v", sysResp)
+	sysRows := rowsFromList3302(t, sysResp, "list")
+	billRowA := findRow3302(sysRows, "order_id", w.orderID)
+	billRowB := findRow3302(sysRows, "order_id", orderB)
+	require.NotNil(t, billRowA, "billing A missing resp=%v", sysResp)
+	require.NotNil(t, billRowB, "billing B missing resp=%v", sysResp)
+	billingCrossTenant := billRowA["user_name"] == "顾客组织昵称" &&
+		billRowB["user_name"] == "乙店顾客组织昵称" &&
+		billRowA["user_name"] != billRowB["user_name"]
+	assert.True(t, billingCrossTenant, "billing cross-tenant A=%v B=%v",
+		billRowA["user_name"], billRowB["user_name"])
 
 	// 逾期租约列表 user_name
 	code, overdueResp := doJSON3302(t, rMerchant, http.MethodGet, "/overdue-leases?page=1&page_size=10")

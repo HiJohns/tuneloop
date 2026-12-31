@@ -168,27 +168,40 @@ func GetBillingReport(c *gin.Context) {
 
 	// #3302：工作场景（商户/平台账单与导出）客户展示名经唯一解析器（组织昵称 → 个人姓名）。
 	// 展示租户 = 订单租户；SQL 的 users.name 作为个人姓名 fallback 保留。
+	// 缓存键必须包含租户：system_admin 跨租户查看时同一用户在不同租户可各有组织昵称，
+	// 只按 UserID 缓存会把不同租户的昵称互相覆盖（串号）。
 	idsByTenant := map[string][]string{}
 	seenBillUser := map[string]bool{}
 	for _, r := range rows {
-		if r.UserID == "" || seenBillUser[r.UserID] {
+		if r.UserID == "" {
 			continue
 		}
-		seenBillUser[r.UserID] = true
 		tid := strings.TrimSpace(r.TenantID)
 		if tid == "" {
 			tid = tenantID
 		}
+		key := tid + "|" + r.UserID
+		if seenBillUser[key] {
+			continue
+		}
+		seenBillUser[key] = true
 		idsByTenant[tid] = append(idsByTenant[tid], r.UserID)
 	}
 	billUserNames := map[string]string{}
 	for tid, ids := range idsByTenant {
 		for id, n := range loadTenantDisplayNamesByIDs(ctx, db, tid, displayAudience(ctx), ids) {
-			billUserNames[id] = n
+			billUserNames[tid+"|"+id] = n
 		}
 	}
 	for i := range rows {
-		if n := billUserNames[rows[i].UserID]; n != "" {
+		if rows[i].UserID == "" {
+			continue
+		}
+		tid := strings.TrimSpace(rows[i].TenantID)
+		if tid == "" {
+			tid = tenantID
+		}
+		if n := billUserNames[tid+"|"+rows[i].UserID]; n != "" {
 			rows[i].UserName = n
 		}
 	}

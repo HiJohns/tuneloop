@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"encoding/base64"
+	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"tuneloop-backend/database"
@@ -94,6 +96,32 @@ func (h *ReferralHandler) ListReferrals(c *gin.Context) {
 	var referrals []models.Referral
 	db.Where("referrer_id = ?", user.ID).Order("created_at desc").Find(&referrals)
 
+	// #3302：顾客场合被推荐人展示名经唯一解析器（个人昵称 → 个人姓名）；
+	// 一次批量查用户 + 一次批量解析，禁止逐行查询（N+1），也不得回退个人姓名以外的自写链。
+	refereeIDs := make([]string, 0, len(referrals))
+	seenReferee := make(map[string]bool, len(referrals))
+	for _, r := range referrals {
+		if r.RefereeID != "" && !seenReferee[r.RefereeID] {
+			seenReferee[r.RefereeID] = true
+			refereeIDs = append(refereeIDs, r.RefereeID)
+		}
+	}
+	refereeByID := make(map[string]models.User, len(refereeIDs))
+	refereeList := make([]models.User, 0, len(refereeIDs))
+	if len(refereeIDs) > 0 {
+		var referees []models.User
+		if err := db.Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+			Where("id IN ?", refereeIDs).Find(&referees).Error; err != nil {
+			log.Printf("[Referral] load referees failed (count=%d): %v", len(refereeIDs), err)
+		} else {
+			for _, referee := range referees {
+				refereeByID[referee.ID] = referee
+				refereeList = append(refereeList, referee)
+			}
+		}
+	}
+	refereeNames := loadDisplayNamesForRowTenants(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), refereeList, nil)
+
 	type ReferralInfo struct {
 		RefCode   string `json:"ref_code"`
 		Name      string `json:"name"`
@@ -101,14 +129,19 @@ func (h *ReferralHandler) ListReferrals(c *gin.Context) {
 	}
 	var list []ReferralInfo
 	for _, r := range referrals {
-		var referee models.User
-		if db.First(&referee, "id = ?", r.RefereeID).Error == nil {
-			list = append(list, ReferralInfo{
-				RefCode:   r.RefCode,
-				Name:      referee.Name,
-				CreatedAt: r.CreatedAt.Format("2006-01-02 15:04"),
-			})
+		referee, ok := refereeByID[r.RefereeID]
+		if !ok {
+			continue
 		}
+		name := strings.TrimSpace(refereeNames[referee.ID])
+		if name == "" {
+			name = strings.TrimSpace(referee.Name)
+		}
+		list = append(list, ReferralInfo{
+			RefCode:   r.RefCode,
+			Name:      name,
+			CreatedAt: r.CreatedAt.Format("2006-01-02 15:04"),
+		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
