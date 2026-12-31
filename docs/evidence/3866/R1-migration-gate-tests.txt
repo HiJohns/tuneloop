@@ -1,0 +1,185 @@
+# build=1.0.b4e6a7705c64 # commit=b4e6a7705c6424a3eeebc8091222e77ac45309e5 # dirty=false
+R1_GO_TEST_EXIT=0
+# CHECK:R1_GO_TEST_EXIT=OK
+R1_VERSIONS_UNIQUE=1
+# CHECK:R1_VERSIONS_UNIQUE=OK
+R1_P4_DRILL_REPLAY_OK=1
+# CHECK:R1_P4_DRILL_REPLAY_OK=OK
+R1_P4_TESTS_PASSED=5
+# CHECK:R1_P4_TESTS_PASSED=OK
+# --- TestMigrationVersionsUnique3299 (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-cda771e5 at_ms=1798697185363 wait_ms=211051
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-cda771e5 wait_ms=211051
+[WARNING] No .env file found in common paths
+=== RUN   TestMigrationVersionsUnique3299
+    tenant_user_profiles_3299_test.go:201: R3_VERSIONS_UNIQUE=1
+--- PASS: TestMigrationVersionsUnique3299 (0.01s)
+PASS
+ok  	tuneloop-backend/database	0.023s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798697188497 hold_ms=3134
+# --- TestTenantIDP4Batch1 (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-cda771e5 at_ms=1798697225369 wait_ms=35602
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-cda771e5 wait_ms=35602
+[WARNING] No .env file found in common paths
+=== RUN   TestTenantIDP4Batch1MigrationUp
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_DB=tuneloop_p4drill
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_DB_SUFFIX=_p4drill
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_MIGRATIONS_APPLIED=1
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_PRECREATE_TABLES=appeals
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_SCHEMA_VERSION_MATCHES_DIR=1
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_APPEALS_COLUMNS_MISSING=0
+    tenant_id_p4_batch1_2643_test.go:539: DRILL_DIRTY_RESET=0
+    tenant_id_p4_batch1_2643_test.go:540: DRILL_FIXTURE_TABLES=12
+UP_RENAMED_TABLES=12
+UP_DEPRECATED_COLUMNS=12
+UP_OLD_COLUMNS=0
+UP_IDEMPOTENT=1
+UP_BAK_ROWS_PRESERVED=3
+UP_DEFAULT_PRESERVED=4
+UP_INDEX_PRESERVED_TABLES=12
+--- PASS: TestTenantIDP4Batch1MigrationUp (1.84s)
+=== RUN   TestTenantIDP4Batch1MigrationDown
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_DB=tuneloop_p4drill
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_DB_SUFFIX=_p4drill
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_MIGRATIONS_APPLIED=1
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_PRECREATE_TABLES=appeals
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_SCHEMA_VERSION_MATCHES_DIR=1
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_APPEALS_COLUMNS_MISSING=0
+    tenant_id_p4_batch1_2643_test.go:607: DRILL_DIRTY_RESET=0
+    tenant_id_p4_batch1_2643_test.go:608: DRILL_FIXTURE_TABLES=12
+DOWN_RESTORED=12
+DOWN_DEPRECATED_LEFT=0
+DOWN_BAK_ROWS=3
+REUP_OK=1
+--- PASS: TestTenantIDP4Batch1MigrationDown (1.42s)
+=== RUN   TestTenantIDP4Batch1DriftFailsFast
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_DB=tuneloop_p4drill
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_DB_SUFFIX=_p4drill
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_MIGRATIONS_APPLIED=1
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_PRECREATE_TABLES=appeals
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_SCHEMA_VERSION_MATCHES_DIR=1
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_APPEALS_COLUMNS_MISSING=0
+    tenant_id_p4_batch1_2643_test.go:660: DRILL_DIRTY_RESET=0
+    tenant_id_p4_batch1_2643_test.go:661: DRILL_FIXTURE_TABLES=12
+
+2026/12/31 06:07:14 [31;1m/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3866/backend/database/tenant_id_p4_batch1_2643_test.go:667 [35;1mERROR: SCHEMA_DRIFT: brand_configs has both tenant_id and tenant_id_deprecated (SQLSTATE P0001)
+[0m[33m[50.175ms] [34;1m[rows:0][0m -- #2643（P4-S2 批 1）：12 张零引用表的 tenant_id 列改名 → tenant_id_deprecated
+--
+-- 表清单逐表抄录 docs/ops/tenant-id-p4-inventory.md §4（#2642 / S1 Rev.5），
+-- 规则 class ∈ {backup, redundant, metadata} ∧ gate_refs == 0：
+--   3 张 backup（bak_2211_*，仅预生产存在）+ 4 张 metadata + 5 张 redundant = 12。
+--
+-- 本迁移只做 rename（D1）：不删列、不删模型字段、不删表；bak_2211_* 的表 DROP
+-- 移至父任务 #2256 终批（D2，避免把含 PII 的行写入仓库或造成不可逆丢失）。
+--
+-- RENAME COLUMN 保留 DEFAULT / NOT NULL / 索引 / FK；索引名不改（D5）。
+--
+-- 三态判定（幂等 + 环境容错 + 漂移 fail-fast）：
+--   表不存在                    → NOTICE SKIPPED_TABLE_MISSING（dev/prod 无 bak_2211_*）
+--   有 tenant_id、无 deprecated → RENAME
+--   两列并存                    → EXCEPTION SCHEMA_DRIFT（不猜哪一列是权威）
+--   两列都无                    → NOTICE SKIPPED_COLUMN_ABSENT（已改名或历史形态）
+--
+-- information_schema 是跨 schema 的全局视图，必须带 table_schema = current_schema()，
+-- 否则同库其它 schema 的同名表会污染判定（#2360 实测教训）。
+
+DO $$
+DECLARE
+    t text;
+    has_old boolean;
+    has_new boolean;
+    -- 权威清单副本：与 docs/ops/tenant-id-p4-inventory.md §4 逐表一致（12 行）。
+    batch1 text[] := ARRAY[
+        'bak_2211_order_payment_records',
+        'bak_2211_points_transactions',
+        'bak_2211_users',
+        'brand_configs',
+        'instrument_photo_specs',
+        'inventory_transfers',
+        'maintenance_session_records',
+        'maintenance_sessions',
+        'maintenance_tickets',
+        'maintenance_workers',
+        'ownership_certificates',
+        'site_images'
+    ];
+BEGIN
+    FOREACH t IN ARRAY batch1 LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = current_schema() AND table_name = t
+        ) THEN
+            RAISE NOTICE 'SKIPPED_TABLE_MISSING: %', t;
+            CONTINUE;
+        END IF;
+
+        SELECT
+            EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = t
+                  AND column_name = 'tenant_id'
+            ),
+            EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = t
+                  AND column_name = 'tenant_id_deprecated'
+            )
+        INTO has_old, has_new;
+
+        IF has_old AND has_new THEN
+            RAISE EXCEPTION 'SCHEMA_DRIFT: % has both tenant_id and tenant_id_deprecated', t;
+        ELSIF has_old THEN
+            EXECUTE format('ALTER TABLE %I RENAME COLUMN tenant_id TO tenant_id_deprecated', t);
+            RAISE NOTICE 'RENAMED: %', t;
+        ELSE
+            RAISE NOTICE 'SKIPPED_COLUMN_ABSENT: %', t;
+        END IF;
+    END LOOP;
+END $$;
+--- PASS: TestTenantIDP4Batch1DriftFailsFast (0.70s)
+=== RUN   TestTenantIDP4Batch1StartupValidation
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_DB=tuneloop_p4drill
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_DB_SUFFIX=_p4drill
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_MIGRATIONS_APPLIED=1
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_PRECREATE_TABLES=appeals
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_SCHEMA_VERSION_MATCHES_DIR=1
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_APPEALS_COLUMNS_MISSING=0
+    tenant_id_p4_batch1_2643_test.go:675: DRILL_DIRTY_RESET=0
+    tenant_id_p4_batch1_2643_test.go:676: DRILL_FIXTURE_TABLES=12
+MODEL_TAG_DEPRECATED=9
+MODEL_TAG_OLD=0
+EFFECTIVE_COLUMN_DEPRECATED=9
+VALIDATE_MODELS_OK=9
+ARTIFACT_ROWS=9
+ARTIFACT_BAK_ROWS=0
+VERIFY_ARTIFACTS_NEG=1
+--- PASS: TestTenantIDP4Batch1StartupValidation (1.37s)
+=== RUN   TestTenantIDP4Batch1TenantScope
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_DB=tuneloop_p4drill
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_DB_SUFFIX=_p4drill
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_MIGRATIONS_APPLIED=1
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_PRECREATE_TABLES=appeals
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_SCHEMA_VERSION_MATCHES_DIR=1
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_APPEALS_COLUMNS_MISSING=0
+    tenant_id_p4_batch1_2643_test.go:750: DRILL_DIRTY_RESET=0
+    tenant_id_p4_batch1_2643_test.go:751: DRILL_FIXTURE_TABLES=12
+2026/12/31 06:07:16 [TenantScope][observe] auto-scope injected for table=brand_configs (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/31 06:07:16 [31;1m/home/coder/.cache/tmp/opencode/worktrees/tuneloop/wt-3866/backend/database/tenant_id_p4_batch1_2643_test.go:789 [35;1mERROR: column "tenant_id" does not exist (SQLSTATE 42703)
+[0m[33m[1.631ms] [34;1m[rows:0][0m SELECT count(*) FROM "brand_configs" WHERE tenant_id = 'aaaaaaaa-1111-1111-1111-111111111111'
+SCOPE_HELPER_COLUMN=tenant_id_deprecated
+SCOPE_GREEN_ROWS=1
+SCOPE_FILTER_ROWS=1
+SCOPE_OLD_LITERAL_ERR=42703
+DB_GO_HARDCODED_COLUMN=0
+ZERO_CALL_HELPERS=0
+--- PASS: TestTenantIDP4Batch1TenantScope (1.18s)
+PASS
+ok  	tuneloop-backend/database	6.542s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798697237203 hold_ms=11834
+VERIFY_HIT=14
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
