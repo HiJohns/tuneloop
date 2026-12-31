@@ -232,17 +232,47 @@ func mapResolvedNamesToIDs(users []models.User, clean []string, namesByUserID ma
 	return out
 }
 
-// loadDisplayNamesByIDs 按 id/iam_sub 批量取用户 → 按用户行租户分组 → loadDisplayNames。
+// loadDisplayNamesByIDsForTenant 按 id/iam_sub 批量取用户 → 按**显式展示租户**
+// （业务行租户：维修单/订单/乐器/活动日志的 TenantID）解析展示名。
+// #3302 Bug 3：不得按 users.tenant_id 推断工作场景租户——同一用户可在租户 A/B
+// 各有组织昵称，必须按业务行租户取，避免跨租户串号。
 // 供 resolveUserNamesByAnyID / resolveUserNamesByIAMSub 复用。
-func loadDisplayNamesByIDs(ctx context.Context, db *gorm.DB, ids []string) map[string]string {
+func loadDisplayNamesByIDsForTenant(ctx context.Context, db *gorm.DB, tenantID string, audience services.Audience, ids []string) map[string]string {
 	users, clean := loadDisplayUsersByIDs(ctx, db, ids)
-	if len(clean) == 0 {
+	if len(clean) == 0 || len(users) == 0 {
 		return map[string]string{}
 	}
-	if len(users) == 0 {
+	return mapResolvedNamesToIDs(users, clean, loadDisplayNames(ctx, db, tenantID, audience, users))
+}
+
+// loadDisplayNamesByIDsForRows 按 id/iam_sub 批量取用户 → 每行展示租户（tenantByKey
+// 以 id 或 iam_sub 为键）分组 → 每租户一次 LoadTenantNicknames。
+// 适用于列表内多行可能属于不同租户的场景；缺失时回退 fallbackTenant 再回退用户行租户。
+func loadDisplayNamesByIDsForRows(ctx context.Context, db *gorm.DB, fallbackTenant string, audience services.Audience, ids []string, tenantByKey map[string]string) map[string]string {
+	users, clean := loadDisplayUsersByIDs(ctx, db, ids)
+	if len(clean) == 0 || len(users) == 0 {
 		return map[string]string{}
 	}
-	return mapResolvedNamesToIDs(users, clean, loadDisplayNamesForUsers(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users))
+	tenantByUser := make(map[string]string, len(users))
+	for _, u := range users {
+		tid := ""
+		if u.IAMSub != "" {
+			tid = strings.TrimSpace(tenantByKey[u.IAMSub])
+		}
+		if tid == "" {
+			tid = strings.TrimSpace(tenantByKey[u.ID])
+		}
+		if tid != "" {
+			tenantByUser[u.ID] = tid
+		}
+	}
+	return mapResolvedNamesToIDs(users, clean, loadDisplayNamesForRowTenants(ctx, db, fallbackTenant, audience, users, tenantByUser))
+}
+
+// resolveRowTenantDisplayNames 是 loadDisplayNamesByIDsForRows 的列表调用入口，
+// 供跨多个业务行租户的列表批量解析展示名（每租户一次 LoadTenantNicknames）。
+func resolveRowTenantDisplayNames(ctx context.Context, db *gorm.DB, fallbackTenant string, audience services.Audience, ids []string, tenantByKey map[string]string) map[string]string {
+	return loadDisplayNamesByIDsForRows(ctx, db, fallbackTenant, audience, ids, tenantByKey)
 }
 
 // loadTenantDisplayNamesByIDs 按显式展示租户解析（列表展示行租户 = 站点/商户/订单租户时使用）。

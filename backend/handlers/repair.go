@@ -455,7 +455,7 @@ func (h *RepairHandler) ListRecords(c *gin.Context) {
 			workerIDs = append(workerIDs, r.WorkerID)
 		}
 	}
-	workerNames := resolveUserNamesByIAMSub(ctx, db, workerIDs)
+	workerNames := resolveUserNamesByIAMSub(ctx, db, instr.TenantID, workerIDs)
 
 	recordList := make([]gin.H, len(records))
 	for i, r := range records {
@@ -582,12 +582,14 @@ func (h *RepairHandler) ListAcceptanceRepairs(c *gin.Context) {
 	// Enrich with the assigned worker's display name, same as the instrument
 	// detail payload (#1873). Best-effort: never fail the request.
 	workerIDs := make([]string, 0, len(instruments))
+	tenantByWorker := make(map[string]string, len(instruments))
 	for _, inst := range instruments {
 		if inst.RepairWorkerID != nil && *inst.RepairWorkerID != "" {
 			workerIDs = append(workerIDs, *inst.RepairWorkerID)
+			tenantByWorker[*inst.RepairWorkerID] = inst.TenantID
 		}
 	}
-	names := resolveUserNamesByIAMSub(ctx, db, workerIDs)
+	names := loadDisplayNamesByIDsForRows(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), workerIDs, tenantByWorker)
 
 	type acceptanceItem struct {
 		models.Instrument

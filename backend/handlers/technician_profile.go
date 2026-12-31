@@ -51,11 +51,11 @@ func marshalExperience(exp []technicianExperience) string {
 	return string(b)
 }
 
-func technicianNameByUserID(ctx context.Context, db *gorm.DB, userID string) string {
+func technicianNameByUserID(ctx context.Context, db *gorm.DB, tenantID, userID string) string {
 	if strings.TrimSpace(userID) == "" {
 		return ""
 	}
-	names := loadDisplayNamesByIDs(ctx, db, []string{userID})
+	names := loadDisplayNamesByIDsForTenant(ctx, db, tenantID, displayAudience(ctx), []string{userID})
 	if name := names[userID]; name != "" {
 		return name
 	}
@@ -710,7 +710,7 @@ func (h *TechnicianProfileHandler) PublicGet(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"technician_id": p.UserID,
-		"name":          technicianNameByUserID(ctx, db, p.UserID),
+		"name":          technicianNameByUserID(ctx, db, p.TenantID, p.UserID),
 		"avatar":        p.Photo,
 		"avatar_thumb":  technicianThumbURL(p.Photo),
 		"bio":           p.Bio,

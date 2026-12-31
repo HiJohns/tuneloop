@@ -293,25 +293,56 @@ func transferSiteAdminForSite(c *gin.Context, db *gorm.DB, siteID string) (model
 	return actor, false, nil
 }
 
-func transferSiteRequestRow(ctx context.Context, db *gorm.DB, req models.SiteMemberTransferRequest) gin.H {
-	siteName := ""
-	if req.SiteID != "" {
-		var site models.Site
-		if err := db.Select("name").Where("id = ?", req.SiteID).First(&site).Error; err == nil {
-			siteName = site.Name
+// prepareTransferRequestDisplay 批量装载转出申请列表的站点名、用户行与展示名
+// （#3302 Bug 2：每租户一次 LoadTenantNicknames，禁止逐行查询造成 N+1）。
+// 供 ListSiteTransferRequests 与 ListMerchantTransferRequests 共用。
+func prepareTransferRequestDisplay(ctx context.Context, db *gorm.DB, rows []models.SiteMemberTransferRequest) (map[string]string, map[string]models.User, map[string]string) {
+	siteNames := map[string]string{}
+	siteIDs := make([]string, 0)
+	seenSite := map[string]bool{}
+	userIDs := make([]string, 0)
+	seenUser := map[string]bool{}
+	tenantByUser := map[string]string{}
+	for _, row := range rows {
+		if row.SiteID != "" && !seenSite[row.SiteID] {
+			seenSite[row.SiteID] = true
+			siteIDs = append(siteIDs, row.SiteID)
+		}
+		if row.UserID != "" {
+			if !seenUser[row.UserID] {
+				seenUser[row.UserID] = true
+				userIDs = append(userIDs, row.UserID)
+			}
+			tenantByUser[row.UserID] = row.TenantID
 		}
 	}
-	userName := ""
-	if req.UserID != "" {
-		var user models.User
-		if err := db.Select("id, iam_sub, name, nickname, username, tenant_id, org_id").Where("id = ?", req.UserID).First(&user).Error; err == nil {
-			// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
-			names := loadDisplayNamesForRowTenants(ctx, db, req.TenantID, displayAudience(ctx), []models.User{user}, map[string]string{user.ID: req.TenantID})
-			userName = names[user.ID]
-			if userName == "" {
-				userName = user.Name
+	if len(siteIDs) > 0 {
+		var sites []models.Site
+		if err := db.Select("id, name").Where("id IN ?", siteIDs).Find(&sites).Error; err == nil {
+			for _, s := range sites {
+				siteNames[s.ID] = s.Name
 			}
 		}
+	}
+	var users []models.User
+	if len(userIDs) > 0 {
+		db.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").
+			Where("id IN ?", userIDs).Find(&users)
+	}
+	userCache := make(map[string]models.User, len(users))
+	for _, u := range users {
+		userCache[u.ID] = u
+	}
+	// #3302：工作场景展示名批量解析（每租户一次 LoadTenantNicknames，禁止 N+1）。
+	userNames := loadDisplayNamesForRowTenants(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users, tenantByUser)
+	return siteNames, userCache, userNames
+}
+
+func transferSiteRequestRow(req models.SiteMemberTransferRequest, siteNames map[string]string, users map[string]models.User, userNames map[string]string) gin.H {
+	siteName := siteNames[req.SiteID]
+	userName := strings.TrimSpace(userNames[req.UserID])
+	if userName == "" {
+		userName = users[req.UserID].Name
 	}
 	return gin.H{
 		"id":                req.ID,
@@ -537,9 +568,10 @@ func ListSiteTransferRequests(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询转出申请失败"})
 		return
 	}
+	siteNames, userCache, userNames := prepareTransferRequestDisplay(ctx, idb, rows)
 	list := make([]gin.H, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, transferSiteRequestRow(ctx, idb, row))
+		list = append(list, transferSiteRequestRow(row, siteNames, userCache, userNames))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
@@ -613,42 +645,12 @@ func ListMerchantTransferRequests(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询转出申请失败"})
 		return
 	}
-	siteNames := map[string]string{}
-	userCache := map[string]models.User{}
-	userIDs := make([]string, 0, len(rows))
-	seenUser := map[string]bool{}
-	for _, row := range rows {
-		if row.UserID != "" && !seenUser[row.UserID] {
-			seenUser[row.UserID] = true
-			userIDs = append(userIDs, row.UserID)
-		}
-	}
-	var users []models.User
-	if len(userIDs) > 0 {
-		idb.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").
-			Where("id IN ?", userIDs).Find(&users)
-	}
-	for _, u := range users {
-		userCache[u.ID] = u
-	}
-	// #3302：工作场景展示名批量解析（每租户一次 LoadTenantNicknames，禁止 N+1）。
-	transferTenantByUser := map[string]string{}
-	for _, row := range rows {
-		transferTenantByUser[row.UserID] = row.TenantID
-	}
-	userNames := loadDisplayNamesForRowTenants(ctx, idb, middleware.GetTenantID(ctx), displayAudience(ctx), users, transferTenantByUser)
+	siteNames, userCache, userNames := prepareTransferRequestDisplay(ctx, idb, rows)
 	list := make([]gin.H, 0, len(rows))
 	for _, row := range rows {
-		siteName, ok := siteNames[row.SiteID]
-		if !ok {
-			var site models.Site
-			if err := idb.Select("name").Where("id = ?", row.SiteID).First(&site).Error; err == nil {
-				siteName = site.Name
-			}
-			siteNames[row.SiteID] = siteName
-		}
+		siteName := siteNames[row.SiteID]
 		user := userCache[row.UserID]
-		userName := userNames[row.UserID]
+		userName := strings.TrimSpace(userNames[row.UserID])
 		if userName == "" {
 			userName = user.Name
 		}

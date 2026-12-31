@@ -169,7 +169,7 @@ func GetInstrumentByID(c *gin.Context) {
 		// panels (start / records / takeover / accept) from these values.
 		"repair_status":      instrument.RepairStatus,
 		"repair_worker_id":   instrument.RepairWorkerID,
-		"repair_worker_name": repairWorkerName(ctx, instrument.RepairWorkerID, db),
+		"repair_worker_name": repairWorkerName(ctx, instrument.RepairWorkerID, db, instrument.TenantID),
 		"current_site_id":    instrument.CurrentSiteID, // #1884: site-scoped UI gating
 		"created_at":         instrument.CreatedAt,
 		"updated_at":         instrument.UpdatedAt,
@@ -211,10 +211,10 @@ func GetInstrumentByID(c *gin.Context) {
 			Order("created_at DESC").
 			Limit(1).
 			First(&order).Error; err == nil {
-			// Get user info (#3302: 展示名经解析器，按当前请求受众)
+			// Get user info (#3302: 展示名经解析器，展示租户 = 订单租户，受众按当前请求)
 			var user models.User
 			if err := db.First(&user, "id = ?", order.UserID).Error; err == nil {
-				bookerNames := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, user.TenantID), displayAudience(ctx), []models.User{user})
+				bookerNames := loadDisplayNames(ctx, db, order.TenantID, displayAudience(ctx), []models.User{user})
 				instrumentMap["booker_name"] = bookerNames[user.ID]
 				instrumentMap["booker_phone"] = user.Phone
 				instrumentMap["booker_email"] = user.Email
@@ -322,11 +322,12 @@ func GetInstrumentByID(c *gin.Context) {
 // as a warning and return nil — they must never fail the instrument detail request.
 // (#1873) worker ids store the IAM sub (JWT sub), not users.id — the two
 // diverge for most users; resolve by iam_sub via the shared resolver adapter.
-func repairWorkerName(ctx context.Context, workerID *string, db *gorm.DB) *string {
+// #3302 Bug 3: tenantID 必须是乐器/业务行租户，不得按 users.tenant_id 推断。
+func repairWorkerName(ctx context.Context, workerID *string, db *gorm.DB, tenantID string) *string {
 	if workerID == nil || *workerID == "" {
 		return nil
 	}
-	names := resolveUserNamesByIAMSub(ctx, db, []string{*workerID})
+	names := resolveUserNamesByIAMSub(ctx, db, tenantID, []string{*workerID})
 	if name := names[*workerID]; name != "" {
 		return &name
 	}
@@ -335,8 +336,8 @@ func repairWorkerName(ctx context.Context, workerID *string, db *gorm.DB) *strin
 
 // resolveUserNamesByIAMSub batch-resolves display names for IAM subs (#1873/#3302).
 // 只委托 display_name.go 适配层（受众按请求上下文判定，不再自行拼接 name→username→phone）。
-func resolveUserNamesByIAMSub(ctx context.Context, db *gorm.DB, iamSubs []string) map[string]string {
-	return loadDisplayNamesByIDs(ctx, db, iamSubs)
+func resolveUserNamesByIAMSub(ctx context.Context, db *gorm.DB, tenantID string, iamSubs []string) map[string]string {
+	return loadDisplayNamesByIDsForTenant(ctx, db, tenantID, displayAudience(ctx), iamSubs)
 }
 
 // instrumentScope is the single instrument visibility predicate (#3241).

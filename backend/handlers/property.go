@@ -55,6 +55,7 @@ func (h *PropertyHandler) ListProperties(c *gin.Context) {
 	matched := make([]propWithOptions, 0, len(properties))
 	submitterIDs := make([]string, 0)
 	seenSubmitter := map[string]bool{}
+	submitterTenant := map[string]string{}
 	for _, prop := range properties {
 		var rawOptions []models.PropertyOption
 		db.Where("property_name = ? AND status != ?", prop.Name, "obsolete").Find(&rawOptions)
@@ -63,10 +64,15 @@ func (h *PropertyHandler) ListProperties(c *gin.Context) {
 				seenSubmitter[opt.SubmitterID] = true
 				submitterIDs = append(submitterIDs, opt.SubmitterID)
 			}
+			if opt.SubmitterID != "" && opt.TenantID != "" {
+				submitterTenant[opt.SubmitterID] = opt.TenantID
+			}
 		}
 		matched = append(matched, propWithOptions{prop: prop, options: rawOptions})
 	}
-	submitterNames := loadDisplayNamesByIDs(c.Request.Context(), db, submitterIDs)
+	// #3302 Bug 3：展示租户 = 属性选项行租户（不是提交人 users.tenant_id）。
+	submitterNames := loadDisplayNamesByIDsForRows(c.Request.Context(), db, middleware.GetTenantID(c.Request.Context()),
+		displayAudience(c.Request.Context()), submitterIDs, submitterTenant)
 
 	// Cache for enriched names to avoid repeated queries
 	siteCache := make(map[string]string)

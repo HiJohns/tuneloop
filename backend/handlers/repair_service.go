@@ -551,8 +551,9 @@ func isAssignedTechnician(rr *models.RepairRequest, uid string, db *gorm.DB) boo
 // resolveUserNamesByAnyID（#2120/#3302）：按 id/iam_sub 双键批量解析展示名。
 // 只委托 display_name.go 的适配层（解析优先级唯一 owner = services.ResolveDisplayName，
 // 受众由请求上下文判定：staff=组织昵称→个人姓名；customer=个人昵称→个人姓名）。
-func resolveUserNamesByAnyID(ctx context.Context, db *gorm.DB, ids []string) map[string]string {
-	return loadDisplayNamesByIDs(ctx, db, ids)
+// tenantID 必须是业务行租户（维修单/订单/乐器行），不得用 users.tenant_id 推断。
+func resolveUserNamesByAnyID(ctx context.Context, db *gorm.DB, tenantID string, ids []string) map[string]string {
+	return loadDisplayNamesByIDsForTenant(ctx, db, tenantID, displayAudience(ctx), ids)
 }
 
 // resolveCustomerPhonesByAnyID（#3728）：按 id/iam_sub 双键批量解析顾客手机号
@@ -893,7 +894,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	}
 	// #2122：指派维修师名（寄件面板「收件人」）+ 顾客收件信息（寄回面板目的地）
 	if rr.TechnicianID != nil && *rr.TechnicianID != "" {
-		names := resolveUserNamesByAnyID(ctx, db, []string{*rr.TechnicianID})
+		names := resolveUserNamesByAnyID(ctx, db, rr.TenantID, []string{*rr.TechnicianID})
 		if n := names[*rr.TechnicianID]; n != "" {
 			data["technician"] = gin.H{"id": *rr.TechnicianID, "name": n}
 		}
@@ -901,7 +902,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	if rr.UserID != "" {
 		custName := ""
 		custPhone := ""
-		if names := resolveUserNamesByAnyID(ctx, db, []string{rr.UserID}); names[rr.UserID] != "" {
+		if names := resolveUserNamesByAnyID(ctx, db, rr.TenantID, []string{rr.UserID}); names[rr.UserID] != "" {
 			custName = names[rr.UserID]
 		}
 		var cu models.User
@@ -942,7 +943,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	for _, t := range timeline {
 		workerIDs = append(workerIDs, t.WorkerID)
 	}
-	opNames := resolveUserNamesByAnyID(ctx, db, workerIDs)
+	opNames := resolveUserNamesByAnyID(ctx, db, rr.TenantID, workerIDs)
 	tl := make([]map[string]interface{}, 0, len(timeline))
 	for _, t := range timeline {
 		b, _ := json.Marshal(t)
@@ -1165,7 +1166,7 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	if rr.TechnicianID != nil {
 		fromTech = *rr.TechnicianID
 	}
-	names := resolveUserNamesByAnyID(ctx, db, []string{fromTech, body.TechnicianID})
+	names := resolveUserNamesByAnyID(ctx, db, rr.TenantID, []string{fromTech, body.TechnicianID})
 	fromName := names[fromTech]
 	if fromName == "" {
 		fromName = fromTech
@@ -2403,7 +2404,14 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 			userIDs = append(userIDs, rr.UserID)
 		}
 	}
-	nameByUser := resolveUserNamesByAnyID(ctx, db, userIDs)
+	// #3302 Bug 3：列表展示租户 = 每一行的维修单租户（不得用 users.tenant_id 推断）。
+	tenantByUser := make(map[string]string, len(list))
+	for _, rr := range list {
+		if rr.UserID != "" {
+			tenantByUser[rr.UserID] = rr.TenantID
+		}
+	}
+	nameByUser := resolveRowTenantDisplayNames(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), userIDs, tenantByUser)
 	// #3728：批量回填只读 customer_phone（与详情 customer.phone 同源）
 	phoneByUser := resolveCustomerPhonesByAnyID(db, userIDs)
 	rows := make([]gin.H, 0, len(list))

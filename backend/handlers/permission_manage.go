@@ -60,7 +60,8 @@ const memberListFromSQL = `
 		WHERE s.tenant_id = ?`
 
 func (h *PermissionManageHandler) ListUsers(c *gin.Context) {
-	tenantID := middleware.GetTenantID(c.Request.Context())
+	ctx := c.Request.Context()
+	tenantID := middleware.GetTenantID(ctx)
 	if tenantID == "" {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "no tenant in context"})
 		return
@@ -98,6 +99,17 @@ func (h *PermissionManageHandler) ListUsers(c *gin.Context) {
 		return
 	}
 
+	// #3302 Bug 1：成员与权限列表是工作场景展示 —— Name 经唯一解析器解析组织昵称
+	// （受众 staff；展示租户 = 本列表查询租户，每租户一次 LoadTenantNicknames）。
+	// user_id 保持本地 users.id 不变（写接口路径参数依赖）。
+	displayUsers := make([]models.User, 0, len(rows))
+	tenantByUser := make(map[string]string, len(rows))
+	for _, m := range rows {
+		displayUsers = append(displayUsers, models.User{ID: m.UserID, Name: m.Name, TenantID: tenantID})
+		tenantByUser[m.UserID] = tenantID
+	}
+	displayNames := loadDisplayNamesForRowTenants(ctx, h.db, tenantID, displayAudience(ctx), displayUsers, tenantByUser)
+
 	result := make([]MemberPermissionResp, len(rows))
 	for i, m := range rows {
 		roleTpl, _ := services.GetRoleTemplate(m.Role)
@@ -105,9 +117,13 @@ func (h *PermissionManageHandler) ListUsers(c *gin.Context) {
 		if m.Codes.Valid {
 			codes = parsePQArray(m.Codes.String)
 		}
+		name := strings.TrimSpace(displayNames[m.UserID])
+		if name == "" {
+			name = m.Name
+		}
 		result[i] = MemberPermissionResp{
 			UserID:       m.UserID,
-			Name:         m.Name,
+			Name:         name,
 			SiteID:       m.SiteID,
 			SiteName:     m.SiteName,
 			RoleCode:     m.Role,

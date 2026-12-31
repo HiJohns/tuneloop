@@ -194,6 +194,12 @@ func TestRepairWorkerAndServiceTech3302(t *testing.T) {
 	require.NoError(t, db.Create(&models.TechnicianProfile{
 		ID: uuid.NewString(), UserID: w.staffID, TenantID: w.tenant, Status: "active",
 	}).Error)
+	// #3302 R2 / Bug 5：乐器详情 booker_name / repair_worker_name 经解析器（staff 受众）。
+	require.NoError(t, db.Model(&models.Instrument{}).Where("id = ?", w.instID).
+		Updates(map[string]interface{}{
+			"stock_status":     models.StockStatusRented,
+			"repair_worker_id": w.staffSub,
+		}).Error)
 
 	actor := testutil.TestActor{TenantID: w.tenant, OrgID: w.org, UserID: w.staffSub, Role: "ADMIN", SysPerm: -1, CusPerm: -1}
 	var serviceID string
@@ -208,6 +214,7 @@ func TestRepairWorkerAndServiceTech3302(t *testing.T) {
 		r.GET("/repair-requests/:id", (&RepairRequestHandler{}).Get)
 		r.GET("/technician-profiles", (&TechnicianProfileHandler{}).List)
 		r.GET("/technician-options", (&TechnicianProfileHandler{}).Options)
+		r.GET("/instruments/:id", GetInstrumentByID)
 	})
 
 	code, recResp := doJSON3302(t, r, http.MethodGet, "/repair/"+w.instID+"/records")
@@ -272,6 +279,18 @@ func TestRepairWorkerAndServiceTech3302(t *testing.T) {
 	techOptOrg := optRow["name"] == "技师组织昵称"
 	t.Logf("R2_TECHNICIAN_OPTIONS_ORG=%d", boolToken(techOptOrg))
 	assert.True(t, techOptOrg, "technician option row=%v", optRow)
+
+	// #3302 R2：乐器详情 booker_name（订单租户）与 repair_worker_name（乐器租户）
+	codeInst, instResp := doJSON3302(t, r, http.MethodGet, "/instruments/"+w.instID)
+	require.Equal(t, http.StatusOK, codeInst, "resp=%v", instResp)
+	instData, _ := instResp["data"].(map[string]interface{})
+	require.NotNil(t, instData, "resp=%v", instResp)
+	bookerOrg := instData["booker_name"] == "报修顾客组织"
+	workerFieldOrg := instData["repair_worker_name"] == "技师组织昵称"
+	t.Logf("R2_INSTRUMENT_BOOKER_ORG=%d", boolToken(bookerOrg))
+	t.Logf("R2_INSTRUMENT_REPAIR_WORKER_ORG=%d", boolToken(workerFieldOrg))
+	assert.True(t, bookerOrg, "booker_name=%v", instData["booker_name"])
+	assert.True(t, workerFieldOrg, "repair_worker_name=%v", instData["repair_worker_name"])
 }
 
 // TestInvoiceAuditActivityProperty3302：发票顾客名、审计 actor_name 回填、活动日志操作人、属性提交人。
@@ -465,11 +484,19 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 		TenantID: w.org, MerchantID: w.merchantID, UserID: w.staffID, Role: "merchant_admin", Status: "active",
 	}).Error)
 
-	// 转出申请（列表 + 详情）
+	// 转出申请（列表 + 详情）；第二条用于验证 site 级列表批量解析（≤1 次租户昵称查询）。
 	transferID := uuid.NewString()
 	require.NoError(t, db.Create(&models.SiteMemberTransferRequest{
 		ID: transferID, TenantID: w.tenant, MerchantID: w.merchantID, MerchantOrgID: w.org,
 		SiteID: siteID, SiteOrgID: w.org, UserID: w.staffID, Role: "site_member",
+		Roles: []string{"site_member"}, Status: "pending", RequestedBy: w.staffID,
+		RequestedByName: "发起人", RequestedAt: time.Now(),
+		IdentitySnapshot: []models.MemberIdentity{}, UnbindScope: []string{},
+	}).Error)
+	transferID2 := uuid.NewString()
+	require.NoError(t, db.Create(&models.SiteMemberTransferRequest{
+		ID: transferID2, TenantID: w.tenant, MerchantID: w.merchantID, MerchantOrgID: w.org,
+		SiteID: siteID, SiteOrgID: w.org, UserID: w.custID, Role: "site_member",
 		Roles: []string{"site_member"}, Status: "pending", RequestedBy: w.staffID,
 		RequestedByName: "发起人", RequestedAt: time.Now(),
 		IdentitySnapshot: []models.MemberIdentity{}, UnbindScope: []string{},
@@ -511,6 +538,7 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 		r.GET("/admin/billing/report", GetBillingReport)
 		r.GET("/overdue-leases", GetOverdueLeases)
 		r.GET("/warehouse/orders", NewWarehouseHandler().ListOrders)
+		r.GET("/sites/:id/transfer-requests", ListSiteTransferRequests)
 	})
 
 	code, resp := doJSON3302(t, r, http.MethodGet, "/merchants?page=1&pageSize=20")
@@ -588,6 +616,23 @@ func TestMerchantAdminDisplayName3302(t *testing.T) {
 	transferDetailOrg := transferDetailData != nil && transferDetailData["user_name"] == "管理员组织昵称"
 	t.Logf("R2_TRANSFER_DETAIL_USER_ORG=%d", boolToken(transferDetailOrg))
 	assert.True(t, transferDetailOrg, "transfer detail=%v", transferDetailResp)
+
+	// #3302 Bug 2 / Bug 5：网点侧转出申请列表（GET /api/sites/:id/transfer-requests）
+	// user_name 走组织昵称，且两条不同申请人仅触发 ≤1 次 LoadTenantNicknames（无 N+1）。
+	siteNickQueries := countTenantNicknameQueries3302(t)
+	codeSiteTransfers, siteTransfersResp := doJSON3302(t, rMerchant, http.MethodGet, "/sites/"+siteID+"/transfer-requests?page=1&page_size=20")
+	require.Equal(t, http.StatusOK, codeSiteTransfers, "resp=%v", siteTransfersResp)
+	siteTransferRows := rowsFromList3302(t, siteTransfersResp, "list")
+	stRow1 := findRow3302(siteTransferRows, "id", transferID)
+	stRow2 := findRow3302(siteTransferRows, "id", transferID2)
+	require.NotNil(t, stRow1, "site transfer 1 missing resp=%v", siteTransfersResp)
+	require.NotNil(t, stRow2, "site transfer 2 missing resp=%v", siteTransfersResp)
+	siteTransferOrg := stRow1["user_name"] == "管理员组织昵称" && stRow2["user_name"] == "顾客组织昵称"
+	t.Logf("R2_SITE_TRANSFER_LIST_USER_ORG=%d", boolToken(siteTransferOrg))
+	assert.True(t, siteTransferOrg, "row1=%v row2=%v", stRow1["user_name"], stRow2["user_name"])
+	t.Logf("R2_SITE_TRANSFER_NICK_QUERIES=%d", atomic.LoadInt64(siteNickQueries))
+	assert.LessOrEqual(t, atomic.LoadInt64(siteNickQueries), int64(1),
+		"site transfer list tenant nickname queries must be batched per tenant")
 
 	// 待审协议列表 customer_name
 	code, agreementsResp := doJSON3302(t, rMerchant, http.MethodGet, "/agreements/pending-review?page=1&page_size=20")

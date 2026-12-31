@@ -6,16 +6,40 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
+
+// syncTenantNicknameOnInsert3302 安装一次性 BEFORE INSERT 触发器，把新写入的
+// tenant_user_profiles.nickname 改写为指定值，用于证明 CreateUser 响应的
+// display_name 确实经解析器读取 tenant_user_profiles（而不是直接回显 users.name）。
+func syncTenantNicknameOnInsert3302(t *testing.T, db *gorm.DB, nickname string) {
+	t.Helper()
+	fn := "override_tup_3302_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	trg := "trg_" + fn
+	require.NoError(t, db.Exec(`CREATE OR REPLACE FUNCTION `+fn+`() RETURNS trigger AS $$
+BEGIN
+	NEW.nickname := '`+nickname+`';
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql`).Error)
+	require.NoError(t, db.Exec(`CREATE TRIGGER `+trg+` BEFORE INSERT ON tenant_user_profiles FOR EACH ROW EXECUTE FUNCTION `+fn+`()`).Error)
+	t.Cleanup(func() {
+		_ = db.Exec(`DROP TRIGGER IF EXISTS ` + trg + ` ON tenant_user_profiles`).Error
+		_ = db.Exec(`DROP FUNCTION IF EXISTS ` + fn + `()`).Error
+	})
+}
 
 func actorRouter3302(actor testutil.TestActor, register func(*gin.Engine)) *gin.Engine {
 	r := gin.New()
@@ -119,9 +143,12 @@ func TestPersonnelDisplayNameViews3302(t *testing.T) {
 	t.Logf("R1_CHECK_USER_FALLBACK_PERSONAL_NAME=%d", boolToken(checkFallback))
 	assert.True(t, checkFallback, "check fallback row=%v", checkRowsB[0])
 
-	// #3302 R1：CreateUser 响应的 display_name 走解析器（建号即写组织昵称；name 仍为个人姓名）。
+	// #3302 R1 / Bug 5：CreateUser 响应的 display_name 必须来自解析器读取的
+	// tenant_user_profiles（建号即写组织昵称，S2）；用一次性触发器把初值改成与
+	// users.name 不同的值，证明 display_name 不是直接回显个人姓名。name 仍为个人姓名。
 	// 放在最后：setupCreateUser2800 会重置测试库。
 	_, cuSiteID, cuRouter, cuDB, _ := setupCreateUser2800(t)
+	syncTenantNicknameOnInsert3302(t, cuDB, "新建员工组织昵称")
 	cuCode, cuResp := postCreateUser2800(t, cuRouter, map[string]interface{}{
 		"username": "u3302created",
 		"name":     "新建员工3302",
@@ -135,10 +162,12 @@ func TestPersonnelDisplayNameViews3302(t *testing.T) {
 	require.NotNil(t, cuData, "resp=%v", cuResp)
 	cuID, _ := cuData["id"].(string)
 	require.NotEmpty(t, cuID)
-	// 建号后确认 tenant_user_profiles 已写入组织昵称（display_name 的数据源）。
-	require.NoError(t, cuDB.Model(&models.TenantUserProfile{}).
-		Where("user_id = ?", cuID).Update("nickname", "新建员工组织昵称").Error)
-	cuCreated := cuData["display_name"] == "新建员工3302" && cuData["name"] == "新建员工3302"
+	// 建号确认 tenant_user_profiles 已写入组织昵称（display_name 的数据源）。
+	var profile models.TenantUserProfile
+	require.NoError(t, cuDB.Where("user_id = ?", cuID).First(&profile).Error)
+	profileWritten := profile.Nickname == "新建员工组织昵称"
+	assert.True(t, profileWritten, "tenant_user_profiles nickname=%q", profile.Nickname)
+	cuCreated := cuData["display_name"] == "新建员工组织昵称" && cuData["name"] == "新建员工3302"
 	t.Logf("R1_CREATE_USER_DISPLAY_NAME=%d", boolToken(cuCreated))
 	assert.True(t, cuCreated, "create user data=%v", cuData)
 }
@@ -218,6 +247,100 @@ func TestStaffDisplayNameListDetail3302(t *testing.T) {
 	platOrg := platRow["display_name"] == "平台员工组织名" && platRow["name"] == "平台员工"
 	t.Logf("R1_PLATFORM_STAFF_ORG_NAME=%d", boolToken(platOrg))
 	assert.True(t, platOrg, "platform staff row=%v", platRow)
+
+	// #3302 Bug 1 / Bug 5：邀请管理列表（GET /api/admin/invites）与权限管理列表
+	// （GET /api/admin/users）同属工作场景展示，必须经唯一解析器。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", f.siteMemberB).Update("nickname", "个人昵称B").Error)
+	siteAOut := f.siteA
+	invA := models.StaffInvite{
+		TenantID: f.tid, OrgID: f.tid, SiteID: &siteAOut, Kind: "site_member", Role: "site_member",
+		InviteeUserID: &f.siteMemberA, InviteeName: "旧快照个人名A", InviteeIdentifier: "inviteA3302@example.com",
+		Code: "INVA3302", Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
+	}
+	require.NoError(t, db.Create(&invA).Error)
+	invB := models.StaffInvite{
+		TenantID: f.tid, OrgID: f.tid, SiteID: &siteAOut, Kind: "site_member", Role: "site_member",
+		InviteeUserID: &f.siteMemberB, InviteeName: "旧快照个人名B", InviteeIdentifier: "inviteB3302@example.com",
+		Code: "INVB3302", Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
+	}
+	require.NoError(t, db.Create(&invB).Error)
+	invLegacy := models.StaffInvite{
+		TenantID: f.tid, OrgID: f.tid, SiteID: &siteAOut, Kind: "site_member", Role: "site_member",
+		InviteeName: "历史快照名", InviteeIdentifier: "legacy3302@example.com",
+		Code: "INVL3302", Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
+	}
+	require.NoError(t, db.Create(&invLegacy).Error)
+
+	invUser1ID := uuid.NewString()
+	require.NoError(t, db.Create(&models.User{
+		ID: invUser1ID, IAMSub: uuid.NewString(), TenantID: f.tid, OrgID: f.oid,
+		Username: "u3302inv1", Name: "邀请员工甲", Nickname: "邀请昵称甲",
+		Phone: "13933020001", Role: "member", Status: "active",
+	}).Error)
+	require.NoError(t, db.Create(&models.TenantUserProfile{TenantID: f.tid, UserID: invUser1ID, Nickname: "邀请组织甲"}).Error)
+
+	rMgmt := actorRouter3302(testutil.TestActor{
+		TenantID: f.tid, OrgID: f.tid, UserID: f.merchantAdmin, Role: "ADMIN", SysPerm: -1, CusPerm: -1,
+	}, func(r *gin.Engine) {
+		r.GET("/admin/invites", ListMerchantInvites)
+		r.GET("/admin/users", NewPermissionManageHandler(database.GetDB(), nil, nil).ListUsers)
+		r.POST("/sites/:id/invites/send", SendStaffInvite)
+	})
+	codeInv, invResp := doJSON3302(t, rMgmt, http.MethodGet, "/admin/invites?page=1&page_size=20")
+	require.Equal(t, http.StatusOK, codeInv, "resp=%v", invResp)
+	invRows := rowsFromList3302(t, invResp, "invites")
+	invRowA := findRow3302(invRows, "id", invA.ID)
+	invRowB := findRow3302(invRows, "id", invB.ID)
+	invRowL := findRow3302(invRows, "id", invLegacy.ID)
+	require.NotNil(t, invRowA, "invite A missing resp=%v", invResp)
+	require.NotNil(t, invRowB, "invite B missing resp=%v", invResp)
+	require.NotNil(t, invRowL, "legacy invite missing resp=%v", invResp)
+	inviteOrg := invRowA["invitee_name"] == "组织甲" && invRowB["invitee_name"] == "网点B成员" &&
+		invRowB["invitee_name"] != "个人昵称B" && invRowL["invitee_name"] == "历史快照名"
+	t.Logf("R1_INVITE_LIST_DISPLAY_NAME=%d", boolToken(inviteOrg))
+	assert.True(t, inviteOrg, "inviteA=%v inviteB=%v legacy=%v", invRowA, invRowB, invRowL)
+
+	ensureCusPermCodesColumn3179(t, db)
+	codePerm, permResp := doJSON3302(t, rMgmt, http.MethodGet, "/admin/users?page=1&page_size=50")
+	require.Equal(t, http.StatusOK, codePerm, "resp=%v", permResp)
+	permRows := rowsFromList3302(t, permResp, "list")
+	permA := findRow3302(permRows, "user_id", f.siteMemberA)
+	permB := findRow3302(permRows, "user_id", f.siteMemberB)
+	require.NotNil(t, permA, "perm user A missing resp=%v", permResp)
+	require.NotNil(t, permB, "perm user B missing resp=%v", permResp)
+	permDisplay := permA["name"] == "组织甲" && permB["name"] == "网点B成员" && permB["name"] != "个人昵称B"
+	t.Logf("R1_PERMISSION_LIST_DISPLAY_NAME=%d", boolToken(permDisplay))
+	assert.True(t, permDisplay, "permA=%v permB=%v", permA, permB)
+
+	// POST /api/sites/:id/invites/send 响应的 invitee_name（组织昵称 + 无昵称回退个人姓名）
+	body := func(phone string) *strings.Reader {
+		return strings.NewReader(`{"identifier":"` + phone + `","role":"site_member"}`)
+	}
+	req1 := httptest.NewRequest(http.MethodPost, "/sites/"+f.siteA+"/invites/send", body("13933020001"))
+	req1.Header.Set("Content-Type", "application/json")
+	wSend1 := httptest.NewRecorder()
+	rMgmt.ServeHTTP(wSend1, req1)
+	require.Equal(t, http.StatusCreated, wSend1.Code, "body=%s", wSend1.Body.String())
+	send1 := json3302(t, wSend1)
+	send1Data, _ := send1["data"].(map[string]interface{})
+	send1Org := send1Data != nil && send1Data["invitee_name"] == "邀请组织甲"
+	assert.True(t, send1Org, "send invite org resp=%v", send1)
+
+	require.NoError(t, db.Create(&models.User{
+		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: f.tid, OrgID: f.oid,
+		Username: "u3302inv2", Name: "邀请员工乙", Nickname: "邀请昵称乙",
+		Phone: "13933020002", Role: "member", Status: "active",
+	}).Error)
+	req2 := httptest.NewRequest(http.MethodPost, "/sites/"+f.siteA+"/invites/send", body("13933020002"))
+	req2.Header.Set("Content-Type", "application/json")
+	wSend2 := httptest.NewRecorder()
+	rMgmt.ServeHTTP(wSend2, req2)
+	require.Equal(t, http.StatusCreated, wSend2.Code, "body=%s", wSend2.Body.String())
+	send2 := json3302(t, wSend2)
+	send2Data, _ := send2["data"].(map[string]interface{})
+	send2Fallback := send2Data != nil && send2Data["invitee_name"] == "邀请员工乙" && send2Data["invitee_name"] != "邀请昵称乙"
+	t.Logf("R1_INVITE_SEND_DISPLAY_NAME=%d", boolToken(send1Org && send2Fallback))
+	assert.True(t, send2Fallback, "send invite fallback resp=%v", send2)
 }
 
 // TestPersonnelNamespaceTenantIsolation3302：namespace_admin 按被查看行目标租户解析，不用 JWT 自有租户。

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"tuneloop-backend/database"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
 	"github.com/gin-gonic/gin"
@@ -72,17 +73,20 @@ func ListMerchantRepairServices(c *gin.Context) {
 		return
 	}
 
-	// 相关人：顾客（脱敏）+ 维修师名
+	// 相关人：顾客（脱敏）+ 维修师名（展示租户 = 每行维修单 tenant，禁止按 users.tenant_id 推断）
 	userIDs := make([]string, 0, len(list)*2)
+	tenantByUser := make(map[string]string, len(list)*2)
 	for _, rr := range list {
 		if rr.UserID != "" {
 			userIDs = append(userIDs, rr.UserID)
+			tenantByUser[rr.UserID] = rr.TenantID
 		}
 		if rr.TechnicianID != nil && *rr.TechnicianID != "" {
 			userIDs = append(userIDs, *rr.TechnicianID)
+			tenantByUser[*rr.TechnicianID] = rr.TenantID
 		}
 	}
-	names := resolveUserNamesByAnyID(ctx, db, userIDs)
+	names := loadDisplayNamesByIDsForRows(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), userIDs, tenantByUser)
 	phones := map[string]string{}
 	if len(userIDs) > 0 {
 		var us []models.User

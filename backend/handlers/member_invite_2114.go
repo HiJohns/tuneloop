@@ -249,6 +249,34 @@ func ListMerchantInvites(c *gin.Context) {
 	}
 
 	siteNames := map[string]string{}
+	// #3302 Bug 1：邀请列表是工作场景展示 —— invitee_name 按受邀人目标用户与租户
+	// 批量解析组织昵称（每租户一次 LoadTenantNicknames）；无目标用户的历史邀请
+	// 保留 InviteeName/InviteeIdentifier 快照回退。
+	inviteeUserIDs := make([]string, 0)
+	inviteeTenantByUser := map[string]string{}
+	seenInvitee := map[string]bool{}
+	for _, inv := range invites {
+		if inv.InviteeUserID == nil || *inv.InviteeUserID == "" {
+			continue
+		}
+		if !seenInvitee[*inv.InviteeUserID] {
+			seenInvitee[*inv.InviteeUserID] = true
+			inviteeUserIDs = append(inviteeUserIDs, *inv.InviteeUserID)
+		}
+		inviteeTenantByUser[*inv.InviteeUserID] = inv.TenantID
+	}
+	inviteeDisplay := map[string]string{}
+	if len(inviteeUserIDs) > 0 {
+		var inviteeUsers []models.User
+		if err := db.WithContext(database.IdentityCtx(ctx)).
+			Select("id, iam_sub, name, nickname, tenant_id, org_id").
+			Where("id IN ?", inviteeUserIDs).Find(&inviteeUsers).Error; err != nil {
+			log.Printf("[ListMerchantInvites] WARN: load invitee users for display_name failed: %v", err)
+		} else {
+			inviteeDisplay = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), inviteeUsers, inviteeTenantByUser)
+		}
+	}
+
 	out := make([]gin.H, 0, len(invites))
 	for _, inv := range invites {
 		siteName := ""
@@ -263,12 +291,18 @@ func ListMerchantInvites(c *gin.Context) {
 				}
 			}
 		}
+		inviteeName := inv.InviteeName
+		if inv.InviteeUserID != nil {
+			if n := strings.TrimSpace(inviteeDisplay[*inv.InviteeUserID]); n != "" {
+				inviteeName = n
+			}
+		}
 		out = append(out, gin.H{
 			"id":                 inv.ID,
 			"kind":               inv.Kind,
 			"site_id":            inv.SiteID,
 			"site_name":          siteName,
-			"invitee_name":       inv.InviteeName,
+			"invitee_name":       inviteeName,
 			"invitee_identifier": inv.InviteeIdentifier,
 			"role":               inv.Role,
 			"status":             inv.Status,

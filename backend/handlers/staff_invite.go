@@ -683,11 +683,19 @@ func SendStaffInvite(c *gin.Context) {
 		fmt.Sprintf("邀请你加入网点「%s」（角色：%s），是否接受？", site.Name, inviteRoleLabel("", role)),
 		invite.ID, "staff_invite", "staff_invite")
 
+	// #3302 Bug 1：邀请发送响应是工作场景展示 —— invitee_name 走唯一解析器
+	// （受众 staff，展示租户 = 网点/邀请租户），不直接用个人姓名快照。
+	inviteeName := strings.TrimSpace(invitee.Name)
+	if names := loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx),
+		[]models.User{*invitee}, map[string]string{invitee.ID: tenantID}); strings.TrimSpace(names[invitee.ID]) != "" {
+		inviteeName = strings.TrimSpace(names[invitee.ID])
+	}
+
 	c.JSON(http.StatusCreated, gin.H{
 		"code": 20100,
 		"data": gin.H{
 			"invite_id":    invite.ID,
-			"invitee_name": invitee.Name,
+			"invitee_name": inviteeName,
 			"site_id":      siteID,
 			"role":         role,
 		},

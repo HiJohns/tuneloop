@@ -158,7 +158,8 @@ func GetInstrumentActivityLog(c *gin.Context) {
 			operatorIDs = append(operatorIDs, *h.ChangedBy)
 		}
 	}
-	operatorNames := loadDisplayNamesByIDs(ctx, db, operatorIDs)
+	// #3302 Bug 3：展示租户 = 乐器/请求租户（不是 operator 的 users.tenant_id）。
+	operatorNames := loadDisplayNamesByIDsForTenant(ctx, db, tenantID, displayAudience(ctx), operatorIDs)
 
 	// Build sessions
 	var sessions []activitySession

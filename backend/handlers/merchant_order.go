@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -109,13 +110,24 @@ func ListMerchantOrders(c *gin.Context) {
 			}
 		}
 		if len(ids) > 0 {
+			// #3302 Bug 4 / D5：查询失败显式 WARN 并回退最小列（id, name），
+			// 再经解析器批量解析，空值以个人姓名兜底；不得返回空串。
 			var buyers []models.User
 			if err := db.WithContext(database.IdentityCtx(ctx)).
 				Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
 				Where("id IN ?", ids).Find(&buyers).Error; err != nil {
 				log.Printf("[ListMerchantOrders] WARN: load buyers for display_name failed: %v", err)
-			} else {
-				buyerDisplay = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), buyers, orderTenantByUser)
+				buyers = nil
+				if ferr := db.WithContext(database.IdentityCtx(ctx)).
+					Select("id, name").Where("id IN ?", ids).Find(&buyers).Error; ferr != nil {
+					log.Printf("[ListMerchantOrders] WARN: fallback personal names failed: %v", ferr)
+				}
+			}
+			buyerDisplay = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), buyers, orderTenantByUser)
+			for _, u := range buyers {
+				if strings.TrimSpace(buyerDisplay[u.ID]) == "" {
+					buyerDisplay[u.ID] = strings.TrimSpace(u.Name)
+				}
 			}
 		}
 	}
@@ -169,23 +181,20 @@ func ListMerchantOrders(c *gin.Context) {
 		}
 		// Resolve user name
 		if o.UserID != "" {
-			item.UserName = buyerDisplay[o.UserID]
-			// Fallback: IAM lookup if local user has no name (use raw SQL to bypass tenant scoping)
+			item.UserName = strings.TrimSpace(buyerDisplay[o.UserID])
+			// #3302 Bug 4：仅当本地解析仍为空时做最小兜底——先本地 users.name，
+			// 再 IAM 姓名字段（仅 Name；禁止 username/email/phone 自写展示链）。
 			if item.UserName == "" {
-				var iamSub string
-				if err := db.Raw("SELECT iam_sub FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&iamSub).Error; err == nil && iamSub != "" {
-					if iamUser, err2 := iamClient.GetUser(iamSub); err2 == nil && iamUser != nil {
-						if iamUser.Name != "" {
-							item.UserName = iamUser.Name
-						}
-						if item.UserName == "" {
-							item.UserName = iamUser.Username
-						}
-						if item.UserName == "" {
-							item.UserName = iamUser.Email
-						}
-						if item.UserName == "" {
-							item.UserName = iamUser.Phone
+				var local struct {
+					IAMSub string `gorm:"column:iam_sub"`
+					Name   string `gorm:"column:name"`
+				}
+				if err := db.Raw("SELECT iam_sub, name FROM users WHERE id = ? LIMIT 1", o.UserID).
+					Scan(&local).Error; err == nil {
+					item.UserName = strings.TrimSpace(local.Name)
+					if item.UserName == "" && strings.TrimSpace(local.IAMSub) != "" {
+						if iamUser, err2 := iamClient.GetUser(strings.TrimSpace(local.IAMSub)); err2 == nil && iamUser != nil {
+							item.UserName = strings.TrimSpace(iamUser.Name)
 						}
 					}
 				}

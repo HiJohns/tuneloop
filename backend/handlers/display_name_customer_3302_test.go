@@ -25,6 +25,7 @@ import (
 // TestNoOrgNicknameFallback3302：工作场合未设组织昵称 → 个人姓名，绝不回退个人昵称。
 func TestNoOrgNicknameFallback3302(t *testing.T) {
 	w := newDisplayWorld3302(t)
+	db := database.GetDB()
 	actor := testutil.TestActor{TenantID: w.tenant, OrgID: w.org, UserID: w.staffSub, Role: "ADMIN", SysPerm: -1, CusPerm: -1}
 	r := actorRouter3302(actor, func(r *gin.Engine) {
 		r.GET("/merchant/orders", ListMerchantOrders)
@@ -41,8 +42,34 @@ func TestNoOrgNicknameFallback3302(t *testing.T) {
 	t.Logf("R3_NO_ORG_NICKNAME_NOT_PERSONAL_NICKNAME=%d", boolToken(notPersonalNick))
 	assert.True(t, notPersonalNick, "user_name=%v leaked personal nickname", row["user_name"])
 
+	// #3302 Bug 4：买家全列加载失败（注入）→ 显式 WARN + 最小列(id,name)回退，
+	// 返回非空个人姓名，不得返回空串，也不得回退 username/email/phone 自写链。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", w.custID).Updates(map[string]interface{}{
+		"username": "buyer_user_3302",
+		"email":    "buyer3302@example.com",
+		"phone":    "13933029901",
+	}).Error)
+	failBuyerName := "fail_buyer_3302_" + uuid.NewString()
+	db.Callback().Query().Before("gorm:query").Register(failBuyerName, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Dest.(*[]models.User); ok &&
+			strings.Contains(strings.Join(tx.Statement.Selects, ","), "nickname") {
+			tx.AddError(errors.New("injected buyer full-column load failure"))
+		}
+	})
+	codeBuyerFail, buyerFailResp := doJSON3302(t, r, http.MethodGet, "/merchant/orders?page=1&pageSize=20")
+	db.Callback().Query().Remove(failBuyerName)
+	require.Equal(t, http.StatusOK, codeBuyerFail, "resp=%v", buyerFailResp)
+	buyerFailRows := rowsFromList3302(t, buyerFailResp, "list")
+	buyerFailRow := findRow3302(buyerFailRows, "id", w.orderID)
+	require.NotNil(t, buyerFailRow, "order missing resp=%v", buyerFailResp)
+	buyerFallback := buyerFailRow["user_name"] == "顾客个人名" &&
+		buyerFailRow["user_name"] != "buyer_user_3302" &&
+		buyerFailRow["user_name"] != "buyer3302@example.com" &&
+		buyerFailRow["user_name"] != "13933029901"
+	t.Logf("R3_BUYER_QUERY_FAILURE_PERSONAL_NAME=%d", boolToken(buyerFallback))
+	assert.True(t, buyerFallback, "user_name=%v (want non-empty personal name)", buyerFailRow["user_name"])
+
 	// #3302 R3：技师管理端列表在无组织昵称时同样回退个人姓名（不是个人昵称）。
-	db := database.GetDB()
 	require.NoError(t, db.Create(&models.TechnicianProfile{
 		ID: uuid.NewString(), UserID: w.staffID, TenantID: w.tenant, Status: "active",
 	}).Error)
@@ -194,8 +221,13 @@ func TestTenantIsolation3302(t *testing.T) {
 	instB := uuid.NewString()
 	orderB := uuid.NewString()
 	testfixtures.SeedTenantFK(t, db, tenantB)
+	// B 租户商户锚（staff 上下文按商户范围可见本商户工单/维修服务）。
+	require.NoError(t, db.Create(&models.Merchant{
+		ID: uuid.NewString(), TenantID: tenantB, OrgID: tenantB, Name: "乙店商户3302",
+		Code: "M3302B", AdminUID: w.staffID, Status: "active",
+	}).Error)
 	require.NoError(t, db.Create(&models.Instrument{
-		ID: instB, TenantID: tenantB, OrgID: &orgB, SN: "SN-3302-B", StockStatus: "available",
+		ID: instB, TenantID: tenantB, OrgID: &tenantB, SN: "SN-3302-B", StockStatus: "available",
 	}).Error)
 	start, end := "2026-12-01", "2026-12-31"
 	require.NoError(t, db.Create(&models.Order{
@@ -206,11 +238,42 @@ func TestTenantIsolation3302(t *testing.T) {
 	}).Error)
 	seedOrgNick3302(t, w.tenant, w.custID, "甲店组织昵称")
 	seedOrgNick3302(t, tenantB, w.custID, "乙店组织昵称")
+	seedOrgNick3302(t, w.tenant, w.staffID, "甲店员工组织")
+	seedOrgNick3302(t, tenantB, w.staffID, "乙店员工组织")
+
+	// #3302 Bug 3 / Bug 5：B 租户的工单/记录/活动日志/订单日志也必须按业务行租户解析
+	// （用户行 users.tenant_id 仍是 A；若按用户行租户取会串成 A 的组织昵称）。
+	changedBy := w.staffID
+	require.NoError(t, db.Create(&models.OrderStatusHistory{
+		TenantID: tenantB, OrderID: orderB, StatusFrom: "reserved", StatusTo: "in_lease",
+		ChangedBy: &changedBy, ChangedAt: time.Now(),
+	}).Error)
+	techID := w.staffID
+	serviceIDB := uuid.NewString()
+	require.NoError(t, db.Omit("site_id", "user_instrument_id").Create(&models.RepairRequest{
+		ID: serviceIDB, TenantID: tenantB, UserID: w.custSub, Type: "service",
+		Status: models.RepairReqStatusPendingQuote, TechnicianID: &techID,
+		Description: "跨租户维修服务", ReturnAddress: "测试地址",
+	}).Error)
+	reqBID := uuid.NewString()
+	require.NoError(t, db.Omit("site_id", "user_instrument_id").Create(&models.RepairRequest{
+		ID: reqBID, TenantID: tenantB, UserID: w.custSub, Type: "legacy",
+		Status: models.RepairReqStatusPendingShip, Description: "跨租户工单", ReturnAddress: "测试地址",
+	}).Error)
+	require.NoError(t, db.Create(&models.RepairRequestRecord{
+		RepairRequestID: reqBID, WorkerID: w.staffSub, Comment: "跨租户记录", Photos: "[]", RecordType: "note",
+	}).Error)
 
 	actorA := testutil.TestActor{TenantID: w.tenant, OrgID: w.tenant, UserID: w.staffSub, Role: "ADMIN", SysPerm: -1, CusPerm: -1}
 	actorB := testutil.TestActor{TenantID: tenantB, OrgID: tenantB, UserID: w.staffSub, Role: "ADMIN", SysPerm: -1, CusPerm: -1}
 	rA := actorRouter3302(actorA, func(r *gin.Engine) { r.GET("/merchant/orders", ListMerchantOrders) })
-	rB := actorRouter3302(actorB, func(r *gin.Engine) { r.GET("/merchant/orders", ListMerchantOrders) })
+	rB := actorRouter3302(actorB, func(r *gin.Engine) {
+		r.GET("/merchant/orders", ListMerchantOrders)
+		r.GET("/user/repair-services/:id", (&RepairServiceHandler{}).Get)
+		r.GET("/repair-requests/:id/records", (&RepairRequestHandler{}).ListRecords)
+		r.GET("/instruments/:id/activity-log", GetInstrumentActivityLog)
+		r.GET("/orders/:id/logs", GetOrderLogs)
+	})
 
 	codeA, respA := doJSON3302(t, rA, http.MethodGet, "/merchant/orders?page=1&pageSize=20")
 	require.Equal(t, http.StatusOK, codeA, "respA=%v", respA)
@@ -223,6 +286,71 @@ func TestTenantIsolation3302(t *testing.T) {
 
 	isolated := rowA["user_name"] == "甲店组织昵称" && rowB["user_name"] == "乙店组织昵称" &&
 		rowA["user_name"] != "乙店组织昵称" && rowB["user_name"] != "甲店组织昵称"
+
+	// B 租户维修服务详情
+	codeSvc, svcResp := doJSON3302(t, rB, http.MethodGet, "/user/repair-services/"+serviceIDB)
+	require.Equal(t, http.StatusOK, codeSvc, "resp=%v", svcResp)
+	svcData, _ := svcResp["data"].(map[string]interface{})
+	tech, _ := svcData["technician"].(map[string]interface{})
+	cust, _ := svcData["customer"].(map[string]interface{})
+	svcIsolated := tech != nil && tech["name"] == "乙店员工组织" &&
+		cust != nil && cust["name"] == "乙店组织昵称" &&
+		!strings.Contains(toString3302(svcResp), "甲店")
+	t.Logf("R3_TENANT_B_REPAIR_SERVICE_ISOLATED=%d", boolToken(svcIsolated))
+	assert.True(t, svcIsolated, "service=%v", svcResp)
+
+	// B 租户工单记录
+	codeRec, recResp := doJSON3302(t, rB, http.MethodGet, "/repair-requests/"+reqBID+"/records")
+	require.Equal(t, http.StatusOK, codeRec, "resp=%v", recResp)
+	recData, _ := recResp["data"].(map[string]interface{})
+	recs, _ := recData["records"].([]interface{})
+	recIsolated := len(recs) == 1
+	if recIsolated {
+		if m, ok := recs[0].(map[string]interface{}); ok {
+			recIsolated = m["worker_name"] == "乙店员工组织" && !strings.Contains(toString3302(recResp), "甲店")
+		} else {
+			recIsolated = false
+		}
+	}
+	t.Logf("R3_TENANT_B_REPAIR_RECORD_ISOLATED=%d", boolToken(recIsolated))
+	assert.True(t, recIsolated, "records=%v", recResp)
+
+	// B 租户乐器活动日志
+	codeAct, actResp := doJSON3302(t, rB, http.MethodGet, "/instruments/"+instB+"/activity-log")
+	require.Equal(t, http.StatusOK, codeAct, "resp=%v", actResp)
+	actData, _ := actResp["data"].(map[string]interface{})
+	sessions, _ := actData["sessions"].([]interface{})
+	actIsolated := false
+	for _, s := range sessions {
+		sm, _ := s.(map[string]interface{})
+		events, _ := sm["events"].([]interface{})
+		for _, e := range events {
+			em, _ := e.(map[string]interface{})
+			if em["operator"] == "乙店员工组织" {
+				actIsolated = true
+			}
+		}
+	}
+	actIsolated = actIsolated && !strings.Contains(toString3302(actResp), "甲店")
+	t.Logf("R3_TENANT_B_ACTIVITY_ISOLATED=%d", boolToken(actIsolated))
+	assert.True(t, actIsolated, "activity=%v", actResp)
+
+	// B 租户订单日志
+	codeLog, logResp := doJSON3302(t, rB, http.MethodGet, "/orders/"+orderB+"/logs")
+	require.Equal(t, http.StatusOK, codeLog, "resp=%v", logResp)
+	logData, _ := logResp["data"].(map[string]interface{})
+	logs, _ := logData["logs"].([]interface{})
+	logIsolated := false
+	for _, it := range logs {
+		if m, ok := it.(map[string]interface{}); ok && m["operator"] == "乙店员工组织" {
+			logIsolated = true
+		}
+	}
+	logIsolated = logIsolated && !strings.Contains(toString3302(logResp), "甲店")
+	t.Logf("R3_TENANT_B_ORDER_LOG_ISOLATED=%d", boolToken(logIsolated))
+	assert.True(t, logIsolated, "order logs=%v", logResp)
+
+	isolated = isolated && svcIsolated && recIsolated && actIsolated && logIsolated
 	t.Logf("R3_TENANT_A_NICKNAME_NOT_IN_TENANT_B=%d", boolToken(isolated))
 	assert.True(t, isolated, "A=%v B=%v", rowA["user_name"], rowB["user_name"])
 }

@@ -449,6 +449,13 @@ func (h *RepairRequestHandler) ListRecords(c *gin.Context) {
 		return
 	}
 
+	// #3302 Bug 3：展示租户 = 工单行租户（不是 worker 的 users.tenant_id）。
+	var reqRow models.RepairRequest
+	if err := db.WithContext(database.IdentityCtx(ctx)).Select("id, tenant_id").
+		Where("id = ?", id).First(&reqRow).Error; err != nil {
+		reqRow.TenantID = ""
+	}
+
 	// Batch lookup worker names (#1873: shared resolver, same name→username→phone chain)
 	workerIDs := make([]string, 0)
 	for _, r := range records {
@@ -456,7 +463,7 @@ func (h *RepairRequestHandler) ListRecords(c *gin.Context) {
 			workerIDs = append(workerIDs, r.WorkerID)
 		}
 	}
-	workerNameMap := resolveUserNamesByIAMSub(ctx, db, workerIDs)
+	workerNameMap := resolveUserNamesByIAMSub(ctx, db, reqRow.TenantID, workerIDs)
 
 	result := make([]gin.H, len(records))
 	for i, r := range records {

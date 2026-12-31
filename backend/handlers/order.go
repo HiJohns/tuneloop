@@ -1845,7 +1845,8 @@ func GetOrderLogs(c *gin.Context) {
 	if customer.ID != "" {
 		changedByIDs = append(changedByIDs, customer.ID, customer.IAMSub)
 	}
-	resolvedOperatorNames := loadDisplayNamesByIDs(ctx, db, changedByIDs)
+	// #3302 Bug 3：展示租户 = 订单租户（不是操作人 users.tenant_id），避免跨租户串号。
+	resolvedOperatorNames := loadDisplayNamesByIDsForTenant(ctx, db, order.TenantID, audience, changedByIDs)
 
 	// resolveOperatorName resolves a name for a ChangedBy reference (local user id or IAM sub).
 	// Priority: shared display-name resolver → local by id → local by iam_sub → IAM fetch (+ cache update) → fallback.
