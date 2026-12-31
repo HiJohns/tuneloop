@@ -50,7 +50,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: uuid.NewString(), OrgID: uuid.NewString(),
 		Username: "sd3518-" + uuid.NewString()[:6], Status: "active", Name: "张三",
 		IdPhotoFront: &frontKey, IdPhotoBack: &backKey, IdPhotoOther: &otherKey,
-		IdPhotoOtherType: strPtr("student"),
+		IdPhotoOtherType: strPtr("student"), FaceVerified: true,
 	}
 	require.NoError(t, db.Create(&user).Error)
 
@@ -135,6 +135,12 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 			videoOK = true
 		}
 	}
+	firstDocApproved1, _ := item1["first_doc_approved"].(bool)
+	frontPhoto1, _ := item1["id_front_photo"].(string)
+	queueFirstDocOK := firstDocApproved1 &&
+		strings.Contains(frontPhoto1, "3518_front.jpg") &&
+		!strings.Contains(frontPhoto1, "3518_back.jpg") &&
+		!strings.Contains(frontPhoto1, "3518_other.jpg")
 	photosRaw, _ := item1["id_photos"].([]interface{})
 	idPhotosGrouped := len(photosRaw) == 1
 	if idPhotosGrouped {
@@ -147,6 +153,9 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.Len(t, list2, 1)
 	_, hasCapture := list2[0]["latest_face_capture"]
 	noFaceOmitted := !hasCapture
+	firstDocApproved2, _ := list2[0]["first_doc_approved"].(bool)
+	_, hasFront2 := list2[0]["id_front_photo"]
+	queueUser2NotApproved := !firstDocApproved2 && !hasFront2
 
 	// Review approve second_doc → snapshot carries photo key + latest capture refs.
 	bodyJSON, _ := json.Marshal(map[string]interface{}{"action": "approve"})
@@ -158,7 +167,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 
 	var updated models.User
 	require.NoError(t, db.Where("id = ?", user.ID).First(&updated).Error)
-	faceVerifiedUnchanged := !updated.FaceVerified
+	faceVerifiedUnchanged := updated.FaceVerified
 
 	var audit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_approve", user.ID).
@@ -225,7 +234,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	user3 := models.User{
 		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: uuid.NewString(), OrgID: uuid.NewString(),
 		Username: "sd3518-" + uuid.NewString()[:6], Status: "active", Name: "王五",
-		IdPhotoOther: &otherKey3,
+		IdPhotoFront: &frontKey, IdPhotoBack: &backKey, IdPhotoOther: &otherKey3, FaceVerified: true,
 	}
 	require.NoError(t, db.Create(&user3).Error)
 	secondDoc3 := models.FaceCaptureBatch{
@@ -264,6 +273,8 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 		!strings.Contains(*rejectAudit.Details, otherKey3)
 	snapshotPhotoOK = snapshotPhotoOK && rejectSnapshotOK
 
+	fmt.Printf("R1_QUEUE_FIRST_DOC_APPROVED=%d\n", boolToken3486(queueFirstDocOK))
+	fmt.Printf("R1_QUEUE_USER2_NOT_APPROVED=%d\n", boolToken3486(queueUser2NotApproved))
 	fmt.Printf("R1_LATEST_FACE_BATCH=%d\n", boolToken3486(latestBatchOK))
 	fmt.Printf("R1_LATEST_SELFIE_PHOTO=%d\n", boolToken3486(photoOK))
 	fmt.Printf("R1_LATEST_SELFIE_VIDEO=%d\n", boolToken3486(videoOK))
@@ -274,6 +285,8 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	fmt.Printf("R1_SNAPSHOT_FACE_REFS=%d\n", boolToken3486(snapshotFaceRefsOK))
 	fmt.Printf("R1_FACE_VERIFIED_UNCHANGED=%d\n", boolToken3486(faceVerifiedUnchanged))
 
+	require.True(t, queueFirstDocOK, "队列 second_doc 必须返回 first_doc_approved=true 与仅身份证正面 id_front_photo")
+	require.True(t, queueUser2NotApproved, "未通过第一证件的队列条目 first_doc_approved=false 且无 id_front_photo")
 	require.True(t, latestBatchOK, "latest_face_capture 必须指向最新 registration 批次")
 	require.True(t, latestSourceTimeOK, "latest_face_capture 提交时间必须与批次一致")
 	require.True(t, photoOK, "selfie_urls 必须包含图片素材")
@@ -282,7 +295,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.True(t, idPhotosGrouped, "second_doc id_photos 仅第二证件照")
 	require.True(t, snapshotPhotoOK, "审核快照必须记录 second_doc_photo 与用户 second_doc_type")
 	require.True(t, snapshotFaceRefsOK, "审核快照必须记录最近核身批次与素材 key")
-	require.True(t, faceVerifiedUnchanged, "second_doc approve 不改变 face_verified")
+	require.True(t, faceVerifiedUnchanged, "second_doc approve 不改变已通过的第一证件状态")
 }
 
 func TestSecondDocResubmit3518(t *testing.T) {

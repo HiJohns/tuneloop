@@ -221,16 +221,27 @@ export default function FaceReviewPage() {
     {
       title: '操作',
       key: 'action',
-      render: (_, record) => (
-        <Button
-          size="small"
-          type="primary"
-          data-testid="queue-start-review"
-          onClick={() => setApproving(record)}
-        >
-          开始审核
-        </Button>
-      ),
+      render: (_, record) => {
+        // #3825: 第一证件未审核通过时，第二证件行不渲染「开始审核」按钮，仅显示等待文案
+        // （严格 === false，兼容既有 mock 缺字段时保持既有行为）。
+        if (record.kind === 'second_doc' && record.first_doc_approved === false) {
+          return (
+            <Text data-testid="second-doc-waiting-first-doc" type="secondary">
+              等待身份证照审核结果
+            </Text>
+          )
+        }
+        return (
+          <Button
+            size="small"
+            type="primary"
+            data-testid="queue-start-review"
+            onClick={() => setApproving(record)}
+          >
+            开始审核
+          </Button>
+        )
+      },
     },
   ]
 

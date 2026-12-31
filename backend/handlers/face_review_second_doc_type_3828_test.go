@@ -41,7 +41,7 @@ func seedFaceReview3828User(t *testing.T, db *gorm.DB, otherType *string) models
 		IdPhotoBack:      strPtr3828("/uploads/media/back.jpg"),
 		IdPhotoOther:     strPtr3828("/uploads/media/other.jpg"),
 		IdPhotoOtherType: otherType,
-		FaceVerified:     false,
+		FaceVerified:     true,
 	}
 	require.NoError(t, db.Create(&user).Error)
 	return user

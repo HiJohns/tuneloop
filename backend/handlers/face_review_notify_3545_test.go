@@ -71,7 +71,7 @@ func notificationsFor3545(t *testing.T, db *gorm.DB, userID string) models.Notif
 
 func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, true, false, "student")
+	user := seedFaceReviewNotify3545User(t, db, true, true, "student")
 	secondDoc := seedFaceReviewNotify3545Batch(t, db, user.ID, "second_doc", time.Now().Add(-time.Minute))
 	registration := seedFaceReviewNotify3545Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
@@ -95,7 +95,7 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 
 	var userAfter models.User
 	require.NoError(t, db.First(&userAfter, "id = ?", user.ID).Error)
-	require.False(t, userAfter.FaceVerified)
+	require.True(t, userAfter.FaceVerified, "second_doc 驳回不得修改已通过的第一证件状态")
 
 	notif := notificationsFor3545(t, db, user.ID)
 	wantTitle := "您的学生证审核未通过，请重新提交"
@@ -128,7 +128,7 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 
 func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	user := seedFaceReviewNotify3545User(t, db, true, false, "teacher")
+	user := seedFaceReviewNotify3545User(t, db, true, true, "teacher")
 	secondDoc := seedFaceReviewNotify3545Batch(t, db, user.ID, "second_doc", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
 
@@ -138,7 +138,7 @@ func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 	var userAfter models.User
 	require.NoError(t, db.First(&userAfter, "id = ?", user.ID).Error)
 	require.True(t, userAfter.IdPhotoOtherVerified)
-	require.False(t, userAfter.FaceVerified, "second_doc 通过不得修改 face_verified")
+	require.True(t, userAfter.FaceVerified, "second_doc 通过不得修改已通过的第一证件状态")
 
 	notif := notificationsFor3545(t, db, user.ID)
 	wantTitle := "您的教职工证认证已通过"
@@ -150,7 +150,7 @@ func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {
 		!strings.Contains(notif.Content, "实名认证已通过") &&
 		!strings.Contains(notif.Content, "实名认证已完成")
 	ntypeOK := notif.Type == "id_verify"
-	faceUnchanged := !userAfter.FaceVerified
+	faceUnchanged := userAfter.FaceVerified
 
 	fmt.Printf("N3545_SD_APPROVE_TITLE=%d\n", boolToken3545(titleOK))
 	fmt.Printf("N3545_SD_APPROVE_CONTENT=%d\n", boolToken3545(contentOK))

@@ -226,6 +226,8 @@ describe('R2-H5 编辑资料第二证件交互（H5）', () => {
             id_photo_other_type: 'student',
             id_photo_other_status: resubmitted ? 'pending' : 'rejected',
             id_photo_other_reject_reason: resubmitted ? '' : REJECT_REASON,
+            face_verified: true,
+            id_verify_status: 'verified',
           }),
         })
       }
@@ -427,6 +429,8 @@ describe('R3-WEAPP 编辑资料第二证件交互（weapp）', () => {
             id_photo_other_type: 'student',
             id_photo_other_status: resubmitted ? 'pending' : 'rejected',
             id_photo_other_reject_reason: resubmitted ? '' : REJECT_REASON,
+            face_verified: true,
+            id_verify_status: 'verified',
           }),
         })
       }

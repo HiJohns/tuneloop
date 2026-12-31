@@ -214,6 +214,8 @@ func TestFaceReviewMediaPurge3827SecondDocApprove(t *testing.T) {
 	backKey := "id_photos/3827_sd_back_" + id + ".jpg"
 	otherKey := "id_photos/3827_sd_other_" + id + ".jpg"
 	user := seedUserPurge3827(t, db, frontKey, backKey, otherKey, "student")
+	// #3825 D17: 第二证件审核前置要求第一证件已通过（face_verified=true）。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Update("face_verified", true).Error)
 	batch := seedBatchPurge3827(t, db, user.ID, "second_doc")
 	selfieKey := "face_captures/" + user.ID + "/" + batch.ID + "/selfie.jpg"
 
@@ -233,20 +235,25 @@ func TestFaceReviewMediaPurge3827SecondDocApprove(t *testing.T) {
 	u := reloadUserPurge3827(t, db, user.ID)
 	task := purgeTaskByBatch3827(t, db, batch.ID)
 	otherRemoved := fileMissing3827(otherKey)
-	// second_doc scope must not touch front/back, face capture, or their files.
-	var frontBackAssets int64
+	frontRemoved := fileMissing3827(frontKey)
+	// #3825 D17: second_doc 完成清理 other + 保留的 front；back 与 face capture 不触碰。
+	var purgedAssets int64
 	require.NoError(t, db.Model(&models.MediaAsset{}).
-		Where("storage_key IN ?", []string{frontKey, backKey}).Count(&frontBackAssets).Error)
+		Where("storage_key IN ?", []string{otherKey, frontKey}).Count(&purgedAssets).Error)
+	var backAssets int64
+	require.NoError(t, db.Model(&models.MediaAsset{}).
+		Where("storage_key = ?", backKey).Count(&backAssets).Error)
 	var selfieAssets int64
 	require.NoError(t, db.Model(&models.MediaAsset{}).
 		Where("storage_key = ?", selfieKey).Count(&selfieAssets).Error)
 	ok := u.IdPhotoOtherVerified && u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "student" &&
 		ptrEmpty3827(u.IdPhotoOther) && otherRemoved &&
-		!ptrEmpty3827(u.IdPhotoFront) && !ptrEmpty3827(u.IdPhotoBack) &&
-		frontBackAssets == 2 && selfieAssets == 1 && !fileMissing3827(selfieFile) &&
+		ptrEmpty3827(u.IdPhotoFront) && frontRemoved &&
+		!ptrEmpty3827(u.IdPhotoBack) && !fileMissing3827(backKey) &&
+		purgedAssets == 0 && backAssets == 1 && selfieAssets == 1 && !fileMissing3827(selfieFile) &&
 		task.Status == services.IdentityMediaPurgeStatusDone && task.Kind == "second_doc"
 	emit3827(t, "R2_SECOND_DOC_APPROVE_PURGED", ok)
-	require.True(t, ok, "second_doc approve must purge only id_photo_other")
+	require.True(t, ok, "second_doc approve must purge id_photo_other and retained id_photo_front, leaving back")
 }
 
 func TestFaceReviewMediaPurge3827SecondDocReject(t *testing.T) {
@@ -257,6 +264,8 @@ func TestFaceReviewMediaPurge3827SecondDocReject(t *testing.T) {
 	id := uuid.NewString()[:8]
 	otherKey := "id_photos/3827_sd_rej_other_" + id + ".jpg"
 	user := seedUserPurge3827(t, db, "", "", otherKey, "work")
+	// #3825 D17: 第一证件已通过（无正面可清理）后第二证件驳回继续验证 other 清理与类型保留。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Update("face_verified", true).Error)
 	batch := seedBatchPurge3827(t, db, user.ID, "second_doc")
 	writeMediaFile3827(t, otherKey, "other")
 	seedAssetPurge3827(t, db, otherKey, services.SourceTypeIDPhoto, user.ID, "image", 5, "")
@@ -441,6 +450,8 @@ func TestFaceReviewMediaPurge3827SecondDocSnapshotScope(t *testing.T) {
 	backKey := "id_photos/3827_scope_back_" + id + ".jpg"
 	otherKey := "id_photos/3827_scope_other_" + id + ".jpg"
 	user := seedUserPurge3827(t, db, frontKey, backKey, otherKey, "teacher")
+	// #3825 D17: 第一证件已通过；second_doc 完成清理 other + 保留的 front。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).Update("face_verified", true).Error)
 	primaryBatch := seedBatchPurge3827(t, db, user.ID, "registration")
 	primaryBatch.Status = "approved"
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).Where("id = ?", primaryBatch.ID).
@@ -469,10 +480,18 @@ func TestFaceReviewMediaPurge3827SecondDocSnapshotScope(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(raw), &snap))
 	purge, _ := snap["media_purge"].(map[string]interface{})
 	media, _ := purge["media"].([]interface{})
-	onlyOther := len(media) == 1
-	if onlyOther {
-		m, _ := media[0].(map[string]interface{})
-		onlyOther = m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey)
+	bothPurged := len(media) == 2
+	if bothPurged {
+		seen := map[string]bool{}
+		for _, e := range media {
+			m, _ := e.(map[string]interface{})
+			ref, _ := m["key_ref"].(string)
+			seen[ref] = true
+		}
+		bothPurged = seen[services.IdentityMediaPurgeKeyRef(otherKey)] &&
+			seen[services.IdentityMediaPurgeKeyRef(frontKey)] &&
+			!seen[services.IdentityMediaPurgeKeyRef(backKey)] &&
+			!seen[services.IdentityMediaPurgeKeyRef(selfieKey)]
 	}
 	ctxField, _ := snap["latest_face_capture_media"].(map[string]interface{})
 	ctxRetained, _ := ctxField["retained"].(bool)
@@ -485,10 +504,10 @@ func TestFaceReviewMediaPurge3827SecondDocSnapshotScope(t *testing.T) {
 		}
 	}
 	_ = id
-	ok := onlyOther && ctxRetained && ctxHasSelfie &&
-		!strings.Contains(raw, otherKey) && !strings.Contains(raw, selfieKey) &&
-		!fileMissing3827(selfieKey)
+	ok := bothPurged && ctxRetained && ctxHasSelfie &&
+		!strings.Contains(raw, otherKey) && !strings.Contains(raw, frontKey) && !strings.Contains(raw, selfieKey) &&
+		!fileMissing3827(selfieKey) && !fileMissing3827(backKey) && fileMissing3827(frontKey) && fileMissing3827(otherKey)
 	emit3827(t, "R2_SECOND_DOC_SNAPSHOT_SCOPE", ok)
-	require.True(t, ok, "media_purge.media must only list purged items; latest face capture is separate retained context: purge=%v ctxRetained=%v ctxHasSelfie=%v raw=%s",
+	require.True(t, ok, "media_purge.media must list purged other+front; back/selfie untouched; latest face capture is separate retained context: purge=%v ctxRetained=%v ctxHasSelfie=%v raw=%s",
 		media, ctxRetained, ctxHasSelfie, raw)
 }

@@ -6304,6 +6304,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
 
+**第一证件前置状态与身份证正面对比（#3825）**：每个队列条目新增 `first_doc_approved`（bool，始终序列化，`false` 不省略）——按 `deriveIdVerifyStatus(db, user) == verified`（身份证正反面齐全且 `face_verified=true`）派生，`none`/`uploaded`/`pending_review`/`rejected` 均为 `false`；`kind=second_doc` 且 `id_photo_front` 非空时另返回 `id_front_photo`（string，经 `resolveSelfieURL` 解析的**仅身份证正面** URL，不返回反面/其他资料），供 PC 审核弹窗与身份证正面比对；`id_photos` 既有分组语义不变。**正面保留生命周期（#3825 D17）**：正常路径由第一证件 approve 时存在未认证第二证件而**保留 `id_photo_front`**（列/文件/登记）至**第二证件审核完成**（`second_doc` approve/reject 清理 other + 保留 front），故正常 second_doc 队列返回真实 `id_front_photo`；**存量（D18）**：已被 #3827 清理正面的 `id_photo_front` 为空时省略该字段，不迁移、不自动驳回、不隐藏、不阻塞审核（服务端仍可审核，PC 显示「未返回身份证正面照片」占位）。存量 pending `second_doc` 在第一证件未通过时不迁移、不自动驳回、不隐藏（仍出现在队列，`first_doc_approved=false`），第一证件通过后自动变为 `true` 并恢复可审核。
+
+**最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
+
 **历史 identity 过滤（#3836）**：队列查询与 `total` 均过滤 `kind=identity`（历史证件复审批次不再展示/计数）；服务启动时 `WithdrawLegacyIdentityReviewBatches` 幂等将存量 pending `kind=identity` 置 `rejected`（固定 reason `证件复审已改为重新人脸核身，请重新完成人脸识别`）。
 
 **最近核身/注册核身批次素材（#3518/#3836）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条有效人脸批次（`kind` 非 `second_doc` 且非 `identity`，且 `submitted_at` 晚于最近 `identity_invalidated`，含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
@@ -6332,7 +6336,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
         "kind": "second_doc",
         "id_photos": ["/uploads/media/id_photos/other.jpg"],
         "selfie_urls": [],
-        "submitted_at": "2026-08-28T10:05:00Z"
+        "submitted_at": "2026-08-28T10:05:00Z",
+        "first_doc_approved": true,
+        "id_front_photo": "/uploads/media/id_photos/front.jpg"
       }
     ],
     "total": 2
@@ -6381,7 +6387,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
 **第二证件快照素材引用（#3518/#3562/#3827）**：历史 `kind=second_doc` 快照可能写出 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组；仅 storage key，不存临时签名 URL），**历史快照保持只读兼容**；**#3827 起新快照不再写原始 `second_doc_photo` / `latest_face_capture_media_keys`**，改为写 `media_purge` 摘要（`{policy:"delete_after_review", grace_days:0, media:[{source_type,file_type,size_bytes,sha256,key_ref}]}`，`media` 仅列本次审核实际进入删除任务的媒体；`key_ref` 为存储键 SHA-256 前 16 位，不含原始 key/URL），并在用户类型非空时写入 `second_doc_type`（空类型省略键）；`kind=second_doc` 时最近核身批次素材（不随本次删除）另放独立只读上下文 `latest_face_capture_media: {retained:true, media:[摘要]}`（同样无原始 key）；不改变 `face_verified` 与 `id_verify_status` 五态。
 
-**审核完成后删除媒体（#3827）**：`POST /api/admin/face-review/:batchId` 的 approve/reject 响应 shape 不变（`code=20000`、`data.status` 为原批次状态），但同一 DB 事务新增副作用：按 `kind` 清空 `users.id_photo_front/back`（primary）或 `id_photo_other`（second_doc）、删除对应 `media_assets` 登记并写入 `identity_media_purge_tasks`（唯一 `idempotency_key='batch:'+batchId`），事务提交后同步尝试物理删除存储对象；零宽限期（无申诉保留窗口）。失败保留 `pending` + `attempts++` + `last_error` 并打 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（不含原始 key），5 分钟调度重试，`attempts>=10` 转 `failed` 并写 `audit_logs action=identity_media_purge_failed` + `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`；不静默吞错、不回滚已提交审核结果。审核队列/用户批次/审核历史在清理后媒体数组为空数组不报错；`GET /api/user/face-capture/status` 的 `latest_batch.has_image/has_video` 由 `media_assets` 派生，清理后为 `false`；保留审核结论、驳回原因/码、实名 5 项、`id_photo_other_verified`/`id_photo_other_type`（second_doc approve/reject 保留用户类型）与 `media_purge` 摘要元数据（`second_doc` 最近核身素材另放 `latest_face_capture_media:{retained:true,media:[...]}`，不计入 `media_purge.media`）；存量历史审核完成数据不回溯清理。
+**审核完成后删除媒体（#3827）**：`POST /api/admin/face-review/:batchId` 的 approve/reject 响应 shape 不变（`code=20000`、`data.status` 为原批次状态），但同一 DB 事务新增副作用：按 `kind` 清空 `users.id_photo_front/back`（primary）或 `id_photo_other`（second_doc）、删除对应 `media_assets` 登记并写入 `identity_media_purge_tasks`（唯一 `idempotency_key='batch:'+batchId`），事务提交后同步尝试物理删除存储对象；零宽限期（无申诉保留窗口）。**#3825 保留例外（D17）**：primary approve 且存在未认证第二证件（`id_photo_other` 非空且 `id_photo_other_verified=false`）时**保留 `users.id_photo_front`（列/文件/`media_assets` 登记）**供第二证件审核比对，仅清空/删除 `id_photo_back` 与 `face_captures/` 自拍素材；无待审第二证件时 primary 仍按 #3827 清正反面；primary reject 仍无条件清理正反面。`second_doc` approve/reject 则清空并删除 `id_photo_other` + 保留的 `id_photo_front`（`media_purge.media` 摘要含两者，不含原始 key），不触碰 `id_photo_back` 与 `face_captures/`。删除第二证件（`DELETE /api/user/id-photo?side=other` 与 `DELETE /api/admin/user-management/:id/id-photo?side=other`）且 `face_verified=true` 时同事务清空并删除保留的 `id_photo_front`（未认证用户不清理其正反面；`face_verified` 不变）。失败保留 `pending` + `attempts++` + `last_error` 并打 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（不含原始 key），5 分钟调度重试，`attempts>=10` 转 `failed` 并写 `audit_logs action=identity_media_purge_failed` + `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`；不静默吞错、不回滚已提交审核结果。审核队列/用户批次/审核历史在清理后媒体数组为空数组不报错；`GET /api/user/face-capture/status` 的 `latest_batch.has_image/has_video` 由 `media_assets` 派生，清理后为 `false`；保留审核结论、驳回原因/码、实名 5 项、`id_photo_other_verified`/`id_photo_other_type`（second_doc approve/reject 保留用户类型）与 `media_purge` 摘要元数据（`second_doc` 最近核身素材另放 `latest_face_capture_media:{retained:true,media:[...]}`，不计入 `media_purge.media`）；存量历史审核完成数据不回溯清理。
 
 **#3823 编辑资料交互**：按状态隐藏旧缩略图并显示失效提示，重提由新上传更新类型/照片；删除/驳回后保留用户所选 `id_photo_other_type`（`#3827` 审核完成删除优先：`second_doc` 驳回同样删除 `id_photo_other` 存储对象与列值，不再保留文件，仅保留类型与驳回原因/状态及 `media_purge` 摘要）。
 
@@ -6415,6 +6421,12 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
+**第二证件第一证件前置门禁（#3825）**:
+- `kind=second_doc` 的 `approve` 与 `reject` 在执行前校验第一证件是否审核通过（唯一判定 `deriveIdVerifyStatus(db, user) == verified`，即正反面齐全且 `face_verified=true`）；第一证件未提交/已上传/待审/驳回（非 `verified`）时返回 HTTP `409` + `{"code":40902,"message":"请先完成身份证照审核后再审核第二证件","data":{"reasons":["first_doc_not_approved"]}}`，批次保持 `pending`、用户字段不变、不写 `audit_logs`、不产生通知（零副作用）。
+- 仅 `kind=second_doc` 受限；`registration` / `identity` / 缺省 kind 行为不变。第一证件通过后既有审核语义（#3562/#3604/#3545）不变；存量 pending `second_doc` 不自动驳回、不迁移，第一证件通过后自动可审。
+- **保留正面生命周期（#3825 D17）**：第一证件 approve 且存在未认证第二证件时保留 `id_photo_front`（至第二证件审核完成）；`second_doc` approve/reject 清理 `id_photo_other` + 保留的 `id_photo_front`；删除 `side=other` 且 `face_verified=true` 时同步清理保留的 `id_photo_front`。
+- **存量占位（#3825 D18）**：已被 #3827 清理正面的存量 pending `second_doc`（`id_photo_front` 为空）不阻塞审核；队列省略 `id_front_photo`，PC 显示「未返回身份证正面照片」占位；正常路径必须返回真实 `id_front_photo`。
+
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - **approve 服务端兜底（#3836）**：非 `second_doc` 批次 approve 在写事务前校验——`kind=identity` 一律 `409` + `code=40900` + 固定消息 `该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核`；存在最近 `identity_invalidated` 时，批次 `submitted_at` 必须晚于该失效时间（否则 `409/40900` + `证件已变更，该批次人脸素材已失效，请重新采集人脸后审核`），且该批次必须存在至少一条 `media_assets`（`source_type=face_capture`、`source_id=batch_id`；否则 `409/40900` + `未找到本次证件变更后新采集的人脸素材，禁止通过实名审核`）。拒绝时不改 `face_verified`、批次保持 `pending`；无失效历史的存量 `registration` 批次维持既有 approve 行为。
@@ -6426,6 +6438,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **响应**:
 ```json
 { "code": 20000, "data": { "status": "approved" } }
+```
+
+越序审核 `second_doc`（第一证件非 `verified`）响应（#3825）：
+```json
+{ "code": 40902, "message": "请先完成身份证照审核后再审核第二证件", "data": { "reasons": ["first_doc_not_approved"] } }
 ```
 
 **历史字段（#3298，可追溯）**:

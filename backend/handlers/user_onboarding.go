@@ -378,7 +378,9 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		col = "id_photo_other"
 	}
 	var user models.User
-	if err := db.Select(col+", face_verified, tenant_id").Where("id = ?", userID).First(&user).Error; err != nil {
+	// #3825 D17: 删除第二证件且第一证件已认证时需一并清理保留的 id_photo_front。
+	if err := db.Select("id_photo_front, id_photo_back, id_photo_other, face_verified, tenant_id").
+		Where("id = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
@@ -406,11 +408,18 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		userTenantID = middleware.GetTenantID(ctx)
 	}
 	updates := map[string]interface{}{col: ""}
+	retainedFrontKey := ""
 	if side == "other" {
 		// #3823: 删除照片仅清照片/重置认证态；用户主动选择的 id_photo_other_type 保留，
 		// 以便删除后/重进页面 Picker 仍预填，重选照片无需再次选类型。
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
+		// #3825 D17: 第一证件已认证（face_verified=true）且保留正面时，删除第二证件
+		// 同时结束正面保留生命周期；未认证用户不清理其身份证正反面（#3517/#3560）。
+		if user.FaceVerified && user.IdPhotoFront != nil && strings.TrimSpace(*user.IdPhotoFront) != "" {
+			retainedFrontKey = *user.IdPhotoFront
+			updates["id_photo_front"] = ""
+		}
 	}
 	primaryDeleted := side != "other" && oldKey != ""
 	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
@@ -436,13 +445,22 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
+	purgeKeys := make([]string, 0, 2)
 	if oldKey != "" {
+		purgeKeys = append(purgeKeys, oldKey)
+	}
+	if retainedFrontKey != "" && retainedFrontKey != oldKey {
+		purgeKeys = append(purgeKeys, retainedFrontKey)
+	}
+	if len(purgeKeys) > 0 {
 		storage := services.NewMediaStorage()
-		if err := storage.Delete(ctx, oldKey); err != nil {
-			log.Printf("[DeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
-		}
-		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
+		for _, key := range purgeKeys {
+			if err := storage.Delete(ctx, key); err != nil {
+				log.Printf("[DeleteIdPhoto] failed to delete physical file %s: %v", key, err)
+			}
+			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, key); err != nil {
+				log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", key, err)
+			}
 		}
 	}
 	if side == "other" {
@@ -690,10 +708,16 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	}
 	primaryDeleted := side != "other" && oldKey != ""
 	updates := map[string]interface{}{col: ""}
+	retainedFrontKey := ""
 	if side == "other" {
 		// #3823: 管理员删除与用户删除同一口径——保留用户所选第二证件类型。
 		updates["id_photo_other_verified"] = false
 		updates["intro_letter_url"] = nil
+		// #3825 D17: 第一证件已认证且保留正面时，删除第二证件一并清理保留正面。
+		if oldUser.FaceVerified && oldUser.IdPhotoFront != nil && strings.TrimSpace(*oldUser.IdPhotoFront) != "" {
+			retainedFrontKey = *oldUser.IdPhotoFront
+			updates["id_photo_front"] = ""
+		}
 	}
 	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
 	// committed atomically before the physical file is removed (best-effort).
@@ -719,13 +743,22 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
+	purgeKeys := make([]string, 0, 2)
 	if oldKey != "" {
+		purgeKeys = append(purgeKeys, oldKey)
+	}
+	if retainedFrontKey != "" && retainedFrontKey != oldKey {
+		purgeKeys = append(purgeKeys, retainedFrontKey)
+	}
+	if len(purgeKeys) > 0 {
 		storage := services.NewMediaStorage()
-		if err := storage.Delete(ctx, oldKey); err != nil {
-			log.Printf("[AdminDeleteIdPhoto] failed to delete physical file %s: %v", oldKey, err)
-		}
-		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-			log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", oldKey, err)
+		for _, key := range purgeKeys {
+			if err := storage.Delete(ctx, key); err != nil {
+				log.Printf("[AdminDeleteIdPhoto] failed to delete physical file %s: %v", key, err)
+			}
+			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, key); err != nil {
+				log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", key, err)
+			}
 		}
 	}
 	if side == "other" {

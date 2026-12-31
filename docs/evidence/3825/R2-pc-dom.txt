@@ -1,0 +1,38 @@
+# build=1.0.4058cd0f283f # commit=4058cd0f283f64174cd306b3f31bbcd50099a213 # dirty=false
+# #3825 R2：PC 队列等待态无开始审核按钮+等待文案、满足行开始审核→审核框（拒绝/通过）→驳回框、两框身份证正面对比、#3826 现行 node 回归 7 文件
+# --- node scripts/verify-3825-pc.mjs (exit=0) ---
+HARNESS_OK mode=pc
+R2_WAITING_NO_START_BUTTON=1
+R2_WAITING_COPY=1
+R2_VERIFIED_START_BUTTON=1
+R2_START_OPENS_REVIEW_MODAL=1
+R2_REVIEW_MODAL_DECISION_BUTTONS=1
+R2_APPROVE_COMPARE_FRONT=1
+R2_REJECT_COMPARE_FRONT=1
+R2_COMPARE_NO_BACK_OR_OTHER=1
+R2_VERIFIED_FRONT_IMAGE=1
+R2_NO_JS_ERRORS=1
+R2_PC_DOM_EXIT=0
+# reg3826: ok 31 - 历史列表/详情接入姓名一致性、确认时间与驳回类型
+# reg3826:   ---
+# reg3826:   duration_ms: 1.340743
+# reg3826:   type: 'test'
+# reg3826:   ...
+# reg3826: 1..31
+# reg3826: # tests 31
+# reg3826: # suites 0
+# reg3826: # pass 31
+# reg3826: # fail 0
+# reg3826: # cancelled 0
+# reg3826: # skipped 0
+# reg3826: # todo 0
+# reg3826: # duration_ms 736.401407
+# reg3826: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798717052612 hold_ms=879
+R2_REGRESSION_3826_FILES=7
+R2_REGRESSION_3826_EXIT=0
+VERIFY_HIT=71
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
