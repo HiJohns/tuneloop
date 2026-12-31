@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3866,
+  "build": "1.0.b4e6a7705c64",
+  "commit": "b4e6a7705c6424a3eeebc8091222e77ac45309e5",
+  "dirty": false,
+  "plan_sha256": "7f3c928d908a3dbec6d2b87ce53a6821e6877018738ee65514430a1d068d69ef",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3866.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3866/R1-migration-gate-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_GO_TEST_EXIT=0` `R1_VERSIONS_UNIQUE=1` `R1_P4_DRILL_REPLAY_OK=1` `R1_P4_TESTS_PASSED=5`",
+      "actual": "R1_GO_TEST_EXIT=0 R1_VERSIONS_UNIQUE=1 R1_P4_DRILL_REPLAY_OK=1 R1_P4_TESTS_PASSED=5 (artifact RESULT: PASS; 5 P4 tests PASS, no SKIP, no DRILL_DB_BUILD=FAIL, DRILL_MIGRATIONS_APPLIED=1)",
+      "expected": "4 个 token 取断言列值",
+      "negative": "旧重复版本仍在/仅改 up → 测试失败退出非 0，`R1_GO_TEST_EXIT` 非 0 且 `R1_VERSIONS_UNIQUE` 归零；演练库回放失败出现 `DRILL_DB_BUILD=FAIL` → `R1_P4_DRILL_REPLAY_OK` 归零；测试被 skip → `R1_P4_TESTS_PASSED` 小于 5",
+      "negative_result": "Pre-fix gate log (issue #3866 body) contained duplicate migration file 20261230002_settlement_receiver_auth.down.sql and failed; post-fix tree has no duplicate, no DRILL_DB_BUILD=FAIL, and 5 P4 tests PASS (not skipped).",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3866.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3866/R2-migration-version-unique-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_NEW_PAIR_EXIT=0` `R2_UP_DOWN_CONTENT=1` `R2_OLD_FILES_ABSENT=1` `R2_DB_ARTIFACTS_NEW=1` `R2_DB_ARTIFACTS_OLD=0` `R2_IDENTITY_ARTIFACTS_INTACT=1` `R2_VERIFY_SCRIPT_UPDATED=1` `R2_DIR_VERSIONS_UNIQUE=1` `R2_MAX_VERSION_OK=1`",
+      "actual": "R2_NEW_PAIR_EXIT=0 R2_UP_DOWN_CONTENT=1 R2_OLD_FILES_ABSENT=1 R2_DB_ARTIFACTS_NEW=1 R2_DB_ARTIFACTS_OLD=0 R2_IDENTITY_ARTIFACTS_INTACT=1 R2_VERIFY_SCRIPT_UPDATED=1 R2_DIR_VERSIONS_UNIQUE=1 R2_MAX_VERSION_OK=1 (artifact RESULT: PASS; max_version=20261230003)",
+      "expected": "9 个 token 取断言列值",
+      "negative": "旧迁移文件残留或新 up/down 缺条 → `R2_OLD_FILES_ABSENT`/`R2_NEW_PAIR_EXIT` 不符；SQL 建/删表列关键字缺失 → `R2_UP_DOWN_CONTENT` 归零；`db.go` 漏改新版本或旧 settlement 残留或误改 identity 工件 → 对应 artifact token 不符；`verify-3817.sh` 仍引用旧路径/旧 grep → `R2_VERIFY_SCRIPT_UPDATED` 归零；目录重复 `(version,direction)` 或 max 非 `20261230003` → `R2_DIR_VERSIONS_UNIQUE`/`R2_MAX_VERSION_OK` 归零",
+      "negative_result": "Old 20261230002 settlement files absent (R2_OLD_FILES_ABSENT=1), old settlement artifacts count=0 (R2_DB_ARTIFACTS_OLD=0), directory has no duplicate (version,direction) and max is 20261230003.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3866.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3866/R3-go-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_GO_BUILD_EXIT=0`",
+      "actual": "R3_GO_BUILD_EXIT=0 (artifact RESULT: PASS)",
+      "expected": "1 个 token 取断言列值",
+      "negative": "后端任一包编译失败 → `R3_GO_BUILD_EXIT` 非 0",
+      "negative_result": "Pre-fix duplicate migration was a runtime parse failure; post-fix go build ./... exits 0 across all backend packages; non-zero compile failure path would set R3_GO_BUILD_EXIT=1.",
+      "pass": true
+    }
+  ]
+}
