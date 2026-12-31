@@ -1,16 +1,16 @@
-# build=1.0.a47450d16c2b # commit=a47450d16c2b06e0976f763621e2cca26031ee85 # dirty=false
+# build=1.0.4058cd0f283f # commit=4058cd0f283f64174cd306b3f31bbcd50099a213 # dirty=false
 # #3825 R1：第二证件审核前置门禁（第一证件 none/uploaded/pending_review/rejected/verified × approve/reject）+ 队列字段 + 既有 face-review/second_doc 回归
 # --- cd backend && go build ./... (exit=0) ---
-# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-fc40d7cc at_ms=1798681344628 wait_ms=40490
-# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-fc40d7cc wait_ms=40490
-# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798681362996 hold_ms=18368
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a607faba at_ms=1798716211334 wait_ms=61875
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a607faba wait_ms=61875
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798716274190 hold_ms=62856
 TESTS_EXECUTED=1
 TESTS_PASSED=1
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
---- PASS: TestSecondDocFirstDocGate3825 (1.14s)
-ok  	tuneloop-backend/handlers	19.088s
+--- PASS: TestSecondDocFirstDocGate3825 (1.06s)
+ok  	tuneloop-backend/handlers	13.319s
 R1_TESTS_RAN=1
 R1_QUEUE_FALSE_NONE=1
 R1_QUEUE_FALSE_UPLOADED=1
@@ -25,17 +25,26 @@ R1_BLOCK_BATCH_PENDING=1
 R1_BLOCK_NO_SIDE_EFFECT=1
 R1_VERIFIED_APPROVE_OK=1
 R1_VERIFIED_REJECT_OK=1
+R1_COMBO_PRIMARY_APPROVE_OK=1
+R1_COMBO_FRONT_RETAINED=1
+R1_COMBO_BACK_PURGED=1
+R1_COMBO_QUEUE_FRONT_URL=1
+R1_COMBO_SECOND_APPROVE_OK=1
+R1_COMBO_FRONT_PURGED_AFTER_SECOND=1
+R1_COMBO_DELETE_SECOND_PURGES_FRONT=1
+R1_LEGACY_NO_FRONT_OMITTED=1
 R1_GO_BUILD_EXIT=0
 R1_GO_TEST_EXIT=0
-TESTS_EXECUTED=26
-TESTS_PASSED=26
+TESTS_EXECUTED=35
+TESTS_PASSED=35
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
-ok  	tuneloop-backend/handlers	15.242s
+ok  	tuneloop-backend/handlers	32.471s
 R1_REGRESSION_FACE_REVIEW_EXIT=0
 R1_REGRESSION_3828=1
-VERIFY_HIT=59
+R1_REGRESSION_3827=1
+VERIFY_HIT=71
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0

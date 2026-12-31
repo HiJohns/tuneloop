@@ -1,4 +1,4 @@
-# build=1.0.a47450d16c2b # commit=a47450d16c2b06e0976f763621e2cca26031ee85 # dirty=false
+# build=1.0.4058cd0f283f # commit=4058cd0f283f64174cd306b3f31bbcd50099a213 # dirty=false
 # #3825 R3：移动端 EditProfile 第一证件未通过引导/等待文案（H5+weapp render/fireEvent）+ 既有第二证件测试 + 全量 smoke
 R3_GUIDANCE_NONE=1
 R3_GUIDANCE_UPLOADED=1
@@ -21,10 +21,10 @@ R3_TARGET_TEST_EXIT=0
  Test Files  4 passed (4)
       Tests  14 passed (14)
 R3_EXISTING_SECOND_DOC_TESTS_EXIT=0
- Test Files  211 passed (211)
-      Tests  1016 passed (1016)
+ Test Files  214 passed (214)
+      Tests  1028 passed (1028)
 R3_SMOKE_EXIT=0
-VERIFY_HIT=59
+VERIFY_HIT=71
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
