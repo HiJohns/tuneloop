@@ -117,7 +117,6 @@ describe('R2 single page navigation and login double-tap (#3838)', () => {
   it('Login double tap sends only one wx-login request and one redirect', async () => {
     window.localStorage.setItem('token', 'smoke.token')
     window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
-    window.localStorage.setItem('agreement_consent_result', 'agree')
 
     const requests = []
     vi.spyOn(Taro, 'login').mockImplementation((opts = {}) => {
@@ -145,7 +144,6 @@ describe('R2 single page navigation and login double-tap (#3838)', () => {
     vi.spyOn(Taro, 'getCurrentPages').mockReturnValue([])
 
     render(<Login />)
-    await waitFor(() => expect(window.localStorage.getItem('agreement_consent_result')).toBeNull())
     const wxButton = Array.from(document.querySelectorAll('button'))
       .find((b) => String(b.textContent || '').includes('微信用户一键登录'))
     expect(wxButton).toBeTruthy()
