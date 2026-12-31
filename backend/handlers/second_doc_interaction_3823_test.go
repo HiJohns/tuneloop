@@ -154,7 +154,8 @@ func TestSecondDocInteraction3823(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	loaded = reloadUser()
-	rejectKeepsType := loaded.IdPhotoOther != nil && *loaded.IdPhotoOther != "" &&
+	// #3827 审核完成即删：驳回保留 type，但第二证件照片与列值进入清理（不再保留文件）。
+	rejectKeepsType := (loaded.IdPhotoOther == nil || *loaded.IdPhotoOther == "") &&
 		loaded.IdPhotoOtherType != nil && *loaded.IdPhotoOtherType == "teacher"
 	meAfterReject := getMe()
 	rejectStatusRejected := meAfterReject["id_photo_other_status"] == "rejected" &&

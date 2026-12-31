@@ -1493,6 +1493,11 @@ func main() {
 	mediaCleanup.Start()
 	defer mediaCleanup.Stop()
 
+	// #3827: 审核完成后身份媒体清理任务重试（5 分钟扫描 pending）。
+	identityMediaPurgeScheduler := services.NewIdentityMediaPurgeScheduler()
+	identityMediaPurgeScheduler.Start()
+	defer identityMediaPurgeScheduler.Stop()
+
 	returnReminderScheduler := services.NewReturnReminderScheduler()
 	returnReminderScheduler.Start()
 	defer returnReminderScheduler.Stop()

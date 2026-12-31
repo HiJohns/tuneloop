@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // FaceReviewHandler (#1791 T3): 实名核身人工审核队列。
@@ -112,7 +114,7 @@ func withdrawPendingPhotoReviewBatches(tx *gorm.DB, userID, side string) error {
 	reason := faceReviewEmptyMaterialRejectReason
 	if side == "other" {
 		q = q.Where("kind = ?", faceCaptureKindSecondDoc)
-		reason = "second document deleted"
+		reason = secondDocDeletedRejectReason
 	} else {
 		q = q.Where(faceBatchKindPredicate, faceCaptureKindSecondDoc)
 	}
@@ -183,6 +185,207 @@ func faceCaptureMediaAssets(db *gorm.DB, batchID string) ([]models.MediaAsset, e
 		return nil, err
 	}
 	return assets, nil
+}
+
+func identityMediaKeyVariants(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	normalized := services.NormalizeIdentityMediaKey(trimmed)
+	seen := map[string]bool{}
+	var out []string
+	for _, v := range []string{trimmed, normalized, "/uploads/media/" + normalized, "uploads/media/" + normalized} {
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+func mediaAssetSummary(asset models.MediaAsset) services.IdentityMediaPurgeSummary {
+	sha := "unavailable"
+	if asset.ContentSHA256 != nil && strings.TrimSpace(*asset.ContentSHA256) != "" {
+		sha = strings.TrimSpace(*asset.ContentSHA256)
+	}
+	return services.IdentityMediaPurgeSummary{
+		SourceType: asset.SourceType,
+		FileType:   asset.FileType,
+		SizeBytes:  asset.FileSize,
+		SHA256:     sha,
+		KeyRef:     services.IdentityMediaPurgeKeyRef(asset.StorageKey),
+	}
+}
+
+// collectIdentityMediaPurgeItems builds the deterministic purge list for one
+// completed review from the user columns and media_assets registry (#3827).
+func collectIdentityMediaPurgeItems(db *gorm.DB, user models.User, batch models.FaceCaptureBatch) ([]services.IdentityMediaPurgeItem, []string, error) {
+	items := map[string]services.IdentityMediaPurgeItem{}
+	addAsset := func(asset models.MediaAsset) {
+		key := services.NormalizeIdentityMediaKey(asset.StorageKey)
+		if key == "" {
+			return
+		}
+		sha := "unavailable"
+		if asset.ContentSHA256 != nil && strings.TrimSpace(*asset.ContentSHA256) != "" {
+			sha = strings.TrimSpace(*asset.ContentSHA256)
+		}
+		items[key] = services.IdentityMediaPurgeItem{
+			Key:        key,
+			SourceType: asset.SourceType,
+			SourceID:   asset.SourceID,
+			FileType:   asset.FileType,
+			SizeBytes:  asset.FileSize,
+			SHA256:     sha,
+			KeyRef:     services.IdentityMediaPurgeKeyRef(key),
+		}
+	}
+	addColumnKey := func(raw string) {
+		key := services.NormalizeIdentityMediaKey(raw)
+		if key == "" {
+			return
+		}
+		if _, ok := items[key]; ok {
+			return
+		}
+		items[key] = services.IdentityMediaPurgeItem{
+			Key:        key,
+			SourceType: services.SourceTypeIDPhoto,
+			SourceID:   user.ID,
+			FileType:   "image",
+			SizeBytes:  0,
+			SHA256:     "unavailable",
+			KeyRef:     services.IdentityMediaPurgeKeyRef(key),
+		}
+	}
+
+	var batchIDs []string
+	if batch.Kind == faceCaptureKindSecondDoc {
+		if user.IdPhotoOther != nil && strings.TrimSpace(*user.IdPhotoOther) != "" {
+			raw := strings.TrimSpace(*user.IdPhotoOther)
+			addColumnKey(raw)
+			var assets []models.MediaAsset
+			if err := db.Where("source_type = ? AND storage_key IN ?", services.SourceTypeIDPhoto, identityMediaKeyVariants(raw)).
+				Find(&assets).Error; err != nil {
+				return nil, nil, err
+			}
+			for _, a := range assets {
+				addAsset(a)
+			}
+		}
+	} else {
+		for _, rawPtr := range []*string{user.IdPhotoFront, user.IdPhotoBack} {
+			if rawPtr == nil || strings.TrimSpace(*rawPtr) == "" {
+				continue
+			}
+			raw := strings.TrimSpace(*rawPtr)
+			addColumnKey(raw)
+			var assets []models.MediaAsset
+			if err := db.Where("source_type = ? AND storage_key IN ?", services.SourceTypeIDPhoto, identityMediaKeyVariants(raw)).
+				Find(&assets).Error; err != nil {
+				return nil, nil, err
+			}
+			for _, a := range assets {
+				addAsset(a)
+			}
+		}
+		if err := db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", user.ID).
+			Pluck("id", &batchIDs).Error; err != nil {
+			return nil, nil, err
+		}
+		if len(batchIDs) > 0 {
+			var assets []models.MediaAsset
+			if err := db.Where("source_type = ? AND source_id IN ?", services.SourceTypeFaceCapture, batchIDs).
+				Find(&assets).Error; err != nil {
+				return nil, nil, err
+			}
+			for _, a := range assets {
+				addAsset(a)
+			}
+		}
+	}
+
+	keys := make([]string, 0, len(items))
+	for k := range items {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]services.IdentityMediaPurgeItem, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, items[k])
+	}
+	return out, batchIDs, nil
+}
+
+func deleteMediaAssetsForPurge(db *gorm.DB, user models.User, batch models.FaceCaptureBatch, items []services.IdentityMediaPurgeItem, batchIDs []string) error {
+	if len(batchIDs) > 0 {
+		if err := db.Where("source_type = ? AND source_id IN ?", services.SourceTypeFaceCapture, batchIDs).
+			Delete(&models.MediaAsset{}).Error; err != nil {
+			return err
+		}
+	}
+	idPhotoVariants := map[string]bool{}
+	for _, item := range items {
+		if item.SourceType != services.SourceTypeIDPhoto {
+			continue
+		}
+		for _, v := range identityMediaKeyVariants(item.Key) {
+			idPhotoVariants[v] = true
+		}
+	}
+	// Also cover the user columns directly (legacy variants) even when asset metadata is missing.
+	cols := []*string{user.IdPhotoFront, user.IdPhotoBack}
+	if batch.Kind == faceCaptureKindSecondDoc {
+		cols = []*string{user.IdPhotoOther}
+	}
+	for _, col := range cols {
+		if col == nil || strings.TrimSpace(*col) == "" {
+			continue
+		}
+		for _, v := range identityMediaKeyVariants(*col) {
+			idPhotoVariants[v] = true
+		}
+	}
+	if len(idPhotoVariants) > 0 {
+		variants := make([]string, 0, len(idPhotoVariants))
+		for v := range idPhotoVariants {
+			variants = append(variants, v)
+		}
+		if err := db.Where("source_type = ? AND storage_key IN ?", services.SourceTypeIDPhoto, variants).
+			Delete(&models.MediaAsset{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func createIdentityMediaPurgeTaskTx(tx *gorm.DB, batch models.FaceCaptureBatch, items []services.IdentityMediaPurgeItem, now time.Time) (*models.IdentityMediaPurgeTask, error) {
+	payload, err := json.Marshal(items)
+	if err != nil {
+		return nil, fmt.Errorf("marshal purge payload: %w", err)
+	}
+	idempotencyKey := "batch:" + batch.ID
+	task := models.IdentityMediaPurgeTask{
+		ID:             uuid.New().String(),
+		IdempotencyKey: idempotencyKey,
+		UserID:         batch.UserID,
+		BatchID:        batch.ID,
+		Kind:           batch.Kind,
+		Payload:        string(payload),
+		Status:         services.IdentityMediaPurgeStatusPending,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if err := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "idempotency_key"}},
+		DoNothing: true,
+	}).Create(&task).Error; err != nil {
+		return nil, fmt.Errorf("create purge task: %w", err)
+	}
+	var stored models.IdentityMediaPurgeTask
+	if err := tx.Where("idempotency_key = ?", idempotencyKey).First(&stored).Error; err != nil {
+		return nil, fmt.Errorf("load purge task: %w", err)
+	}
+	return &stored, nil
 }
 
 // maskIDCardNo（#2242）：证件号仅保留后四位（与队列展示同口径）。
@@ -479,7 +682,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	// - 未采录：员工必须填写 5 项实名信息（按证件照抄录，防顾客手输伪造）
 	// 目标用户（#1924：审核涉及第二证件状态）。
 	var targetUser models.User
-	targetUserFound := db.Select("id, tenant_id, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, id_photo_other, id_photo_other_type, id_photo_other_verified, intro_letter_url, face_verified").
+	targetUserFound := db.Select("id, tenant_id, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified, intro_letter_url, face_verified").
 		Where("id = ?", batch.UserID).First(&targetUser).Error == nil
 	secondDocPresent := targetUserFound && targetUser.IdPhotoOther != nil && *targetUser.IdPhotoOther != ""
 
@@ -565,6 +768,15 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 
 	tx := db.Begin()
 
+	// #3827: derive the purge list before clearing user columns (same tx).
+	purgeItems, purgeBatchIDs, err := collectIdentityMediaPurgeItems(tx, targetUser, batch)
+	if err != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] collect identity media purge items failed for batch %s: %v", batch.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "身份媒体清理准备失败，请稍后重试"})
+		return
+	}
+
 	if req.Action == "approve" {
 		// 批准：face_verified=true + method=manual + 实名信息（#1807/#1822）。
 		// - 已采录（id_info_collected）：仅更新 face_verified 相关字段，保留已存实名信息
@@ -573,11 +785,16 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		if batch.Kind == "second_doc" {
 			// #3562: 第二证件复审只落认证态；类型来自用户提交（审核请求忽略）。
 			userUpdates["id_photo_other_verified"] = true
+			// #3827: 审核完成即删第二证件照（保留类型/认证态）。
+			userUpdates["id_photo_other"] = ""
 			userUpdates["updated_at"] = now
 		} else {
 			userUpdates["face_verified"] = true
 			userUpdates["face_verify_method"] = "manual"
 			userUpdates["face_verified_at"] = now
+			// #3827: 审核完成即删身份证正反面（不触碰第二证件）。
+			userUpdates["id_photo_front"] = ""
+			userUpdates["id_photo_back"] = ""
 			userUpdates["updated_at"] = now
 			// 未采录：员工填写 5 项实名信息一并写入；已采录：仅更新 face_verified。
 			if !collected {
@@ -618,6 +835,38 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update batch"})
 			return
 		}
+		rejectUserUpdates := map[string]interface{}{"updated_at": now}
+		if batch.Kind == faceCaptureKindSecondDoc {
+			rejectUserUpdates["id_photo_other"] = ""
+			rejectUserUpdates["id_photo_other_verified"] = false
+			// #3823: 驳回保留用户所选类型（与删除保留类型一致）；#3827 清理照片文件。
+		} else {
+			rejectUserUpdates["id_photo_front"] = ""
+			rejectUserUpdates["id_photo_back"] = ""
+		}
+		if err := tx.Model(&models.User{}).Where("id = ?", batch.UserID).
+			Updates(rejectUserUpdates).Error; err != nil {
+			tx.Rollback()
+			log.Printf("[FaceReview] reject user media clear failed for %s: %v", batch.UserID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "驳回失败，请稍后重试"})
+			return
+		}
+	}
+
+	// #3827: clear media_assets registry rows and persist the durable purge task
+	// in the same transaction; physical deletion runs after commit.
+	if err := deleteMediaAssetsForPurge(tx, targetUser, batch, purgeItems, purgeBatchIDs); err != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] delete media assets for purge failed for batch %s: %v", batch.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "清理身份媒体登记失败，请稍后重试"})
+		return
+	}
+	purgeTask, err := createIdentityMediaPurgeTaskTx(tx, batch, purgeItems, now)
+	if err != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] create purge task failed for batch %s: %v", batch.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "身份媒体清理任务创建失败，请稍后重试"})
+		return
 	}
 
 	// audit_logs 留痕（R2 M4）。平台员工审核为全租户操作（无 tenant 上下文），
@@ -665,32 +914,40 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if addr != "" {
 		snapshot["id_card_address"] = addr
 	}
-	// #3518: second_doc 快照记录当时第二证件照存储键与最近核身批次素材引用
-	// （仅 storage key，不存临时签名 URL）。#3562: 用户提交类型非空时记录 second_doc_type；
-	// 历史空类型省略该键（只读兼容，不阻塞审核）。
+	// #3827: 审计快照仅保留安全摘要（key_ref/sha256/size/type），新快照不再
+	// 写原始 second_doc_photo / latest_face_capture_media_keys（历史快照只读兼容）。
+	// media_purge.media 只列出本次审核实际进入删除任务的媒体摘要；最近核身
+	// 批次素材（second_doc 范围下保留、不删除）放在独立只读上下文字段。
+	snapshotMedia := make([]services.IdentityMediaPurgeSummary, 0, len(purgeItems))
+	for _, item := range purgeItems {
+		snapshotMedia = append(snapshotMedia, item.PurgeSummary())
+	}
 	if batch.Kind == faceCaptureKindSecondDoc {
 		if docType := trimmedDeref(targetUser.IdPhotoOtherType); docType != "" {
 			snapshot["second_doc_type"] = docType
 		}
-		if targetUser.IdPhotoOther != nil {
-			if photoKey := normalizeMediaKey(strings.TrimSpace(*targetUser.IdPhotoOther)); photoKey != "" {
-				snapshot["second_doc_photo"] = photoKey
-			}
-		}
-		if captureBatch, err := latestFaceCaptureBatch(db, batch.UserID); err != nil {
+		if captureBatch, err := latestFaceCaptureBatch(tx, batch.UserID); err != nil {
 			log.Printf("[FaceReview] snapshot latest face capture query failed for user %s: %v", batch.UserID, err)
 		} else if captureBatch != nil {
 			snapshot["latest_face_capture_batch_id"] = captureBatch.ID
-			if captureAssets, err := faceCaptureMediaAssets(db, captureBatch.ID); err != nil {
+			if captureAssets, err := faceCaptureMediaAssets(tx, captureBatch.ID); err != nil {
 				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
 			} else {
-				keys := make([]string, 0, len(captureAssets))
-				for _, a := range captureAssets {
-					keys = append(keys, normalizeMediaKey(a.StorageKey))
+				captureMedia := make([]services.IdentityMediaPurgeSummary, 0, len(captureAssets))
+				for _, asset := range captureAssets {
+					captureMedia = append(captureMedia, mediaAssetSummary(asset))
 				}
-				snapshot["latest_face_capture_media_keys"] = keys
+				snapshot["latest_face_capture_media"] = map[string]interface{}{
+					"retained": true,
+					"media":    captureMedia,
+				}
 			}
 		}
+	}
+	snapshot["media_purge"] = map[string]interface{}{
+		"policy":     "delete_after_review",
+		"grace_days": 0,
+		"media":      snapshotMedia,
 	}
 	if req.Action == "approve" {
 		snapshot["result"] = "approved"
@@ -735,6 +992,12 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 
 	tx.Commit()
+
+	// #3827: 事务提交后同步尝试物理删除；失败保留 pending 任务并由
+	// IdentityMediaPurgeScheduler 重试（绝不静默吞错，审核结果不回滚）。
+	if err := services.PurgeIdentityMediaByTask(purgeTask.ID); err != nil {
+		log.Printf("[FaceReview] identity media purge deferred task=%s: %v", purgeTask.ID, err)
+	}
 
 	// #1816: 审核通过/驳回后通知顾客（ntype=id_verify，与 user_management_idcard.go 一致）。
 	// #3545: second_doc（第二证件复审批次）使用第二证件语义，不得声称人脸核身/实名认证结果；

@@ -166,25 +166,59 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.NotNil(t, audit.Details)
 	var snapshot map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snapshot))
-	snapshotPhotoOK := snapshot["second_doc_photo"] == normalizeMediaKey(otherKey)
-	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID
-	if keysRaw, ok := snapshot["latest_face_capture_media_keys"].([]interface{}); ok && len(keysRaw) == 2 {
-		hasImage, hasVideo := false, false
-		for _, k := range keysRaw {
-			ks, _ := k.(string)
-			if ks == imageKey {
-				hasImage = true
+	rawSnapshot := *audit.Details
+	// #3827 翻转：新快照不再写原始 key，仅保留 media_purge 摘要。
+	_, hasOldPhotoKey := snapshot["second_doc_photo"]
+	_, hasOldFaceKeys := snapshot["latest_face_capture_media_keys"]
+	noRawKeys := !strings.Contains(rawSnapshot, otherKey) &&
+		!strings.Contains(rawSnapshot, imageKey) && !strings.Contains(rawSnapshot, videoKey)
+	mediaPurge, _ := snapshot["media_purge"].(map[string]interface{})
+	policyOK := mediaPurge != nil && mediaPurge["policy"] == "delete_after_review" &&
+		mediaPurge["grace_days"] == float64(0)
+	refs := map[string]bool{}
+	summaryOK := true
+	if mediaList, ok := mediaPurge["media"].([]interface{}); ok {
+		for _, entry := range mediaList {
+			m, _ := entry.(map[string]interface{})
+			ref, _ := m["key_ref"].(string)
+			sha, _ := m["sha256"].(string)
+			ft, _ := m["file_type"].(string)
+			if ref == "" || sha == "" || ft == "" {
+				summaryOK = false
+				continue
 			}
-			if ks == videoKey {
-				hasVideo = true
+			if _, ok := m["key"]; ok {
+				summaryOK = false
+			}
+			refs[ref] = true
+		}
+	} else {
+		summaryOK = false
+	}
+	// #3827 Bug 4: media_purge.media 只列本次删除项（second_doc 仅 otherKey）；
+	// 最近核身批次素材是保留上下文，单独放 latest_face_capture_media。
+	ctxField, _ := snapshot["latest_face_capture_media"].(map[string]interface{})
+	ctxRetained, _ := ctxField["retained"].(bool)
+	ctxRefs := map[string]bool{}
+	if ctxList, ok := ctxField["media"].([]interface{}); ok {
+		for _, entry := range ctxList {
+			m, _ := entry.(map[string]interface{})
+			if ref, _ := m["key_ref"].(string); ref != "" {
+				ctxRefs[ref] = true
 			}
 		}
-		snapshotFaceRefsOK = snapshotFaceRefsOK && hasImage && hasVideo
-	} else {
-		snapshotFaceRefsOK = false
 	}
-	// #3562: 用户有类型（student）时快照必须记录 second_doc_type==student。
-	snapshotFaceRefsOK = snapshotFaceRefsOK && snapshot["second_doc_type"] == "student"
+	ctxRefsOK := ctxRetained &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		!ctxRefs[services.IdentityMediaPurgeKeyRef(otherKey)]
+	refsOK := refs[services.IdentityMediaPurgeKeyRef(otherKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		ctxRefsOK
+	snapshotPhotoOK := noRawKeys && policyOK && summaryOK && refsOK && !hasOldPhotoKey && !hasOldFaceKeys
+	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID &&
+		noRawKeys && snapshot["second_doc_type"] == "student" && ctxRefsOK
 
 	// Review reject second_doc also records snapshot refs.
 	otherKey3 := "/uploads/media/id_photos/3518_other3.jpg"
@@ -214,8 +248,20 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	var rejectSnapshot map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*rejectAudit.Details), &rejectSnapshot))
 	_, rejectHasType := rejectSnapshot["second_doc_type"]
-	rejectSnapshotOK := rejectSnapshot["second_doc_photo"] == normalizeMediaKey(otherKey3) &&
-		rejectSnapshot["result"] == "rejected" && !rejectHasType
+	_, rejectHasOldPhoto := rejectSnapshot["second_doc_photo"]
+	rejectMedia, _ := rejectSnapshot["media_purge"].(map[string]interface{})
+	rejectHasRef := false
+	if list, ok := rejectMedia["media"].([]interface{}); ok {
+		for _, entry := range list {
+			m, _ := entry.(map[string]interface{})
+			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3) {
+				rejectHasRef = true
+			}
+		}
+	}
+	rejectSnapshotOK := !rejectHasOldPhoto && rejectHasRef &&
+		rejectSnapshot["result"] == "rejected" && !rejectHasType &&
+		!strings.Contains(*rejectAudit.Details, otherKey3)
 	snapshotPhotoOK = snapshotPhotoOK && rejectSnapshotOK
 
 	fmt.Printf("R1_LATEST_FACE_BATCH=%d\n", boolToken3486(latestBatchOK))

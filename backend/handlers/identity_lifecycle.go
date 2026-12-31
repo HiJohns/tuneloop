@@ -21,25 +21,45 @@ const AuditActionIdentityInvalidated = "identity_invalidated"
 const (
 	identityInvalidationBatchRejectReason    = "证件已变更，请重新采集"
 	identityInfoInvalidatedBatchRejectReason = "身份信息已变更，请重新采集"
+	secondDocDeletedRejectReason             = "second document deleted"
+	faceBatchResubmittedRejectReason         = "已重新提交"
 )
 
-// faceBatchExcludeInvalidatedPredicate excludes rejected batches whose
-// reject_reason marks an automatic invalidation (not a real reviewer
-// rejection). Kept as a shared SQL fragment so single and bulk derivation
-// stay in lockstep (#3517).
-const faceBatchExcludeInvalidatedPredicate = "NOT (status = ? AND COALESCE(reject_reason, '') IN (?, ?))"
-
-func faceBatchExcludeInvalidatedArgs() []interface{} {
-	return []interface{}{
-		"rejected",
+// faceBatchAutoRejectReasons are automatic/non-review rejection reasons that
+// must never participate in status derivation (#3517/#3827).
+func faceBatchAutoRejectReasons() []string {
+	return []string{
 		identityInvalidationBatchRejectReason,
 		identityInfoInvalidatedBatchRejectReason,
+		faceReviewEmptyMaterialRejectReason,
+		secondDocDeletedRejectReason,
+		faceBatchResubmittedRejectReason,
 	}
+}
+
+// faceBatchExcludeInvalidatedPredicate excludes rejected batches whose
+// reject_reason marks an automatic invalidation/withdrawal (not a real reviewer
+// rejection). Kept as a shared SQL fragment so single and bulk derivation
+// stay in lockstep (#3517/#3827).
+const faceBatchExcludeInvalidatedPredicate = "NOT (status = ? AND COALESCE(reject_reason, '') IN (?, ?, ?, ?, ?))"
+
+func faceBatchExcludeInvalidatedArgs() []interface{} {
+	args := make([]interface{}, 0, 1+len(faceBatchAutoRejectReasons()))
+	args = append(args, "rejected")
+	for _, reason := range faceBatchAutoRejectReasons() {
+		args = append(args, reason)
+	}
+	return args
 }
 
 func isInvalidatedFaceBatchReason(reason string) bool {
 	r := strings.TrimSpace(reason)
-	return r == identityInvalidationBatchRejectReason || r == identityInfoInvalidatedBatchRejectReason
+	for _, auto := range faceBatchAutoRejectReasons() {
+		if r == auto {
+			return true
+		}
+	}
+	return false
 }
 
 func identityInvalidationReason(side, verb string) string {
