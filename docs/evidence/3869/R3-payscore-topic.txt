@@ -1,0 +1,7 @@
+# build=1.0.1d67b44337f2 # commit=1d67b44337f2a3bd6559b7b1d022889231f75769 # dirty=false
+# R3 double_doc=1 paused_current=1 history_marked=1 old_term_hits=0
+TOPIC_DOUBLE_DOC=1
+TOPIC_PAUSED_CURRENT=1
+TOPIC_HISTORY_MARKED=1
+TOPIC_OLD_TERM_ABSENT=1
+RESULT: PASS

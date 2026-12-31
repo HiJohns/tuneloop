@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3869,
+  "build": "1.0.1d67b44337f2",
+  "commit": "1d67b44337f2a3bd6559b7b1d022889231f75769",
+  "dirty": false,
+  "plan_sha256": "008d7f377b1cff44717e8a9fa2d66d8cfc984350cf14f47e017c76265f885a0b",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3869.sh r1 > docs/evidence/3869/R1-en-api.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3869/R1-en-api.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`EN_API_DOUBLE_DOC=1`；`EN_API_CREDIT_FLOW=1`；`EN_API_OLD_TERM_ABSENT=1`",
+      "actual": "EN_API_DOUBLE_DOC=1; EN_API_CREDIT_FLOW=1; EN_API_OLD_TERM_ABSENT=1",
+      "expected": "en/api 含双证 5 字段与 reasons、新端点与停用期/启用期口径、配置项，旧 term 清零",
+      "negative": "保留 DEPOSIT_WAIVER_MIN_CREDIT 或旧端点路径，或缺 credit_assessment.enabled → 对应 token 变 0",
+      "negative_result": "保留 DEPOSIT_WAIVER_MIN_CREDIT 或旧端点路径，或缺 credit_assessment.enabled → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3869.sh r2 > docs/evidence/3869/R2-en-ui.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3869/R2-en-ui.txt"
+      ],
+      "assert": "exit 0；`EN_UI_PAUSED_HIDDEN=1`；`EN_UI_ENABLED_GATE=1`；`EN_UI_DOUBLE_DOC=1`；`EN_UI_OLD_TERM_ABSENT=1`",
+      "actual": "EN_UI_PAUSED_HIDDEN=1; EN_UI_ENABLED_GATE=1; EN_UI_DOUBLE_DOC=1; EN_UI_OLD_TERM_ABSENT=1",
+      "expected": "en/ui 写清停用期隐藏入口/直接支付页、启用期三档一致、零押金双证与 reasons 文案",
+      "negative": "停用期仍写展示入口或启用期仅写 reduced/zero → 对应 token 变 0",
+      "negative_result": "停用期仍写展示入口或启用期仅写 reduced/zero → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3869.sh r3 > docs/evidence/3869/R3-payscore-topic.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3869/R3-payscore-topic.txt"
+      ],
+      "assert": "exit 0；`TOPIC_DOUBLE_DOC=1`；`TOPIC_PAUSED_CURRENT=1`；`TOPIC_HISTORY_MARKED=1`；`TOPIC_OLD_TERM_ABSENT=1`",
+      "actual": "TOPIC_DOUBLE_DOC=1; TOPIC_PAUSED_CURRENT=1; TOPIC_HISTORY_MARKED=1; TOPIC_OLD_TERM_ABSENT=1",
+      "expected": "topic 的 §5.4/§8/§10 按现行口径与历史标注改写，旧 term 清零",
+      "negative": "仍含 内部信用分/推荐信/credit_score 或旧端点路径 → 对应 token 变 0",
+      "negative_result": "仍含 内部信用分/推荐信/credit_score 或旧端点路径 → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3869.sh r4 > docs/evidence/3869/R4-i18n-inventory.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3869/R4-i18n-inventory.txt"
+      ],
+      "assert": "exit 0；`INV_MANUAL_ROWS_MARKED=1`；`INV_MD_ROWS_MARKED=1`；`INV_PARITY_OK=1`；`INV_SUPPLEMENTAL_OK=1`",
+      "actual": "INV_MANUAL_ROWS_MARKED=1; INV_MD_ROWS_MARKED=1; INV_PARITY_OK=1; INV_SUPPLEMENTAL_OK=1",
+      "expected": "CSV 4 条 manual 行与 MD 4 行均含 `历史口径` 与 `#3173`；build `--self-test` `IDEMPOTENT: yes`（report 行全量确定性重建，`BUILD: rows=3546 mobile=1669 pc=1863 manual=14`）；verify `PARITY diff=0`、`SUPPLEMENTAL lost=0`、`RESULT: PASS`",
+      "negative": "任一行缺历史标注、手改 md 或 report 行导致 parity diff>0 或 supplemental lost>0 → 对应 token 变 0",
+      "negative_result": "任一行缺历史标注、手改 md 或 report 行导致 parity diff>0 或 supplemental lost>0 → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3869.sh r5 > docs/evidence/3869/R5-global-endpoint.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3869/R5-global-endpoint.txt"
+      ],
+      "assert": "exit 0；`GLOBAL_OLD_TERM_HITS=0`；`ENDPOINT_CHANGED_UNKNOWN=0`；`ENDPOINT_BASELINE_OK=1`；`BUSINESS_CODE_UNTOUCHED=1`；`DOUBLE_DOC_CONSISTENT=1`",
+      "actual": "GLOBAL_OLD_TERM_HITS=0; ENDPOINT_CHANGED_UNKNOWN=0; ENDPOINT_BASELINE_OK=1; BUSINESS_CODE_UNTOUCHED=1; DOUBLE_DOC_CONSISTENT=1",
+      "expected": "3 份文档旧 term 命中 0 且双证字段一致；en/api 改动区间 0 UNKNOWN 且全文件 UNKNOWN ≤ 基线；无业务代码路径变更",
+      "negative": "任一旧 term 残留或改动区间 UNKNOWN>0 或全文件 UNKNOWN 超基线或出现业务代码改动 → 对应 token 变 0",
+      "negative_result": "任一旧 term 残留或改动区间 UNKNOWN>0 或全文件 UNKNOWN 超基线或出现业务代码改动 → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "pass": true
+    }
+  ]
+}

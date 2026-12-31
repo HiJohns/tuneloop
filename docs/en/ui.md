@@ -529,10 +529,29 @@ Shared page `frontend-mobile/src/pages/MembershipCenter.jsx` (H5 + weapp), top-t
 
 ## WeChat Pay Score & three deposit tiers (#2327 S3/S4)
 
-- Checkout shows full deposit and, when configured, a reduced-deposit toggle with saved guarantors (at least two) selected on the same page.
-- Payment page shows a "WeChat credit assessment" entry and disables payment for reduced/zero orders until `credit_state == approved`.
-- Credit assessment page takes only `order_id`; the backend supplies tier and `risk_amount_cents`. It is the single WeChat hand-off point (`wx.openBusinessView` in weapp).
-- H5 Pay Score (jweixin + openBusinessView) is pending v2/D6; outside WeChat it falls back to normal payment with an explanation.
+### 8.1 Checkout three deposit tiers and double-document zero deposit
+
+- When the instrument's full deposit > 0, checkout shows the full deposit; when a reduced deposit is configured and the user's second document is verified (`id_photo_other_verified=true`), checkout shows a "reduced deposit" toggle (off by default) that expands saved guarantors (>=2) and an add-guarantor form on the same page. If not eligible, the toggle is hidden and the reason "差额押金需先完成第二证件认证" is shown.
+- When the full deposit = 0, checkout hides the tier selector and shows deposit ¥0; if the second document is not verified, submission is blocked with the hint "零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核" (same in H5 and weapp, single and batch). Otherwise zero deposit requires the double-document eligibility contract: `id_card_ready` (`face_verified=true` wins, or both `id_photo_front` and `id_photo_back` are non-empty) + `face_verified=true` + non-empty `id_photo_other` + `id_photo_other_verified=true`. The frontend keeps only the local pre-submit hint for an unverified second document; all other failures come from HTTP 403 / `40301` + `data.reasons` mapped by `waiverReasonCopy.mjs`: `id_card_photos_missing`, `face_not_verified`, `second_doc_missing`, `second_doc_not_verified`.
+- Guarantor add form: ID front/back plus the third slot "guarantee contract" (never "other document"); uploading uses the generic `POST /api/upload` endpoint (never `POST /api/user/id-photo` / `DELETE /api/user/id-photo`) and never writes or resets the customer's own ID/second-document or identity-verification state; deletion clears local state only. In weapp the three upload slots are stacked vertically at 100% width (#3631).
+- The selected tier travels with order creation as `deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`. No internal credit or legacy eligibility copy is shown. On `40313` (reduced-deposit second-document gate) show a closable dialog with the backend message; `load_failed`/unknown eligibility results must not be treated as "ineligible" to block the user.
+
+### 8.2 Paused vs enabled assessment entry
+
+- Paused assessment period (`credit_assessment.enabled=false` / `PAYSCORE_ENFORCE=0`, the default): checkout shows no assessment copy or entry; after placing the order the user goes directly to the payment page; the payment page shows no "WeChat credit assessment" block/entry and does not block payment (`creditGate(..., {assessmentEnabled:false})` yields `canPay=true` / `showEntry=false`); the assessment page entry is hidden and unreachable during the pause; a stray `40320` does not revive the entry; a missing key / old backend is treated as enabled (fail-closed).
+- Enabled assessment period (`PAYSCORE_ENFORCE=true`, or capability true/missing): `full`, `reduced` and `zero` tiers all show the "WeChat credit assessment" entry and disable payment until `credit_state == approved`; zero-deposit payscore new orders are not exempt.
+
+### 8.3 Assessment page contract and no-assessment terminal state
+
+- The assessment page takes only `order_id` (the backend supplies `tier` and `risk_amount_cents`); it is the single WeChat hand-off point (`wx.openBusinessView` in weapp); `return_path` is an in-site relative path (default payment page).
+- Risk amount = instrument price (`risk_amount_cents`) and is never displayed as "—"; while not returned (`risk_amount_cents <= 0`) show "待微信返回".
+- No-assessment terminal state (`requires_assessment=false`) covers all tiers during the paused period and enabled legacy non-payscore zero-deposit orders: show "本单无需信用评测，可直接支付" with the primary button "返回继续支付"; never auto-create an assessment during the pause (the backend returns `40002`). HTTP 400 / `40002` `信用评测已停用` shows that copy plus a clickable back-to-order exit; failures (40002 / 502 / status fetch failure) always provide a clickable "返回订单" exit, never a lone disabled button.
+- When `pending` and not `approved`, "返回继续支付" must not be shown. The payment deadline hint is shown only when assessment is still required and the order is in the payment window; it is hidden when `requires_assessment=false` or `credit_state == approved`, using the single rule in `frontend-mobile/src/utils/creditFlow.mjs::shouldShowPaymentDeadlineHint`.
+
+### 8.4 H5 / weapp differences
+
+- Paused period: both H5 and weapp skip the assessment page and hide the entry.
+- Enabled period: weapp keeps `wx.openBusinessView`; H5 Pay Score (jweixin + openBusinessView) remains pending v2/D6, and outside WeChat it falls back to normal payment with an explanation.
 
 ## Settlement display contract (#3711 / #3745)
 

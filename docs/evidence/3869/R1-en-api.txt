@@ -1,0 +1,6 @@
+# build=1.0.1d67b44337f2 # commit=1d67b44337f2a3bd6559b7b1d022889231f75769 # dirty=false
+# R1 double_doc=1 credit_flow=1 old_term_hits=0
+EN_API_DOUBLE_DOC=1
+EN_API_CREDIT_FLOW=1
+EN_API_OLD_TERM_ABSENT=1
+RESULT: PASS

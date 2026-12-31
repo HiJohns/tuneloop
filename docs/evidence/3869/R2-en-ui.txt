@@ -1,0 +1,7 @@
+# build=1.0.1d67b44337f2 # commit=1d67b44337f2a3bd6559b7b1d022889231f75769 # dirty=false
+# R2 paused_hidden=1 enabled_gate=1 double_doc=1 old_term_hits=0
+EN_UI_PAUSED_HIDDEN=1
+EN_UI_ENABLED_GATE=1
+EN_UI_DOUBLE_DOC=1
+EN_UI_OLD_TERM_ABSENT=1
+RESULT: PASS
