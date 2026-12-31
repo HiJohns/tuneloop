@@ -1734,6 +1734,7 @@ POST /api/confirmation-sessions/:id/reject
 |------|------|------|
 | `face_verify.provider` | string | `manual` / `eid` / `faceid`（非法或未配置一律返回 `manual`） |
 | `face_verify.auto_enabled` | bool | 仅当腾讯云密钥就绪且 provider 所需参数齐全时为 `true`（`eid` 还需 `EID_MERCHANT_ID`） |
+| `credit_assessment.enabled` | bool | 评测停用期能力位：由 `wechatpay.CreditAssessmentEnabled()`（同 `PAYSCORE_ENFORCE`）取值；`false` = 评测停用期（前端隐藏评测入口、下单不跳评测页、闸门放行），`true` = 启用期；前端缺 key / 旧后端按启用处理（fail-closed） |
 
 **语义**：
 - `auto_enabled=true`：weapp 渲染自动核身通道（隐藏手动相机/上传）；H5 **始终**仅手动。
@@ -3767,7 +3768,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
     "deposit": 0, // 免押金
     "total_amount": 760,
     "discount_info": "12个月租期享95折",
-    "deposit_info": "信用分达标，押金已免除",
+    "deposit_info": "证件齐全，押金已免除",
     "contract_preview": "租用协议摘要..."
   }
 }
@@ -3804,7 +3805,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#1762: `end_date` 由服务端按 `rent_days` 权威重算**——`rent_days > 0` 时服务端以 `end_date = start_date + (rent_days − 1)` 覆盖前端提交值（前端 end_date 仅供参考，不信任）；`rent_days = 0` 时按提交的 start/end 推导天数（legacy 兼容）。批量下单（6.3）同规则（按每项 `rent_days`）。
 >
-> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced`，且需实名 + 第二证件已审核（`users.id_photo_other_verified=true`）+ 2 位本人担保人 + 支付差额（#3161：`deposit_credit_path` 由服务端固定为 `payscore`，单件与批量一致，客户端传值被忽略；**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。差额档第二证件未审核返回 `40313`（`data.reasons=["second_doc_not_verified"]`），担保人缺失返回 `40002`（`40313` 先于 `40002`）；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
+> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发，且顾客双证资格通过（`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`，见 §6.3b），不合格返回 HTTP 403 / `40301` + `data.reasons`；`reduced` 需乐器配置 `deposit_reduced`，且需实名 + 第二证件已审核（`users.id_photo_other_verified=true`）+ 2 位本人担保人 + 支付差额（#3161：`deposit_credit_path` 由服务端固定为 `payscore`，单件与批量一致，客户端传值被忽略；**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。差额档第二证件未审核返回 `40313`（`data.reasons=["second_doc_not_verified"]`），担保人缺失返回 `40002`（`40313` 先于 `40002`）；零押金实名门禁 `40310` 先于 `40301`；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
+>
+> **顶层 `requires_assessment`（#3163 / #2980）**：下单响应顶层返回 `requires_assessment`（bool）——评测停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）恒为 `false`；启用期为 `services.RequiresCreditAssessment(tier, credit_path, deposit, CreditAssessmentEnabled())` 的判定结果（`full` / `reduced` 恒 `true`；`zero` + `payscore` 为 `true`；历史非 payscore 零押金单为 `false`）。
 
 **响应**:
 ```json
@@ -3816,6 +3819,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
     "amount": 2800,
     "deposit": 500,
     "deposit_tier": "full",
+    "requires_assessment": false,
     "deposit_full": 500,
     "deposit_reduced": 200,
     "lease_id": "lease-001",
@@ -3861,7 +3865,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#3562 第二证件类型展示**：`GET /api/admin/face-review/queue` 的 `id_photo_other_type` 即用户本次提交所选类型（`second_doc` 条目；历史空值返回空串 `""`），PC 队列列/弹窗/历史详情只读展示；历史空类型显示「未指定（历史数据）」，审核不因缺类型被阻塞。
 
-**#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求）；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
+**#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求），但须通过零押金双证资格（见 §6.3b），不合格整批返回 HTTP 403 / `40301` + `data.reasons`；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。**批量响应每条 `data.orders[i].requires_assessment`**：停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）为 `false`；启用期与单件判定同源（`services.RequiresCreditAssessment`）。
 
 **响应**:
 ```json
@@ -3870,8 +3874,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "message": "下单成功",
   "data": {
     "orders": [
-      { "order_id": "order-001", "amount": 2800, "status": "reserved" },
-      { "order_id": "order-002", "amount": 1500, "status": "reserved" }
+      { "order_id": "order-001", "amount": 2800, "status": "reserved", "requires_assessment": false },
+      { "order_id": "order-002", "amount": 1500, "status": "reserved", "requires_assessment": false }
     ],
     "total_amount": 4300
   }
@@ -3901,11 +3905,11 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 ---
 
-### 6.3b 免押金资格查询（#1867）
+### 6.3b 免押金资格查询（#3163 / #3171 / #3827，取代 #1867 内部免押资格）
 
 **接口**: `GET /api/user/deposit-waiver/eligibility`
 
-> 免押金资格由服务端权威判定：已实名核验 + 第二证件已审核（`id_photo_other_verified=true`）+ 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。**#3162：不再区分学生/教师**（`id_photo_other_type` 仅作历史只读回显）。未登录返回 `40001`。
+> 零押金资格由服务端权威判定（双证）：`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 均非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`。`id_photo_other_type`（`student` / `teacher` / `work` / `other`）仅作第二证件类型标签展示，不参与资格判定；`identity_type` 仅为历史只读回显。未登录返回 HTTP 401 / `40001`。
 
 **响应**:
 ```json
@@ -3914,17 +3918,19 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "data": {
     "eligible": false,
     "reasons": ["second_doc_not_verified"],
+    "id_card_ready": true,
     "identity_type": "work",
     "face_verified": true,
-    "credit_score": 700,
-    "min_credit_score": 600
+    "id_photo_other_verified": false
   }
 }
 ```
 
-**reasons 枚举**：`face_not_verified`（未实名）/ `second_doc_not_verified`（第二证件未通过审核）/ `credit_below_threshold`（信用分不足）/ `profile_not_ready`（本地档案未建立）/ `user_not_found` / `load_failed`（前端降级用）。
+**reasons 枚举**：`id_card_photos_missing`（缺身份证正反面照片且未通过 `face_verified` 豁免）/ `face_not_verified`（未实名）/ `second_doc_missing`（未上传第二证件）/ `second_doc_not_verified`（第二证件未通过审核）/ `profile_not_ready`（本地档案未建立）/ `user_not_found`（用户不存在）/ `load_failed`（前端降级用）。
 
-> **#3162**：`identity_not_student_or_teacher` 已删除（第二证件不再区分类型）。资格 = `face_verified` + `id_photo_other_verified` + 信用分 ≥ `min_credit_score`；`identity_type` 字段保留为历史只读回显。
+**下单门禁**：零押金档（`deposit_tier=zero`）不合格返回 HTTP 403 / `40301` + `data.reasons`（全量 reasons）；`message` 按固定优先级取首条。实名门禁 `40310` 先于 `40301`（两码并存）。
+
+> **#1867 历史口径，已停用**：旧内部免押资格（内部信用分/旧内部免押条件）不再作为零押金条件；新 payscore 路径资格统一为上述双证。差额档第二证件未审核返回 HTTP 403 / `40313`（`data.reasons=["second_doc_not_verified"]`），先于担保人缺失 `40002`。
 
 ---
 
@@ -10061,7 +10067,7 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 ### 14.3 关键业务逻辑
 - **租转售状态机**: 定时任务每月检查 `accumulated_months >= 12`
 - **计费计算器**: 前端实时计算，后端签名验证
-- **押金双轨制**: 校验用户免押资格（信用分/会员等级）
+- **零押金双证资格（#3163 / #3171 / #3827）**: 零押金档下单校验双证（`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`），不合格返回 HTTP 403 / `40301` + `data.reasons`；差额档第二证件未审核返回 `40313`
 - **LBS 排序**: 使用 geohash 加速地理位置查询
 
 ### 14.4 错误码定义
@@ -10178,17 +10184,27 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 
 - `POST /api/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`、`requires_assessment`。
 - `GET /api/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
-- `requires_assessment`（#2980）：是否需要信用评测，由 `services.RequiresCreditApprovalForOrder(tier, credit_path, orders.deposit)` 唯一判定 —— `full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore`（新单一律 payscore）时为 `true`，仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`。发起评测闸门、支付闸门、页面载荷三处共用同一判定，不得各自内联。
-- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。
-- **`40002` 两种触发条件**：① 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；② 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
+- `requires_assessment`（#2980 / #3163）：是否需要信用评测，由 `services.RequiresCreditAssessment(tier, credit_path, deposit, CreditAssessmentEnabled())` 唯一判定——评测停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）一律 `false`；启用期与既有档位/押金规则一致（`full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore` 时为 `true`；仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`）。下单响应、`GET /api/orders/:id/credit-status`、`POST /api/orders/:id/credit-assessment` 三处共用同一判定，不得各自内联。
+- **停用期语义（`PAYSCORE_ENFORCE` 未设置或 `false`，默认现行口径）**：
+  - `requires_assessment=false`；下单 `credit_state=''`（不写 `pending`、无服务单）；
+  - `POST /api/orders/:id/credit-assessment` → HTTP 400 / `40002` + 文案「信用评测已停用」（`full` / `reduced` / `zero` 三档一致，不建单、不调 provider、不写库）；
+  - `GET /api/orders/:id/credit-status` 返回 `requires_assessment=false` 且不查询 provider、不推进状态；
+  - 支付闸门放行（`AssertOrderPayableIfEnforced` 不拦截，不返回 `40320`）；
+  - `GET /api/config` 下发 `credit_assessment.enabled=false`（前端隐藏评测入口、不跳评测页）。
+- **启用期（`PAYSCORE_ENFORCE=true`）**：保留既有口径（建单/复用、状态机推进、三档一致未 `approved` 支付 HTTP 403 / `40320`；`full` / `reduced` / `zero` 均要求 `approved`，评估标的 = 乐器原价，Owner 2026-12-04 裁定；豁免只限历史非 payscore 零押金单）。
+- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。停用期放行。
+- **`40002` 三种触发条件**：① 评测停用期调用 `POST /api/orders/:id/credit-assessment`（文案「信用评测已停用」）；② 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；③ 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
 
 ### 15.3 配置
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
+| `PAYSCORE_ENFORCE` | false | 评测停用期开关：`false`/未设置 = 评测停用期（默认，隐藏入口、不跳评测页、端点 400/`40002`「信用评测已停用」、闸门放行）；`true` = 启用期（三档一致要求 `approved`，闸门 403/`40320`）。同时决定 `CreditAssessmentEnabled()` 与 `GET /api/config` 的 `credit_assessment.enabled` |
 | `PAYSCORE_ENABLED` | false | false=mock provider（零网络）；true=真实微信支付分 |
 | `PAYSCORE_SERVICE_ID` | 空 | 微信支付分服务 ID（S0 商务开通后配置） |
 | `PAYSCORE_RISK_MAX_CENTS` | 0 | 单笔风险上限（分），须 >= 减免额度 |
+
+> **能力位与恢复条件**：`GET /api/config` 的 `credit_assessment.enabled` 由 `wechatpay.CreditAssessmentEnabled()`（与 `PAYSCORE_ENFORCE` 同源）取值；前端缺 key / 旧后端按启用（fail-closed）。恢复启用评测：Owner/ops 置 `PAYSCORE_ENFORCE=true` 并完成 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 等支付分配置。
 
 ### 15.4 回调
 

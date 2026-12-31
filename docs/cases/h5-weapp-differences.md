@@ -43,7 +43,7 @@
 | A17 | 退款结果呈现 | 跳**退款页** `/payment?type=refund` | 结果 **Toast** 提示 | 机制不同；**退款结果须可见且一致**（#2191 核对） |
 | A18 | 续提回填范围（#2041 `resume_pending`） | 回填**续航天数 + 优惠码** | 仅回填**续航天数**（weapp Checkout 无优惠码功能） | 功能差异；续提核心（天数/失效校验/清理）两端须一致（#2201） |
 | A19 | 登录/资料完善页归属（#2244/#2300/#3864） | 无独立 weapp-only 登录/资料完善路由；H5 注册页使用协议同意流，H5 OAuth 登录无协议勾选 | `pages-weapp/login`（登录页，无强制协议勾选/无 15 秒同意流，微信/账密登录不因协议阻断）、`pages-weapp/profile-complete`（首次注册/补全，使用 15s 显性阅读同意流） | 页面归属/流程差异；仅首次注册/补全场景要求必选同意（两端等价）；登录页两端均不得强制阅读协议或阻断登录（#3864） |
-| A20 | 支付分信用评测拉起（#2327 S4 / #2352） | **独立评测页** `/credit-assessment?order_id=…`（进入即拉起 `jweixin.openBusinessView`，需 APIv2 JS-SDK 签名，未配置时提示改用小程序；微信外浏览器降级为不可拉起） | **独立评测页** `pages-weapp/credit-assessment/index?order_id=…`（拉起 `wx.openBusinessView`，`businessType: 'wxpayScoreUse'`） | 机制不同（A15 平台层能力分支）；**两端流程等价**：确认页不含评测 → 提交订单后进入评测页（标的=乐器原价）→ 支付页；评测页 URL 用于支付分申请（S0 #2328）；**mock / 缺 package / 未签名时两端都不得伪造拉起成功**（#2328 联调） |
+| A20 | 支付分信用评测拉起（#2327 S4 / #2352 / #3163） | **独立评测页** `/credit-assessment?order_id=…`（进入即拉起 `jweixin.openBusinessView`，需 APIv2 JS-SDK 签名，未配置时提示改用小程序；微信外浏览器降级为不可拉起） | **独立评测页** `pages-weapp/credit-assessment/index?order_id=…`（拉起 `wx.openBusinessView`，`businessType: 'wxpayScoreUse'`） | 机制不同（A15 平台层能力分支）；**启用期（`PAYSCORE_ENFORCE=true`）**两端流程等价：确认页不含评测 → 提交订单后进入评测页（标的=乐器原价）→ 支付页；**停用期（`PAYSCORE_ENFORCE=0` / `credit_assessment.enabled=false`）**两端均不进入评测页，提交订单后直接进支付页，确认页/支付页不展示评测入口/文案（#3173）；评测页 URL 用于支付分申请（S0 #2328）；**mock / 缺 package / 未签名时两端都不得伪造拉起成功**（#2328 联调） |
 | A21 | 首页价格排序回顶（#2355） | `ScrollView` ref 设 `scrollTop=0` | 顶部 spacer `id="home-list-top"` + `scrollIntoView`（nextTick 设置） | 机制不同；**三态/价格口径/服务端排序取数（`sort=price_asc\|price_desc`，50/页无限滚动）/默认分页/失败回退语义两端须一致** |
 | A22 | 合并后设置登录账号（#2446 / #3546） | 无独立页面（员工 PC 后台登录使用账号密码；H5 无此流程） | `pages-weapp/credentials`（weapp-only）；入口位于个人资料页内（#3546），仅员工上下文且 `needs_credentials=true` 时显示，纯顾客不显示 | 页面仅服务员工 PC 登录凭据设置；**不改变 H5 顾客资料/密码流程**，无 H5 对等入口（#2446 D4 / #3546） |
 | A23 | 「我的」身份徽标（#2502） | 姓名下一行显示 `商户名 · 网点名 · 职位`（`pages/Profile.jsx`） | 同 H5 同文案（`pages-weapp/Profile.jsx`），另有多身份顾客「顾客」徽标 | 员工身份徽标两端同文案、同顺序、同回退（缺项只显示剩余项）；**weapp 顾客徽标 H5 无**（weapp 由登录点上下文列表额外展示「顾客」徽标；H5 已支持多登录点入口与 `/account-select` 切换，#3792，见 A37）→ 可接受差异 |
@@ -110,7 +110,7 @@
 | 维度 | H5（`wx.cadenzayueqi.com`） | weapp | 判定 |
 |---|---|---|---|
 | 拉起 API | `jweixin` + `openBusinessView`（待 v2/D6） | `wx.openBusinessView`（`platform/index.weapp.js`） | 可接受差异（H5 待实现） |
-| 入口展示 | 暂不展示支付分入口（D6） | `reduced`/`zero` 未 approved 时展示「微信信用评测」 | 可接受差异 |
+| 入口展示 | 启用期暂不展示支付分入口（D6）；停用期 (`PAYSCORE_ENFORCE=0` / `credit_assessment.enabled=false`) 隐藏 | 启用期 `reduced`/`zero` 未 approved 时展示「微信信用评测」；停用期 (`PAYSCORE_ENFORCE=0` / `credit_assessment.enabled=false`) 隐藏（两端停用期均不展示评测入口/文案，下单后直接进支付页） | 可接受差异（停用期两端一致隐藏；启用期沿用既有 H5 限制） |
 | 微信外浏览器 | 不支持支付分，降级普通支付并提示 | 不适用 | 可接受差异 |
 
 - H5 启用支付分前必须完成公众号 JSAPI/APIv2 密钥配置与真机验证；在此之前不得在 H5 展示「微信信用评测」按钮。

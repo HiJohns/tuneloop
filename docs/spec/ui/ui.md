@@ -4786,20 +4786,21 @@ components/
 - **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfileFields.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 - **选区捕获与上传中状态（#3780）**：工具栏图片按钮的 handler 在同步阶段（`input.click()` 前）调用 `captureSelection(quill)` 保存当前选区 `{index,length}`；上传成功后 `insertImageAtCursor(quill, url, savedRange)` 按捕获的 `savedRange.index` 执行 `insertEmbed` 并 `setSelection(index+1)`，不依赖异步上传完成后的 `getSelection(true)`（其默认 savedRange 为 0 会把图片插到开头）。上传期间 `RichTextEditor` 渲染 `data-testid="rich-text-upload-overlay"` 覆盖层（文案「上传中...」，覆盖工具栏与编辑区）并在 handler 内阻断重复触发；上传成功/失败/异常后 `finally` 复位上传状态并移除覆盖层；失败仍显式提示「图片上传失败」。`modules` 仍保持稳定引用（#1927）。
 
-## 八、微信支付分与三档押金 UI（#2327 S3/S4）
+## 八、微信支付分与三档押金 UI（#2327 S3/S4；#3163 停用期/启用期口径）
 
 ### 8.1 结算页三档
 
 - 乐器全额押金 > 0 时展示全额押金；配置了差额档且用户第二证件已审核（`id_photo_other_verified=true`）时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增；不合格时不展示拉杆并显示原因「差额押金需先完成第二证件认证」。
 - 担保人新增表单口径（#3520 / #3585）：身份证正面/反面 + 第三槽「担保合同*」（不再出现「其他证件*」；上传框内标签「担保合同」；缺失提示「请上传担保合同」）；**担保人三槽（身份证正面/反面/担保合同）均经 `POST /api/upload` 通用上传接口保存**，不得调用 `POST /api/user/id-photo` 或 `DELETE /api/user/id-photo`，不写入/不重置顾客本人身份证/第二证件与实名审核状态，删除仅清本地状态；「担保人信息」区提供「下载担保合同模板」入口（H5 新窗口打开；weapp `Taro.downloadFile` + `Taro.openDocument({fileType:'pdf'})`，失败 `setClipboardData` 复制链接并 toast，不静默）；模板静态路径 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`。
 - 担保人新增表单布局口径（#3631）：weapp 端三个上传槽（身份证正面*/身份证反面*/担保合同*）纵向逐行排列、每槽宽度 100%（外层容器 `flexDirection: column`），不得沿用同行 30% 宽布局导致固定 128×80px 上传框互相遮挡；「已选 X/2（需至少 2 位担保人）」为独立 block 行并位于「+ 新增担保人 / − 收起」切换行上方，两行各自 `width: 100%` + `marginBottom: 8px`，不得作为相邻 inline Text 叠放。H5 保持现有同行三槽布局不变。
-- 全额押金 = 0 时不展示档位选择，押金显示 ¥0；第二证件未审核时提交前拦截并提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）。
+- 全额押金 = 0 时不展示档位选择，押金显示 ¥0；**零押金资格 = 顾客双证**：`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 均非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`（`id_photo_other_type` 仅类型标签不参与判定）。提交前对第二证件未审核给出局部提示「零押金租赁需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核」（H5 与 weapp、单件与批量一致）；其余不合格由后端 HTTP 403 / `40301` + `data.reasons` 按 `waiverReasonCopy.mjs` 展示（`id_card_photos_missing`→「请先上传身份证正反面照片」／`face_not_verified`→「需先完成实名认证」／`second_doc_missing`→「请先上传第二证件照片」／`second_doc_not_verified`→「第二证件照尚未审核通过」）。前端局部提示只覆盖第二证件，后端 40301 + reasons 为权威双证资格校验；不再展示任何信用分或旧内部免押资格文案。
 - 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
 - 下单返回 `40313`（差额押金第二证件门禁）时以可关闭对话框展示后端原文，不新增全局跳转；资格接口 `load_failed`/未知不得当「不合格」拦截。
 
-### 8.2 支付页「微信信用评测」入口
+### 8.2 支付页「微信信用评测」入口（停用期 / 启用期）
 
-- `full` / `reduced` / `zero` 三档一致（`#2418` / `#2980`）：`PAYSCORE_ENFORCE=true` 时只要 `credit_state != approved`，支付页展示「微信信用评测」入口并禁用支付按钮。`zero` 的 `payscore` 新单同样必须 `approved`（零押金不豁免评测）。
+- **停用期（`credit_assessment.enabled=false` / `PAYSCORE_ENFORCE=0`，默认现行口径）**：确认页不展示评测相关文案/入口（差额档副标题为「需 2 位担保人」）；下单后直接进入支付页；支付页不展示「微信信用评测」区块/入口且不拦截支付（`creditGate(..., {assessmentEnabled:false})` → `canPay=true/showEntry=false`）；评测页入口隐藏（停用期不可达）；即使收到 `40320` 也不复活入口。能力位缺失/旧后端按启用处理（`resolveAssessmentEnabled` fail-closed）。
+- **启用期（`PAYSCORE_ENFORCE=true` / 能力位 true 或缺失）**：`full` / `reduced` / `zero` 三档一致（`#2418` / `#2980`）：只要 `credit_state != approved`，支付页展示「微信信用评测」入口并禁用支付按钮。`zero` 的 `payscore` 新单同样必须 `approved`（零押金不豁免评测）。
 - 入口跳转信用评测页；评测通过后回到支付页，金额与所选档位一致。
 
 ### 8.3 信用评测页契约
@@ -4808,13 +4809,14 @@ components/
 - 唯一微信交接点：小程序 `wx.openBusinessView`；H5 暂未启用（见 §8.4）。
 - `return_path`：评测完成后返回的站内路径（默认支付页），仅允许站内相对路径。
 - 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」；金额尚未返回（`risk_amount_cents <= 0`）时显示「待微信返回」。
-- **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
+- **「无需评测」终态**（#2980 / #3163）：`requires_assessment=false` 覆盖「停用期三档」与「启用期历史非 payscore 零押金单」；展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测。停用期不自动补建评测，`POST /api/orders/:id/credit-assessment` 返回 HTTP 400 / `40002`「信用评测已停用」时展示错误文案与可点「返回订单」出口。
 - **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
 - `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
 - **支付截止提示的可见性（#3072）**：仅「仍需评测且订单仍在支付窗口」（`credit_state` 为 `pending` 或未发起，且 `order_status=reserved`）时展示「请在 HH:MM（约 N 分钟）前完成信用评测与支付，超时订单将自动取消」；`credit_state=approved` / `rejected` / `expired` 与 `requires_assessment=false` 时**不得**再出现该倒计时（`approved` 只保留「评测通过」状态行 + 「返回继续支付」主按钮），因为 `payment_deadline` 在支付成功后并不清空。判定收敛在 `frontend-mobile/src/utils/creditFlow.mjs::shouldShowPaymentDeadlineHint`（页面禁止内联第二份状态门槛）。
 
 ### 8.4 H5 / weapp 差异
 
+- **停用期（`PAYSCORE_ENFORCE=0` / `credit_assessment.enabled=false`）**：两端均不进入评测页（提交订单后直接进支付页）且均不展示评测入口/文案；**启用期**沿用以下既有 H5/weapp 差异（见 `docs/cases/h5-weapp-differences.md`）。
 - weapp：小程序内通过 `wx.openBusinessView` 拉起支付分服务单。
 - H5：`jweixin` + 微信 JSAPI 的支付分拉起**待 v2（D6）**，当前 H5 不展示支付分入口；微信外浏览器不支持时降级为普通支付并提示。
 - 两端差异登记见 `docs/cases/h5-weapp-differences.md`。
