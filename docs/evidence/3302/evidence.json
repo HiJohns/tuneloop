@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3302,
-  "build": "1.0.f70d594b48bc",
-  "commit": "f70d594b48bc529461dcf397919ed642790d6db1",
+  "build": "1.0.8381bb99fc06",
+  "commit": "8381bb99fc06906b1f746f4c6c6c37726739bd6b",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
