@@ -1,0 +1,32 @@
+# build=1.0.4bcb3d36ad9b # commit=4bcb3d36ad9ba597abc617485a9ad572382ae5b3 # dirty=false
+# r3 go_test_rc=0
+# log: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a4800af7 at_ms=1798695893663 wait_ms=393862
+# log: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a4800af7 wait_ms=393862
+# log: [WARNING] No .env file found in common paths
+# log: TEST_DB_NAME=tuneloop_test_3867
+# log: TEST_DB_WORKER=0
+# log: 2026/12/31 05:46:48 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3867 sslmode=disable
+# log: [test-template] migrations replayed: files=449 up=242 statements=1914 create_table=14 create_index=0 index_guard=307 dml_guard=55 alter_table=1045 add_column=6 version=20261230003
+# log: Built test template tuneloop_test_template
+# log: 2026/12/31 05:46:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3867
+# log: 2026/12/31 05:46:59 [DB] Connected to database 'tuneloop_test_3867'
+# log: === RUN   TestDatabaseIsolation
+# log: 2026/12/31 05:47:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3867 sslmode=disable
+# log: --- PASS: TestDatabaseIsolation (0.00s)
+# log: PASS
+# log: ok  	tuneloop-backend/handlers	13.976s
+# log: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1798696023115 hold_ms=129452
+R3_HANDLERS_TEST_EXIT=0
+R3_HANDLERS_TEST_RAN=1
+R3_HANDLERS_PREPARE_OK=1
+R3_DUPLICATE_ERROR_ABSENT=1
+# CHECK:R3_HANDLERS_TEST_EXIT=OK
+# CHECK:R3_HANDLERS_TEST_RAN=OK
+# CHECK:R3_HANDLERS_PREPARE_OK=OK
+# CHECK:R3_DUPLICATE_ERROR_ABSENT=OK
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
