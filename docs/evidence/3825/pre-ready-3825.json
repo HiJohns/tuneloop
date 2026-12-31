@@ -1,12 +1,12 @@
 {
   "issue": 3825,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3825/tmp/pre-ready-3825.myYEhe/plan.md",
-  "plan_sha256": "7eb26c93a6a6612e94e47e6de96d560aab9bae541624a9a71df9aa6b88193f30",
+  "overall": "PASS",
+  "plan": "docs/evidence/3825/plan.md",
+  "plan_sha256": "20b94e828035f3c4af07ae8911c681c9ca2ab154367ad0b5eba69aa8fa3c5b1c",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
-    "build": "1.0.b228ef2ce38b",
-    "commit": "b228ef2ce38ba3a95b36f8e0046f3d40d81a26d0",
+    "build": "1.0.a47450d16c2b",
+    "commit": "a47450d16c2b06e0976f763621e2cca26031ee85",
     "dirty": false
   },
   "decision": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3825.md",
-  "timestamp": "20261230-175138",
+  "timestamp": "20261231-015827",
   "checks": [
     {
       "id": "P1",
@@ -44,7 +44,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -79,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 177b0ae is an ancestor of HEAD"
+      "detail": "claim-time base 06ff45e is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=177b0ae8261897d9c8e320df1fb99c590062ecbe trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=06ff45ec9f0fe622c1e83241dd0a795500d6434a trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "FAIL",
-      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/3825/pre-ready-3825.json"
+      "status": "N/A",
+      "detail": "full gate explicitly skipped with recorded reason; source=none scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
