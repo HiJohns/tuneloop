@@ -1,7 +1,7 @@
 {
   "issue": 3173,
   "overall": "PASS",
-  "plan": "docs/evidence/3173/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3173/tmp/pre-ready-3173.vI9Ejr/plan.md",
   "plan_sha256": "d3efcf35e90542d667536680734a22e70b57692457b6e3d63f1159fbf5351a2e",
   "config_sha": "d19b90d77e22657824b065c49342aed7444eaa44",
   "provenance": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3173.md",
-  "timestamp": "20261231-052145",
+  "timestamp": "20261231-055218",
   "checks": [
     {
       "id": "P1",
