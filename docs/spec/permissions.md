@@ -475,6 +475,10 @@ function getNamespaceAdminMenuKeys() {
 
 仍受 `sys_perm` 门控（商户管理员 `40303`，不得放行）：`POST/PUT/DELETE /api/merchants`、`POST/PUT/DELETE /api/admin/merchants/:id/members`、邀请类端点、前端 `/merchants/new`。
 
+**分账个人接收方扫码授权（#3817）**：
+- 管理端 `POST /api/admin/merchant/:id/settlement/receiver-auth` 与 `GET /api/admin/merchant/:id/settlement/receiver-auth/:auth_id` 沿用既有 `settlementConfigAllowed` 作用域（平台管理员本租户全部商户 / 商户管理员本商户，跨租户 `404/40400`），**不新增权限位或角色模板**；
+- 公开端点 `POST /api/public/settlement-receiver-auth/:token/confirm` 与 `POST /api/public/settlement-receiver-auth/:token/cancel` **无 JWT**，仅以高熵一次性会话 token 为凭证；服务端兑换 `wx.login` code 获取 openid，不信任客户端 openid，响应仅返回脱敏身份（`receiver_name` / `receiver_account_masked`），不返回原始 openid 或 token；confirm/cancel 幂等与状态校验在服务端事务行锁内完成。
+
 > 不把 bit 5/6 授给商户管理员模板：会连带放开 `/system/user-management`、`/platform-staff`、`/system/warnings` 等平台页。
 
 > **target 侧 owner 守卫（#3255）**——路由层管 caller，handler 管 target：

@@ -463,10 +463,12 @@ CREATE INDEX IF NOT EXISTS idx_users_wx_openid ON users(wx_openid);
 
 ---
 
-## 登录前置：协议显性阅读同意（#2244）
+## 登录前置：协议显性阅读同意（#2244 / #3864）
 
-weapp 登录页（`pages-weapp/login`）与补全页（`pages-weapp/profile-complete`）的协议勾选改为**显性阅读同意流**：
+**登录页不要求协议同意（#3864）**：weapp 登录页（`pages-weapp/login`，微信一键登录与用户名密码登录）不渲染协议勾选框、不进入 15 秒同意流，也不因未勾选协议阻断登录。
+
+显性阅读同意流**仅保留在首次注册/补全场景**：weapp 补全页（`pages-weapp/profile-complete`）与 H5 注册页（`pages/Register`）的协议勾选改为**显性阅读同意流**：
 - 默认未选中；未选中点击勾选框 → 合并阅读页（`/pages-weapp/content/index?key=related_agreements&consent=1`）
 - 合并页同屏渲染三份协议：**租用服务协议 → 乐器损耗与赔偿标准 → 个人信息保护政策**（段间分割线）
 - 合并页 15 秒倒计时后「同意」可点；「同意/不同意」返回后分别回写选中/未选中（storage + useDidShow）
-- 登录/注册提交仍以 `agreed` 为前置校验（未勾选拦截文案不变）
+- 注册/补全提交仍以 `agreed` 为前置校验（未勾选拦截文案不变）

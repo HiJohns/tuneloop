@@ -68,6 +68,7 @@ var allTables = []interface{}{
 	&models.MerchantPricingConfig{},
 	&models.PointsPolicy{},
 	&models.MerchantSettlementConfig{},
+	&models.SettlementReceiverAuth{}, // #3817: personal receiver QR auth sessions
 	&models.SystemSetting{},
 	&models.PromoPlan{},
 	&models.Referral{},

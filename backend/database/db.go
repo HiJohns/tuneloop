@@ -498,6 +498,10 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261123001, "pc_sessions", "", "PC 会话 idle 超时表（#2456）"},
 	// #2626：users.roles = 派生自 IAM 的功能角色多值镜像（users.role 为派生主角色）。
 	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
+	// #3817：分账个人接收方扫码授权会话表 + 分账配置展示列。
+	{20261230002, "settlement_receiver_auths", "", "分账接收方扫码授权会话表"},
+	{20261230002, "merchant_settlement_configs", "receiver_name", "分账接收方名称列"},
+	{20261230002, "merchant_settlement_configs", "receiver_account_masked", "分账接收方脱敏标识列"},
 	// #2773：IAM 孤儿台账（CreateUser 回滚 purge 失败：bind_failed/local_tx_failed）。
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
 	// #3308：Release Data Migration 账本三表（Phase 1B，20261211002 migration）。
@@ -721,6 +725,7 @@ var modelsToValidate = []interface{}{
 	&models.InstrumentPhotoSpec{},
 	&models.Order{},
 	&models.MerchantSettlementConfig{},
+	&models.SettlementReceiverAuth{},
 	&models.Settlement{},
 	&models.SettlementCalculation{},
 	&models.OrderTermVersion{},   // #2282 P4a

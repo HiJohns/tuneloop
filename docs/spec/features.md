@@ -30,12 +30,15 @@
 * **租转售 (Rent-to-Own)**：明确标注“租满 12 个月归个人所有”的核心逻辑。
 
 ### 3. 订单与支付
-* **押金三态与信用评测导入流程（#2327 S4 / #2352，取代 #2321 的确认页选择器方案）**：
-  * **流程**：确认订单页只展示租金 + 乐器全额押金（**不含**信用评测/档位选择/担保人控件）→ 提交订单后进入**独立信用评测页**（H5 `/credit-assessment?order_id=…`；weapp `pages-weapp/credit-assessment/index`）→ 评测完成进支付页，由用户选全额或差额；该评测页 URL 作为**微信支付分申请提交地址**（S0 #2328）。
-  * **评测**：**所有订单必经**（含全额支付顾客与全额押金为 0 的乐器）；**标的金额 = 乐器原价**（固定值，不随档位变化）；状态落库 `credit_state`（pending/approved/rejected/expired）。
-  * **三场景**：全额（押金=全额，小票有押金项）／零押金（**仅乐器全额押金=0**，押金 0，**小票无押金项**）／差额（押金=`deposit_reduced`，**需 ≥2 位担保人**，小票有押金项）；未配置 `deposit_reduced` 或差额 ≥ 全额时不提供差额选项；`deposit_reduced=0` 是有效的零差额档（仍需 ≥2 位担保人）。
+* **押金三态与信用评测导入流程（#2327 S4 / #2352；#3163 评测暂停现行口径，取代 #2321 的确认页选择器方案）**：
+  * **评测暂停（`PAYSCORE_ENFORCE=0` / 未设置，默认现行口径）**：`GET /api/config` 下发 `credit_assessment.enabled=false`；确认订单页只展示租金 + 乐器全额押金（**不含**信用评测文案/评测入口）→ 提交订单后**直接进入支付页**（不跳评测页、不展示评测入口/文案）；三档（`full` / `reduced` / `zero`）均不要求评测；`requires_assessment=false`；`POST /api/orders/:id/credit-assessment` 返回 HTTP 400 / `40002`「信用评测已停用」；支付闸门放行（不返回 `40320`）。
+  * **恢复条件（启用期）**：Owner/ops 配置 `PAYSCORE_ENFORCE=true`（并完成 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 等支付分配置）后恢复启用期流程：确认页不含评测 → 提交订单后进入**独立信用评测页**（H5 `/credit-assessment?order_id=…`；weapp `pages-weapp/credit-assessment/index`）→ 评测完成进支付页；**评测标的金额 = 乐器原价**（固定值，不随档位变化）；状态落库 `credit_state`（pending/approved/rejected/expired）；三档一致要求 `approved`，未通过支付闸门返回 HTTP 403 / `40320`；该评测页 URL 作为**微信支付分申请提交地址**（S0 #2328）。
+  * **三场景**：全额（押金=全额，小票有押金项）／零押金（**仅乐器全额押金=0 且通过零押金双证资格**，押金 0，**小票无押金项**）／差额（押金=`deposit_reduced`，**需 ≥2 位担保人**，小票有押金项）；未配置 `deposit_reduced` 或差额 ≥ 全额时不提供差额选项；`deposit_reduced=0` 是有效的零差额档（仍需 ≥2 位担保人）。
   * **确认页担保人材料（#3520 / #3585）**：确认页差额担保人新增表单必传「担保合同」照片（第三槽文案「担保合同*」，缺失提示「请上传担保合同」），并在担保人信息区提供「下载担保合同模板」入口（静态模板 `frontend-mobile/public/deposit-waiver-guarantee-contract-template.pdf`）；**担保人身份证正/反面与担保合同照片均走通用上传 `POST /api/upload`**，不调用 `POST /api/user/id-photo` / `DELETE /api/user/id-photo`，不写入/不重置顾客本人身份证与实名审核状态；#3427 订单协议实例下载仍属独立链路，推荐信退役口径不变。
-  * **资格**：差额档资格为「实名（身份证正/反 + 人脸核身）+ 第二证件已审核 + ≥2 担保人 + 支付差额」（#3161）；旧 #1867 内部资格（学生/教职工 + 内部信用分 + 推荐信）在新 payscore 路径**退役**；旧 internal 路径仅保留历史订单/旧客户端兼容。`deposit_credit_path` 由服务端固定为 `payscore`（单件与批量一致，客户端传值被忽略）。证件变更后新单需重新核身（既存订单豁免、照常支付/续期/归还/退款）。历史订单不追溯。**#3162**：推荐信彻底退役（不再作为下单前置、不再落库，历史订单仍可展示）。
+  * **资格**：
+    - **零押金双证资格（#3163 / #3171 / #3827）**：乐器全额押金 = 0 **且** 顾客双证齐全 —— `id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 均非空）+ `face_verified=true` + `id_photo_other` 已上传 + `id_photo_other_verified=true`；不合格下单返回 HTTP 403 / `40301` + `data.reasons`（`id_card_photos_missing` / `face_not_verified` / `second_doc_missing` / `second_doc_not_verified` / `user_not_found` / `profile_not_ready`；前端降级 `load_failed`）；`id_photo_other_type`（`student` / `teacher` / `work` / `other`）仅作第二证件类型标签，不参与资格判定。
+    - **差额档资格**：实名（身份证正/反 + 人脸核身）+ 第二证件已审核（未审核返回 HTTP 403 / `40313`）+ ≥2 担保人 + 支付差额（#3161），担保人在确认订单页选择并随下单提交；`deposit_credit_path` 由服务端固定为 `payscore`（单件与批量一致，客户端传值被忽略）。证件变更后新单需重新核身（既存订单豁免、照常支付/续期/归还/退款）。历史订单不追溯。差额档的担保人/担保协议新流程（模板/订单实例/签署审核，归属 #3427 / #3428 / #3429）保持现状、归属另一 Issue，本单不改其流程。
+    - **#1867 内部免押资格：历史口径，已停用**（旧 internal 路径仅保留历史订单/旧客户端兼容；新 payscore 路径不再以内部资格作为零押金条件）。
   * **协议材料链（#3428/#3427）**：担保协议模板（按押金档启用，仅 `.docx` 可启用，同适用范围唯一启用版本）→ 服务端生成订单实例 PDF（含订单号/乐器/租期/金额/承租人/担保人六类要素，两端一致、可留痕；首次下载冻结，要素缺失 5xx）→ 担保人签字扫描件（PDF/图片 ≤10MB，顾客在签署页上传，weapp 支持相册/拍照）→ 员工 PC 审核（通过/驳回 + 驳回原因；重传回待审、幂等、旧原因归档）。模板与实例文件均存私有存储、仅经鉴权端点读取（禁止 `/uploads` 公开路径）；实例下载入口在订单详情「担保协议」卡片（#3427），签署件上传审核属 #3428，未通过审核的支付/发货门禁属 #3429。
 * **首期汇总**：清晰展示“首月租金 + 押金”的总额。
 * **微信支付集成**：支持微信支付（JSAPI 小程序内 / Native 扫码（H5 与 PC 浏览器））。运行时一律真实微信支付（#1719 移除模拟支付）。支付页支持后台配置的 waive/percent 优惠码（所有支付类型通用）：前端经 `/api/coupons/validate` 查询折后金额，最终扣款由后端重算；测试码生产停用。
@@ -326,13 +329,15 @@
 
 **反例**：#1545 平台管理员用户管理实现了 4 个 API + 1 个新页面，首次提交时无 docs/cases 文档，后续补充。
 
-## 九、微信支付分押金与三档押金（#2327 S1–S4）
+## 九、微信支付分押金与三档押金（#2327 S1–S4；#3163 评测暂停现行口径）
+
+> **评测暂停（`PAYSCORE_ENFORCE=0` / 未设置，默认现行口径）**：信用评测暂停，三档均不要求评测，下单后直接进入支付页；`requires_assessment=false`；`credit_assessment.enabled=false`；评测端点返回 HTTP 400 / `40002`「信用评测已停用」；支付闸门放行。**恢复条件**：Owner/ops 配置 `PAYSCORE_ENFORCE=true`（并完成 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 等支付分配置）后恢复启用期评测流程（下单后进入独立评测页，三档一致要求 `approved`，未通过支付闸门返回 HTTP 403 / `40320`）。
 
 - **三档押金：full / reduced / zero**（`orders.deposit_tier` 快照）：
-  - `full` 恒可用；`reduced` 需配置第二档且 `0 < reduced < full`；`zero` 仅当乐器全额押金 = 0 或支付分通过后减免至 0。
-  - 差额档（reduced）需「实名 + 第二证件已审核 + ≥2 担保人 + 支付差额」（#3161），担保人在确认订单页选择并随下单提交；`deposit_credit_path` 由服务端固定为 `payscore`（单件与批量一致），客户端传值被忽略。证件变更后新单需重新核身（既存订单豁免）。
-- **微信支付分评测**：下单后经 `POST /api/user/orders/:id/credit-assessment` 拉起评测；通过后 `orders.credit_state=approved`，按 `credit_risk_amount_cents`（= 减免额度）免押/减押；不通过则按原档位支付。
-- **零押金失败兜底（D4）**：zero 评测未通过时该订单**不可用**（不得回落到内部免押）；用户需改选 full/reduced 重新下单。
-- **内部免押（D1）保留**：内部免押资格（实名 + 第二证件已审核 + 信用分 ≥ 门槛，与支付分**并列**，不互相替代）。#3162：不再区分学生/教师，推荐信退役。
-- **开关**：`PAYSCORE_ENABLED` 默认 false（mock provider，零网络请求）；上线前由 ops 配置 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 并置 true。
+  - `full` 恒可用；`reduced` 需配置第二档且 `0 < reduced < full`；`zero` 仅当乐器全额押金 = 0 且通过零押金双证资格（`id_card_ready` + `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`；不合格返回 HTTP 403 / `40301` + `data.reasons`，见 §一.3）。
+  - 差额档（reduced）需「实名 + 第二证件已审核 + ≥2 担保人 + 支付差额」（#3161，第二证件未审核返回 HTTP 403 / `40313`），担保人在确认订单页选择并随下单提交；`deposit_credit_path` 由服务端固定为 `payscore`（单件与批量一致），客户端传值被忽略。证件变更后新单需重新核身（既存订单豁免）。差额档担保人/担保协议新流程（模板/实例/签署审核）归属另一 Issue（#3427 / #3428 / #3429）。
+- **微信支付分评测（启用期，`PAYSCORE_ENFORCE=true`）**：下单后经 `POST /api/orders/:id/credit-assessment` 拉起评测；通过后 `orders.credit_state=approved`，按 `credit_risk_amount_cents`（= 减免额度）免押/减押；不通过则按原档位支付。**停用期（默认）**：`requires_assessment=false`，该端点返回 HTTP 400 / `40002`「信用评测已停用」，闸门放行。
+- **零押金失败兜底（D4，仅启用期）**：zero 评测未通过时该订单**不可用**（不得回落到内部免押）；用户需改选 full/reduced 重新下单。
+- **零押金资格 = 双证（#3163 / #3171 / #3827）**：`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`；`id_photo_other_type` 仅类型标签不参与判定。**#1867 内部免押（D1）为历史口径，已停用**（不再以内部信用分或推荐信作为零押金条件）。
+- **开关与能力位**：`PAYSCORE_ENFORCE` 默认 false（`false`/未设置 = 评测停用期，`true` = 启用期）；`GET /api/config` 下发 `credit_assessment.enabled` 同源取值（前端缺 key/旧后端按启用 fail-closed）。`PAYSCORE_ENABLED` 默认 false（mock provider，零网络请求）；上线前由 ops 配置 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 并置 true。
 - 历史订单无 `deposit_tier` 快照时按 full 处理；不回溯改写已支付订单。

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3864,
+  "build": "1.0.7feadd891f15",
+  "commit": "7feadd891f15702b8345e8f7e5513bd4c01095f1",
+  "dirty": false,
+  "plan_sha256": "98f8c3ce3bf5dcc408d4f838d21dc892c595886256d78cfcd73fb8d1cae2b69c",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-ui-interaction-check.md",
+    "i18n-scan.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3864.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3864/R1-login-no-consent.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LOGIN_NO_AGREEMENT_CHECKBOX=1` `LOGIN_NO_CONSENT_GATE_WX=1` `LOGIN_NO_CONSENT_GATE_PWD=1` `LOGIN_NO_BLOCK_TOAST=1` `LOGIN_NO_CONSENT_REDIRECT=1` `R1_VITEST_EXIT=0",
+      "actual": "LOGIN_NO_AGREEMENT_CHECKBOX=1 LOGIN_NO_CONSENT_GATE_WX=1 LOGIN_NO_CONSENT_GATE_PWD=1 LOGIN_NO_BLOCK_TOAST=1 LOGIN_NO_CONSENT_REDIRECT=1 R1_VITEST_EXIT=0 VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "登录页仍渲染勾选文案/`AgreementCheckbox` → `LOGIN_NO_AGREEMENT_CHECKBOX=0`；无同意键时微信/账密登录被阻断或无请求 → `LOGIN_NO_CONSENT_GATE_WX=0` 或 `LOGIN_NO_CONSENT_GATE_PWD=0`；出现「请阅读并同意」toast → `LOGIN_NO_BLOCK_TOAST=0`；跳转 `consent=1` → `LOGIN_NO_CONSENT_REDIRECT=0`；vitest 失败 → `R1_VITEST_EXIT` 非 0",
+      "negative_result": "负例检查通过：若登录页仍渲染协议勾选文案/AgreementCheckbox 则 LOGIN_NO_AGREEMENT_CHECKBOX=0；无同意键被阻断则 LOGIN_NO_CONSENT_GATE_WX/PWD=0；出现「请阅读并同意」toast 则 LOGIN_NO_BLOCK_TOAST=0；跳转 consent=1 则 LOGIN_NO_CONSENT_REDIRECT=0。实际修复后全部为 1，登录请求均发出并写入 token。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3864.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3864/R2-consent-retained.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`REGISTER_CONSENT_CHECKBOX_PRESENT=1` `REGISTER_CONSENT_REQUIRED=1` `REGISTER_CONSENT_OPENS_FLOW=1` `PROFILE_COMPLETE_CONSENT_REQUIRED=1` `CONTENT_CONSENT_15S_GATE=1` `R2_VITEST_EXIT=0",
+      "actual": "REGISTER_CONSENT_CHECKBOX_PRESENT=1 REGISTER_CONSENT_REQUIRED=1 REGISTER_CONSENT_OPENS_FLOW=1 PROFILE_COMPLETE_CONSENT_REQUIRED=1 CONTENT_CONSENT_15S_GATE=1 R2_VITEST_EXIT=0 VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "6 个 token 取断言列值",
+      "negative": "Register 勾选框被删/按钮不再禁用 → `REGISTER_CONSENT_CHECKBOX_PRESENT=0` 或 `REGISTER_CONSENT_REQUIRED=0`；点击勾选框不进 `consent=1` → `REGISTER_CONSENT_OPENS_FLOW=0`；ProfileComplete 未同意仍发 `/auth/registration-sessions` 或无阻断 toast → `PROFILE_COMPLETE_CONSENT_REQUIRED=0`；15s 前点同意即生效或无倒计时门控 → `CONTENT_CONSENT_15S_GATE=0`；vitest 失败 → `R2_VITEST_EXIT` 非 0",
+      "negative_result": "负例检查通过：若 Register 勾选框被删/按钮不再禁用则 REGISTER_CONSENT_CHECKBOX_PRESENT/REGISTER_CONSENT_REQUIRED=0；点击不进 consent=1 则 REGISTER_CONSENT_OPENS_FLOW=0；ProfileComplete 未同意仍发 /auth/registration-sessions 或无阻断 toast 则 PROFILE_COMPLETE_CONSENT_REQUIRED=0；15s 前同意即生效或无倒计时门控则 CONTENT_CONSENT_15S_GATE=0。实际全部为 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3864.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3864/R3-lint-regression-build-h5.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_ESLINT_EXIT=0` `R3_ESLINT_UNDEF=0` `R3_REGRESSION_TESTS=6` `R3_REGRESSION_EXIT=0` `R3_BUILD_H5_EXIT=0",
+      "actual": "R3_ESLINT_EXIT=0 R3_ESLINT_UNDEF=0 R3_REGRESSION_TESTS=6 R3_REGRESSION_EXIT=0 R3_BUILD_H5_EXIT=0 VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "ESLint 非 0 或 `no-undef` 非 0；回归失败或回归文件数非 6（含 3 个翻转后登录测试未改导致 `waitFor` 超时）；fresh H5 构建失败；跑全量 smoke/全量 Go 测试 → 对应 token 非期望值",
+      "negative_result": "负例检查通过：修复后的 Login.jsx ESLint no-undef=0；3 个翻转后的登录测试 + #3838/注册回归 6 文件全部通过；fresh H5 构建成功；未运行全量 smoke / 全量 Go 测试。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3864.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3864/R4-build-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_BUILD_WEAPP_EXIT=0` `R4_WXML_NATIVE_TAGS=0",
+      "actual": "R4_BUILD_WEAPP_EXIT=0 R4_WXML_NATIVE_TAGS=0 VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "2 个 token 取断言列值",
+      "negative": "weapp 构建失败/复用旧 dist/缺 app.json；wxml 命中原生 HTML 交互/媒体标签（排除 base.wxml）→ 对应 token 非期望值",
+      "negative_result": "负例检查通过：fresh weapp 构建成功且 dist-weapp/app.json 存在；dist-weapp/**/*.wxml（排除 base.wxml）原生交互/媒体标签探针计数为 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3864.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3864/R5-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOC_ACCOUNT_SELECT_UPDATED=1` `DOC_UI_SECTION_UPDATED=1` `DOC_H5_WEAPP_A19_UPDATED=1` `DOC_WECHAT_LOGIN_UPDATED=1` `R5_DOC_SYNC_OK=1",
+      "actual": "DOC_ACCOUNT_SELECT_UPDATED=1 DOC_UI_SECTION_UPDATED=1 DOC_H5_WEAPP_A19_UPDATED=1 DOC_WECHAT_LOGIN_UPDATED=1 R5_DOC_SYNC_OK=1 VERIFY_HIT=24 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "5 个 token 取断言列值",
+      "negative": "任一文档仍把 weapp 登录页写为强制同意入口或缺少登录页例外口径 → 对应 `DOC_*_UPDATED=0`/`R5_DOC_SYNC_OK=0`；`docs/cases/account-select.md` 仍含旧串 `H5 注册页 / weapp 登录页 / weapp 补全页的勾选框` → `DOC_ACCOUNT_SELECT_UPDATED=0",
+      "negative_result": "负例检查通过：4 份文档新口径字符串全部命中且 account-select.md 旧入口串已移除，R5_DOC_SYNC_OK=1。",
+      "pass": true
+    }
+  ]
+}
