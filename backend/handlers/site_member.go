@@ -38,6 +38,7 @@ func (h *SiteMemberHandler) ListMembers(c *gin.Context) {
 	var members []struct {
 		UserID               string     `json:"user_id"`
 		UserName             string     `json:"user_name"`
+		PersonalName         string     `gorm:"column:personal_name" json:"-"`
 		UserEmail            string     `json:"user_email"`
 		Role                 string     `json:"role"`
 		Roles                []string   `gorm:"serializer:json" json:"roles"` // #2034 多重角色
@@ -59,19 +60,29 @@ func (h *SiteMemberHandler) ListMembers(c *gin.Context) {
 		Count(&total)
 
 	db.Table("site_members").
-		Select("site_members.user_id, users.name as user_name, users.email as user_email, site_members.role, site_members.roles, site_members.created_at").
+		Select("site_members.user_id, users.name as personal_name, users.email as user_email, site_members.role, site_members.roles, site_members.created_at").
 		Joins("JOIN users ON users.id = site_members.user_id").
 		Where("site_members.site_id = ? AND site_members.tenant_id = ?", siteID, tenantID).
 		Order("site_members.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Scan(&members)
 
+	// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
+	memberIDs := make([]string, 0, len(members))
+	for _, m := range members {
+		memberIDs = append(memberIDs, m.UserID)
+	}
+	memberNames := loadTenantDisplayNamesByIDs(c.Request.Context(), db, tenantID, displayAudience(c.Request.Context()), memberIDs)
+	for i := range members {
+		members[i].UserName = memberNames[members[i].UserID]
+		if members[i].UserName == "" {
+			members[i].UserName = members[i].PersonalName
+		}
+	}
+
 	// #3623：成员列表附带该用户在本网点最新一条转出申请状态（审批中/被拒/已通过）。
 	if len(members) > 0 {
-		userIDs := make([]string, 0, len(members))
-		for _, m := range members {
-			userIDs = append(userIDs, m.UserID)
-		}
+		userIDs := memberIDs
 		var transferRows []models.SiteMemberTransferRequest
 		db.WithContext(database.IdentityCtx(c.Request.Context())).
 			Where("site_id = ? AND user_id IN ?", siteID, userIDs).

@@ -1241,16 +1241,46 @@ func (h *SiteHandler) GetSiteTree(c *gin.Context) {
 		Children    []SiteTreeNode          `json:"children"`
 	}
 
+	// #3302：先批量解析负责人展示名（每租户一次 LoadTenantNicknames，禁止逐站点 N+1）。
+	managerBySite := map[string]models.User{}
+	managerTenantBySite := map[string]string{}
+	managerUsersByTenant := map[string][]models.User{}
+	seenManagerKey := map[string]bool{}
+	for _, site := range sites {
+		if site.ManagerID == nil {
+			continue
+		}
+		user, err := lookupOrSyncManager(c, db, site.ManagerID.String())
+		if err != nil || user == nil {
+			continue
+		}
+		tid := tenantForDisplayRow(site.TenantID, tenantID)
+		managerBySite[site.ID] = *user
+		managerTenantBySite[site.ID] = tid
+		key := tid + "|" + user.ID
+		if !seenManagerKey[key] {
+			seenManagerKey[key] = true
+			managerUsersByTenant[tid] = append(managerUsersByTenant[tid], *user)
+		}
+	}
+	managerDisplayByKey := map[string]string{}
+	for tid, group := range managerUsersByTenant {
+		for id, name := range loadDisplayNames(c.Request.Context(), db, tid, displayAudience(c.Request.Context()), group) {
+			managerDisplayByKey[tid+"|"+id] = name
+		}
+	}
+
 	var result []SiteTreeNode
 	for _, site := range sites {
 		var manager *map[string]interface{}
-		if site.ManagerID != nil {
-			user, err := lookupOrSyncManager(c, db, site.ManagerID.String())
-			if err == nil && user != nil {
-				treeDisplay := loadDisplayNames(c.Request.Context(), db, tenantForDisplayRow(site.TenantID, tenantID), displayAudience(c.Request.Context()), []models.User{*user})
-				m := map[string]interface{}{"id": user.ID, "name": user.Name, "display_name": treeDisplay[user.ID]}
-				manager = &m
+		if user, ok := managerBySite[site.ID]; ok {
+			tid := managerTenantBySite[site.ID]
+			displayName := managerDisplayByKey[tid+"|"+user.ID]
+			if displayName == "" {
+				displayName = user.Name
 			}
+			m := map[string]interface{}{"id": user.ID, "name": user.Name, "display_name": displayName}
+			manager = &m
 		}
 
 		var parentID *string

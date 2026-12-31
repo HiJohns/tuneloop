@@ -489,6 +489,7 @@ func ListPendingAgreementReviews(c *gin.Context) {
 	}
 	orders := map[string]models.Order{}
 	users := map[string]models.User{}
+	var loadedUsers []models.User
 	instruments := map[string]models.Instrument{}
 	if len(orderIDs) > 0 {
 		var orderRows []models.Order
@@ -503,6 +504,7 @@ func ListPendingAgreementReviews(c *gin.Context) {
 		if len(userIDs) > 0 {
 			var userRows []models.User
 			db.Where("id IN ?", userIDs).Find(&userRows)
+			loadedUsers = userRows
 			for _, u := range userRows {
 				users[u.ID] = u
 			}
@@ -516,17 +518,27 @@ func ListPendingAgreementReviews(c *gin.Context) {
 		}
 	}
 
+	// #3302：工作场景（审核队列）顾客展示名经唯一解析器（组织昵称 → 个人姓名）。
+	agreementTenantByUser := map[string]string{}
+	for _, o := range orders {
+		agreementTenantByUser[o.UserID] = o.TenantID
+	}
+	userNames := loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), loadedUsers, agreementTenantByUser)
 	list := make([]gin.H, 0, len(rows))
 	for i := range rows {
 		row := &rows[i]
 		order := orders[row.OrderID]
 		user := users[order.UserID]
+		customerName := userNames[order.UserID]
+		if customerName == "" {
+			customerName = user.Name
+		}
 		instrument := instruments[order.InstrumentID]
 		list = append(list, gin.H{
 			"order_agreement_id": row.ID,
 			"order_id":           row.OrderID,
 			"order_no":           order.OrderNo,
-			"customer_name":      user.Name,
+			"customer_name":      customerName,
 			"instrument_sn":      instrument.SN,
 			"deposit_tier":       order.DepositTier,
 			"status":             row.Status,

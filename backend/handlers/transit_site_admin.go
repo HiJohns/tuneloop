@@ -348,7 +348,8 @@ func DeleteAdminTransitSite(c *gin.Context) {
 // #1938: enrich user_name/user_email/created_at（对齐网点 ListMembers，供共享组件渲染）。
 func ListTransitSiteMembers(c *gin.Context) {
 	siteID := c.Param("id")
-	db := database.GetDB()
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
 	// #1935 audit Bug6: 仅作用于中转类型站点
 	var site models.Site
 	if err := db.Where("id = ? AND type = ?", siteID, transitSiteType).First(&site).Error; err != nil {
@@ -356,11 +357,12 @@ func ListTransitSiteMembers(c *gin.Context) {
 		return
 	}
 	var members []struct {
-		UserID    string    `json:"user_id"`
-		UserName  string    `json:"user_name"`
-		UserEmail string    `json:"user_email"`
-		Role      string    `json:"role"`
-		CreatedAt time.Time `json:"created_at"`
+		UserID       string    `json:"user_id"`
+		UserName     string    `json:"user_name"`
+		PersonalName string    `gorm:"column:personal_name" json:"-"`
+		UserEmail    string    `json:"user_email"`
+		Role         string    `json:"role"`
+		CreatedAt    time.Time `json:"created_at"`
 	}
 	// #2165: 服务端分页 + total
 	page := parseInt(c.DefaultQuery("page", "1"), 1)
@@ -373,7 +375,7 @@ func ListTransitSiteMembers(c *gin.Context) {
 		Count(&total)
 
 	if err := db.Table("site_members").
-		Select("site_members.user_id, users.name as user_name, users.email as user_email, site_members.role, site_members.created_at").
+		Select("site_members.user_id, users.name as personal_name, users.email as user_email, site_members.role, site_members.created_at").
 		Joins("JOIN users ON users.id = site_members.user_id").
 		Where("site_members.site_id = ?", siteID).
 		Order("site_members.created_at DESC").
@@ -381,6 +383,18 @@ func ListTransitSiteMembers(c *gin.Context) {
 		Scan(&members).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list members"})
 		return
+	}
+	// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
+	memberIDs := make([]string, 0, len(members))
+	for _, m := range members {
+		memberIDs = append(memberIDs, m.UserID)
+	}
+	memberNames := loadTenantDisplayNamesByIDs(ctx, db, site.TenantID, displayAudience(ctx), memberIDs)
+	for i := range members {
+		members[i].UserName = memberNames[members[i].UserID]
+		if members[i].UserName == "" {
+			members[i].UserName = members[i].PersonalName
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": members, "total": total, "page": page, "page_size": pageSize}})
 }

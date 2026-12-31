@@ -1357,6 +1357,7 @@ func GetOverdueLeases(c *gin.Context) {
 	query := db.Table("orders").
 		Select(`orders.id AS order_id, orders.end_date, orders.status,
 			instruments.sn AS instrument_sn, instruments.category_name,
+			orders.user_id AS __user_id,
 			users.name AS user_name, users.phone AS user_phone,
 			GREATEST(0, (CURRENT_DATE - orders.end_date)) AS overdue_days`).
 		Joins("JOIN instruments ON instruments.id = orders.instrument_id").
@@ -1378,6 +1379,21 @@ func GetOverdueLeases(c *gin.Context) {
 
 	if results == nil {
 		results = []map[string]interface{}{}
+	}
+
+	// #3302：工作场景（逾期列表）客户展示名经唯一解析器（组织昵称 → 个人姓名）。
+	overdueUserIDs := make([]string, 0, len(results))
+	for _, row := range results {
+		if uid, ok := row["__user_id"].(string); ok && uid != "" {
+			overdueUserIDs = append(overdueUserIDs, uid)
+		}
+	}
+	overdueNames := loadTenantDisplayNamesByIDs(c.Request.Context(), database.GetDB(), tenantID, displayAudience(c.Request.Context()), overdueUserIDs)
+	for _, row := range results {
+		if uid, ok := row["__user_id"].(string); ok && overdueNames[uid] != "" {
+			row["user_name"] = overdueNames[uid]
+		}
+		delete(row, "__user_id")
 	}
 
 	c.JSON(http.StatusOK, gin.H{

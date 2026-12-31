@@ -47,15 +47,35 @@ func (h *PropertyHandler) ListProperties(c *gin.Context) {
 		Options []PropertyOptionResponse `json:"options"`
 	}
 
+	// #3302：先收集全部待核定提交人，批量解析展示名（每租户一次 LoadTenantNicknames，禁止 N+1）。
+	type propWithOptions struct {
+		prop    models.Property
+		options []models.PropertyOption
+	}
+	matched := make([]propWithOptions, 0, len(properties))
+	submitterIDs := make([]string, 0)
+	seenSubmitter := map[string]bool{}
+	for _, prop := range properties {
+		var rawOptions []models.PropertyOption
+		db.Where("property_name = ? AND status != ?", prop.Name, "obsolete").Find(&rawOptions)
+		for _, opt := range rawOptions {
+			if opt.SubmitterID != "" && !seenSubmitter[opt.SubmitterID] {
+				seenSubmitter[opt.SubmitterID] = true
+				submitterIDs = append(submitterIDs, opt.SubmitterID)
+			}
+		}
+		matched = append(matched, propWithOptions{prop: prop, options: rawOptions})
+	}
+	submitterNames := loadDisplayNamesByIDs(c.Request.Context(), db, submitterIDs)
+
 	// Cache for enriched names to avoid repeated queries
-	userCache := make(map[string]string)
 	siteCache := make(map[string]string)
 	tenantCache := make(map[string]string)
 
 	var result []PropertyWithOptions
-	for _, prop := range properties {
-		var rawOptions []models.PropertyOption
-		db.Where("property_name = ? AND status != ?", prop.Name, "obsolete").Find(&rawOptions)
+	for _, item := range matched {
+		prop := item.prop
+		rawOptions := item.options
 
 		options := make([]PropertyOptionResponse, 0, len(rawOptions))
 		for _, opt := range rawOptions {
@@ -66,20 +86,7 @@ func (h *PropertyHandler) ListProperties(c *gin.Context) {
 
 			submitterName := ""
 			if opt.SubmitterID != "" {
-				if name, ok := userCache[opt.SubmitterID]; ok {
-					submitterName = name
-				} else {
-					var user models.User
-					if err := db.Table("users").Where("iam_sub = ?", opt.SubmitterID).
-						Select("id, iam_sub, name, nickname, username, tenant_id, org_id").First(&user).Error; err == nil {
-						names := loadDisplayNamesByIDs(c.Request.Context(), db, []string{user.ID, opt.SubmitterID})
-						submitterName = names[user.ID]
-						if submitterName == "" {
-							submitterName = names[opt.SubmitterID]
-						}
-						userCache[opt.SubmitterID] = submitterName
-					}
-				}
+				submitterName = submitterNames[opt.SubmitterID]
 			}
 
 			siteName := ""

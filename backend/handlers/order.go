@@ -123,10 +123,16 @@ func GetOrders(c *gin.Context) {
 		CoverImage         string   `json:"cover_image"`
 	}
 	// #3302：批量解析列表买家展示名（受众按当前请求；每租户一次 LoadTenantNicknames）。
+	// 展示租户 = 订单所属租户（商户/工作上下文），不是顾客 home 租户。
 	orderUserIDs := make([]string, 0, len(orders))
 	seenOrderUser := map[string]bool{}
+	orderTenantByUser := map[string]string{}
 	for _, o := range orders {
-		if o.UserID != "" && !seenOrderUser[o.UserID] {
+		if o.UserID == "" {
+			continue
+		}
+		orderTenantByUser[o.UserID] = o.TenantID
+		if !seenOrderUser[o.UserID] {
 			seenOrderUser[o.UserID] = true
 			orderUserIDs = append(orderUserIDs, o.UserID)
 		}
@@ -138,8 +144,17 @@ func GetOrders(c *gin.Context) {
 			Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
 			Where("id IN ?", orderUserIDs).Find(&orderUsers).Error; err != nil {
 			log.Printf("[GetOrders] WARN: load users for display_name failed: %v", err)
-		} else {
-			userNameByID = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), orderUsers)
+			// #3302 D5：显式 WARN 后回退个人姓名查询，不得让 user_name 变空串。
+			if ferr := db.WithContext(database.IdentityCtx(ctx)).
+				Select("id, name").Where("id IN ?", orderUserIDs).Find(&orderUsers).Error; ferr != nil {
+				log.Printf("[GetOrders] WARN: fallback personal names failed: %v", ferr)
+			}
+		}
+		userNameByID = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), orderUsers, orderTenantByUser)
+		for _, u := range orderUsers {
+			if strings.TrimSpace(userNameByID[u.ID]) == "" {
+				userNameByID[u.ID] = strings.TrimSpace(u.Name)
+			}
 		}
 	}
 	list := make([]orderListItem, 0, len(orders))

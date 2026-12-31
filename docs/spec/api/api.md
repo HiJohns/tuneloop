@@ -262,6 +262,8 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 | 维修记录 / 工单记录 / 维修服务详情 / 技师列表与公开详情 | `worker_name` / `technician.name` / `operator` | staff 或 customer（按请求） | staff=组织昵称 → 个人姓名；customer=个人昵称 → 个人姓名 |
 | 发票 / 定损报告 / 催缴通知 | `customer_name` / 报告「用户」/ 通知正文 | staff | 组织昵称 → 个人姓名 |
 | 审计日志回填 `actor_name`、属性提交人、商户管理员、平台员工、网点负责人 | 对应展示字段 | staff | 组织昵称 → 个人姓名；已落库审计快照/导出列不可变 |
+| 成员列表（网点 `GET /api/sites/:id/members`、商户 `GET /api/merchants/:id/members`、中转网点成员）/ 成员转出申请列表与详情 / 待审协议队列 | `user_name` / `customer_name` | staff | 组织昵称 → 个人姓名；展示租户 = 成员/申请/订单所属租户 |
+| 账单报表与 CSV 导出 / 逾期租约列表 / 仓库订单列表 / 用户查重 `GET /api/users/check` / 创建用户响应 | `user_name` / `display_name` | staff | 组织昵称 → 个人姓名；`name` 保持个人姓名；`/api/users/check` 跨租户命中按目标用户行租户解析 |
 | `GET /api/appeals`（staff）/ `GET /api/user/appeals`（customer） | `user_name` | staff / customer | staff=组织昵称 → 个人姓名；customer=个人昵称 → 个人姓名 |
 | `GET /api/users/me`、`GET /api/common/wechat/bind/merge-target`、移动端「我的」 | 本人/顾客视野 | 本人 | 保持现状（个人昵称优先） |
 

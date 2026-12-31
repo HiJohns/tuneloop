@@ -140,6 +140,31 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 		UserName           string `json:"user_name"` // #1965：客户姓名/电话
 		UserPhone          string `json:"user_phone"`
 	}
+	// #3302：批量解析客户展示名（每租户一次 LoadTenantNicknames，禁止逐行 N+1）。
+	warehouseUserIDs := make([]string, 0, len(orders))
+	seenWarehouseUser := map[string]bool{}
+	for _, o := range orders {
+		if o.UserID != "" && !seenWarehouseUser[o.UserID] {
+			seenWarehouseUser[o.UserID] = true
+			warehouseUserIDs = append(warehouseUserIDs, o.UserID)
+		}
+	}
+	var warehouseUsers []models.User
+	if len(warehouseUserIDs) > 0 {
+		db.WithContext(database.IdentityCtx(ctx)).
+			Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone").
+			Where("id IN ?", warehouseUserIDs).Find(&warehouseUsers)
+	}
+	warehouseUserByID := make(map[string]models.User, len(warehouseUsers))
+	for _, u := range warehouseUsers {
+		warehouseUserByID[u.ID] = u
+	}
+	warehouseTenantByUser := map[string]string{}
+	for _, o := range orders {
+		warehouseTenantByUser[o.UserID] = o.TenantID
+	}
+	warehouseDisplayNames := loadDisplayNamesForRowTenants(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), warehouseUsers, warehouseTenantByUser)
+
 	list := make([]warehouseOrder, 0, len(orders))
 	storageSvc := services.MediaStorageFromContext(c)
 	for _, o := range orders {
@@ -150,9 +175,11 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 			item.InstrumentName = instr.CategoryName // 模型无独立 name，名称取分类名
 			item.InstrumentCategory = instr.CategoryName
 		}
-		var cust models.User
-		if err := db.Select("name, phone").Where("id = ?", o.UserID).First(&cust).Error; err == nil {
-			item.UserName = cust.Name
+		if cust, ok := warehouseUserByID[o.UserID]; ok {
+			item.UserName = warehouseDisplayNames[cust.ID]
+			if item.UserName == "" {
+				item.UserName = cust.Name
+			}
 			item.UserPhone = cust.Phone
 		}
 		var media models.InstrumentMedia

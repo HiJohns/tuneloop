@@ -117,7 +117,12 @@ func (h *AppealHandler) ListAppeals(c *gin.Context) {
 		userMap[u.ID] = u
 	}
 	// #3302：按当前请求受众解析展示名（/appeals staff；/user/appeals customer→个人昵称）。
-	userNameMap := loadDisplayNamesForUsers(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users)
+	// 展示租户 = 订单所属租户。
+	appealTenantByUser := map[string]string{}
+	for _, o := range orders {
+		appealTenantByUser[o.UserID] = o.TenantID
+	}
+	userNameMap := loadDisplayNamesForRowTenants(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users, appealTenantByUser)
 
 	for _, a := range appeals {
 		item := appealItem{Appeal: a}

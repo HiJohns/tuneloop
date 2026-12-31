@@ -92,12 +92,18 @@ func ListMerchantOrders(c *gin.Context) {
 	iamClient := services.NewIAMClient()
 
 	// #3302：批量解析买家展示名（受众按请求；每租户一次 LoadTenantNicknames）。
+	// 展示租户 = 订单所属租户（商户上下文），不是顾客 home 租户。
 	buyerDisplay := map[string]string{}
 	if len(orders) > 0 {
 		ids := make([]string, 0, len(orders))
 		seen := map[string]bool{}
+		orderTenantByUser := map[string]string{}
 		for _, o := range orders {
-			if o.UserID != "" && !seen[o.UserID] {
+			if o.UserID == "" {
+				continue
+			}
+			orderTenantByUser[o.UserID] = o.TenantID
+			if !seen[o.UserID] {
 				seen[o.UserID] = true
 				ids = append(ids, o.UserID)
 			}
@@ -109,7 +115,7 @@ func ListMerchantOrders(c *gin.Context) {
 				Where("id IN ?", ids).Find(&buyers).Error; err != nil {
 				log.Printf("[ListMerchantOrders] WARN: load buyers for display_name failed: %v", err)
 			} else {
-				buyerDisplay = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), buyers)
+				buyerDisplay = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), buyers, orderTenantByUser)
 			}
 		}
 	}

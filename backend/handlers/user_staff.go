@@ -1478,11 +1478,15 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 		}
 	}
 
-	detailTenant := displayTenantIDFor(ctx, readTenantID)
+	// #3302 D4：展示名按被展示人所在行的租户解析；仅行租户缺失时回退请求租户。
+	detailTenant := displayTenantIDFor(ctx, user.TenantID)
 	if detailTenant == "" {
-		detailTenant = displayTenantIDFor(ctx, user.TenantID)
+		detailTenant = displayTenantIDFor(ctx, readTenantID)
 	}
 	detailDisplay := loadDisplayNames(ctx, db, detailTenant, displayAudience(ctx), []models.User{*user})
+	if detailDisplay[user.ID] == "" {
+		detailDisplay[user.ID] = user.Name
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "success",
@@ -3087,8 +3091,9 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 		return
 	}
 
-	db := database.GetDB().WithContext(ctx)
 	// #2428：检测域与 IAM 平台唯一性对齐——本地不再按 tenant 过滤。
+	// #3302：显式关闭自动租户范围，否则跨租户冲突行被静默过滤（无法按目标租户解析展示名）。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 	var orClauses []string
 	var args []interface{}
 	if phone != "" {

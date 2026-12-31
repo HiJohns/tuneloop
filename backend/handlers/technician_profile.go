@@ -56,7 +56,15 @@ func technicianNameByUserID(ctx context.Context, db *gorm.DB, userID string) str
 		return ""
 	}
 	names := loadDisplayNamesByIDs(ctx, db, []string{userID})
-	return names[userID]
+	if name := names[userID]; name != "" {
+		return name
+	}
+	// #3302 D5：解析失败/缺失时回退个人姓名（不返回空串）。
+	var u models.User
+	if err := db.WithContext(database.IdentityCtx(ctx)).Select("id, name").Where("id = ?", userID).First(&u).Error; err == nil {
+		return strings.TrimSpace(u.Name)
+	}
+	return ""
 }
 
 // technicianDisplayNames 批量解析技师展示名（按受众；每租户一次 LoadTenantNicknames）。
@@ -84,6 +92,15 @@ func technicianDisplayNames(ctx context.Context, db *gorm.DB, rows []models.Tech
 		Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
 		Where("id IN ?", ids).Find(&users).Error; err != nil {
 		log.Printf("[TechnicianProfile] WARN: load users for display_name failed: %v", err)
+		// #3302 D5：显式 WARN 后回退个人姓名查询，不得让 name 变空串。
+		if ferr := db.WithContext(database.IdentityCtx(ctx)).
+			Select("id, name").Where("id IN ?", ids).Find(&users).Error; ferr != nil {
+			log.Printf("[TechnicianProfile] WARN: fallback personal names failed: %v", ferr)
+			return out
+		}
+		for _, u := range users {
+			out[u.ID] = strings.TrimSpace(u.Name)
+		}
 		return out
 	}
 	groups := map[string][]models.User{}
@@ -98,8 +115,13 @@ func technicianDisplayNames(ctx context.Context, db *gorm.DB, rows []models.Tech
 		groups[tid] = append(groups[tid], u)
 	}
 	for tid, group := range groups {
-		for id, name := range loadDisplayNames(ctx, db, tid, displayAudience(ctx), group) {
-			out[id] = name
+		resolved := loadDisplayNames(ctx, db, tid, displayAudience(ctx), group)
+		for _, u := range group {
+			name := resolved[u.ID]
+			if strings.TrimSpace(name) == "" {
+				name = strings.TrimSpace(u.Name)
+			}
+			out[u.ID] = name
 		}
 	}
 	return out

@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // TestNoOrgNicknameFallback3302：工作场合未设组织昵称 → 个人姓名，绝不回退个人昵称。
@@ -38,6 +40,35 @@ func TestNoOrgNicknameFallback3302(t *testing.T) {
 	notPersonalNick := row["user_name"] != "顾客个人昵称"
 	t.Logf("R3_NO_ORG_NICKNAME_NOT_PERSONAL_NICKNAME=%d", boolToken(notPersonalNick))
 	assert.True(t, notPersonalNick, "user_name=%v leaked personal nickname", row["user_name"])
+
+	// #3302 R3：技师管理端列表在无组织昵称时同样回退个人姓名（不是个人昵称）。
+	db := database.GetDB()
+	require.NoError(t, db.Create(&models.TechnicianProfile{
+		ID: uuid.NewString(), UserID: w.staffID, TenantID: w.tenant, Status: "active",
+	}).Error)
+	rTech := actorRouter3302(actor, func(r *gin.Engine) {
+		r.GET("/technician-profiles", (&TechnicianProfileHandler{}).List)
+	})
+	codeTech, techResp := doJSON3302(t, rTech, http.MethodGet, "/technician-profiles?page=1&page_size=20")
+	require.Equal(t, http.StatusOK, codeTech, "resp=%v", techResp)
+	techRows := rowsFromList3302(t, techResp, "list")
+	techRow := findRow3302(techRows, "user_id", w.staffID)
+	require.NotNil(t, techRow, "technician row missing resp=%v", techResp)
+	techFallback := techRow["name"] == "员工个人名" && techRow["name"] != "员工个人昵称"
+	t.Logf("R3_NO_ORG_NICKNAME_TECH_PERSONAL_NAME=%d", boolToken(techFallback))
+	assert.True(t, techFallback, "technician row=%v", techRow)
+
+	// #3302 D5：装载组织昵称失败 → 显式 WARN + 回退个人姓名（不得空串/不得 500）。
+	seedOrgNick3302(t, w.tenant, w.custID, "顾客组织昵称")
+	failTenantNicknameQueries3302(t)
+	codeFail, failResp := doJSON3302(t, r, http.MethodGet, "/merchant/orders?page=1&pageSize=20")
+	require.Equal(t, http.StatusOK, codeFail, "resp=%v", failResp)
+	failRows := rowsFromList3302(t, failResp, "list")
+	failRow := findRow3302(failRows, "id", w.orderID)
+	require.NotNil(t, failRow, "order missing resp=%v", failResp)
+	failureFallback := failRow["user_name"] == "顾客个人名" && failRow["user_name"] != ""
+	t.Logf("R3_DISPLAY_LOAD_FAILURE_FALLBACK=%d", boolToken(failureFallback))
+	assert.True(t, failureFallback, "fallback user_name=%v", failRow["user_name"])
 }
 
 // TestCustomerAudienceNegative3302：顾客场合三入口一律个人昵称，即使商户设了组织昵称。
@@ -78,11 +109,18 @@ func TestCustomerAudienceNegative3302(t *testing.T) {
 		Description: "维修服务", ReturnAddress: "测试地址",
 	}).Error)
 
+	// 顾客公开技师列表/详情（PublicList/PublicGet）同样属顾客受众：即使设了组织昵称也回个人昵称。
+	require.NoError(t, db.Create(&models.TechnicianProfile{
+		ID: uuid.NewString(), UserID: w.staffID, TenantID: w.tenant, Status: "active",
+	}).Error)
+
 	customer := testutil.TestActor{UserID: w.custSub, Role: "USER"}
 	r := actorRouter3302(customer, func(r *gin.Engine) {
 		r.GET("/orders/:id/logs", GetOrderLogs)
 		r.GET("/user/appeals", (&AppealHandler{}).ListAppeals)
 		r.GET("/user/repair-services/:id", (&RepairServiceHandler{}).Get)
+		r.GET("/common/repair-technicians", (&TechnicianProfileHandler{}).PublicList)
+		r.GET("/common/repair-technicians/:id", (&TechnicianProfileHandler{}).PublicGet)
 	})
 
 	// 1) 顾客订单日志
@@ -125,6 +163,26 @@ func TestCustomerAudienceNegative3302(t *testing.T) {
 
 	// 额外负例：顾客申诉响应也不得出现组织昵称
 	assert.NotContains(t, strings.TrimSpace(toString3302(appealResp)), "顾客组织昵称")
+
+	// 4) 顾客公开技师列表/详情：个人昵称，不泄漏员工组织昵称
+	codePubList, pubListResp := doJSON3302(t, r, http.MethodGet, "/common/repair-technicians")
+	require.Equal(t, http.StatusOK, codePubList, "resp=%v", pubListResp)
+	pubRows := rowsFromList3302(t, pubListResp, "list")
+	pubRow := findRow3302(pubRows, "technician_id", w.staffID)
+	require.NotNil(t, pubRow, "public technician missing resp=%v", pubListResp)
+	pubListPersonal := pubRow["name"] == "员工个人昵称"
+	t.Logf("R3_CUSTOMER_PUBLIC_TECH_LIST_IS_PERSONAL_NICKNAME=%d", boolToken(pubListPersonal))
+	assert.True(t, pubListPersonal, "public list row=%v", pubRow)
+	pubListBody := toString3302(pubListResp)
+	assert.NotContains(t, pubListBody, "员工组织昵称", "customer public list leaked org nickname")
+
+	codePubGet, pubGetResp := doJSON3302(t, r, http.MethodGet, "/common/repair-technicians/"+w.staffID)
+	require.Equal(t, http.StatusOK, codePubGet, "resp=%v", pubGetResp)
+	pubGetData, _ := pubGetResp["data"].(map[string]interface{})
+	pubGetPersonal := pubGetData != nil && pubGetData["name"] == "员工个人昵称"
+	t.Logf("R3_CUSTOMER_PUBLIC_TECH_DETAIL_IS_PERSONAL_NICKNAME=%d", boolToken(pubGetPersonal))
+	assert.True(t, pubGetPersonal, "public detail=%v", pubGetResp)
+	assert.NotContains(t, toString3302(pubGetResp), "员工组织昵称", "customer public detail leaked org nickname")
 }
 
 // TestTenantIsolation3302：同一用户在不同租户的组织昵称互不串号。
@@ -175,4 +233,17 @@ func toString3302(v interface{}) string {
 		return ""
 	}
 	return string(b)
+}
+
+// failTenantNicknameQueries3302 注入 LoadTenantNicknames 查询错误，验证 D5 回退路径。
+func failTenantNicknameQueries3302(t *testing.T) {
+	t.Helper()
+	db := database.GetDB()
+	name := "fail_tup_3302_" + uuid.NewString()
+	db.Callback().Query().Before("gorm:query").Register(name, func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Dest.(*[]models.TenantUserProfile); ok {
+			tx.AddError(errors.New("injected tenant nickname load failure"))
+		}
+	})
+	t.Cleanup(func() { db.Callback().Query().Remove(name) })
 }

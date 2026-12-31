@@ -293,7 +293,7 @@ func transferSiteAdminForSite(c *gin.Context, db *gorm.DB, siteID string) (model
 	return actor, false, nil
 }
 
-func transferSiteRequestRow(db *gorm.DB, req models.SiteMemberTransferRequest) gin.H {
+func transferSiteRequestRow(ctx context.Context, db *gorm.DB, req models.SiteMemberTransferRequest) gin.H {
 	siteName := ""
 	if req.SiteID != "" {
 		var site models.Site
@@ -304,8 +304,13 @@ func transferSiteRequestRow(db *gorm.DB, req models.SiteMemberTransferRequest) g
 	userName := ""
 	if req.UserID != "" {
 		var user models.User
-		if err := db.Select("name").Where("id = ?", req.UserID).First(&user).Error; err == nil {
-			userName = user.Name
+		if err := db.Select("id, iam_sub, name, nickname, username, tenant_id, org_id").Where("id = ?", req.UserID).First(&user).Error; err == nil {
+			// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
+			names := loadDisplayNamesForRowTenants(ctx, db, req.TenantID, displayAudience(ctx), []models.User{user}, map[string]string{user.ID: req.TenantID})
+			userName = names[user.ID]
+			if userName == "" {
+				userName = user.Name
+			}
 		}
 	}
 	return gin.H{
@@ -534,7 +539,7 @@ func ListSiteTransferRequests(c *gin.Context) {
 	}
 	list := make([]gin.H, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, transferSiteRequestRow(idb, row))
+		list = append(list, transferSiteRequestRow(ctx, idb, row))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
@@ -610,6 +615,28 @@ func ListMerchantTransferRequests(c *gin.Context) {
 	}
 	siteNames := map[string]string{}
 	userCache := map[string]models.User{}
+	userIDs := make([]string, 0, len(rows))
+	seenUser := map[string]bool{}
+	for _, row := range rows {
+		if row.UserID != "" && !seenUser[row.UserID] {
+			seenUser[row.UserID] = true
+			userIDs = append(userIDs, row.UserID)
+		}
+	}
+	var users []models.User
+	if len(userIDs) > 0 {
+		idb.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").
+			Where("id IN ?", userIDs).Find(&users)
+	}
+	for _, u := range users {
+		userCache[u.ID] = u
+	}
+	// #3302：工作场景展示名批量解析（每租户一次 LoadTenantNicknames，禁止 N+1）。
+	transferTenantByUser := map[string]string{}
+	for _, row := range rows {
+		transferTenantByUser[row.UserID] = row.TenantID
+	}
+	userNames := loadDisplayNamesForRowTenants(ctx, idb, middleware.GetTenantID(ctx), displayAudience(ctx), users, transferTenantByUser)
 	list := make([]gin.H, 0, len(rows))
 	for _, row := range rows {
 		siteName, ok := siteNames[row.SiteID]
@@ -620,18 +647,17 @@ func ListMerchantTransferRequests(c *gin.Context) {
 			}
 			siteNames[row.SiteID] = siteName
 		}
-		user, ok := userCache[row.UserID]
-		if !ok {
-			if err := idb.Select("id, name, phone, email").Where("id = ?", row.UserID).First(&user).Error; err == nil {
-				userCache[row.UserID] = user
-			}
+		user := userCache[row.UserID]
+		userName := userNames[row.UserID]
+		if userName == "" {
+			userName = user.Name
 		}
 		list = append(list, gin.H{
 			"id":                row.ID,
 			"site_id":           row.SiteID,
 			"site_name":         siteName,
 			"user_id":           row.UserID,
-			"user_name":         user.Name,
+			"user_name":         userName,
 			"user_phone":        user.Phone,
 			"user_email":        user.Email,
 			"requested_by":      row.RequestedBy,
@@ -705,8 +731,17 @@ func GetMerchantTransferRequest(c *gin.Context) {
 	}
 	stale, action, outcome := transferPrediction(siteName, identities, req.SiteID)
 	var user models.User
-	if err := idb.Select("id, name, phone, email").Where("id = ?", req.UserID).First(&user).Error; err != nil {
+	if err := idb.Select("id, iam_sub, name, nickname, username, tenant_id, org_id, phone, email").Where("id = ?", req.UserID).First(&user).Error; err != nil {
 		log.Printf("[SiteTransfer] detail user lookup failed request=%s: %v", req.ID, err)
+	}
+	userName := ""
+	if user.ID != "" {
+		// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
+		names := loadDisplayNamesForRowTenants(ctx, idb, middleware.GetTenantID(ctx), displayAudience(ctx), []models.User{user}, map[string]string{user.ID: req.TenantID})
+		userName = names[user.ID]
+		if userName == "" {
+			userName = user.Name
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -716,7 +751,7 @@ func GetMerchantTransferRequest(c *gin.Context) {
 			"site_id":                req.SiteID,
 			"site_name":              siteName,
 			"user_id":                req.UserID,
-			"user_name":              user.Name,
+			"user_name":              userName,
 			"user_phone":             user.Phone,
 			"user_email":             user.Email,
 			"requested_by":           req.RequestedBy,

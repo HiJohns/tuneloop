@@ -67,7 +67,11 @@ func (h *MerchantInvoiceHandler) ListApplications(c *gin.Context) {
 		db.WithContext(database.IdentityCtx(ctx)).
 			Where("id IN ?", userIDs).
 			Select("id, iam_sub, name, nickname, username, tenant_id, org_id").Find(&users)
-		userNameMap = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), users)
+		appTenantByUser := map[string]string{}
+		for _, a := range apps {
+			appTenantByUser[a.UserID] = a.TenantID
+		}
+		userNameMap = loadDisplayNamesForRowTenants(ctx, db, tenantID, displayAudience(ctx), users, appTenantByUser)
 	}
 
 	type appResp struct {

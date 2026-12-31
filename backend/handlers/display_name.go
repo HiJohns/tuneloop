@@ -88,6 +88,7 @@ func loadDisplayNames(ctx context.Context, db *gorm.DB, tenantID string, audienc
 
 // loadDisplayNamesForUsers 在已加载 users 行时按“行租户优先、fallbackTenant 兜底”分组批量解析。
 // 每个涉及租户最多一次 LoadTenantNicknames（禁止 N+1）。
+// 适用于被展示对象就是 users 行的场景（CheckUserExists / CheckStaffUser / platform staff）。
 func loadDisplayNamesForUsers(ctx context.Context, db *gorm.DB, fallbackTenant string, audience services.Audience, users []models.User) map[string]string {
 	out := make(map[string]string, len(users))
 	if len(users) == 0 {
@@ -95,8 +96,47 @@ func loadDisplayNamesForUsers(ctx context.Context, db *gorm.DB, fallbackTenant s
 	}
 	groups := map[string][]models.User{}
 	for _, u := range users {
-		// 明确传入的展示租户（请求/订单上下文）优先；为空时才回退用户行租户。
-		tid := strings.TrimSpace(fallbackTenant)
+		// #3302 D4：被展示人所在行的租户优先；仅行租户缺失时回退请求租户。
+		tid := strings.TrimSpace(u.TenantID)
+		if isNilAttribution(tid) {
+			tid = strings.TrimSpace(fallbackTenant)
+		}
+		if isNilAttribution(tid) {
+			tid = ""
+		}
+		groups[tid] = append(groups[tid], u)
+	}
+	for tid, group := range groups {
+		for id, name := range loadDisplayNames(ctx, db, tid, audience, group) {
+			if strings.TrimSpace(name) == "" {
+				for _, u := range group {
+					if u.ID == id {
+						name = strings.TrimSpace(u.Name)
+						break
+					}
+				}
+			}
+			out[id] = name
+		}
+	}
+	return out
+}
+
+// loadDisplayNamesForRowTenants 解析“展示行”所属租户与用户行租户不同的场景
+// （例如商户 B 的订单展示顾客 A 的昵称：展示租户 = 订单租户 B，而非顾客 home 租户 A）。
+// tenantByUser 显式给出每行的展示租户；缺失时回退 fallbackTenant，再回退用户行租户。
+// 每租户最多一次 LoadTenantNicknames（禁止 N+1）。
+func loadDisplayNamesForRowTenants(ctx context.Context, db *gorm.DB, fallbackTenant string, audience services.Audience, users []models.User, tenantByUser map[string]string) map[string]string {
+	out := make(map[string]string, len(users))
+	if len(users) == 0 {
+		return out
+	}
+	groups := map[string][]models.User{}
+	for _, u := range users {
+		tid := strings.TrimSpace(tenantByUser[u.ID])
+		if isNilAttribution(tid) {
+			tid = strings.TrimSpace(fallbackTenant)
+		}
 		if isNilAttribution(tid) {
 			tid = strings.TrimSpace(u.TenantID)
 		}
@@ -107,16 +147,25 @@ func loadDisplayNamesForUsers(ctx context.Context, db *gorm.DB, fallbackTenant s
 	}
 	for tid, group := range groups {
 		for id, name := range loadDisplayNames(ctx, db, tid, audience, group) {
+			if strings.TrimSpace(name) == "" {
+				for _, u := range group {
+					if u.ID == id {
+						name = strings.TrimSpace(u.Name)
+						break
+					}
+				}
+			}
 			out[id] = name
 		}
 	}
 	return out
 }
 
-// loadDisplayNamesByIDs 按 id/iam_sub 批量取用户 → 按租户分组 → loadDisplayNames。
-// 供 resolveUserNamesByAnyID / resolveUserNamesByIAMSub 复用。
-func loadDisplayNamesByIDs(ctx context.Context, db *gorm.DB, ids []string) map[string]string {
-	out := make(map[string]string, len(ids))
+// loadDisplayUsersByIDs 按 id/iam_sub 批量取用户行。
+// users.id 是 uuid 列：仅把合法 UUID 放进 id IN，其余只匹配 iam_sub，
+// 避免 PostgreSQL 22P02「invalid input syntax for type uuid」把整个解析打空。
+// 主查询失败 → 显式 WARN 并回退最小列（个人姓名）查询（#3302 D5）。
+func loadDisplayUsersByIDs(ctx context.Context, db *gorm.DB, ids []string) ([]models.User, []string) {
 	clean := make([]string, 0, len(ids))
 	seen := map[string]bool{}
 	for _, raw := range ids {
@@ -128,62 +177,80 @@ func loadDisplayNamesByIDs(ctx context.Context, db *gorm.DB, ids []string) map[s
 		clean = append(clean, id)
 	}
 	if len(clean) == 0 {
-		return out
+		return nil, nil
 	}
 
-	// users.id 是 uuid 列：仅把合法 UUID 放进 id IN，其余只匹配 iam_sub，
-	// 避免 PostgreSQL 22P02「invalid input syntax for type uuid」把整个解析打空。
 	uuidIDs := make([]string, 0, len(clean))
 	for _, id := range clean {
 		if _, err := uuid.Parse(id); err == nil {
 			uuidIDs = append(uuidIDs, id)
 		}
 	}
-	var users []models.User
 	identityCtx := database.IdentityCtx(ctx)
-	q := db.WithContext(identityCtx).Model(&models.User{}).Where("iam_sub IN ?", clean)
-	if len(uuidIDs) > 0 {
-		q = q.Or("id IN ?", uuidIDs)
+	baseQuery := func() *gorm.DB {
+		q := db.WithContext(identityCtx).Model(&models.User{}).Where("iam_sub IN ?", clean)
+		if len(uuidIDs) > 0 {
+			q = q.Or("id IN ?", uuidIDs)
+		}
+		return q
 	}
-	if err := q.Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+
+	var users []models.User
+	if err := baseQuery().Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
 		Find(&users).Error; err != nil {
 		log.Printf("[DisplayName] WARN: load users failed (count=%d): %v", len(clean), err)
-		return out
+		// #3302 D5：显式 WARN 后回退最小列查询（个人姓名），不得静默返回空串。
+		if ferr := baseQuery().Select("id, iam_sub, name").Find(&users).Error; ferr != nil {
+			log.Printf("[DisplayName] WARN: fallback personal names failed (count=%d): %v", len(clean), ferr)
+			return nil, clean
+		}
 	}
-	if len(users) == 0 {
-		return out
-	}
+	return users, clean
+}
 
-	audience := displayAudience(ctx)
-	// 按每个用户所在行的租户（缺失回退请求租户）分组，每组一次 LoadTenantNicknames。
-	byTenant := map[string][]models.User{}
+func mapResolvedNamesToIDs(users []models.User, clean []string, namesByUserID map[string]string) map[string]string {
+	out := make(map[string]string, len(clean))
+	nameByKey := map[string]string{}
 	for _, u := range users {
-		tid := strings.TrimSpace(u.TenantID)
-		if isNilAttribution(tid) {
-			tid = strings.TrimSpace(middleware.GetTenantID(ctx))
+		name := strings.TrimSpace(namesByUserID[u.ID])
+		if name == "" {
+			name = strings.TrimSpace(u.Name)
 		}
-		if isNilAttribution(tid) {
-			tid = ""
+		if name == "" {
+			continue
 		}
-		byTenant[tid] = append(byTenant[tid], u)
-	}
-
-	nameByID := map[string]string{}
-	for tid, group := range byTenant {
-		resolved := loadDisplayNames(ctx, db, tid, audience, group)
-		for _, u := range group {
-			name := resolved[u.ID]
-			nameByID[u.ID] = name
-			if u.IAMSub != "" {
-				nameByID[u.IAMSub] = name
-			}
+		nameByKey[u.ID] = name
+		if u.IAMSub != "" {
+			nameByKey[u.IAMSub] = name
 		}
 	}
-
 	for _, id := range clean {
-		if name, ok := nameByID[id]; ok {
+		if name, ok := nameByKey[id]; ok {
 			out[id] = name
 		}
 	}
 	return out
+}
+
+// loadDisplayNamesByIDs 按 id/iam_sub 批量取用户 → 按用户行租户分组 → loadDisplayNames。
+// 供 resolveUserNamesByAnyID / resolveUserNamesByIAMSub 复用。
+func loadDisplayNamesByIDs(ctx context.Context, db *gorm.DB, ids []string) map[string]string {
+	users, clean := loadDisplayUsersByIDs(ctx, db, ids)
+	if len(clean) == 0 {
+		return map[string]string{}
+	}
+	if len(users) == 0 {
+		return map[string]string{}
+	}
+	return mapResolvedNamesToIDs(users, clean, loadDisplayNamesForUsers(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users))
+}
+
+// loadTenantDisplayNamesByIDs 按显式展示租户解析（列表展示行租户 = 站点/商户/订单租户时使用）。
+// 每租户一次 LoadTenantNicknames；失败显式 WARN 并回退个人姓名。
+func loadTenantDisplayNamesByIDs(ctx context.Context, db *gorm.DB, tenantID string, audience services.Audience, ids []string) map[string]string {
+	users, clean := loadDisplayUsersByIDs(ctx, db, ids)
+	if len(clean) == 0 || len(users) == 0 {
+		return map[string]string{}
+	}
+	return mapResolvedNamesToIDs(users, clean, loadDisplayNames(ctx, db, tenantID, audience, users))
 }

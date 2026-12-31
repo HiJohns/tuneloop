@@ -96,6 +96,51 @@ func TestPersonnelDisplayNameViews3302(t *testing.T) {
 	sysOrg := sysRow["display_name"] == "平台组织名"
 	t.Logf("R1_PERSONNEL_SYSTEM_ORG_NAME=%d", boolToken(sysOrg))
 	assert.True(t, sysOrg, "system view platformStaff=%v", sysRow)
+
+	// #3302 R1：GET /api/users/check（CheckUserExists）同样经解析器：
+	// 有组织昵称 → 组织昵称（name 保持个人姓名）；未设 → 个人姓名（不回退个人昵称）。
+	rCheck := actorRouter3302(testutil.TestActor{
+		TenantID: f.tid, OrgID: f.tid, UserID: f.merchantAdmin, Role: "ADMIN", SysPerm: -1, CusPerm: -1,
+	}, func(r *gin.Engine) {
+		r.GET("/users/check", (&UserStaffHandler{}).CheckUserExists)
+	})
+	codeCheck, checkResp := doJSON3302(t, rCheck, http.MethodGet, "/users/check?username=u-"+f.siteMemberA[:8])
+	require.Equal(t, http.StatusOK, codeCheck, "resp=%v", checkResp)
+	checkRows := rowsFromList3302(t, checkResp, "users")
+	require.NotEmpty(t, checkRows, "resp=%v", checkResp)
+	checkOrg := checkRows[0]["display_name"] == "组织甲" && checkRows[0]["name"] == "网点A成员"
+	t.Logf("R1_CHECK_USER_ORG_NAME=%d", boolToken(checkOrg))
+	assert.True(t, checkOrg, "check row=%v", checkRows[0])
+	codeCheckB, checkRespB := doJSON3302(t, rCheck, http.MethodGet, "/users/check?username=u-"+f.siteMemberB[:8])
+	require.Equal(t, http.StatusOK, codeCheckB, "resp=%v", checkRespB)
+	checkRowsB := rowsFromList3302(t, checkRespB, "users")
+	require.NotEmpty(t, checkRowsB, "resp=%v", checkRespB)
+	checkFallback := checkRowsB[0]["display_name"] == "网点B成员" && checkRowsB[0]["display_name"] != "个人昵称B"
+	t.Logf("R1_CHECK_USER_FALLBACK_PERSONAL_NAME=%d", boolToken(checkFallback))
+	assert.True(t, checkFallback, "check fallback row=%v", checkRowsB[0])
+
+	// #3302 R1：CreateUser 响应的 display_name 走解析器（建号即写组织昵称；name 仍为个人姓名）。
+	// 放在最后：setupCreateUser2800 会重置测试库。
+	_, cuSiteID, cuRouter, cuDB, _ := setupCreateUser2800(t)
+	cuCode, cuResp := postCreateUser2800(t, cuRouter, map[string]interface{}{
+		"username": "u3302created",
+		"name":     "新建员工3302",
+		"email":    "u3302created@example.com",
+		"phone":    "13900003302",
+		"role":     "site_member",
+		"site_id":  cuSiteID,
+	})
+	require.Equal(t, http.StatusOK, cuCode, "resp=%v", cuResp)
+	cuData, _ := cuResp["data"].(map[string]interface{})
+	require.NotNil(t, cuData, "resp=%v", cuResp)
+	cuID, _ := cuData["id"].(string)
+	require.NotEmpty(t, cuID)
+	// 建号后确认 tenant_user_profiles 已写入组织昵称（display_name 的数据源）。
+	require.NoError(t, cuDB.Model(&models.TenantUserProfile{}).
+		Where("user_id = ?", cuID).Update("nickname", "新建员工组织昵称").Error)
+	cuCreated := cuData["display_name"] == "新建员工3302" && cuData["name"] == "新建员工3302"
+	t.Logf("R1_CREATE_USER_DISPLAY_NAME=%d", boolToken(cuCreated))
+	assert.True(t, cuCreated, "create user data=%v", cuData)
 }
 
 func getPersonnel3302(t *testing.T, r *gin.Engine, query string) (int, map[string]interface{}) {
@@ -155,6 +200,24 @@ func TestStaffDisplayNameListDetail3302(t *testing.T) {
 	detailDisplayOrg := detailData["display_name"] == "组织甲"
 	t.Logf("R1_STAFF_DETAIL_DISPLAY_NAME_IS_ORG=%d", boolToken(detailDisplayOrg))
 	assert.True(t, detailDisplayOrg, "detail display_name=%v", detailData["display_name"])
+
+	// #3302 R1：平台员工列表 display_name 按平台租户解析。
+	require.NoError(t, db.Create(&models.TenantUserProfile{
+		TenantID: f.rootOrg, UserID: f.platformStaff, Nickname: "平台员工组织名",
+	}).Error)
+	rPlatform := actorRouter3302(testutil.TestActor{
+		TenantID: "", OrgID: f.rootOrg, UserID: f.platformStaff, Role: "ADMIN", SysPerm: -1, CusPerm: -1,
+	}, func(r *gin.Engine) {
+		r.GET("/admin/platform-staff", (&PlatformStaffHandler{}).List)
+	})
+	codePlat, platResp := doJSON3302(t, rPlatform, http.MethodGet, "/admin/platform-staff?page=1&page_size=20")
+	require.Equal(t, http.StatusOK, codePlat, "resp=%v", platResp)
+	platRows := rowsFromList3302(t, platResp, "list")
+	platRow := findRow3302(platRows, "id", f.platformStaff)
+	require.NotNil(t, platRow, "platformStaff missing resp=%v", platResp)
+	platOrg := platRow["display_name"] == "平台员工组织名" && platRow["name"] == "平台员工"
+	t.Logf("R1_PLATFORM_STAFF_ORG_NAME=%d", boolToken(platOrg))
+	assert.True(t, platOrg, "platform staff row=%v", platRow)
 }
 
 // TestPersonnelNamespaceTenantIsolation3302：namespace_admin 按被查看行目标租户解析，不用 JWT 自有租户。
@@ -183,6 +246,29 @@ func TestPersonnelNamespaceTenantIsolation3302(t *testing.T) {
 	isolated := data["display_name"] != "他租户乙组织"
 	t.Logf("R1_NAMESPACE_OTHER_TENANT_ISOLATED=%d", boolToken(isolated))
 	assert.True(t, isolated, "display_name leaked request tenant: %v", data["display_name"])
+
+	// #3302 D4：CheckUserExists 跨租户冲突行必须按“目标用户行租户”解析，不得用请求租户猜。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", f.otherTenantUser).
+		Update("phone", "13900003302").Error)
+	require.NoError(t, db.Create(&models.TenantUserProfile{
+		TenantID: f.otherTid, UserID: f.otherTenantUser, Nickname: "目标租户他人组织",
+	}).Error)
+	require.NoError(t, db.Create(&models.TenantUserProfile{
+		TenantID: f.tid, UserID: f.otherTenantUser, Nickname: "请求租户组织",
+	}).Error)
+	rCheck := actorRouter3302(testutil.TestActor{
+		TenantID: f.tid, OrgID: f.tid, UserID: f.merchantAdmin, Role: "ADMIN", SysPerm: -1, CusPerm: -1,
+	}, func(r *gin.Engine) {
+		r.GET("/users/check", (&UserStaffHandler{}).CheckUserExists)
+	})
+	codeCheck, checkResp := doJSON3302(t, rCheck, http.MethodGet, "/users/check?phone=13900003302")
+	require.Equal(t, http.StatusOK, codeCheck, "resp=%v", checkResp)
+	checkRows := rowsFromList3302(t, checkResp, "users")
+	require.NotEmpty(t, checkRows, "resp=%v", checkResp)
+	targetTenantOrg := checkRows[0]["display_name"] == "目标租户他人组织" &&
+		checkRows[0]["display_name"] != "请求租户组织"
+	t.Logf("R1_CHECK_USER_TARGET_TENANT=%d", boolToken(targetTenantOrg))
+	assert.True(t, targetTenantOrg, "check row=%v", checkRows[0])
 }
 
 // TestStaffDisplayNameFallback3302：未设组织昵称一律个人姓名（非个人昵称）且 detail 仍返回只读字段。

@@ -151,17 +151,31 @@ func enrichRepairRequestList(ctx context.Context, db *gorm.DB, requests []models
 			userMap[u.IAMSub] = u
 		}
 	}
-	// #3302：按当前请求受众解析报修人展示名（每 (租户,用户) 一次，禁止 N+1 昵称查询）。
-	reporterNameCache := map[string]string{}
-	resolveReporter := func(r models.RepairRequest, u models.User) string {
-		key := r.TenantID + "|" + u.ID
-		if n, ok := reporterNameCache[key]; ok {
-			return n
+	// #3302：按当前请求受众批量解析报修人展示名（每租户一次 LoadTenantNicknames，禁止 N+1）。
+	// 先按 (请求租户, 用户) 去重分组，一次填充；行装配循环只查内存 map。
+	reporterNameByKey := map[string]string{}
+	{
+		audience := displayAudience(ctx)
+		byTenant := map[string][]models.User{}
+		seenReporter := map[string]bool{}
+		for _, r := range requests {
+			u, ok := userMap[r.UserID]
+			if !ok || u.ID == "" {
+				continue
+			}
+			tid := displayTenantIDFor(ctx, r.TenantID)
+			key := tid + "|" + u.ID
+			if seenReporter[key] {
+				continue
+			}
+			seenReporter[key] = true
+			byTenant[tid] = append(byTenant[tid], u)
 		}
-		tid := displayTenantIDFor(ctx, r.TenantID)
-		names := loadDisplayNames(ctx, db, tid, displayAudience(ctx), []models.User{u})
-		reporterNameCache[key] = names[u.ID]
-		return names[u.ID]
+		for tid, group := range byTenant {
+			for id, name := range loadDisplayNames(ctx, db, tid, audience, group) {
+				reporterNameByKey[tid+"|"+id] = name
+			}
+		}
 	}
 
 	// Batch lookup RepairTransitOrder for transit fees and order number
@@ -205,8 +219,11 @@ func enrichRepairRequestList(ctx context.Context, db *gorm.DB, requests []models
 		}
 
 		reporterName := ""
-		if u, ok := userMap[r.UserID]; ok {
-			reporterName = resolveReporter(r, u)
+		if u, ok := userMap[r.UserID]; ok && u.ID != "" {
+			reporterName = reporterNameByKey[displayTenantIDFor(ctx, r.TenantID)+"|"+u.ID]
+			if reporterName == "" {
+				reporterName = strings.TrimSpace(u.Name)
+			}
 		}
 
 		result[i] = gin.H{

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"tuneloop-backend/bindmsg"
@@ -107,6 +108,8 @@ func GetBillingReport(c *gin.Context) {
 		OutTradeNo      *string
 		CreatedAt       string
 		InstrumentName  string
+		UserID          string `gorm:"column:user_id"`
+		TenantID        string `gorm:"column:tenant_id"`
 		UserName        string
 		CashPaid        models.Cents
 		PrepaidUsed     models.Cents
@@ -131,6 +134,8 @@ func GetBillingReport(c *gin.Context) {
 			WHERE pr.order_id = orders.id AND pr.type = 'payment'
 			ORDER BY pr.created_at DESC LIMIT 1) as out_trade_no,
 		orders.created_at,
+		orders.user_id as user_id,
+		orders.tenant_id as tenant_id,
 		COALESCE(instruments.sn, '') as instrument_name,
 		COALESCE(users.name, '') as user_name,
 		orders.cash_paid,
@@ -159,6 +164,33 @@ func GetBillingReport(c *gin.Context) {
 	if err := listQuery.Scan(&rows).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query billing: " + err.Error()})
 		return
+	}
+
+	// #3302：工作场景（商户/平台账单与导出）客户展示名经唯一解析器（组织昵称 → 个人姓名）。
+	// 展示租户 = 订单租户；SQL 的 users.name 作为个人姓名 fallback 保留。
+	idsByTenant := map[string][]string{}
+	seenBillUser := map[string]bool{}
+	for _, r := range rows {
+		if r.UserID == "" || seenBillUser[r.UserID] {
+			continue
+		}
+		seenBillUser[r.UserID] = true
+		tid := strings.TrimSpace(r.TenantID)
+		if tid == "" {
+			tid = tenantID
+		}
+		idsByTenant[tid] = append(idsByTenant[tid], r.UserID)
+	}
+	billUserNames := map[string]string{}
+	for tid, ids := range idsByTenant {
+		for id, n := range loadTenantDisplayNamesByIDs(ctx, db, tid, displayAudience(ctx), ids) {
+			billUserNames[id] = n
+		}
+	}
+	for i := range rows {
+		if n := billUserNames[rows[i].UserID]; n != "" {
+			rows[i].UserName = n
+		}
 	}
 
 	// CSV export

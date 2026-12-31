@@ -84,24 +84,35 @@ func (h *MerchantMemberHandler) ListMembers(c *gin.Context) {
 		Count(&total)
 
 	var members []struct {
-		UserID    string    `json:"user_id"`
-		UserName  string    `json:"user_name"`
-		UserEmail string    `json:"user_email"`
-		Role      string    `json:"role"`
-		Status    string    `json:"status"`
-		IsOwner   bool      `json:"is_owner"`
-		CreatedAt time.Time `json:"created_at"`
+		UserID       string    `json:"user_id"`
+		UserName     string    `json:"user_name"`
+		PersonalName string    `gorm:"column:personal_name" json:"-"`
+		UserEmail    string    `json:"user_email"`
+		Role         string    `json:"role"`
+		Status       string    `json:"status"`
+		IsOwner      bool      `json:"is_owner"`
+		CreatedAt    time.Time `json:"created_at"`
 	}
 
 	applyFilters(qdb.Table("merchant_members").
-		Select("merchant_members.user_id, users.name as user_name, users.email as user_email, merchant_members.role, merchant_members.status, merchant_members.created_at").
+		Select("merchant_members.user_id, users.name as personal_name, users.email as user_email, merchant_members.role, merchant_members.status, merchant_members.created_at").
 		Joins("JOIN users ON users.id = merchant_members.user_id")).
 		Order("merchant_members.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Scan(&members)
 
-	// #2546 D1：is_owner 只是响应级计算字段（不落库），本地权威是 merchants.admin_uid。
+	// #3302：工作场景展示名经唯一解析器（组织昵称 → 个人姓名）。
+	memberIDs := make([]string, 0, len(members))
+	for _, m := range members {
+		memberIDs = append(memberIDs, m.UserID)
+	}
+	memberNames := loadTenantDisplayNamesByIDs(c.Request.Context(), qdb, merchant.TenantID, displayAudience(c.Request.Context()), memberIDs)
 	for i := range members {
+		members[i].UserName = memberNames[members[i].UserID]
+		if members[i].UserName == "" {
+			members[i].UserName = members[i].PersonalName
+		}
+		// #2546 D1：is_owner 只是响应级计算字段（不落库），本地权威是 merchants.admin_uid。
 		members[i].IsOwner = ownerUID != "" && members[i].UserID == ownerUID
 	}
 
