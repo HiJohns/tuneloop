@@ -64,10 +64,10 @@ func (h *MerchantInvoiceHandler) ListApplications(c *gin.Context) {
 	userNameMap := map[string]string{}
 	if len(userIDs) > 0 {
 		var users []models.User
-		db.Where("id IN ?", userIDs).Select("id, name").Find(&users)
-		for _, u := range users {
-			userNameMap[u.ID] = u.Name
-		}
+		db.WithContext(database.IdentityCtx(ctx)).
+			Where("id IN ?", userIDs).
+			Select("id, iam_sub, name, nickname, username, tenant_id, org_id").Find(&users)
+		userNameMap = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), users)
 	}
 
 	type appResp struct {
@@ -245,9 +245,15 @@ func (h *MerchantInvoiceHandler) GetApplication(c *gin.Context) {
 	}
 	orders := h.loadOrderDetails(db, orderIDs)
 
-	// customer name
+	// customer name (#3302: 展示名经解析器)
 	var user models.User
-	db.Where("id = ?", app.UserID).Select("id, name").First(&user)
+	db.WithContext(database.IdentityCtx(ctx)).Where("id = ?", app.UserID).
+		Select("id, iam_sub, name, nickname, username, tenant_id, org_id").First(&user)
+	customerDisplay := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, app.TenantID), displayAudience(ctx), []models.User{user})
+	customerName := customerDisplay[user.ID]
+	if customerName == "" {
+		customerName = user.Name
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
@@ -263,7 +269,7 @@ func (h *MerchantInvoiceHandler) GetApplication(c *gin.Context) {
 			"replied_at":    app.RepliedAt,
 			"created_at":    app.CreatedAt,
 			"merchant_name": merchant.Name,
-			"customer_name": user.Name,
+			"customer_name": customerName,
 			"orders":        orders,
 		},
 	})

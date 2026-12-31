@@ -122,6 +122,26 @@ func GetOrders(c *gin.Context) {
 		ActualRentAmount   *float64 `json:"actual_rent_amount,omitempty"`
 		CoverImage         string   `json:"cover_image"`
 	}
+	// #3302：批量解析列表买家展示名（受众按当前请求；每租户一次 LoadTenantNicknames）。
+	orderUserIDs := make([]string, 0, len(orders))
+	seenOrderUser := map[string]bool{}
+	for _, o := range orders {
+		if o.UserID != "" && !seenOrderUser[o.UserID] {
+			seenOrderUser[o.UserID] = true
+			orderUserIDs = append(orderUserIDs, o.UserID)
+		}
+	}
+	userNameByID := map[string]string{}
+	if len(orderUserIDs) > 0 {
+		var orderUsers []models.User
+		if err := db.WithContext(database.IdentityCtx(ctx)).
+			Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+			Where("id IN ?", orderUserIDs).Find(&orderUsers).Error; err != nil {
+			log.Printf("[GetOrders] WARN: load users for display_name failed: %v", err)
+		} else {
+			userNameByID = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), orderUsers)
+		}
+	}
 	list := make([]orderListItem, 0, len(orders))
 	storageSvc := services.MediaStorageFromContext(c)
 	for _, o := range orders {
@@ -148,10 +168,7 @@ func GetOrders(c *gin.Context) {
 				}
 			}
 		}
-		var user models.User
-		if err := db.Raw("SELECT name FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&user).Error; err == nil {
-			item.UserName = user.Name
-		}
+		item.UserName = userNameByID[o.UserID]
 		var settlement models.Settlement
 		if err := db.Where("order_id = ?", o.ID).Order("created_at DESC").First(&settlement).Error; err == nil {
 			item.ActualRentAmount = models.ToYuanPtr(&settlement.ActualRentAmount)
@@ -610,6 +627,13 @@ func GetOrder(c *gin.Context) {
 			})
 		} else if iamErr != nil {
 			log.Printf("[OrderDetail] IAM GetUser failed for iam_sub=%s: %v (local cache may be stale)", userIAMSub, iamErr)
+		}
+	}
+
+	// #3302：展示名经解析器（staff=组织昵称→个人姓名；customer=个人昵称→个人姓名）。
+	if user.ID != "" {
+		if resolved := loadDisplayNames(c.Request.Context(), db, displayTenantIDFor(c.Request.Context(), order.TenantID), displayAudience(c.Request.Context()), []models.User{user}); resolved[user.ID] != "" {
+			userName = resolved[user.ID]
 		}
 	}
 
@@ -1775,18 +1799,45 @@ func GetOrderLogs(c *gin.Context) {
 	}
 	logs := []logEntry{}
 
-	// Resolve customer name for log display (fallback: "顾客")
+	// Resolve customer display name for log display (fallback: "顾客")
+	audience := displayAudience(ctx)
 	customerName := "顾客"
 	var customer models.User
 	if order.UserID != "" {
-		if err := db.Where("id = ?", order.UserID).First(&customer).Error; err == nil && customer.Name != "" {
-			customerName = customer.Name
+		if err := db.Where("id = ?", order.UserID).First(&customer).Error; err == nil {
+			names := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, order.TenantID), audience, []models.User{customer})
+			if names[customer.ID] != "" {
+				customerName = names[customer.ID]
+			}
 		}
 	}
+	// #3302：批量预解析 ChangedBy 操作人（按受众；system/占位语义保留）。
+	var logHistory []models.OrderStatusHistory
+	db.Where("order_id = ?", orderID).Order("changed_at ASC").Find(&logHistory)
+	var logOrderLogs []models.OrderLog
+	db.Where("order_id = ?", orderID).Order("created_at DESC").Find(&logOrderLogs)
+	changedByIDs := make([]string, 0)
+	for _, h := range logHistory {
+		if h.ChangedBy != nil && *h.ChangedBy != "" {
+			changedByIDs = append(changedByIDs, *h.ChangedBy)
+		}
+	}
+	for _, ol := range logOrderLogs {
+		if ol.OperatorID != nil && *ol.OperatorID != "" {
+			changedByIDs = append(changedByIDs, *ol.OperatorID)
+		}
+	}
+	if customer.ID != "" {
+		changedByIDs = append(changedByIDs, customer.ID, customer.IAMSub)
+	}
+	resolvedOperatorNames := loadDisplayNamesByIDs(ctx, db, changedByIDs)
 
 	// resolveOperatorName resolves a name for a ChangedBy reference (local user id or IAM sub).
-	// Priority: local by id → local by iam_sub → IAM fetch (+ cache update) → fallback.
+	// Priority: shared display-name resolver → local by id → local by iam_sub → IAM fetch (+ cache update) → fallback.
 	resolveOperatorName := func(changedBy string) string {
+		if n := resolvedOperatorNames[changedBy]; n != "" {
+			return n
+		}
 		// 1. Local by id (ChangedBy stores local user id in most flows)
 		var operator models.User
 		if err := db.Where("id = ?", changedBy).First(&operator).Error; err == nil && operator.ID != "" {

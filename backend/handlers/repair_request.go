@@ -65,7 +65,7 @@ func (h *RepairRequestHandler) List(c *gin.Context) {
 	}
 
 	query.Order("created_at DESC").Find(&requests)
-	enriched := enrichRepairRequestList(db, requests)
+	enriched := enrichRepairRequestList(ctx, db, requests)
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": enriched}})
 }
 
@@ -90,7 +90,7 @@ func merchantSiteIDsForTechnician(ctx context.Context, db *gorm.DB) ([]string, e
 
 // enrichRepairRequestList enriches a slice of RepairRequests with resolved names
 // for instrument, site, and merchant using batch lookups to avoid N+1 queries.
-func enrichRepairRequestList(db *gorm.DB, requests []models.RepairRequest) []gin.H {
+func enrichRepairRequestList(ctx context.Context, db *gorm.DB, requests []models.RepairRequest) []gin.H {
 	if len(requests) == 0 {
 		return []gin.H{}
 	}
@@ -151,6 +151,18 @@ func enrichRepairRequestList(db *gorm.DB, requests []models.RepairRequest) []gin
 			userMap[u.IAMSub] = u
 		}
 	}
+	// #3302：按当前请求受众解析报修人展示名（每 (租户,用户) 一次，禁止 N+1 昵称查询）。
+	reporterNameCache := map[string]string{}
+	resolveReporter := func(r models.RepairRequest, u models.User) string {
+		key := r.TenantID + "|" + u.ID
+		if n, ok := reporterNameCache[key]; ok {
+			return n
+		}
+		tid := displayTenantIDFor(ctx, r.TenantID)
+		names := loadDisplayNames(ctx, db, tid, displayAudience(ctx), []models.User{u})
+		reporterNameCache[key] = names[u.ID]
+		return names[u.ID]
+	}
 
 	// Batch lookup RepairTransitOrder for transit fees and order number
 	reqIDs := make([]string, len(requests))
@@ -194,13 +206,7 @@ func enrichRepairRequestList(db *gorm.DB, requests []models.RepairRequest) []gin
 
 		reporterName := ""
 		if u, ok := userMap[r.UserID]; ok {
-			reporterName = u.Name
-			if reporterName == "" {
-				reporterName = u.Username
-			}
-			if reporterName == "" {
-				reporterName = u.Phone
-			}
+			reporterName = resolveReporter(r, u)
 		}
 
 		result[i] = gin.H{
@@ -281,7 +287,7 @@ func (h *RepairRequestHandler) Get(c *gin.Context) {
 		return
 	}
 
-	instrumentSN, instrumentType, brand, model, siteName, siteAddress, sitePhone, merchantName, reporterName := resolveRepairMeta(db, req)
+	instrumentSN, instrumentType, brand, model, siteName, siteAddress, sitePhone, merchantName, reporterName := resolveRepairMeta(ctx, db, req)
 
 	// Look up transit order for this repair request
 	var transitOrder models.RepairTransitOrder
@@ -433,7 +439,7 @@ func (h *RepairRequestHandler) ListRecords(c *gin.Context) {
 			workerIDs = append(workerIDs, r.WorkerID)
 		}
 	}
-	workerNameMap := resolveUserNamesByIAMSub(db, workerIDs)
+	workerNameMap := resolveUserNamesByIAMSub(ctx, db, workerIDs)
 
 	result := make([]gin.H, len(records))
 	for i, r := range records {
@@ -1260,7 +1266,7 @@ func (h *RepairRequestHandler) RejectRequote(c *gin.Context) {
 // resolveRepairMeta enriches a RepairRequest with resolved names for instrument, site,
 // merchant, and reporter. All lookups are best-effort (errors silently return empty strings).
 // Shared by the Get and List handlers.
-func resolveRepairMeta(db *gorm.DB, req models.RepairRequest) (instrumentSN, instrumentType, brand, model, siteName, siteAddress, sitePhone, merchantName, reporterName string) {
+func resolveRepairMeta(ctx context.Context, db *gorm.DB, req models.RepairRequest) (instrumentSN, instrumentType, brand, model, siteName, siteAddress, sitePhone, merchantName, reporterName string) {
 	if req.UserInstrumentID != "" {
 		var ui models.UserInstrument
 		if err := db.Where("id = ?", req.UserInstrumentID).First(&ui).Error; err == nil {
@@ -1290,13 +1296,9 @@ func resolveRepairMeta(db *gorm.DB, req models.RepairRequest) (instrumentSN, ins
 	if req.UserID != "" {
 		var user models.User
 		if err := database.GetDB().Where("iam_sub = ?", req.UserID).First(&user).Error; err == nil {
-			reporterName = user.Name
-			if reporterName == "" {
-				reporterName = user.Username
-			}
-			if reporterName == "" {
-				reporterName = user.Phone
-			}
+			// #3302：按请求受众解析（staff=组织昵称→个人姓名；customer=个人昵称→个人姓名）。
+			names := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, req.TenantID), displayAudience(ctx), []models.User{user})
+			reporterName = names[user.ID]
 		}
 	}
 

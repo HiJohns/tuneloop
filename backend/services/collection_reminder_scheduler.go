@@ -106,7 +106,17 @@ func (s *CollectionReminderScheduler) remindOrder(rec models.OrderPaymentRecord)
 	customerPhone := ""
 	var customer models.User
 	if err := s.db.Where("id = ?", order.UserID).First(&customer).Error; err == nil {
-		customerName = customer.Name
+		// #3302：催缴通知发送给网点员工/商户管理员（staff 受众），按订单租户解析展示名。
+		orgNick := ""
+		if nick, err := LoadTenantNicknames(s.db, order.TenantID, []string{customer.ID}); err != nil {
+			log.Printf("[CollectionReminderScheduler] WARN: load tenant nickname failed (tenant=%s user=%s): %v", order.TenantID, customer.ID, err)
+		} else {
+			orgNick = nick[customer.ID]
+		}
+		customerName = ResolveDisplayName(customer, orgNick, AudienceStaff)
+		if customerName == "" {
+			customerName = customer.Name
+		}
 		customerPhone = customer.Phone
 	}
 	outTradeNo := ""

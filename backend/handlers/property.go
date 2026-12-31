@@ -69,10 +69,15 @@ func (h *PropertyHandler) ListProperties(c *gin.Context) {
 				if name, ok := userCache[opt.SubmitterID]; ok {
 					submitterName = name
 				} else {
-					var user struct{ Name string }
-					if err := db.Table("users").Where("iam_sub = ?", opt.SubmitterID).Select("name").First(&user).Error; err == nil {
-						submitterName = user.Name
-						userCache[opt.SubmitterID] = user.Name
+					var user models.User
+					if err := db.Table("users").Where("iam_sub = ?", opt.SubmitterID).
+						Select("id, iam_sub, name, nickname, username, tenant_id, org_id").First(&user).Error; err == nil {
+						names := loadDisplayNamesByIDs(c.Request.Context(), db, []string{user.ID, opt.SubmitterID})
+						submitterName = names[user.ID]
+						if submitterName == "" {
+							submitterName = names[opt.SubmitterID]
+						}
+						userCache[opt.SubmitterID] = submitterName
 					}
 				}
 			}

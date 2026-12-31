@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -30,6 +31,15 @@ func GenerateAssessmentReport(db *gorm.DB, orderID string, c *gin.Context) ([]by
 	var user models.User
 	if err := db.Where("id = ?", order.UserID).First(&user).Error; err != nil {
 		return nil, fmt.Errorf("user not found: %w", err)
+	}
+	reportCtx := context.Background()
+	if c != nil && c.Request != nil {
+		reportCtx = c.Request.Context()
+	}
+	reportNames := loadDisplayNames(reportCtx, db, displayTenantIDFor(reportCtx, order.TenantID), displayAudience(reportCtx), []models.User{user})
+	customerDisplayName := reportNames[user.ID]
+	if customerDisplayName == "" {
+		customerDisplayName = user.Name
 	}
 
 	// Create PDF
@@ -64,7 +74,7 @@ func GenerateAssessmentReport(db *gorm.DB, orderID string, c *gin.Context) ([]by
 	pdf.Ln(10)
 
 	pdf.SetFont("Arial", "", 12)
-	pdf.Cell(40, 8, fmt.Sprintf("用户: %s", user.Name))
+	pdf.Cell(40, 8, fmt.Sprintf("用户: %s", customerDisplayName))
 	pdf.Ln(8)
 	startDate := ""
 	if order.StartDate != nil {

@@ -25,6 +25,7 @@ type platformStaffItem struct {
 	ID           string `json:"id"`
 	IAMSub       string `json:"iam_sub"`
 	Name         string `json:"name"`
+	DisplayName  string `json:"display_name"`
 	Phone        string `json:"phone"`
 	Username     string `json:"username"`
 	Status       string `json:"status"`
@@ -98,12 +99,14 @@ func (h *PlatformStaffHandler) List(c *gin.Context) {
 		}
 	}
 
+	displayNames := loadDisplayNamesForUsers(ctx, db, platformTenantIDFor(ctx), displayAudience(ctx), users)
 	list := make([]platformStaffItem, 0, len(users))
 	for _, u := range users {
 		list = append(list, platformStaffItem{
 			ID:           u.ID,
 			IAMSub:       u.IAMSub,
 			Name:         u.Name,
+			DisplayName:  displayNames[u.ID],
 			Phone:        u.Phone,
 			Username:     u.Username,
 			Status:       u.Status,

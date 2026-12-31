@@ -116,6 +116,8 @@ func (h *AppealHandler) ListAppeals(c *gin.Context) {
 	for _, u := range users {
 		userMap[u.ID] = u
 	}
+	// #3302：按当前请求受众解析展示名（/appeals staff；/user/appeals customer→个人昵称）。
+	userNameMap := loadDisplayNamesForUsers(ctx, db, middleware.GetTenantID(ctx), displayAudience(ctx), users)
 
 	for _, a := range appeals {
 		item := appealItem{Appeal: a}
@@ -129,7 +131,7 @@ func (h *AppealHandler) ListAppeals(c *gin.Context) {
 						item.CategoryName = inst.CategoryName
 					}
 					if u, ok := userMap[o.UserID]; ok {
-						item.UserName = u.Name
+						item.UserName = userNameMap[u.ID]
 					}
 				}
 			}
@@ -193,7 +195,8 @@ func (h *AppealHandler) GetAppeal(c *gin.Context) {
 
 		var user models.User
 		if err := db.Where("id = ?", order.UserID).First(&user).Error; err == nil {
-			data.UserName = user.Name
+			appealNames := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, order.TenantID), displayAudience(ctx), []models.User{user})
+			data.UserName = appealNames[user.ID]
 		}
 	}
 

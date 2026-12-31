@@ -548,41 +548,11 @@ func isAssignedTechnician(rr *models.RepairRequest, uid string, db *gorm.DB) boo
 	return false
 }
 
-// resolveUserNamesByAnyID（#2120）：按 id/iam_sub 双键批量解析用户名
-// （ListTasks 行与详情时间线操作者共用；豁免租户作用域——零租户顾客行 #2078 同族）。
-func resolveUserNamesByAnyID(db *gorm.DB, ids []string) map[string]string {
-	nameByUser := map[string]string{}
-	clean := make([]string, 0, len(ids))
-	seen := map[string]bool{}
-	for _, id := range ids {
-		if id == "" || id == "system" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		clean = append(clean, id)
-	}
-	if len(clean) == 0 {
-		return nameByUser
-	}
-	var us []models.User
-	if err := db.WithContext(database.IdentityCtx(context.Background())).
-		Where("id IN ? OR iam_sub IN ?", clean, clean).
-		Select("id, iam_sub, name, nickname, username").Find(&us).Error; err == nil {
-		for _, u := range us {
-			n := u.Name
-			if n == "" {
-				n = u.Nickname
-			}
-			if n == "" {
-				n = u.Username
-			}
-			nameByUser[u.ID] = n
-			if u.IAMSub != "" {
-				nameByUser[u.IAMSub] = n
-			}
-		}
-	}
-	return nameByUser
+// resolveUserNamesByAnyID（#2120/#3302）：按 id/iam_sub 双键批量解析展示名。
+// 只委托 display_name.go 的适配层（解析优先级唯一 owner = services.ResolveDisplayName，
+// 受众由请求上下文判定：staff=组织昵称→个人姓名；customer=个人昵称→个人姓名）。
+func resolveUserNamesByAnyID(ctx context.Context, db *gorm.DB, ids []string) map[string]string {
+	return loadDisplayNamesByIDs(ctx, db, ids)
 }
 
 // resolveCustomerPhonesByAnyID（#3728）：按 id/iam_sub 双键批量解析顾客手机号
@@ -923,7 +893,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	}
 	// #2122：指派维修师名（寄件面板「收件人」）+ 顾客收件信息（寄回面板目的地）
 	if rr.TechnicianID != nil && *rr.TechnicianID != "" {
-		names := resolveUserNamesByAnyID(db, []string{*rr.TechnicianID})
+		names := resolveUserNamesByAnyID(ctx, db, []string{*rr.TechnicianID})
 		if n := names[*rr.TechnicianID]; n != "" {
 			data["technician"] = gin.H{"id": *rr.TechnicianID, "name": n}
 		}
@@ -931,7 +901,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	if rr.UserID != "" {
 		custName := ""
 		custPhone := ""
-		if names := resolveUserNamesByAnyID(db, []string{rr.UserID}); names[rr.UserID] != "" {
+		if names := resolveUserNamesByAnyID(ctx, db, []string{rr.UserID}); names[rr.UserID] != "" {
 			custName = names[rr.UserID]
 		}
 		var cu models.User
@@ -972,7 +942,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	for _, t := range timeline {
 		workerIDs = append(workerIDs, t.WorkerID)
 	}
-	opNames := resolveUserNamesByAnyID(db, workerIDs)
+	opNames := resolveUserNamesByAnyID(ctx, db, workerIDs)
 	tl := make([]map[string]interface{}, 0, len(timeline))
 	for _, t := range timeline {
 		b, _ := json.Marshal(t)
@@ -1195,7 +1165,7 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	if rr.TechnicianID != nil {
 		fromTech = *rr.TechnicianID
 	}
-	names := resolveUserNamesByAnyID(db, []string{fromTech, body.TechnicianID})
+	names := resolveUserNamesByAnyID(ctx, db, []string{fromTech, body.TechnicianID})
 	fromName := names[fromTech]
 	if fromName == "" {
 		fromName = fromTech
@@ -2433,7 +2403,7 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 			userIDs = append(userIDs, rr.UserID)
 		}
 	}
-	nameByUser := resolveUserNamesByAnyID(db, userIDs)
+	nameByUser := resolveUserNamesByAnyID(ctx, db, userIDs)
 	// #3728：批量回填只读 customer_phone（与详情 customer.phone 同源）
 	phoneByUser := resolveCustomerPhonesByAnyID(db, userIDs)
 	rows := make([]gin.H, 0, len(list))

@@ -91,6 +91,29 @@ func ListMerchantOrders(c *gin.Context) {
 	// creating a new one (with a new client-credentials token) per order.
 	iamClient := services.NewIAMClient()
 
+	// #3302：批量解析买家展示名（受众按请求；每租户一次 LoadTenantNicknames）。
+	buyerDisplay := map[string]string{}
+	if len(orders) > 0 {
+		ids := make([]string, 0, len(orders))
+		seen := map[string]bool{}
+		for _, o := range orders {
+			if o.UserID != "" && !seen[o.UserID] {
+				seen[o.UserID] = true
+				ids = append(ids, o.UserID)
+			}
+		}
+		if len(ids) > 0 {
+			var buyers []models.User
+			if err := db.WithContext(database.IdentityCtx(ctx)).
+				Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+				Where("id IN ?", ids).Find(&buyers).Error; err != nil {
+				log.Printf("[ListMerchantOrders] WARN: load buyers for display_name failed: %v", err)
+			} else {
+				buyerDisplay = loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), buyers)
+			}
+		}
+	}
+
 	// #1791 T3 R2 H6: N+1 优化——一次 IN 查询所有买家 face 状态 + 一次批量查
 	// 最新批次，构造 user_id → id_verify_status 映射（禁止逐行查批次表）。
 	verifyStatusMap := map[string]string{}
@@ -140,10 +163,7 @@ func ListMerchantOrders(c *gin.Context) {
 		}
 		// Resolve user name
 		if o.UserID != "" {
-			var name string
-			if err := db.Raw("SELECT COALESCE(NULLIF(name,''), COALESCE(NULLIF(username,''), phone)) FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&name).Error; err == nil && name != "" {
-				item.UserName = name
-			}
+			item.UserName = buyerDisplay[o.UserID]
 			// Fallback: IAM lookup if local user has no name (use raw SQL to bypass tenant scoping)
 			if item.UserName == "" {
 				var iamSub string

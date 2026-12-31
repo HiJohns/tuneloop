@@ -672,15 +672,17 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
+	createdDisplay := loadDisplayNames(ctx, db, displayTenantIDFor(ctx, user.TenantID), services.AudienceStaff, []models.User{user})
 	respData := gin.H{
-		"id":         user.ID,
-		"username":   user.Username,
-		"name":       user.Name,
-		"phone":      user.Phone,
-		"email":      user.Email,
-		"position":   user.Position,
-		"created_at": user.CreatedAt,
-		"updated_at": user.UpdatedAt,
+		"id":           user.ID,
+		"username":     user.Username,
+		"name":         user.Name,
+		"display_name": createdDisplay[user.ID],
+		"phone":        user.Phone,
+		"email":        user.Email,
+		"position":     user.Position,
+		"created_at":   user.CreatedAt,
+		"updated_at":   user.UpdatedAt,
 	}
 	if initialPassword != "" {
 		respData["initial_password"] = initialPassword
@@ -1476,6 +1478,11 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 		}
 	}
 
+	detailTenant := displayTenantIDFor(ctx, readTenantID)
+	if detailTenant == "" {
+		detailTenant = displayTenantIDFor(ctx, user.TenantID)
+	}
+	detailDisplay := loadDisplayNames(ctx, db, detailTenant, displayAudience(ctx), []models.User{*user})
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "success",
@@ -1483,6 +1490,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"id":               user.ID,
 			"iam_sub":          user.IAMSub,
 			"name":             user.Name,
+			"display_name":     detailDisplay[user.ID],
 			"org_nickname":     orgNickname,
 			"username":         user.Username,
 			"phone":            user.Phone,
@@ -3104,11 +3112,12 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 	}
 
 	conflictList := make([]gin.H, 0, len(users)+1)
+	conflictDisplay := loadDisplayNamesForUsers(ctx, db, tenantID, displayAudience(ctx), users)
 	for _, u := range users {
 		// #2734：商户名按组织锚解析（同一租户多商户时歧义 → ""），避免取到任意/他人商户名。
 		merchantName := resolveMerchantNameByScope(db, u.TenantID, u.OrgID)
 		conflictList = append(conflictList, gin.H{
-			"id": u.ID, "name": u.Name,
+			"id": u.ID, "name": u.Name, "display_name": conflictDisplay[u.ID],
 			"username_masked": services.MaskUsername(u.Username),
 			"phone_masked":    services.MaskPhone(u.Phone),
 			"email_masked":    services.MaskEmail(u.Email),

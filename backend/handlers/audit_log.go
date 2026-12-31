@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -75,16 +76,53 @@ func enrichAuditLogs(ctx context.Context, logs []models.AuditLog) {
 	}
 	db := database.GetDB().WithContext(ctx)
 	var users []models.User
-	db.Select("iam_sub, name").Where("iam_sub IN ?", missing).Find(&users)
-	nameMap := map[string]string{}
+	if err := db.WithContext(database.IdentityCtx(ctx)).
+		Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+		Where("iam_sub IN ?", missing).Find(&users).Error; err != nil {
+		log.Printf("[AuditLog] WARN: load users for actor_name failed: %v", err)
+		return
+	}
+	userBySub := map[string]models.User{}
 	for _, u := range users {
-		if u.Name != "" {
-			nameMap[u.IAMSub] = u.Name
+		userBySub[u.IAMSub] = u
+	}
+	// 按日志租户分组批量解析（每租户一次 LoadTenantNicknames）。
+	usersByTenant := map[string][]models.User{}
+	for _, lg := range logs {
+		if lg.ActorName != "" || lg.UserID == "" {
+			continue
+		}
+		u, ok := userBySub[lg.UserID]
+		if !ok {
+			continue
+		}
+		tid := displayTenantIDFor(ctx, lg.TenantID)
+		seen := false
+		for _, ex := range usersByTenant[tid] {
+			if ex.ID == u.ID {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			usersByTenant[tid] = append(usersByTenant[tid], u)
+		}
+	}
+	nameMap := map[string]string{}
+	for tid, group := range usersByTenant {
+		resolved := loadDisplayNames(ctx, db, tid, displayAudience(ctx), group)
+		for _, u := range group {
+			n := resolved[u.ID]
+			nameMap[u.ID+"|"+tid] = n
+			if u.IAMSub != "" {
+				nameMap[u.IAMSub+"|"+tid] = n
+			}
 		}
 	}
 	for i := range logs {
 		if logs[i].ActorName == "" {
-			if n, ok := nameMap[logs[i].UserID]; ok {
+			tid := displayTenantIDFor(ctx, logs[i].TenantID)
+			if n, ok := nameMap[logs[i].UserID+"|"+tid]; ok && n != "" {
 				logs[i].ActorName = n
 			}
 		}

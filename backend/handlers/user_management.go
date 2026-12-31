@@ -368,7 +368,13 @@ func userDetail(u models.User, db *gorm.DB) gin.H {
 	}
 	points, _ := services.GetUserPointsBalance(db, u.ID)
 	s := userSummary(u, levelNames, points)
+	detailCtx := context.Background()
+	if db.Statement != nil && db.Statement.Context != nil {
+		detailCtx = db.Statement.Context
+	}
+	detailDisplay := loadDisplayNames(detailCtx, db, displayTenantIDFor(detailCtx, u.TenantID), displayAudience(detailCtx), []models.User{u})
 	s["name"] = u.Name
+	s["display_name"] = detailDisplay[u.ID]
 	s["email"] = u.Email
 	s["nickname"] = u.Nickname
 	s["is_shadow"] = u.IsShadow

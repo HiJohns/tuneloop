@@ -189,11 +189,13 @@ func (h *SiteHandler) GetSiteDetail(c *gin.Context) {
 			if displayContact == "" {
 				displayContact = user.Phone
 			}
+			siteDisplay := loadDisplayNames(c.Request.Context(), db, tenantForDisplayRow(site.TenantID, middleware.GetTenantID(c.Request.Context())), displayAudience(c.Request.Context()), []models.User{*user})
 			m := map[string]interface{}{
-				"id":    user.ID,
-				"name":  user.Name,
-				"email": user.Email,
-				"phone": user.Phone,
+				"id":           user.ID,
+				"name":         user.Name,
+				"display_name": siteDisplay[user.ID],
+				"email":        user.Email,
+				"phone":        user.Phone,
 			}
 			managerInfo = &m
 		}
@@ -1245,7 +1247,8 @@ func (h *SiteHandler) GetSiteTree(c *gin.Context) {
 		if site.ManagerID != nil {
 			user, err := lookupOrSyncManager(c, db, site.ManagerID.String())
 			if err == nil && user != nil {
-				m := map[string]interface{}{"id": user.ID, "name": user.Name}
+				treeDisplay := loadDisplayNames(c.Request.Context(), db, tenantForDisplayRow(site.TenantID, tenantID), displayAudience(c.Request.Context()), []models.User{*user})
+				m := map[string]interface{}{"id": user.ID, "name": user.Name, "display_name": treeDisplay[user.ID]}
 				manager = &m
 			}
 		}

@@ -51,12 +51,58 @@ func marshalExperience(exp []technicianExperience) string {
 	return string(b)
 }
 
-func technicianNameByUserID(db *gorm.DB, userID string) string {
-	var u models.User
-	if err := db.Select("name").Where("id = ?", userID).First(&u).Error; err == nil {
-		return u.Name
+func technicianNameByUserID(ctx context.Context, db *gorm.DB, userID string) string {
+	if strings.TrimSpace(userID) == "" {
+		return ""
 	}
-	return ""
+	names := loadDisplayNamesByIDs(ctx, db, []string{userID})
+	return names[userID]
+}
+
+// technicianDisplayNames 批量解析技师展示名（按受众；每租户一次 LoadTenantNicknames）。
+func technicianDisplayNames(ctx context.Context, db *gorm.DB, rows []models.TechnicianProfile) map[string]string {
+	out := make(map[string]string, len(rows))
+	if len(rows) == 0 {
+		return out
+	}
+	ids := make([]string, 0, len(rows))
+	tenantByUser := map[string]string{}
+	for _, p := range rows {
+		if p.UserID == "" {
+			continue
+		}
+		if _, ok := tenantByUser[p.UserID]; !ok {
+			ids = append(ids, p.UserID)
+			tenantByUser[p.UserID] = p.TenantID
+		}
+	}
+	if len(ids) == 0 {
+		return out
+	}
+	var users []models.User
+	if err := db.WithContext(database.IdentityCtx(ctx)).
+		Select("id, iam_sub, name, nickname, username, tenant_id, org_id").
+		Where("id IN ?", ids).Find(&users).Error; err != nil {
+		log.Printf("[TechnicianProfile] WARN: load users for display_name failed: %v", err)
+		return out
+	}
+	groups := map[string][]models.User{}
+	for _, u := range users {
+		tid := tenantByUser[u.ID]
+		if isNilAttribution(tid) {
+			tid = displayTenantIDFor(ctx, u.TenantID)
+		}
+		if isNilAttribution(tid) {
+			tid = ""
+		}
+		groups[tid] = append(groups[tid], u)
+	}
+	for tid, group := range groups {
+		for id, name := range loadDisplayNames(ctx, db, tid, displayAudience(ctx), group) {
+			out[id] = name
+		}
+	}
+	return out
 }
 
 // technicianThumbURL 由原图 URL 推导缩略图 URL（#2049，`{base}_thumb.jpg`）。
@@ -138,11 +184,12 @@ func (h *TechnicianProfileHandler) List(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list technician profiles"})
 		return
 	}
+	displayNames := technicianDisplayNames(ctx, db, rows)
 	list := make([]gin.H, 0, len(rows))
 	for _, p := range rows {
 		list = append(list, gin.H{
 			"id": p.ID, "user_id": p.UserID, "tenant_id": p.TenantID,
-			"name":  technicianNameByUserID(db, p.UserID),
+			"name":  displayNames[p.UserID],
 			"photo": p.Photo, "photo_thumb": technicianThumbURL(p.Photo), "bio": p.Bio, "experience": p.Experience,
 			"status": p.Status, "created_at": p.CreatedAt, "updated_at": p.UpdatedAt,
 		})
@@ -180,9 +227,10 @@ func (h *TechnicianProfileHandler) Options(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list technician options"})
 		return
 	}
+	displayNames := technicianDisplayNames(ctx, db, rows)
 	list := make([]gin.H, 0, len(rows))
 	for _, p := range rows {
-		list = append(list, gin.H{"id": p.UserID, "name": technicianNameByUserID(db, p.UserID)})
+		list = append(list, gin.H{"id": p.UserID, "name": displayNames[p.UserID]})
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
 }
@@ -599,6 +647,7 @@ func (h *TechnicianProfileHandler) PublicList(c *gin.Context) {
 			avatarByUser[u.ID] = u.AvatarURL
 		}
 	}
+	publicNames := technicianDisplayNames(ctx, db, rows)
 	list := make([]gin.H, 0, len(rows))
 	for _, p := range rows {
 		// 展示图：优先档案照，回退头像；缩略图仅对 technician_ 键有效（否则用展示图本身）
@@ -610,7 +659,7 @@ func (h *TechnicianProfileHandler) PublicList(c *gin.Context) {
 		}
 		list = append(list, gin.H{
 			"technician_id": p.UserID, // 与 Create(锁定) / select-technician 口径一致（users.id）
-			"name":          technicianNameByUserID(db, p.UserID),
+			"name":          publicNames[p.UserID],
 			"avatar":        photo,
 			"avatar_thumb":  thumb,
 			"bio":           p.Bio,
@@ -639,7 +688,7 @@ func (h *TechnicianProfileHandler) PublicGet(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"technician_id": p.UserID,
-		"name":          technicianNameByUserID(db, p.UserID),
+		"name":          technicianNameByUserID(ctx, db, p.UserID),
 		"avatar":        p.Photo,
 		"avatar_thumb":  technicianThumbURL(p.Photo),
 		"bio":           p.Bio,

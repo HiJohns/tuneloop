@@ -151,6 +151,15 @@ func GetInstrumentActivityLog(c *gin.Context) {
 		}
 	}
 
+	// #3302：批量解析操作人展示名（ChangedBy 可能是 users.id 或 IAM sub；system/空保持原样）。
+	operatorIDs := make([]string, 0, len(allHistory))
+	for _, h := range allHistory {
+		if h.ChangedBy != nil && *h.ChangedBy != "" {
+			operatorIDs = append(operatorIDs, *h.ChangedBy)
+		}
+	}
+	operatorNames := loadDisplayNamesByIDs(ctx, db, operatorIDs)
+
 	// Build sessions
 	var sessions []activitySession
 	for _, o := range orders {
@@ -195,7 +204,14 @@ func GetInstrumentActivityLog(c *gin.Context) {
 
 			operator := ""
 			if h.ChangedBy != nil {
-				operator = *h.ChangedBy
+				raw := strings.TrimSpace(*h.ChangedBy)
+				if raw == "system" || raw == "" {
+					operator = raw
+				} else if resolved := operatorNames[raw]; resolved != "" {
+					operator = resolved
+				} else {
+					operator = raw
+				}
 			}
 
 			events = append(events, activityEvent{

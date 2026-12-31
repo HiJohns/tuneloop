@@ -30,9 +30,11 @@ type PersonnelHandler struct{}
 func NewPersonnelHandler() *PersonnelHandler { return &PersonnelHandler{} }
 
 type personnelRow struct {
-	ID           string `json:"id"` // = UserID（兼容既有行操作对 record.id 的依赖）
-	UserID       string `json:"user_id"`
-	Name         string `json:"name"`
+	ID     string `json:"id"` // = UserID（兼容既有行操作对 record.id 的依赖）
+	UserID string `json:"user_id"`
+	Name   string `json:"name"`
+	// #3302：只读工作场景展示名（组织昵称 → 个人姓名），Name 保持个人姓名（编辑回填安全）。
+	DisplayName  string `json:"display_name"`
 	Phone        string `json:"phone"`
 	Email        string `json:"email"`
 	Position     string `json:"position"`
@@ -48,6 +50,9 @@ type personnelRow struct {
 	// 该行按 membership 展示但归属未回填，PC 列表须显示「归属缺失」标记。
 	// 由 assemblePersonnel（商户/网点视图）与 personnelSystemView（系统视图）同源填充。
 	AttributionMissing bool `json:"attribution_missing"`
+
+	// tenantID 仅行内使用：该行应解析组织昵称的目标租户（不序列化）。
+	tenantID string
 }
 
 // List GET /api/admin/personnel
@@ -109,6 +114,9 @@ func (h *PersonnelHandler) List(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query personnel: " + err.Error()})
 		return
 	}
+
+	// #3302：工作场景展示名（组织昵称 → 个人姓名），按行目标租户批量解析。
+	resolvePersonnelDisplayNames(ctx, db, rows, platformTenantIDFor(ctx))
 
 	// 分页（页面既有 page/page_size 契约；行数有限，内存切片即可）
 	total := len(rows)
@@ -227,7 +235,11 @@ func personnelMerchantView(db *gorm.DB, tid, keyword, siteFilter string, directO
 	if err := q.Find(&users).Error; err != nil {
 		return nil, fmt.Errorf("users query failed: %w", err)
 	}
-	return assemblePersonnel(users, sms, techIDs, mmRoles), nil
+	rows := assemblePersonnel(users, sms, techIDs, mmRoles)
+	for i := range rows {
+		rows[i].tenantID = tid
+	}
+	return rows, nil
 }
 
 // personnelSiteView 仅本网点成员（不含维修师傅）。
@@ -242,6 +254,7 @@ func personnelSiteView(db *gorm.DB, orgID, keyword, siteFilter string) ([]person
 	if scopeCtx == nil {
 		scopeCtx = context.Background()
 	}
+	viewTenant := middleware.GetTenantID(scopeCtx)
 	db = db.WithContext(database.ExplicitTenantScopeOnly(scopeCtx))
 
 	var sms []siteMembershipRow
@@ -283,7 +296,11 @@ func personnelSiteView(db *gorm.DB, orgID, keyword, siteFilter string) ([]person
 	if err := q.Find(&users).Error; err != nil {
 		return nil, fmt.Errorf("users query failed: %w", err)
 	}
-	return assemblePersonnel(users, sms, nil, nil), nil
+	rows := assemblePersonnel(users, sms, nil, nil)
+	for i := range rows {
+		rows[i].tenantID = viewTenant
+	}
+	return rows, nil
 }
 
 // personnelSystemView 平台员工（根组织 users，与 platform_staff.go 同源）∪ 中转网点成员。
@@ -313,6 +330,7 @@ func personnelSystemView(db *gorm.DB, rootOrgID, platformTenantID, keyword strin
 			Position: u.Position, Role: u.Role, Status: u.Status, IAMSub: u.IAMSub,
 			SiteName: "平台", Bio: u.Bio, Avatar: u.AvatarURL,
 			AttributionMissing: isNilAttribution(u.TenantID) || isNilAttribution(u.OrgID),
+			tenantID:           tenantForDisplayRow(u.TenantID, platformTenantID),
 		})
 	}
 
@@ -371,6 +389,7 @@ func personnelSystemView(db *gorm.DB, rootOrgID, platformTenantID, keyword strin
 				Position: u.Position, Role: u.Role, Status: u.Status, IAMSub: u.IAMSub,
 				SiteName: strings.Join(siteNames, ", "), Bio: u.Bio, Avatar: u.AvatarURL,
 				AttributionMissing: isNilAttribution(u.TenantID) || isNilAttribution(u.OrgID),
+				tenantID:           tenantForDisplayRow(u.TenantID, platformTenantID),
 			}
 			if len(roleNames) > 0 {
 				row.Role = strings.Join(roleNames, ",")
@@ -384,6 +403,71 @@ func personnelSystemView(db *gorm.DB, rootOrgID, platformTenantID, keyword strin
 		}
 	}
 	return rows, nil
+}
+
+// tenantForDisplayRow 行租户优先，缺失时回退给定租户。
+func tenantForDisplayRow(rowTenantID, fallbackTenant string) string {
+	tid := strings.TrimSpace(rowTenantID)
+	if isNilAttribution(tid) {
+		tid = strings.TrimSpace(fallbackTenant)
+	}
+	if isNilAttribution(tid) {
+		return ""
+	}
+	return tid
+}
+
+// resolvePersonnelDisplayNames 批量填充 personnelRow.DisplayName（一次用户查询 + 每租户一次昵称查询）。
+func resolvePersonnelDisplayNames(ctx context.Context, db *gorm.DB, rows []personnelRow, fallbackTenant string) {
+	if len(rows) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(rows))
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if r.UserID != "" && !seen[r.UserID] {
+			seen[r.UserID] = true
+			ids = append(ids, r.UserID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var users []models.User
+	if err := db.WithContext(database.IdentityCtx(ctx)).
+		Select("id, name, nickname, username, tenant_id, org_id").
+		Where("id IN ?", ids).Find(&users).Error; err != nil {
+		log.Printf("[Personnel] WARN: load users for display_name failed: %v", err)
+		return
+	}
+	userByID := make(map[string]models.User, len(users))
+	for _, u := range users {
+		userByID[u.ID] = u
+	}
+	groups := map[string][]models.User{}
+	rowTenant := make([]string, len(rows))
+	for i := range rows {
+		tid := strings.TrimSpace(rows[i].tenantID)
+		if isNilAttribution(tid) {
+			tid = strings.TrimSpace(fallbackTenant)
+		}
+		if isNilAttribution(tid) {
+			tid = ""
+		}
+		rowTenant[i] = tid
+		if u, ok := userByID[rows[i].UserID]; ok {
+			groups[tid] = append(groups[tid], u)
+		}
+	}
+	nameByID := map[string]string{}
+	for tid, group := range groups {
+		for id, name := range loadDisplayNames(ctx, db, tid, services.AudienceStaff, group) {
+			nameByID[id] = name
+		}
+	}
+	for i := range rows {
+		rows[i].DisplayName = nameByID[rows[i].UserID]
+	}
 }
 
 // assemblePersonnel 将用户 × 网点归属 × 师傅身份组装为一行一人（聚合网点名）。

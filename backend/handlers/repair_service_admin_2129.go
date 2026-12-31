@@ -82,7 +82,7 @@ func ListMerchantRepairServices(c *gin.Context) {
 			userIDs = append(userIDs, *rr.TechnicianID)
 		}
 	}
-	names := resolveUserNamesByAnyID(db, userIDs)
+	names := resolveUserNamesByAnyID(ctx, db, userIDs)
 	phones := map[string]string{}
 	if len(userIDs) > 0 {
 		var us []models.User

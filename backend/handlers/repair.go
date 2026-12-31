@@ -455,7 +455,7 @@ func (h *RepairHandler) ListRecords(c *gin.Context) {
 			workerIDs = append(workerIDs, r.WorkerID)
 		}
 	}
-	workerNames := resolveUserNamesByIAMSub(db, workerIDs)
+	workerNames := resolveUserNamesByIAMSub(ctx, db, workerIDs)
 
 	recordList := make([]gin.H, len(records))
 	for i, r := range records {
@@ -587,7 +587,7 @@ func (h *RepairHandler) ListAcceptanceRepairs(c *gin.Context) {
 			workerIDs = append(workerIDs, *inst.RepairWorkerID)
 		}
 	}
-	names := resolveUserNamesByIAMSub(db, workerIDs)
+	names := resolveUserNamesByIAMSub(ctx, db, workerIDs)
 
 	type acceptanceItem struct {
 		models.Instrument

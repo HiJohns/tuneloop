@@ -105,6 +105,25 @@ func (h *MerchantHandler) ListMerchants(c *gin.Context) {
 		}
 	}
 
+	// #3302：按商户目标租户批量解析管理员展示名（每租户一次 LoadTenantNicknames）。
+	ctx := c.Request.Context()
+	adminDisplayByTenant := map[string]map[string]string{}
+	adminByTenant := map[string][]models.User{}
+	seenAdmin := map[string]bool{}
+	for _, m := range merchants {
+		if u, ok := adminMap[m.AdminUID]; ok {
+			tid := tenantForDisplayRow(m.TenantID, middleware.GetTenantID(ctx))
+			key := tid + "|" + u.ID
+			if !seenAdmin[key] {
+				seenAdmin[key] = true
+				adminByTenant[tid] = append(adminByTenant[tid], u)
+			}
+		}
+	}
+	for tid, us := range adminByTenant {
+		adminDisplayByTenant[tid] = loadDisplayNames(ctx, db, tid, displayAudience(ctx), us)
+	}
+
 	// Build list with admin info
 	var list []gin.H
 	for _, m := range merchants {
@@ -126,7 +145,12 @@ func (h *MerchantHandler) ListMerchants(c *gin.Context) {
 			"updated_at":    m.UpdatedAt,
 		}
 		if u, ok := adminMap[m.AdminUID]; ok {
-			item["admin_name"] = u.Name
+			tid := tenantForDisplayRow(m.TenantID, middleware.GetTenantID(ctx))
+			adminName := adminDisplayByTenant[tid][u.ID]
+			if adminName == "" {
+				adminName = u.Name
+			}
+			item["admin_name"] = adminName
 			item["admin_email"] = u.Email
 			item["admin_phone"] = u.Phone
 		}

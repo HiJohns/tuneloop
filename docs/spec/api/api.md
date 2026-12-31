@@ -247,6 +247,26 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 - **展示与实名的单一口径**：展示用 `users.name`；实名审核用 `users.real_name`（平台员工按身份证审核填写，见 §8.11a.1 实名核身自拍采集与审核）。两者不得互写、不得互相覆盖——商户设定展示名必须写组织昵称，不得再改 `users.name` 或 IAM 账户名。
 - 字段落地：`org_nickname` 入参（管理入口）、绑定/合并链路、响应字段来源分别由后续子任务实现；本节只锁语义，不改任何现存端点的字段表。
 
+### 1.9 #3302 展示名字段注册表
+
+> 来源：#3302（S4 展示路径盘点与收敛）。所有展示名字段必须由 `backend/handlers/display_name.go` 调用 `services.ResolveDisplayName` 解析；`name` 保持个人姓名（`users.name`、可写），展示名使用只读 `display_name` 或纯展示字段。
+
+| 端点 | 字段 | 受众 | 来源 |
+|------|------|------|------|
+| `GET /api/admin/personnel`（三视图） | `display_name`（只读） | staff | 组织昵称 → 个人姓名；`name` 保持个人姓名 |
+| `GET /api/staff` / `GET /api/staff/members` | `display_name`（只读） | staff | 组织昵称 → 个人姓名 |
+| `GET /api/admin/staff/:id` | `display_name`（只读）；`name` 保持个人姓名；`org_nickname` 为本商户组织昵称回显 | staff | 组织昵称 → 个人姓名 |
+| `GET /api/admin/user-management/:id` | `display_name`（只读） | staff（namespace 跨租户） | 按被查看行目标租户解析组织昵称 → 个人姓名 |
+| `GET /api/merchant/orders`、订单详情/日志 | `user_name` / `customer` / `operator` | staff | 组织昵称 → 个人姓名；顾客调用日志接口按 customer 受众 |
+| `GET /api/instruments/:id/activity-log` | `operator` | staff | 组织昵称 → 个人姓名（保留 `system`） |
+| 维修记录 / 工单记录 / 维修服务详情 / 技师列表与公开详情 | `worker_name` / `technician.name` / `operator` | staff 或 customer（按请求） | staff=组织昵称 → 个人姓名；customer=个人昵称 → 个人姓名 |
+| 发票 / 定损报告 / 催缴通知 | `customer_name` / 报告「用户」/ 通知正文 | staff | 组织昵称 → 个人姓名 |
+| 审计日志回填 `actor_name`、属性提交人、商户管理员、平台员工、网点负责人 | 对应展示字段 | staff | 组织昵称 → 个人姓名；已落库审计快照/导出列不可变 |
+| `GET /api/appeals`（staff）/ `GET /api/user/appeals`（customer） | `user_name` | staff / customer | staff=组织昵称 → 个人姓名；customer=个人昵称 → 个人姓名 |
+| `GET /api/users/me`、`GET /api/common/wechat/bind/merge-target`、移动端「我的」 | 本人/顾客视野 | 本人 | 保持现状（个人昵称优先） |
+
+字段语义：`display_name` 只读，不得作为编辑页 `PUT /api/users/:id` 的 `name` 回填来源；`name` 为个人姓名，可写。
+
 ---
 
 ## 二、认证与授权模块
