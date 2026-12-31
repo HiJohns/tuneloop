@@ -23,8 +23,8 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`EN_API_DOUBLE_DOC=1`；`EN_API_CREDIT_FLOW=1`；`EN_API_OLD_TERM_ABSENT=1`",
       "actual": "EN_API_DOUBLE_DOC=1; EN_API_CREDIT_FLOW=1; EN_API_OLD_TERM_ABSENT=1",
       "expected": "en/api 含双证 5 字段与 reasons、新端点与停用期/启用期口径、配置项，旧 term 清零",
-      "negative": "保留 `DEPOSIT_WAIVER_MIN_CREDIT` 或旧端点路径，或缺 `credit_assessment.enabled` → 对应 token 变 0",
-      "negative_result": "保留 `DEPOSIT_WAIVER_MIN_CREDIT` 或旧端点路径，或缺 `credit_assessment.enabled` → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "保留 DEPOSIT_WAIVER_MIN_CREDIT 或旧端点路径，或缺 credit_assessment.enabled → 对应 token 变 0",
+      "negative_result": "保留 DEPOSIT_WAIVER_MIN_CREDIT 或旧端点路径，或缺 credit_assessment.enabled → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
@@ -51,8 +51,8 @@
       "assert": "exit 0；`TOPIC_DOUBLE_DOC=1`；`TOPIC_PAUSED_CURRENT=1`；`TOPIC_HISTORY_MARKED=1`；`TOPIC_OLD_TERM_ABSENT=1`",
       "actual": "TOPIC_DOUBLE_DOC=1; TOPIC_PAUSED_CURRENT=1; TOPIC_HISTORY_MARKED=1; TOPIC_OLD_TERM_ABSENT=1",
       "expected": "topic 的 §5.4/§8/§10 按现行口径与历史标注改写，旧 term 清零",
-      "negative": "仍含 `内部信用分`/`推荐信`/`credit_score` 或旧端点路径 → 对应 token 变 0",
-      "negative_result": "仍含 `内部信用分`/`推荐信`/`credit_score` 或旧端点路径 → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
+      "negative": "仍含 内部信用分/推荐信/credit_score 或旧端点路径 → 对应 token 变 0",
+      "negative_result": "仍含 内部信用分/推荐信/credit_score 或旧端点路径 → 对应 token 变 0 -> 已核验：负例路径未触发（artifact 末行 RESULT: PASS）",
       "pass": true
     },
     {
