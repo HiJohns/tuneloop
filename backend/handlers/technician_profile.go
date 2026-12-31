@@ -117,6 +117,16 @@ func (h *TechnicianProfileHandler) List(c *gin.Context) {
 	if st := c.Query("status"); st != "" {
 		query = query.Where("status = ?", st)
 	}
+	// #2393：可选 user_id 过滤（成员详情按 user_id 读取历史档案，1:1）。
+	// UUID 非法 → 400/40002；不改变商户/租户范围解析。
+	if raw := strings.TrimSpace(c.Query("user_id")); raw != "" {
+		uid, err := uuid.Parse(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "无效的用户 ID"})
+			return
+		}
+		query = query.Where("user_id = ?", uid)
+	}
 	// #2169: 服务端分页 + total
 	var total int64
 	query.Count(&total)

@@ -611,10 +611,11 @@ func Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517(t *testing.T) {
 	otherOnly := models.User{ID: uuid.New().String(), IdPhotoOther: strPtr3517("other.jpg")}
 	verifiedMissingBack := models.User{ID: uuid.New().String(), FaceVerified: true, IdPhotoFront: strPtr3517("front.jpg")}
 	verifiedPair := models.User{ID: uuid.New().String(), FaceVerified: true, IdPhotoFront: strPtr3517("front.jpg"), IdPhotoBack: strPtr3517("back.jpg")}
+	// #3827: face_verified=true 优先于证件照存在性（审核完成后媒体已清理仍保持 verified）。
 	d2 := deriveIdVerifyStatus(f.db, &frontOnly) == IdVerifyStatusNone &&
 		deriveIdVerifyStatus(f.db, &backOnly) == IdVerifyStatusNone &&
 		deriveIdVerifyStatus(f.db, &otherOnly) == IdVerifyStatusNone &&
-		deriveIdVerifyStatus(f.db, &verifiedMissingBack) == IdVerifyStatusNone &&
+		deriveIdVerifyStatus(f.db, &verifiedMissingBack) == IdVerifyStatusVerified &&
 		deriveIdVerifyStatus(f.db, &verifiedPair) == IdVerifyStatusVerified
 	emit3517(t, "D2_MISSING_PAIR_NONE", d2)
 

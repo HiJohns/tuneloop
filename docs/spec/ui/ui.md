@@ -931,7 +931,7 @@ API 来源：
 2. **删除二次确认（#3160/#3561）**：删除任一证件照必须二次确认，文案按 `has_unreturned_rental` 与认证/审核状态分档（§2.25）；有未归还乐器时**只提示**「您有乐器未归还，不允许删除」（不弹确认、不发 `DELETE`、保留预览）；取消时零副作用（不发 `DELETE`、不改本地预览）。
 3. **删除失败不清空**：`DELETE /api/user/id-photo` 非 `20000` 或网络失败时，照片预览与上传态**不得**变化（仅 `code === 20000` 才清空），并给出中文原因（含后端 `409/40900`「您有乐器未归还，不允许删除」）；删除成功后必须清除该槽的上传失败态，否则保存门禁会永久阻断。
 4. **删除成功刷新（#3561/#3823）**：删除成功后刷新 `GET /api/users/me`，同步 `face_verified` / `id_verify_status`（重置为 `none`/未认证）、`id_photo_other_status`（第二证件转 `none`）、`id_photo_other_type`（**保留用户所选类型**）与 `has_unreturned_rental`；已认证绿卡/待审提示随服务端权威状态即时回退，不覆盖未保存表单字段。
-5. **第二证件前置与类型校验（#3562/#3823）**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；**编辑资料允许先选图后选类型**（#3823）：未选类型时选图只做本地预览（不弹「请先选择第二证件类型」、不发上传请求、不丢图），类型在保存/上传前校验；选择类型后自动上传并携带 `second_doc_type`。介绍信分支仍退役。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
+5. **第二证件前置与类型校验（#3562/#3823/#3827）**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；**编辑资料允许先选图后选类型**（#3823）：未选类型时选图只做本地预览（不弹「请先选择第二证件类型」、不发上传请求、不丢图），类型在保存/上传前校验；选择类型后自动上传并携带 `second_doc_type`。介绍信分支仍退役。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。**#3827 豁免**：`face_verified=true` 时不再执行/显示该正反面前置提示，也**不得**阻断第二证件上传或重提（身份证正反面已按审核完成规则清理）。
 
 **第二证件区（#3562 恢复类型选择，取代 #3162 类型退役口径；#3823 交互调整）**：恢复第二证件类型 Picker（四选项：学生证/教职工证/工作证/其他；`data-testid="edit-second-doc-type-picker"`，占位「请选择第二证件类型」）；`GET /users/me` 的 `id_photo_other_type` 预填（`fetchUser` 与刷新同步）；历史有照片类型为空时显示「历史数据未指定类型，请选择」。**无介绍信上传控件**（`IntroLetterUploader` 仍删除，`intro_letter_url` 历史只读）。
 - **上传前置（#3823）**：`gateSecondDoc` 仅判身份证正反面（提示「请先上传身份证正反面，再上传第二证件」）；`IdPhotoUploader side="other"` 设 `holdUpload={!secondDocType}` 与 `extraFields={{ second_doc_type }}`，选图与类型选择解耦：无类型先选图只本地预览（不 alert、零请求），类型就绪后自动上传（`second_doc_type` 携带最新值，幂等防重入）；本地待上传预览点 ✕ 只清本地、不发 `DELETE`。驳回后「重新提交第二证件照」CTA 走同一上传路径（类型保留时选择即上传；无类型先选图后选类型）。
@@ -953,11 +953,11 @@ API 来源：
 
 | 状态 | 条件 | 展示 | 操作 |
 |------|------|------|------|
-| 已认证 | `face_verified=true` 且正反面齐 | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517） |
-| 缺正反面（置灰占位） | 未认证且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
+| 已认证 | `face_verified=true`（**不要求正反面仍在**；#3827 审核完成后媒体已清理） | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更或删除/替换证件照需重新核身，#3517）；已认证用户第二证件上传/重提不受正反面前置限制 |
+| 已拒绝（优先于缺正反面占位） | `id_verify_status=rejected`（**不要求正反面仍在**；#3827 驳回后媒体已清理；含 `rejected` + 原因） | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」）；**不残留旧证件照缩略图**（已清理时 `IdPhotoUploader` 初始值为空） | 「发起人脸识别」CTA（重新发起入口）；可重新上传证件照/重新采集 |
+| 缺正反面（置灰占位） | 未认证（`!face_verified`）且 `id_verify_status!=rejected` 且 `id_photo_front`/`id_photo_back` 任一为空 | 置灰占位卡「上传身份证正反面后开启实名认证」 | **无任何可点 CTA**；**不显示**自指「去上传身份证」按钮；正反面上传后再出现核身入口 |
 | 已上传待采集 | 正反面齐且 `id_verify_status=uploaded`（或首帧空值） | 「身份证照片已上传」+「待完成人脸识别」（琥珀色标题，**非红色**） | 「发起人脸识别」CTA |
 | 待审核 | 正反面齐且 `id_verify_status=pending_review`（仅限真实新采集的人脸批次待审，#3836） | 琥珀色粗体标题「⏳ 实名认证待审核」+「已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。」；当后端 `latest_batch.status=pending && has_image=true && has_video=false` 时追加提示「照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。」（`data-testid="edit-face-verify-resume-hint"`） | 常规无 CTA（等待人工审核；不显示「审核未通过」/「发起/重新发起人脸识别」）；存在不完整批次时显示「查看实名认证进度」入口（`data-testid="edit-face-verify-resume-cta"`，复用 `goFaceVerify`）进入核身页恢复/续传，**不自动跳转**；`has_video=true`/`latest_batch` 缺省/查询失败/字段损坏时不显示该入口（#3605） |
-| 已拒绝 | 正反面齐且 `id_verify_status=rejected` | 红色标题「⚠️ 审核未通过」+ 驳回原因行（`id_verify_reject_reason` 非空时「驳回原因：<id_verify_reject_reason>」，空时回落「请重新发起人脸识别」） | 「发起人脸识别」CTA（重新发起入口） |
 
 **上传后即时刷新（#3486）**：上传/删除身份证正反面成功后服务端已立即持久化（无需额外点「保存」），页面在同页重新请求 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`；正反面齐后立即转为对应状态面板，不再停留在过期状态。上传成功后在证件照区显示「证件照已保存」状态提示（`data-testid="edit-id-photo-saved"`）；该局部刷新只更新实名/证件照相关字段，**不得覆盖**用户尚未点「保存」的姓名/昵称/手机号/邮箱等表单输入。
 
@@ -966,6 +966,8 @@ API 来源：
 - 已认证用户替换任一面并刷新后不再显示已认证：#3836 起不再回流 `pending_review`——主证件变更后（`identity_invalidated_at` 存在且 `face_verified=false`）双面齐统一显示「身份证照片已上传 / 待完成人脸识别 / 发起人脸识别」CTA（`uploaded`），并保留失效提示条「证件已变更，需重新完成实名核身」；不得显示「⏳ 实名认证待审核 / 已提交人脸采样」，只有真实新采集的人脸批次待审时才显示 `pending_review`；
 - 删除/替换第二证件不改变已认证绿卡（仅触发刷新 `GET /api/users/me` 第二证件态，本地 `id_photo_other` 与 `id_photo_other_verified` 同步重置；#3823 删除后 `id_photo_other_type` 保留，Picker 不清空）；
 - 数据来源为 `GET /api/users/me` 即时刷新，删除/替换后无需重新进入页面。
+
+**审核完成后删除媒体的页面语义（#3827）**：审核通过/驳回后对应媒体经 `identity_media_purge_tasks` 从存储与登记删除（零宽限期；存量历史不回溯），编辑资料页刷新 `/api/users/me` 后——已认证用户保持已认证绿卡（`face_verified=true` 优先，不因正反面已清理退化为置灰占位）；第二证件已认证用户不显示「请先上传身份证正反面，再上传第二证件」提示且重提入口可用（**`face_verified` 豁免**正反面前置）；驳回用户（primary 或 second_doc）显示「审核未通过 + 驳回原因 + 重新提交/发起人脸识别 CTA」，`IdPhotoUploader` 初始值为空、**不残留旧缩略图**（与 #3823 第 3 点一致）；驳回重传走既有上传/采集流程；审核队列只展示 pending 且有素材批次，审核历史/详情在媒体已清理时显示空态不报错（快照展示 `media_purge` 摘要）。
 
 **证件照上传中/失败对「发起人脸识别」CTA 的阻断与离页恢复（#3531）**：
 - 任意证件照槽位上传中或存在失败未重试时，「发起人脸识别」CTA（`data-testid="edit-face-verify-cta"`）置灰弱化（`opacity: 0.5`、底色 `#fef3c7`）且点击不跳转——上传中 toast「证件照正在上传，请稍候」；失败未重试 toast「证件照上传未成功（{names}），请重新上传后再发起人脸识别」；仅上传成功且无失败时 CTA 可跳转。
@@ -1129,7 +1131,7 @@ API 来源：
   - **拒绝**：框内「拒绝」再弹出既有驳回对话框（叠在审核对话框上方，审核对话框保留在下层）；取消驳回只关闭驳回对话框并回到审核对话框；确认驳回成功后关闭两层对话框并刷新队列。
   - **第二证件通过/驳回弹窗（#3518/#3562）**：显示用户姓名（`data-testid="second-doc-user-name"`）、第二证件照（仅「第二证件照」标签，不显示证件照正面/反面）、**第二证件类型只读行**——用户有类型时 `data-testid="second-doc-history-type"`，文案「第二证件类型：{中文}（用户提交，只读）」；历史空类型 `data-testid="second-doc-type-unset"`，文案「第二证件类型：未指定（历史数据）」，不阻塞审核；审核/驳回弹窗均展示该行；保留「最近核身/注册核身批次自拍照片与视频」区块（`data-testid="second-doc-face-capture"`）——`latest_face_capture` 存在时展示「来源批次：<batch_id> · <registration> · 提交时间：<时间>」与自拍照片（可放大预览）/自拍视频（`video controls` 可播放），缺失或某类为空时明确显示「无」，无核身批次显示「最近核身/注册核身批次：无」（接口无素材 `无则「无」`）；不新增类型选择控件、不新增视频上传。
 - **第二证件审核前置等待态（#3825）**：`second_doc` 行且 `first_doc_approved === false`（第一证件未提交/待审/驳回）时**不渲染**「开始审核」按钮（操作列无任何按钮），仅显示「等待身份证照审核结果」（`data-testid="second-doc-waiting-first-doc"`）；`first_doc_approved === true`（身份证正反面齐全且 `face_verified=true`）后才出现唯一「开始审核」按钮→审核对话框（框内拒绝/通过）；旧 mock 缺 `first_doc_approved` 字段时保持既有按钮行为（严格 `=== false` 判定）。审核对话框与叠出的驳回对话框（`kind=second_doc`）均渲染「身份证正面 + 第二证件照」比对区（`data-testid="second-doc-compare"`）：左侧 `身份证正面` 使用 `id_front_photo`（可放大预览，缺失显示「未返回身份证正面照片」占位），右侧标签为「第二证件照」；仅展示身份证正面，不展示身份证反面/其他资料。存量 pending 第二证件不迁移、不自动驳回、不隐藏，第一证件通过后同一行自动恢复可审核。
-- **审核队列流程（#3826）**：开始审核 → 审核对话框（全部资料）→ 通过（直接通过，保留门控）或 拒绝（叠出驳回对话框）→ 选驳回类型/原因 → 确认驳回（关闭两层并刷新队列）。待审核列表/审核历史/状态文案、权限（`SysPermUserUpdate`）与审计留痕不变；前置门禁（第一证件未通过时第二证件无审核入口，服务端 409/40902 兜底）已由 #3825 实现，审核后媒体删除按配套需求单实现，不在本单范围。
+- **审核队列流程（#3826）**：开始审核 → 审核对话框（全部资料）→ 通过（直接通过，保留门控）或 拒绝（叠出驳回对话框）→ 选驳回类型/原因 → 确认驳回（关闭两层并刷新队列）。待审核列表/审核历史/状态文案、权限（`SysPermUserUpdate`）与审计留痕不变；前置门禁（第一证件未通过时第二证件无审核入口，服务端 409/40902 兜底）已由 #3825 实现；**审核后媒体删除由 #3827 实现**（审核完成后队列/历史不再展示已删媒体；审核历史详情媒体为空时显示空态不报错，快照显示 `media_purge` 摘要而非原始存储键/URL）。
 - **驳回操作**（#3298 / #3547）：驳回对话框必须选「驳回类型」（5 类：姓名与身份证不一致 / 身份证照片不清晰或不完整 / 自拍与本人或证件照不符 / 身份证已过期 / 其他（见审核备注））。**标准 4 类**驳回原因选填——选中类型后「确认驳回」即可用，原因框 placeholder 为「审核备注（选填，仅供内部留痕；标准驳回类型无需填写）」；**仅选择「其他（见审核备注）」时驳回原因/审核备注必填**——未填时「确认驳回」禁用并显示可见提示「选择「其他」时请填写驳回原因」，placeholder 为「驳回原因（必填，将展示给顾客并写入审核备注）」。**姓名与身份证不一致时只能驳回**，不得通过。顾客侧收到「类型标签 + 处理指引」文案（如「姓名与身份证不一致：请重新上传本人身份证照片…」）；标准 4 类不展示审核备注后缀，仅「其他」追加「（审核备注：<原因>）」。
   - **`kind=second_doc` 驳回（#3604）**：驳回弹窗仅提供 2 项——「第二证件照片不清晰或不完整」（`id_photo_unclear`）与「其他（见审核备注）」（`other`），不出现「身份证照片…」等身份证专属文案；标准类原因选填 / 其他必填规则不变。历史列表/详情驳回类型标签按批次 `kind` 展示（`second_doc` → 第二证件语义、`registration`/`identity` → 原身份证口径）；历史筛选下拉保持全局 5 项 wire 值。`registration`/`identity` 弹窗保持 5 项原口径。
 - 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 结构化文案，顾客端显示重新采集
@@ -3274,6 +3276,14 @@ const handleSyncUsersFromIAM = async () => {
 | site_admin / site_member | 仅本网点成员（不含师傅） | 同上但**隐藏「所属网点」列**（既有 `isSiteLevel` 按 `site_name` 键过滤） |
 | system_admin | 平台员工 + 中转网点成员 | 同商户管理员；平台员工显示「平台」、中转网点成员显示网点名 |
 
+**#2393 成员详情抽屉（维修师档案承载位置）**：
+- **入口**：人员管理 `/staff` 成员列表**行点击打开成员详情抽屉**（`MemberDetailDrawer`，受控 `open/member/onClose`）；行内操作按钮/勾选/删除确认不触发行点击。
+- **四块内容（顺序固定）**：基础信息（展示名/姓名/用户名/手机/邮箱/状态）、身份（`identity_labels` 中文标签）、网点（`sites[]` 名称与角色）、**维修师档案（仅与维修师相关）**。
+- **档案段落始终显示**：标题固定「维修师档案（仅与维修师相关）」，即使非维修师成员或无权限角色也渲染该段落（无权限显示权限提示，不发起档案请求）；置于详情靠后位置。
+- **档案查看/编辑/补录**：按 `user_id` 读取 `GET /api/technician-profiles?user_id=...`（1:1，历史档案如 linghuqi 直接显示，不做迁移）；编辑复用 `PUT /api/technician-profiles/:id`、照片经 `POST /api/technician-profiles/:id/photo`（FormData 媒体管线）、无档案的维修师提供「补录档案」`POST /api/technician-profiles`（带 `user_id`，非技师成员不提供）。
+- **权限/状态语义**：`merchant_admin` 与平台只读角色（`system_admin`/`platform_staff`）可查看，`site_admin`/`site_member` 只显示权限提示且不请求档案接口；仅 `merchant_admin` 且成员 active 且档案 active（或不存在）时可编辑/补录；成员停用/未激活或档案 inactive 时只读，不删除档案行。
+- **独立入口下线**：无独立「维修师档案」菜单/路由入口；`/technician-profiles` 直接 404（不重定向）。
+
 **#3778 列表展示名（display_name）**：
 - 列表新增只读「展示名」列（取后端 `display_name`，`dataIndex: 'display_name'`；空值仅做显示回退 `record.name || '-'`）；
 - 「展示名」由后端按工作场合解析：组织昵称 → 个人姓名；无组织昵称或清空后回退个人姓名，不得回退个人昵称；跨商户互不影响；前端不得自拼 `nickname || name`；
@@ -3843,9 +3853,11 @@ const handleSyncUsersFromIAM = async () => {
 > - 间距/颜色：行高一律 px 字符串（禁 `lineHeight: <数字>` 倍数陷阱）；颜色全部沿用页面/仓库既有色值
 > - 双端：交互控件只用跨端组件（`View/Text/Image/Button`），禁止原生 `div/img/button`
 >
-> **#2049 维修师档案（PC `System/TechnicianProfiles.jsx`）**：
-> - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
-> - **照片**：本地选择后预览，保存时经 `POST /technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`）；列表列用 `photo_thumb`（48px），无照片显示 `-`/占位符
+"> **#2049 维修师档案（PC，入口已下线，#2393 起由成员详情承载）**：
+> - **独立页/菜单/路由已下线**：独立「维修师档案」菜单项、面包屑映射、`openKeys`、`/technician-profiles` 路由与 `System/TechnicianProfiles.jsx` 已删除；访问 `/technician-profiles` 直接 404（不重定向）。
+> - **成员详情承载**：人员管理 `/staff` 行点击打开成员详情抽屉（`MemberDetailDrawer`），其中「维修师档案（仅与维修师相关）」段落**始终显示**（靠后位置）；档案按 `user_id` 与成员 1:1 关联（历史档案如 linghuqi 按 `user_id` 显示，不做数据迁移）。
+> - **查看/编辑/补录**：仅 `merchant_admin` 且成员 active 且档案 active（或无档案技师）时可编辑/补录；无档案维修师提供「补录档案」（`POST /api/technician-profiles` 带 `user_id`），非技师成员不提供；停用/未激活成员或停用档案只读，不删除档案行；平台只读角色仅查看。
+> - **照片**：本地选择后预览，保存时经 `POST /api/technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`，FormData）。
 > - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `summarizePlainText(bio, …)`（按句截断，helper 在 `frontend-mobile/src/utils/content.js`，#3227）
 > - 维修师列表/详情：无照片 → 人像占位符「师」（列表优先 `avatar_thumb`，详情用 `avatar` 原图）
 
@@ -4557,7 +4569,7 @@ components/
 #### 3.28.1 人员管理入口（`/staff`）
 - **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
   `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
-  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+  旧 URL `/staff/direct` 的重定向落点即本页 `?scope=`；`/technician-profiles` 直接 404（不重定向，#2393）。
 - **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
   网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
 - **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
@@ -4765,7 +4777,7 @@ components/
 
 - **单一实现**：PC 端可插入图片的富文本编辑器唯一实现为 `frontend-pc/src/components/RichTextEditor.jsx`（配纯函数助手 `frontend-pc/src/utils/richTextEditor.js`），统一负责 Quill toolbar 配置、图片上传 handler、当前光标处 `insertEmbed`、上传失败显式提示「图片上传失败」与 `modules` 稳定引用（保留 #1927 防 regenerate/空白）。工具栏图片按钮点击必须上传所选图片并在当前光标位置插入图片、保存后持久化；上传失败必须显式提示，不得静默无响应。
 - **复用页面**：`frontend-pc/src/pages/System/MembershipHandbookPage.jsx`（`/system/membership-handbook` 会员手册编辑）与 `frontend-pc/src/pages/admin/ContentEdit.jsx`（`/system/content-edit` 内容编辑多 tab）均复用该组件；每个编辑器实例独立持有 Quill ref 与 modules，禁止页面复制 `imageHandler`、内联 `modules`/toolbar 配置或直接调用 `/upload` 图片插入逻辑。
-- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfiles.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
+- **简化编辑器边界**：`StaffManagement.jsx` / `TechnicianProfileFields.jsx` 的 `bio` 简介为无图片上传的简化 ReactQuill 使用点，不包含自定义 toolbar/handlers；如需图片上传必须迁移至 `RichTextEditor`。
 - **选区捕获与上传中状态（#3780）**：工具栏图片按钮的 handler 在同步阶段（`input.click()` 前）调用 `captureSelection(quill)` 保存当前选区 `{index,length}`；上传成功后 `insertImageAtCursor(quill, url, savedRange)` 按捕获的 `savedRange.index` 执行 `insertEmbed` 并 `setSelection(index+1)`，不依赖异步上传完成后的 `getSelection(true)`（其默认 savedRange 为 0 会把图片插到开头）。上传期间 `RichTextEditor` 渲染 `data-testid="rich-text-upload-overlay"` 覆盖层（文案「上传中...」，覆盖工具栏与编辑区）并在 handler 内阻断重复触发；上传成功/失败/异常后 `finally` 复位上传状态并移除覆盖层；失败仍显式提示「图片上传失败」。`modules` 仍保持稳定引用（#1927）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）

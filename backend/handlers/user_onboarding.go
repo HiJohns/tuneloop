@@ -2,13 +2,17 @@ package handlers
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
-	"github.com/google/uuid"
+	"io"
 	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -113,11 +117,12 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 		return
 	}
 
-	// #2039: 第二证件（other）以身份证正反面已上传为前提（后端权威，防绕过）
+	// #2039: 第二证件（other）以身份证正反面已上传为前提（后端权威，防绕过）。
+	// #3827: 已认证用户审核后正反面已清理，face_verified=true 时豁免该前置。
 	if side == "other" {
 		var u models.User
-		if err := db.Select("id_photo_front, id_photo_back").First(&u, "id = ?", userID).Error; err == nil {
-			if u.IdPhotoFront == nil || *u.IdPhotoFront == "" || u.IdPhotoBack == nil || *u.IdPhotoBack == "" {
+		if err := db.Select("id_photo_front, id_photo_back, face_verified").First(&u, "id = ?", userID).Error; err == nil {
+			if !u.FaceVerified && (u.IdPhotoFront == nil || *u.IdPhotoFront == "" || u.IdPhotoBack == nil || *u.IdPhotoBack == "") {
 				c.JSON(http.StatusForbidden, gin.H{
 					"code":    40902,
 					"message": "请先上传身份证正反面，再提交第二证件",
@@ -168,13 +173,15 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	defer reader.Close()
 
 	storage := services.NewMediaStorage()
-	if err := storage.Upload(ctx, filename, reader, mimeType); err != nil {
+	hasher := sha256.New()
+	if err := storage.Upload(ctx, filename, io.TeeReader(reader, hasher), mimeType); err != nil {
 		log.Printf("id photo upload failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
 	}
+	contentSHA := hex.EncodeToString(hasher.Sum(nil))
 
-	if err := services.NewMediaRegistry().RegisterAsset(ctx, filename, services.SourceTypeIDPhoto, userID, file.Size, "image"); err != nil {
+	if err := services.NewMediaRegistry().RegisterAsset(ctx, filename, services.SourceTypeIDPhoto, userID, file.Size, "image", contentSHA); err != nil {
 		log.Printf("[MediaRegistry] register id photo %s failed: %v", filename, err)
 	}
 
@@ -545,13 +552,15 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	defer reader.Close()
 
 	storage := services.NewMediaStorage()
-	if err := storage.Upload(ctx, filename, reader, mimeType); err != nil {
+	hasher := sha256.New()
+	if err := storage.Upload(ctx, filename, io.TeeReader(reader, hasher), mimeType); err != nil {
 		log.Printf("admin id photo upload failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
 	}
+	contentSHA := hex.EncodeToString(hasher.Sum(nil))
 
-	if err := services.NewMediaRegistry().RegisterAsset(ctx, filename, services.SourceTypeIDPhoto, targetID, file.Size, "image"); err != nil {
+	if err := services.NewMediaRegistry().RegisterAsset(ctx, filename, services.SourceTypeIDPhoto, targetID, file.Size, "image", contentSHA); err != nil {
 		log.Printf("[MediaRegistry] register id photo %s failed: %v", filename, err)
 	}
 

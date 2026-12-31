@@ -10,6 +10,7 @@ import { isBusinessCorrectableConflict } from '../utils/formConflict'
 import PasswordSettingFields from '../components/PasswordSettingFields'
 import InitialPasswordModal from '../components/InitialPasswordModal'
 import CreateTechnicianModal from '../components/CreateTechnicianModal'
+import MemberDetailDrawer from '../components/MemberDetailDrawer'
 import { resolveCreateFeedback } from '../utils/createFeedback'
 import { resetPasswordSummary } from '../utils/resetPasswordSummary'
 import { attributionMissingBadge } from '../utils/personnelQuery'
@@ -91,6 +92,8 @@ export default function StaffManagement() {
   const [addOpen, setAddOpen] = useState(false)
   // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
   const [techOpen, setTechOpen] = useState(false)
+  // #2393：成员详情抽屉（行点击打开，承载基础信息/身份/网点/维修师档案）。
+  const [detailMember, setDetailMember] = useState(null)
 
   const [userRole, setUserRole] = useState('')
   const [isMerchantAdmin, setIsMerchantAdmin] = useState(false)
@@ -963,6 +966,12 @@ export default function StaffManagement() {
           loading={loading}
           rowClassName={(record) => record.has_iam ? '' : 'ant-table-row-inactive'}
           rowSelection={handleRowSelection}
+          onRow={(record) => ({
+            onClick: (e) => {
+              if (e.target?.closest?.('button, a, .ant-checkbox-wrapper, .ant-table-selection-column, .ant-popconfirm, .ant-modal, input, select, textarea')) return
+              setDetailMember(record)
+            },
+          })}
           pagination={{
             ...pagination,
             showSizeChanger: true,
@@ -1135,6 +1144,14 @@ export default function StaffManagement() {
         open={techOpen}
         onCancel={() => setTechOpen(false)}
         onCreated={fetchStaffList}
+      />
+
+      {/* #2393：成员详情抽屉（维修师档案随成员详情承载，独立档案页已下线） */}
+      <MemberDetailDrawer
+        open={!!detailMember}
+        member={detailMember}
+        businessRole={businessRole}
+        onClose={() => setDetailMember(null)}
       />
 
       {/* #2052：原「员工已存在」冲突选择对话框已移除 —— 改为发送邀请通知 */}

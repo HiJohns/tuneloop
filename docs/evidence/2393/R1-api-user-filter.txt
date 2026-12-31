@@ -1,0 +1,15 @@
+# build=1.0.77a43a98b29d # commit=77a43a98b29d103f554f2d48b7d899ca15d3d8ab # dirty=false
+# R1 go build ./... + go test ./handlers -run '^TestTechnicianProfileFilter2393$' -v（PG 127.0.0.1:15433）
+# 日志：tmp/verify-2393/r1-build.log / tmp/verify-2393/r1-test.log
+GO_BUILD_EXIT=0
+GO_TEST_EXIT=0
+FILTER_MATCHES_OWNER=1
+FILTER_EMPTY_WHEN_NONE=1
+FILTER_ISOLATES_TENANT=1
+FILTER_INVALID_USER_ID_400=1
+VERIFY_HIT=56
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

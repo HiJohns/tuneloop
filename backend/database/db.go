@@ -531,6 +531,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261225001, "repair_requests", "adjust_logistics_cents", "维修服务加价后新物流费列（#3720）"},
 	// #3824：通知受众上下文列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	{20261230001, "notifications", "audience", "通知受众上下文列（#3824）"},
+	// #3827：审核完成后身份媒体清理任务表 + media_assets.content_sha256。
+	{20261230002, "identity_media_purge_tasks", "", "身份媒体清理任务表（#3827）"},
+	{20261230002, "media_assets", "content_sha256", "媒体内容摘要列（#3827）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -773,6 +776,7 @@ var modelsToValidate = []interface{}{
 	&models.InstrumentMedia{},
 	&models.SystemSetting{},
 	&models.MediaAsset{},
+	&models.IdentityMediaPurgeTask{}, // #3827: 审核完成后身份媒体清理任务
 	&models.PricingTemplate{},
 	&models.MerchantPricingConfig{},
 	&models.UserAddress{},

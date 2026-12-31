@@ -10,11 +10,10 @@ import { resolveCreateFeedback } from '../utils/createFeedback'
 import { TECH_INVITE_HINT } from '../utils/inviteKind'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 
-// #2679：「创建维修师」对话框的**唯一实现**。
-// - 入口两处复用：`/staff`（人员管理）与 `/staff/direct`（直属成员管理）都 import 本组件，
-//   禁止复制第二套创建逻辑（R2）。
+// #2679：「创建维修师」对话框的**唯一实现**（#2393：独立维修师档案页已下线）。
+// - 入口：人员管理 `/staff` 唯一承载本组件（其余页面可复用），禁止复制第二套创建逻辑（R2）。
 // - 提交只走 `staffApi.createUser({ user_type: 'repair_technician' })`：服务端一次建用户 +
-//   建师傅档案（#2068/#2122），前端不得再要求管理员去「技师档案」页绑 user_id（R3）。
+//   建师傅档案（#2068/#2122）；档案随成员详情承载，无需额外绑定 user_id（R3）。
 // - 业务可纠正冲突（40900 等）走 `FormConflictAlert` 表单内**持久**提示；其余错误走
 //   `userFacingErrorMessage` / `resolveErrorMessage` 的中文映射，禁止裸常量兜底（R5）。
 export default function CreateTechnicianModal({
@@ -42,7 +41,7 @@ export default function CreateTechnicianModal({
   }
 
   // 关闭对话框（取消 / 创建成功共用）：先清空表单，再通知调用方关闭。
-  // #2679（Round 2）：成功后必须关闭——`/staff/direct` 抽取前内联实现在成功分支即
+  // #2679（Round 2）：成功后必须关闭——抽取前内联实现在成功分支即
   // `setTechOpen(false)`，抽取共享件不得静默改变该行为（否则自动密码模式下创建框与
   // 一次性「初始密码」框两层 Modal 叠加）。
   const closeDialog = () => {
@@ -143,7 +142,7 @@ export default function CreateTechnicianModal({
           showIcon
           style={{ marginBottom: 16 }}
           message="维修师直属商户（不挂靠网点）"
-          description="创建后即成为本商户直属维修师，并同时建立技师档案；无需再到「技师档案」绑定账号。"
+          description="创建后即成为本商户直属维修师，并同时建立维修师档案；档案可在人员管理的成员详情中查看与编辑。"
         />
         <FormConflictAlert text={conflict} testId={conflictTestId} />
         <Form form={form} layout="vertical">

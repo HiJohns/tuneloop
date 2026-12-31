@@ -1369,8 +1369,27 @@ type MediaAsset struct {
 	RefCount         int       `gorm:"not null;default:1" json:"ref_count"`
 	FileSize         int64     `gorm:"type:bigint" json:"file_size"`
 	FileType         string    `gorm:"type:varchar(10)" json:"file_type"`
+	ContentSHA256    *string   `gorm:"column:content_sha256;type:varchar(64);->" json:"content_sha256,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	LastReferencedAt time.Time `json:"last_referenced_at"`
+}
+
+// IdentityMediaPurgeTask (#3827): durable post-review identity media deletion
+// task. Written in the review transaction, then physically deleted after commit
+// with scheduler retries on failure.
+type IdentityMediaPurgeTask struct {
+	ID             string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	IdempotencyKey string     `gorm:"type:varchar(120);not null;uniqueIndex:uq_identity_media_purge_idem" json:"idempotency_key"`
+	UserID         string     `gorm:"type:uuid;not null;index:idx_identity_media_purge_user" json:"user_id"`
+	BatchID        string     `gorm:"type:uuid" json:"batch_id"`
+	Kind           string     `gorm:"type:varchar(20)" json:"kind"`
+	Payload        string     `gorm:"type:jsonb;not null;default:'[]'" json:"payload"`
+	Status         string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`
+	Attempts       int        `gorm:"not null;default:0" json:"attempts"`
+	LastError      string     `gorm:"type:text" json:"last_error"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	CompletedAt    *time.Time `json:"completed_at,omitempty"`
 }
 
 // TransitRoute maps a controlled site to its transit site.

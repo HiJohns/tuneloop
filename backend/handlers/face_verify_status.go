@@ -43,7 +43,7 @@ func faceBatchPostInvalidationArgs() []interface{} {
 func faceBatchEligiblePredicate() (string, []interface{}) {
 	sql := faceBatchFaceKindPredicate + " AND " + faceBatchPostInvalidationPredicate +
 		" AND " + faceBatchExcludeInvalidatedPredicate
-	args := make([]interface{}, 0, 7)
+	args := make([]interface{}, 0, 10)
 	args = append(args, faceBatchFaceKindArgs()...)
 	args = append(args, faceBatchPostInvalidationArgs()...)
 	args = append(args, faceBatchExcludeInvalidatedArgs()...)
@@ -106,38 +106,43 @@ func deriveIdVerifyStatusAndReason(db *gorm.DB, user *models.User) (status strin
 	if user == nil {
 		return IdVerifyStatusNone, ""
 	}
-	// 1. 证件不齐（正/反面任一缺失）→ none。
-	if !hasIdCardPair(user) {
-		return IdVerifyStatusNone, ""
-	}
-	// 2. face_verified → verified。
+	// 1. face_verified → verified（#3827：审核后媒体已清理，不依赖证件照仍在）。
 	if user.FaceVerified {
 		return IdVerifyStatusVerified, ""
 	}
-	// 3. 查最新人脸批次（#3314：second_doc 批次不参与；#3517：忽略自动作废批次）。
+	// 2. 查最新人脸批次（#3314：second_doc 批次不参与；#3517/#3827：忽略自动作废批次）。
 	var batch models.FaceCaptureBatch
-	if err := applyFaceBatchEligibility(db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", user.ID)).
-		Order("submitted_at DESC").First(&batch).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			// 无批次 → uploaded（已上传证件照未提交自拍）。
-			return IdVerifyStatusUploaded, ""
-		}
+	batchErr := applyFaceBatchEligibility(db.Model(&models.FaceCaptureBatch{}).Where("user_id = ?", user.ID)).
+		Order("submitted_at DESC").First(&batch).Error
+	if batchErr != nil && batchErr != gorm.ErrRecordNotFound {
 		// 表不存在/查询失败 → 容错按 uploaded（不 panic、不报错，R2 H4）。
-		log.Printf("[deriveIdVerifyStatus] batch query failed for user %s: %v", user.ID, err)
+		log.Printf("[deriveIdVerifyStatus] batch query failed for user %s: %v", user.ID, batchErr)
+		batchErr = gorm.ErrRecordNotFound
+	}
+	// 3. 真实审核驳回优先于证件照缺失（#3827：驳回后媒体已删仍保留 rejected + 原因）。
+	if batchErr == nil && batch.Status == "rejected" {
+		reason := ""
+		if batch.RejectReason != nil {
+			reason = strings.TrimSpace(*batch.RejectReason)
+		}
+		if !isInvalidatedFaceBatchReason(reason) {
+			return IdVerifyStatusRejected, reason
+		}
+	}
+	// 4. 证件不齐（正/反面任一缺失）→ none。
+	if !hasIdCardPair(user) {
+		return IdVerifyStatusNone, ""
+	}
+	if batchErr != nil {
+		// 无批次 → uploaded（已上传证件照未提交自拍）。
 		return IdVerifyStatusUploaded, ""
 	}
 	switch batch.Status {
 	case "pending":
 		return IdVerifyStatusPendingReview, ""
 	case "rejected":
-		reason := ""
-		if batch.RejectReason != nil {
-			reason = strings.TrimSpace(*batch.RejectReason)
-		}
-		if isInvalidatedFaceBatchReason(reason) {
-			return IdVerifyStatusUploaded, ""
-		}
-		return IdVerifyStatusRejected, reason
+		// 自动作废 reason（已被谓词排除；防御性回退）。
+		return IdVerifyStatusUploaded, ""
 	case "approved":
 		// approved 但 face_verified=false（异常态）→ 按 uploaded 处理。
 		return IdVerifyStatusUploaded, ""
@@ -183,17 +188,19 @@ func deriveIdVerifyStatusBulk(user *models.User, latestBatchStatus string) strin
 	if user == nil {
 		return IdVerifyStatusNone
 	}
-	if !hasIdCardPair(user) {
-		return IdVerifyStatusNone
-	}
+	// #3827：与单条派生同一优先级（verified / rejected 先于证件照存在性）。
 	if user.FaceVerified {
 		return IdVerifyStatusVerified
+	}
+	if latestBatchStatus == "rejected" {
+		return IdVerifyStatusRejected
+	}
+	if !hasIdCardPair(user) {
+		return IdVerifyStatusNone
 	}
 	switch latestBatchStatus {
 	case "pending":
 		return IdVerifyStatusPendingReview
-	case "rejected":
-		return IdVerifyStatusRejected
 	default:
 		return IdVerifyStatusUploaded
 	}
@@ -205,29 +212,36 @@ func deriveSecondDocStatusAndReason(db *gorm.DB, user *models.User) (status stri
 	if user == nil {
 		return SecondDocStatusNone, ""
 	}
-	if user.IdPhotoOther == nil || strings.TrimSpace(*user.IdPhotoOther) == "" {
-		return SecondDocStatusNone, ""
-	}
+	// #3827：已认证优先于照片存在性（审核后照片已清理）。
 	if user.IdPhotoOtherVerified {
 		return SecondDocStatusApproved, ""
 	}
 	var batch models.FaceCaptureBatch
-	if err := db.Where("user_id = ? AND kind = ?", user.ID, faceCaptureKindSecondDoc).
-		Order("submitted_at DESC").First(&batch).Error; err != nil {
-		if err != gorm.ErrRecordNotFound {
-			log.Printf("[deriveSecondDocStatusAndReason] batch query failed for user %s: %v", user.ID, err)
+	batchErr := db.Where("user_id = ? AND kind = ?", user.ID, faceCaptureKindSecondDoc).
+		Order("submitted_at DESC").First(&batch).Error
+	if batchErr != nil && batchErr != gorm.ErrRecordNotFound {
+		log.Printf("[deriveSecondDocStatusAndReason] batch query failed for user %s: %v", user.ID, batchErr)
+		batchErr = gorm.ErrRecordNotFound
+	}
+	// #3827：真实审核驳回优先于空照片（驳回后照片已清理仍保留 rejected + 原因）。
+	if batchErr == nil && batch.Status == "rejected" {
+		reason := ""
+		if batch.RejectReason != nil {
+			reason = strings.TrimSpace(*batch.RejectReason)
 		}
+		if !isInvalidatedFaceBatchReason(reason) {
+			return SecondDocStatusRejected, reason
+		}
+	}
+	if user.IdPhotoOther == nil || strings.TrimSpace(*user.IdPhotoOther) == "" {
+		return SecondDocStatusNone, ""
+	}
+	if batchErr != nil {
 		return SecondDocStatusUnverified, ""
 	}
 	switch batch.Status {
 	case "pending":
 		return SecondDocStatusPending, ""
-	case "rejected":
-		reason := ""
-		if batch.RejectReason != nil {
-			reason = strings.TrimSpace(*batch.RejectReason)
-		}
-		return SecondDocStatusRejected, reason
 	default:
 		return SecondDocStatusUnverified, ""
 	}

@@ -55,10 +55,11 @@ func CheckIdentityForOrder(db *gorm.DB, userID string) (int, string, []string) {
 		return BIZNeedIdentity, "请先完成实名认证", []string{"not_verified"}
 	}
 	var reasons []string
-	if u.IdPhotoFront == nil || *u.IdPhotoFront == "" || u.IdPhotoBack == nil || *u.IdPhotoBack == "" {
-		reasons = append(reasons, "no_id_photo")
-	}
+	// #3827: 已认证用户审核完成后证件照已被清理，不得再要求照片存在。
 	if !u.FaceVerified {
+		if u.IdPhotoFront == nil || *u.IdPhotoFront == "" || u.IdPhotoBack == nil || *u.IdPhotoBack == "" {
+			reasons = append(reasons, "no_id_photo")
+		}
 		reasons = append(reasons, "not_verified")
 	}
 	if len(reasons) == 0 {

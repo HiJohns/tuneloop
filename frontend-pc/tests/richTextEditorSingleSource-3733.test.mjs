@@ -13,7 +13,7 @@ const SHARED_COMPONENT = 'components/RichTextEditor.jsx'
 const SHARED_UTIL = 'utils/richTextEditor.js'
 const HANDBOOK_PAGE = 'pages/System/MembershipHandbookPage.jsx'
 const CONTENT_PAGE = 'pages/admin/ContentEdit.jsx'
-const SIMPLE_EDITORS = ['pages/StaffManagement.jsx', 'pages/System/TechnicianProfiles.jsx']
+const SIMPLE_EDITORS = ['pages/StaffManagement.jsx', 'components/TechnicianProfileFields.jsx']
 
 const bit = (v) => (v ? '1' : '0')
 

@@ -259,8 +259,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限（与 `backend/services/role_templates.go` 实际模板一致） |
 |------|------------|-------------|----------|
 | 命名空间管理员 | namespace_admin | 8 | category:manage, attribute:manage, banner:manage, mall_image:manage, rebate:manage, promo:manage, points:manage, membership:manage |
-| 商户管理员 | merchant_admin | 25 | 乐器 create/read/update/delete/price/price_config/maintain（7）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel（4）, 申诉 create/read/handle（3）, audit_log:read, promo:manage, points:manage, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
-| 网点管理员 | site_admin | 23（+可选 `member:add`） | 乐器 create/read/update/delete/price/maintain（6）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel/amount_edit（5）, appeal:read/handle（2）, audit_log:read, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
+| 商户管理员 | merchant_admin | 25 | 乐器 create/read/update/delete/price/price_config/maintain（7）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel（4）, 申诉 create/read/handle（3）, audit_log:read, promo:manage, points:manage, **member:invite（#2114；承载 5 个档案端点，独立菜单/路由已下线，档案随 `/staff` 成员详情承载，#2393）** |
+| 网点管理员 | site_admin | 23（+可选 `member:add`） | 乐器 create/read/update/delete/price/maintain（6）, repair read/start/complete/accept（4）, 媒体 upload/display/delete（3）, 订单 create/read/update/cancel/amount_edit（5）, appeal:read/handle（2）, audit_log:read, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 5 个档案端点被拒（403/40305，成员详情档案段显示权限提示，#2393）；转派下拉走 `repair:read` 的选项端点（#3123）** |
 | 网点员工 | site_member | 14 | 乐器 **create/read/update/maintain（无 delete、无 price）**, repair start/complete/accept（3）, 媒体 upload/delete（2）, 订单 create/read/update/amount_edit（4）, audit_log:read；**无 `instrument:delete`** |
 | 商户直属员工 | merchant_staff | 14 | 乐器 create/read/update/maintain + repair read/start/complete/accept + 媒体 upload/delete + 订单 create/read/update + audit_log；**无 `instrument:delete`、无 `instrument:price`、无 `order:amount_edit`** |
 | 维修工程师 | repair_technician | 4 | instrument:read, instrument:maintain, repair:start, repair:complete |
@@ -436,7 +436,6 @@ bash scripts/tests/test_migrate_3568.sh
 | 维修管理 | 师傅管理 | /maintenance/workers | cusPerm: instrument:maintain |
 | 组织管理 | 网点管理 | /organization/sites | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 组织管理 | 人员管理 | /staff | sysPerm: [15] AND cusPerm: [instrument:create, instrument:read] |
-| 组织管理 | 维修师档案 | /technician-profiles | cusPerm: member:invite（#3123：商户级人员管理；site_admin/site_member 不可见且直接访问被拒） |
 | 组织管理 | 申诉处理 | /appeals | cusPerm: appeal:read |
 | 组织管理 | 与 IAM 同步 | /organization/iam-sync | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 系统管理 | 商户管理 | /merchants | sysPerm: [5] **OR** businessRole: merchant_admin（本商户，只读且列表收窄；创建/删除/编辑仍仅平台管理员） |

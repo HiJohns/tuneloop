@@ -1,0 +1,24 @@
+# build=1.0.77a43a98b29d # commit=77a43a98b29d103f554f2d48b7d899ca15d3d8ab # dirty=false
+# R3 真实 DOM：esbuild 打包真实 StaffManagement/MemberDetailDrawer/TechnicianProfileFields + 真实 services/api.js
+# window.fetch 替换为路由表；PUT/POST/FormData 断言来自真实 request() 调用
+# harness rc=0 日志：tmp/verify-2393/r3-dom.log
+# r3 merchant requests=16 site requests=4 errors=
+DOM_ERRORS=0
+DOM_ROW_CLICK_OPEN=1
+DOM_SECTIONS=4
+DOM_PROFILE_SECTION_ALWAYS=1
+DOM_PROFILE_LABEL=1
+DOM_LEGACY_DISPLAYED=1
+DOM_LEGACY_NO_CREATE=1
+DOM_EDIT_SAVES_PUT=1
+DOM_PHOTO_USES_FORM_DATA=1
+DOM_CREATE_EMPTY_PROFILE_ENTRY=1
+DOM_CREATE_POST_USER_ID=1
+DOM_INACTIVE_READONLY=1
+DOM_SITE_ADMIN_READONLY=1
+VERIFY_HIT=56
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

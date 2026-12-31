@@ -374,6 +374,12 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	require.True(t, queueShown)
 
 	// approve 不带请求类型 → 200，只置认证态、不改 face_verified、快照记录 second_doc_type=work。
+	beforeApprove := reload(userID)
+	otherKey3562 := ""
+	if beforeApprove.IdPhotoOther != nil {
+		otherKey3562 = *beforeApprove.IdPhotoOther
+	}
+	require.NotEmpty(t, otherKey3562)
 	w = postReview3562(t, frRouter, batchID, map[string]interface{}{"action": "approve"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	u = reload(userID)
@@ -383,12 +389,31 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	require.NotNil(t, audit.Details)
 	var snap map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snap))
+	_, hasOldSnapshotPhoto := snap["second_doc_photo"]
+	purgeSnap, _ := snap["media_purge"].(map[string]interface{})
+	purgeHasRef := false
+	if list, ok := purgeSnap["media"].([]interface{}); ok {
+		for _, entry := range list {
+			m, _ := entry.(map[string]interface{})
+			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3562) {
+				purgeHasRef = true
+			}
+		}
+	}
 	snapshotOK := u.IdPhotoOtherVerified && u.FaceVerified &&
-		snap["second_doc_type"] == "work" && snap["second_doc_photo"] != nil
+		snap["second_doc_type"] == "work" && !hasOldSnapshotPhoto && purgeHasRef &&
+		(u.IdPhotoOther == nil || *u.IdPhotoOther == "")
+	snapshotOK = snapshotOK && !strings.Contains(*audit.Details, otherKey3562)
 	emit3562(t, "R2_SNAPSHOT_TYPE_RECORDED", snapshotOK)
 	require.True(t, snapshotOK)
 
 	// 旧客户端传 second_doc_type：接受但忽略，不覆盖用户类型。
+	// #3827: 上一次 approve 已清空 id_photo_other，重提流程需重新上传再建 pending 批次。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
+		Updates(map[string]interface{}{
+			"id_photo_other":          "id_photos/resubmit_3562.jpg",
+			"id_photo_other_verified": false,
+		}).Error)
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
 		ID: uuid.New().String(), UserID: userID, Status: "pending", Kind: "second_doc",
 		SubmittedAt: time.Now(), CreatedAt: time.Now(),

@@ -1,0 +1,26 @@
+# build=1.0.a6ff115d9e45 # commit=a6ff115d9e45d254501d33373a5667f0fc23e2f7 # dirty=false
+# FIX_REF=a6ff115d9e45d254501d33373a5667f0fc23e2f7
+# #3827 R4：编辑资料页 H5/weapp 真实 render（驳回无旧缩略图 + CTA；已认证绿卡 + 第二证件无前置重提）+ ESLint
+# vitest  Test Files  1 passed (1)
+# vitest       Tests  1 passed (1)
+# vitest id-photo-purged-3827.test.jsx exit=0
+# vitest  Test Files  4 passed (4)
+# vitest       Tests  11 passed (11)
+# vitest second-doc-resubmit-3518 + second-doc-type-3562 + second-doc-interaction-3823 + identity-reverify-3836 exit=0
+R4_RENDER_TESTS_PASS=1
+# OK R4_RENDER_TESTS_PASS=1
+R4_REJECTED_NO_OLD_THUMB=1
+# OK R4_REJECTED_NO_OLD_THUMB=1
+R4_REJECTED_CTA_VISIBLE=1
+# OK R4_REJECTED_CTA_VISIBLE=1
+R4_VERIFIED_GREEN=1
+# OK R4_VERIFIED_GREEN=1
+R4_SECOND_DOC_VERIFIED_NO_GATE=1
+# OK R4_SECOND_DOC_VERIFIED_NO_GATE=1
+R4_SECOND_DOC_REJECTED_NO_PHOTO=1
+# OK R4_SECOND_DOC_REJECTED_NO_PHOTO=1
+# eslint EditProfile.jsx exit=0 no-undef=0
+R4_ESLINT_UNDEF=0
+# OK R4_ESLINT_UNDEF=0
+R4_EXIT=0
+RESULT: PASS
