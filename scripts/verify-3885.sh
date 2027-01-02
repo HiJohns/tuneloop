@@ -76,7 +76,10 @@ export FIX_REF
 PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2; exit 2; }
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
-trap 'rm -rf "$WORK"' EXIT
+NEG_MISSING_CONTRACT="tmp/verify-$ISSUE-nonexistent-contract.yaml"
+NEG_MISSING_MANIFEST="tmp/verify-$ISSUE-nonexistent-manifest.md"
+rm -f "$REPO/$NEG_MISSING_CONTRACT" "$REPO/$NEG_MISSING_MANIFEST"
+trap 'rm -rf "$WORK"; rm -f "$REPO/$NEG_MISSING_CONTRACT" "$REPO/$NEG_MISSING_MANIFEST"' EXIT
 [ -d "$WORK" ] || { echo "ERROR: work dir missing" >&2; exit 2; }
 
 emit() { verify_lib_emit "$1=$2" || echo "EMIT_FAILED:$1=$2" >&2; }
@@ -125,7 +128,7 @@ row_r1() {
   nrc=0
   bash "$REPO/scripts/release-data-migration-check.sh" --repo "$REPO" \
     --base "$BASE" --head HEAD --manifest "$MANIFEST" \
-    --contract "$WORK/tmp/nonexistent-contract.yaml" > "$neg_out" 2>&1 || nrc=$?
+    --contract "$NEG_MISSING_CONTRACT" > "$neg_out" 2>&1 || nrc=$?
   info "r1_neg_missing_contract_rc=$nrc"
   sed 's/^/# neg-contract: /' "$neg_out"
   if [ "$nrc" -eq 1 ] && grep -q 'E_DATA_CONTRACT_MISSING:' "$neg_out"; then neg_contract=1; fi
@@ -133,7 +136,7 @@ row_r1() {
   neg_out="$WORK/r1-neg-manifest.out"
   nrc=0
   bash "$REPO/scripts/release-data-migration-check.sh" --repo "$REPO" \
-    --base "$BASE" --head HEAD --manifest "$WORK/tmp/nonexistent-manifest.md" \
+    --base "$BASE" --head HEAD --manifest "$NEG_MISSING_MANIFEST" \
     --contract "$CONTRACT" > "$neg_out" 2>&1 || nrc=$?
   info "r1_neg_missing_manifest_rc=$nrc"
   sed 's/^/# neg-manifest: /' "$neg_out"
