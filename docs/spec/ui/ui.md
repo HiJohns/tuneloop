@@ -360,7 +360,7 @@ setInterval(() => {
 - 搜索栏：`top:60px`，文字统一白色 + 阴影
 
 **数据源**：
-- `Home.jsx`：`GET /public/banners` → `banners[]`（`image_url`, `bg_color`, `link_url`, `title`）
+- `Home.jsx`：`GET /public/banners` → `banners[]`（`image_url`, `bg_color`, `link_url`, `title`, `aspect_ratio`）；`aspect_ratio` 缺失/解码失败/缺省时后端返回默认比例 `750/456`（#3874），前端 `aspect_ratio <= 0`/缺省必须按默认比例宽图 `widthFix` 渲染，禁止进入 `heightFix` 全屏拉伸分支
 - `Detail.jsx`：`GET /public/instruments/:id/display-media` → `displayMedia.images[]`（媒体 key 列表）
 
 ### 轮播图宽高比
@@ -3983,7 +3983,7 @@ const handleSyncUsersFromIAM = async () => {
         - 删除 / 分账的**成功判定仍为 `resp.code !== 20000` 两处**（#2841 D5 不回退）；本单只动失败分支，`handleSubmit` / `reportSubmitFailure` / `createOutcome.js` 零改动。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
-  - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
+  - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；列表返回 `file_exists` 文件校验标记（仅 `/uploads/media/` 本地文件校验，外链恒 true），缺失文件缩略图显示「图片缺失 / 图片文件缺失」占位与提示（#3874）；列表排序按 `sort_order asc, created_at asc, id asc` 稳定 tie-break，上下移动在 `sort_order` 并列时归一化为连续序号 1..N；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
   - 担保协议模板 (`/system/agreement-templates`，#3427) — cus_perm `banner:manage`：模板列表（适用范围/版本/标题/文件名/大小/sha256 短值/启用态/启用与停用时间）、上传控件（`.doc/.docx/.pdf`，≤20MB，仅 `.docx` 可启用）、启用冲突弹窗（409 → 替换确认后以 `replace=1` 重发）、停用（历史只读）、鉴权下载（`fetchBlob` 带 Authorization，禁止 `/uploads` 公开路径）；菜单与路由共用 `AGREEMENT_TEMPLATE_PERMISSION`
 - **租户即商户（#2518）**：本项目不存在独立的「租户管理」页面，租户 ≡ 商户，统一由「商户管理」(`/merchants`) 承载列表与新建；「客户端管理」不承载（OAuth client 属 IAM 概念，平台端无此实体）。
 
