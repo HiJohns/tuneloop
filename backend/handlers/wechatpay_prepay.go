@@ -25,13 +25,15 @@ import (
 )
 
 type PrepayRequest struct {
-	OrderID    string  `json:"order_id"`                      // required for rent/repair/damage; empty allowed for renewal/membership
-	OrderType  string  `json:"order_type" binding:"required"` // rent | repair | damage | renewal | membership
-	Amount     float64 `json:"amount"`                        // membership: client base fee ignored — server re-prices from system_settings (#3400) or session+coupon (#1682)
-	OpenID     string  `json:"open_id,omitempty"`
-	GiftUsed   float64 `json:"gift_used"`
-	SessionID  string  `json:"session_id,omitempty"`  // membership: two-phase registration session (#1663)
-	CouponCode string  `json:"coupon_code,omitempty"` // 通用优惠码（OREZ waive 全免 / ENO percent 1%，#1719）
+	OrderID string `json:"order_id"` // required for rent/repair/damage; empty allowed for renewal/membership
+	// #3880: 合单支付（rent-only，2–10 单）；与 OrderID 互斥，客户端 amount 被忽略。
+	OrderIDs   []string `json:"order_ids,omitempty"`
+	OrderType  string   `json:"order_type" binding:"required"` // rent | repair | damage | renewal | membership
+	Amount     float64  `json:"amount"`                        // membership: client base fee ignored — server re-prices from system_settings (#3400) or session+coupon (#1682)
+	OpenID     string   `json:"open_id,omitempty"`
+	GiftUsed   float64  `json:"gift_used"`
+	SessionID  string   `json:"session_id,omitempty"`  // membership: two-phase registration session (#1663)
+	CouponCode string   `json:"coupon_code,omitempty"` // 通用优惠码（OREZ waive 全免 / ENO percent 1%，#1719）
 	// #2352 Rev.2 D3: 支付页自选押金档位（rent 专用；确认页不再选择）。
 	DepositTier  string   `json:"deposit_tier,omitempty"`
 	GuarantorIDs []string `json:"guarantor_ids,omitempty"`
@@ -54,6 +56,16 @@ type PrepayData struct {
 	Package    string `json:"package,omitempty"`
 	SignType   string `json:"sign_type,omitempty"`
 	PaySign    string `json:"pay_sign,omitempty"`
+	// #3880 合单支付 additive 字段：out_trade_no 为 combine_out_trade_no。
+	Combine   bool                    `json:"combine,omitempty"`
+	SubOrders []PrepayCombineSubOrder `json:"sub_orders,omitempty"`
+}
+
+// PrepayCombineSubOrder 描述合单支付中的一笔子单（金额单位：分）。
+type PrepayCombineSubOrder struct {
+	OrderID    string `json:"order_id"`
+	OutTradeNo string `json:"out_trade_no"`
+	Amount     int64  `json:"amount"`
 }
 
 // createPendingDamageRecord closes any stale pending damage records for the
@@ -91,6 +103,12 @@ func PrepayOrder(c *gin.Context) {
 	validTypes := map[string]bool{"rent": true, "repair": true, "damage": true, "renewal": true, "membership": true, "payment_shortfall": true, "loss": true}
 	if !validTypes[req.OrderType] {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付业务类型无效，请返回上一页重新发起"})
+		return
+	}
+
+	// #3880: 一键合并支付（additive order_ids）走独立分支，单笔 order_id 路径不变。
+	if len(req.OrderIDs) > 0 {
+		prepayCombineRent(c, &req)
 		return
 	}
 
@@ -1010,12 +1028,26 @@ func QueryPayment(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 
 	var record models.OrderPaymentRecord
-	if err := db.Where("out_trade_no = ?", req.OutTradeNo).First(&record).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到支付记录，请重新发起支付"})
-		return
+	combineOutTradeNo := ""
+	if err := db.Where("out_trade_no = ?", req.OutTradeNo).First(&record).Error; err == nil {
+		if record.CombineOutTradeNo != nil && *record.CombineOutTradeNo != "" {
+			combineOutTradeNo = *record.CombineOutTradeNo
+		}
+	} else {
+		var combineRec models.OrderPaymentRecord
+		if err2 := db.Where("combine_out_trade_no = ?", req.OutTradeNo).First(&combineRec).Error; err2 != nil {
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到支付记录，请重新发起支付"})
+			return
+		}
+		combineOutTradeNo = req.OutTradeNo
 	}
 
 	client := wechatpay.GetClient()
+	// #3880: 合单支付只能走合单查询接口（微信禁止对合单单号调单笔查单）。
+	if combineOutTradeNo != "" {
+		queryPaymentCombine(c, ctx, req.OutTradeNo, combineOutTradeNo, client)
+		return
+	}
 	wxResult, err := client.QueryOrder(ctx, req.OutTradeNo)
 	if err != nil {
 		log.Printf("[QueryPayment] query wechat order failed: outTradeNo=%s err=%v", req.OutTradeNo, err)
