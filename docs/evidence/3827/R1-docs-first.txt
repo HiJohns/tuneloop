@@ -1,0 +1,13 @@
+# build=1.0.9d70dc7c8ee8 # commit=9d70dc7c8ee807d2103535d6a71c8aa44dfb2ebc # dirty=false
+# FIX_REF=9d70dc7c8ee807d2103535d6a71c8aa44dfb2ebc
+# #3827 R1：2027-01-03 文档锚点（cases/media_directory/API/UI/features）+ 旧全量删除口径消失 + 新审计无原始 key
+R1_DOCS_OK=1
+R1_DOCS_FILES=5
+# OK R1_DOCS_OK=1
+# OK R1_DOCS_FILES=5
+R1_STALE_DELETE_ABSENT=1
+# OK R1_STALE_DELETE_ABSENT=1
+R1_RAW_KEY_ABSENT=1
+# OK R1_RAW_KEY_ABSENT=1
+R1_EXIT=0
+RESULT: PASS

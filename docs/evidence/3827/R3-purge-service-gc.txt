@@ -1,0 +1,36 @@
+# build=1.0.9d70dc7c8ee8 # commit=9d70dc7c8ee807d2103535d6a71c8aa44dfb2ebc # dirty=false
+# FIX_REF=9d70dc7c8ee807d2103535d6a71c8aa44dfb2ebc
+# #3827 R3：归档台账迁移 20270103001/模型登记 + 3 年到期清理/失败耗尽 + GC 归档/当前证件照/未审核/业务资产边界
+# R3-db --- PASS: TestIdentityMediaArchive3827MigrationAndRegistration (0.00s)
+# R3-db --- PASS: TestIdentityMediaPurge3827MigrationAndRegistration (0.00s)
+# R3-db PASS
+# R3-db ok  	tuneloop-backend/database	0.010s
+# go test ./database -run '^(TestIdentityMediaArchive3827.*|TestIdentityMediaPurge3827.*)$' exit=0
+# R3-svc --- PASS: TestIdentityMediaArchive3827HelperIdempotentAndExpiryPurge (0.01s)
+# R3-svc --- PASS: TestIdentityMediaArchive3827GCOrphansBounds (0.01s)
+# R3-svc --- PASS: TestIdentityMediaArchive3827PurgeRejectsIDPhotoPayload (0.00s)
+# R3-svc --- PASS: TestIdentityMediaPurge3827SuccessIdempotent (0.00s)
+# R3-svc --- PASS: TestIdentityMediaPurge3827RetryExhaustedAlert (0.01s)
+# R3-svc --- PASS: TestIdentityMediaPurge3827DualStorageDeletesLocalColdBackup (0.00s)
+# R3-svc --- PASS: TestMediaCleanup3780_IdentityPurgeBoundary (0.00s)
+# R3-svc PASS
+# R3-svc ok  	tuneloop-backend/services	0.058s
+# go test ./services -run '^(TestIdentityMediaArchive3827.*|TestIdentityMediaPurge3827.*|TestMediaCleanup3780_IdentityPurgeBoundary)$' exit=0
+R3_SERVICE_TESTS_PASS=1
+# OK R3_SERVICE_TESTS_PASS=1
+R3_MIGRATION_OK=1
+R3_SCHEMA_VALIDATE_REGISTERED=1
+R3_ARCHIVE_EXPIRY_PURGED=1
+R3_ARCHIVE_RETRY_EXHAUST_ALERT=1
+R3_GC_ARCHIVE_KEEP=1
+R3_GC_UNREVIEWED_KEEP=1
+R3_GC_BUSINESS_INTACT=1
+# OK R3_MIGRATION_OK=1
+# OK R3_SCHEMA_VALIDATE_REGISTERED=1
+# OK R3_ARCHIVE_EXPIRY_PURGED=1
+# OK R3_ARCHIVE_RETRY_EXHAUST_ALERT=1
+# OK R3_GC_ARCHIVE_KEEP=1
+# OK R3_GC_UNREVIEWED_KEEP=1
+# OK R3_GC_BUSINESS_INTACT=1
+R3_EXIT=0
+RESULT: PASS

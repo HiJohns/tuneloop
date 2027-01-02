@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3827,
+  "build": "1.0.9d70dc7c8ee8",
+  "commit": "9d70dc7c8ee807d2103535d6a71c8aa44dfb2ebc",
+  "dirty": false,
+  "plan_sha256": "4bda0db8a02eefcad2a877d12cb139d0be9456995f566ed9328f4521b582569f",
+  "environment": "heavy node worktree (branch issue-3827, fix commit 9d70dc7c8ee8); Go 1.22.5; Node v22; Vitest jsdom + @testing-library/react real render; heavy-run.sh --scope host. Note: baseline tree carries pre-existing duplicate migration 20270102001 (#3876/#3880, tracked by #3888); handler TestMain R2 evidence was produced with MIGRATION_PATH pointing at an identical temp migration copy where #3876 was renamed to 20270102002 per #3888 plan.",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3827.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3827/R1-docs-first.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_DOCS_OK=1` `R1_DOCS_FILES=5` `R1_STALE_DELETE_ABSENT=1` `R1_RAW_KEY_ABSENT=1`",
+      "actual": "R1_DOCS_OK=1 R1_DOCS_FILES=5 R1_STALE_DELETE_ABSENT=1 R1_RAW_KEY_ABSENT=1 R1_EXIT=0 RESULT: PASS",
+      "expected": "4 个 token 取断言列值",
+      "negative": "任一文档缺 2027-01-03 保留/归档/仅自拍即删/#3836/#3876/#3887 锚点或残留旧全量删除口径 → `R1_DOCS_OK`/`R1_STALE_DELETE_ABSENT` 归零；新快照/归档审计写原始 key → `R1_RAW_KEY_ABSENT` 归零",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3827.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3827/R2-review-purge.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_HANDLERS_TESTS_PASS=1` `R2_REVIEW_APPROVE_RETAINS_ID=1` `R2_REVIEW_REJECT_ARCHIVES_ID=1` `R2_REVIEW_PURGES_FACE_ONLY=1` `R2_DELETE_REPLACE_ARCHIVES_ID=1` `R2_CANCEL_ARCHIVES_ID=1` `R2_RE_VERIFY_3887_INVALIDATES=1` `R2_AUDIT_NO_RAW_KEY=1` `R2_FAILURE_RETRY_VISIBLE=1` `R2_ISOLATION_INTACT=1` `R2_LEGACY_COMPAT_OK=1`",
+      "actual": "R2_HANDLERS_TESTS_PASS=1 R2_REVIEW_APPROVE_RETAINS_ID=1 R2_REVIEW_REJECT_ARCHIVES_ID=1 R2_REVIEW_PURGES_FACE_ONLY=1 R2_DELETE_REPLACE_ARCHIVES_ID=1 R2_CANCEL_ARCHIVES_ID=1 R2_RE_VERIFY_3887_INVALIDATES=1 R2_AUDIT_NO_RAW_KEY=1 R2_FAILURE_RETRY_VISIBLE=1 R2_ISOLATION_INTACT=1 R2_LEGACY_COMPAT_OK=1 R2_EXIT=0 RESULT: PASS",
+      "expected": "11 个 token 取断言列值",
+      "negative": "审核通过删证件照/审核拒绝未归档仍删文件/删除替换注销无归档/purge 含 id_photo 或误删业务资产/#3887 空列已认证上传仍 face_verified/快照含 raw key/删除失败静默/存量兼容退化 → 对应 token 归零",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3827.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3827/R3-purge-service-gc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_SERVICE_TESTS_PASS=1` `R3_MIGRATION_OK=1` `R3_SCHEMA_VALIDATE_REGISTERED=1` `R3_ARCHIVE_EXPIRY_PURGED=1` `R3_ARCHIVE_RETRY_EXHAUST_ALERT=1` `R3_GC_ARCHIVE_KEEP=1` `R3_GC_UNREVIEWED_KEEP=1` `R3_GC_BUSINESS_INTACT=1`",
+      "actual": "R3_SERVICE_TESTS_PASS=1 R3_MIGRATION_OK=1 R3_SCHEMA_VALIDATE_REGISTERED=1 R3_ARCHIVE_EXPIRY_PURGED=1 R3_ARCHIVE_RETRY_EXHAUST_ALERT=1 R3_GC_ARCHIVE_KEEP=1 R3_GC_UNREVIEWED_KEEP=1 R3_GC_BUSINESS_INTACT=1 R3_EXIT=0 RESULT: PASS",
+      "expected": "8 个 token 取断言列值",
+      "negative": "到期未删未匿名化无审计/重试耗尽无 failed 审计日志/迁移缺 up 或 down 或版本不唯一或模型工件未登记/GC 删归档或当前证件照或未审核自拍或业务资产 → 对应 token 归零",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3827.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3827/R4-edit-profile-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_RENDER_TESTS_PASS=1` `R4_REJECTED_RETAINED_NO_THUMB=1` `R4_REJECTED_CTA_VISIBLE=1` `R4_VERIFIED_RETAINED_GREEN=1` `R4_SECOND_DOC_VERIFIED_COMPAT=1` `R4_SECOND_DOC_REJECTED_RETAINED_NO_THUMB=1` `R4_ESLINT_UNDEF=0`",
+      "actual": "R4_RENDER_TESTS_PASS=1 R4_REJECTED_RETAINED_NO_THUMB=1 R4_REJECTED_CTA_VISIBLE=1 R4_VERIFIED_RETAINED_GREEN=1 R4_SECOND_DOC_VERIFIED_COMPAT=1 R4_SECOND_DOC_REJECTED_RETAINED_NO_THUMB=1 R4_ESLINT_UNDEF=0 R4_EXIT=0 RESULT: PASS",
+      "expected": "7 个 token 取断言列值",
+      "negative": "驳回且保留列值时仍渲染旧缩略图/无红卡 CTA/verified 不显示保留照片/第二证件驳回残留缩略图或无重提/ESLint no-undef 非 0 → 对应 token 归零",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3827.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3827/R5-build-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_BUILD_WEAPP_EXIT=0` `R5_WXML_NATIVE_TAGS=0` `R5_BUILD_H5_EXIT=0`",
+      "actual": "R5_BUILD_WEAPP_EXIT=0 R5_WXML_NATIVE_TAGS=0 R5_BUILD_H5_EXIT=0 R5_EXIT=0 RESULT: PASS",
+      "expected": "3 个 token 取断言列值",
+      "negative": "weapp/H5 构建失败/复用旧 dist/缺 app.json；wxml 命中原生 HTML 标签（排除 base.wxml）→ 对应 token 非期望值",
+      "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
+      "pass": true
+    }
+  ]
+}
