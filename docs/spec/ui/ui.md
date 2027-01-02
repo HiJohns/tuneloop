@@ -1088,6 +1088,8 @@ API 来源：
 
 「返回」语义：栈内有上级 → `navigateBack`；无上级 → 回「我的」（**不得**无条件 `navigateBack`，#2238 框架错误）。
 
+**H5 历史栈返回/替换语义（#3879）**：H5 端 `goBack` 优先应用内回退——当 `window.history.state.idx > 0`（存在应用内上级）时执行 `navigate(-1)`；直接打开 `/face-verify`（`idx <= 0`/无应用内上级）时 fallback 为 `navigate('/profile/edit', { replace: true })`。H5 提交成功回 `/profile/edit`、`goUploadId` 去 `/profile/edit?section=id-photo`、`goToProfile` 去 `/profile` 均使用 `replace`，不在历史栈留下可再次进入 `/face-verify` 的条目；weapp 的 `navigateBack`/`reLaunch`/`navigateTo`/`switchTab` 语义保持不变。
+
 **豁免规则（保留）**：仅纯顾客（`role==='USER' && !oid && !tid`）；员工/管理员豁免；桌面微信阻断相机采集并提示用手机微信（提示页须有出口）。
 
 **注册落地（#3006）**：注册/rebind 完成后**不**强制进入核身页——回首页并提示「可稍后完成实名认证」，用户可继续浏览。

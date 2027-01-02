@@ -311,6 +311,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - **通过后**：`users.face_verified = true, face_verified_at = now(), real_name, id_card_no`（员工填写值），编辑资料页显示「已实名」绿标（姓名 + 掩码身份证）
 - **身份证号存储**：明文（腾讯云 API 需原文）；GET /users/me 返回掩码 `110***********1234`
 - **人脸识别入口**（#1811）：编辑资料页实名认证模块按状态显示文案与链接：`none`→「请先在上方上传身份证照片」（无链接）；`uploaded`/`rejected`→「发起人脸识别」链接进入人脸识别页；`pending_review`→黄色审核中提示；`verified`→绿色已认证
+- **H5 返回/提交后历史栈（#3879）**：`/profile/edit → /face-verify → 提交成功 → 返回` 落在 `/profile/edit` 或 `/profile`，继续后退不再回到 `/face-verify`（提交成功与离开入口统一 `replace`）；有上级时返回按钮走 `navigate(-1)`，直接打开 `/face-verify` 时 fallback `replace` 到 `/profile/edit`；weapp 现有 `navigateBack`/`reLaunch` 导航语义不回归
 
 ### 配置降级与人工审核兜底（#1787 补充设计）
 

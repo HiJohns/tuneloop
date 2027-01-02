@@ -256,8 +256,21 @@ export default function FaceVerify() {
     }
   }, [])
 
+  // #3879: H5 返回优先应用内回退（React Router history.state.idx > 0），不要
+  // 无条件 push 新条目；直接打开（无应用内上级）时用 replace fallback 回编辑资料页。
+  const canH5GoBack = () => typeof window !== 'undefined' &&
+    Boolean(window.history && window.history.state &&
+      typeof window.history.state.idx === 'number' && window.history.state.idx > 0)
+
   const goBack = () => {
-    if (!env.isMiniProgram) return navigate('/profile/edit')
+    if (!env.isMiniProgram) {
+      if (canH5GoBack()) {
+        navigate(-1)
+        return
+      }
+      navigate('/profile/edit', { replace: true })
+      return
+    }
     // #2238：本页常经 redirectTo（身份守卫/Payment replace）进入，栈内可能无上级页；
     // 直接 navigateBack 会触发微信框架错误（_WeixinJSCore.invokeHandler2 is not a function），
     // 且返回被守卫页会立即再次重定向（回弹）。无上级页时回「我的」（守卫豁免页）。
@@ -273,7 +286,7 @@ export default function FaceVerify() {
 
   // #2239：「去上传身份证」直达「编辑资料 → 证件照」区块（不再只回退）
   const goUploadId = () => {
-    if (!env.isMiniProgram) return navigate('/profile/edit?section=id-photo')
+    if (!env.isMiniProgram) return navigate('/profile/edit?section=id-photo', { replace: true })
     Taro.navigateTo({ url: '/pages-weapp/profile/edit/index?section=id-photo' }).catch(() => {})
   }
 
@@ -282,7 +295,7 @@ export default function FaceVerify() {
     if (env.isMiniProgram) {
       Taro.switchTab({ url: '/pages-weapp/profile/index' })
     } else {
-      navigate('/profile')
+      navigate('/profile', { replace: true })
     }
   }
 
@@ -1341,7 +1354,7 @@ export default function FaceVerify() {
                 dialog.toast('提交成功，等待审核')
                 setTimeout(() => {
                   if (unmountedRef.current) return
-                  navigate('/profile/edit')
+                  navigate('/profile/edit', { replace: true })
                 }, 800)
               }}
             />
