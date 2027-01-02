@@ -1,0 +1,71 @@
+# Release data-migration contract — 1.0.192 (machine-readable).
+# Companion manifest: docs/ops/releases/1.0.192/data-migration.md
+# Rule source: docs/ops/release-data-migration.md (§2.4 Applied Evidence, §4 contract).
+#
+# 本发布唯一数据变更：identity_review_merged_3876（#3876 合并身份审核：
+# face_capture_batches 审核会话列 + pending 会话归一 + id_photo_other_verified 不变量修正）。
+# 它位于自动迁移链 backend/database/migrations/，由 m.Up() 执行，因此登记为
+# legacy_schema_dml + execution.mode=schema_embedded；同一迁移不得再独立执行。
+release: "1.0.192"
+release_id: "release-1.0.192"
+schema_version: 20270102001
+
+required_data_migrations:
+  - identity_review_merged_3876
+
+data_changes:
+  - name: identity_review_merged_3876
+    data_version: 3
+    type: data
+    legacy_schema_dml: true
+    applied_evidence: schema_embedded
+    migration_version: 20270102001
+    migration_file: backend/database/migrations/20270102001_identity_review_merged_3876.up.sql
+    execution:
+      mode: schema_embedded
+      consistency_strategy: maintenance_window
+    artifact:
+      path: backend/database/migrations/20270102001_identity_review_merged_3876.up.sql
+      sha256: "1b8331c9b2a625ca5675c7f1812fbc03574f828a7e0bbc92577783c253afe7db"
+    executor:
+      version: "1.0.192"
+      digest: "schema_embedded:m.Up"
+    checksum: "sha256:b30ce6029fdcc6b1630242f22efd54cc44bddcd5feeec7a0db0b703b7ea02a5a"
+    depends_on: []
+    compatibility:
+      components:
+        api:
+          min_version: "1.0.192"
+          old_version_supported: false
+    verification:
+      - id: identity_pending_one_per_user
+        description: "归一后每个用户最多保留一个 pending 身份审核会话（face_capture_batches）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM (SELECT user_id FROM face_capture_batches WHERE status='pending' GROUP BY user_id HAVING COUNT(*) > 1) t;"
+          expected: 0
+      - id: second_doc_verified_requires_primary
+        description: "id_photo_other_verified=true 必须以 face_verified 或有效审核快照/照片为前提（不变量修正后无违规行）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM users WHERE id_photo_other_verified = TRUE AND COALESCE(face_verified, FALSE) = FALSE;"
+          expected: 0
+      - id: legacy_identity_pending_zero
+        description: "历史 kind=identity 的 pending 会话均已取消（不再产生 legacy identity pending）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM face_capture_batches WHERE status='pending' AND kind='identity';"
+          expected: 0
+    recovery:
+      data_change_strategy: forward_fix
+      compensation_required: false
+      compensation_definition: "down.sql 只恢复索引并删除新增列，不回滚已归一的 pending 会话/审核数据；异常用新前向迁移修正并重跑 blocking 验证"
+
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
