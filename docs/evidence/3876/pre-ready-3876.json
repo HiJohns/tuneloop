@@ -1,12 +1,12 @@
 {
   "issue": 3876,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3876/tmp/pre-ready-3876.BvfnWR/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3876/tmp/pre-ready-3876.i3a8so/plan.md",
   "plan_sha256": "8d45665235e0dd50e0bd13418546e32ee7e259a4711fe3243496a3a7d76d72a6",
   "config_sha": "6795a6ae2aaf730a4c00d530349a8180dc1aa22d",
   "provenance": {
-    "build": "1.0.d0f6ad8d7076",
-    "commit": "d0f6ad8d7076909aa7e9ac4e1093b050f503d051",
+    "build": "1.0.476aa4801c9b",
+    "commit": "476aa4801c9b6a431774c4d53ba957b72a1c5ea2",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3876.md",
-  "timestamp": "20270102-102301",
+  "summary": "tmp/fix-summary-3876.md",
+  "timestamp": "20270102-143845",
   "checks": [
     {
       "id": "P1",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (fe892b0ea6111ef6be19f8b24979acce363fb8c1); source head=cache baseline=cache command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (fe892b0ea6111ef6be19f8b24979acce363fb8c1); source head=run baseline=cache command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
