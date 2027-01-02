@@ -25,10 +25,70 @@ import (
 	"tuneloop-backend/models"
 )
 
+const (
+	// DefaultBannerAspectRatio is returned when a banner image is missing,
+	// undecodable, or hosted outside local /uploads/media/ (#3874).
+	DefaultBannerAspectRatio = 750.0 / 456.0
+	bannerMediaPrefix        = "/uploads/media/"
+)
+
+type BannerWithFileStatus struct {
+	models.Banner
+	FileExists bool `json:"file_exists"`
+}
+
 type BannerHandler struct{}
 
 func NewBannerHandler() *BannerHandler {
 	return &BannerHandler{}
+}
+
+func bannerMediaFilePath(imageURL string) (string, bool) {
+	if !strings.HasPrefix(imageURL, bannerMediaPrefix) {
+		return "", false
+	}
+	key := strings.TrimPrefix(imageURL, bannerMediaPrefix)
+	return filepath.Join("./uploads/media", key), true
+}
+
+// bannerFileExists reports whether the local banner file exists. Non-local
+// image URLs (external/absolute) are not judged by the local filesystem so
+// they are never reported missing.
+func bannerFileExists(imageURL string) bool {
+	filePath, ok := bannerMediaFilePath(imageURL)
+	if !ok {
+		return true
+	}
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return false
+	}
+	return !info.IsDir()
+}
+
+func bannerImageAspectRatio(imageURL string) (float64, bool) {
+	filePath, ok := bannerMediaFilePath(imageURL)
+	if !ok {
+		return 0, false
+	}
+	f, err := os.Open(filePath)
+	if err != nil {
+		return 0, false
+	}
+	defer f.Close()
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil || cfg.Height <= 0 || cfg.Width <= 0 {
+		return 0, false
+	}
+	return float64(cfg.Width) / float64(cfg.Height), true
+}
+
+func resolveBannerAspectRatio(imageURL string) float64 {
+	ratio, ok := bannerImageAspectRatio(imageURL)
+	if !ok || ratio <= 0 {
+		return DefaultBannerAspectRatio
+	}
+	return ratio
 }
 
 func (h *BannerHandler) ListBanners(c *gin.Context) {
@@ -36,16 +96,22 @@ func (h *BannerHandler) ListBanners(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 
 	var banners []models.Banner
-	if err := db.Order("sort_order asc").Find(&banners).Error; err != nil {
+	if err := db.Order("sort_order asc, created_at asc, id asc").Find(&banners).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询横幅失败"})
 		return
+	}
+
+	result := make([]BannerWithFileStatus, len(banners))
+	for i, b := range banners {
+		result[i].Banner = b
+		result[i].FileExists = bannerFileExists(b.ImageURL)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "操作成功",
 		"data": gin.H{
-			"list": banners,
+			"list": result,
 		},
 	})
 }
@@ -260,11 +326,10 @@ func ValidateBannerFiles(db *gorm.DB) {
 	var banners []models.Banner
 	db.Find(&banners)
 	for _, b := range banners {
-		if !strings.HasPrefix(b.ImageURL, "/uploads/media/") {
+		filePath, ok := bannerMediaFilePath(b.ImageURL)
+		if !ok {
 			continue
 		}
-		key := strings.TrimPrefix(b.ImageURL, "/uploads/media/")
-		filePath := filepath.Join("./uploads/media", key)
 		if _, err := os.Stat(filePath); os.IsNotExist(err) {
 			log.Printf("[Banner] WARNING: file not found for banner %s: %s (DB record exists)", b.ID, filePath)
 		}
@@ -276,7 +341,7 @@ func (h *BannerHandler) GetPublicBanners(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 
 	var banners []models.Banner
-	if err := db.Where("status = ?", "active").Order("sort_order asc").Find(&banners).Error; err != nil {
+	if err := db.Where("status = ?", "active").Order("sort_order asc, created_at asc, id asc").Find(&banners).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询横幅失败"})
 		return
 	}
@@ -289,18 +354,7 @@ func (h *BannerHandler) GetPublicBanners(c *gin.Context) {
 	result := make([]BannerWithRatio, len(banners))
 	for i, b := range banners {
 		result[i].Banner = b
-		if b.ImageURL != "" && strings.HasPrefix(b.ImageURL, "/uploads/media/") {
-			key := strings.TrimPrefix(b.ImageURL, "/uploads/media/")
-			filePath := filepath.Join("./uploads/media", key)
-			f, err := os.Open(filePath)
-			if err == nil {
-				cfg, _, err := image.DecodeConfig(f)
-				f.Close()
-				if err == nil && cfg.Height > 0 {
-					result[i].AspectRatio = float64(cfg.Width) / float64(cfg.Height)
-				}
-			}
-		}
+		result[i].AspectRatio = resolveBannerAspectRatio(b.ImageURL)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

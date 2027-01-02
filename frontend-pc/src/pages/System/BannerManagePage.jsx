@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Table, Card, Button, Space, Modal, Form, Input, Upload, Image, Popconfirm, message, ColorPicker } from 'antd';
+import { Table, Card, Button, Space, Modal, Form, Input, Upload, Popconfirm, message, ColorPicker } from 'antd';
 import { PlusOutlined, UploadOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { bannerApi } from '../../services/api';
 import { userFacingErrorMessage } from '../../services/apiError';
@@ -7,6 +7,7 @@ import { antdUploadProps } from '../../utils/upload';
 import FormConflictAlert from '../../components/FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../../utils/formConflict';
 import MallImageManageCard from './MallImageManageCard';
+import BannerThumbnail from './BannerThumbnail';
 
 export default function BannerManagePage() {
   const [banners, setBanners] = useState([]);
@@ -63,32 +64,33 @@ export default function BannerManagePage() {
     }
   };
 
+  // #3874: ties (e.g. multiple sort_order=0 rows) made swapping values a no-op.
+  // Reassign contiguous 1..N order over the visible list and update only rows
+  // whose sort_order actually changes.
+  const reorderBanners = (fromIndex, toIndex) => {
+    if (toIndex < 0 || toIndex >= banners.length) return
+    const next = [...banners]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    const updates = []
+    next.forEach((item, i) => {
+      const sortOrder = i + 1
+      if (item.sort_order !== sortOrder) {
+        updates.push(bannerApi.update(item.id, { sort_order: sortOrder }))
+      }
+    })
+    if (updates.length === 0) return
+    Promise.all(updates).then(() => fetchBanners()).catch(() => message.error('排序更新失败'))
+  }
+
   const handleMoveUp = (index) => {
     if (index === 0) return
-    const sorted = [...banners]
-    const prev = sorted[index - 1]
-    const curr = sorted[index]
-    const temp = prev.sort_order
-    prev.sort_order = curr.sort_order
-    curr.sort_order = temp
-    Promise.all([
-      bannerApi.update(prev.id, { sort_order: prev.sort_order }),
-      bannerApi.update(curr.id, { sort_order: curr.sort_order }),
-    ]).then(() => fetchBanners()).catch(() => message.error('排序更新失败'))
+    reorderBanners(index, index - 1)
   }
 
   const handleMoveDown = (index) => {
     if (index === banners.length - 1) return
-    const sorted = [...banners]
-    const next = sorted[index + 1]
-    const curr = sorted[index]
-    const temp = next.sort_order
-    next.sort_order = curr.sort_order
-    curr.sort_order = temp
-    Promise.all([
-      bannerApi.update(next.id, { sort_order: next.sort_order }),
-      bannerApi.update(curr.id, { sort_order: curr.sort_order }),
-    ]).then(() => fetchBanners()).catch(() => message.error('排序更新失败'))
+    reorderBanners(index, index + 1)
   }
 
   const handleSubmit = async () => {
@@ -143,8 +145,8 @@ export default function BannerManagePage() {
       dataIndex: 'image_url',
       key: 'image_url',
       width: 100,
-      render: (url) => (
-        url ? <Image src={url} width={60} height={60} style={{ objectFit: 'cover', borderRadius: 4 }} /> : '-'
+      render: (url, record) => (
+        <BannerThumbnail url={url} fileExists={record.file_exists} />
       ),
     },
     { title: '排序', dataIndex: 'sort_order', key: 'sort_order', width: 80 },

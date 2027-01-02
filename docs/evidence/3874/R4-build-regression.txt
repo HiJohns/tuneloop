@@ -1,0 +1,18 @@
+# build=1.0.a52dd00c460f # commit=a52dd00c460fc3db7345fc6abd5e1a01d720eb8c # dirty=false
+# cd backend && go build ./... exit=0
+# cd backend && go test ./... -run '^$' -count=1 exit=0
+# eslint Home.jsx bannerLayout.js exit=0
+GO3874_BUILD_EXIT=0
+GO3874_COMPILE_SMOKE_EXIT=0
+FE3874_ESLINT_EXIT=0
+# CHECK:GO3874_BUILD_EXIT=OK
+# CHECK:GO3874_COMPILE_SMOKE_EXIT=OK
+# CHECK:FE3874_ESLINT_EXIT=OK
+R4_EXIT=0
+# CHECK:R4_EXIT=OK
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
