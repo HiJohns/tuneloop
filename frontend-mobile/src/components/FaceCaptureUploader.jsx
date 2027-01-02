@@ -271,7 +271,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
       }
       if (!mountedRef.current) return
       if (json.code !== 20000) throw new Error(resolveErrorMessage(json, '视频上传失败'))
-      if (json.data?.video_saved === false) throw new Error('视频保存失败，仅照片已提交')
+      if (json.data?.video_saved === false) throw new Error('视频保存失败，照片草稿已保存')
       abortRef.current = null
       setPartial(null)
       setDraftBatchId(partial.batchId)
@@ -438,7 +438,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
               onClick={acceptPhotoOnly}
               style={{ paddingLeft: 14, paddingRight: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅使用照片草稿</Text>
             </View>
           </View>
         </View>

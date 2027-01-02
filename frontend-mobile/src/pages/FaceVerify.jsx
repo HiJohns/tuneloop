@@ -582,7 +582,7 @@ export default function FaceVerify() {
     try {
       const saved = await uploadVideoPart(batchId)
       if (unmountedRef.current || cancelRequestedRef.current) return
-      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      if (saved === false) throw new Error('视频保存失败，照片草稿已保存')
       setPartial(null)
       finishSubmit()
     } catch (err) {
@@ -610,7 +610,7 @@ export default function FaceVerify() {
       title: t('视频上传未完成'),
       message: `照片草稿已保存，但动态视频上传失败${err && err.message ? '：' + err.message : ''}。您可重试视频（网络较慢时可能需要几分钟），或仅使用当前照片草稿（之后需点击「提交认证」提交审核）。`,
       confirmText: t('重试视频'),
-      cancelText: t('仅提交照片'),
+      cancelText: t('仅使用照片草稿'),
     }).then(async (retry) => {
       if (unmountedRef.current) return
       if (!retry) {
@@ -646,7 +646,7 @@ export default function FaceVerify() {
     stallHandledRef.current = true
     setUploadProgress(null)
     if (uploadPartRef.current === 'video' && lastBatchIdRef.current) {
-      askVideoFail(lastBatchIdRef.current, new Error('网络停滞（可能是锁屏/断流），请重试或仅提交照片'))
+      askVideoFail(lastBatchIdRef.current, new Error('网络停滞（可能是锁屏/断流），请重试或仅使用照片草稿'))
     } else {
       setUploadError('上传停滞（网络中断或锁屏挂起），请重试')
       setPhase('fail')
@@ -794,8 +794,8 @@ export default function FaceVerify() {
         dialog.showDialog({
           type: 'confirm',
           title: t('未获取到视频'),
-          message: t('当前设备未能录制视频（电脑版微信通常不支持录像）。实名认证需要动态视频，请改用手机微信完成；如需继续请仅提交照片（不推荐）。'),
-          confirmText: t('仅提交照片'),
+          message: t('当前设备未能录制视频（电脑版微信通常不支持录像）。实名认证需要动态视频，请改用手机微信完成；如需继续请仅使用照片草稿（不推荐）。'),
+          confirmText: t('仅使用照片草稿'),
           cancelText: t('知道了'),
         }).then((ok) => {
           if (ok) doUpload()
@@ -967,7 +967,7 @@ export default function FaceVerify() {
     if (!partial) return null
     return (
       <View data-testid="face-capture-partial" style={{ padding: 12, backgroundColor: '#fef3c7', borderRadius: 8, marginTop: 8 }}>
-        <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，仅照片已提交</Text>
+        <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，照片草稿已保存，请继续重试视频或提交认证</Text>
         {partialError && (
           <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 6, display: 'block' }}>{partialError}</Text>
         )}
@@ -990,7 +990,7 @@ export default function FaceVerify() {
               onClick={handlePartialPhotoOnly}
               style={{ paddingLeft: 14, paddingRight: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅使用照片草稿</Text>
             </View>
           </View>
         )}
@@ -1042,11 +1042,11 @@ export default function FaceVerify() {
       <View data-testid="face-verify-resume-panel" style={{ padding: 12, backgroundColor: '#fffbeb', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
         <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700', display: 'block' }}>实名认证上传未完成</Text>
         <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
-          照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。
+          照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或使用当前照片草稿（随后点击「提交认证」）。
         </Text>
         {!markerVideoPath && (
           <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
-            原视频临时文件已失效，请重新采集视频或仅提交照片。
+            原视频临时文件已失效，请重新采集视频或仅使用照片草稿。
           </Text>
         )}
         {resumeError && (
@@ -1075,7 +1075,7 @@ export default function FaceVerify() {
               <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>重新采集</Text>
             </View>
             <View data-testid="face-verify-resume-photo-only" onClick={handleResumePhotoOnly} style={{ paddingLeft: 14, paddingRight: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅使用照片草稿</Text>
             </View>
           </View>
         )}

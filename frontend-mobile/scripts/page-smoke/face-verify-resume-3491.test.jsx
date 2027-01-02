@@ -262,6 +262,9 @@ describe('R2 weapp 上传中可离开 + 取消上传中止并保留恢复标记'
     clickLeaf(container, '停止')
 
     await waitFor(() => expect(byTestId(container, 'face-capture-partial')).toBeTruthy())
+    const partialText = byTestId(container, 'face-capture-partial').textContent || ''
+    expect(partialText).not.toContain('已提交')
+    expect(partialText).not.toContain('等待审核')
     fireEvent.click(byTestId(container, 'face-capture-accept-photo'))
     await waitFor(() => expect(toastTitles).toContain('人脸素材已保存为草稿，请点击提交认证'))
     expect(toastTitles.some((t) => t.includes('已提交') || t.includes('等待审核'))).toBe(false)
