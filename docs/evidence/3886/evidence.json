@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "issue": 3886,
+  "build": "1.0.5688ae052db5",
+  "commit": "5688ae052db5125fa04ef5fe9f27aaacf0c725fb",
+  "plan_sha256": "20087b97fa8965617039861ea53046896a0e7fa0eb4390552b54945ba3966a21",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3886, base origin/develop @ c1bf1a4cf); Go handlers test fixtures with one-off PostgreSQL on 15433; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "summary": "WARN:CHECK_UNKNOWN_TAG=0; WARN:CHECK_CAP=dropped enum-validation (selector cap); R1/R2 evidence rows reconciled against Evidence Contract; artifacts provenance commit=5688ae052db5 dirty=false; red proof captured before fix (cross/zero exists=false).",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3886.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3886/R1-autoscope-checks.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；定向用例 `-run ^TestCheckUserExistsAutoScope3886$` 输出 `R1_AUTOSCOPE_ACTIVE=1` `R1_SAME_TENANT_EXISTS=1` `R1_SAME_TENANT_FLAG=1` `R1_CROSS_TENANT_EXISTS=1` `R1_CROSS_TENANT_FLAG=0` `R1_CROSS_MERCHANT_NAME_OK=1` `R1_ZERO_TENANT_EXISTS=1` `R1_ZERO_TENANT_FLAG=0` `R1_MISSING_EXISTS=0` `R1_GO_TEST_EXIT=0`",
+      "actual": "RESULT: PASS; R1_AUTOSCOPE_ACTIVE=1; R1_SAME_TENANT_EXISTS=1; R1_SAME_TENANT_FLAG=1; R1_CROSS_TENANT_EXISTS=1; R1_CROSS_TENANT_FLAG=0; R1_CROSS_MERCHANT_NAME_OK=1; R1_ZERO_TENANT_EXISTS=1; R1_ZERO_TENANT_FLAG=0; R1_MISSING_EXISTS=0; R1_GO_TEST_EXIT=0; provenance commit=5688ae052db5 dirty=false",
+      "expected": "`R1_AUTOSCOPE_ACTIVE=1` `R1_SAME_TENANT_EXISTS=1` `R1_SAME_TENANT_FLAG=1` `R1_CROSS_TENANT_EXISTS=1` `R1_CROSS_TENANT_FLAG=0` `R1_CROSS_MERCHANT_NAME_OK=1` `R1_ZERO_TENANT_EXISTS=1` `R1_ZERO_TENANT_FLAG=0` `R1_MISSING_EXISTS=0` `R1_GO_TEST_EXIT=0`",
+      "negative": "修复前带请求 ctx 的 DB 查询被 auto-scope 过滤 → `R1_CROSS_TENANT_EXISTS=0` 或 `R1_ZERO_TENANT_EXISTS=0` 且 `R1_GO_TEST_EXIT=1`；测试未激活 auto-scope → `R1_AUTOSCOPE_ACTIVE=0`；清错 middleware 租户 → `R1_SAME_TENANT_FLAG=0`；商户名被过滤 → `R1_CROSS_MERCHANT_NAME_OK=0`",
+      "negative_result": "修复前带请求 ctx 的 DB 查询被 auto-scope 过滤（红测实测 R1_CROSS_TENANT_EXISTS=0、R1_GO_TEST_EXIT=1）；测试未激活 auto-scope 时 R1_AUTOSCOPE_ACTIVE=0；清错 middleware 租户时 R1_SAME_TENANT_FLAG=0；商户名被过滤时 R1_CROSS_MERCHANT_NAME_OK=0。当前 10/10 token 取期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3886.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3886/R2-regression-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`cd backend && go build ./...` 与定向回归 `-run TestCheckUserExists` 输出 `R2_GO_BUILD_EXIT=0` `R2_REGRESSION_EXIT=0`",
+      "actual": "RESULT: PASS; R2_GO_BUILD_EXIT=0; R2_REGRESSION_EXIT=0; provenance commit=5688ae052db5 dirty=false",
+      "expected": "`R2_GO_BUILD_EXIT=0` `R2_REGRESSION_EXIT=0`",
+      "negative": "编译失败 → `R2_GO_BUILD_EXIT=1`；`#2428` 平台级查重/IAM fallback 或 `#2734` 商户名 org 锚任一失败 → `R2_REGRESSION_EXIT=1`",
+      "negative_result": "编译失败时 R2_GO_BUILD_EXIT=1；#2428 平台级查重/IAM fallback 或 #2734 商户名 org 锚任一失败时 R2_REGRESSION_EXIT=1。当前 go build ./... 与定向回归均 exit 0。",
+      "pass": true
+    }
+  ]
+}
