@@ -70,13 +70,12 @@ func TestFaceSubmitKeepsSecondDocPending3328(t *testing.T) {
 	router := faceCaptureRouter(t, user.IAMSub)
 	httpCode := submitFaceCapture3328(t, router)
 	require.Equal(t, http.StatusOK, httpCode)
-	// #3876: upload cancels the old pending session (single pending invariant)
-	// and stores a draft instead.
+	// #3876: face-capture drafts cancel only pending face sessions; verified
+	// users' independent second_doc pending review must survive.
 	kept := models.FaceCaptureBatch{}
 	require.NoError(t, db.Where("id = ?", secondDocBatch.ID).First(&kept).Error)
-	require.Equal(t, "rejected", kept.Status)
-	require.NotNil(t, kept.RejectReason)
-	require.Equal(t, faceBatchResubmittedRejectReason, *kept.RejectReason)
+	require.Equal(t, "pending", kept.Status)
+	require.Nil(t, kept.RejectReason)
 	var draftCount int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND status = ?", user.ID, "draft").Count(&draftCount).Error)
@@ -127,9 +126,8 @@ func TestFaceResubmitRejectsOnlyFaceBatch3328(t *testing.T) {
 	require.EqualValues(t, 1, draftCount, "re-upload reuses draft, no new batch")
 	oldSecond := models.FaceCaptureBatch{}
 	require.NoError(t, db.Where("id = ?", secondDocBatch.ID).First(&oldSecond).Error)
-	require.Equal(t, "rejected", oldSecond.Status)
-	require.NotNil(t, oldSecond.RejectReason)
-	require.Equal(t, faceBatchResubmittedRejectReason, *oldSecond.RejectReason)
+	require.Equal(t, "pending", oldSecond.Status, "resubmitting face draft must keep second_doc pending")
+	require.Nil(t, oldSecond.RejectReason)
 }
 
 func TestFaceApproveNoDuplicateSecondDoc3328(t *testing.T) {
