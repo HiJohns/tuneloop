@@ -1,0 +1,43 @@
+# build=1.0.13ab74e171ee # commit=13ab74e171ee899d43055e1efb1f478cfa77a618 # dirty=false
+# r2_python_rc=0
+# r2: changed_migrations=['backend/database/migrations/20270102001_identity_review_merged_3876.up.sql']
+# r2: origin_main_version=1.0.191 next_version=1.0.192 contract_release=1.0.192
+# r2: artifact_sha actual=1b8331c9b2a625ca5675c7f1812fbc03574f828a7e0bbc92577783c253afe7db contract=1b8331c9b2a625ca5675c7f1812fbc03574f828a7e0bbc92577783c253afe7db
+# r2: checksum calc=sha256:b30ce6029fdcc6b1630242f22efd54cc44bddcd5feeec7a0db0b703b7ea02a5a contract=sha256:b30ce6029fdcc6b1630242f22efd54cc44bddcd5feeec7a0db0b703b7ea02a5a
+# r2: original={'next_version_match': 1, 'artifact_sha_ok': 1, 'checksum_ok': 1, 'required_set_ok': 1, 'legacy_flag_ok': 1, 'blocking_verifications': 3, 'sections_ok': 1, 'changed_files_listed': 1}
+# r2: origin_main_version=1.0.191 next_version=1.0.192 contract_release=1.0.192
+# r2: artifact_sha actual=1b8331c9b2a625ca5675c7f1812fbc03574f828a7e0bbc92577783c253afe7db contract=0000000000000000000000000000000000000000000000000000000000000000
+# r2: checksum calc=sha256:b30ce6029fdcc6b1630242f22efd54cc44bddcd5feeec7a0db0b703b7ea02a5a contract=sha256:b30ce6029fdcc6b1630242f22efd54cc44bddcd5feeec7a0db0b703b7ea02a5a
+# r2: tampered_sha artifact_sha_ok=0
+# r2: neg_checksum rc=1 has_error=True
+# r2: neg_section rc=1 has_error=True
+# r2: results={'RDM_NEXT_VERSION_MATCH': 1, 'RDM_ARTIFACT_SHA_OK': 1, 'RDM_CHECKSUM_OK': 1, 'RDM_REQUIRED_SET_OK': 1, 'RDM_LEGACY_FLAG_OK': 1, 'RDM_BLOCKING_VERIFICATIONS': 3, 'RDM_SECTIONS_OK': 1, 'RDM_CHANGED_FILES_LISTED': 1, 'RDM_NEG_TAMPER_REJECTED': 1, 'RDM_NEG_SECTION_REJECTED': 1, 'RDM_NEG_CHECKSUM_REJECTED': 1}
+RDM_NEXT_VERSION_MATCH=1
+# CHECK:RDM_NEXT_VERSION_MATCH=OK
+RDM_ARTIFACT_SHA_OK=1
+# CHECK:RDM_ARTIFACT_SHA_OK=OK
+RDM_CHECKSUM_OK=1
+# CHECK:RDM_CHECKSUM_OK=OK
+RDM_REQUIRED_SET_OK=1
+# CHECK:RDM_REQUIRED_SET_OK=OK
+RDM_LEGACY_FLAG_OK=1
+# CHECK:RDM_LEGACY_FLAG_OK=OK
+RDM_BLOCKING_VERIFICATIONS=3
+# CHECK:RDM_BLOCKING_VERIFICATIONS=OK
+RDM_SECTIONS_OK=1
+# CHECK:RDM_SECTIONS_OK=OK
+RDM_CHANGED_FILES_LISTED=1
+# CHECK:RDM_CHANGED_FILES_LISTED=OK
+RDM_NEG_TAMPER_REJECTED=1
+# CHECK:RDM_NEG_TAMPER_REJECTED=OK
+RDM_NEG_SECTION_REJECTED=1
+# CHECK:RDM_NEG_SECTION_REJECTED=OK
+RDM_NEG_CHECKSUM_REJECTED=1
+# CHECK:RDM_NEG_CHECKSUM_REJECTED=OK
+R2_ROW_RC=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,60 @@
+# build=1.0.13ab74e171ee # commit=13ab74e171ee899d43055e1efb1f478cfa77a618 # dirty=false
+# r1_gate_rc=0
+# gate: GATE_ENV=prerelease
+# gate: GATE_WARN_ONLY=0
+# gate: BASE=d3d99c1892baa0cec5f592c0a529a49143652f84
+# gate: HEAD=HEAD
+# gate: VERSION=1.0.130
+# gate: MIGRATION_FILES=1
+# gate: SCHEMA_FILES=0
+# gate: DML_FILES=1
+# gate: MANIFEST=docs/ops/releases/1.0.192/data-migration.md
+# gate: CONTRACT=docs/ops/releases/1.0.192/data-migrations.yaml
+# gate: RESULT: PASS
+# gate: GATE_RESULT=PASS
+# gate: GATE_EXIT=0
+# r1_neg_missing_contract_rc=1
+# neg-contract: BASE=d3d99c1892baa0cec5f592c0a529a49143652f84
+# neg-contract: HEAD=HEAD
+# neg-contract: VERSION=1.0.130
+# neg-contract: MIGRATION_FILES=1
+# neg-contract: SCHEMA_FILES=0
+# neg-contract: DML_FILES=1
+# neg-contract: MANIFEST=docs/ops/releases/1.0.192/data-migration.md
+# neg-contract: CONTRACT=missing
+# neg-contract: E_DATA_CONTRACT_MISSING:/home/coder/.cache/opencode-worktrees/tuneloop/wt-3885/tmp/verify-3885-dnRWZ7/tmp/nonexistent-contract.yaml
+# neg-contract: RESULT: FAIL
+# r1_neg_missing_manifest_rc=1
+# neg-manifest: BASE=d3d99c1892baa0cec5f592c0a529a49143652f84
+# neg-manifest: HEAD=HEAD
+# neg-manifest: VERSION=1.0.130
+# neg-manifest: MIGRATION_FILES=1
+# neg-manifest: SCHEMA_FILES=0
+# neg-manifest: DML_FILES=1
+# neg-manifest: MANIFEST=missing
+# neg-manifest: CONTRACT=docs/ops/releases/1.0.192/data-migrations.yaml
+# neg-manifest: E_DATA_MIGRATION_MANIFEST_MISSING:/home/coder/.cache/opencode-worktrees/tuneloop/wt-3885/tmp/verify-3885-dnRWZ7/tmp/nonexistent-manifest.md
+# neg-manifest: RESULT: FAIL
+# CHECK:RDM_GATE_EXIT=OK
+# CHECK:RDM_GATE_PASS=OK
+# CHECK:RDM_MIGRATION_FILES=OK
+# CHECK:RDM_DML_FILES=OK
+# CHECK:RDM_MANIFEST_FOUND=OK
+# CHECK:RDM_CONTRACT_FOUND=OK
+# CHECK:RDM_NEG_MISSING_CONTRACT=OK
+# CHECK:RDM_NEG_MISSING_MANIFEST=OK
+RDM_GATE_EXIT=0
+RDM_GATE_PASS=1
+RDM_MIGRATION_FILES=1
+RDM_DML_FILES=1
+RDM_MANIFEST_FOUND=1
+RDM_CONTRACT_FOUND=1
+RDM_NEG_MISSING_CONTRACT=1
+RDM_NEG_MISSING_MANIFEST=1
+R1_ROW_RC=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

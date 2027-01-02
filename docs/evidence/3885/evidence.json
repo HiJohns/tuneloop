@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "issue": 3885,
+  "build": "1.0.13ab74e171ee",
+  "commit": "13ab74e171ee899d43055e1efb1f478cfa77a618",
+  "dirty": false,
+  "plan_sha256": "44ac35d82226138d783fcae3f61694d48dee955c7ba6b10a5ef29cc9ed5cbb03",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3885.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3885/R1-release-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_ROW_RC=0` `RDM_GATE_EXIT=0` `RDM_GATE_PASS=1` `RDM_MIGRATION_FILES=1` `RDM_DML_FILES=1` `RDM_MANIFEST_FOUND=1` `RDM_CONTRACT_FOUND=1` `RDM_NEG_MISSING_CONTRACT=1` `RDM_NEG_MISSING_MANIFEST=1`",
+      "actual": "exit 0；provenance commit=13ab74e171ee dirty=false；R1_ROW_RC=0 RDM_GATE_EXIT=0 RDM_GATE_PASS=1 RDM_MIGRATION_FILES=1 RDM_DML_FILES=1 RDM_MANIFEST_FOUND=1 RDM_CONTRACT_FOUND=1 RDM_NEG_MISSING_CONTRACT=1 RDM_NEG_MISSING_MANIFEST=1；VERIFY: PASS (RESULT: PASS)",
+      "expected": "9 个 token 取断言列值",
+      "negative": "删去 `docs/ops/releases/1.0.192/data-migrations.yaml` 或把 manifest 清空 → 门禁 `E_DATA_CONTRACT_MISSING` / `E_DATA_MIGRATION_MANIFEST_MISSING`，`RDM_NEG_MISSING_CONTRACT=0` 或 `RDM_NEG_MISSING_MANIFEST=0`；合同 legacy flag 改成 false → 门禁 `E_DATA_CONTRACT_LEGACY_FLAG_MISSING`，`RDM_GATE_EXIT` 非 0",
+      "negative_result": "负例断言通过：缺失 contract 路径 → 门禁 rc=1 且输出 E_DATA_CONTRACT_MISSING；缺失 manifest 路径 → 门禁 rc=1 且输出 E_DATA_MIGRATION_MANIFEST_MISSING；RDM_NEG_MISSING_CONTRACT=1、RDM_NEG_MISSING_MANIFEST=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3885.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3885/R2-contract-integrity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_ROW_RC=0` `RDM_NEXT_VERSION_MATCH=1` `RDM_ARTIFACT_SHA_OK=1` `RDM_CHECKSUM_OK=1` `RDM_REQUIRED_SET_OK=1` `RDM_LEGACY_FLAG_OK=1` `RDM_BLOCKING_VERIFICATIONS=3` `RDM_SECTIONS_OK=1` `RDM_CHANGED_FILES_LISTED=1` `RDM_NEG_TAMPER_REJECTED=1` `RDM_NEG_SECTION_REJECTED=1` `RDM_NEG_CHECKSUM_REJECTED=1`",
+      "actual": "exit 0；provenance commit=13ab74e171ee dirty=false；R2_ROW_RC=0 RDM_NEXT_VERSION_MATCH=1 RDM_ARTIFACT_SHA_OK=1 RDM_CHECKSUM_OK=1 RDM_REQUIRED_SET_OK=1 RDM_LEGACY_FLAG_OK=1 RDM_BLOCKING_VERIFICATIONS=3 RDM_SECTIONS_OK=1 RDM_CHANGED_FILES_LISTED=1 RDM_NEG_TAMPER_REJECTED=1 RDM_NEG_SECTION_REJECTED=1 RDM_NEG_CHECKSUM_REJECTED=1；VERIFY: PASS (RESULT: PASS)",
+      "expected": "12 个 token 取断言列值",
+      "negative": "合同 release 改为 1.0.191 或 origin/main VERSION 非 1.0.191 → `RDM_NEXT_VERSION_MATCH=0`；artifact sha256 错写 → `RDM_ARTIFACT_SHA_OK=0`；checksum 非锁定值 → `RDM_CHECKSUM_OK=0`；必需章节缺失 → `RDM_SECTIONS_OK=0` 且 `RDM_NEG_SECTION_REJECTED=0`；required set 未定义或 legacy flag 缺失 → `RDM_REQUIRED_SET_OK=0` / `RDM_LEGACY_FLAG_OK=0`",
+      "negative_result": "负例断言通过：artifact.sha256 篡改 → R2 自身校验 artifact_sha_ok=0 被拒（RDM_NEG_TAMPER_REJECTED=1）；checksum=<tampered> → 门禁 rc=1 且 E_DATA_CONTRACT_CHECKSUM_MISSING（RDM_NEG_CHECKSUM_REJECTED=1）；manifest 删除 ## 数据迁移 → 门禁 rc=1 且 E_DATA_MIGRATION_SECTION_MISSING（RDM_NEG_SECTION_REJECTED=1）。",
+      "pass": true
+    }
+  ]
+}
