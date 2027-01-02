@@ -1,4 +1,4 @@
-# build=1.0.156dcade15cd # commit=156dcade15cd39cc1f2f4e82ab15ec985cfd7b18 # dirty=false
+# build=1.0.476aa4801c9b # commit=476aa4801c9b6a431774c4d53ba957b72a1c5ea2 # dirty=false
 # r6 vitest_rc=0 eslint_undef=0 weapp_exit=0 h5_exit=0 native_tags=0
 --- r6 vitest output ---
 Warning: React does not recognize the `devicePosition` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `deviceposition` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
@@ -17,7 +17,7 @@ L3_INLINE_NEGATIVE=1
 E1_UPLOADED_SHUTTER=1
 E2_UPLOADED_NO_STATUS_BAR=1
 E3_PENDING_NO_SHUTTER=1
- ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 195ms
+ ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 244ms
 stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx
 [Dev Mode] Injecting mock wx object for browser debugging
 
@@ -55,10 +55,10 @@ stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx > #3825 R3 �
 [API Debug] Token found: true
 
 R3_WEAPP_CONSISTENT=1
- ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 312ms
+ ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 315ms
 R6_SCENARIO_COPY_OK=1
 R6_PENDING_NO_MISSING_TEXT=1
-12:47:45 PM [vite] warning: Duplicate "style" attribute in JSX element
+12:57:31 PM [vite] warning: Duplicate "style" attribute in JSX element
 36 |                  <View onClick={e => { e.stopPropagation(); setImageIndex(i => (i - 1 + allImgs.length) % allImgs.length) }}
 37 |                    style={{ top: '50%', transform: 'translateY(-50%)' }}
 38 |                    className="absolute left-2 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}>
@@ -72,15 +72,15 @@ stderr | scripts/page-smoke/verify-warning-scenarios-3876.test.jsx > #3876 Verif
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
- ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (2 tests) 537ms
-   ✓ #3876 VerifyWarningBar five scenarios > order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5) 474ms
+ ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (2 tests) 585ms
+   ✓ #3876 VerifyWarningBar five scenarios > order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5) 516ms
 
  Test Files  10 passed (10)
       Tests  37 passed (37)
-   Start at  12:47:32
-   Duration  13.86s (transform 1.00s, setup 133ms, collect 3.01s, tests 3.32s, environment 4.64s, prepare 734ms)
+   Start at  12:57:16
+   Duration  15.10s (transform 1.13s, setup 147ms, collect 3.19s, tests 3.47s, environment 5.24s, prepare 758ms)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798894066152 hold_ms=15570
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798894651740 hold_ms=17047
 R6_WXAPP_NATIVE_TAGS=0
 R6_BUILD_WEAPP_EXIT=0
 R6_BUILD_H5_EXIT=0
