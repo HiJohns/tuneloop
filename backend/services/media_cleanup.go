@@ -150,6 +150,12 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 	// 1. Registry-driven: unreferenced assets past the grace period.
 	// #1790 T2 R2 H3: face_capture 素材（生物特征合规数据）豁免孤儿回收。
 	// #3428: 担保协议材料（签署件/模板/实例）属合规留存，同样豁免。
+	// #3827 (2027-01-03): archived id_photo (3-year retention) and current
+	// users.id_photo_* columns are GC-protected.
+	protectedKeys, err := s.identityProtectedKeySet()
+	if err != nil {
+		return deleted, err
+	}
 	exemptSources := append([]string{SourceTypeFaceCapture}, AgreementMediaSourceTypes...)
 	var orphans []models.MediaAsset
 	if err := s.db.Where("is_referenced = ? AND last_referenced_at < ? AND source_type NOT IN ?",
@@ -158,6 +164,9 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 		return deleted, fmt.Errorf("failed to query orphan assets: %w", err)
 	}
 	for _, o := range orphans {
+		if protectedKeys[o.StorageKey] || protectedKeys[NormalizeIdentityMediaKey(o.StorageKey)] {
+			continue
+		}
 		if dryRun {
 			log.Printf("[MediaCleanupService] DRY RUN would delete orphan asset %s (source_type=%s source_id=%s)", o.StorageKey, o.SourceType, o.SourceID)
 			deleted++
@@ -179,6 +188,15 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 	registered, err := s.registeredKeySet()
 	if err != nil {
 		return deleted, err
+	}
+	for k := range protectedKeys {
+		registered[k] = true
+	}
+	for k := range registered {
+		norm := NormalizeIdentityMediaKey(k)
+		if protectedKeys[norm] || protectedKeys[k] {
+			registered[norm] = true
+		}
 	}
 	objs, err := storage.List(ctx, "")
 	if err != nil {
@@ -223,6 +241,47 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 	}
 
 	return deleted, nil
+}
+
+// identityProtectedKeySet returns normalized storage keys (plus variants) that
+// must survive orphan GC: archived/failed id_photo archives and current
+// users.id_photo_front/back/other references.
+func (s *MediaCleanupService) identityProtectedKeySet() (map[string]bool, error) {
+	out := map[string]bool{}
+	if s.db.Migrator().HasTable(&models.IdentityMediaArchive{}) {
+		archived, err := ListArchivedIdentityKeys(s.db)
+		if err != nil {
+			return nil, err
+		}
+		for k := range archived {
+			out[k] = true
+		}
+	}
+	if !s.db.Migrator().HasTable(&models.User{}) {
+		return out, nil
+	}
+	var users []struct {
+		IdPhotoFront *string
+		IdPhotoBack  *string
+		IdPhotoOther *string
+	}
+	if err := s.db.Model(&models.User{}).
+		Select("id_photo_front, id_photo_back, id_photo_other").
+		Where("id_photo_front IS NOT NULL OR id_photo_back IS NOT NULL OR id_photo_other IS NOT NULL").
+		Find(&users).Error; err != nil {
+		return nil, fmt.Errorf("failed to load current id_photo keys: %w", err)
+	}
+	for _, u := range users {
+		for _, p := range []*string{u.IdPhotoFront, u.IdPhotoBack, u.IdPhotoOther} {
+			if p == nil || strings.TrimSpace(*p) == "" {
+				continue
+			}
+			for _, v := range IdentityMediaKeyVariants(*p) {
+				out[v] = true
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *MediaCleanupService) registeredKeySet() (map[string]bool, error) {

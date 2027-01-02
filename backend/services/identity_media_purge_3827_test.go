@@ -46,6 +46,7 @@ func openPurge3827DB(t *testing.T) *gorm.DB {
 			user_id TEXT NOT NULL,
 			batch_id TEXT,
 			kind TEXT,
+			purge_prefix TEXT,
 			payload TEXT NOT NULL DEFAULT '[]',
 			status TEXT NOT NULL DEFAULT 'pending',
 			attempts INTEGER NOT NULL DEFAULT 0,
@@ -113,7 +114,7 @@ func (f *fakePurgeStorage3827) Read(context.Context, string) ([]byte, error) { r
 func TestIdentityMediaPurge3827SuccessIdempotent(t *testing.T) {
 	db := openPurge3827DB(t)
 	userID := "00000000-0000-4000-8000-000000003827"
-	photoKey := "id_photos/3827_svc_photo.jpg"
+	photoKey := "face_captures/" + userID + "/batch/photo.jpg"
 	selfieKey := "face_captures/" + userID + "/batch/selfie.jpg"
 	base := filepath.Join(".", "uploads", "media")
 	files := []string{
@@ -137,13 +138,13 @@ func TestIdentityMediaPurge3827SuccessIdempotent(t *testing.T) {
 	now := time.Now()
 	if err := db.Create(&models.MediaAsset{
 		ID: "11111111-0000-4000-8000-000000003827", StorageKey: photoKey,
-		SourceType: SourceTypeIDPhoto, SourceID: userID, IsReferenced: true, RefCount: 1,
+		SourceType: SourceTypeFaceCapture, SourceID: "batch", IsReferenced: true, RefCount: 1,
 		FileSize: 4, FileType: "image", CreatedAt: now, LastReferencedAt: now,
 	}).Error; err != nil {
 		t.Fatalf("seed asset: %v", err)
 	}
 	payload, _ := json.Marshal([]IdentityMediaPurgeItem{
-		{Key: photoKey, SourceType: SourceTypeIDPhoto, SourceID: userID, FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
+		{Key: photoKey, SourceType: SourceTypeFaceCapture, SourceID: "batch", FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
 		{Key: selfieKey, SourceType: SourceTypeFaceCapture, SourceID: "batch", FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(selfieKey)},
 	})
 	task := models.IdentityMediaPurgeTask{
@@ -187,10 +188,10 @@ func TestIdentityMediaPurge3827SuccessIdempotent(t *testing.T) {
 func TestIdentityMediaPurge3827RetryExhaustedAlert(t *testing.T) {
 	db := openPurge3827DB(t)
 	userID := "00000000-0000-4000-8000-000000003828"
-	photoKey := "id_photos/3827_svc_fail.jpg"
+	photoKey := "face_captures/" + userID + "/batch/fail.jpg"
 	now := time.Now()
 	payload, _ := json.Marshal([]IdentityMediaPurgeItem{
-		{Key: photoKey, SourceType: SourceTypeIDPhoto, SourceID: userID, FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
+		{Key: photoKey, SourceType: SourceTypeFaceCapture, SourceID: "batch", FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
 	})
 	task := models.IdentityMediaPurgeTask{
 		ID: "22222222-0000-4000-8000-000000003828", IdempotencyKey: "batch:3828",
@@ -248,10 +249,10 @@ func TestIdentityMediaPurge3827RetryExhaustedAlert(t *testing.T) {
 func TestIdentityMediaPurge3827DualStorageDeletesLocalColdBackup(t *testing.T) {
 	db := openPurge3827DB(t)
 	userID := "00000000-0000-4000-8000-000000003829"
-	photoKey := "id_photos/3827_dual_local_only.jpg"
+	photoKey := "face_captures/" + userID + "/batch/dual.jpg"
 	now := time.Now()
 	payload, _ := json.Marshal([]IdentityMediaPurgeItem{
-		{Key: photoKey, SourceType: SourceTypeIDPhoto, SourceID: userID, FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
+		{Key: photoKey, SourceType: SourceTypeFaceCapture, SourceID: "batch", FileType: "image", SizeBytes: 4, SHA256: "unavailable", KeyRef: IdentityMediaPurgeKeyRef(photoKey)},
 	})
 	task := models.IdentityMediaPurgeTask{
 		ID: "22222222-0000-4000-8000-000000003829", IdempotencyKey: "batch:3829",

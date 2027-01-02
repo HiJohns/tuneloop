@@ -244,7 +244,10 @@ export default function EditProfile() {
     ? idVerifyStatus === 'verified'
     : (faceVerified && hasIdCardPair)
   // #3823: 驳回态旧缩略图不展示，以状态为唯一权威并强制重挂清除旧预览。
-  const otherRejected = idPhotoOtherStatus === 'rejected' 
+  const otherRejected = idPhotoOtherStatus === 'rejected'
+  // #3827 (2027-01-03): 审核拒绝保留列值但当前有效材料失效——驳回态主证件
+  // 仍不展示旧缩略图，进入/离开驳回态时重挂 IdPhotoUploader。
+  const primaryRejected = idVerifyStatus === 'rejected' && !faceVerified
   // #3561: state passed to IdPhotoUploader for blocked/confirm copy.
   const deleteContext = {
     faceVerified,
@@ -502,12 +505,20 @@ export default function EditProfile() {
           {/* #1807: 正反面一行（各 ~48%） */}
           <View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={(u) => handlePhotoChange('front', u)}
+              <IdPhotoUploader side="front"
+                key={primaryRejected ? 'primary-rejected' : 'primary-active'}
+                initialUrl={primaryRejected ? '' : idPhotoFront}
+                label={primaryRejected ? '重新上传身份证正面' : undefined}
+                onChange={(u) => handlePhotoChange('front', u)}
                 deleteContext={deleteContext}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('front', state, msg)} />
             </View>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={(u) => handlePhotoChange('back', u)}
+              <IdPhotoUploader side="back"
+                key={primaryRejected ? 'primary-rejected' : 'primary-active'}
+                initialUrl={primaryRejected ? '' : idPhotoBack}
+                label={primaryRejected ? '重新上传身份证反面' : undefined}
+                onChange={(u) => handlePhotoChange('back', u)}
                 deleteContext={deleteContext}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
@@ -647,7 +658,7 @@ export default function EditProfile() {
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
                 {idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '请重新发起人脸识别'}
               </Text>
-              {!hasIdCardPair && (
+              {(primaryRejected || !hasIdCardPair) && (
                 <Text data-testid="edit-id-photo-resubmit-hint" style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
                   请重新上传身份证正反面照片后再发起人脸识别
                 </Text>

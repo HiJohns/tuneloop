@@ -552,6 +552,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261230002, "media_assets", "content_sha256", "媒体内容摘要列（#3827）"},
 	// #3880：支付记录合单支付总单号列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	{20270102001, "order_payment_records", "combine_out_trade_no", "合单支付商户订单号列（#3880）"},
+	// #3827 (2027-01-03 口径)：实名证件照 3 年受限归档台账 + 自拍清理前缀列。
+	{20270103001, "identity_media_archives", "", "实名证件照归档台账（#3827 2027-01-03 口径）"},
+	{20270103001, "identity_media_purge_tasks", "purge_prefix", "自拍清理前缀列（#3827）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -796,6 +799,7 @@ var modelsToValidate = []interface{}{
 	&models.SystemSetting{},
 	&models.MediaAsset{},
 	&models.IdentityMediaPurgeTask{}, // #3827: 审核完成后身份媒体清理任务
+	&models.IdentityMediaArchive{},   // #3827: 实名证件照 3 年受限归档台账
 	&models.PricingTemplate{},
 	&models.MerchantPricingConfig{},
 	&models.UserAddress{},

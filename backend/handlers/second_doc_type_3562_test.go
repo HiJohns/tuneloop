@@ -387,18 +387,20 @@ func TestSecondDocType3562UsersMeAndReview(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snap))
 	_, hasOldSnapshotPhoto := snap["second_doc_photo"]
 	purgeSnap, _ := snap["media_purge"].(map[string]interface{})
-	purgeHasRef := false
+	purgeHasIDPhotoRef := false
 	if list, ok := purgeSnap["media"].([]interface{}); ok {
 		for _, entry := range list {
 			m, _ := entry.(map[string]interface{})
 			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3562) {
-				purgeHasRef = true
+				purgeHasIDPhotoRef = true
 			}
 		}
 	}
+	archiveSnap, _ := snap["media_archive"].(map[string]interface{})
+	archiveList, _ := archiveSnap["media"].([]interface{})
 	snapshotOK := u.IdPhotoOtherVerified && u.FaceVerified &&
-		snap["second_doc_type"] == "work" && !hasOldSnapshotPhoto && purgeHasRef &&
-		(u.IdPhotoOther == nil || *u.IdPhotoOther == "")
+		snap["second_doc_type"] == "work" && !hasOldSnapshotPhoto && !purgeHasIDPhotoRef &&
+		len(archiveList) == 0 && u.IdPhotoOther != nil && *u.IdPhotoOther == otherKey3562
 	snapshotOK = snapshotOK && !strings.Contains(*audit.Details, otherKey3562)
 	emit3562(t, "R2_SNAPSHOT_TYPE_RECORDED", snapshotOK)
 	require.True(t, snapshotOK)

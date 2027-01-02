@@ -6,17 +6,14 @@ import (
 	"encoding/hex"
 	"log"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
-	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 const reviewSessionTTL = 15 * time.Minute
@@ -207,36 +204,6 @@ func (h *FaceReviewHandler) OpenSession(c *gin.Context) {
 		data["id_info_collected"] = false
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": data})
-}
-
-// mergePurgeItems merges two purge item lists by normalized key (dedupe).
-func mergePurgeItems(a, b []services.IdentityMediaPurgeItem) []services.IdentityMediaPurgeItem {
-	m := map[string]services.IdentityMediaPurgeItem{}
-	for _, it := range a {
-		m[it.Key] = it
-	}
-	for _, it := range b {
-		if _, ok := m[it.Key]; !ok {
-			m[it.Key] = it
-		}
-	}
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	out := make([]services.IdentityMediaPurgeItem, 0, len(keys))
-	for _, k := range keys {
-		out = append(out, m[k])
-	}
-	return out
-}
-
-// collectSecondDocPurgeItems builds id_photo purge entries for the second doc
-// photo column for merged review transitions.
-func collectSecondDocPurgeItems(db *gorm.DB, user models.User, includeFront bool) ([]services.IdentityMediaPurgeItem, []string, error) {
-	synthBatch := models.FaceCaptureBatch{Kind: faceCaptureKindSecondDoc, UserID: user.ID}
-	return collectIdentityMediaPurgeItems(db, user, synthBatch)
 }
 
 // ensure unused imports are referenced in this file.

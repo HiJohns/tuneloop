@@ -214,23 +214,25 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 				oldKey = *oldUser.IdPhotoOther
 			}
 		}
-		if oldKey != "" && oldKey != filename {
-			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-				log.Printf("[MediaRegistry] mark old id photo %s unreferenced failed: %v", oldKey, err)
-			}
-		}
 	}
 	userTenantID := oldUser.TenantID
 	if userTenantID == "" {
 		userTenantID = middleware.GetTenantID(ctx)
 	}
-	// #3161: replacing an existing primary ID document invalidates the
-	// real-name verification in the same transaction as the photo write.
-	primaryReplaced := side != "other" && oldKey != ""
+	// #3887: replacing an existing primary ID document OR re-uploading a primary
+	// document while face_verified=true (old column empty after legacy purge)
+	// invalidates real-name verification in the same transaction.
+	primaryChangedInvalidates := side != "other" && (oldKey != "" || oldUser.FaceVerified)
+	var purgeTaskIDs []string
 	if side == "other" {
 		// #3876: unified second-doc cascade — save draft when primary not verified;
 		// auto-create a single second_doc pending session only when verified.
 		if err := db.Transaction(func(tx *gorm.DB) error {
+			if oldKey != "" && oldKey != filename {
+				if _, err := services.ArchiveIdentityPhotoTx(tx, userID, "other", oldKey, "id_photo_other_changed", time.Now()); err != nil {
+					return err
+				}
+			}
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 				"id_photo_other": filename,
 				"updated_at":     time.Now(),
@@ -247,16 +249,24 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 			notifySecondDocInvalidated(db, userTenantID, userID)
 		}
 	} else {
-		// #3161/#3836/#3876: primary ID photo change keeps invalidation/cascade
+		// #3161/#3836/#3876/#3887: primary ID photo change keeps invalidation/cascade
 		// in the same transaction; no kind=identity batch is enqueued anymore.
 		if err := db.Transaction(func(tx *gorm.DB) error {
+			if oldKey != "" && oldKey != filename {
+				reason := fmt.Sprintf("id_photo_%s_changed", side)
+				if _, err := services.ArchiveIdentityPhotoTx(tx, userID, side, oldKey, reason, time.Now()); err != nil {
+					return err
+				}
+			}
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
 				return err
 			}
-			if primaryReplaced {
-				if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "changed", oldUser.FaceVerified); err != nil {
+			if primaryChangedInvalidates {
+				ids, err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "changed", oldUser.FaceVerified)
+				if err != nil {
 					return err
 				}
+				purgeTaskIDs = ids
 			} else if err := clearReviewTokenTx(tx, userID); err != nil {
 				return err
 			}
@@ -266,9 +276,10 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 			return
 		}
-		if primaryReplaced {
+		if primaryChangedInvalidates {
 			notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 		}
+		purgeIdentityMediaTasks(purgeTaskIDs)
 	}
 
 	msg := "照片已上传"
@@ -379,26 +390,27 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		userTenantID = middleware.GetTenantID(ctx)
 	}
 	updates := map[string]interface{}{col: ""}
-	retainedFrontKey := ""
-	if side == "other" {
-		// #3825 D17: verified users deleting second doc also release retained front.
-		if user.FaceVerified && user.IdPhotoFront != nil && strings.TrimSpace(*user.IdPhotoFront) != "" {
-			retainedFrontKey = *user.IdPhotoFront
-		}
-	}
-	primaryDeleted := side != "other" && oldKey != ""
-	// #3561: DB changes are committed atomically before physical file removal.
+	primaryInvalidates := side != "other" && (oldKey != "" || user.FaceVerified)
+	var purgeTaskIDs []string
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if side == "other" {
 			return onSecondDocDeletedTx(tx, userID, userTenantID)
 		}
+		if oldKey != "" {
+			reason := fmt.Sprintf("id_photo_%s_deleted", side)
+			if _, err := services.ArchiveIdentityPhotoTx(tx, userID, side, oldKey, reason, time.Now()); err != nil {
+				return err
+			}
+		}
 		if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
 			return err
 		}
-		if primaryDeleted {
-			if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
+		if primaryInvalidates {
+			ids, err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified)
+			if err != nil {
 				return err
 			}
+			purgeTaskIDs = ids
 		} else if err := clearReviewTokenTx(tx, userID); err != nil {
 			return err
 		}
@@ -408,29 +420,12 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
-	purgeKeys := make([]string, 0, 2)
-	if oldKey != "" {
-		purgeKeys = append(purgeKeys, oldKey)
-	}
-	if retainedFrontKey != "" && retainedFrontKey != oldKey {
-		purgeKeys = append(purgeKeys, retainedFrontKey)
-	}
-	if len(purgeKeys) > 0 {
-		storage := services.NewMediaStorage()
-		for _, key := range purgeKeys {
-			if err := storage.Delete(ctx, key); err != nil {
-				log.Printf("[DeleteIdPhoto] failed to delete physical file %s: %v", key, err)
-			}
-			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, key); err != nil {
-				log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", key, err)
-			}
-		}
-	}
+	purgeIdentityMediaTasks(purgeTaskIDs)
 	if side == "other" {
 		if oldKey != "" {
 			notifySecondDocInvalidated(db, userTenantID, userID)
 		}
-	} else if primaryDeleted {
+	} else if primaryInvalidates {
 		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
@@ -572,26 +567,31 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 			oldKey = *oldUser.IdPhotoBack
 		}
 	}
-	if oldKey != "" && oldKey != filename {
-		if err := services.NewMediaRegistry().MarkUnreferenced(ctx, oldKey); err != nil {
-			log.Printf("[MediaRegistry] mark old id photo %s unreferenced failed: %v", oldKey, err)
-		}
-	}
 	targetTenantID := oldUser.TenantID
 	if targetTenantID == "" {
 		targetTenantID = middleware.GetTenantID(ctx)
 	}
-	primaryReplaced := oldKey != ""
-	// #3161/#3517/#3836: admin primary ID photo replacement uses the same
+	// #3887: same condition as customer upload (changed OR face_verified with empty old key).
+	primaryReplaced := oldKey != "" || oldUser.FaceVerified
+	var purgeTaskIDs []string
+	// #3161/#3517/#3836/#3887: admin primary ID photo replacement uses the same
 	// invalidation semantics as the customer endpoint; no kind=identity requeue.
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if oldKey != "" && oldKey != filename {
+			reason := fmt.Sprintf("id_photo_%s_changed", side)
+			if _, err := services.ArchiveIdentityPhotoTx(tx, targetID, side, oldKey, reason, time.Now()); err != nil {
+				return err
+			}
+		}
 		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Update(col, filename).Error; err != nil {
 			return err
 		}
 		if primaryReplaced {
-			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "changed", oldUser.FaceVerified); err != nil {
+			ids, err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "changed", oldUser.FaceVerified)
+			if err != nil {
 				return err
 			}
+			purgeTaskIDs = ids
 		} else if err := clearReviewTokenTx(tx, targetID); err != nil {
 			return err
 		}
@@ -604,6 +604,7 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	if primaryReplaced {
 		notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
 	}
+	purgeIdentityMediaTasks(purgeTaskIDs)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
@@ -671,27 +672,28 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	if targetTenantID == "" {
 		targetTenantID = middleware.GetTenantID(ctx)
 	}
-	primaryDeleted := side != "other" && oldKey != ""
+	primaryInvalidates := side != "other" && (oldKey != "" || oldUser.FaceVerified)
 	updates := map[string]interface{}{col: ""}
-	retainedFrontKey := ""
-	if side == "other" {
-		// #3825 D17: verified users deleting second doc also release retained front.
-		if oldUser.FaceVerified && oldUser.IdPhotoFront != nil && strings.TrimSpace(*oldUser.IdPhotoFront) != "" {
-			retainedFrontKey = *oldUser.IdPhotoFront
-		}
-	}
-	// #3561: DB changes are committed atomically before physical file removal.
+	var purgeTaskIDs []string
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if side == "other" {
 			return onSecondDocDeletedTx(tx, targetID, targetTenantID)
 		}
+		if oldKey != "" {
+			reason := fmt.Sprintf("id_photo_%s_deleted", side)
+			if _, err := services.ArchiveIdentityPhotoTx(tx, targetID, side, oldKey, reason, time.Now()); err != nil {
+				return err
+			}
+		}
 		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
 			return err
 		}
-		if primaryDeleted {
-			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
+		if primaryInvalidates {
+			ids, err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified)
+			if err != nil {
 				return err
 			}
+			purgeTaskIDs = ids
 		} else if err := clearReviewTokenTx(tx, targetID); err != nil {
 			return err
 		}
@@ -701,29 +703,12 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
-	purgeKeys := make([]string, 0, 2)
-	if oldKey != "" {
-		purgeKeys = append(purgeKeys, oldKey)
-	}
-	if retainedFrontKey != "" && retainedFrontKey != oldKey {
-		purgeKeys = append(purgeKeys, retainedFrontKey)
-	}
-	if len(purgeKeys) > 0 {
-		storage := services.NewMediaStorage()
-		for _, key := range purgeKeys {
-			if err := storage.Delete(ctx, key); err != nil {
-				log.Printf("[AdminDeleteIdPhoto] failed to delete physical file %s: %v", key, err)
-			}
-			if err := services.NewMediaRegistry().MarkUnreferenced(ctx, key); err != nil {
-				log.Printf("[MediaRegistry] mark id photo %s unreferenced failed: %v", key, err)
-			}
-		}
-	}
+	purgeIdentityMediaTasks(purgeTaskIDs)
 	if side == "other" {
 		if oldKey != "" {
 			notifySecondDocInvalidated(db, targetTenantID, targetID)
 		}
-	} else if primaryDeleted {
+	} else if primaryInvalidates {
 		notifyPrimaryIdentityInvalidated(db, targetTenantID, targetID)
 	}
 

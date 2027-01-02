@@ -132,9 +132,26 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 	}
 
 	now := time.Now()
+	var purgeTask *models.IdentityMediaPurgeTask
 	// audit_logs 与业务写入同事务（与 face_review.go Review 一致）；audit 失败仅
 	// log（不阻断业务提交），但错误必须可见，不得静默吞错。
 	err := db.Transaction(func(tx *gorm.DB) error {
+		for _, side := range []string{"front", "back", "other"} {
+			var keyPtr *string
+			switch side {
+			case "front":
+				keyPtr = user.IdPhotoFront
+			case "back":
+				keyPtr = user.IdPhotoBack
+			case "other":
+				keyPtr = user.IdPhotoOther
+			}
+			if keyPtr != nil && strings.TrimSpace(*keyPtr) != "" {
+				if _, err := services.ArchiveIdentityPhotoTx(tx, user.ID, side, *keyPtr, "admin_rejected", now); err != nil {
+					return fmt.Errorf("archive rejected %s photo: %w", side, err)
+				}
+			}
+		}
 		if err := tx.Model(&user).Updates(map[string]interface{}{
 			"id_photo_front":          nil,
 			"id_photo_back":           nil,
@@ -162,6 +179,12 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 			}).Error; err != nil {
 			return fmt.Errorf("void pending batches: %w", err)
 		}
+		task, err := createFaceCapturePurgeTaskForUserTx(tx, user.ID, "", "admin_reject",
+			fmt.Sprintf("admin_reject:%s:%d", user.ID, now.UnixNano()), now)
+		if err != nil {
+			return fmt.Errorf("create face media purge task: %w", err)
+		}
+		purgeTask = task
 		if err := deleteFaceCaptureMediaForUserTx(tx, user.ID); err != nil {
 			return fmt.Errorf("delete face media: %w", err)
 		}
@@ -187,6 +210,9 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 		return
 	}
 
+	if purgeTask != nil {
+		purgeIdentityMediaTasks([]string{purgeTask.ID})
+	}
 	services.NotifyCustomer(db, user.TenantID, user.ID, "id_verify", "证件照未通过，请重新上传",
 		"您提交的身份证照片未通过审核，请重新上传清晰的证件照", user.ID, "user")
 

@@ -28,6 +28,7 @@ func TestIdentityMediaPurge3827MigrationAndRegistration(t *testing.T) {
 
 	tableArtifact := MigrationArtifactRegisteredForTest(20261230002, "identity_media_purge_tasks", "")
 	columnArtifact := MigrationArtifactRegisteredForTest(20261230002, "media_assets", "content_sha256")
+	purgePrefixArtifact := MigrationArtifactRegisteredForTest(20270103001, "identity_media_purge_tasks", "purge_prefix")
 	modelRegistered := false
 	for _, m := range ModelsToValidateForTest() {
 		if _, ok := m.(*models.IdentityMediaPurgeTask); ok {
@@ -36,7 +37,7 @@ func TestIdentityMediaPurge3827MigrationAndRegistration(t *testing.T) {
 	}
 	// Negative: the #3824 version 20261230001 must not claim the new table.
 	conflict := MigrationArtifactRegisteredForTest(20261230001, "identity_media_purge_tasks", "")
-	registered := tableArtifact && columnArtifact && modelRegistered && !conflict
+	registered := tableArtifact && columnArtifact && purgePrefixArtifact && modelRegistered && !conflict
 
 	ok := 0
 	if migrationOK {

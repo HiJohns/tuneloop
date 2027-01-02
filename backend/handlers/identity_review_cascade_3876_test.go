@@ -269,7 +269,9 @@ func Test_zzzzz3876Cascade(t *testing.T) {
 		reviewed := reloadUser3876(t, db, u.ID)
 		require.True(t, reviewed.FaceVerified)
 		require.True(t, reviewed.IdPhotoOtherVerified, "merged accept+accept snapshot verified")
-		require.True(t, reviewed.IdPhotoOther == nil || *reviewed.IdPhotoOther == "", "media purged after review")
+		require.Equal(t, otherKey, *reviewed.IdPhotoOther, "2027-01-03 口径：合并 approve 保留第二证件照")
+		require.Equal(t, frontKey, *reviewed.IdPhotoFront, "2027-01-03 口径：合并 approve 保留身份证正面")
+		require.Equal(t, backKey, *reviewed.IdPhotoBack, "2027-01-03 口径：合并 approve 保留身份证反面")
 
 		var notifBefore int64
 		require.NoError(t, db.Model(&models.Notification{}).Where("user_id = ? AND type = ?", u.ID, "id_verify").Count(&notifBefore).Error)

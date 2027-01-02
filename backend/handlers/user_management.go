@@ -175,8 +175,12 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		}
 		updates["status"] = *req.Status
 	}
-	frontInvalidated := false
-	backInvalidated := false
+	frontChanged := false
+	backChanged := false
+	frontHadValue := false
+	backHadValue := false
+	frontOldKey := ""
+	backOldKey := ""
 	frontVerb := ""
 	backVerb := ""
 	if req.IdPhotoFront != nil {
@@ -187,13 +191,15 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		next := normalizeMediaKey(*req.IdPhotoFront)
 		if normalizeMediaKey(cur) != next {
 			updates["id_photo_front"] = next
+			frontChanged = true
 			if normalizeMediaKey(cur) != "" {
-				frontInvalidated = true
-				if next == "" {
-					frontVerb = "deleted"
-				} else {
-					frontVerb = "changed"
-				}
+				frontHadValue = true
+				frontOldKey = cur
+			}
+			if next == "" {
+				frontVerb = "deleted"
+			} else {
+				frontVerb = "changed"
 			}
 		}
 	}
@@ -205,16 +211,21 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		next := normalizeMediaKey(*req.IdPhotoBack)
 		if normalizeMediaKey(cur) != next {
 			updates["id_photo_back"] = next
+			backChanged = true
 			if normalizeMediaKey(cur) != "" {
-				backInvalidated = true
-				if next == "" {
-					backVerb = "deleted"
-				} else {
-					backVerb = "changed"
-				}
+				backHadValue = true
+				backOldKey = cur
+			}
+			if next == "" {
+				backVerb = "deleted"
+			} else {
+				backVerb = "changed"
 			}
 		}
 	}
+	// #3887: re-upload while face_verified=true (old column empty) also invalidates.
+	frontInvalidated := frontChanged && (frontHadValue || user.FaceVerified)
+	backInvalidated := backChanged && (backHadValue || user.FaceVerified)
 	hasPhotoField := req.IdPhotoFront != nil || req.IdPhotoBack != nil
 	if len(updates) == 0 {
 		if hasPhotoField {
@@ -227,20 +238,37 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 	}
 
 	primaryInvalidated := false
+	var purgeTaskIDs []string
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if frontHadValue && frontOldKey != "" {
+			if _, err := services.ArchiveIdentityPhotoTx(tx, user.ID, "front", frontOldKey, "id_photo_front_"+frontVerb, time.Now()); err != nil {
+				return err
+			}
+		}
+		if backHadValue && backOldKey != "" {
+			if _, err := services.ArchiveIdentityPhotoTx(tx, user.ID, "back", backOldKey, "id_photo_back_"+backVerb, time.Now()); err != nil {
+				return err
+			}
+		}
 		if err := tx.Model(&user).Updates(updates).Error; err != nil {
 			return err
 		}
 		if frontInvalidated {
-			if err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "front", frontVerb, user.FaceVerified); err != nil {
+			ids, err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "front", frontVerb, user.FaceVerified)
+			if err != nil {
 				return err
 			}
+			purgeTaskIDs = append(purgeTaskIDs, ids...)
 			primaryInvalidated = true
+		} else if frontChanged && !frontHadValue && frontVerb == "" {
+			// no-op first upload
 		}
 		if backInvalidated {
-			if err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "back", backVerb, user.FaceVerified); err != nil {
+			ids, err := invalidatePrimaryIdentity(tx, user.ID, user.TenantID, "back", backVerb, user.FaceVerified)
+			if err != nil {
 				return err
 			}
+			purgeTaskIDs = append(purgeTaskIDs, ids...)
 			primaryInvalidated = true
 		}
 		// #3836: no kind=identity requeue after a primary ID photo change.
@@ -250,6 +278,7 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user"})
 		return
 	}
+	purgeIdentityMediaTasks(purgeTaskIDs)
 	if primaryInvalidated {
 		notifyPrimaryIdentityInvalidated(db, user.TenantID, user.ID)
 	}

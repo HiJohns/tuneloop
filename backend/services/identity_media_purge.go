@@ -170,11 +170,23 @@ func purgeIdentityMediaByTask(db *gorm.DB, storage MediaStorage, taskID string) 
 		}
 	}
 	items = normalizePurgeItems(items)
+	for _, item := range items {
+		if item.SourceType != SourceTypeFaceCapture || !strings.HasPrefix(item.Key, "face_captures/") {
+			log.Printf("ERROR:IDENTITY_MEDIA_PURGE_UNEXPECTED_SOURCE task=%s user=%s source_type=%s key_ref=%s",
+				task.ID, task.UserID, item.SourceType, item.KeyRef)
+			return fmt.Errorf("identity media purge task %s contains unexpected source (only face_capture keys under face_captures/ are allowed)", task.ID)
+		}
+	}
 
 	ctx := context.Background()
-	prefix := ""
-	if task.Kind != "second_doc" {
+	prefix := strings.TrimSpace(task.PurgePrefix)
+	if prefix == "" && task.Kind != "second_doc" {
 		prefix = "face_captures/" + task.UserID + "/"
+	}
+	if prefix != "" && !strings.HasPrefix(prefix, "face_captures/") {
+		log.Printf("ERROR:IDENTITY_MEDIA_PURGE_UNEXPECTED_SOURCE task=%s user=%s prefix_ref=%s",
+			task.ID, task.UserID, IdentityMediaPurgeKeyRef(prefix))
+		return fmt.Errorf("identity media purge task %s has unexpected purge prefix", task.ID)
 	}
 
 	var firstErr error
@@ -243,9 +255,10 @@ func purgeIdentityMediaByTask(db *gorm.DB, storage MediaStorage, taskID string) 
 		return fmt.Errorf("identity media purge task %s failed: %s", task.ID, lastErr)
 	}
 
-	// Remove any residual media_assets rows by exact key + source_type.
+	// Remove any residual media_assets rows by exact key + source_type
+	// (face_capture only; id_photo is archived, never purged here).
 	for _, item := range items {
-		if item.Key == "" || item.SourceType == "" {
+		if item.Key == "" || item.SourceType != SourceTypeFaceCapture {
 			continue
 		}
 		variants := []string{item.Key, "/uploads/media/" + item.Key, "uploads/media/" + item.Key}
@@ -342,6 +355,9 @@ func (s *IdentityMediaPurgeScheduler) ScanOnce() error {
 		if err := PurgeIdentityMediaByTask(id); err != nil && firstErr == nil {
 			firstErr = err
 		}
+	}
+	if err := PurgeExpiredIdentityMediaArchives(time.Now()); err != nil && firstErr == nil {
+		firstErr = err
 	}
 	return firstErr
 }

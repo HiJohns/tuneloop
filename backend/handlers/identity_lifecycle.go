@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -116,11 +117,62 @@ func deleteFaceCaptureMediaForUserTx(tx *gorm.DB, userID string) error {
 	return nil
 }
 
+// purgeIdentityMediaTasks runs purge tasks after a transaction commit; failures
+// are left pending for the scheduler and logged explicitly (never silent).
+func purgeIdentityMediaTasks(ids []string) {
+	for _, id := range ids {
+		if strings.TrimSpace(id) == "" {
+			continue
+		}
+		if err := services.PurgeIdentityMediaByTask(id); err != nil {
+			log.Printf("[IdentityMediaPurge] deferred task=%s: %v", id, err)
+		}
+	}
+}
+
+// createFaceCapturePurgeTaskForUserTx creates a durable face_capture purge
+// task inside the caller's transaction. It only ever includes face_capture
+// media and a face_captures/{userID}/ prefix.
+func createFaceCapturePurgeTaskForUserTx(tx *gorm.DB, userID, batchID, kind, idemKey string, now time.Time) (*models.IdentityMediaPurgeTask, error) {
+	items, _, err := collectFaceCapturePurgeItems(tx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("collect face capture items: %w", err)
+	}
+	payload, err := json.Marshal(items)
+	if err != nil {
+		return nil, fmt.Errorf("marshal face capture purge payload: %w", err)
+	}
+	if len(idemKey) > 120 {
+		idemKey = idemKey[:120]
+	}
+	task := models.IdentityMediaPurgeTask{
+		ID:             uuid.New().String(),
+		IdempotencyKey: idemKey,
+		UserID:         userID,
+		Kind:           kind,
+		PurgePrefix:    "face_captures/" + userID + "/",
+		Payload:        string(payload),
+		Status:         services.IdentityMediaPurgeStatusPending,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if strings.TrimSpace(batchID) == "" {
+		batchID = uuid.Nil.String()
+	}
+	task.BatchID = batchID
+	if err := tx.Create(&task).Error; err != nil {
+		return nil, fmt.Errorf("create face capture purge task: %w", err)
+	}
+	return &task, nil
+}
+
 // invalidatePrimaryIdentity clears the real-name verification state, cascades
 // second-certificate verification, cancels every pending merged session, clears
-// tokens, removes selfie/video media and writes the audit trail inside the
-// caller's transaction (#3161/#3876).
-func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string, verifiedBefore bool) error {
+// tokens, schedules face_capture media purge and writes the audit trail inside
+// the caller's transaction (#3161/#3876/#3827). Returns created purge task IDs
+// for post-commit execution.
+func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string, verifiedBefore bool) ([]string, error) {
+	now := time.Now()
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 		"face_verified":      false,
 		"face_verify_method": nil,
@@ -128,7 +180,7 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 		// Second document photo/type are retained but certification is revoked.
 		"id_photo_other_verified": false,
 	}).Error; err != nil {
-		return fmt.Errorf("invalidate primary identity: clear verification: %w", err)
+		return nil, fmt.Errorf("invalidate primary identity: clear verification: %w", err)
 	}
 
 	reason := identityInvalidationReason(side, verb)
@@ -146,10 +198,15 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 			"review_opened_at":          nil,
 			"reviewer_id":               nil,
 		}).Error; err != nil {
-		return fmt.Errorf("invalidate primary identity: %w", err)
+		return nil, fmt.Errorf("invalidate primary identity: %w", err)
+	}
+	purgeTask, err := createFaceCapturePurgeTaskForUserTx(tx, userID, "", "invalidation",
+		fmt.Sprintf("invalidate:%s:%s:%d", userID, reason, now.UnixNano()), now)
+	if err != nil {
+		return nil, fmt.Errorf("invalidate primary identity: %w", err)
 	}
 	if err := deleteFaceCaptureMediaForUserTx(tx, userID); err != nil {
-		return fmt.Errorf("invalidate primary identity: %w", err)
+		return nil, fmt.Errorf("invalidate primary identity: %w", err)
 	}
 
 	raw, err := json.Marshal(map[string]interface{}{
@@ -158,7 +215,7 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 		"verified_before": verifiedBefore,
 	})
 	if err != nil {
-		return fmt.Errorf("invalidate primary identity: marshal audit details: %w", err)
+		return nil, fmt.Errorf("invalidate primary identity: marshal audit details: %w", err)
 	}
 	details := string(raw)
 	if err := tx.Create(&models.AuditLog{
@@ -169,11 +226,11 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 		ResourceType: "user",
 		ResourceID:   userID,
 		Details:      &details,
-		CreatedAt:    time.Now(),
+		CreatedAt:    now,
 	}).Error; err != nil {
-		return fmt.Errorf("invalidate primary identity: write audit log: %w", err)
+		return nil, fmt.Errorf("invalidate primary identity: write audit log: %w", err)
 	}
-	return nil
+	return []string{purgeTask.ID}, nil
 }
 
 // rejectPendingFaceBatches rejects pending face batches while keeping pending
@@ -205,9 +262,14 @@ func rejectPendingFaceBatches(tx *gorm.DB, userID, reason string) error {
 // The caller handles physical file deletion and user notification.
 func onSecondDocDeletedTx(tx *gorm.DB, userID, tenantID string) error {
 	var u models.User
-	if err := tx.Select("id, tenant_id, face_verified, id_photo_front, id_photo_other_type").
+	if err := tx.Select("id, tenant_id, face_verified, id_photo_front, id_photo_other, id_photo_other_type").
 		Where("id = ?", userID).First(&u).Error; err != nil {
 		return fmt.Errorf("second doc delete: load user: %w", err)
+	}
+	if u.IdPhotoOther != nil && strings.TrimSpace(*u.IdPhotoOther) != "" {
+		if _, err := services.ArchiveIdentityPhotoTx(tx, userID, "other", *u.IdPhotoOther, "id_photo_other_deleted", time.Now()); err != nil {
+			return fmt.Errorf("second doc delete: archive other: %w", err)
+		}
 	}
 	updates := map[string]interface{}{
 		"id_photo_other":          "",
@@ -215,10 +277,6 @@ func onSecondDocDeletedTx(tx *gorm.DB, userID, tenantID string) error {
 		"intro_letter_url":        nil,
 		"id_photo_other_verified": false,
 		"updated_at":              time.Now(),
-	}
-	// Preserve #3825 D17 retained-front cleanup on delete second doc when primary verified.
-	if u.FaceVerified && u.IdPhotoFront != nil && strings.TrimSpace(*u.IdPhotoFront) != "" {
-		updates["id_photo_front"] = ""
 	}
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
 		return fmt.Errorf("second doc delete: update user: %w", err)

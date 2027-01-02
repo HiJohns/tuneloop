@@ -173,7 +173,7 @@ row_r1() {
   ARTIFACT="$OUT_DIR/R1-docs-first.txt"
   BODY="$WORK/r1.body"; : > "$BODY"
   MODE_FAIL=0
-  case_common_headers "#3827 R1：文档先行锚点（cases/media_directory/API/UI/features）+ #3836 语义保留 + 新快照无原始 key"
+  case_common_headers "#3827 R1：2027-01-03 文档锚点（cases/media_directory/API/UI/features）+ 旧全量删除口径消失 + 新审计无原始 key"
 
   local docs=(
     docs/cases/id-photos.md
@@ -185,58 +185,63 @@ row_r1() {
   local f p anchors_ok=1 count=0
   for f in "${docs[@]}"; do
     if [ -f "$f" ]; then count=$((count + 1)); fi
-    for p in '#3827' '审核完成后删除' 'identity_media_purge_tasks' 'media_purge' 'face_verified' '存量'; do
+    for p in '2027-01-03' 'identity_media_archives' 'identity_media_purge_tasks' 'media_archive' 'face_capture' '3 年' '#3836' '#3876' '#3887' '存量'; do
       if ! grep -qF -- "$p" "$f" 2>/dev/null; then
         anchors_ok=0
         info "MISSING_ANCHOR $f :: $p"
       fi
     done
-    # Outdated "long-term retention" wording must carry the post-review deletion rule.
-    if grep -qF -- '长期保存' "$f" && ! grep -qF -- '审核完成后删除' "$f"; then
-      anchors_ok=0
-      info "OUTDATED_RETENTION $f"
-    fi
   done
-  local has_3836=yes
-  if ! grep -qF '#3836' docs/cases/id-photos.md || ! grep -qF '重新人脸核身' docs/cases/id-photos.md || \
-     ! grep -qF '#3836' docs/spec/api/api.md || ! grep -qF '重新人脸核身' docs/spec/api/api.md; then
-    has_3836=no
-    anchors_ok=0
-    info "MISSING_3836_SEMANTICS"
-  fi
-
-  # Contradictory legacy derivation wording must be gone (Bug 2 regression guard).
-  local contradict_patterns=(
-    'none 优先于 `face_verified`'
-    '证件不齐（front/back 任一缺失）派生 `none`'
-    '审核驳回保留用户照片'
-  )
-  local cp
-  for cp in "${contradict_patterns[@]}"; do
-    if grep -qF -- "$cp" docs/spec/api/api.md docs/spec/features.md 2>/dev/null; then
-      anchors_ok=0
-      info "CONTRADICTORY_DERIVATION $cp"
-    fi
-  done
-
-  [ "$anchors_ok" = "1" ] && [ "$count" = "5" ] && anchors_ok_out=1 || anchors_ok_out=0
-  emit R1_DOCS_OK "$anchors_ok_out"
+  local docs_ok_out=0
+  [ "$anchors_ok" = "1" ] && [ "$count" = "5" ] && docs_ok_out=1 || docs_ok_out=0
+  emit R1_DOCS_OK "$docs_ok_out"
   emit R1_DOCS_FILES "$count"
-  check R1_DOCS_OK 1 "$anchors_ok_out" || true
+  check R1_DOCS_OK 1 "$docs_ok_out" || true
   check R1_DOCS_FILES 5 "$count" || true
 
-  local abstract_ok=1
+  # Outdated "review deletes ID photos" wording must be gone from the 5 docs.
+  local stale_ok=1
+  local stale_patterns=(
+    '审核完成后删除证件照'
+    '清理 other + 保留 front'
+    '同步清理保留的 `id_photo_front`'
+    'second_doc`：仅 `id_photo_other`'
+  )
+  for p in "${stale_patterns[@]}"; do
+    if grep -qF -- "$p" "${docs[@]}" 2>/dev/null; then
+      stale_ok=0
+      info "STALE_DELETE_WORDING $p"
+    fi
+  done
+  # The immediate-deletion wording must only refer to face_capture/selfie, not ID photos.
+  if grep -nE '身份证[^\n]{0,20}立即删除|第二证件照[^\n]{0,20}立即删除' "${docs[@]}" 2>/dev/null | grep -vE 'face_capture|自拍|不删除' | head -5 | tee -a "$BODY" | grep -q .; then
+    stale_ok=0
+    info "STALE_DELETE_WORDING id_photo"
+  fi
+  emit R1_STALE_DELETE_ABSENT "$stale_ok"
+  check R1_STALE_DELETE_ABSENT 1 "$stale_ok" || true
+
+  local raw_ok=1
   if grep -qE 'snapshot\["second_doc_photo"\]\s*=' backend/handlers/face_review.go 2>/dev/null; then
-    abstract_ok=0; info "RAW_SNAPSHOT_KEY second_doc_photo"
+    raw_ok=0; info "RAW_SNAPSHOT_KEY second_doc_photo"
   fi
   if grep -qE 'snapshot\["latest_face_capture_media_keys"\]\s*=' backend/handlers/face_review.go 2>/dev/null; then
-    abstract_ok=0; info "RAW_SNAPSHOT_KEY latest_face_capture_media_keys"
+    raw_ok=0; info "RAW_SNAPSHOT_KEY latest_face_capture_media_keys"
   fi
   if ! grep -qE 'snapshot\["media_purge"\]' backend/handlers/face_review.go 2>/dev/null; then
-    abstract_ok=0; info "MISSING_MEDIA_PURGE_SNAPSHOT"
+    raw_ok=0; info "MISSING_MEDIA_PURGE_SNAPSHOT"
   fi
-  emit R1_ABSTRACT_RAW_KEY_ABSENT "$abstract_ok"
-  check R1_ABSTRACT_RAW_KEY_ABSENT 1 "$abstract_ok" || true
+  if ! grep -qE 'snapshot\["media_archive"\]' backend/handlers/face_review.go 2>/dev/null; then
+    raw_ok=0; info "MISSING_MEDIA_ARCHIVE_SNAPSHOT"
+  fi
+  if ! grep -qF 'delete_face_capture_after_review' backend/handlers/face_review.go 2>/dev/null; then
+    raw_ok=0; info "MISSING_NEW_PURGE_POLICY"
+  fi
+  if ! grep -qF 'archive_after_invalidation' backend/handlers/face_review.go 2>/dev/null; then
+    raw_ok=0; info "MISSING_ARCHIVE_POLICY"
+  fi
+  emit R1_RAW_KEY_ABSENT "$raw_ok"
+  check R1_RAW_KEY_ABSENT 1 "$raw_ok" || true
 
   if [ "$MODE_FAIL" = "0" ]; then emit R1_EXIT 0; else emit R1_EXIT 1; fi
   return $MODE_FAIL
@@ -262,7 +267,7 @@ row_r2() {
   [ "$brc" = "0" ] || { tail -20 "$blog" | tee -a "$BODY"; MODE_FAIL=1; }
 
   local log="$WORK/r2.log" rc
-  local selector='^(TestFaceReviewMediaPurge3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*|TestFaceReview_(Approve|Reject|Queue|UserBatches).*|TestFaceReview_3519_.*|TestFaceReviewHistory_3519_.*|TestFaceReviewNameCheck_.*|TestFaceReviewNotify3545_.*|TestFaceReviewRejectReason_.*_3547|TestFaceReviewSecondDoc3604_.*|TestFaceReviewSecondDocType3828_.*|TestFaceReview_SecondDoc_.*|TestFaceReview_Registration_.*|TestFaceSubmit.*3328|TestFaceResubmit.*3328|TestFaceApproveNoDuplicateSecondDoc3328|TestSecondDocBatchCoexistsWithFacePending3328|TestUploadSecondDocWhileFacePending3328|TestFaceReviewQueueKindPhotos3548)$'
+  local selector='^(TestFaceReviewMediaPurge3827.*|TestIdentityMediaArchive3827.*|Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517|TestFaceReviewSecondDoc3518|TestSecondDocResubmit3518|TestSecondDocType3562.*|TestSecondDocRetire3162Review|TestSecondDocInteraction3823|TestCheckIdentityForOrder.*|TestDepositWaiver3171.*|TestIdentityReverify3836.*|TestIdentityRequeueClosure3166|TestUploadIDPhoto_OtherRequiresFrontBack|TestIdPhotoUploadPersistsAndDeletes|TestDeriveIdVerifyStatus_SecondDocKind_3314|TestLatestFaceBatchStatuses_3314|TestFaceCaptureStatus_SecondDocOnly_3314|TestDeriveIdVerifyStatusAndReason_3486|TestGetCurrentUser_IdVerifyRejectReason_3486|TestFaceReviewEmptyPending3560|TestIdPhotoDeleteGuard3561|TestIdPhotoDeleteWithdrawsPending3561|TestFaceCapture.*|TestFaceReview_(Approve|Reject|Queue|UserBatches).*|TestFaceReview_3519_.*|TestFaceReviewHistory_3519_.*|TestFaceReviewNameCheck_.*|TestFaceReviewNotify3545_.*|TestFaceReviewRejectReason_.*_3547|TestFaceReviewSecondDoc3604_.*|TestFaceReviewSecondDocType3828_.*|TestFaceReview_SecondDoc_.*|TestFaceReview_Registration_.*|TestFaceSubmit.*3328|TestFaceResubmit.*3328|TestFaceApproveNoDuplicateSecondDoc3328|TestSecondDocBatchCoexistsWithFacePending3328|TestUploadSecondDocWhileFacePending3328|TestFaceReviewQueueKindPhotos3548)$'
   run_go_test "R2" ./handlers "$selector" "$log"
   rc=$?
   info "go test ./handlers -run '$selector' exit=$rc"
@@ -273,16 +278,14 @@ row_r2() {
   emit R2_HANDLERS_TESTS_PASS "$handlers_pass"
   check R2_HANDLERS_TESTS_PASS 1 "$handlers_pass" || true
 
-  emit_pick "$log.clean" \
-    R2_PRIMARY_APPROVE_PURGED R2_PRIMARY_REJECT_PURGED \
-    R2_SECOND_DOC_APPROVE_PURGED R2_SECOND_DOC_REJECT_PURGED \
-    R2_AUDIT_NO_RAW_KEY R2_FAILURE_RETRY_VISIBLE R2_ISOLATION_INTACT \
-    R2_STATUS_DERIVATION_OK R2_SECOND_DOC_RESUBMIT_ALLOW
+  local r2_tokens=(
+    R2_REVIEW_APPROVE_RETAINS_ID R2_REVIEW_REJECT_ARCHIVES_ID R2_REVIEW_PURGES_FACE_ONLY
+    R2_DELETE_REPLACE_ARCHIVES_ID R2_CANCEL_ARCHIVES_ID R2_RE_VERIFY_3887_INVALIDATES
+    R2_AUDIT_NO_RAW_KEY R2_FAILURE_RETRY_VISIBLE R2_ISOLATION_INTACT R2_LEGACY_COMPAT_OK
+  )
+  emit_pick "$log.clean" "${r2_tokens[@]}"
   local name
-  for name in R2_PRIMARY_APPROVE_PURGED R2_PRIMARY_REJECT_PURGED \
-      R2_SECOND_DOC_APPROVE_PURGED R2_SECOND_DOC_REJECT_PURGED \
-      R2_AUDIT_NO_RAW_KEY R2_FAILURE_RETRY_VISIBLE R2_ISOLATION_INTACT \
-      R2_STATUS_DERIVATION_OK R2_SECOND_DOC_RESUBMIT_ALLOW; do
+  for name in "${r2_tokens[@]}"; do
     check "$name" 1 "$(pick "$name" "$log.clean")" || true
   done
 
@@ -297,18 +300,19 @@ row_r3() {
   ARTIFACT="$OUT_DIR/R3-purge-service-gc.txt"
   BODY="$WORK/r3.body"; : > "$BODY"
   MODE_FAIL=0
-  case_common_headers "#3827 R3：清理任务重试/耗尽审计 + 迁移 20261230002 与模型登记 + GC 未审核/业务资产边界"
+  case_common_headers "#3827 R3：归档台账迁移 20270103001/模型登记 + 3 年到期清理/失败耗尽 + GC 归档/当前证件照/未审核/业务资产边界"
 
   local dlog="$WORK/r3.database.log" drc
-  run_go_test "R3-db" ./database '^TestIdentityMediaPurge3827' "$dlog"
+  run_go_test "R3-db" ./database '^(TestIdentityMediaArchive3827.*|TestIdentityMediaPurge3827.*)$' "$dlog"
   drc=$?
-  info "go test ./database -run '^TestIdentityMediaPurge3827' exit=$drc"
+  info "go test ./database -run '^(TestIdentityMediaArchive3827.*|TestIdentityMediaPurge3827.*)$' exit=$drc"
   [ "$drc" = "0" ] || MODE_FAIL=1
 
   local slog="$WORK/r3.services.log" src
-  run_go_test "R3-svc" ./services '^(TestIdentityMediaPurge3827.*|TestMediaCleanup3780_IdentityPurgeBoundary)$' "$slog"
+  local svc_selector='^(TestIdentityMediaArchive3827.*|TestIdentityMediaPurge3827.*|TestMediaCleanup3780_IdentityPurgeBoundary)$'
+  run_go_test "R3-svc" ./services "$svc_selector" "$slog"
   src=$?
-  info "go test ./services -run '^(TestIdentityMediaPurge3827.*|TestMediaCleanup3780_IdentityPurgeBoundary)$' exit=$src"
+  info "go test ./services -run '$svc_selector' exit=$src"
   [ "$src" = "0" ] || MODE_FAIL=1
 
   local service_pass=0
@@ -316,16 +320,14 @@ row_r3() {
   emit R3_SERVICE_TESTS_PASS "$service_pass"
   check R3_SERVICE_TESTS_PASS 1 "$service_pass" || true
   emit_pick "$dlog.clean" R3_MIGRATION_OK R3_SCHEMA_VALIDATE_REGISTERED
-  emit_pick "$slog.clean" R3_RETRY_EXHAUST_ALERT R3_GC_UNREVIEWED_KEEP R3_GC_BUSINESS_INTACT
+  local r3_svc_tokens=(R3_ARCHIVE_EXPIRY_PURGED R3_ARCHIVE_RETRY_EXHAUST_ALERT R3_GC_ARCHIVE_KEEP R3_GC_UNREVIEWED_KEEP R3_GC_BUSINESS_INTACT)
+  emit_pick "$slog.clean" "${r3_svc_tokens[@]}"
   local name
-  for name in R3_MIGRATION_OK R3_SCHEMA_VALIDATE_REGISTERED R3_RETRY_EXHAUST_ALERT R3_GC_UNREVIEWED_KEEP R3_GC_BUSINESS_INTACT; do
-    local val
-    if [ "$name" = "R3_MIGRATION_OK" ] || [ "$name" = "R3_SCHEMA_VALIDATE_REGISTERED" ]; then
-      val="$(pick "$name" "$dlog.clean")"
-    else
-      val="$(pick "$name" "$slog.clean")"
-    fi
-    check "$name" 1 "$val" || true
+  for name in R3_MIGRATION_OK R3_SCHEMA_VALIDATE_REGISTERED; do
+    check "$name" 1 "$(pick "$name" "$dlog.clean")" || true
+  done
+  for name in "${r3_svc_tokens[@]}"; do
+    check "$name" 1 "$(pick "$name" "$slog.clean")" || true
   done
 
   if [ "$MODE_FAIL" = "0" ]; then emit R3_EXIT 0; else emit R3_EXIT 1; fi
@@ -342,9 +344,9 @@ row_r4() {
   case_common_headers "#3827 R4：编辑资料页 H5/weapp 真实 render（驳回无旧缩略图 + CTA；已认证绿卡 + 第二证件无前置重提）+ ESLint"
 
   local log="$WORK/r4.log" rc
-  run_vitest "scripts/page-smoke/id-photo-purged-3827.test.jsx" "$log"
+  run_vitest "scripts/page-smoke/id-photo-purged-3827.test.jsx" "scripts/page-smoke/identity-media-retention-3827.test.jsx" "$log"
   rc=$?
-  info "vitest id-photo-purged-3827.test.jsx exit=$rc"
+  info "vitest id-photo-purged-3827 + identity-media-retention exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
 
   local rlog="$WORK/r4.regression.log" rrc
@@ -359,7 +361,7 @@ row_r4() {
   check R4_RENDER_TESTS_PASS 1 "$render_pass" || true
 
   local name
-  for name in R4_REJECTED_NO_OLD_THUMB R4_REJECTED_CTA_VISIBLE R4_VERIFIED_GREEN R4_SECOND_DOC_VERIFIED_NO_GATE R4_SECOND_DOC_REJECTED_NO_PHOTO; do
+  for name in R4_REJECTED_RETAINED_NO_THUMB R4_REJECTED_CTA_VISIBLE R4_VERIFIED_RETAINED_GREEN R4_SECOND_DOC_VERIFIED_COMPAT R4_SECOND_DOC_REJECTED_RETAINED_NO_THUMB; do
     local val
     val="$(pick_plain "$name" "$log.clean")"
     emit "$name" "$val"

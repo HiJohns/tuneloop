@@ -1400,6 +1400,7 @@ type IdentityMediaPurgeTask struct {
 	UserID         string     `gorm:"type:uuid;not null;index:idx_identity_media_purge_user" json:"user_id"`
 	BatchID        string     `gorm:"type:uuid" json:"batch_id"`
 	Kind           string     `gorm:"type:varchar(20)" json:"kind"`
+	PurgePrefix    string     `gorm:"type:varchar(300)" json:"purge_prefix"`
 	Payload        string     `gorm:"type:jsonb;not null;default:'[]'" json:"payload"`
 	Status         string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`
 	Attempts       int        `gorm:"not null;default:0" json:"attempts"`

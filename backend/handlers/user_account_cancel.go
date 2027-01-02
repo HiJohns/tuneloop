@@ -29,6 +29,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -428,12 +429,33 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		"token_revoked":          true,
 		"iam_final_status":       accountCancelTerminalStatus,
 	}
+	var cancelPurgeTask *models.IdentityMediaPurgeTask
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		// Archive all current ID photos for 3 years and clear current columns.
+		for _, side := range []string{"front", "back", "other"} {
+			var keyPtr *string
+			switch side {
+			case "front":
+				keyPtr = user.IdPhotoFront
+			case "back":
+				keyPtr = user.IdPhotoBack
+			case "other":
+				keyPtr = user.IdPhotoOther
+			}
+			if keyPtr != nil && strings.TrimSpace(*keyPtr) != "" {
+				if _, err := services.ArchiveIdentityPhotoTx(tx, user.ID, side, *keyPtr, "account_cancelled", cancelledAt); err != nil {
+					return fmt.Errorf("archive cancelled %s photo: %w", side, err)
+				}
+			}
+		}
 		res := tx.Model(&models.User{}).
 			Where("id = ? AND deleted_at IS NULL", user.ID).
 			Updates(map[string]interface{}{
-				"deleted_at": cancelledAt,
-				"status":     accountCancelTerminalStatus,
+				"deleted_at":     cancelledAt,
+				"status":         accountCancelTerminalStatus,
+				"id_photo_front": "",
+				"id_photo_back":  "",
+				"id_photo_other": "",
 			})
 		if res.Error != nil {
 			return res.Error
@@ -451,6 +473,12 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		}
 		faceBatchesRejected = int(faceRes.RowsAffected)
 		details["face_batches_rejected"] = faceBatchesRejected
+		task, err := createFaceCapturePurgeTaskForUserTx(tx, user.ID, "", "account_cancel",
+			"account_cancel:"+user.ID, cancelledAt)
+		if err != nil {
+			return fmt.Errorf("create face capture purge task: %w", err)
+		}
+		cancelPurgeTask = task
 		writeAuditLog(tx, user.TenantID, user.ID, auditActionSelfCancel, "user", user.ID, details)
 		return nil
 	})
@@ -469,6 +497,9 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		return
 	}
 
+	if cancelPurgeTask != nil {
+		purgeIdentityMediaTasks([]string{cancelPurgeTask.ID})
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "注销成功",

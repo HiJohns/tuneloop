@@ -362,14 +362,13 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboBack).Count(&comboBackAssetCount).Error)
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboOther).Count(&comboOtherAssetCount).Error)
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboSelfie).Count(&comboSelfieAssetCount).Error)
-	comboFrontPurged := (comboAfterPrimary.IdPhotoFront == nil || *comboAfterPrimary.IdPhotoFront == "") &&
-		fileMissing3827(comboFront) && comboFrontAssetCount == 0
-	comboBackPurged := (comboAfterPrimary.IdPhotoBack == nil || *comboAfterPrimary.IdPhotoBack == "") &&
-		fileMissing3827(comboBack) && comboBackAssetCount == 0 &&
+	comboFrontRetained := ptrVal3827(comboAfterPrimary.IdPhotoFront) == comboFront &&
+		!fileMissing3827(comboFront) && comboFrontAssetCount == 1
+	comboBackRetained := ptrVal3827(comboAfterPrimary.IdPhotoBack) == comboBack &&
+		!fileMissing3827(comboBack) && comboBackAssetCount == 1 &&
 		fileMissing3827(comboSelfie) && comboSelfieAssetCount == 0
-	comboSecondOK := (comboAfterPrimary.IdPhotoOther == nil || *comboAfterPrimary.IdPhotoOther == "") &&
-		fileMissing3827(comboOther) && comboOtherAssetCount == 0
-	comboFrontPurgedAfterSecond := true
+	comboSecondOK := ptrVal3827(comboAfterPrimary.IdPhotoOther) == comboOther &&
+		!fileMissing3827(comboOther) && comboOtherAssetCount == 1
 
 	// #3876: deleting second doc clears type as well.
 	delID := uuid.NewString()[:8]
@@ -400,12 +399,12 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	var delFrontAsset models.MediaAsset
 	delFrontAssetFound := db.Where("storage_key = ?", delFront).First(&delFrontAsset).Error == nil
 	comboDeleteOK := wDel.Code == http.StatusOK &&
-		(delUserAfter.IdPhotoFront == nil || *delUserAfter.IdPhotoFront == "") &&
+		ptrVal3827(delUserAfter.IdPhotoFront) == delFront &&
+		!fileMissing3827(delFront) && delFrontAssetFound &&
 		(delUserAfter.IdPhotoOther == nil || *delUserAfter.IdPhotoOther == "") &&
 		!delUserAfter.IdPhotoOtherVerified && delUserAfter.IdPhotoOtherType == nil &&
 		delBatchAfter.Status == "rejected" &&
-		fileMissing3827(delFront) && fileMissing3827(delOther) &&
-		(!delFrontAssetFound || !delFrontAsset.IsReferenced)
+		!fileMissing3827(delOther)
 
 	// #3825 D18: 存量 pending second_doc 已被 #3827 清理正面（id_photo_front 为空）：
 	// 队列省略 id_front_photo、first_doc_approved=true，且仍可审核（占位不阻塞）。
@@ -436,22 +435,24 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	t.Logf("R1_VERIFIED_APPROVE_OK=%d", boolToken3825(verifiedApproveOK))
 	t.Logf("R1_VERIFIED_REJECT_OK=%d", boolToken3825(verifiedRejectOK))
 	t.Logf("R1_COMBO_PRIMARY_APPROVE_OK=%d", boolToken3825(comboPrimaryOK))
-	t.Logf("R1_COMBO_FRONT_PURGED=%d", boolToken3825(comboFrontPurged))
-	t.Logf("R1_COMBO_BACK_PURGED=%d", boolToken3825(comboBackPurged))
+	t.Logf("R1_COMBO_FRONT_RETAINED=%d", boolToken3825(comboFrontRetained))
+	t.Logf("R1_COMBO_BACK_RETAINED_SELFIE_PURGED=%d", boolToken3825(comboBackRetained))
 	t.Logf("R1_COMBO_QUEUE_FRONT_URL=%d", boolToken3825(comboQueueFrontOK))
 	t.Logf("R1_COMBO_SECOND_APPROVE_OK=%d", boolToken3825(comboSecondOK))
-	t.Logf("R1_COMBO_FRONT_PURGED_AFTER_SECOND=%d", boolToken3825(comboFrontPurgedAfterSecond))
-	t.Logf("R1_COMBO_DELETE_SECOND_PURGES_FRONT=%d", boolToken3825(comboDeleteOK))
+	t.Logf("R1_COMBO_DELETE_SECOND_KEEPS_FRONT=%d", boolToken3825(comboDeleteOK))
+	var delArchive models.IdentityMediaArchive
+	delArchiveOK := db.Where("user_id = ? AND side = ? AND reason = ?", delUser.ID, "other", "id_photo_other_deleted").
+		First(&delArchive).Error == nil
+	require.True(t, delArchiveOK, "delete second doc archives old other photo")
 	t.Logf("R1_LEGACY_NO_FRONT_OMITTED=%d", boolToken3825(legacyNoFrontOK))
 	t.Logf("R1_TESTS_RAN=1")
 
 	require.True(t, comboPrimaryOK, "真实组合路径：第一证件 approve 成功且 second_doc 保持 pending")
-	require.True(t, comboFrontPurged, "真实合并会话：第一证件 approve 后清理正面列/文件/登记")
-	require.True(t, comboBackPurged, "真实组合路径：第一证件 approve 后清理反面与自拍")
+	require.True(t, comboFrontRetained, "2027-01-03 口径：合并 approve 后保留身份证正面列/文件/登记")
+	require.True(t, comboBackRetained, "2027-01-03 口径：合并 approve 后保留反面，仅清理自拍")
 	require.True(t, comboQueueFrontOK, "真实合并会话：队列返回合并认证对象标签")
-	require.True(t, comboSecondOK, "真实合并会话：第二证件随合并 approve 通过并清理第二证件照")
-	require.True(t, comboFrontPurgedAfterSecond, "真实合并会话：第二证件已一次清理")
-	require.True(t, comboDeleteOK, "删除第二证件清除照片/类型并取消 pending")
+	require.True(t, comboSecondOK, "2027-01-03 口径：第二证件随合并 approve 通过并保留第二证件照")
+	require.True(t, comboDeleteOK, "删除第二证件清当前列/类型、归档旧照并取消 pending，保留正面")
 	require.True(t, legacyNoFrontOK, "存量无正面 pending 省略 id_front_photo 且仍可审核")
 
 	require.True(t, queueFalse["none"], "none 状态第一证件未通过")

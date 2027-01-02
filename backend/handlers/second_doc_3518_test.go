@@ -178,7 +178,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	noRawKeys := !strings.Contains(rawSnapshot, otherKey) &&
 		!strings.Contains(rawSnapshot, imageKey) && !strings.Contains(rawSnapshot, videoKey)
 	mediaPurge, _ := snapshot["media_purge"].(map[string]interface{})
-	policyOK := mediaPurge != nil && mediaPurge["policy"] == "delete_after_review" &&
+	policyOK := mediaPurge != nil && mediaPurge["policy"] == "delete_face_capture_after_review" &&
 		mediaPurge["grace_days"] == float64(0)
 	refs := map[string]bool{}
 	summaryOK := true
@@ -200,30 +200,19 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	} else {
 		summaryOK = false
 	}
-	// #3827 Bug 4: media_purge.media 只列本次删除项（second_doc 仅 otherKey）；
-	// 最近核身批次素材是保留上下文，单独放 latest_face_capture_media。
+	// 2027-01-03: second_doc approve purges face_capture only; ID photos retained.
+	refsOK := refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		refs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(otherKey)]
+	archiveSnap, _ := snapshot["media_archive"].(map[string]interface{})
+	archiveList, _ := archiveSnap["media"].([]interface{})
+	archiveEmpty := archiveSnap != nil && archiveSnap["policy"] == "archive_after_invalidation" && len(archiveList) == 0
 	ctxField, _ := snapshot["latest_face_capture_media"].(map[string]interface{})
-	ctxRetained, _ := ctxField["retained"].(bool)
-	ctxRefs := map[string]bool{}
-	if ctxList, ok := ctxField["media"].([]interface{}); ok {
-		for _, entry := range ctxList {
-			m, _ := entry.(map[string]interface{})
-			if ref, _ := m["key_ref"].(string); ref != "" {
-				ctxRefs[ref] = true
-			}
-		}
-	}
-	ctxRefsOK := ctxRetained &&
-		ctxRefs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
-		ctxRefs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
-		!ctxRefs[services.IdentityMediaPurgeKeyRef(otherKey)]
-	refsOK := refs[services.IdentityMediaPurgeKeyRef(otherKey)] &&
-		!refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
-		!refs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
-		ctxRefsOK
-	snapshotPhotoOK := noRawKeys && policyOK && summaryOK && refsOK && !hasOldPhotoKey && !hasOldFaceKeys
+	_, hasRetained := ctxField["retained"]
+	snapshotPhotoOK := noRawKeys && policyOK && summaryOK && refsOK && archiveEmpty &&
+		!hasOldPhotoKey && !hasOldFaceKeys && !hasRetained
 	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID &&
-		noRawKeys && snapshot["second_doc_type"] == "student" && ctxRefsOK
+		noRawKeys && snapshot["second_doc_type"] == "student"
 
 	// Review reject second_doc also records snapshot refs.
 	otherKey3 := "/uploads/media/id_photos/3518_other3.jpg"
@@ -251,16 +240,38 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	_, rejectHasType := rejectSnapshot["second_doc_type"]
 	_, rejectHasOldPhoto := rejectSnapshot["second_doc_photo"]
 	rejectMedia, _ := rejectSnapshot["media_purge"].(map[string]interface{})
-	rejectHasRef := false
+	rejectPurgeHasIDPhoto := false
 	if list, ok := rejectMedia["media"].([]interface{}); ok {
 		for _, entry := range list {
 			m, _ := entry.(map[string]interface{})
 			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3) {
-				rejectHasRef = true
+				rejectPurgeHasIDPhoto = true
 			}
 		}
 	}
-	rejectSnapshotOK := !rejectHasOldPhoto && rejectHasRef &&
+	rejectArchive, _ := rejectSnapshot["media_archive"].(map[string]interface{})
+	rejectArchiveHasRef := false
+	if list, ok := rejectArchive["media"].([]interface{}); ok {
+		for _, entry := range list {
+			m, _ := entry.(map[string]interface{})
+			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3) &&
+				m["side"] == "other" && m["reason"] == nil {
+				rejectArchiveHasRef = true
+			}
+		}
+	}
+	// media_archive summaries do not carry a reason field; verify key_ref + side + expires_at.
+	if list, ok := rejectArchive["media"].([]interface{}); ok {
+		for _, entry := range list {
+			m, _ := entry.(map[string]interface{})
+			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3) && m["side"] == "other" {
+				if exp, _ := m["expires_at"].(string); exp != "" {
+					rejectArchiveHasRef = true
+				}
+			}
+		}
+	}
+	rejectSnapshotOK := !rejectHasOldPhoto && !rejectPurgeHasIDPhoto && rejectArchiveHasRef &&
 		rejectSnapshot["result"] == "rejected" && !rejectHasType &&
 		!strings.Contains(*rejectAudit.Details, otherKey3)
 	snapshotPhotoOK = snapshotPhotoOK && rejectSnapshotOK

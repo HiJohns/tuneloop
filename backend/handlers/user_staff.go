@@ -2946,11 +2946,11 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			otherCleared = nextOther == ""
 		}
 	}
-	// #3161: replacing/removing a side that already had a photo invalidates the
-	// previous real-name verification. First-time setup (no old value on that
-	// side) is not a change.
-	frontInvalidated := idPhotoFrontChanged && frontHadValue
-	backInvalidated := idPhotoBackChanged && backHadValue
+	// #3161/#3887: replacing/removing a side that already had a photo, or
+	// re-uploading while face_verified=true (old column empty), invalidates the
+	// previous real-name verification.
+	frontInvalidated := idPhotoFrontChanged && (frontHadValue || currentUser.FaceVerified)
+	backInvalidated := idPhotoBackChanged && (backHadValue || currentUser.FaceVerified)
 	if frontInvalidated || backInvalidated {
 		localUpdates["face_verified"] = false
 		localUpdates["face_verified_at"] = nil
@@ -2959,6 +2959,11 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	realNameChanged := req.RealName != nil && (currentUser.RealName == nil || *currentUser.RealName != *req.RealName)
 	if realNameChanged {
 		localUpdates["real_name"] = *req.RealName
+		if currentUser.FaceVerified {
+			localUpdates["face_verified"] = false
+			localUpdates["face_verified_at"] = nil
+			localUpdates["face_verify_method"] = nil
+		}
 	}
 	idCardNoChanged := false
 	if req.IdCardNo != nil {
@@ -2988,12 +2993,60 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	secondDocChanged := false
 	if identityChanged {
 		if len(localUpdates) > 0 {
+			var purgeTaskIDs []string
 			if err := db.Transaction(func(tx *gorm.DB) error {
-				if err := tx.Model(&models.User{}).Where("iam_sub = ?", userID).Updates(localUpdates).Error; err != nil {
-					return err
-				}
 				var localUser models.User
 				if err := tx.Select("id").Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
+					return err
+				}
+				frontArchived := false
+				backArchived := false
+				if idPhotoFrontChanged && frontHadValue {
+					verb := "changed"
+					if frontCleared {
+						verb = "deleted"
+					}
+					if currentUser.IdPhotoFront != nil {
+						if _, err := services.ArchiveIdentityPhotoTx(tx, localUser.ID, "front", *currentUser.IdPhotoFront, "id_photo_front_"+verb, time.Now()); err != nil {
+							return err
+						}
+						frontArchived = true
+					}
+				}
+				if idPhotoBackChanged && backHadValue {
+					verb := "changed"
+					if backCleared {
+						verb = "deleted"
+					}
+					if currentUser.IdPhotoBack != nil {
+						if _, err := services.ArchiveIdentityPhotoTx(tx, localUser.ID, "back", *currentUser.IdPhotoBack, "id_photo_back_"+verb, time.Now()); err != nil {
+							return err
+						}
+						backArchived = true
+					}
+				}
+				if idPhotoOtherChanged && otherHadValue && currentUser.IdPhotoOther != nil {
+					verb := "changed"
+					if otherCleared {
+						verb = "deleted"
+					}
+					if _, err := services.ArchiveIdentityPhotoTx(tx, localUser.ID, "other", *currentUser.IdPhotoOther, "id_photo_other_"+verb, time.Now()); err != nil {
+						return err
+					}
+				}
+				if realNameChanged || idCardNoChanged {
+					if !frontArchived && currentUser.IdPhotoFront != nil && strings.TrimSpace(*currentUser.IdPhotoFront) != "" {
+						if _, err := services.ArchiveIdentityPhotoTx(tx, localUser.ID, "front", *currentUser.IdPhotoFront, "identity_info_changed", time.Now()); err != nil {
+							return err
+						}
+					}
+					if !backArchived && currentUser.IdPhotoBack != nil && strings.TrimSpace(*currentUser.IdPhotoBack) != "" {
+						if _, err := services.ArchiveIdentityPhotoTx(tx, localUser.ID, "back", *currentUser.IdPhotoBack, "identity_info_changed", time.Now()); err != nil {
+							return err
+						}
+					}
+				}
+				if err := tx.Model(&models.User{}).Where("iam_sub = ?", userID).Updates(localUpdates).Error; err != nil {
 					return err
 				}
 				if frontInvalidated || backInvalidated {
@@ -3006,18 +3059,22 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 						if frontCleared {
 							frontVerb = "deleted"
 						}
-						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", frontVerb, currentUser.FaceVerified); err != nil {
+						ids, err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "front", frontVerb, currentUser.FaceVerified)
+						if err != nil {
 							return err
 						}
+						purgeTaskIDs = append(purgeTaskIDs, ids...)
 					}
 					if backInvalidated {
 						backVerb := "changed"
 						if backCleared {
 							backVerb = "deleted"
 						}
-						if err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", backVerb, currentUser.FaceVerified); err != nil {
+						ids, err := invalidatePrimaryIdentity(tx, localUser.ID, auditTenant, "back", backVerb, currentUser.FaceVerified)
+						if err != nil {
 							return err
 						}
+						purgeTaskIDs = append(purgeTaskIDs, ids...)
 					}
 					primaryInvalidated = true
 				}
@@ -3061,6 +3118,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "资料保存失败，请重试"})
 				return
 			}
+			purgeIdentityMediaTasks(purgeTaskIDs)
 			if primaryInvalidated && currentUser.ID != "" {
 				auditTenant := currentUser.TenantID
 				if auditTenant == "" {
