@@ -617,3 +617,11 @@ curl -X POST -H "Content-Type: application/json" -d '{}' "https://api.weixin.qq.
 - **链路**：PC 商户详情「分账配置」选择「个人微信（扫码授权）」→ 后端创建授权会话并调用 `getwxacodeunlimit`（`wxacode.getunlimit` 小程序码，scene=`psr_<token>`，page=`pages-weapp/settlement-receiver-auth/index`，`check_path=false`）→ 个人微信扫码打开小程序页 → `wx.login` 取得 code → 小程序提交 `{wx_code, receiver_name}` 到 `POST /api/public/settlement-receiver-auth/:token/confirm` → 服务端通过 IAM `wx-accounts` 接口兑换 openid（不信任任何前端回传 openid）→ 保存 `receiver_name` / `receiver_account_masked` 并标记 `authorized` → PC 轮询到已授权后展示名称与脱敏标识并保存分账配置。
 - **安全边界**：`WX_APPID`/`WX_APPSECRET`、IAM 凭据与原始 openid 只存在服务端；PC 与小程序前端不接触 appsecret/私钥/原始 openid，仅展示脱敏标识；公开 confirm/cancel 端点仅以高熵 token 为凭证（无 JWT），confirm 同 openid 幂等、不同 openid 409、过期/取消 400，cancel 重复幂等。
 - **配置保存**：`PUT /api/admin/merchant/:id/settlement` 的个人类型必须携带有效 `receiver_auth_id` 或对既有 personal 配置携带 `keep_existing_receiver=true`；手工 `receiver_account` 一律 `400/40002` 拒绝；`GET/PUT` 响应不返回原始 openid。
+
+## 合单支付（#3880）
+
+- **适用场景**：批量支付汇总页「一键合并支付（#3880）」，普通商户 APIv3 合单支付一次拉起 2–10 单子单、只输一次密码；H5 浏览器走合单 Native（`/v3/combine-transactions/native`，`code_url` 二维码），weapp 走合单 JSAPI（`/v3/combine-transactions/jsapi`，`prepay_id` + `Taro.requestPayment`）。
+- **协议字段**：请求 `combine_appid` / `combine_out_trade_no` / `combine_mchid` / `scene_info.payer_client_ip` / `sub_orders[].{mchid,attach,out_trade_no,description,amount.{total_amount,currency}}` / `combine_payer_info.openid`（JSAPI）/ `notify_url`；查询 `/v3/combine-transactions/out-trade-no/{combine_out_trade_no}`；关单 `/v3/combine-transactions/out-trade-no/{combine_out_trade_no}/close`（传 `combine_appid` + 全部子单 `mchid/out_trade_no`，整单关闭）。
+- **金额与记录**：`POST /api/pay/prepay` additive `order_ids`（2–10 单 rent-only），服务端逐单重算应付，**金额=待支付合计**；每个子单一条 `order_payment_records`（新增可空列 `combine_out_trade_no`），单笔/合单均以订单当前应付为回调校验权威；**逐单入口保留**。
+- **合单回调与查询**：成功回调含 `combine_out_trade_no`、`combine_payer_info.openid`、`sub_orders[]`（`out_trade_no`/`transaction_id`/`trade_state`/`amount.total_amount`）；逐子单校验记账、重放幂等、过期金额拒绝；**禁止对合单号调单笔查单/关单**，查询只走合单查询、调度器超时走合单关单并关闭同组 pending 记录/取消 reserved 订单。
+- **部署前置与失败显式提示**：商户号需开通合单支付权限（部署/运营侧）；未开通或微信报错时预付显式返回错误（40002/50000），页面显示失败显式提示，逐单支付入口仍可用。阻塞态（混合评测/超过 10 单/加载失败）不显示一键按钮并提示原因。

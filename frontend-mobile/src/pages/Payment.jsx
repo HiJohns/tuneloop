@@ -26,7 +26,7 @@ import {
   readPayableDamageCents,
   cashShortfallDetailRows,
 } from '../utils/settlementPresentation.mjs'
-import QRCode from 'qrcode'
+import PayQrOverlay from '../components/PayQrOverlay'
 
 const baseUrl = env.apiBaseUrl
 
@@ -534,54 +534,6 @@ export default function Payment() {
     navigate(-1)
   }
 
-}
-
-// #2185: H5（非微信手机浏览器）Native 扫码支付浮层——code_url 生成二维码 + 轮询 /pay/query 判定成功
-function PayQrOverlay({ pay, onClose, onPaid }) {
-  const [img, setImg] = useState('')
-  useEffect(() => {
-    let cancelled = false
-    QRCode.toDataURL(pay.code_url, { width: 220, margin: 1 }, (err, url) => {
-      if (!cancelled && !err) setImg(url)
-    })
-    return () => { cancelled = true }
-  }, [pay.code_url])
-
-  useEffect(() => {
-    let stopped = false
-    let timer = null
-    const tick = async () => {
-      try {
-        const resp = await apiFetch(`${baseUrl}/pay/query`, {
-          method: 'POST',
-          body: JSON.stringify({ out_trade_no: pay.out_trade_no }),
-        })
-        const r = await resp.json()
-        if (!stopped && r.code === 20000 && r.data?.paid) {
-          stopped = true
-          if (timer) clearInterval(timer)
-          onPaid()
-        }
-      } catch { /* 查单失败静默，交由下一次轮询或取消 */ }
-    }
-    timer = setInterval(tick, 3000)
-    tick()
-    return () => { stopped = true; if (timer) clearInterval(timer) }
-  }, [pay.out_trade_no])
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-      <div className="bg-white rounded-2xl p-6 flex flex-col items-center" style={{ width: 300 }}>
-        <div className="text-base font-bold text-black mb-1">{t("微信扫码支付")}</div>
-        <div className="text-sm text-zinc-500 mb-3">¥{formatCents(Number(pay.amount))}</div>
-        {img
-          ? <img src={img} alt={t("支付二维码")} style={{ width: 220, height: 220 }} />
-          : <div className="text-zinc-400 text-sm flex items-center justify-center" style={{ width: 220, height: 220 }}>{t("生成中...")}</div>}
-        <div className="text-xs text-zinc-400 mt-3 text-center">{t("请用微信「扫一扫」；同一手机可长按二维码识别")}</div>
-        <button className="mt-4 text-sm text-zinc-500" onClick={onClose} style={{ background: 'none', border: 'none' }}>{t("取消支付")}</button>
-      </div>
-    </div>
-  )
 }
 
 function Row({ label, value, color, bold, valueSize }) {

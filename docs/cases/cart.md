@@ -106,6 +106,13 @@ steps:
 - **完成态与缺参**：全部订单支付后显示「全部订单已支付」+「查看我的订单」；缺失/非法 `order_ids` 显示「缺少订单信息」+ 返回我的订单入口；单行加载失败不阻塞其它行
 - **唯一判定**：`resolveOrdersPostOrderRoute`（`frontend-mobile/src/utils/creditFlow.mjs`）+ `parseOrderIds` / `resolveBatchOrderRow` / `summarizeBatchOrders`（`frontend-mobile/src/utils/batchPayment.mjs`），两端 Checkout 只消费
 
+### 一键合并支付（#3880）
+
+- **一键合并支付（#3880）**：汇总页在无加载失败、无待评测行、可支付行 2–10 单时提供「一键支付全部（N单） ¥X」入口，**金额=待支付合计**（取待支付行 `payableCents` 之和）；点击 `POST /api/pay/prepay` 传 `order_type=rent` + `order_ids`（2–10 单），由后端合单支付协议一次拉起。
+- **合单支付 2–10 单**：采用微信支付 APIv3 合单支付（普通商户，每单独立 `order_payment_records` 并共享 `combine_out_trade_no`）；H5 走合单 Native 二维码，weapp 走合单 JSAPI `Taro.requestPayment`。
+- **逐单入口保留**：阻塞态（**存在待评测行/超过 10 单/加载失败**）不显示一键按钮并给出**失败显式提示**（如「请先完成 N 单信用评测」「单次合并支付最多支持 10 笔订单，请逐单支付」），逐行「去支付/去评测」保持可达。
+- **合单回调与查询**：合单回调按 `sub_orders[]` 逐单校验并记账（全部子单完成才成功，重放幂等、过期金额拒绝）；支付查询对 `combine_out_trade_no` 只调合单查询接口（禁止对合单号调单笔查单）；调度器超时调合单关单并关闭同组 pending 记录/取消 reserved 订单。
+
 ### 条目点击与识别码全文（#2963）
 - **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
 - **不导航**：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」

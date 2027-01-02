@@ -71,8 +71,39 @@ func (m *mockClient) QueryRefund(_ context.Context, outRefundNo string) (*Refund
 	}, nil
 }
 
+func (m *mockClient) CreateCombineJSAPIOrder(_ context.Context, params CombineJSAPIParams) (*JSAPIResult, error) {
+	prepayID := fmt.Sprintf("mock_combine_prepay_%d", m.mockOrder())
+	ts := fmt.Sprintf("%d", time.Now().Unix())
+	return &JSAPIResult{
+		PrepayID:  prepayID,
+		Package:   "prepay_id=" + prepayID,
+		TimeStamp: ts,
+		NonceStr:  fmt.Sprintf("mock_combine_nonce_%d", m.mockOrder()),
+		SignType:  "RSA",
+		Sign:      "mock_combine_signature",
+	}, nil
+}
+
+func (m *mockClient) CreateCombineNativeOrder(_ context.Context, params CombineNativeParams) (*NativeResult, error) {
+	return &NativeResult{
+		CodeURL: fmt.Sprintf("weixin://wxpay/bizpayurl?combine=mock_%d", m.mockOrder()),
+	}, nil
+}
+
+func (m *mockClient) QueryCombineOrder(_ context.Context, combineOutTradeNo string) (*CombineQueryResult, error) {
+	return &CombineQueryResult{
+		CombineOutTradeNo: combineOutTradeNo,
+		TradeState:        "SUCCESS",
+	}, nil
+}
+
+func (m *mockClient) CloseCombineOrder(_ context.Context, params CombineCloseParams) error {
+	return nil
+}
+
 func (m *mockClient) VerifyPaymentCallback(_ context.Context, body []byte, signature, serial, timestamp, nonce string) (*CallbackResult, error) {
 	return nil, fmt.Errorf("mock mode does not process real callbacks; call QueryOrder instead")
 }
 
 var _ Client = (*mockClient)(nil)
+var _ CombineClient = (*mockClient)(nil)

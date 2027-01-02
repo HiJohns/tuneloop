@@ -229,6 +229,222 @@ func (c *realClient) QueryRefund(ctx context.Context, outRefundNo string) (*Refu
 	return &RefundResult{RefundID: resp.RefundID, Status: resp.Status}, nil
 }
 
+// ---- Combine (合单支付, #3880) ----
+
+type combineSubOrderReq struct {
+	MchID       string           `json:"mchid"`
+	Attach      string           `json:"attach"`
+	OutTradeNo  string           `json:"out_trade_no"`
+	Description string           `json:"description"`
+	Amount      combineAmountReq `json:"amount"`
+}
+
+type combineAmountReq struct {
+	TotalAmount int64  `json:"total_amount"`
+	Currency    string `json:"currency"`
+}
+
+type combinePayerInfo struct {
+	OpenID string `json:"openid"`
+}
+
+type combineSceneInfo struct {
+	PayerClientIP string `json:"payer_client_ip"`
+}
+
+type combineJSAPIReq struct {
+	CombineAppID      string               `json:"combine_appid"`
+	CombineMchID      string               `json:"combine_mchid"`
+	CombineOutTradeNo string               `json:"combine_out_trade_no"`
+	NotifyURL         string               `json:"notify_url"`
+	SceneInfo         combineSceneInfo     `json:"scene_info"`
+	SubOrders         []combineSubOrderReq `json:"sub_orders"`
+	CombinePayerInfo  combinePayerInfo     `json:"combine_payer_info"`
+}
+
+type combineNativeReq struct {
+	CombineAppID      string               `json:"combine_appid"`
+	CombineMchID      string               `json:"combine_mchid"`
+	CombineOutTradeNo string               `json:"combine_out_trade_no"`
+	NotifyURL         string               `json:"notify_url"`
+	SceneInfo         combineSceneInfo     `json:"scene_info"`
+	SubOrders         []combineSubOrderReq `json:"sub_orders"`
+}
+
+func buildCombineSubOrders(defaultMchID string, subOrders []CombineSubOrder) []combineSubOrderReq {
+	out := make([]combineSubOrderReq, 0, len(subOrders))
+	for _, so := range subOrders {
+		mchID := so.MchID
+		if mchID == "" {
+			mchID = defaultMchID
+		}
+		// 微信支付合单下单要求每个子单携带非空 attach（<=128 字符）。
+		attach := so.Attach
+		if attach == "" {
+			attach = so.OutTradeNo
+		}
+		if attach == "" {
+			attach = "tuneloop-rent"
+		}
+		if len(attach) > 128 {
+			attach = attach[:128]
+		}
+		out = append(out, combineSubOrderReq{
+			MchID:       mchID,
+			Attach:      attach,
+			OutTradeNo:  so.OutTradeNo,
+			Description: so.Description,
+			Amount:      combineAmountReq{TotalAmount: so.TotalAmount, Currency: "CNY"},
+		})
+	}
+	return out
+}
+
+func buildCombineJSAPIReq(cfg *Config, params CombineJSAPIParams) combineJSAPIReq {
+	return combineJSAPIReq{
+		CombineAppID:      cfg.AppID,
+		CombineMchID:      cfg.MchID,
+		CombineOutTradeNo: params.CombineOutTradeNo,
+		NotifyURL:         params.NotifyURL,
+		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
+		SubOrders:         buildCombineSubOrders(cfg.MchID, params.SubOrders),
+		CombinePayerInfo:  combinePayerInfo{OpenID: params.OpenID},
+	}
+}
+
+func buildCombineNativeReq(cfg *Config, params CombineNativeParams) combineNativeReq {
+	return combineNativeReq{
+		CombineAppID:      cfg.AppID,
+		CombineMchID:      cfg.MchID,
+		CombineOutTradeNo: params.CombineOutTradeNo,
+		NotifyURL:         params.NotifyURL,
+		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
+		SubOrders:         buildCombineSubOrders(cfg.MchID, params.SubOrders),
+	}
+}
+
+// CombineNativeRequestJSON returns the exact JSON body sent to WeChat Pay's
+// /v3/combine-transactions/native endpoint (used by protocol contract tests).
+func CombineNativeRequestJSON(cfg *Config, params CombineNativeParams) ([]byte, error) {
+	return json.Marshal(buildCombineNativeReq(cfg, params))
+}
+
+// CombineJSAPIRequestJSON returns the exact JSON body sent to WeChat Pay's
+// /v3/combine-transactions/jsapi endpoint (used by protocol contract tests).
+func CombineJSAPIRequestJSON(cfg *Config, params CombineJSAPIParams) ([]byte, error) {
+	return json.Marshal(buildCombineJSAPIReq(cfg, params))
+}
+
+func combinePayerIP(ip string) string {
+	if ip == "" {
+		return "127.0.0.1"
+	}
+	return ip
+}
+
+func (c *realClient) CreateCombineJSAPIOrder(ctx context.Context, params CombineJSAPIParams) (*JSAPIResult, error) {
+	reqBody := buildCombineJSAPIReq(c.cfg, params)
+	var resp jsapiResp
+	if _, err := c.http.do(ctx, "POST", "/v3/combine-transactions/jsapi", reqBody, &resp); err != nil {
+		return nil, err
+	}
+	ts := fmt.Sprintf("%d", time.Now().Unix())
+	nonce := fmt.Sprintf("%d", time.Now().UnixNano()%10000000000)
+	pkg := "prepay_id=" + resp.PrepayID
+	paySignStr := fmt.Sprintf("%s\n%s\n%s\n%s\n", c.cfg.AppID, ts, nonce, pkg)
+	sig, err := signSHA256WithRSA(c.http.key, paySignStr)
+	if err != nil {
+		return nil, err
+	}
+	return &JSAPIResult{
+		PrepayID:  resp.PrepayID,
+		TimeStamp: ts,
+		NonceStr:  nonce,
+		Package:   pkg,
+		SignType:  "RSA",
+		Sign:      sig,
+	}, nil
+}
+
+func (c *realClient) CreateCombineNativeOrder(ctx context.Context, params CombineNativeParams) (*NativeResult, error) {
+	reqBody := buildCombineNativeReq(c.cfg, params)
+	var resp nativeResp
+	if _, err := c.http.do(ctx, "POST", "/v3/combine-transactions/native", reqBody, &resp); err != nil {
+		return nil, err
+	}
+	return &NativeResult{CodeURL: resp.CodeURL}, nil
+}
+
+type combineQuerySubOrderResp struct {
+	OutTradeNo    string `json:"out_trade_no"`
+	TransactionID string `json:"transaction_id"`
+	TradeState    string `json:"trade_state"`
+	Amount        struct {
+		TotalAmount int64 `json:"total_amount"`
+		Total       int64 `json:"total"`
+	} `json:"amount"`
+}
+
+type combineQueryResp struct {
+	CombineOutTradeNo string                     `json:"combine_out_trade_no"`
+	TradeState        string                     `json:"trade_state"`
+	SubOrders         []combineQuerySubOrderResp `json:"sub_orders"`
+}
+
+func (c *realClient) QueryCombineOrder(ctx context.Context, combineOutTradeNo string) (*CombineQueryResult, error) {
+	path := "/v3/combine-transactions/out-trade-no/" + combineOutTradeNo
+	var resp combineQueryResp
+	if _, err := c.http.do(ctx, "GET", path, nil, &resp); err != nil {
+		return nil, err
+	}
+	out := &CombineQueryResult{
+		CombineOutTradeNo: resp.CombineOutTradeNo,
+		TradeState:        resp.TradeState,
+		SubOrders:         make([]CombineSubOrderResult, 0, len(resp.SubOrders)),
+	}
+	if out.CombineOutTradeNo == "" {
+		out.CombineOutTradeNo = combineOutTradeNo
+	}
+	for _, so := range resp.SubOrders {
+		amt := so.Amount.TotalAmount
+		if amt == 0 {
+			amt = so.Amount.Total
+		}
+		out.SubOrders = append(out.SubOrders, CombineSubOrderResult{
+			OutTradeNo:    so.OutTradeNo,
+			TransactionID: so.TransactionID,
+			TradeState:    so.TradeState,
+			Amount:        amt,
+		})
+	}
+	return out, nil
+}
+
+type combineCloseSubOrderReq struct {
+	MchID      string `json:"mchid"`
+	OutTradeNo string `json:"out_trade_no"`
+}
+
+type combineCloseReq struct {
+	CombineAppID string                    `json:"combine_appid"`
+	SubOrders    []combineCloseSubOrderReq `json:"sub_orders"`
+}
+
+func (c *realClient) CloseCombineOrder(ctx context.Context, params CombineCloseParams) error {
+	subs := make([]combineCloseSubOrderReq, 0, len(params.SubOrders))
+	for _, so := range params.SubOrders {
+		mchID := so.MchID
+		if mchID == "" {
+			mchID = c.cfg.MchID
+		}
+		subs = append(subs, combineCloseSubOrderReq{MchID: mchID, OutTradeNo: so.OutTradeNo})
+	}
+	path := "/v3/combine-transactions/out-trade-no/" + params.CombineOutTradeNo + "/close"
+	reqBody := combineCloseReq{CombineAppID: c.cfg.AppID, SubOrders: subs}
+	_, err := c.http.do(ctx, "POST", path, reqBody, nil)
+	return err
+}
+
 // ---- VerifyPaymentCallback ----
 
 type callbackNotify struct {
@@ -260,6 +476,20 @@ type transactionResult struct {
 	Payer struct {
 		OpenID string `json:"openid"`
 	} `json:"payer"`
+	// #3880 合单支付回调字段
+	CombineOutTradeNo string `json:"combine_out_trade_no"`
+	CombinePayerInfo  struct {
+		OpenID string `json:"openid"`
+	} `json:"combine_payer_info"`
+	SubOrders []struct {
+		OutTradeNo    string `json:"out_trade_no"`
+		TransactionID string `json:"transaction_id"`
+		TradeState    string `json:"trade_state"`
+		Amount        struct {
+			TotalAmount int64 `json:"total_amount"`
+			Total       int64 `json:"total"`
+		} `json:"amount"`
+	} `json:"sub_orders"`
 }
 
 type refundCallbackResult struct {
@@ -311,6 +541,24 @@ func (c *realClient) VerifyPaymentCallback(ctx context.Context, body []byte, sig
 		result.TransactionID = txn.TransactionID
 		result.Amount = txn.Amount.Total
 		result.OpenID = txn.Payer.OpenID
+		if txn.CombineOutTradeNo != "" {
+			result.CombineOutTradeNo = txn.CombineOutTradeNo
+			if result.OpenID == "" {
+				result.OpenID = txn.CombinePayerInfo.OpenID
+			}
+			result.SubOrders = make([]CallbackSubOrder, 0, len(txn.SubOrders))
+			for _, so := range txn.SubOrders {
+				amt := so.Amount.TotalAmount
+				if amt == 0 {
+					amt = so.Amount.Total
+				}
+				result.SubOrders = append(result.SubOrders, CallbackSubOrder{
+					OutTradeNo:    so.OutTradeNo,
+					TransactionID: so.TransactionID,
+					Amount:        amt,
+				})
+			}
+		}
 
 	case "REFUND.SUCCESS":
 		result.EventType = "REFUND.SUCCESS"
@@ -331,3 +579,4 @@ func (c *realClient) VerifyPaymentCallback(ctx context.Context, body []byte, sig
 }
 
 var _ Client = (*realClient)(nil)
+var _ CombineClient = (*realClient)(nil)

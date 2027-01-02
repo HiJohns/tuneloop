@@ -5930,6 +5930,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 > - `open_id` 请求字段仅对 JSAPI 有意义；浏览器请求不再调用 IAM 回填 openid。
 > - 小程序缺 openid → `40002`（rent 家族「微信支付身份缺失，请退出后重新登录再试」/ renewal「续期支付缺少微信身份，请重新进入后重试」/ membership `membership payment requires open_id`），且不落支付记录。
 
+> **合单支付（#3880，一键合并支付，`POST /api/pay/prepay` additive `order_ids`）**：`order_ids []string` 为 rent-only 合单支付（去重后 2–10 单），与 `order_id` 互斥；`coupon_code`/`gift_used`/`deposit_tier`/`guarantor_ids` 非空返回 40002。每个订单校验存在、归属当前用户、`status=reserved`、单笔信用闸门、应付 >0；金额逐单以服务端应付权威重算（客户端 `amount` 被忽略），**金额=待支付合计**（子单金额之和）。响应 `PrepayData` additive `combine:true` 与 `sub_orders:[{order_id,out_trade_no,amount}]`，`out_trade_no` 为 `combine_out_trade_no`；H5 返回 `code_url`（合单 Native），weapp 返回 `prepay_id`/签名参数（合单 JSAPI，缺 openid 40002）。合单为每个子单建一条 `order_payment_records`（共享 `combine_out_trade_no`，`method=combine_native|combine_jsapi`）；**逐单入口保留**（不带 `order_ids` 时单笔行为不变）。失败显式提示（返回 50000/40002，不静默落单）。
+> **合单回调与查询**：`POST /api/wechatpay/notify` 合单回调解密含 `combine_out_trade_no`/`sub_orders[]`/`combine_payer_info.openid`，逐子单校验记录/金额/当前应付并记账，全部子单完成才返回 SUCCESS（重放幂等，过期金额拒绝）；`POST /api/pay/query` 对 `combine_out_trade_no` 只调合单查询 API（禁止对合单号调单笔查单），全部子单 SUCCESS 才 `paid=true`；调度器对合单只调合单查询/合单关单，超时关闭同组 pending 记录并取消 reserved 订单。
+
 **请求 Body**:
 | 字段 | 类型 | 说明 |
 |------|------|------|

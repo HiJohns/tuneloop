@@ -58,6 +58,9 @@ type CallbackResult struct {
 	OutRefundNo   string `json:"out_refund_no"` // 退款单号（仅退款回调有值）
 	RefundID      string `json:"refund_id"`     // 微信退款单号（仅退款回调有值）
 	OpenID        string `json:"openid"`        // payer.openid（仅 TRANSACTION.SUCCESS 有值，#1731）
+	// #3880 合单支付回调：combine_out_trade_no + sub_orders[] + combine_payer_info.openid
+	CombineOutTradeNo string             `json:"combine_out_trade_no,omitempty"`
+	SubOrders         []CallbackSubOrder `json:"sub_orders,omitempty"`
 }
 
 type RefundParams struct {
@@ -158,4 +161,77 @@ type PayScoreCallback struct {
 	State          string `json:"state,omitempty"`
 	RiskFundAmount int64  `json:"risk_fund_amount,omitempty"`
 	OpenID         string `json:"openid,omitempty"`
+}
+
+// ---- 微信支付 APIv3 合单支付（普通商户，#3880）----
+//
+// 一次拉起 2–10 笔子单、只输一次密码：小程序走合单 JSAPI，H5 浏览器走合单 Native。
+// 普通商户同一 mchid 可作为全部子单 mchid；需商户号开通合单支付权限（部署侧前置）。
+
+// CombineSubOrder 是合单下单请求中的一笔子单（金额单位：分）。
+type CombineSubOrder struct {
+	MchID       string
+	Attach      string
+	OutTradeNo  string
+	Description string
+	TotalAmount int64
+}
+
+// CombineJSAPIParams 是合单 JSAPI 下单参数。
+type CombineJSAPIParams struct {
+	CombineOutTradeNo string
+	OpenID            string
+	SubOrders         []CombineSubOrder
+	NotifyURL         string
+	PayerClientIP     string
+}
+
+// CombineNativeParams 是合单 Native 下单参数。
+type CombineNativeParams struct {
+	CombineOutTradeNo string
+	SubOrders         []CombineSubOrder
+	NotifyURL         string
+	PayerClientIP     string
+}
+
+// CombineSubOrderResult 是合单查询返回的子单状态。
+type CombineSubOrderResult struct {
+	OutTradeNo    string `json:"out_trade_no"`
+	TransactionID string `json:"transaction_id"`
+	TradeState    string `json:"trade_state"`
+	Amount        int64  `json:"amount"`
+}
+
+// CombineQueryResult 是合单查询结果。
+type CombineQueryResult struct {
+	CombineOutTradeNo string                  `json:"combine_out_trade_no"`
+	TradeState        string                  `json:"trade_state,omitempty"`
+	SubOrders         []CombineSubOrderResult `json:"sub_orders"`
+}
+
+// CombineCloseSubOrder 是合单关单请求中的子单标识。
+type CombineCloseSubOrder struct {
+	MchID      string
+	OutTradeNo string
+}
+
+// CombineCloseParams 是合单关单参数（只能整单关闭，需带全部子单）。
+type CombineCloseParams struct {
+	CombineOutTradeNo string
+	SubOrders         []CombineCloseSubOrder
+}
+
+// CallbackSubOrder 是合单支付成功回调中的子单结果。
+type CallbackSubOrder struct {
+	OutTradeNo    string `json:"out_trade_no"`
+	TransactionID string `json:"transaction_id"`
+	Amount        int64  `json:"amount"`
+}
+
+// CombineClient 是合单支付能力（与单笔 Client 分离，避免既有单笔测试 stub 大面积变更）。
+type CombineClient interface {
+	CreateCombineJSAPIOrder(ctx context.Context, params CombineJSAPIParams) (*JSAPIResult, error)
+	CreateCombineNativeOrder(ctx context.Context, params CombineNativeParams) (*NativeResult, error)
+	QueryCombineOrder(ctx context.Context, combineOutTradeNo string) (*CombineQueryResult, error)
+	CloseCombineOrder(ctx context.Context, params CombineCloseParams) error
 }

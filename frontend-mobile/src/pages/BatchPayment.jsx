@@ -7,6 +7,7 @@ import { apiFetch, resolveErrorMessage } from '../services/api'
 import { env, dialog, toWeappRoute, useDidShow, getSafeAreaBottomInset } from '../platform'
 import { getAppConfig } from '../platform/init'
 import H5PageHeader from '../components/H5PageHeader'
+import PayQrOverlay from '../components/PayQrOverlay'
 import { t } from '../i18n'
 import { formatCents } from '../utils/money'
 import {
@@ -17,6 +18,7 @@ import {
 import {
   parseOrderIds,
   resolveBatchOrderRow,
+  resolveBatchPayAction,
   summarizeBatchOrders,
 } from '../utils/batchPayment.mjs'
 
@@ -40,6 +42,9 @@ export default function BatchPayment() {
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
+  const [isPaying, setIsPaying] = useState(false)
+  const [qrPay, setQrPay] = useState(null)
+  const payingRef = useRef(false)
 
   const nav = (to) => {
     if (to === -1) {
@@ -104,12 +109,80 @@ export default function BatchPayment() {
   })
 
   const summary = summarizeBatchOrders(rows)
+  const payAction = useMemo(() => resolveBatchPayAction(rows), [rows])
 
   const goRow = (row) => {
     if (row.action === 'pay') {
       nav(buildPaymentRoute({ orderId: row.id, returnPath: batchPath }))
     } else if (row.action === 'assess') {
       nav(buildAssessmentRoute({ orderId: row.id, returnPath: batchPath }))
+    }
+  }
+
+  // #3880: 一键合并支付（微信支付 APIv3 合单支付）。
+  // 仅 combine 态可触发；isPaying + payingRef 同步防重复提交。
+  const handleBatchPayAll = async () => {
+    if (payAction.kind !== 'combine') return
+    if (payingRef.current || isPaying) return
+    payingRef.current = true
+    setIsPaying(true)
+    try {
+      const resp = await apiFetch(`${env.apiBaseUrl}/pay/prepay`, {
+        method: 'POST',
+        headers: { 'x-client-platform': env.isMiniProgram ? 'weapp' : 'h5' },
+        body: JSON.stringify({ order_type: 'rent', order_ids: payAction.orderIds }),
+      })
+      const result = await resp.json()
+      if (result.code !== 20000) {
+        dialog.alert(resolveErrorMessage(result, t('支付失败')))
+        payingRef.current = false
+        setIsPaying(false)
+        return
+      }
+      const pd = result.data?.data
+      if (env.isMiniProgram) {
+        if (!pd?.prepay_id) {
+          dialog.alert(t('支付参数缺失，请稍后重试'))
+          payingRef.current = false
+          setIsPaying(false)
+          return
+        }
+        Taro.requestPayment({
+          appId: pd.app_id || 'wxcb44a1be70e356ed',
+          timeStamp: pd.time_stamp,
+          nonceStr: pd.nonce_str,
+          package: pd.package,
+          signType: pd.sign_type,
+          paySign: pd.pay_sign,
+          success: () => {
+            dialog.toast(t('支付成功'))
+            payingRef.current = false
+            setIsPaying(false)
+            loadOrders()
+          },
+          fail: () => {
+            dialog.alert(t('支付失败，请重试'))
+            payingRef.current = false
+            setIsPaying(false)
+          },
+        })
+        return
+      }
+      if (!pd?.code_url) {
+        dialog.alert(t('支付参数缺失，请稍后重试'))
+        payingRef.current = false
+        setIsPaying(false)
+        return
+      }
+      setQrPay({
+        code_url: pd.code_url,
+        out_trade_no: pd.out_trade_no,
+        amount: payAction.amountCents,
+      })
+    } catch (err) {
+      dialog.alert(t('支付失败: {msg}', { msg: err?.message || t('支付失败') }))
+      payingRef.current = false
+      setIsPaying(false)
     }
   }
 
@@ -177,6 +250,28 @@ export default function BatchPayment() {
             </View>
           </View>
 
+          {payAction.kind === 'combine' ? (
+            <View style={{ margin: '0 16px 12px' }}>
+              <Button
+                data-testid="batch-pay-all"
+                disabled={isPaying}
+                onClick={handleBatchPayAll}
+                style={{ margin: 0, width: '100%', height: 48, backgroundColor: isPaying ? '#d4d4d8' : '#B98E5F', color: '#fff', borderRadius: 12, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#fff' }}>{`${t('一键支付全部')}（${payAction.count}${t('单')}） ¥${formatCents(payAction.amountCents)}`}</Text>
+              </Button>
+            </View>
+          ) : null}
+
+          {payAction.kind === 'blocked_error' || payAction.kind === 'blocked_assess' || payAction.kind === 'too_many' ? (
+            <View
+              data-testid="batch-combine-hint"
+              style={{ margin: '0 16px 12px', padding: 12, backgroundColor: '#FEF3C7', borderRadius: 12 }}
+            >
+              <Text style={{ fontSize: 13, color: '#92400e' }}>{payAction.message}</Text>
+            </View>
+          ) : null}
+
           {rows.map((row) => (
             <View
               key={row.id}
@@ -235,6 +330,23 @@ export default function BatchPayment() {
           <View style={{ height: 24 + safeBottom }} />
         </ScrollView>
       )}
+      {qrPay ? (
+        <PayQrOverlay
+          pay={qrPay}
+          onClose={() => {
+            setQrPay(null)
+            payingRef.current = false
+            setIsPaying(false)
+          }}
+          onPaid={() => {
+            setQrPay(null)
+            payingRef.current = false
+            setIsPaying(false)
+            dialog.toast(t('支付成功'))
+            loadOrders()
+          }}
+        />
+      ) : null}
     </View>
   )
 }
