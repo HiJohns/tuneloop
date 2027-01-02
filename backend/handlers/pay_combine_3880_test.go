@@ -300,9 +300,14 @@ func TestCombine3880PrepayNativeAndValidation(t *testing.T) {
 	require.Equal(t, pd.OutTradeNo, call.CombineOutTradeNo)
 	require.Len(t, call.SubOrders, 4)
 	var callSum int64
-	for _, so := range call.SubOrders {
+	attachOK := true
+	for i, so := range call.SubOrders {
 		callSum += so.TotalAmount
+		if so.Attach == "" || so.Attach != orders[i].ID {
+			attachOK = false
+		}
 	}
+	require.True(t, attachOK, "every combine sub order must carry non-empty attach (order id)")
 	require.EqualValues(t, 2196000, callSum)
 
 	var records []models.OrderPaymentRecord
@@ -320,7 +325,7 @@ func TestCombine3880PrepayNativeAndValidation(t *testing.T) {
 	fmt.Printf("COMBINE_TOTAL_CENTS=%d\n", sum)
 	fmt.Printf("COMBINE_SUBORDERS=%d\n", len(pd.SubOrders))
 	fmt.Printf("COMBINE_RECORDS=%d\n", len(records))
-	fmt.Printf("COMBINE_PROVIDER_NATIVE=%d\n", bool3880(len(stub.nativeCalls) == 1 && len(stub.jsapiCalls) == 0))
+	fmt.Printf("COMBINE_PROVIDER_NATIVE=%d\n", bool3880(len(stub.nativeCalls) == 1 && len(stub.jsapiCalls) == 0 && attachOK))
 
 	// 负例：1 单 / 11 单 / 非 rent / order_id+order_ids / coupon/gift/deposit_tier/guarantor / 非 reserved / 非本人 / 不存在。
 	negCases := []struct {
@@ -390,6 +395,97 @@ func TestCombine3880PrepayNativeAndValidation(t *testing.T) {
 	fmt.Printf("COMBINE_VALIDATION_NEG=%d\n", bool3880(allRejected))
 }
 
+// 微信支付 APIv3 合单下单要求 sub_orders[].attach 必填；这里直接校验 real.go
+// 构造并序列化后的请求 JSON（防止 stub 只检查 Go 结构体而遗漏协议字段）。
+func TestCombine3880CombineRequestJSONAttachContract(t *testing.T) {
+	cfg := &wechatpay.Config{AppID: "wxcb44a1be70e356ed", MchID: "mch3880"}
+	subOrders := []wechatpay.CombineSubOrder{
+		{Attach: "order-attach-1", OutTradeNo: "rent3880001", Description: "乐器租赁订单", TotalAmount: 3000},
+		{Attach: "", OutTradeNo: "rent3880002", Description: "乐器租赁订单", TotalAmount: 627000},
+		{Attach: "", OutTradeNo: "rent3880003", Description: "乐器租赁订单", TotalAmount: 939000},
+		{Attach: "order-attach-4", OutTradeNo: "rent3880004", Description: "乐器租赁订单", TotalAmount: 627000},
+	}
+	type probe struct {
+		SubOrders []struct {
+			MchID       string  `json:"mchid"`
+			Attach      *string `json:"attach"`
+			OutTradeNo  string  `json:"out_trade_no"`
+			Description string  `json:"description"`
+		} `json:"sub_orders"`
+	}
+	assertBody := func(raw []byte) {
+		t.Helper()
+		var body probe
+		require.NoError(t, json.Unmarshal(raw, &body))
+		require.Len(t, body.SubOrders, 4)
+		for i, so := range body.SubOrders {
+			require.NotNil(t, so.Attach, "sub_orders[%d].attach must be present in JSON", i)
+			require.NotEmpty(t, *so.Attach, "sub_orders[%d].attach must be non-empty", i)
+			require.LessOrEqual(t, len(*so.Attach), 128)
+			require.Equal(t, "mch3880", so.MchID)
+			require.NotEmpty(t, so.OutTradeNo)
+		}
+	}
+	nativeRaw, err := wechatpay.CombineNativeRequestJSON(cfg, wechatpay.CombineNativeParams{
+		CombineOutTradeNo: "cb3880native",
+		SubOrders:         subOrders,
+		NotifyURL:         "http://localhost/notify",
+	})
+	require.NoError(t, err)
+	assertBody(nativeRaw)
+
+	jsapiRaw, err := wechatpay.CombineJSAPIRequestJSON(cfg, wechatpay.CombineJSAPIParams{
+		CombineOutTradeNo: "cb3880jsapi",
+		OpenID:            "openid3880",
+		SubOrders:         subOrders,
+		NotifyURL:         "http://localhost/notify",
+	})
+	require.NoError(t, err)
+	assertBody(jsapiRaw)
+}
+
+// 合单支付记录必须逐单归属各自订单的 tenant_id（不能用首单租户覆盖全部子单）。
+func TestCombine3880PerOrderTenantRecords(t *testing.T) {
+	amounts := []int64{3000, 627000}
+	f, orders := seedCombineFixture3880(t, amounts)
+	tenantB := uuid.NewString()
+	orgB := tenantB
+	instrumentB := uuid.NewString()
+	testfixtures.SeedTenantFK(t, f.db, tenantB)
+	testfixtures.SeedInstrumentFK(t, f.db, instrumentB, tenantB, orgB)
+	pbB := `{"total_amount":5000}`
+	start, end := "2026-12-01", "2026-12-31"
+	orderB := models.Order{
+		ID: uuid.NewString(), TenantID: tenantB, OrgID: orgB, UserID: f.localID,
+		InstrumentID: instrumentB, Level: "standard", LeaseTerm: 30,
+		Status: models.OrderStatusReserved, DepositTier: models.DepositTierFull,
+		Deposit: 0, ShippingFee: 0, PricingBreakdown: &pbB,
+		StartDate: &start, EndDate: &end,
+	}
+	testfixtures.SeedOrderParents(t, f.db, &orderB)
+	require.NoError(t, f.db.Create(&orderB).Error)
+
+	stub := &combineStub3880{}
+	useClient3880(t, stub)
+	ids := []string{orders[0].ID, orderB.ID}
+	w, resp := combinePrepay3880(t, f, ids, map[string]string{"x-client-platform": "h5"}, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, 20000, resp.Code)
+	pd := resp.Data.Data
+	require.True(t, pd.Combine)
+
+	var records []models.OrderPaymentRecord
+	require.NoError(t, f.db.Where("combine_out_trade_no = ?", pd.OutTradeNo).Find(&records).Error)
+	require.Len(t, records, 2)
+	tenantByOrder := map[string]string{}
+	for _, rec := range records {
+		require.NotNil(t, rec.OrderID)
+		tenantByOrder[*rec.OrderID] = rec.TenantID
+	}
+	require.Equal(t, f.tenantID, tenantByOrder[orders[0].ID])
+	require.Equal(t, tenantB, tenantByOrder[orderB.ID])
+}
+
 func TestCombine3880WeappJSAPIAndNoOpenID(t *testing.T) {
 	amounts := []int64{3000, 627000, 939000, 627000}
 	f, orders := seedCombineFixture3880(t, amounts)
@@ -414,6 +510,14 @@ func TestCombine3880WeappJSAPIAndNoOpenID(t *testing.T) {
 	require.Len(t, stub.jsapiCalls, 1)
 	require.Len(t, stub.nativeCalls, 0)
 	require.Equal(t, "openid3880", stub.jsapiCalls[0].OpenID)
+	require.Len(t, stub.jsapiCalls[0].SubOrders, 4)
+	jsapiAttachOK := true
+	for i, so := range stub.jsapiCalls[0].SubOrders {
+		if so.Attach == "" || so.Attach != orders[i].ID {
+			jsapiAttachOK = false
+		}
+	}
+	require.True(t, jsapiAttachOK, "every JSAPI combine sub order must carry non-empty attach (order id)")
 
 	var records []models.OrderPaymentRecord
 	require.NoError(t, f.db.Where("combine_out_trade_no = ?", pd.OutTradeNo).Find(&records).Error)
@@ -422,7 +526,7 @@ func TestCombine3880WeappJSAPIAndNoOpenID(t *testing.T) {
 		require.NotNil(t, rec.Method)
 		require.Equal(t, "combine_jsapi", *rec.Method)
 	}
-	fmt.Printf("COMBINE_PROVIDER_JSAPI=%d\n", bool3880(len(stub.jsapiCalls) == 1 && len(stub.nativeCalls) == 0))
+	fmt.Printf("COMBINE_PROVIDER_JSAPI=%d\n", bool3880(len(stub.jsapiCalls) == 1 && len(stub.nativeCalls) == 0 && jsapiAttachOK))
 
 	// weapp 无 openid：IAM 解析失败后必须显式拒绝 40002（不静默降级 Native）。
 	services.SetIAMInternalURLForTesting("http://127.0.0.1:1")

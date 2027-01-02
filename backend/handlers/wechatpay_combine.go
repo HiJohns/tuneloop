@@ -34,6 +34,7 @@ func combineSubOrdersForClient(combineOutTradeNo string, subs []combinePrepaySub
 	out := make([]wechatpay.CombineSubOrder, 0, len(subs))
 	for _, sub := range subs {
 		out = append(out, wechatpay.CombineSubOrder{
+			Attach:      sub.OrderID,
 			OutTradeNo:  sub.OutTradeNo,
 			Description: "乐器租赁订单",
 			TotalAmount: int64(sub.Amount),
@@ -44,9 +45,12 @@ func combineSubOrdersForClient(combineOutTradeNo string, subs []combinePrepaySub
 
 type combinePrepaySub struct {
 	OrderID    string
+	TenantID   string
 	OutTradeNo string
 	Amount     models.Cents
 }
+
+const combineFallbackTenantID = "00000000-0000-0000-0000-000000000000"
 
 func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 	if req.OrderType != "rent" {
@@ -119,7 +123,6 @@ func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 		byID[o.ID] = o
 	}
 
-	tenantID := ""
 	subs := make([]combinePrepaySub, 0, len(orderIDs))
 	var total models.Cents
 	for _, id := range orderIDs {
@@ -148,14 +151,12 @@ func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付金额必须大于 0"})
 			return
 		}
-		if tenantID == "" {
-			tenantID = o.TenantID
+		subTenantID := o.TenantID
+		if subTenantID == "" {
+			subTenantID = combineFallbackTenantID
 		}
-		subs = append(subs, combinePrepaySub{OrderID: o.ID, Amount: payable})
+		subs = append(subs, combinePrepaySub{OrderID: o.ID, TenantID: subTenantID, Amount: payable})
 		total += payable
-	}
-	if tenantID == "" {
-		tenantID = "00000000-0000-0000-0000-000000000000"
 	}
 
 	client := wechatpay.GetClient()
@@ -238,7 +239,7 @@ func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 			reason := wxErr.Error()
 			rec := models.OrderPaymentRecord{
 				ID:                uuid.New().String(),
-				TenantID:          tenantID,
+				TenantID:          sub.TenantID,
 				UserID:            userID,
 				OrderID:           &oid,
 				OrderType:         "rent",
@@ -272,7 +273,7 @@ func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 		m := method
 		rec := models.OrderPaymentRecord{
 			ID:                uuid.New().String(),
-			TenantID:          tenantID,
+			TenantID:          sub.TenantID,
 			UserID:            userID,
 			OrderID:           &oid,
 			OrderType:         "rent",

@@ -233,7 +233,7 @@ func (c *realClient) QueryRefund(ctx context.Context, outRefundNo string) (*Refu
 
 type combineSubOrderReq struct {
 	MchID       string           `json:"mchid"`
-	Attach      string           `json:"attach,omitempty"`
+	Attach      string           `json:"attach"`
 	OutTradeNo  string           `json:"out_trade_no"`
 	Description string           `json:"description"`
 	Amount      combineAmountReq `json:"amount"`
@@ -271,22 +271,68 @@ type combineNativeReq struct {
 	SubOrders         []combineSubOrderReq `json:"sub_orders"`
 }
 
-func (c *realClient) combineSubOrders(subOrders []CombineSubOrder) []combineSubOrderReq {
+func buildCombineSubOrders(defaultMchID string, subOrders []CombineSubOrder) []combineSubOrderReq {
 	out := make([]combineSubOrderReq, 0, len(subOrders))
 	for _, so := range subOrders {
 		mchID := so.MchID
 		if mchID == "" {
-			mchID = c.cfg.MchID
+			mchID = defaultMchID
+		}
+		// 微信支付合单下单要求每个子单携带非空 attach（<=128 字符）。
+		attach := so.Attach
+		if attach == "" {
+			attach = so.OutTradeNo
+		}
+		if attach == "" {
+			attach = "tuneloop-rent"
+		}
+		if len(attach) > 128 {
+			attach = attach[:128]
 		}
 		out = append(out, combineSubOrderReq{
 			MchID:       mchID,
-			Attach:      so.Attach,
+			Attach:      attach,
 			OutTradeNo:  so.OutTradeNo,
 			Description: so.Description,
 			Amount:      combineAmountReq{TotalAmount: so.TotalAmount, Currency: "CNY"},
 		})
 	}
 	return out
+}
+
+func buildCombineJSAPIReq(cfg *Config, params CombineJSAPIParams) combineJSAPIReq {
+	return combineJSAPIReq{
+		CombineAppID:      cfg.AppID,
+		CombineMchID:      cfg.MchID,
+		CombineOutTradeNo: params.CombineOutTradeNo,
+		NotifyURL:         params.NotifyURL,
+		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
+		SubOrders:         buildCombineSubOrders(cfg.MchID, params.SubOrders),
+		CombinePayerInfo:  combinePayerInfo{OpenID: params.OpenID},
+	}
+}
+
+func buildCombineNativeReq(cfg *Config, params CombineNativeParams) combineNativeReq {
+	return combineNativeReq{
+		CombineAppID:      cfg.AppID,
+		CombineMchID:      cfg.MchID,
+		CombineOutTradeNo: params.CombineOutTradeNo,
+		NotifyURL:         params.NotifyURL,
+		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
+		SubOrders:         buildCombineSubOrders(cfg.MchID, params.SubOrders),
+	}
+}
+
+// CombineNativeRequestJSON returns the exact JSON body sent to WeChat Pay's
+// /v3/combine-transactions/native endpoint (used by protocol contract tests).
+func CombineNativeRequestJSON(cfg *Config, params CombineNativeParams) ([]byte, error) {
+	return json.Marshal(buildCombineNativeReq(cfg, params))
+}
+
+// CombineJSAPIRequestJSON returns the exact JSON body sent to WeChat Pay's
+// /v3/combine-transactions/jsapi endpoint (used by protocol contract tests).
+func CombineJSAPIRequestJSON(cfg *Config, params CombineJSAPIParams) ([]byte, error) {
+	return json.Marshal(buildCombineJSAPIReq(cfg, params))
 }
 
 func combinePayerIP(ip string) string {
@@ -297,15 +343,7 @@ func combinePayerIP(ip string) string {
 }
 
 func (c *realClient) CreateCombineJSAPIOrder(ctx context.Context, params CombineJSAPIParams) (*JSAPIResult, error) {
-	reqBody := combineJSAPIReq{
-		CombineAppID:      c.cfg.AppID,
-		CombineMchID:      c.cfg.MchID,
-		CombineOutTradeNo: params.CombineOutTradeNo,
-		NotifyURL:         params.NotifyURL,
-		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
-		SubOrders:         c.combineSubOrders(params.SubOrders),
-		CombinePayerInfo:  combinePayerInfo{OpenID: params.OpenID},
-	}
+	reqBody := buildCombineJSAPIReq(c.cfg, params)
 	var resp jsapiResp
 	if _, err := c.http.do(ctx, "POST", "/v3/combine-transactions/jsapi", reqBody, &resp); err != nil {
 		return nil, err
@@ -329,14 +367,7 @@ func (c *realClient) CreateCombineJSAPIOrder(ctx context.Context, params Combine
 }
 
 func (c *realClient) CreateCombineNativeOrder(ctx context.Context, params CombineNativeParams) (*NativeResult, error) {
-	reqBody := combineNativeReq{
-		CombineAppID:      c.cfg.AppID,
-		CombineMchID:      c.cfg.MchID,
-		CombineOutTradeNo: params.CombineOutTradeNo,
-		NotifyURL:         params.NotifyURL,
-		SceneInfo:         combineSceneInfo{PayerClientIP: combinePayerIP(params.PayerClientIP)},
-		SubOrders:         c.combineSubOrders(params.SubOrders),
-	}
+	reqBody := buildCombineNativeReq(c.cfg, params)
 	var resp nativeResp
 	if _, err := c.http.do(ctx, "POST", "/v3/combine-transactions/native", reqBody, &resp); err != nil {
 		return nil, err
