@@ -13,7 +13,7 @@
     "api-path-check.md",
     "frontend-diag.md"
   ],
-  "summary": "WARN:CHECK_UNKNOWN_TAG=0; WARN:CHECK_CAP=0; R1-R6 evidence rows reconciled against Evidence Contract; all artifacts provenance commit=a4a14baf7b1a dirty=false; R5/R6 render evidence from real DOM/Chromium/vitest and fresh builds; ESLint no-undef=0; wxml native HTML probe=0.",
+  "summary": "WARN:CHECK_UNKNOWN_TAG=0; WARN:CHECK_CAP=0; R1-R6 evidence rows reconciled against Evidence Contract; all artifacts provenance commit=476aa4801c9b dirty=false; R5/R6 render evidence from real DOM/Chromium/vitest and fresh builds; ESLint no-undef=0; wxml native HTML probe=0.",
   "rows": [
     {
       "id": "R1",
