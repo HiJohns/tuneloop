@@ -1,12 +1,12 @@
 {
   "issue": 3880,
   "overall": "PASS",
-  "plan": "/home/coder/.cache/opencode-worktrees/tuneloop/wt-3880/tmp/pre-ready-3880.eosZDQ/plan.md",
+  "plan": "docs/evidence/3880/plan.md",
   "plan_sha256": "9a5c37f64f5c946d37411bfe7ac0d9b1469c7fec4dfc4dfba232ca320cdbb5da",
   "config_sha": "6795a6ae2aaf730a4c00d530349a8180dc1aa22d",
   "provenance": {
-    "build": "1.0.6ef24914de9f",
-    "commit": "6ef24914de9f9679f3e20cb8e14c453e655bf80a",
+    "build": "1.0.13900ed2a957",
+    "commit": "13900ed2a957fa90f2c495f3c7be1869b4ffc4cf",
     "dirty": false
   },
   "decision": {
@@ -23,8 +23,8 @@
     "combination_assurance": null,
     "override_sha256": null
   },
-  "summary": "tmp/work-summary-3880.md",
-  "timestamp": "20270102-094102",
+  "summary": "tmp/fix-summary-3880.md",
+  "timestamp": "20270102-122440",
   "checks": [
     {
       "id": "P1",
@@ -104,7 +104,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (2b0b3d6233123be961cc527901a985cf52ec08b4); source head=run baseline=join command-source=explicit scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (2b0b3d6233123be961cc527901a985cf52ec08b4); source head=run baseline=cache(reused:non-input) command-source=explicit scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
@@ -134,7 +134,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/.cache/opencode-worktrees/tuneloop/wt-3880; worktree guard: PASS isolated worktree=/home/coder/.cache/opencode-worktrees/tuneloop/wt-3880"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3880; worktree guard: PASS isolated worktree=/home/coder/.cache/opencode-worktrees/tuneloop/wt-3880"
     },
     {
       "id": "P13",
