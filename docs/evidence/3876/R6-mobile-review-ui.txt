@@ -1,9 +1,11 @@
-# build=1.0.a4a14baf7b1a # commit=a4a14baf7b1ac74943fe786cebc0520eb262a290 # dirty=false
+# build=1.0.156dcade15cd # commit=156dcade15cd39cc1f2f4e82ab15ec985cfd7b18 # dirty=false
 # r6 vitest_rc=0 eslint_undef=0 weapp_exit=0 h5_exit=0 native_tags=0
 --- r6 vitest output ---
+Warning: React does not recognize the `devicePosition` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `deviceposition` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
     at div
     at div
-    at FaceVerify (/home/coder/worktrees/tuneloop/wt-3876/frontend-mobile/src/pages/FaceVerify.jsx:59:53)
+    at div
+    at FaceVerify (/tmp/opencode/tuneloop/wt-3876/frontend-mobile/src/pages/FaceVerify.jsx:59:53)
     at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
     at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
     at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
@@ -15,8 +17,7 @@ L3_INLINE_NEGATIVE=1
 E1_UPLOADED_SHUTTER=1
 E2_UPLOADED_NO_STATUS_BAR=1
 E3_PENDING_NO_SHUTTER=1
- ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 354ms
-   ✓ R5 状态条多行逐行成块（weapp 5 形态 + H5 pending_review） > 每个状态条内的 span computed display 都是 block 305ms
+ ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 195ms
 stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx
 [Dev Mode] Injecting mock wx object for browser debugging
 
@@ -43,7 +44,7 @@ Warning: validateDOMNesting(...): <div> cannot appear as a child of <select>.
     at div
     at div
     at div
-    at EditProfile (/home/coder/worktrees/tuneloop/wt-3876/frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:33:49)
+    at EditProfile (/tmp/opencode/tuneloop/wt-3876/frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:33:49)
     at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
     at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
     at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
@@ -54,11 +55,10 @@ stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx > #3825 R3 �
 [API Debug] Token found: true
 
 R3_WEAPP_CONSISTENT=1
- ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 495ms
-   ✓ #3825 R3 第一证件未通过引导与等待文案（H5） > none/uploaded/pending_review/rejected 均显示先实名引导，pending 显示等待文案；verified 隐藏引导并显示审核中 404ms
+ ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 312ms
 R6_SCENARIO_COPY_OK=1
 R6_PENDING_NO_MISSING_TEXT=1
-10:55:48 AM [vite] warning: Duplicate "style" attribute in JSX element
+12:47:45 PM [vite] warning: Duplicate "style" attribute in JSX element
 36 |                  <View onClick={e => { e.stopPropagation(); setImageIndex(i => (i - 1 + allImgs.length) % allImgs.length) }}
 37 |                    style={{ top: '50%', transform: 'translateY(-50%)' }}
 38 |                    className="absolute left-2 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}>
@@ -67,20 +67,20 @@ R6_PENDING_NO_MISSING_TEXT=1
 40 |                  </View>
 
   Plugin: vite:esbuild
-  File: /home/coder/worktrees/tuneloop/wt-3876/frontend-mobile/src/components/InstrumentInfo.jsx
+  File: /tmp/opencode/tuneloop/wt-3876/frontend-mobile/src/components/InstrumentInfo.jsx
 stderr | scripts/page-smoke/verify-warning-scenarios-3876.test.jsx > #3876 VerifyWarningBar five scenarios > order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5)
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
- ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (2 tests) 883ms
-   ✓ #3876 VerifyWarningBar five scenarios > order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5) 749ms
+ ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (2 tests) 537ms
+   ✓ #3876 VerifyWarningBar five scenarios > order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5) 474ms
 
  Test Files  10 passed (10)
       Tests  37 passed (37)
-   Start at  10:55:25
-   Duration  23.38s (transform 1.50s, setup 218ms, collect 4.84s, tests 5.67s, environment 7.82s, prepare 1.82s)
+   Start at  12:47:32
+   Duration  13.86s (transform 1.00s, setup 133ms, collect 3.01s, tests 3.32s, environment 4.64s, prepare 734ms)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798887349406 hold_ms=25483
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798894066152 hold_ms=15570
 R6_WXAPP_NATIVE_TAGS=0
 R6_BUILD_WEAPP_EXIT=0
 R6_BUILD_H5_EXIT=0
