@@ -299,6 +299,10 @@ func TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298(t *testing.T) {
 
 	// 同一用户的第二批：重新提交后审核通过（history 也包含 approved 批次）。
 	conn := getTestDB(t)
+	// #3876: reject purges primary media, so resubmission re-uploads front/back.
+	require.NoError(t, conn.Model(&models.User{}).Where("id = ?", env.userR).Updates(map[string]interface{}{
+		"id_photo_front": "id_photos/3298_front2.jpg", "id_photo_back": "id_photos/3298_back2.jpg",
+	}).Error)
 	batchApproved := uuid.NewString()
 	require.NoError(t, conn.Create(&models.FaceCaptureBatch{
 		ID: batchApproved, UserID: env.userR, Status: "pending", Kind: "registration", SubmittedAt: time.Now(),
@@ -309,6 +313,9 @@ func TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, body)
 
 	// 同一用户的第三批：另一种驳回类型（不得被 id_expired 过滤命中）。
+	require.NoError(t, conn.Model(&models.User{}).Where("id = ?", env.userR).Updates(map[string]interface{}{
+		"id_photo_front": "id_photos/3298_front3.jpg", "id_photo_back": "id_photos/3298_back3.jpg",
+	}).Error)
 	batchOtherCode := uuid.NewString()
 	require.NoError(t, conn.Create(&models.FaceCaptureBatch{
 		ID: batchOtherCode, UserID: env.userR, Status: "pending", Kind: "registration", SubmittedAt: time.Now(),

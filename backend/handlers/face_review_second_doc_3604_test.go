@@ -45,6 +45,7 @@ func faceReviewRouter3604(t *testing.T, operatorID string) *gin.Engine {
 		c.Next()
 	})
 	h := &FaceReviewHandler{}
+	router.POST("/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/admin/face-review/:batchId", h.Review)
 	router.GET("/admin/face-review/history", h.History)
 	return router
@@ -114,6 +115,7 @@ type historyResp3604 struct {
 
 func TestFaceReviewSecondDoc3604_RejectSemantics(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
+	suspendPendingUniqueIndex3876(t, db)
 	user := seedFaceReview3604User(t, db, true)
 	secondDoc := seedFaceReview3604Batch(t, db, user.ID, "second_doc", time.Now().Add(-time.Minute))
 	registration := seedFaceReview3604Batch(t, db, user.ID, "registration", time.Now())
@@ -242,6 +244,7 @@ func TestFaceReviewSecondDoc3604_AllWireCodes(t *testing.T) {
 
 func TestFaceReviewSecondDoc3604_RegistrationRegression(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
+	suspendPendingUniqueIndex3876(t, db)
 	user := seedFaceReview3604User(t, db, false)
 	registration := seedFaceReview3604Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter3604(t, uuid.New().String())

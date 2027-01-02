@@ -118,7 +118,7 @@ func TestSecondDocRetire3162Upload(t *testing.T) {
 	require.False(t, u.IdPhotoOtherVerified, "提交第二证件必须重置认证态")
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").Count(&pendingCount).Error)
-	require.Equal(t, int64(1), pendingCount)
+	require.Equal(t, int64(0), pendingCount)
 	emit3162(t, "UPLOAD_STUDENT_CODE", bodyCode3162(t, w))
 	emit3162(t, "UPLOAD_TYPE_PERSISTED", boolInt3162(u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "student"))
 	emit3162(t, "UPLOAD_NO_INTRO_REASON", noIntro)
@@ -131,8 +131,8 @@ func TestSecondDocRetire3162Upload(t *testing.T) {
 	require.Equal(t, "teacher", *u.IdPhotoOtherType)
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").Count(&pendingCount).Error)
-	require.Equal(t, int64(1), pendingCount)
-	emit3162(t, "UPLOAD_REPLACE_TYPE", boolInt3162(*u.IdPhotoOtherType == "teacher" && pendingCount == 1))
+	require.Equal(t, int64(0), pendingCount)
+	emit3162(t, "UPLOAD_REPLACE_TYPE", boolInt3162(*u.IdPhotoOtherType == "teacher" && pendingCount == 0))
 
 	// 无身份证正反面 → 仍 40902（前置不得被顺手放宽）。
 	_, tenantNoBase, userNoBase := setupIdPhotoTestDB(t)
@@ -325,7 +325,7 @@ func TestSecondDocRetire3162RegistrationDone(t *testing.T) {
 	var pendingCount int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", user.ID, "second_doc", "pending").Count(&pendingCount).Error)
-	require.Equal(t, int64(1), pendingCount)
+	require.Equal(t, int64(0), pendingCount)
 	emit3162(t, "REGISTER_DONE_TYPE_PERSISTED", boolInt3162(user.IdPhotoOtherType != nil && *user.IdPhotoOtherType == "student"))
 	emit3162(t, "REGISTER_DONE_LETTER_NULL", boolInt3162(user.IntroLetterURL == nil))
 }

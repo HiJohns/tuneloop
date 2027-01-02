@@ -2480,6 +2480,7 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 	promoBalance, _ := services.GetUserPointsBalance(db, user.ID)
 	idVerifyStatus, idVerifyRejectReason := deriveIdVerifyStatusAndReason(db, &user)    // #3486: 同源派生状态+驳回原因
 	secondDocStatus, secondDocRejectReason := deriveSecondDocStatusAndReason(db, &user) // #3518: 第二证件状态/原因（独立于五态）
+	identityScenario, identitySubstate, identityScenarioCopy := deriveIdentityScenario(db, &user)
 
 	result := gin.H{
 		"id":                    user.ID,
@@ -2516,6 +2517,10 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"face_verify_method":      user.FaceVerifyMethod,
 		"id_verify_status":        idVerifyStatus,       // #1789 T1: 五态派生
 		"id_verify_reject_reason": idVerifyRejectReason, // #3486: 仅 rejected 非空
+		// #3876: 2027-01-01 五场景（1..5）与 2a/2b/2c 子态 + 前端文案键。
+		"identity_scenario":          identityScenario,
+		"identity_scenario_substate": identitySubstate,
+		"identity_scenario_copy":     identityScenarioCopy,
 		// #3518: 第二证件独立状态（none/pending/approved/rejected/unverified）
 		// 与驳回原因；不改变 id_verify_status 五态。
 		"id_photo_other_status":        secondDocStatus,
@@ -2703,6 +2708,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		Password         string  `json:"password"`
 		IdPhotoFront     *string `json:"id_photo_front"`
 		IdPhotoBack      *string `json:"id_photo_back"`
+		IdPhotoOther     *string `json:"id_photo_other"`
 		IdPhotoOtherType *string `json:"id_photo_other_type"` // #3562: user-selected second-doc type
 		RealName         *string `json:"real_name"`
 		IdCardNo         *string `json:"id_card_no"`
@@ -2807,6 +2813,9 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			currentType = strings.TrimSpace(*currentUser.IdPhotoOtherType)
 		}
 		hasOtherPhoto := currentUser.IdPhotoOther != nil && strings.TrimSpace(*currentUser.IdPhotoOther) != ""
+		if req.IdPhotoOther != nil && normalizeMediaKey(*req.IdPhotoOther) == "" {
+			hasOtherPhoto = false
+		}
 		if nextType == "" && hasOtherPhoto {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id_photo_other_type 必填且需为 student/teacher/work/other"})
 			return
@@ -2918,6 +2927,25 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 			backCleared = next == ""
 		}
 	}
+	// #3876: second-document photo change/clear via PUT /api/users/me.
+	idPhotoOtherChanged := false
+	otherHadValue := false
+	otherCleared := false
+	if req.IdPhotoOther != nil {
+		curOther := ""
+		if currentUser.IdPhotoOther != nil {
+			curOther = *currentUser.IdPhotoOther
+		}
+		nextOther := normalizeMediaKey(*req.IdPhotoOther)
+		if normalizeMediaKey(curOther) != nextOther {
+			localUpdates["id_photo_other"] = nextOther
+			idPhotoOtherChanged = true
+			if normalizeMediaKey(curOther) != "" {
+				otherHadValue = true
+			}
+			otherCleared = nextOther == ""
+		}
+	}
 	// #3161: replacing/removing a side that already had a photo invalidates the
 	// previous real-name verification. First-time setup (no old value on that
 	// side) is not a change.
@@ -2955,8 +2983,9 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	// #3517: 证件照变化单独由 invalidatePrimaryIdentity 作废非 second_doc 人脸批次；
 	// 信息变化只作废人脸批次（second_doc 独立保留），不再无条件拒绝全部 pending。
 	identityChanged := realNameChanged || idCardNoChanged ||
-		idPhotoFrontChanged || idPhotoBackChanged
+		idPhotoFrontChanged || idPhotoBackChanged || idPhotoOtherChanged
 	primaryInvalidated := false
+	secondDocChanged := false
 	if identityChanged {
 		if len(localUpdates) > 0 {
 			if err := db.Transaction(func(tx *gorm.DB) error {
@@ -2992,8 +3021,35 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 					}
 					primaryInvalidated = true
 				}
+				if idPhotoOtherChanged {
+					secondDocChanged = true
+					auditTenant := currentUser.TenantID
+					if auditTenant == "" {
+						auditTenant = middleware.GetTenantID(ctx)
+					}
+					if otherCleared {
+						if err := onSecondDocDeletedTx(tx, localUser.ID, auditTenant); err != nil {
+							return err
+						}
+					} else {
+						effType := ""
+						if req.IdPhotoOtherType != nil {
+							effType = strings.TrimSpace(*req.IdPhotoOtherType)
+						} else if currentUser.IdPhotoOtherType != nil {
+							effType = strings.TrimSpace(*currentUser.IdPhotoOtherType)
+						}
+						if err := onSecondDocReplacedTx(tx, localUser.ID, auditTenant, effType); err != nil {
+							return err
+						}
+					}
+				}
 				if realNameChanged || idCardNoChanged {
 					if err := rejectPendingFaceBatches(tx, localUser.ID, identityInfoInvalidatedBatchRejectReason); err != nil {
+						return err
+					}
+				}
+				if !primaryInvalidated && (idPhotoFrontChanged || idPhotoBackChanged) {
+					if err := clearReviewTokenTx(tx, localUser.ID); err != nil {
 						return err
 					}
 				}
@@ -3011,6 +3067,13 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 					auditTenant = middleware.GetTenantID(ctx)
 				}
 				notifyPrimaryIdentityInvalidated(db, auditTenant, currentUser.ID)
+			}
+			if secondDocChanged && otherHadValue && currentUser.ID != "" {
+				auditTenant := currentUser.TenantID
+				if auditTenant == "" {
+					auditTenant = middleware.GetTenantID(ctx)
+				}
+				notifySecondDocInvalidated(db, auditTenant, currentUser.ID)
 			}
 			localUpdates = nil // 事务已提交全部更新
 		}

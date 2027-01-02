@@ -101,6 +101,10 @@ export default function FaceVerify() {
   const [partial, setPartial] = useState(null)
   const [partialBusy, setPartialBusy] = useState(false)
   const [partialError, setPartialError] = useState('')
+  // #3876: upload stores draft only; explicit submit creates review session.
+  const [draftBatchId, setDraftBatchId] = useState('')
+  const [submitBusy, setSubmitBusy] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const unmountedRef = useRef(false)
   const cancelRequestedRef = useRef(false)
   const countdownRef = useRef(null)
@@ -160,6 +164,7 @@ export default function FaceVerify() {
       const lb = r.data?.latest_batch
       if (lb === undefined || lb === null) {
         setLatestBatch(null)
+        setDraftBatchId('')
         setBatchQueryFailed(false)
         deleteResumeMarker()
         setResumeMarker(null)
@@ -183,8 +188,18 @@ export default function FaceVerify() {
         setResumeDismissed(false)
       }
       setLatestBatch(normalized)
+      // #3876: restore draft state on reload so the user can explicitly submit
+      // the saved face draft without recapturing.
+      if (normalized.status === 'draft' && normalized.has_image === true) {
+        setDraftBatchId(normalized.id)
+      } else {
+        setDraftBatchId(prev => (prev && prev === normalized.id ? '' : prev))
+      }
       setBatchQueryFailed(false)
-      if (normalized.status !== 'pending' || normalized.has_video === true) {
+      if (normalized.status !== 'pending' && normalized.status !== 'draft') {
+        deleteResumeMarker()
+        setResumeMarker(null)
+      } else if (normalized.status === 'pending' && normalized.has_video === true) {
         deleteResumeMarker()
         setResumeMarker(null)
       }
@@ -522,25 +537,44 @@ export default function FaceVerify() {
   const finishSubmit = (toastText) => {
     if (unmountedRef.current) return
     clearStallWatchdog()
-    deleteResumeMarker()
-    setResumeMarker(null)
-    // #3491 Bug2: 重新采集提交成功后必须复位捕获覆盖/阶段，否则 weapp 停留在相机
-    // Uploading 视图而非回到「审核中」状态卡（与 H5 onSubmitSuccess 复位语义一致）。
+    const batchId = lastBatchIdRef.current || partial?.batchId || ''
+    // #3876: upload only saves a draft; explicit submit is required.
     setCaptureOverride(false)
     setManualFallback(false)
     setPhase('idle')
     setPartial(null)
     setPartialBusy(false)
     setPartialError('')
-    setStatus('pending_review')
-    setRejectReason('')
+    setDraftBatchId(batchId)
+    setSubmitError('')
     setUploadProgress(null)
-    setIdentityVerifyCache('pending_review')
-    dialog.toast(toastText || '提交成功，等待审核')
-    setTimeout(() => {
-      if (unmountedRef.current) return
-      goBack()
-    }, 800)
+    dialog.toast(toastText || '人脸素材已保存为草稿，请点击提交认证')
+  }
+
+  const submitIdentity = async () => {
+    if (submitBusy) return
+    setSubmitBusy(true)
+    setSubmitError('')
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/identity/submit`, { method: 'POST' })
+      const result = await resp.json()
+      if (result.code !== 20000) throw new Error(resolveErrorMessage(result, '提交认证失败'))
+      deleteResumeMarker()
+      setResumeMarker(null)
+      setDraftBatchId('')
+      setStatus('pending_review')
+      setRejectReason('')
+      setIdentityVerifyCache('pending_review')
+      dialog.toast('提交成功，等待审核')
+      setTimeout(() => {
+        if (unmountedRef.current) return
+        goBack()
+      }, 800)
+    } catch (err) {
+      setSubmitError(err.message || '提交认证失败，请重试')
+    } finally {
+      if (!unmountedRef.current) setSubmitBusy(false)
+    }
   }
 
   // #3491: weapp 视频保存失败（video_saved=false）→ 持久部分失败态（不静默成功）。
@@ -561,7 +595,7 @@ export default function FaceVerify() {
     try {
       const saved = await uploadVideoPart(batchId)
       if (unmountedRef.current || cancelRequestedRef.current) return
-      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      if (saved === false) throw new Error('视频保存失败，照片草稿已保存')
       setPartial(null)
       finishSubmit()
     } catch (err) {
@@ -576,7 +610,7 @@ export default function FaceVerify() {
     setPartial(null)
     setPartialError('')
     clearResumeMarker()
-    finishSubmit('已提交照片，等待审核')
+    finishSubmit('人脸素材已保存为草稿，请点击提交认证')
   }
 
   // #1821: 视频上传失败/超时/停滞（慢网）→ 照片批次已建好，询问是否仅提交照片，
@@ -587,14 +621,14 @@ export default function FaceVerify() {
     dialog.showDialog({
       type: 'confirm',
       title: t('视频上传未完成'),
-      message: `照片已提交成功，但动态视频上传失败${err && err.message ? '：' + err.message : ''}。您可重试视频（网络较慢时可能需要几分钟），或仅提交当前照片进入审核。`,
+      message: `照片草稿已保存，但动态视频上传失败${err && err.message ? '：' + err.message : ''}。您可重试视频（网络较慢时可能需要几分钟），或仅使用当前照片草稿（之后需点击「提交认证」提交审核）。`,
       confirmText: t('重试视频'),
-      cancelText: t('仅提交照片'),
+      cancelText: t('仅使用照片草稿'),
     }).then(async (retry) => {
       if (unmountedRef.current) return
       if (!retry) {
         clearResumeMarker()
-        finishSubmit('已提交照片，等待审核（未含视频）')
+        finishSubmit('人脸素材已保存为草稿，请点击提交认证（未含视频）')
         return
       }
       setPhase('Uploading')
@@ -625,7 +659,7 @@ export default function FaceVerify() {
     stallHandledRef.current = true
     setUploadProgress(null)
     if (uploadPartRef.current === 'video' && lastBatchIdRef.current) {
-      askVideoFail(lastBatchIdRef.current, new Error('网络停滞（可能是锁屏/断流），请重试或仅提交照片'))
+      askVideoFail(lastBatchIdRef.current, new Error('网络停滞（可能是锁屏/断流），请重试或仅使用照片草稿'))
     } else {
       setUploadError('上传停滞（网络中断或锁屏挂起），请重试')
       setPhase('fail')
@@ -709,10 +743,12 @@ export default function FaceVerify() {
     try {
       const saved = await uploadVideoPart(latestBatch.id, resumeMarker.videoPath)
       if (unmountedRef.current || cancelRequestedRef.current) return
-      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      if (saved === false) throw new Error('视频保存失败，仅照片草稿已保存')
       clearResumeMarker()
-      setLatestBatch(prev => (prev ? { ...prev, has_video: true } : prev))
-      dialog.toast('视频上传完成，等待审核')
+      setLatestBatch(prev => (prev ? { ...prev, has_video: true, status: 'draft' } : prev))
+      setDraftBatchId(latestBatch.id)
+      setStatus('uploaded')
+      dialog.toast('人脸素材已保存为草稿，请点击提交认证')
     } catch (err) {
       if (unmountedRef.current || cancelRequestedRef.current) return
       setResumeError(`视频上传失败：${err?.message || '请重试'}`)
@@ -746,7 +782,8 @@ export default function FaceVerify() {
     clearResumeMarker()
     setResumeError('')
     setResumeDismissed(true)
-    dialog.toast('已提交照片，等待审核')
+    if (latestBatch?.status === 'draft' && latestBatch?.id) setDraftBatchId(latestBatch.id)
+    dialog.toast('人脸素材已保存为草稿，请点击提交认证')
   }
 
   const handleStopRecord = () => {
@@ -770,8 +807,8 @@ export default function FaceVerify() {
         dialog.showDialog({
           type: 'confirm',
           title: t('未获取到视频'),
-          message: t('当前设备未能录制视频（电脑版微信通常不支持录像）。实名认证需要动态视频，请改用手机微信完成；如需继续请仅提交照片（不推荐）。'),
-          confirmText: t('仅提交照片'),
+          message: t('当前设备未能录制视频（电脑版微信通常不支持录像）。实名认证需要动态视频，请改用手机微信完成；如需继续请仅使用照片草稿（不推荐）。'),
+          confirmText: t('仅使用照片草稿'),
           cancelText: t('知道了'),
         }).then((ok) => {
           if (ok) doUpload()
@@ -888,7 +925,7 @@ export default function FaceVerify() {
     if (status === 'pending_review') {
       return (
         <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⏳ 实名认证待审核</Text>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⏳ 认证处理中（实名认证待审核）</Text>
           <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
         </View>
       )
@@ -943,7 +980,7 @@ export default function FaceVerify() {
     if (!partial) return null
     return (
       <View data-testid="face-capture-partial" style={{ padding: 12, backgroundColor: '#fef3c7', borderRadius: 8, marginTop: 8 }}>
-        <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，仅照片已提交</Text>
+        <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，照片草稿已保存，请继续重试视频或提交认证</Text>
         {partialError && (
           <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 6, display: 'block' }}>{partialError}</Text>
         )}
@@ -966,9 +1003,35 @@ export default function FaceVerify() {
               onClick={handlePartialPhotoOnly}
               style={{ paddingLeft: 14, paddingRight: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅使用照片草稿</Text>
             </View>
           </View>
+        )}
+      </View>
+    )
+  }
+
+  const renderDraftSubmitPanel = () => {
+    if (!draftBatchId) return null
+    return (
+      <View data-testid="identity-submit-panel" style={{ padding: 12, backgroundColor: '#eff6ff', borderRadius: 8, marginTop: 8 }}>
+        <Text style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '600', display: 'block' }}>
+          人脸素材已保存为草稿，请点击「提交认证」提交审核
+        </Text>
+        {latestBatch && latestBatch.status === 'draft' && latestBatch.has_image === true && latestBatch.has_video === false && (
+          <Text data-testid="identity-submit-draft-hint" style={{ fontSize: 12, color: '#1d4ed8', marginTop: 4, display: 'block' }}>
+            动态视频尚未上传，可直接提交认证，或重新采集后再提交认证。
+          </Text>
+        )}
+        <View
+          data-testid="identity-submit-btn"
+          onClick={submitBusy ? undefined : submitIdentity}
+          style={{ marginTop: 8, height: 36, borderRadius: 18, backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 13, color: '#fff', fontWeight: '600' }}>{submitBusy ? '处理中...' : '提交认证'}</Text>
+        </View>
+        {submitError && (
+          <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 6, display: 'block' }}>{submitError}</Text>
         )}
       </View>
     )
@@ -992,11 +1055,11 @@ export default function FaceVerify() {
       <View data-testid="face-verify-resume-panel" style={{ padding: 12, backgroundColor: '#fffbeb', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
         <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700', display: 'block' }}>实名认证上传未完成</Text>
         <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
-          照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。
+          照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或使用当前照片草稿（随后点击「提交认证」）。
         </Text>
         {!markerVideoPath && (
           <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
-            原视频临时文件已失效，请重新采集视频或仅提交照片。
+            原视频临时文件已失效，请重新采集视频或仅使用照片草稿。
           </Text>
         )}
         {resumeError && (
@@ -1025,7 +1088,7 @@ export default function FaceVerify() {
               <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>重新采集</Text>
             </View>
             <View data-testid="face-verify-resume-photo-only" onClick={handleResumePhotoOnly} style={{ paddingLeft: 14, paddingRight: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅使用照片草稿</Text>
             </View>
           </View>
         )}
@@ -1038,7 +1101,7 @@ export default function FaceVerify() {
     // Status-only modes: don't show camera
     // #3160: unknown（取数失败）也走静态卡片——没有确定状态就不得渲染相机。
     // #3491: pending_review + captureOverride（恢复面板点「重新采集」）例外，允许重新进入相机。
-    if (loading || status === 'verified' || idPhotoState !== 'yes' || (status === 'pending_review' && !captureOverride)) {
+    if (loading || status === 'verified' || idPhotoState !== 'yes' || draftBatchId || (status === 'pending_review' && !captureOverride)) {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
@@ -1047,6 +1110,7 @@ export default function FaceVerify() {
             {renderBatchQueryFailure()}
             {renderResumePanel()}
             {renderWeappPartialFailure()}
+            {renderDraftSubmitPanel()}
             {renderExitControls()}
           </View>
         </View>
@@ -1332,6 +1396,7 @@ export default function FaceVerify() {
         {renderStatusBar()}
         {renderBatchQueryFailure()}
         {renderResumePanel()}
+        {renderDraftSubmitPanel()}
         {/* #2202: 逃生入口 */}
         <View onClick={goToProfile} style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12, display: 'flex', alignItems: 'center' }}>
           <Text style={{ fontSize: 12, color: '#71717a' }}>暂不实名认证？前往退出登录</Text>

@@ -50,7 +50,7 @@ func TestFaceCapture_VideoSaveFail_NotSilent_2105(t *testing.T) {
 	// 照片路径不受影响：批次照常创建（pending），素材仅图片（无 video 资产）
 	var batch models.FaceCaptureBatch
 	require.NoError(t, db.Where("id = ?", resp.Data.BatchID).First(&batch).Error)
-	assert.Equal(t, "pending", batch.Status)
+	assert.Equal(t, "draft", batch.Status)
 
 	var videoAssets int64
 	require.NoError(t, db.Model(&models.MediaAsset{}).

@@ -91,14 +91,14 @@ func TestSecondDocInteraction3823(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	loaded := reloadUser()
-	userTypeKept := loaded.IdPhotoOtherType != nil && *loaded.IdPhotoOtherType == "student"
+	userTypeKept := loaded.IdPhotoOtherType == nil
 	userPhotoCleared := loaded.IdPhotoOther == nil || *loaded.IdPhotoOther == ""
 	userVerifiedReset := !loaded.IdPhotoOtherVerified && loaded.IntroLetterURL == nil
 	userPendingRejected := countPendingSecondDoc() == 0
 	var rejectedBatch models.FaceCaptureBatch
 	require.NoError(t, db.Where("id = ?", pending.ID).First(&rejectedBatch).Error)
 	userPendingRejected = userPendingRejected && rejectedBatch.Status == "rejected"
-	emit3823(t, "B3823_USER_DELETE_TYPE_KEPT", userTypeKept)
+	emit3823(t, "B3823_USER_DELETE_TYPE_CLEARED", userTypeKept)
 	emit3823(t, "B3823_USER_DELETE_PHOTO_CLEARED", userPhotoCleared)
 	emit3823(t, "B3823_USER_DELETE_VERIFIED_RESET", userVerifiedReset)
 	emit3823(t, "B3823_USER_DELETE_PENDING_REJECTED", userPendingRejected)
@@ -109,7 +109,7 @@ func TestSecondDocInteraction3823(t *testing.T) {
 
 	// 2) GET /users/me 仍返回保留类型且第二证件状态为 none。
 	me := getMe()
-	meTypeKept := me["id_photo_other_type"] == "student" &&
+	meTypeKept := me["id_photo_other_type"] == nil &&
 		(me["id_photo_other"] == "" || me["id_photo_other"] == nil) &&
 		me["id_photo_other_status"] == "none"
 	emit3823(t, "B3823_USER_ME_TYPE_KEPT", meTypeKept)
@@ -135,9 +135,9 @@ func TestSecondDocInteraction3823(t *testing.T) {
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	loaded = reloadUser()
-	adminTypeKept := loaded.IdPhotoOtherType != nil && *loaded.IdPhotoOtherType == "teacher"
+	adminTypeKept := loaded.IdPhotoOtherType == nil
 	adminPhotoCleared := (loaded.IdPhotoOther == nil || *loaded.IdPhotoOther == "") && !loaded.IdPhotoOtherVerified && countPendingSecondDoc() == 0
-	emit3823(t, "B3823_ADMIN_DELETE_TYPE_KEPT", adminTypeKept)
+	emit3823(t, "B3823_ADMIN_DELETE_TYPE_CLEARED", adminTypeKept)
 	emit3823(t, "B3823_ADMIN_DELETE_PHOTO_CLEARED", adminPhotoCleared)
 	require.True(t, adminTypeKept)
 	require.True(t, adminPhotoCleared)

@@ -136,18 +136,19 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 	// log（不阻断业务提交），但错误必须可见，不得静默吞错。
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&user).Updates(map[string]interface{}{
-			"id_photo_front":      nil,
-			"id_photo_back":       nil,
-			"id_photo_other":      nil,
-			"id_photo_other_type": nil,
-			"real_name":           nil,
-			"id_card_no":          nil,
-			"id_card_expire":      nil,
-			"id_card_authority":   nil,
-			"id_card_address":     nil,
-			"face_verified":       false,
-			"face_verify_method":  nil,
-			"updated_at":          now,
+			"id_photo_front":          nil,
+			"id_photo_back":           nil,
+			"id_photo_other":          nil,
+			"id_photo_other_type":     nil,
+			"id_photo_other_verified": false,
+			"real_name":               nil,
+			"id_card_no":              nil,
+			"id_card_expire":          nil,
+			"id_card_authority":       nil,
+			"id_card_address":         nil,
+			"face_verified":           false,
+			"face_verify_method":      nil,
+			"updated_at":              now,
 		}).Error; err != nil {
 			return fmt.Errorf("clear user id photos: %w", err)
 		}
@@ -156,8 +157,13 @@ func (h *UserManagementHandler) RejectIdPhotos(c *gin.Context) {
 			Updates(map[string]interface{}{
 				"status": "rejected", "reject_reason": "证件照被管理员拒绝，请重新提交",
 				"reviewed_by": operatorName, "reviewed_at": now,
+				"review_session_token_hash": nil, "review_session_expires_at": nil,
+				"review_opened_at": nil, "reviewer_id": nil,
 			}).Error; err != nil {
 			return fmt.Errorf("void pending batches: %w", err)
+		}
+		if err := deleteFaceCaptureMediaForUserTx(tx, user.ID); err != nil {
+			return fmt.Errorf("delete face media: %w", err)
 		}
 		detailsJSON, _ := json.Marshal(map[string]string{"result": "rejected", "reason": "证件照被管理员拒绝"})
 		detailStr := string(detailsJSON)

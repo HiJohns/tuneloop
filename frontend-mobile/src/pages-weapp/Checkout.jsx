@@ -436,7 +436,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     <View data-testid="checkout-single-root" style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: barClearance }}>
       <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 16, paddingBottom: 16 }}>
         {/* #3105: 核身警告条（与 H5 `/checkout` 共用 `VerifyWarningBar`，不阻断提交） */}
-        <VerifyWarningBar status={user?.id_verify_status || ''} />
+        <VerifyWarningBar status={user?.id_verify_status || ''} scenario={user?.identity_scenario} substate={user?.identity_scenario_substate || ''} second_doc_status={user?.id_photo_other_status || ''} />
         <View style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12 }}>
           <Text style={{ fontWeight: '900', color: '#000', marginBottom: 8 }}>{t("租赁乐器")}</Text>
           <View style={{ display: 'flex' }}>
@@ -969,7 +969,7 @@ function BatchCheckout({ nav }) {
       <ScrollView data-testid="checkout-batch-scroll" style={{ width: '100%', flex: '1 1 0%' }} scrollY showScrollbar={false}>
         {/* #3105: 核身警告条（批量结算，与 H5 `/checkout` 批量同文案同操作） */}
         <View style={{ padding: '12px 16px 0' }}>
-          <VerifyWarningBar status={user?.id_verify_status || ''} />
+          <VerifyWarningBar status={user?.id_verify_status || ''} scenario={user?.identity_scenario} substate={user?.identity_scenario_substate || ''} second_doc_status={user?.id_photo_other_status || ''} />
         </View>
         <View style={{ padding: 16, margin: 16, backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', border: '1px solid #f4f4f5', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <View style={{ textAlign: 'center' }}>
