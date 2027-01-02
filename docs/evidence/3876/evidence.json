@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "issue": 3876,
+  "build": "1.0.8da5ae7b9dfc",
+  "commit": "8da5ae7b9dfc3ca0c365136d1181d0db199bf11b",
+  "plan_sha256": "8d45665235e0dd50e0bd13418546e32ee7e259a4711fe3243496a3a7d76d72a6",
+  "dirty": false,
+  "environment": "heavy node worktree (branch issue-3876, base origin/develop @ fe892b0ea); Node 22 for mobile builds; Go handlers/database Postgres fixtures; headless Chromium PC DOM; heavy commands via heavy-run.sh --scope host",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "summary": "WARN:CHECK_UNKNOWN_TAG=0; WARN:CHECK_CAP=0; R1-R6 evidence rows reconciled against Evidence Contract; all artifacts provenance commit=8da5ae7b9dfc dirty=false; R5/R6 render evidence from real DOM/Chromium/vitest and fresh builds; ESLint no-undef=0; wxml native HTML probe=0.",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3876.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R1-docs-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_DOCS_OK=1` `R1_DOCS_FILES=5` `R1_CORE_UPDATE_OK=1` `R1_OLD_CONFLICT_CLEANED=1`",
+      "actual": "RESULT: PASS; R1_DOCS_OK=1; R1_DOCS_FILES=5; R1_CORE_UPDATE_OK=1; R1_OLD_CONFLICT_CLEANED=1; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R1_DOCS_OK=1` `R1_DOCS_FILES=5` `R1_CORE_UPDATE_OK=1` `R1_OLD_CONFLICT_CLEANED=1`",
+      "negative": "任一文档缺目标章节/五场景/合并/TTL/级联锚点，或旧独立 second_doc/identity 回流冲突仍为现行口径 → 对应 token 归零；`Core Update` 未覆盖 5 文档 → `R1_CORE_UPDATE_OK` 归零",
+      "negative_result": "R1 负例为静态断言：缺任一文档锚点或保留旧冲突句即对应 token=0 且 ROW_FAIL；当前 5/5 文档锚点与历史兼容标注均命中。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3876.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R2-backend-scenario-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R2_SCENARIO_TESTS_PASS=1` `R2_SCENARIOS=5` `R2_SCENARIO1_BLOCKS_ALL=1` `R2_SCENARIO2_BLOCKS_ALL=1` `R2_SCENARIO3_FULL_OK=1` `R2_SCENARIO3_REDUCED_BLOCK=1` `R2_SCENARIO4_FULL_OK=1` `R2_SCENARIO4_REDUCED_BLOCK=1` `R2_SCENARIO5_ALL_OK=1` `R2_PENDING_COPY_NO_MISSING=1`",
+      "actual": "RESULT: PASS; R2_SCENARIO_TESTS_PASS=1; R2_SCENARIOS=5; R2_SCENARIO1_BLOCKS_ALL=1; R2_SCENARIO2_BLOCKS_ALL=1; R2_SCENARIO3_FULL_OK=1; R2_SCENARIO3_REDUCED_BLOCK=1; R2_SCENARIO4_FULL_OK=1; R2_SCENARIO4_REDUCED_BLOCK=1; R2_SCENARIO5_ALL_OK=1; R2_PENDING_COPY_NO_MISSING=1; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R2_SCENARIO_TESTS_PASS=1` `R2_SCENARIOS=5` `R2_SCENARIO1_BLOCKS_ALL=1` `R2_SCENARIO2_BLOCKS_ALL=1` `R2_SCENARIO3_FULL_OK=1` `R2_SCENARIO3_REDUCED_BLOCK=1` `R2_SCENARIO4_FULL_OK=1` `R2_SCENARIO4_REDUCED_BLOCK=1` `R2_SCENARIO5_ALL_OK=1` `R2_PENDING_COPY_NO_MISSING=1`",
+      "negative": "场景1/2 被放行、场景3/4 完整押金被拦或零/差额被放行、场景4 pending 文案含「未提供」→ 对应 token 归零；`identity_scenario` 缺失或双场景 → 测试失败",
+      "negative_result": "R2 表驱动测试逐场景调用生产入口 CheckIdentityForOrder/EvaluateDepositWaiverEligibility/GetCurrentUser；任一押金档位或场景文案翻转即 token=0 且 go test 失败；当前 5 场景与全部 token=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3876.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R3-backend-session-cas.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R3_REVIEW_TESTS_PASS=1` `R3_UPLOAD_NO_SESSION=1` `R3_SUBMIT_SINGLE_SESSION=1` `R3_MERGED_AUDIT_DIALOG=1` `R3_TOKEN_CAS_ROWS1=1` `R3_STALE_TOKEN_ZERO_WRITE=1` `R3_CONCURRENT_OPEN_OLD_FAIL=1` `R3_DELETE_DURING_REVIEW_FAIL=1` `R3_TOKEN_EXPIRED_FAIL=1` `R3_TOKEN_CLEARED_ON_SUCCESS=1` `R3_ROW_DECISION_MATRIX_OK=1` `R3_REJECT_PURGE_KEEP_RULES_OK=1`",
+      "actual": "RESULT: PASS; R3_REVIEW_TESTS_PASS=1; R3_UPLOAD_NO_SESSION=1; R3_SUBMIT_SINGLE_SESSION=1; R3_MERGED_AUDIT_DIALOG=1; R3_TOKEN_CAS_ROWS1=1; R3_STALE_TOKEN_ZERO_WRITE=1; R3_CONCURRENT_OPEN_OLD_FAIL=1; R3_DELETE_DURING_REVIEW_FAIL=1; R3_TOKEN_EXPIRED_FAIL=1; R3_TOKEN_CLEARED_ON_SUCCESS=1; R3_ROW_DECISION_MATRIX_OK=1; R3_REJECT_PURGE_KEEP_RULES_OK=1; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R3_REVIEW_TESTS_PASS=1` `R3_UPLOAD_NO_SESSION=1` `R3_SUBMIT_SINGLE_SESSION=1` `R3_MERGED_AUDIT_DIALOG=1` `R3_TOKEN_CAS_ROWS1=1` `R3_STALE_TOKEN_ZERO_WRITE=1` `R3_CONCURRENT_OPEN_OLD_FAIL=1` `R3_DELETE_DURING_REVIEW_FAIL=1` `R3_TOKEN_EXPIRED_FAIL=1` `R3_TOKEN_CLEARED_ON_SUCCESS=1` `R3_ROW_DECISION_MATRIX_OK=1` `R3_REJECT_PURGE_KEEP_RULES_OK=1`",
+      "negative": "上传即 pending、重复 pending/第二证件未合入、陈旧/并发/过期/删除后 Token 写入成功、RowsAffected 非 1、成功后 Token 残留、行级结果或清理保留错误 → 对应 token 归零/测试失败",
+      "negative_result": "R3 使用真实 Postgres fixture 对条件 UPDATE RowsAffected 与旧 Token 409/40904 零写入做断言；任一竞态窗口或结果矩阵分支错误即对应 token=0 且 go test 失败；当前上传/提交/CAS/矩阵全过。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3876.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R4-backend-cascade-migration.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R4_CASCADE_TESTS_PASS=1` `R4_DELETE_PRIMARY_CASCADE=1` `R4_OTHER_DOC_RETAINED_UNVERIFIED=1` `R4_MERGED_DELETE_OTHER_DOWNGRADE=1` `R4_SECOND_ONLY_DELETE_CANCEL=1` `R4_ADMIN_SAME_CASCADE=1` `R4_PUT_RESET_SAME_CASCADE=1` `R4_MIGRATION_NORMALIZED=1` `R4_INVARIANT_REPAIRED=1` `R4_MIGRATION_ARTIFACTS_OK=1` `R4_MIGRATION_AUDIT_NOTIFY=1`",
+      "actual": "RESULT: PASS; R4_CASCADE_TESTS_PASS=1; R4_DELETE_PRIMARY_CASCADE=1; R4_OTHER_DOC_RETAINED_UNVERIFIED=1; R4_MERGED_DELETE_OTHER_DOWNGRADE=1; R4_SECOND_ONLY_DELETE_CANCEL=1; R4_ADMIN_SAME_CASCADE=1; R4_PUT_RESET_SAME_CASCADE=1; R4_MIGRATION_NORMALIZED=1; R4_INVARIANT_REPAIRED=1; R4_MIGRATION_ARTIFACTS_OK=1; R4_MIGRATION_AUDIT_NOTIFY=1; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R4_CASCADE_TESTS_PASS=1` `R4_DELETE_PRIMARY_CASCADE=1` `R4_OTHER_DOC_RETAINED_UNVERIFIED=1` `R4_MERGED_DELETE_OTHER_DOWNGRADE=1` `R4_SECOND_ONLY_DELETE_CANCEL=1` `R4_ADMIN_SAME_CASCADE=1` `R4_PUT_RESET_SAME_CASCADE=1` `R4_MIGRATION_NORMALIZED=1` `R4_INVARIANT_REPAIRED=1` `R4_MIGRATION_ARTIFACTS_OK=1` `R4_MIGRATION_AUDIT_NOTIFY=1`",
+      "negative": "删除/替换/管理员/PUT 路径漏级联或 Token 未清、误删第二证件照、合并审核删第二证件未降级、迁移后仍双 pending/违例、缺 down/工件未登记、迁移缺审计通知 → 对应 token 归零/测试失败",
+      "negative_result": "R4 覆盖用户/管理员/PUT 路径与 migration fixture（旧双 pending、违例不变量、审计通知、up/down 工件）；任一入口旁路级联或迁移未归一化即 token=0 且 go test 失败；当前 11 个 token=1。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3876.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R5-pc-review-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R5_PC_DOM_TESTS_PASS=1` `R5_QUEUE_AGGREGATED=1` `R5_TARGET_LABEL_BOTH=1` `R5_PRIMARY_ACCEPT_FORM=1` `R5_PRIMARY_REJECT_REASON=1` `R5_SECOND_SWITCH_RETAIN_REJECT=1` `R5_CONFIRM_DISABLED_RULES=1` `R5_CANCEL_ZERO_SIDE_EFFECT=1` `R5_RESULT_MATRIX_OK=1` `R5_STALE_TOKEN_UI_409=1` `R5_PC_LINT_UNDEF=0` `R5_PC_BUILD_EXIT=0`",
+      "actual": "RESULT: PASS; R5_PC_DOM_TESTS_PASS=1; R5_QUEUE_AGGREGATED=1; R5_TARGET_LABEL_BOTH=1; R5_PRIMARY_ACCEPT_FORM=1; R5_PRIMARY_REJECT_REASON=1; R5_SECOND_SWITCH_RETAIN_REJECT=1; R5_CONFIRM_DISABLED_RULES=1; R5_CANCEL_ZERO_SIDE_EFFECT=1; R5_RESULT_MATRIX_OK=1; R5_STALE_TOKEN_UI_409=1; R5_PC_LINT_UNDEF=0; R5_PC_BUILD_EXIT=0; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R5_PC_DOM_TESTS_PASS=1` `R5_QUEUE_AGGREGATED=1` `R5_TARGET_LABEL_BOTH=1` `R5_PRIMARY_ACCEPT_FORM=1` `R5_PRIMARY_REJECT_REASON=1` `R5_SECOND_SWITCH_RETAIN_REJECT=1` `R5_CONFIRM_DISABLED_RULES=1` `R5_CANCEL_ZERO_SIDE_EFFECT=1` `R5_RESULT_MATRIX_OK=1` `R5_STALE_TOKEN_UI_409=1` `R5_PC_LINT_UNDEF=0` `R5_PC_BUILD_EXIT=0`",
+      "negative": "队列仍按 kind 分行/目标错误、缺行级选择可确认、取消有请求、身份证拒绝后第二证件仍显示接受、409 不提示刷新、提交缺 Token、ESLint no-undef 非 0 或构建失败 → 对应 token 归零/非期望值",
+      "negative_result": "R5 经 esbuild + headless Chromium 真实渲染 FaceReviewPage，stub open/confirm 请求并记录调用；DOM 行为或载荷任一不符即对应 R5 token=0 且脚本 exit 1；当前真实 DOM 行级交互、取消零请求、409 刷新与 PC build 均通过。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3876.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3876/R6-mobile-review-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R6_MOBILE_RENDER_PASS=1` `R6_SUBMIT_SEPARATE_CTA=1` `R6_SCENARIO_COPY_OK=1` `R6_PENDING_NO_MISSING_TEXT=1` `R6_WX_WXAPP_EQUIV=1` `R6_WXAPP_NATIVE_TAGS=0` `R6_BUILD_WEAPP_EXIT=0` `R6_BUILD_H5_EXIT=0` `R6_ESLINT_UNDEF=0`",
+      "actual": "RESULT: PASS; R6_MOBILE_RENDER_PASS=1; R6_SUBMIT_SEPARATE_CTA=1; R6_SCENARIO_COPY_OK=1; R6_PENDING_NO_MISSING_TEXT=1; R6_WX_WXAPP_EQUIV=1; R6_WXAPP_NATIVE_TAGS=0; R6_BUILD_WEAPP_EXIT=0; R6_BUILD_H5_EXIT=0; R6_ESLINT_UNDEF=0; provenance commit=8da5ae7b9dfc dirty=false",
+      "expected": "`R6_MOBILE_RENDER_PASS=1` `R6_SUBMIT_SEPARATE_CTA=1` `R6_SCENARIO_COPY_OK=1` `R6_PENDING_NO_MISSING_TEXT=1` `R6_WX_WXAPP_EQUIV=1` `R6_WXAPP_NATIVE_TAGS=0` `R6_BUILD_WEAPP_EXIT=0` `R6_BUILD_H5_EXIT=0` `R6_ESLINT_UNDEF=0`",
+      "negative": "上传即宣称待审核/缺提交 CTA、五场景文案/跳转错误、场景4 pending 含「未提供」、H5/weapp 任一分支渲染失败或不等价、wxml 命中原生 HTML 交互标签、构建失败或 ESLint no-undef 非 0 → 对应 token 归零/非期望值",
+      "negative_result": "R6 以 vitest jsdom 真实 render/fireEvent 测试 H5 与 weapp 分支，fresh build:weapp/build:h5 与 wxml 原生标签探针兜底；任一分支文案错误、缺提交 CTA、构建失败或探针命中即对应 token 非期望值或 ROW_FAIL；当前全部通过。",
+      "pass": true
+    }
+  ]
+}
