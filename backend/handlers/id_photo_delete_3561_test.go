@@ -122,6 +122,16 @@ func (f *fixture3561) seedBatch3561(t *testing.T, userID, kind, status string) s
 	return b.ID
 }
 
+func (f *fixture3561) seedMergedBatch3561(t *testing.T, userID, status string) string {
+	t.Helper()
+	id := f.seedBatch3561(t, userID, "registration", status)
+	if status == "pending" {
+		require.NoError(t, f.db.Model(&models.FaceCaptureBatch{}).Where("id = ?", id).
+			Update("includes_second_doc", true).Error)
+	}
+	return id
+}
+
 func (f *fixture3561) loadUser3561(t *testing.T, userID string) models.User {
 	t.Helper()
 	var u models.User
@@ -262,8 +272,7 @@ func TestIdPhotoDeleteGuard3561(t *testing.T) {
 			u := f.seedUser3561(t, true, true, true,
 				"id_photos/front-3561.jpg", "id_photos/back-3561.jpg", "id_photos/other-3561.jpg")
 			f.seedOrder3561(t, u.ID, status)
-			reg := f.seedBatch3561(t, u.ID, "registration", "pending")
-			sec := f.seedBatch3561(t, u.ID, "second_doc", "pending")
+			reg := f.seedMergedBatch3561(t, u.ID, "pending")
 			router := router3561(testutil.MakeCustomer(f.tenantID, u.Sub))
 
 			code, body := deletePhoto3561(t, router, "/api/user/id-photo", side)
@@ -286,7 +295,7 @@ func TestIdPhotoDeleteGuard3561(t *testing.T) {
 				strVal3561(loaded.IdPhotoOther) == "id_photos/other-3561.jpg" &&
 				loaded.FaceVerified && loaded.IdPhotoOtherVerified &&
 				f.loadBatch3561(t, reg).Status == "pending" &&
-				f.loadBatch3561(t, sec).Status == "pending" &&
+				f.countPending3561(t, u.ID) == 1 &&
 				f.countAudit3561(t, u.ID) == 0 && f.countNotify3561(t, u.ID) == 0
 			if !unchanged {
 				zeroChange = false
@@ -467,8 +476,9 @@ func TestIdPhotoDeleteGuard3561(t *testing.T) {
 func TestIdPhotoDeleteWithdrawsPending3561(t *testing.T) {
 	f := newFixture3561(t)
 
-	// 1. Unverified user with pending registration + identity batches deleting
-	// one side withdraws both pending applications and derives none.
+	// 1. Unverified users with a pending registration or legacy identity batch:
+	// deleting one side withdraws the pending application and derives none.
+	// #3876 single-pending invariant: each user carries at most one pending batch.
 	withdrawReg := false
 	withdrawIdentity := false
 	pendingZero := false
@@ -477,29 +487,38 @@ func TestIdPhotoDeleteWithdrawsPending3561(t *testing.T) {
 		u := f.seedUser3561(t, false, false, true,
 			"id_photos/unverified-front-3561.jpg", "id_photos/unverified-back-3561.jpg", "")
 		reg := f.seedBatch3561(t, u.ID, "registration", "pending")
-		identity := f.seedBatch3561(t, u.ID, IdentityReviewKind, "pending")
 		router := router3561(testutil.MakeCustomer(f.tenantID, u.Sub))
 		code, body := deletePhoto3561(t, router, "/api/user/id-photo", "front")
 		if code != http.StatusOK {
 			t.Fatalf("delete unverified front: code=%d body=%v", code, body)
 		}
 		regB := f.loadBatch3561(t, reg)
-		idB := f.loadBatch3561(t, identity)
-		if regB.Status == "rejected" && regB.RejectReason != nil &&
-			*regB.RejectReason == identityInvalidationBatchRejectReason {
-			withdrawReg = true
-		} else {
+		withdrawReg = regB.Status == "rejected" && regB.RejectReason != nil &&
+			*regB.RejectReason == identityPrimaryDeletedRejectReason
+		if !withdrawReg {
 			t.Logf("registration batch status=%s reason=%v", regB.Status, regB.RejectReason)
 		}
-		if idB.Status == "rejected" && idB.RejectReason != nil &&
-			*idB.RejectReason == identityInvalidationBatchRejectReason {
-			withdrawIdentity = true
-		} else {
+		pendingZero = pendingZero || f.countPending3561(t, u.ID) == 0
+		loaded := f.loadUser3561(t, u.ID)
+		derivedNone = derivedNone || deriveIdVerifyStatus(f.db, &loaded) == IdVerifyStatusNone
+
+		uLegacy := f.seedUser3561(t, false, false, true,
+			"id_photos/unverified-legacy-front-3561.jpg", "id_photos/unverified-legacy-back-3561.jpg", "")
+		identity := f.seedBatch3561(t, uLegacy.ID, IdentityReviewKind, "pending")
+		routerLegacy := router3561(testutil.MakeCustomer(f.tenantID, uLegacy.Sub))
+		code, body = deletePhoto3561(t, routerLegacy, "/api/user/id-photo", "front")
+		if code != http.StatusOK {
+			t.Fatalf("delete unverified legacy front: code=%d body=%v", code, body)
+		}
+		idB := f.loadBatch3561(t, identity)
+		withdrawIdentity = idB.Status == "rejected" && idB.RejectReason != nil &&
+			*idB.RejectReason == identityPrimaryDeletedRejectReason
+		if !withdrawIdentity {
 			t.Logf("identity batch status=%s reason=%v", idB.Status, idB.RejectReason)
 		}
-		pendingZero = f.countPending3561(t, u.ID) == 0
-		loaded := f.loadUser3561(t, u.ID)
-		derivedNone = deriveIdVerifyStatus(f.db, &loaded) == IdVerifyStatusNone
+		pendingZero = pendingZero && f.countPending3561(t, uLegacy.ID) == 0
+		loadedLegacy := f.loadUser3561(t, uLegacy.ID)
+		derivedNone = derivedNone && deriveIdVerifyStatus(f.db, &loadedLegacy) == IdVerifyStatusNone
 	}
 	emit3561(t, "R2_WITHDRAW_REGISTRATION", withdrawReg)
 	emit3561(t, "R2_WITHDRAW_IDENTITY", withdrawIdentity)
@@ -547,7 +566,7 @@ func TestIdPhotoDeleteWithdrawsPending3561(t *testing.T) {
 		}
 		loaded := f.loadUser3561(t, u.ID)
 		secondCleared = strVal3561(loaded.IdPhotoOther) == "" &&
-			loaded.IdPhotoOtherType != nil && *loaded.IdPhotoOtherType == "student" &&
+			loaded.IdPhotoOtherType == nil &&
 			loaded.IntroLetterURL == nil &&
 			!loaded.IdPhotoOtherVerified
 		secB := f.loadBatch3561(t, sec)

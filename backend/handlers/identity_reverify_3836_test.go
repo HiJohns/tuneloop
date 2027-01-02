@@ -416,13 +416,17 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 	now := time.Now()
 
 	// Queue hides legacy pending identity rows and excludes them from total.
+	// #3876 single-pending invariant: legacy identity and merged sessions live on
+	// separate users so only the visible merged registration row is counted.
 	uQ := f.seedUser3836(t, false, "id_photos/q-front.jpg", "id_photos/q-back.jpg")
 	require.NoError(t, f.db.Model(&models.User{}).Where("id = ?", uQ.ID).Updates(map[string]interface{}{
 		"id_photo_other": "id_photos/q-other.jpg", "id_photo_other_type": "student",
 	}).Error)
-	identityBatch := f.seedBatch3836(t, uQ.ID, IdentityReviewKind, "pending", "", now.Add(-3*time.Hour))
 	regBatch := f.seedBatch3836(t, uQ.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	secondBatch := f.seedBatch3836(t, uQ.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	require.NoError(t, f.db.Model(&models.FaceCaptureBatch{}).Where("id = ?", regBatch).
+		Update("includes_second_doc", true).Error)
+	uLegacy := f.seedUser3836(t, false, "id_photos/q-legacy-front.jpg", "id_photos/q-legacy-back.jpg")
+	identityBatch := f.seedBatch3836(t, uLegacy.ID, IdentityReviewKind, "pending", "", now.Add(-3*time.Hour))
 
 	adminRouter := router3836(testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String()))
 	qReq := httptest.NewRequest(http.MethodGet, "/api/admin/face-review/queue?page=1&page_size=50", nil)
@@ -447,8 +451,8 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 			present[row.BatchID] = true
 		}
 	}
-	hidesIdentity := !present[identityBatch] && present[regBatch] && present[secondBatch]
-	totalExcludes := qResp.Data.Total == 2 && len(qResp.Data.List) == 2
+	hidesIdentity := !present[identityBatch] && present[regBatch]
+	totalExcludes := qResp.Data.Total == 1 && len(qResp.Data.List) == 1
 	emit3836(t, "QUEUE_HIDES_IDENTITY", int3836(hidesIdentity))
 	emit3836(t, "QUEUE_TOTAL_EXCLUDES_IDENTITY", int3836(totalExcludes))
 
@@ -457,7 +461,7 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 	b := f.loadBatch3836(t, identityBatch)
 	cleanupRejected := n1 == 1 && b.Status == "rejected" &&
 		b.RejectReason != nil && *b.RejectReason == identityReviewSupersededRejectReason &&
-		f.loadBatch3836(t, regBatch).Status == "pending" && f.loadBatch3836(t, secondBatch).Status == "pending"
+		f.loadBatch3836(t, regBatch).Status == "pending"
 	emit3836(t, "LEGACY_IDENTITY_CLEANUP_REJECTED", int3836(cleanupRejected))
 
 	n2, err := WithdrawLegacyIdentityReviewBatches(f.db)

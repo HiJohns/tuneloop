@@ -707,6 +707,19 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			return
 		}
 	}
+	// Input-shape validation for primary rejection runs before any DB read/CAS
+	// so binding/business errors stay deterministic and zero-write.
+	if req.Primary.Decision == "rejected" {
+		rc := strings.TrimSpace(req.Primary.RejectCode)
+		if !validRejectCode(rc) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+			return
+		}
+		if rc == "other" && strings.TrimSpace(req.Primary.Reason) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
+			return
+		}
+	}
 
 	now := time.Now().UTC()
 	tokenHash := hashReviewSessionToken(req.SessionToken)

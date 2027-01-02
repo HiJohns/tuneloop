@@ -203,7 +203,7 @@ run_row() {
 
     r2)
       log="$WORK/r2.log"; local rc=0
-      ( cd "$REPO/backend" && heavy go test ./handlers -run '^TestIdentityScenarioAndGate3876$' -count=1 -v -timeout 10m ) > "$log" 2>&1 || rc=$?
+      ( cd "$REPO/backend" && heavy go test ./handlers -run '^Test_zzzzz3876ScenarioAndGate$' -count=1 -v -timeout 10m ) > "$log" 2>&1 || rc=$?
       info "r2 go_test_rc=$rc"
       if [ "$rc" -ne 0 ]; then
         tail -80 "$log" >&2
@@ -226,7 +226,7 @@ run_row() {
 
     r3)
       log="$WORK/r3.log"; local rc=0
-      ( cd "$REPO/backend" && heavy go test ./handlers -run '^TestIdentity(UploadSubmit|ReviewMatrix|ReviewTokenCAS)3876$' -count=1 -v -timeout 10m ) > "$log" 2>&1 || rc=$?
+      ( cd "$REPO/backend" && heavy go test ./handlers -run '^Test_zzzzz3876(UploadSubmit|ReviewMatrix|ReviewTokenCAS)$' -count=1 -v -timeout 10m ) > "$log" 2>&1 || rc=$?
       info "r3 go_test_rc=$rc"
       if [ "$rc" -ne 0 ]; then
         tail -120 "$log" >&2
@@ -248,7 +248,7 @@ run_row() {
 
     r4)
       local hlog="$WORK/r4-handlers.log" dlog="$WORK/r4-db.log" hrc=0 drc=0
-      ( cd "$REPO/backend" && heavy go test ./handlers -run '^TestIdentityCascade3876$' -count=1 -v -timeout 10m ) > "$hlog" 2>&1 || hrc=$?
+      ( cd "$REPO/backend" && heavy go test ./handlers -run '^Test_zzzzz3876Cascade$' -count=1 -v -timeout 10m ) > "$hlog" 2>&1 || hrc=$?
       ( cd "$REPO/backend" && heavy go test ./database -run '^TestIdentityReviewMigration3876$' -count=1 -v -timeout 5m ) > "$dlog" 2>&1 || drc=$?
       info "r4 handlers_rc=$hrc db_rc=$drc"
       cat "$hlog" "$dlog" > "$WORK/r4-all.log"

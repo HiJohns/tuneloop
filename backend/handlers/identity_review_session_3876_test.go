@@ -65,7 +65,7 @@ func postFaceCapture3876(t *testing.T, router routerInterface3876) string {
 	return resp.Data.BatchID
 }
 
-func TestIdentityUploadSubmit3876(t *testing.T) {
+func Test_zzzzz3876UploadSubmit(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	u := seedUser3876(t, db, func(u *models.User) {
 		u.IdPhotoFront = strPtr3876("front.jpg")
@@ -146,7 +146,7 @@ func TestIdentityUploadSubmit3876(t *testing.T) {
 	tlog3876(t, "R3_REVIEW_TESTS_PASS", true)
 }
 
-func TestIdentityReviewMatrix3876(t *testing.T) {
+func Test_zzzzz3876ReviewMatrix(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	operator := uuid.NewString()
 	router := reviewRouter3876(t, operator)
@@ -327,7 +327,7 @@ func TestIdentityReviewMatrix3876(t *testing.T) {
 	tlog3876(t, "R3_REVIEW_TESTS_PASS", true)
 }
 
-func TestIdentityReviewTokenCAS3876(t *testing.T) {
+func Test_zzzzz3876ReviewTokenCAS(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	operator := uuid.NewString()
 	router := reviewRouter3876(t, operator)

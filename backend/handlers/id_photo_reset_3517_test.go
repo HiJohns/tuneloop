@@ -102,6 +102,14 @@ func (f *fixture3517) seedBatch(t *testing.T, userID, kind, status, reason strin
 	return b.ID
 }
 
+func (f *fixture3517) seedMerged(t *testing.T, userID string, at time.Time) string {
+	t.Helper()
+	id := f.seedBatch(t, userID, "registration", "pending", "", at)
+	require.NoError(t, f.db.Model(&models.FaceCaptureBatch{}).Where("id = ?", id).
+		Update("includes_second_doc", true).Error)
+	return id
+}
+
 func (f *fixture3517) loadUser(t *testing.T, userID string) models.User {
 	t.Helper()
 	var u models.User
@@ -166,6 +174,14 @@ func (f *fixture3517) countBatches(t *testing.T, userID, kind, status string) in
 
 func reasonIs3517(b models.FaceCaptureBatch, want string) bool {
 	return b.RejectReason != nil && *b.RejectReason == want
+}
+
+func (f *fixture3517) countPending3517(t *testing.T, userID string) int64 {
+	t.Helper()
+	var n int64
+	require.NoError(t, f.db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND status = ?", userID, "pending").Count(&n).Error)
+	return n
 }
 
 func router3517(actor testutil.TestActor) *gin.Engine {
@@ -267,22 +283,21 @@ func Test_ZZZ3517_TestUserIdPhotoReset3517(t *testing.T) {
 	u1ok := true
 	for _, side := range []string{"front", "back"} {
 		u := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-		reg := f.seedBatch(t, u.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-		sec := f.seedBatch(t, u.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+		merged := f.seedMerged(t, u.ID, now.Add(-2*time.Hour))
 		router := router3517(testutil.MakeCustomer(f.tenantID, u.Sub))
 		code, body := uploadPhoto3517(t, router, "/api/user/id-photo", side)
 		require.Equal(t, http.StatusOK, code, body)
 		reset := primaryResetProbe3517(t, f.db, u.ID)
 		audit := f.countAudit(t, u.ID) == 1 && f.latestAuditReason(t, u.ID) == "id_photo_"+side+"_changed"
 		notify := f.countNotify(t, u.ID) == 1
-		regB := f.loadBatch(t, reg)
-		secB := f.loadBatch(t, sec)
-		batchesOK := regB.Status == "rejected" && reasonIs3517(regB, identityInvalidationBatchRejectReason) &&
-			secB.Status == "pending"
+		regB := f.loadBatch(t, merged)
+		batchesOK := regB.Status == "rejected" && reasonIs3517(regB, identityInvalidationBatchRejectReason)
 		loaded := f.loadUser(t, u.ID)
+		otherRevoked := !loaded.IdPhotoOtherVerified &&
+			loaded.IdPhotoOther != nil && *loaded.IdPhotoOther == "old-other-3517.jpg"
 		derived := deriveIdVerifyStatus(f.db, &loaded) == IdVerifyStatusUploaded
-		if !(reset && audit && notify && batchesOK && derived) {
-			t.Logf("U1 side=%s reset=%v audit=%v notify=%v batchesOK=%v derived=%v", side, reset, audit, notify, batchesOK, derived)
+		if !(reset && audit && notify && batchesOK && otherRevoked && derived) {
+			t.Logf("U1 side=%s reset=%v audit=%v notify=%v batchesOK=%v otherRevoked=%v derived=%v", side, reset, audit, notify, batchesOK, otherRevoked, derived)
 			u1ok = false
 		}
 	}
@@ -292,22 +307,21 @@ func Test_ZZZ3517_TestUserIdPhotoReset3517(t *testing.T) {
 	u2ok := true
 	for _, side := range []string{"front", "back"} {
 		u := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-		reg := f.seedBatch(t, u.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-		sec := f.seedBatch(t, u.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+		merged := f.seedMerged(t, u.ID, now.Add(-2*time.Hour))
 		router := router3517(testutil.MakeCustomer(f.tenantID, u.Sub))
 		code, body := deletePhoto3517(t, router, "/api/user/id-photo", side)
 		require.Equal(t, http.StatusOK, code, body)
 		reset := primaryResetProbe3517(t, f.db, u.ID)
 		audit := f.countAudit(t, u.ID) == 1 && f.latestAuditReason(t, u.ID) == "id_photo_"+side+"_deleted"
 		notify := f.countNotify(t, u.ID) == 1
-		regB := f.loadBatch(t, reg)
-		secB := f.loadBatch(t, sec)
-		batchesOK := regB.Status == "rejected" && reasonIs3517(regB, identityInvalidationBatchRejectReason) &&
-			secB.Status == "pending"
+		regB := f.loadBatch(t, merged)
+		batchesOK := regB.Status == "rejected" && reasonIs3517(regB, identityPrimaryDeletedRejectReason)
 		loaded := f.loadUser(t, u.ID)
+		otherRevoked := !loaded.IdPhotoOtherVerified &&
+			loaded.IdPhotoOther != nil && *loaded.IdPhotoOther == "old-other-3517.jpg"
 		derived := deriveIdVerifyStatus(f.db, &loaded) == IdVerifyStatusNone
-		if !(reset && audit && notify && batchesOK && derived) {
-			t.Logf("U2 side=%s reset=%v audit=%v notify=%v batchesOK=%v derived=%v", side, reset, audit, notify, batchesOK, derived)
+		if !(reset && audit && notify && batchesOK && otherRevoked && derived) {
+			t.Logf("U2 side=%s reset=%v audit=%v notify=%v batchesOK=%v otherRevoked=%v derived=%v", side, reset, audit, notify, batchesOK, otherRevoked, derived)
 			u2ok = false
 		}
 	}
@@ -315,34 +329,32 @@ func Test_ZZZ3517_TestUserIdPhotoReset3517(t *testing.T) {
 
 	// U3: replace second document keeps face_verified and pending face batch.
 	u3 := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-	reg3 := f.seedBatch(t, u3.ID, "registration", "pending", "", now.Add(-2*time.Hour))
 	sec3 := f.seedBatch(t, u3.ID, "second_doc", "pending", "", now.Add(-time.Hour))
 	router3 := router3517(testutil.MakeCustomer(f.tenantID, u3.Sub))
 	code, body := uploadPhoto3517(t, router3, "/api/user/id-photo", "other")
 	require.Equal(t, http.StatusOK, code, body)
 	loaded3 := f.loadUser(t, u3.ID)
-	reg3B := f.loadBatch(t, reg3)
 	sec3B := f.loadBatch(t, sec3)
 	u3ok := loaded3.FaceVerified && loaded3.FaceVerifyMethod != nil && loaded3.FaceVerifiedAt != nil &&
 		!loaded3.IdPhotoOtherVerified && f.countAudit(t, u3.ID) == 0 &&
-		reg3B.Status == "pending" && sec3B.Status == "pending" &&
+		sec3B.Status == "rejected" && reasonIs3517(sec3B, faceBatchResubmittedRejectReason) &&
+		f.countBatches(t, u3.ID, "second_doc", "pending") == 1 &&
 		deriveIdVerifyStatus(f.db, &loaded3) == IdVerifyStatusVerified
 	emit3517(t, "U3_OTHER_REPLACE_SAFE", u3ok)
 
 	// U4: delete second document keeps face_verified, clears other, rejects second_doc.
 	u4 := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-	reg4 := f.seedBatch(t, u4.ID, "registration", "pending", "", now.Add(-2*time.Hour))
 	sec4 := f.seedBatch(t, u4.ID, "second_doc", "pending", "", now.Add(-time.Hour))
 	router4 := router3517(testutil.MakeCustomer(f.tenantID, u4.Sub))
 	code, body = deletePhoto3517(t, router4, "/api/user/id-photo", "other")
 	require.Equal(t, http.StatusOK, code, body)
 	loaded4 := f.loadUser(t, u4.ID)
-	reg4B := f.loadBatch(t, reg4)
 	sec4B := f.loadBatch(t, sec4)
 	otherCleared := loaded4.IdPhotoOther == nil || *loaded4.IdPhotoOther == ""
 	u4ok := loaded4.FaceVerified && loaded4.FaceVerifyMethod != nil && loaded4.FaceVerifiedAt != nil &&
-		!loaded4.IdPhotoOtherVerified && otherCleared && f.countAudit(t, u4.ID) == 0 &&
-		reg4B.Status == "pending" && sec4B.Status == "rejected" &&
+		!loaded4.IdPhotoOtherVerified && otherCleared && loaded4.IdPhotoOtherType == nil &&
+		f.countAudit(t, u4.ID) == 0 &&
+		sec4B.Status == "rejected" && reasonIs3517(sec4B, secondDocDeletedRejectReason) &&
 		deriveIdVerifyStatus(f.db, &loaded4) == IdVerifyStatusVerified
 	emit3517(t, "U4_OTHER_DELETE_SAFE", u4ok)
 
@@ -398,52 +410,47 @@ func Test_ZZZ3517_TestAdminIdPhotoReset3517(t *testing.T) {
 
 	// A1: admin upload replaces front.
 	u1 := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-	reg1 := f.seedBatch(t, u1.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec1 := f.seedBatch(t, u1.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged1 := f.seedMerged(t, u1.ID, now.Add(-2*time.Hour))
 	code, body := uploadPhoto3517(t, router, "/api/admin/user-management/"+u1.ID+"/id-photo", "front")
 	require.Equal(t, http.StatusOK, code, body)
 	loaded1 := f.loadUser(t, u1.ID)
-	reg1B := f.loadBatch(t, reg1)
-	sec1B := f.loadBatch(t, sec1)
+	reg1B := f.loadBatch(t, merged1)
 	a1 := primaryResetProbe3517(t, f.db, u1.ID) &&
 		f.countAudit(t, u1.ID) == 1 && f.latestAuditReason(t, u1.ID) == "id_photo_front_changed" &&
 		f.countNotify(t, u1.ID) == 1 &&
 		reg1B.Status == "rejected" && reasonIs3517(reg1B, identityInvalidationBatchRejectReason) &&
-		sec1B.Status == "pending" &&
+		!loaded1.IdPhotoOtherVerified && loaded1.IdPhotoOther != nil &&
 		deriveIdVerifyStatus(f.db, &loaded1) == IdVerifyStatusUploaded
 	emit3517(t, "A1_ADMIN_UPLOAD_RESET", a1)
 
 	// A2: admin deletes back.
 	u2 := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-	reg2 := f.seedBatch(t, u2.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec2 := f.seedBatch(t, u2.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged2 := f.seedMerged(t, u2.ID, now.Add(-2*time.Hour))
 	code, body = deletePhoto3517(t, router, "/api/admin/user-management/"+u2.ID+"/id-photo", "back")
 	require.Equal(t, http.StatusOK, code, body)
 	loaded2 := f.loadUser(t, u2.ID)
-	reg2B := f.loadBatch(t, reg2)
-	sec2B := f.loadBatch(t, sec2)
+	reg2B := f.loadBatch(t, merged2)
 	a2 := primaryResetProbe3517(t, f.db, u2.ID) &&
 		f.countAudit(t, u2.ID) == 1 && f.latestAuditReason(t, u2.ID) == "id_photo_back_deleted" &&
 		f.countNotify(t, u2.ID) == 1 &&
-		reg2B.Status == "rejected" && reasonIs3517(reg2B, identityInvalidationBatchRejectReason) &&
-		sec2B.Status == "pending" &&
+		reg2B.Status == "rejected" && reasonIs3517(reg2B, identityPrimaryDeletedRejectReason) &&
+		!loaded2.IdPhotoOtherVerified && loaded2.IdPhotoOther != nil &&
 		(loaded2.IdPhotoBack == nil || *loaded2.IdPhotoBack == "") &&
 		deriveIdVerifyStatus(f.db, &loaded2) == IdVerifyStatusNone
 	emit3517(t, "A2_ADMIN_DELETE_NONE", a2)
 
 	// A3: admin deletes other → face stays verified; second_doc rejected.
 	u3 := f.seedUser(t, true, true, true, "old-front-3517.jpg", "old-back-3517.jpg", "old-other-3517.jpg")
-	reg3 := f.seedBatch(t, u3.ID, "registration", "pending", "", now.Add(-2*time.Hour))
 	sec3 := f.seedBatch(t, u3.ID, "second_doc", "pending", "", now.Add(-time.Hour))
 	code, body = deletePhoto3517(t, router, "/api/admin/user-management/"+u3.ID+"/id-photo", "other")
 	require.Equal(t, http.StatusOK, code, body)
 	loaded3 := f.loadUser(t, u3.ID)
-	reg3B := f.loadBatch(t, reg3)
 	sec3B := f.loadBatch(t, sec3)
 	otherCleared3 := loaded3.IdPhotoOther == nil || *loaded3.IdPhotoOther == ""
 	a3 := loaded3.FaceVerified && loaded3.FaceVerifyMethod != nil && loaded3.FaceVerifiedAt != nil &&
-		!loaded3.IdPhotoOtherVerified && otherCleared3 && f.countAudit(t, u3.ID) == 0 &&
-		reg3B.Status == "pending" && sec3B.Status == "rejected" &&
+		!loaded3.IdPhotoOtherVerified && otherCleared3 && loaded3.IdPhotoOtherType == nil &&
+		f.countAudit(t, u3.ID) == 0 &&
+		sec3B.Status == "rejected" && reasonIs3517(sec3B, secondDocDeletedRejectReason) &&
 		deriveIdVerifyStatus(f.db, &loaded3) == IdVerifyStatusVerified
 	emit3517(t, "A3_ADMIN_OTHER_SAFE", a3)
 }
@@ -457,26 +464,23 @@ func Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing
 
 	// P1: PUT /api/users/me replaces back.
 	u1 := f.seedUser(t, true, true, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "id_photos/other-3517.jpg")
-	reg1 := f.seedBatch(t, u1.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec1 := f.seedBatch(t, u1.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged1 := f.seedMerged(t, u1.ID, now.Add(-2*time.Hour))
 	router1 := router3517(testutil.MakeCustomer(f.tenantID, u1.Sub))
 	code, body := putJSON3517(t, router1, "/api/users/me", map[string]interface{}{"id_photo_back": "id_photos/new-back-3517.jpg"})
 	require.Equal(t, http.StatusOK, code, body)
 	loaded1 := f.loadUser(t, u1.ID)
-	reg1B := f.loadBatch(t, reg1)
-	sec1B := f.loadBatch(t, sec1)
+	reg1B := f.loadBatch(t, merged1)
 	p1 := primaryResetProbe3517(t, f.db, u1.ID) &&
 		f.countAudit(t, u1.ID) == 1 && f.latestAuditReason(t, u1.ID) == "id_photo_back_changed" &&
 		f.countNotify(t, u1.ID) == 1 &&
 		reg1B.Status == "rejected" && reasonIs3517(reg1B, identityInvalidationBatchRejectReason) &&
-		sec1B.Status == "pending" &&
+		!loaded1.IdPhotoOtherVerified && loaded1.IdPhotoOther != nil &&
 		deriveIdVerifyStatus(f.db, &loaded1) == IdVerifyStatusUploaded
 	emit3517(t, "P1_PUT_REPLACE_RESET", p1)
 
 	// P2: same-value resubmission is a no-op.
 	u2 := f.seedUser(t, true, false, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "")
-	reg2 := f.seedBatch(t, u2.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec2 := f.seedBatch(t, u2.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged2 := f.seedMerged(t, u2.ID, now.Add(-2*time.Hour))
 	router2 := router3517(testutil.MakeCustomer(f.tenantID, u2.Sub))
 	code, body = putJSON3517(t, router2, "/api/users/me", map[string]interface{}{
 		"id_photo_front": "/uploads/media/id_photos/front-3517.jpg",
@@ -484,55 +488,49 @@ func Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing
 	})
 	require.Equal(t, http.StatusOK, code, body)
 	loaded2 := f.loadUser(t, u2.ID)
-	reg2B := f.loadBatch(t, reg2)
-	sec2B := f.loadBatch(t, sec2)
+	reg2B := f.loadBatch(t, merged2)
 	p2 := loaded2.FaceVerified && loaded2.FaceVerifyMethod != nil && loaded2.FaceVerifiedAt != nil &&
 		f.countAudit(t, u2.ID) == 0 && f.countNotify(t, u2.ID) == 0 &&
-		reg2B.Status == "pending" && sec2B.Status == "pending" &&
+		reg2B.Status == "pending" && f.countPending3517(t, u2.ID) == 1 &&
 		f.countBatches(t, u2.ID, IdentityReviewKind, "pending") == 0 &&
 		deriveIdVerifyStatus(f.db, &loaded2) == IdVerifyStatusVerified
 	emit3517(t, "P2_PUT_SAME_KEEP", p2)
 
 	// P3: explicit clear of front resets and derives none.
 	u3 := f.seedUser(t, true, false, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "")
-	reg3 := f.seedBatch(t, u3.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec3 := f.seedBatch(t, u3.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged3 := f.seedMerged(t, u3.ID, now.Add(-2*time.Hour))
 	router3 := router3517(testutil.MakeCustomer(f.tenantID, u3.Sub))
 	code, body = putJSON3517(t, router3, "/api/users/me", map[string]interface{}{"id_photo_front": ""})
 	require.Equal(t, http.StatusOK, code, body)
 	loaded3 := f.loadUser(t, u3.ID)
-	reg3B := f.loadBatch(t, reg3)
-	sec3B := f.loadBatch(t, sec3)
+	reg3B := f.loadBatch(t, merged3)
 	p3 := primaryResetProbe3517(t, f.db, u3.ID) &&
 		f.countAudit(t, u3.ID) == 1 && f.latestAuditReason(t, u3.ID) == "id_photo_front_deleted" &&
 		f.countNotify(t, u3.ID) == 1 &&
-		reg3B.Status == "rejected" && reasonIs3517(reg3B, identityInvalidationBatchRejectReason) &&
-		sec3B.Status == "pending" &&
+		reg3B.Status == "rejected" && reasonIs3517(reg3B, identityPrimaryDeletedRejectReason) &&
 		(loaded3.IdPhotoFront == nil || *loaded3.IdPhotoFront == "") &&
 		deriveIdVerifyStatus(f.db, &loaded3) == IdVerifyStatusNone
 	emit3517(t, "P3_PUT_CLEAR_NONE", p3)
 
 	// P4: id_photo_other is ignored and never clears face_verified.
 	u4 := f.seedUser(t, true, true, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "id_photos/other-3517.jpg")
-	reg4 := f.seedBatch(t, u4.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec4 := f.seedBatch(t, u4.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged4 := f.seedMerged(t, u4.ID, now.Add(-2*time.Hour))
 	router4 := router3517(testutil.MakeCustomer(f.tenantID, u4.Sub))
 	code, body = putJSON3517(t, router4, "/api/users/me", map[string]interface{}{"id_photo_other": "id_photos/new-other-3517.jpg"})
 	require.Equal(t, http.StatusOK, code, body)
 	loaded4 := f.loadUser(t, u4.ID)
-	reg4B := f.loadBatch(t, reg4)
-	sec4B := f.loadBatch(t, sec4)
+	reg4B := f.loadBatch(t, merged4)
 	p4 := loaded4.FaceVerified && loaded4.FaceVerifyMethod != nil && loaded4.FaceVerifiedAt != nil &&
-		f.countAudit(t, u4.ID) == 0 && f.countNotify(t, u4.ID) == 0 &&
-		reg4B.Status == "pending" && sec4B.Status == "pending" &&
-		loaded4.IdPhotoOther != nil && *loaded4.IdPhotoOther == "id_photos/other-3517.jpg" &&
+		!loaded4.IdPhotoOtherVerified &&
+		f.countAudit(t, u4.ID) == 0 && f.countNotify(t, u4.ID) == 1 &&
+		reg4B.Status == "pending" && reg4B.IncludesSecondDoc &&
+		loaded4.IdPhotoOther != nil && *loaded4.IdPhotoOther == "id_photos/new-other-3517.jpg" &&
 		deriveIdVerifyStatus(f.db, &loaded4) == IdVerifyStatusVerified
 	emit3517(t, "P4_PUT_OTHER_SAFE", p4)
 
 	// P5: admin PUT replaces front.
 	u5 := f.seedUser(t, true, false, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "")
-	reg5 := f.seedBatch(t, u5.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec5 := f.seedBatch(t, u5.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged5 := f.seedMerged(t, u5.ID, now.Add(-2*time.Hour))
 	admin := testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String())
 	router5 := router3517(admin)
 	code, body = putJSON3517(t, router5, "/api/admin/user-management/"+u5.ID, map[string]interface{}{
@@ -540,21 +538,18 @@ func Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing
 	})
 	require.Equal(t, http.StatusOK, code, body)
 	loaded5 := f.loadUser(t, u5.ID)
-	reg5B := f.loadBatch(t, reg5)
-	sec5B := f.loadBatch(t, sec5)
+	reg5B := f.loadBatch(t, merged5)
 	p5 := primaryResetProbe3517(t, f.db, u5.ID) &&
 		f.countAudit(t, u5.ID) == 1 && f.latestAuditReason(t, u5.ID) == "id_photo_front_changed" &&
 		f.countNotify(t, u5.ID) == 1 &&
 		reg5B.Status == "rejected" && reasonIs3517(reg5B, identityInvalidationBatchRejectReason) &&
-		sec5B.Status == "pending" &&
 		loaded5.IdPhotoFront != nil && *loaded5.IdPhotoFront == "id_photos/admin-new-front-3517.jpg" &&
 		deriveIdVerifyStatus(f.db, &loaded5) == IdVerifyStatusUploaded
 	emit3517(t, "P5_ADMIN_PUT_RESET", p5)
 
 	// P6: admin PUT same value is a 200 no-op.
 	u6 := f.seedUser(t, true, false, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "")
-	reg6 := f.seedBatch(t, u6.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	sec6 := f.seedBatch(t, u6.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	merged6 := f.seedMerged(t, u6.ID, now.Add(-2*time.Hour))
 	router6 := router3517(admin)
 	code, body = putJSON3517(t, router6, "/api/admin/user-management/"+u6.ID, map[string]interface{}{
 		"id_photo_front": "/uploads/media/id_photos/front-3517.jpg",
@@ -566,11 +561,10 @@ func Test_ZZZ3517_TestUpdateCurrentUserAndAdminUpdateIdPhotoReset3517(t *testing
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &putResp))
 	loaded6 := f.loadUser(t, u6.ID)
-	reg6B := f.loadBatch(t, reg6)
-	sec6B := f.loadBatch(t, sec6)
+	reg6B := f.loadBatch(t, merged6)
 	p6 := putResp.Code == 20000 && loaded6.FaceVerified && loaded6.FaceVerifyMethod != nil && loaded6.FaceVerifiedAt != nil &&
 		f.countAudit(t, u6.ID) == 0 && f.countNotify(t, u6.ID) == 0 &&
-		reg6B.Status == "pending" && sec6B.Status == "pending" &&
+		reg6B.Status == "pending" && f.countPending3517(t, u6.ID) == 1 &&
 		f.countBatches(t, u6.ID, IdentityReviewKind, "pending") == 0 &&
 		deriveIdVerifyStatus(f.db, &loaded6) == IdVerifyStatusVerified
 	emit3517(t, "P6_ADMIN_PUT_SAME_KEEP", p6)
@@ -663,8 +657,8 @@ func Test_ZZZ3517_TestDeriveIdVerifyStatusIdPhotoReset3517(t *testing.T) {
 	code, body := putJSON3517(t, router4, "/api/users/me", map[string]interface{}{"id_photo_front": "id_photos/new-front-3517.jpg"})
 	require.Equal(t, http.StatusOK, code, body)
 	me4 := getUsersMe3517(t, router4)
-	d4 := me4["id_verify_status"] == IdVerifyStatusPendingReview && me4["face_verified"] == false
-	emit3517(t, "D4_USERS_ME_REPLACE_PENDING", d4)
+	d4 := me4["id_verify_status"] == IdVerifyStatusUploaded && me4["face_verified"] == false
+	emit3517(t, "D4_USERS_ME_REPLACE_UPLOADED", d4)
 
 	// D5: DELETE front → none on GET /users/me.
 	u5 := f.seedUser(t, true, false, true, "id_photos/front-3517.jpg", "id_photos/back-3517.jpg", "")

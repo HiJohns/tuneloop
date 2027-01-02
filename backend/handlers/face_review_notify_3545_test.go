@@ -73,7 +73,6 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	user := seedFaceReviewNotify3545User(t, db, true, true, "student")
 	secondDoc := seedFaceReviewNotify3545Batch(t, db, user.ID, "second_doc", time.Now().Add(-time.Minute))
-	registration := seedFaceReviewNotify3545Batch(t, db, user.ID, "registration", time.Now())
 	router := faceReviewRouter(t, uuid.New().String())
 
 	w := postReview(t, router, secondDoc.ID, map[string]interface{}{
@@ -89,9 +88,9 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	require.Contains(t, *secondDocAfter.RejectReason, "请按审核备注补充材料后重新提交")
 	require.Contains(t, *secondDocAfter.RejectReason, "测试驳回")
 
-	var registrationAfter models.FaceCaptureBatch
-	require.NoError(t, db.First(&registrationAfter, "id = ?", registration.ID).Error)
-	regPendingKept := registrationAfter.Status == "pending"
+	var pendingAfter int64
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", user.ID, "pending").Count(&pendingAfter).Error)
+	singlePendingCleared := pendingAfter == 0
 
 	var userAfter models.User
 	require.NoError(t, db.First(&userAfter, "id = ?", user.ID).Error)
@@ -113,7 +112,7 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	fmt.Printf("N3545_SD_REJECT_CONTENT=%d\n", boolToken3545(contentOK))
 	fmt.Printf("N3545_SD_REJECT_NO_FACE_COPY=%d\n", boolToken3545(noFaceCopy))
 	fmt.Printf("N3545_SD_REJECT_NTYPE=%d\n", boolToken3545(ntypeOK))
-	fmt.Printf("N3545_SD_REJECT_REG_PENDING_KEPT=%d\n", boolToken3545(regPendingKept))
+	fmt.Printf("N3545_SD_REJECT_SINGLE_PENDING_CLEARED=%d\n", boolToken3545(singlePendingCleared))
 
 	require.Equal(t, wantTitle, notif.Title)
 	require.Equal(t, wantContent, notif.Content)
@@ -123,7 +122,7 @@ func TestFaceReviewNotify3545_SecondDoc_Reject(t *testing.T) {
 	require.NotContains(t, notif.Content, "人脸核身")
 	require.NotContains(t, notif.Content, "实名认证未通过")
 	require.NotContains(t, notif.Content, "实名认证已完成")
-	require.True(t, regPendingKept, "驳回 second_doc 不得影响同用户 registration pending 批次")
+	require.True(t, singlePendingCleared, "驳回 second_doc 后不得残留 pending 会话（单用户单 pending 不变量）")
 }
 
 func TestFaceReviewNotify3545_SecondDoc_Approve(t *testing.T) {

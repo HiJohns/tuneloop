@@ -13,7 +13,7 @@ import (
 	"tuneloop-backend/models"
 )
 
-func TestIdentityScenarioAndGate3876(t *testing.T) {
+func Test_zzzzz3876ScenarioAndGate(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	type fixtureCase struct {

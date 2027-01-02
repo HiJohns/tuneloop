@@ -229,7 +229,9 @@ func TestFaceReview_Queue(t *testing.T) {
 	require.Equal(t, 20000, resp.Code)
 	require.Equal(t, 1, resp.Data.Total)
 	require.Len(t, resp.Data.List, 1)
-	require.Len(t, resp.Data.List[0].IDPhotos, 1, "front photo included")
+	require.Len(t, resp.Data.List[0].IDPhotos, 2, "front and back photos included")
+	require.Contains(t, resp.Data.List[0].IDPhotos, "/uploads/media/front.jpg")
+	require.Contains(t, resp.Data.List[0].IDPhotos, "/uploads/media/back.jpg")
 	_ = db
 }
 
