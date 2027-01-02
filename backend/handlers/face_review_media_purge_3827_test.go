@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -110,12 +109,7 @@ func seedAssetPurge3827(t *testing.T, db *gorm.DB, key, sourceType, sourceID, fi
 
 func postReview3827(t *testing.T, router *gin.Engine, batchID string, payload map[string]interface{}) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, _ := json.Marshal(payload)
-	req := httptest.NewRequest(http.MethodPost, "/admin/face-review/"+batchID, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	return w
+	return postReviewCompat3876(t, router, batchID, payload)
 }
 
 func reloadUserPurge3827(t *testing.T, db *gorm.DB, id string) models.User {

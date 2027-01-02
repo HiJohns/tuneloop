@@ -1,8 +1,6 @@
 package handlers
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -46,12 +44,7 @@ func setupSecondDocFixture(t *testing.T, kind string, faceVerified bool) (string
 
 func postReview(t *testing.T, router *gin.Engine, batchID string, body map[string]interface{}) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, _ := json.Marshal(body)
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	return w
+	return postReviewCompat3876(t, router, batchID, body)
 }
 
 // #3162 翻转（原：approve 必带 second_doc_type 且写类型）。

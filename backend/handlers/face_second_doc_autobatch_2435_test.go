@@ -32,19 +32,24 @@ func TestFaceReview_Registration_AutoEnqueuesSecondDoc_2435(t *testing.T) {
 	assert.Nil(t, user.IdPhotoOtherType, "registration approve must not assign second-doc type")
 	assert.False(t, user.IdPhotoOtherVerified)
 
-	// 新增：补建 pending second_doc 批次
+	// #3876: registration approve no longer auto-enqueues second_doc batches.
 	var n int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
 		Count(&n).Error)
-	assert.Equal(t, int64(1), n, "registration approve must enqueue one pending second_doc batch")
+	assert.Equal(t, int64(0), n, "registration approve must not auto-enqueue second_doc batch")
 
-	// 幂等：再次调用 helper 不新增
+	// Explicit helper (verified primary + uploaded second doc) is idempotent.
 	ensureSecondDocBatch(db, userID)
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
 		Count(&n).Error)
 	assert.Equal(t, int64(1), n, "second_doc batch creation must be idempotent")
+	ensureSecondDocBatch(db, userID)
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
+		Count(&n).Error)
+	assert.Equal(t, int64(1), n)
 }
 
 // 负例：第二证件已核定（verified）→ 不再补建批次。
@@ -92,9 +97,13 @@ func TestFaceReview_Registration_RejectedBatchAllowsOneNewOpen_2435(t *testing.T
 		return total, open
 	}
 	total, open := countSecondDoc()
-	assert.EqualValues(t, 2, total, "rejected + new pending")
-	assert.EqualValues(t, 1, open, "at most one open second_doc batch")
+	assert.EqualValues(t, 1, total, "approve does not enqueue second_doc; old rejected remains")
+	assert.EqualValues(t, 0, open)
 
+	ensureSecondDocBatch(db, userID)
+	total, open = countSecondDoc()
+	assert.EqualValues(t, 2, total, "helper creates one new pending after primary verified")
+	assert.EqualValues(t, 1, open)
 	ensureSecondDocBatch(db, userID)
 	total, open = countSecondDoc()
 	assert.EqualValues(t, 2, total, "helper must be idempotent")

@@ -135,9 +135,8 @@ func syncLocalUserAndRewards(db *gorm.DB, iamUserID, tenantID, orgID, openid str
 	}
 
 	grantRegistrationRewards(db, &newUser, form)
-	if form.IDPhotos != nil && form.IDPhotos["other"] != "" {
-		ensureSecondDocBatch(db, newUser.ID)
-	}
+	// #3876: registration no longer auto-creates an independent second_doc batch;
+	// photos stay as draft until the user explicitly submits identity review.
 	return &newUser
 }
 
@@ -148,11 +147,20 @@ func syncLocalUserAndRewards(db *gorm.DB, iamUserID, tenantID, orgID, openid str
 // #3328：唯一索引已放宽为 (user_id, kind) WHERE status='pending'——每 (user_id, kind)
 // 至多一个 pending，second_doc 与人脸批次互不阻塞（不延后创建）。
 func ensureSecondDocBatch(db *gorm.DB, userID string) {
+	// #3876: only verified-primary users with an uploaded unverified second
+	// document may get a single pending second_doc session.
+	var u models.User
+	if err := db.Select("id, face_verified, id_photo_other, id_photo_other_verified").Where("id = ?", userID).First(&u).Error; err != nil {
+		return
+	}
+	if !u.FaceVerified || u.IdPhotoOther == nil || strings.TrimSpace(*u.IdPhotoOther) == "" || u.IdPhotoOtherVerified {
+		return
+	}
 	var n int64
 	if err := db.Model(&models.FaceCaptureBatch{}).
-		Where("user_id = ? AND kind = ? AND status IN ?", userID, "second_doc", []string{"pending", "approved"}).
+		Where("user_id = ? AND status = ?", userID, "pending").
 		Count(&n).Error; err != nil {
-		log.Printf("[register helper] second_doc idempotency check failed for %s: %v", userID, err)
+		log.Printf("[register helper] second_doc pending check failed for %s: %v", userID, err)
 		return
 	}
 	if n > 0 {
@@ -160,7 +168,7 @@ func ensureSecondDocBatch(db *gorm.DB, userID string) {
 	}
 	if err := db.Create(&models.FaceCaptureBatch{
 		ID: uuid.New().String(), UserID: userID, Status: "pending", Kind: "second_doc",
-		SubmittedAt: time.Now(), CreatedAt: time.Now(),
+		IncludesSecondDoc: true, SubmittedAt: time.Now(), CreatedAt: time.Now(),
 	}).Error; err != nil {
 		log.Printf("[register helper] create second_doc batch failed for %s: %v", userID, err)
 	}
@@ -516,10 +524,7 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 				tx.Model(&models.User{}).Where("id = ?", localUser.ID).Updates(photoUpdates)
 			}
 		}
-		// #2311: 有第二证件则注册完成即建独立 second_doc 批次（幂等）。
-		if form.IDPhotos != nil && form.IDPhotos["other"] != "" {
-			ensureSecondDocBatch(tx, localUser.ID)
-		}
+		// #3876: no auto second_doc batch on registration completion.
 		// #2435: 类型权威 = 用户自报 + 审核员修正；注册自报已在上方写入。
 		// #3313: 表单里的收货地址落 user_addresses（选填项：失败不得阻断建户）。
 		persistRegistrationAddressBestEffort(tx, localUser, &form, now)

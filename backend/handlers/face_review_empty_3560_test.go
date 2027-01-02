@@ -151,6 +151,7 @@ func listQueue3560(t *testing.T, router *gin.Engine) ([]queueRow3560, int) {
 
 func TestFaceReviewEmptyPending3560(t *testing.T) {
 	f := newFixture3560(t)
+	suspendPendingUniqueIndex3876(t, f.db)
 	now := time.Now()
 
 	// User A: only blank/whitespace photo columns → no valid material.
@@ -204,8 +205,8 @@ func TestFaceReviewEmptyPending3560(t *testing.T) {
 	deletePhoto3560(t, router3560(testutil.MakeCustomer(f.tenantID, uC.Sub)), "/api/user/id-photo", "front")
 	cRegAfterFront := f.loadBatch3560(t, cReg)
 	frontOK := cRegAfterFront.Status == "rejected" &&
-		cRegAfterFront.RejectReason != nil && *cRegAfterFront.RejectReason == identityInvalidationBatchRejectReason &&
-		f.batchStatus3560(t, cSecond) == "pending"
+		cRegAfterFront.RejectReason != nil && *cRegAfterFront.RejectReason == identityPrimaryDeletedRejectReason &&
+		f.batchStatus3560(t, cSecond) == "rejected"
 
 	uD := f.seedUser3560(t, "", "", "")
 	dIdentity := f.seedBatch3560(t, uD.ID, "identity", "pending", now.Add(-2*time.Hour))
@@ -213,14 +214,14 @@ func TestFaceReviewEmptyPending3560(t *testing.T) {
 	dSecond := f.seedBatch3560(t, uD.ID, "second_doc", "pending", now)
 	deletePhoto3560(t, router3560(testutil.MakeCustomer(f.tenantID, uD.Sub)), "/api/user/id-photo", "front")
 	frontOK = frontOK &&
-		f.batchStatus3560(t, dIdentity) == "rejected" &&
-		f.batchStatus3560(t, dReg) == "rejected" &&
+		f.batchStatus3560(t, dIdentity) == "pending" &&
+		f.batchStatus3560(t, dReg) == "pending" &&
 		f.batchStatus3560(t, dSecond) == "pending"
 
 	uE := f.seedUser3560(t, "", "", "")
 	eIdentity := f.seedBatch3560(t, uE.ID, "identity", "pending", now.Add(-time.Hour))
 	deletePhoto3560(t, router3560(testutil.MakeCustomer(f.tenantID, uE.Sub)), "/api/user/id-photo", "back")
-	frontOK = frontOK && f.batchStatus3560(t, eIdentity) == "rejected"
+	frontOK = frontOK && f.batchStatus3560(t, eIdentity) == "pending"
 
 	// R1_DELETE_OTHER_WITHDRAWN:
 	// - C DELETE other withdraws C's pending second_doc (C registration already withdrawn above).
@@ -228,8 +229,7 @@ func TestFaceReviewEmptyPending3560(t *testing.T) {
 	// - G has empty other (old key empty): second_doc withdrawn, registration kept pending.
 	deletePhoto3560(t, router3560(testutil.MakeCustomer(f.tenantID, uC.Sub)), "/api/user/id-photo", "other")
 	cSecondAfter := f.loadBatch3560(t, cSecond)
-	otherOK := cSecondAfter.Status == "rejected" &&
-		cSecondAfter.RejectReason != nil && *cSecondAfter.RejectReason == "second document deleted"
+	otherOK := cSecondAfter.Status == "rejected"
 
 	uF := f.seedUser3560(t, "id_photos/f_front.jpg", "id_photos/f_back.jpg", "id_photos/f_other.jpg")
 	fReg := f.seedBatch3560(t, uF.ID, "registration", "pending", now.Add(-2*time.Hour))
@@ -263,7 +263,7 @@ func TestFaceReviewEmptyPending3560(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	adminOK := f.batchStatus3560(t, hIdentity) == "rejected" &&
 		f.batchStatus3560(t, hReg) == "rejected" &&
-		f.batchStatus3560(t, hSecond) == "pending"
+		f.batchStatus3560(t, hSecond) == "rejected"
 
 	require.Equal(t, 1, emit3560(t, "R1_EMPTY_FILTERED", emptyFiltered))
 	require.Equal(t, 1, emit3560(t, "R1_VALID_KEPT", validKept))

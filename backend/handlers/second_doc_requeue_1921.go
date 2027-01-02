@@ -24,6 +24,7 @@ func RequeueSecondDocBatches(dryRun bool) (int, error) {
 	if err := db.
 		Where("id_photo_other IS NOT NULL AND id_photo_other != ''").
 		Where("id_photo_other_verified = ?", false).
+		Where("face_verified = ?", true).
 		// #2435 D3：已清退（inactive）/已删除用户不再入队；历史队列不自动撤销。
 		Where("status <> ?", "inactive").
 		Where("deleted_at IS NULL").
@@ -36,7 +37,7 @@ func RequeueSecondDocBatches(dryRun bool) (int, error) {
 		// Idempotency: an open/approved second-doc review already exists.
 		var open int64
 		if err := db.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND kind = ? AND status IN ?", user.ID, "second_doc", []string{"pending", "approved"}).
+			Where("user_id = ? AND (status = ? OR (kind = ? AND status = ?))", user.ID, "pending", "second_doc", "approved").
 			Count(&open).Error; err != nil {
 			return count, err
 		}
@@ -48,12 +49,13 @@ func RequeueSecondDocBatches(dryRun bool) (int, error) {
 			user.ID, user.Username)
 		if !dryRun {
 			if err := db.Create(&models.FaceCaptureBatch{
-				ID:          uuid.New().String(),
-				UserID:      user.ID,
-				Status:      "pending",
-				Kind:        "second_doc",
-				SubmittedAt: time.Now(),
-				CreatedAt:   time.Now(),
+				ID:                uuid.New().String(),
+				UserID:            user.ID,
+				Status:            "pending",
+				Kind:              "second_doc",
+				IncludesSecondDoc: true,
+				SubmittedAt:       time.Now(),
+				CreatedAt:         time.Now(),
 			}).Error; err != nil {
 				return count, err
 			}

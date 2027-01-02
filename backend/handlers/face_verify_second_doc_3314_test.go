@@ -83,17 +83,13 @@ func TestDeriveIdVerifyStatus_SecondDocKind_3314(t *testing.T) {
 	u2 := newSecondDocUser3314(t, db, true, true)
 	newBatch3314(t, db, u2.ID, "second_doc", "rejected", now)
 
-	// ③ 人脸 pending（较新）+ second_doc pending（较旧）→ pending_review。
-	// #3328：唯一不变式已收窄为「每 (user_id, kind) 至多一个 pending」
-	// （索引 uq_face_capture_batches_user_kind_pending），因此「人脸待审 +
-	// 第二证件待审」是真实可构造的组合，不需要再用 rejected 占位。
+	// ③ 合并审核 pending（身份证 + 第二证件同一会话）→ pending_review。
+	// #3876：同用户至多一个 pending 会话，第二证件随合并会话审核。
 	u3 := newSecondDocUser3314(t, db, true, true)
-	newBatch3314(t, db, u3.ID, "second_doc", "pending", now.Add(-2*time.Hour))
 	newBatch3314(t, db, u3.ID, "registration", "pending", now)
 
 	// ④ 人脸 rejected（较新）+ second_doc pending（较旧）→ rejected。
 	u4 := newSecondDocUser3314(t, db, true, true)
-	newBatch3314(t, db, u4.ID, "second_doc", "pending", now.Add(-2*time.Hour))
 	newBatch3314(t, db, u4.ID, "registration", "rejected", now)
 
 	// ⑤ 存量 kind='' 的 pending 批次仍按人脸批次处理 → pending_review。
@@ -201,7 +197,7 @@ func TestCheckIdentityForOrder_SecondDocPending_3314(t *testing.T) {
 	code2, msg2, reasons2 := CheckIdentityForOrder(db, u2.ID)
 	require.Equal(t, BIZNeedIdentity, code2)
 	require.Equal(t, msgReview, msg2)
-	require.Equal(t, []string{"not_verified"}, reasons2)
+	require.Equal(t, []string{"not_verified", "id_review_pending"}, reasons2)
 
 	emitToken3314("G1_SECOND_DOC_ONLY_CODE", code1)
 	emitToken3314("G2_SECOND_DOC_ONLY_MSG_BASE", flagStat3314(msg1 == msgBase))

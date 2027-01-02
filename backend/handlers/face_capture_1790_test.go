@@ -91,12 +91,12 @@ func TestFaceCapture_Submit_StoresBatchAndFile(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
-	require.Equal(t, "pending", resp.Data.Status)
+	require.Equal(t, "draft", resp.Data.Status)
 
 	// 批次落库。
 	var batch models.FaceCaptureBatch
 	require.NoError(t, db.Where("id = ?", resp.Data.BatchID).First(&batch).Error)
-	require.Equal(t, "pending", batch.Status)
+	require.Equal(t, "draft", batch.Status)
 
 	// media_assets 注册（source_type=face_capture, source_id=batch_id）。
 	var asset models.MediaAsset
@@ -174,18 +174,16 @@ func TestFaceCapture_Resubmit_InvalidatesOldPending(t *testing.T) {
 	batch1 := submit()
 	batch2 := submit()
 
-	var oldBatch, newBatch models.FaceCaptureBatch
-	require.NoError(t, db.Where("id = ?", batch1).First(&oldBatch).Error)
-	require.NoError(t, db.Where("id = ?", batch2).First(&newBatch).Error)
-	require.Equal(t, "rejected", oldBatch.Status, "old pending invalidated")
-	require.NotNil(t, oldBatch.RejectReason)
-	require.Equal(t, "已重新提交", *oldBatch.RejectReason)
-	require.Equal(t, "pending", newBatch.Status, "new batch pending")
-
-	// 仅一个 pending 人脸批次存活（kind 级不变式；本夹具无 second_doc 批次，#3328）。
-	var pendingCount int64
-	db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", oldBatch.UserID, "pending").Count(&pendingCount)
-	require.Equal(t, int64(1), pendingCount)
+	// #3876: uploads stay as a single draft; re-upload reuses that draft.
+	require.Equal(t, batch1, batch2, "re-upload reuses active draft batch")
+	var draftBatch models.FaceCaptureBatch
+	require.NoError(t, db.Where("id = ?", batch1).First(&draftBatch).Error)
+	require.Equal(t, "draft", draftBatch.Status, "upload stays draft")
+	var pendingCount, draftCount int64
+	db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", draftBatch.UserID, "pending").Count(&pendingCount)
+	db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", draftBatch.UserID, "draft").Count(&draftCount)
+	require.Equal(t, int64(0), pendingCount, "upload must not create pending")
+	require.Equal(t, int64(1), draftCount, "single active draft")
 }
 
 // TestFaceCapture_AppendVideo_AfterImage (#1792 修复): weapp 分离上传——
@@ -238,14 +236,14 @@ func TestFaceCapture_AppendVideo_AfterImage(t *testing.T) {
 	require.Equal(t, 20000, resp2.Code)
 	require.Equal(t, batchID, resp2.Data.BatchID, "video appended to same batch, not a new one")
 
-	// 批次仍 pending 且仅一个（追加不创建新批次）。
-	var pendingCount int64
+	// 批次仍 draft 且仅一个（追加不创建新批次）。
+	var draftCount int64
 	db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", func() string {
 		var u models.User
 		db.Where("iam_sub = ?", iamSub).First(&u)
 		return u.ID
-	}(), "pending").Count(&pendingCount)
-	require.Equal(t, int64(1), pendingCount, "append mode does not create a new batch")
+	}(), "draft").Count(&draftCount)
+	require.Equal(t, int64(1), draftCount, "append mode does not create a new batch")
 
 	// 该批次下两个 asset（image + video）。
 	var assetCount int64

@@ -52,7 +52,7 @@ func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverE
 	}
 
 	var user models.User
-	if err := db.Select("id_photo_front, id_photo_back, face_verified, id_photo_other, id_photo_other_verified, id_photo_other_type").
+	if err := db.Select("id, id_photo_front, id_photo_back, face_verified, id_photo_other, id_photo_other_verified, id_photo_other_type").
 		First(&user, "id = ?", userID).Error; err != nil {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "user_not_found")
@@ -62,11 +62,10 @@ func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverE
 	result.IdentityType = user.IdPhotoOtherType
 	result.FaceVerified = user.FaceVerified
 	result.IdPhotoOtherVerified = user.IdPhotoOtherVerified
-	// #3171 D1: 身份证正反面齐全才算实名证件就绪（缺任一面只报一次原因）。
-	// #3827: 已认证用户审核完成后正反面已清理，仍视为证件就绪。
 	result.IdCardReady = user.FaceVerified ||
 		(depositWaiverPhotoPresent(user.IdPhotoFront) && depositWaiverPhotoPresent(user.IdPhotoBack))
 
+	scenario, _, copyKey := deriveIdentityScenario(db, &user)
 	if !result.IdCardReady {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "id_card_photos_missing")
@@ -75,7 +74,25 @@ func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverE
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "face_not_verified")
 	}
-	// #3171: 第二证件不再区分类型，但必须先上传且经员工审核。
+	if scenario == IdentityScenarioComplete {
+		return result
+	}
+	if scenario == IdentityScenarioSecondDocNone {
+		result.Eligible = false
+		result.Reasons = append(result.Reasons, "second_doc_missing")
+		return result
+	}
+	if scenario == IdentityScenarioSecondDocPending {
+		result.Eligible = false
+		result.Reasons = append(result.Reasons, "second_doc_not_verified")
+		switch copyKey {
+		case "second_doc_review_pending":
+			result.Reasons = append(result.Reasons, "second_doc_pending")
+		case "second_doc_review_rejected":
+			result.Reasons = append(result.Reasons, "second_doc_rejected")
+		}
+		return result
+	}
 	if !depositWaiverPhotoPresent(user.IdPhotoOther) {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "second_doc_missing")
@@ -96,7 +113,9 @@ var depositWaiverEligibilityMessage = []struct {
 	{"user_not_found", "免押资格校验失败：未找到您的用户资料，请先完善账户信息"},
 	{"id_card_photos_missing", "零押金租赁需先上传身份证正反面照片"},
 	{"face_not_verified", "零押金租赁需先完成实名认证"},
-	{"second_doc_missing", "零押金租赁需先上传第二证件照片"},
+	{"second_doc_missing", "请先上传第二证件照片并选择类型"},
+	{"second_doc_pending", "第二证件照审核中，请等待审核通过"},
+	{"second_doc_rejected", "第二证件审核未通过，请重新提交"},
 	{"second_doc_not_verified", "零押金租赁需先完成第二证件审核"},
 }
 
@@ -115,7 +134,7 @@ func depositWaiverMessageFor(reasons []string) (string, bool) {
 
 // checkDepositWaiverEligibility is the order-creation gate: returns the
 // business code 40301 + message + machine-readable reasons when the user does
-// not qualify (#3171). Callers respond with HTTP 403 and body code 40301.
+// not qualify (#3171). Only scenario 5 passes.
 func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string, []string) {
 	e := EvaluateDepositWaiverEligibility(db, userID)
 	if e.Eligible {
@@ -123,7 +142,6 @@ func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string, []s
 	}
 	msg, ok := depositWaiverMessageFor(e.Reasons)
 	if !ok {
-		// Fail closed: an unmapped reason must never render an empty message.
 		msg = "免押资格校验失败：请先完善证件与实名认证信息"
 	}
 	return 40301, msg, e.Reasons

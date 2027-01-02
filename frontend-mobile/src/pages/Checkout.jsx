@@ -430,7 +430,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
 
       <View className="p-4">
         {/* #1792 T4: 核身警告条（仅警告不阻断提交） */}
-        <VerifyWarningBar status={user?.id_verify_status || ''} navigate={navigate} />
+        <VerifyWarningBar status={user?.id_verify_status || ''} scenario={user?.identity_scenario} substate={user?.identity_scenario_substate || ''} second_doc_status={user?.id_photo_other_status || ''} navigate={navigate} />
         <View className="mb-3">
           <Text className="font-black text-black">{t("租赁乐器")}</Text>
           <View className="flex gap-3 mt-2">
@@ -1028,7 +1028,7 @@ function BatchCheckout({ navigate }) {
       >
         {/* #1792 T4: 核身警告条（仅警告不阻断提交） */}
         <View className="px-4 pt-3">
-          <VerifyWarningBar status={user?.id_verify_status || ''} navigate={navigate} />
+          <VerifyWarningBar status={user?.id_verify_status || ''} scenario={user?.identity_scenario} substate={user?.identity_scenario_substate || ''} second_doc_status={user?.id_photo_other_status || ''} navigate={navigate} />
         </View>
         <View className="p-4 m-4 bg-white rounded-2xl shadow-sm border border-zinc-100 flex flex-col items-center">
           <View className="text-center">

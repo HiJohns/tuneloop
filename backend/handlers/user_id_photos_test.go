@@ -164,7 +164,7 @@ func TestUploadIDPhoto_SecondDocTriggersReview(t *testing.T) {
 
 	// 用户已有「已认证」第二证件状态 —— 上传新照必须重置。
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
-		Update("id_photo_other_verified", true).Error)
+		Updates(map[string]interface{}{"id_photo_other_verified": true, "face_verified": true}).Error)
 	// 夹具补齐 #2039 前置：第二证件以身份证正反面为前提，否则 40902 no_id_photo。
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
 		Updates(map[string]interface{}{"id_photo_front": "front.jpg", "id_photo_back": "back.jpg"}).Error)
@@ -182,9 +182,8 @@ func TestUploadIDPhoto_SecondDocTriggersReview(t *testing.T) {
 	var out map[string]interface{}
 	require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &out))
 	assert.Equal(t, float64(20000), out["code"])
-	// #1924 计划要求的响应提示「已提交审核」。
 	msg, _ := out["message"].(string)
-	assert.Contains(t, msg, "已提交审核")
+	assert.Equal(t, "照片已上传", msg)
 
 	var user models.User
 	require.NoError(t, db.Where("id = ?", userID).First(&user).Error)
@@ -276,6 +275,9 @@ func TestIdPhotoAdminUploadDelete(t *testing.T) {
 
 func TestEnsureSecondDocBatch2305_Idempotent(t *testing.T) {
 	db, _, userID := setupIdPhotoTestDB(t)
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+		"face_verified": true, "id_photo_other": "id_photos/other.jpg",
+	}).Error)
 	ensureSecondDocBatch(db, userID)
 	ensureSecondDocBatch(db, userID)
 	var n int64
@@ -295,7 +297,7 @@ func TestSyncLocalUserAndRewards2305_CreatesSecondDocBatch(t *testing.T) {
 	var n int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status = ?", u.ID, "second_doc", "pending").Count(&n).Error)
-	assert.EqualValues(t, 1, n)
+	assert.EqualValues(t, 0, n, "registration completion no longer auto-creates second_doc pending")
 }
 
 func TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch(t *testing.T) {
@@ -319,8 +321,7 @@ func TestDeleteIdPhotoOther2305_ClearsAndRejectsBatch(t *testing.T) {
 	var user models.User
 	require.NoError(t, db.First(&user, "id = ?", userID).Error)
 	assert.True(t, user.IdPhotoOther == nil || *user.IdPhotoOther == "")
-	assert.NotNil(t, user.IdPhotoOtherType)
-	assert.Equal(t, "student", *user.IdPhotoOtherType)
+	assert.Nil(t, user.IdPhotoOtherType)
 	assert.False(t, user.IdPhotoOtherVerified)
 	assert.Nil(t, user.IntroLetterURL)
 

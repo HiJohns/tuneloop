@@ -178,6 +178,8 @@ func router3836(actor testutil.TestActor) *gin.Engine {
 	router.PUT("/api/admin/user-management/:id", mgmt.Update)
 	router.POST("/api/user/face-capture", face.SubmitFaceCapture)
 	router.GET("/api/user/face-capture/status", face.GetFaceCaptureStatus)
+	router.POST("/api/user/identity/submit", SubmitIdentityReview)
+	router.POST("/api/admin/face-review/:batchId/open", review.OpenSession)
 	router.POST("/api/admin/face-review/:batchId", review.Review)
 	router.GET("/api/admin/face-review/queue", review.Queue)
 	return router
@@ -229,15 +231,10 @@ func getUsersMe3836(t *testing.T, router *gin.Engine) map[string]interface{} {
 
 func approve3836(t *testing.T, router *gin.Engine, batchID string) (int, string) {
 	t.Helper()
-	raw, err := json.Marshal(map[string]interface{}{
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{
 		"action":               "approve",
 		"name_matches_id_card": true,
 	})
-	require.NoError(t, err)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	return w.Code, w.Body.String()
 }
 
@@ -293,6 +290,13 @@ func TestIdentityReverify3836StateMachine(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(captureW.Body.Bytes(), &captureResp))
 	require.NotEmpty(t, captureResp.Data.BatchID)
+	// #3876: upload stays draft; explicit submit creates the pending session.
+	meDraft := getUsersMe3836(t, customerRouter)
+	require.Equal(t, IdVerifyStatusUploaded, meDraft["id_verify_status"])
+	subReq := httptest.NewRequest(http.MethodPost, "/api/user/identity/submit", nil)
+	subW := httptest.NewRecorder()
+	customerRouter.ServeHTTP(subW, subReq)
+	require.Equal(t, http.StatusOK, subW.Code, subW.Body.String())
 	meCaptured := getUsersMe3836(t, customerRouter)
 	newCapturePending := meCaptured["id_verify_status"] == IdVerifyStatusPendingReview
 
@@ -412,13 +416,17 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 	now := time.Now()
 
 	// Queue hides legacy pending identity rows and excludes them from total.
+	// #3876 single-pending invariant: legacy identity and merged sessions live on
+	// separate users so only the visible merged registration row is counted.
 	uQ := f.seedUser3836(t, false, "id_photos/q-front.jpg", "id_photos/q-back.jpg")
 	require.NoError(t, f.db.Model(&models.User{}).Where("id = ?", uQ.ID).Updates(map[string]interface{}{
 		"id_photo_other": "id_photos/q-other.jpg", "id_photo_other_type": "student",
 	}).Error)
-	identityBatch := f.seedBatch3836(t, uQ.ID, IdentityReviewKind, "pending", "", now.Add(-3*time.Hour))
 	regBatch := f.seedBatch3836(t, uQ.ID, "registration", "pending", "", now.Add(-2*time.Hour))
-	secondBatch := f.seedBatch3836(t, uQ.ID, "second_doc", "pending", "", now.Add(-time.Hour))
+	require.NoError(t, f.db.Model(&models.FaceCaptureBatch{}).Where("id = ?", regBatch).
+		Update("includes_second_doc", true).Error)
+	uLegacy := f.seedUser3836(t, false, "id_photos/q-legacy-front.jpg", "id_photos/q-legacy-back.jpg")
+	identityBatch := f.seedBatch3836(t, uLegacy.ID, IdentityReviewKind, "pending", "", now.Add(-3*time.Hour))
 
 	adminRouter := router3836(testutil.MakeSiteAdmin(f.tenantID, f.orgID, uuid.New().String()))
 	qReq := httptest.NewRequest(http.MethodGet, "/api/admin/face-review/queue?page=1&page_size=50", nil)
@@ -443,8 +451,8 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 			present[row.BatchID] = true
 		}
 	}
-	hidesIdentity := !present[identityBatch] && present[regBatch] && present[secondBatch]
-	totalExcludes := qResp.Data.Total == 2 && len(qResp.Data.List) == 2
+	hidesIdentity := !present[identityBatch] && present[regBatch]
+	totalExcludes := qResp.Data.Total == 1 && len(qResp.Data.List) == 1
 	emit3836(t, "QUEUE_HIDES_IDENTITY", int3836(hidesIdentity))
 	emit3836(t, "QUEUE_TOTAL_EXCLUDES_IDENTITY", int3836(totalExcludes))
 
@@ -453,7 +461,7 @@ func TestIdentityReverify3836LegacyCleanupConsistency(t *testing.T) {
 	b := f.loadBatch3836(t, identityBatch)
 	cleanupRejected := n1 == 1 && b.Status == "rejected" &&
 		b.RejectReason != nil && *b.RejectReason == identityReviewSupersededRejectReason &&
-		f.loadBatch3836(t, regBatch).Status == "pending" && f.loadBatch3836(t, secondBatch).Status == "pending"
+		f.loadBatch3836(t, regBatch).Status == "pending"
 	emit3836(t, "LEGACY_IDENTITY_CLEANUP_REJECTED", int3836(cleanupRejected))
 
 	n2, err := WithdrawLegacyIdentityReviewBatches(f.db)

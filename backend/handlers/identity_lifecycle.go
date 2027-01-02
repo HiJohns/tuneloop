@@ -23,10 +23,15 @@ const (
 	identityInfoInvalidatedBatchRejectReason = "身份信息已变更，请重新采集"
 	secondDocDeletedRejectReason             = "second document deleted"
 	faceBatchResubmittedRejectReason         = "已重新提交"
+	// #3876 merged-session automatic reasons (never shown as a real rejection).
+	identityPrimaryDeletedRejectReason   = "identity_primary_deleted"
+	mergedIntoPrimaryRejectReason        = "merged_into_primary_review"
+	secondDocRequiresPrimaryRejectReason = "second_doc_requires_primary"
+	identityLegacyCancelledRejectReason  = "identity_review_legacy_cancelled"
 )
 
 // faceBatchAutoRejectReasons are automatic/non-review rejection reasons that
-// must never participate in status derivation (#3517/#3827).
+// must never participate in status derivation (#3517/#3827/#3876).
 func faceBatchAutoRejectReasons() []string {
 	return []string{
 		identityInvalidationBatchRejectReason,
@@ -34,14 +39,22 @@ func faceBatchAutoRejectReasons() []string {
 		faceReviewEmptyMaterialRejectReason,
 		secondDocDeletedRejectReason,
 		faceBatchResubmittedRejectReason,
+		identityPrimaryDeletedRejectReason,
+		mergedIntoPrimaryRejectReason,
+		secondDocRequiresPrimaryRejectReason,
+		identityLegacyCancelledRejectReason,
+		"证件照被管理员拒绝，请重新提交",
 	}
 }
 
 // faceBatchExcludeInvalidatedPredicate excludes rejected batches whose
 // reject_reason marks an automatic invalidation/withdrawal (not a real reviewer
-// rejection). Kept as a shared SQL fragment so single and bulk derivation
-// stay in lockstep (#3517/#3827).
-const faceBatchExcludeInvalidatedPredicate = "NOT (status = ? AND COALESCE(reject_reason, '') IN (?, ?, ?, ?, ?))"
+// rejection). Built dynamically so all automatic reasons stay in lockstep.
+var faceBatchExcludeInvalidatedPredicate = func() string {
+	reasons := faceBatchAutoRejectReasons()
+	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(reasons)), ", ")
+	return "NOT (status = ? AND COALESCE(reject_reason, '') IN (" + placeholders + "))"
+}()
 
 func faceBatchExcludeInvalidatedArgs() []interface{} {
 	args := make([]interface{}, 0, 1+len(faceBatchAutoRejectReasons()))
@@ -75,25 +88,70 @@ func normalizeAuditTenantID(tenantID string) string {
 	return tenantID
 }
 
-// invalidatePrimaryIdentity clears the real-name verification state and writes
-// the audit trail inside the caller's transaction (#3161). Any failure rolls the
-// whole upload/delete back so a changed photo can never keep an old verified
-// flag. It also rejects pending registration capture batches so staff cannot
-// approve an old selfie batch after the document changed.
+// clearReviewTokenTx clears the review session token state for every pending
+// session of a user. Called in the same transaction as any material change.
+func clearReviewTokenTx(tx *gorm.DB, userID string) error {
+	if err := tx.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND status = ?", userID, "pending").
+		Updates(map[string]interface{}{
+			"review_session_token_hash": nil,
+			"review_session_expires_at": nil,
+			"review_opened_at":          nil,
+			"reviewer_id":               nil,
+		}).Error; err != nil {
+		return fmt.Errorf("clear review token: %w", err)
+	}
+	return nil
+}
+
+// deleteFaceCaptureMediaForUserTx removes face-capture media_assets rows for a
+// user during primary-identity invalidation (selfie/video must not survive).
+func deleteFaceCaptureMediaForUserTx(tx *gorm.DB, userID string) error {
+	if err := tx.Exec(`DELETE FROM media_assets
+		WHERE source_type = ? AND source_id IN (
+			SELECT id::text FROM face_capture_batches WHERE user_id = ?
+		)`, services.SourceTypeFaceCapture, userID).Error; err != nil {
+		return fmt.Errorf("delete face capture media: %w", err)
+	}
+	return nil
+}
+
+// invalidatePrimaryIdentity clears the real-name verification state, cascades
+// second-certificate verification, cancels every pending merged session, clears
+// tokens, removes selfie/video media and writes the audit trail inside the
+// caller's transaction (#3161/#3876).
 func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string, verifiedBefore bool) error {
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 		"face_verified":      false,
 		"face_verify_method": nil,
 		"face_verified_at":   nil,
+		// Second document photo/type are retained but certification is revoked.
+		"id_photo_other_verified": false,
 	}).Error; err != nil {
 		return fmt.Errorf("invalidate primary identity: clear verification: %w", err)
 	}
 
-	if err := rejectPendingFaceBatches(tx, userID, identityInvalidationBatchRejectReason); err != nil {
+	reason := identityInvalidationReason(side, verb)
+	batchReason := identityInvalidationBatchRejectReason
+	if verb == "deleted" {
+		batchReason = identityPrimaryDeletedRejectReason
+	}
+	if err := tx.Model(&models.FaceCaptureBatch{}).
+		Where("user_id = ? AND status = ?", userID, "pending").
+		Updates(map[string]interface{}{
+			"status":                    "rejected",
+			"reject_reason":             batchReason,
+			"review_session_token_hash": nil,
+			"review_session_expires_at": nil,
+			"review_opened_at":          nil,
+			"reviewer_id":               nil,
+		}).Error; err != nil {
+		return fmt.Errorf("invalidate primary identity: %w", err)
+	}
+	if err := deleteFaceCaptureMediaForUserTx(tx, userID); err != nil {
 		return fmt.Errorf("invalidate primary identity: %w", err)
 	}
 
-	reason := identityInvalidationReason(side, verb)
 	raw, err := json.Marshal(map[string]interface{}{
 		"reason":          reason,
 		"side":            side,
@@ -119,13 +177,188 @@ func invalidatePrimaryIdentity(tx *gorm.DB, userID, tenantID, side, verb string,
 }
 
 // rejectPendingFaceBatches rejects pending face batches while keeping pending
-// second_doc batches untouched (#3314/#3517).
+// second_doc batches untouched (#3314/#3517). It also clears review tokens on
+// all pending sessions because identity information changed.
 func rejectPendingFaceBatches(tx *gorm.DB, userID, reason string) error {
 	if err := tx.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
 			userID, "pending", faceCaptureKindSecondDoc).
-		Updates(map[string]interface{}{"status": "rejected", "reject_reason": reason}).Error; err != nil {
+		Updates(map[string]interface{}{
+			"status":                    "rejected",
+			"reject_reason":             reason,
+			"review_session_token_hash": nil,
+			"review_session_expires_at": nil,
+			"review_opened_at":          nil,
+			"reviewer_id":               nil,
+		}).Error; err != nil {
 		return fmt.Errorf("reject pending face batches: %w", err)
+	}
+	if err := clearReviewTokenTx(tx, userID); err != nil {
+		return err
+	}
+	return nil
+}
+
+// onSecondDocDeletedTx applies the unified second-document delete cascade.
+// It clears photo + type + verification, downgrades a pending merged session to
+// primary-only, cancels a pending second-only session, and clears tokens.
+// The caller handles physical file deletion and user notification.
+func onSecondDocDeletedTx(tx *gorm.DB, userID, tenantID string) error {
+	var u models.User
+	if err := tx.Select("id, tenant_id, face_verified, id_photo_front, id_photo_other_type").
+		Where("id = ?", userID).First(&u).Error; err != nil {
+		return fmt.Errorf("second doc delete: load user: %w", err)
+	}
+	updates := map[string]interface{}{
+		"id_photo_other":          "",
+		"id_photo_other_type":     nil,
+		"intro_letter_url":        nil,
+		"id_photo_other_verified": false,
+		"updated_at":              time.Now(),
+	}
+	// Preserve #3825 D17 retained-front cleanup on delete second doc when primary verified.
+	if u.FaceVerified && u.IdPhotoFront != nil && strings.TrimSpace(*u.IdPhotoFront) != "" {
+		updates["id_photo_front"] = ""
+	}
+	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+		return fmt.Errorf("second doc delete: update user: %w", err)
+	}
+
+	var pending []models.FaceCaptureBatch
+	if err := tx.Where("user_id = ? AND status = ?", userID, "pending").Find(&pending).Error; err != nil {
+		return fmt.Errorf("second doc delete: load pending sessions: %w", err)
+	}
+	for _, b := range pending {
+		if b.Kind == faceCaptureKindSecondDoc {
+			if err := tx.Model(&models.FaceCaptureBatch{}).Where("id = ?", b.ID).Updates(map[string]interface{}{
+				"status":                    "rejected",
+				"reject_reason":             secondDocDeletedRejectReason,
+				"review_session_token_hash": nil,
+				"review_session_expires_at": nil,
+				"review_opened_at":          nil,
+				"reviewer_id":               nil,
+			}).Error; err != nil {
+				return fmt.Errorf("second doc delete: cancel second session: %w", err)
+			}
+			continue
+		}
+		// Merged primary session: downgrade to primary-only, keep pending and materials.
+		if err := tx.Model(&models.FaceCaptureBatch{}).Where("id = ?", b.ID).Updates(map[string]interface{}{
+			"includes_second_doc":       false,
+			"review_session_token_hash": nil,
+			"review_session_expires_at": nil,
+			"review_opened_at":          nil,
+			"reviewer_id":               nil,
+		}).Error; err != nil {
+			return fmt.Errorf("second doc delete: downgrade merged session: %w", err)
+		}
+	}
+	details, _ := json.Marshal(map[string]interface{}{
+		"reason":          "id_photo_other_deleted",
+		"cleared_type":    trimmedDeref(u.IdPhotoOtherType),
+		"verified_before": false,
+	})
+	detailStr := string(details)
+	if err := tx.Create(&models.AuditLog{
+		ID:           uuid.New().String(),
+		TenantID:     normalizeAuditTenantID(tenantID),
+		UserID:       userID,
+		Action:       "identity_second_doc_deleted",
+		ResourceType: "user",
+		ResourceID:   userID,
+		Details:      &detailStr,
+		CreatedAt:    time.Now(),
+	}).Error; err != nil {
+		return fmt.Errorf("second doc delete: write audit: %w", err)
+	}
+	return nil
+}
+
+// onSecondDocReplacedTx applies the unified second-document replace/upload
+// cascade. When primary is already verified it creates a single pending
+// second_doc session (cancelling any old second_doc pending); when primary is
+// not verified it only saves draft (no new pending session).
+func onSecondDocReplacedTx(tx *gorm.DB, userID, tenantID, secondDocType string) error {
+	var u models.User
+	if err := tx.Select("id, tenant_id, face_verified, id_photo_other, id_photo_other_verified").
+		Where("id = ?", userID).First(&u).Error; err != nil {
+		return fmt.Errorf("second doc replace: load user: %w", err)
+	}
+	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+		"id_photo_other_verified": false,
+		"id_photo_other_type":     secondDocType,
+		"updated_at":              time.Now(),
+	}).Error; err != nil {
+		return fmt.Errorf("second doc replace: update user: %w", err)
+	}
+
+	var pending []models.FaceCaptureBatch
+	if err := tx.Where("user_id = ? AND status = ?", userID, "pending").Find(&pending).Error; err != nil {
+		return fmt.Errorf("second doc replace: load pending: %w", err)
+	}
+	mergedPending := false
+	for _, b := range pending {
+		if b.Kind != faceCaptureKindSecondDoc {
+			// Existing merged primary session: include (or keep including) second doc,
+			// clear token so reviewer must reopen with fresh materials.
+			if err := tx.Model(&models.FaceCaptureBatch{}).Where("id = ?", b.ID).Updates(map[string]interface{}{
+				"includes_second_doc":       true,
+				"review_session_token_hash": nil,
+				"review_session_expires_at": nil,
+				"review_opened_at":          nil,
+				"reviewer_id":               nil,
+			}).Error; err != nil {
+				return fmt.Errorf("second doc replace: update merged session: %w", err)
+			}
+			mergedPending = true
+		} else {
+			// Old second_doc pending is cancelled and will be superseded below.
+			if err := tx.Model(&models.FaceCaptureBatch{}).Where("id = ?", b.ID).Updates(map[string]interface{}{
+				"status":                    "rejected",
+				"reject_reason":             faceBatchResubmittedRejectReason,
+				"review_session_token_hash": nil,
+				"review_session_expires_at": nil,
+				"review_opened_at":          nil,
+				"reviewer_id":               nil,
+			}).Error; err != nil {
+				return fmt.Errorf("second doc replace: cancel old second session: %w", err)
+			}
+		}
+	}
+	if !u.FaceVerified || mergedPending {
+		if err := clearReviewTokenTx(tx, userID); err != nil {
+			return err
+		}
+		return nil
+	}
+	// Primary verified: auto-create a single pending second_doc session.
+	if err := tx.Create(&models.FaceCaptureBatch{
+		ID:                uuid.New().String(),
+		UserID:            userID,
+		Status:            "pending",
+		Kind:              faceCaptureKindSecondDoc,
+		IncludesSecondDoc: true,
+		SubmittedAt:       time.Now(),
+		CreatedAt:         time.Now(),
+	}).Error; err != nil {
+		return fmt.Errorf("second doc replace: create second session: %w", err)
+	}
+	details, _ := json.Marshal(map[string]interface{}{
+		"reason":          "id_photo_other_changed",
+		"second_doc_type": secondDocType,
+	})
+	detailStr := string(details)
+	if err := tx.Create(&models.AuditLog{
+		ID:           uuid.New().String(),
+		TenantID:     normalizeAuditTenantID(tenantID),
+		UserID:       userID,
+		Action:       "identity_second_doc_changed",
+		ResourceType: "user",
+		ResourceID:   userID,
+		Details:      &detailStr,
+		CreatedAt:    time.Now(),
+	}).Error; err != nil {
+		return fmt.Errorf("second doc replace: write audit: %w", err)
 	}
 	return nil
 }

@@ -61,13 +61,26 @@ type User struct {
 type FaceCaptureBatch struct {
 	ID           string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	UserID       string     `gorm:"type:uuid;not null;index:idx_face_capture_batches_user" json:"user_id"`
-	Status       string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`    // pending/approved/rejected
-	Kind         string     `gorm:"type:varchar(20);not null;default:'registration'" json:"kind"` // #1924: registration / second_doc
+	Status       string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`    // draft/pending/approved/rejected
+	Kind         string     `gorm:"type:varchar(20);not null;default:'registration'" json:"kind"` // #1924: registration / second_doc (+ legacy identity)
 	RejectReason *string    `gorm:"type:text" json:"reject_reason,omitempty"`
 	SubmittedAt  time.Time  `gorm:"not null;default:now()" json:"submitted_at"`
 	ReviewedBy   *string    `gorm:"type:varchar(255)" json:"reviewed_by,omitempty"` // 平台员工（本地 users 缓存 name/ID）
 	ReviewedAt   *time.Time `json:"reviewed_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
+
+	// #3876 merged identity review session + row-level decisions + token CAS.
+	IncludesSecondDoc      bool       `gorm:"column:includes_second_doc;not null;default:false" json:"includes_second_doc"`
+	ReviewSessionTokenHash *string    `gorm:"column:review_session_token_hash;type:varchar(64)" json:"-"`
+	ReviewSessionExpiresAt *time.Time `gorm:"column:review_session_expires_at" json:"review_session_expires_at,omitempty"`
+	ReviewerID             *string    `gorm:"column:reviewer_id;type:varchar(255)" json:"reviewer_id,omitempty"`
+	ReviewOpenedAt         *time.Time `gorm:"column:review_opened_at" json:"review_opened_at,omitempty"`
+	PrimaryDecision        *string    `gorm:"column:primary_decision;type:varchar(16)" json:"primary_decision,omitempty"`
+	SecondDocDecision      *string    `gorm:"column:second_doc_decision;type:varchar(16)" json:"second_doc_decision,omitempty"`
+	PrimaryRejectCode      *string    `gorm:"column:primary_reject_code;type:varchar(40)" json:"primary_reject_code,omitempty"`
+	PrimaryRejectReason    *string    `gorm:"column:primary_reject_reason;type:text" json:"primary_reject_reason,omitempty"`
+	SecondDocRejectCode    *string    `gorm:"column:second_doc_reject_code;type:varchar(40)" json:"second_doc_reject_code,omitempty"`
+	SecondDocRejectReason  *string    `gorm:"column:second_doc_reject_reason;type:text" json:"second_doc_reject_reason,omitempty"`
 }
 
 type Category struct {

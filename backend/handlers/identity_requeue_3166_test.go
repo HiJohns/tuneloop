@@ -381,16 +381,12 @@ func TestIdentityRequeueClosure3166(t *testing.T) {
 		c.Request = c.Request.WithContext(adminActor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
+	adminRouter.POST("/api/admin/face-review/:batchId/open", (&FaceReviewHandler{}).OpenSession)
 	adminRouter.POST("/api/admin/face-review/:batchId", (&FaceReviewHandler{}).Review)
-	reviewBody, err := json.Marshal(map[string]interface{}{
+	reviewW := postReviewCompat3876(t, adminRouter, batchID, map[string]interface{}{
 		"action":               "approve",
 		"name_matches_id_card": true,
 	})
-	require.NoError(t, err)
-	reviewReq := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, bytes.NewReader(reviewBody))
-	reviewReq.Header.Set("Content-Type", "application/json")
-	reviewW := httptest.NewRecorder()
-	adminRouter.ServeHTTP(reviewW, reviewReq)
 	require.Equal(t, http.StatusOK, reviewW.Code, reviewW.Body.String())
 
 	var u models.User

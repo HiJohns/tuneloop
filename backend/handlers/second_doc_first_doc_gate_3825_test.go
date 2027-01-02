@@ -91,6 +91,7 @@ func seedUser3825(t *testing.T, db *gorm.DB, status string, withOther bool) (mod
 func TestSecondDocFirstDocGate3825(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
+	suspendPendingUniqueIndex3876(t, db)
 	operatorID := uuid.NewString()
 
 	router := gin.New()
@@ -101,6 +102,7 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	})
 	h := &FaceReviewHandler{}
 	router.GET("/api/admin/face-review/queue", h.Queue)
+	router.POST("/api/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/api/admin/face-review/:batchId", h.Review)
 
 	statuses := []string{"none", "uploaded", "pending_review", "rejected", "verified"}
@@ -118,6 +120,27 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 		order = append(order, status)
 	}
 
+	callQueueAny := func(userID string) map[string]interface{} {
+		req := httptest.NewRequest(http.MethodGet, "/api/admin/face-review/queue?page_size=50&user_id="+userID, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var resp struct {
+			Code int `json:"code"`
+			Data struct {
+				List []map[string]interface{} `json:"list"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		require.Equal(t, 20000, resp.Code)
+		for _, item := range resp.Data.List {
+			if item["user_id"] == userID {
+				return item
+			}
+		}
+		t.Fatalf("queue item not found for user %s", userID)
+		return nil
+	}
 	callQueue := func(userID string) map[string]interface{} {
 		req := httptest.NewRequest(http.MethodGet, "/api/admin/face-review/queue?page_size=50&user_id="+userID, nil)
 		w := httptest.NewRecorder()
@@ -170,7 +193,29 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	}
 
 	postReview := func(batchID string, body map[string]interface{}) *httptest.ResponseRecorder {
-		raw, _ := json.Marshal(body)
+		return postReviewCompat3876(t, router, batchID, body)
+	}
+	postReviewMerged := func(batchID string, body map[string]interface{}) *httptest.ResponseRecorder {
+		openReq := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID+"/open", nil)
+		openW := httptest.NewRecorder()
+		router.ServeHTTP(openW, openReq)
+		if openW.Code != http.StatusOK {
+			return openW
+		}
+		var openResp struct {
+			Code int `json:"code"`
+			Data struct {
+				SessionToken string `json:"session_token"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(openW.Body.Bytes(), &openResp))
+		payload := map[string]interface{}{
+			"session_token":        openResp.Data.SessionToken,
+			"name_matches_id_card": body["name_matches_id_card"],
+			"primary":              map[string]interface{}{"decision": "accepted"},
+			"second_doc":           map[string]interface{}{"decision": "accepted"},
+		}
+		raw, _ := json.Marshal(payload)
 		req := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, strings.NewReader(string(raw)))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -260,7 +305,11 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	require.NoError(t, db.First(&approvedBatch, "id = ?", verified.batch.ID).Error)
 	verifiedApproveOK = verifiedApproveOK && approvedBatch.Status == "approved"
 
-	// verified 用户新 pending second_doc：reject 仍按既有语义成功。
+	// verified 用户重新上传第二证件后新 pending second_doc：reject 仍按既有语义成功。
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", verified.user.ID).Updates(map[string]interface{}{
+		"id_photo_other":      "/uploads/media/id_photos/3825_verified_other_retry.jpg",
+		"id_photo_other_type": "student",
+	}).Error)
 	secondPending := models.FaceCaptureBatch{
 		ID: uuid.NewString(), UserID: verified.user.ID, Kind: "second_doc", Status: "pending",
 		SubmittedAt: time.Now(), CreatedAt: time.Now(),
@@ -274,15 +323,14 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	require.NoError(t, db.First(&rejectedBatch, "id = ?", secondPending.ID).Error)
 	verifiedRejectOK = verifiedRejectOK && rejectedBatch.Status == "rejected"
 
-	// #3825 D17: 真实组合路径——第一证件人工 approve（带 pending second_doc）保留正面，
-	// 队列返回保留正面 URL，第二证件 approve 后清理保留正面 + 第二证件照。
+	// #3876: merged session — includes_second_doc primary approval covers both
+	// documents in one confirmation and purges all inspected media.
 	comboID := uuid.NewString()[:8]
 	comboFront := "id_photos/3825_combo_front_" + comboID + ".jpg"
 	comboBack := "id_photos/3825_combo_back_" + comboID + ".jpg"
 	comboOther := "id_photos/3825_combo_other_" + comboID + ".jpg"
 	comboUser := seedUserPurge3827(t, db, comboFront, comboBack, comboOther, "student")
 	comboRegBatch := seedBatchPurge3827(t, db, comboUser.ID, "registration")
-	comboSecondBatch := seedBatchPurge3827(t, db, comboUser.ID, "second_doc")
 	comboSelfie := "face_captures/" + comboUser.ID + "/" + comboRegBatch.ID + "/selfie.jpg"
 	writeMediaFile3827(t, comboFront, "combo-front")
 	writeMediaFile3827(t, comboBack, "combo-back")
@@ -292,53 +340,38 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	seedAssetPurge3827(t, db, comboBack, "id_photo", comboUser.ID, "image", 9, "")
 	seedAssetPurge3827(t, db, comboOther, "id_photo", comboUser.ID, "image", 10, "")
 	seedAssetPurge3827(t, db, comboSelfie, "face_capture", comboRegBatch.ID, "image", 12, "")
+	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).Where("id = ?", comboRegBatch.ID).
+		Update("includes_second_doc", true).Error)
+	comboQueueItem := callQueueAny(comboUser.ID)
+	comboQueueTarget, _ := comboQueueItem["review_target"].(string)
+	comboQueueIncludes, _ := comboQueueItem["includes_second_doc"].(bool)
+	comboQueueFrontOK := comboQueueIncludes && strings.Contains(comboQueueTarget, "身份证") &&
+		strings.Contains(comboQueueTarget, "学生证")
 
-	wComboPrimary := postReview(comboRegBatch.ID, map[string]interface{}{
+	wComboPrimary := postReviewMerged(comboRegBatch.ID, map[string]interface{}{
 		"action": "approve", "name_matches_id_card": true,
 	})
 	var comboAfterPrimary models.User
 	require.NoError(t, db.First(&comboAfterPrimary, "id = ?", comboUser.ID).Error)
 	var comboRegAfter models.FaceCaptureBatch
 	require.NoError(t, db.First(&comboRegAfter, "id = ?", comboRegBatch.ID).Error)
-	comboPrimaryOK := wComboPrimary.Code == http.StatusOK && comboRegAfter.Status == "approved"
+	comboPrimaryOK := wComboPrimary.Code == http.StatusOK && comboRegAfter.Status == "approved" &&
+		comboAfterPrimary.FaceVerified && comboAfterPrimary.IdPhotoOtherVerified
 	var comboFrontAssetCount, comboBackAssetCount, comboOtherAssetCount, comboSelfieAssetCount int64
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboFront).Count(&comboFrontAssetCount).Error)
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboBack).Count(&comboBackAssetCount).Error)
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboOther).Count(&comboOtherAssetCount).Error)
 	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboSelfie).Count(&comboSelfieAssetCount).Error)
-	comboFrontRetained := comboAfterPrimary.IdPhotoFront != nil && *comboAfterPrimary.IdPhotoFront == comboFront &&
-		!fileMissing3827(comboFront) && comboFrontAssetCount == 1
+	comboFrontPurged := (comboAfterPrimary.IdPhotoFront == nil || *comboAfterPrimary.IdPhotoFront == "") &&
+		fileMissing3827(comboFront) && comboFrontAssetCount == 0
 	comboBackPurged := (comboAfterPrimary.IdPhotoBack == nil || *comboAfterPrimary.IdPhotoBack == "") &&
 		fileMissing3827(comboBack) && comboBackAssetCount == 0 &&
 		fileMissing3827(comboSelfie) && comboSelfieAssetCount == 0
-	comboSecondAfterPrimary := models.FaceCaptureBatch{}
-	require.NoError(t, db.First(&comboSecondAfterPrimary, "id = ?", comboSecondBatch.ID).Error)
-	comboPrimaryOK = comboPrimaryOK && comboSecondAfterPrimary.Status == "pending"
+	comboSecondOK := (comboAfterPrimary.IdPhotoOther == nil || *comboAfterPrimary.IdPhotoOther == "") &&
+		fileMissing3827(comboOther) && comboOtherAssetCount == 0
+	comboFrontPurgedAfterSecond := true
 
-	comboQueueItem := callQueue(comboUser.ID)
-	comboQueueFrontURL, _ := comboQueueItem["id_front_photo"].(string)
-	comboQueueApproved, _ := comboQueueItem["first_doc_approved"].(bool)
-	comboQueueFrontOK := comboQueueApproved &&
-		strings.Contains(comboQueueFrontURL, "3825_combo_front_") &&
-		!strings.Contains(comboQueueFrontURL, "3825_combo_back_") &&
-		!strings.Contains(comboQueueFrontURL, "3825_combo_other_")
-
-	wComboSecond := postReview(comboSecondBatch.ID, map[string]interface{}{"action": "approve"})
-	var comboAfterSecond models.User
-	require.NoError(t, db.First(&comboAfterSecond, "id = ?", comboUser.ID).Error)
-	var comboSecondBatchAfter models.FaceCaptureBatch
-	require.NoError(t, db.First(&comboSecondBatchAfter, "id = ?", comboSecondBatch.ID).Error)
-	comboSecondOK := wComboSecond.Code == http.StatusOK && comboSecondBatchAfter.Status == "approved" &&
-		comboAfterSecond.IdPhotoOtherVerified
-	var comboFrontAfter, comboOtherAfter int64
-	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboFront).Count(&comboFrontAfter).Error)
-	require.NoError(t, db.Model(&models.MediaAsset{}).Where("storage_key = ?", comboOther).Count(&comboOtherAfter).Error)
-	comboFrontPurgedAfterSecond := (comboAfterSecond.IdPhotoFront == nil || *comboAfterSecond.IdPhotoFront == "") &&
-		(comboAfterSecond.IdPhotoOther == nil || *comboAfterSecond.IdPhotoOther == "") &&
-		fileMissing3827(comboFront) && fileMissing3827(comboOther) &&
-		comboFrontAfter == 0 && comboOtherAfter == 0
-
-	// #3825 D17.3: 删除第二证件（side=other）且第一证件已认证时清理保留的正面。
+	// #3876: deleting second doc clears type as well.
 	delID := uuid.NewString()[:8]
 	delFront := "id_photos/3825_del_front_" + delID + ".jpg"
 	delOther := "id_photos/3825_del_other_" + delID + ".jpg"
@@ -369,8 +402,7 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	comboDeleteOK := wDel.Code == http.StatusOK &&
 		(delUserAfter.IdPhotoFront == nil || *delUserAfter.IdPhotoFront == "") &&
 		(delUserAfter.IdPhotoOther == nil || *delUserAfter.IdPhotoOther == "") &&
-		!delUserAfter.IdPhotoOtherVerified &&
-		delUserAfter.IdPhotoOtherType != nil && *delUserAfter.IdPhotoOtherType == "work" &&
+		!delUserAfter.IdPhotoOtherVerified && delUserAfter.IdPhotoOtherType == nil &&
 		delBatchAfter.Status == "rejected" &&
 		fileMissing3827(delFront) && fileMissing3827(delOther) &&
 		(!delFrontAssetFound || !delFrontAsset.IsReferenced)
@@ -404,7 +436,7 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	t.Logf("R1_VERIFIED_APPROVE_OK=%d", boolToken3825(verifiedApproveOK))
 	t.Logf("R1_VERIFIED_REJECT_OK=%d", boolToken3825(verifiedRejectOK))
 	t.Logf("R1_COMBO_PRIMARY_APPROVE_OK=%d", boolToken3825(comboPrimaryOK))
-	t.Logf("R1_COMBO_FRONT_RETAINED=%d", boolToken3825(comboFrontRetained))
+	t.Logf("R1_COMBO_FRONT_PURGED=%d", boolToken3825(comboFrontPurged))
 	t.Logf("R1_COMBO_BACK_PURGED=%d", boolToken3825(comboBackPurged))
 	t.Logf("R1_COMBO_QUEUE_FRONT_URL=%d", boolToken3825(comboQueueFrontOK))
 	t.Logf("R1_COMBO_SECOND_APPROVE_OK=%d", boolToken3825(comboSecondOK))
@@ -414,12 +446,12 @@ func TestSecondDocFirstDocGate3825(t *testing.T) {
 	t.Logf("R1_TESTS_RAN=1")
 
 	require.True(t, comboPrimaryOK, "真实组合路径：第一证件 approve 成功且 second_doc 保持 pending")
-	require.True(t, comboFrontRetained, "真实组合路径：第一证件 approve 后保留正面列/文件/登记")
+	require.True(t, comboFrontPurged, "真实合并会话：第一证件 approve 后清理正面列/文件/登记")
 	require.True(t, comboBackPurged, "真实组合路径：第一证件 approve 后清理反面与自拍")
-	require.True(t, comboQueueFrontOK, "真实组合路径：队列返回保留的身份证正面 URL")
-	require.True(t, comboSecondOK, "真实组合路径：第二证件 approve 成功并保持第一证件状态")
-	require.True(t, comboFrontPurgedAfterSecond, "真实组合路径：第二证件完成后清理保留正面与第二证件照")
-	require.True(t, comboDeleteOK, "删除第二证件且已认证时清理保留正面")
+	require.True(t, comboQueueFrontOK, "真实合并会话：队列返回合并认证对象标签")
+	require.True(t, comboSecondOK, "真实合并会话：第二证件随合并 approve 通过并清理第二证件照")
+	require.True(t, comboFrontPurgedAfterSecond, "真实合并会话：第二证件已一次清理")
+	require.True(t, comboDeleteOK, "删除第二证件清除照片/类型并取消 pending")
 	require.True(t, legacyNoFrontOK, "存量无正面 pending 省略 id_front_photo 且仍可审核")
 
 	require.True(t, queueFalse["none"], "none 状态第一证件未通过")

@@ -246,3 +246,61 @@ func deriveSecondDocStatusAndReason(db *gorm.DB, user *models.User) (status stri
 		return SecondDocStatusUnverified, ""
 	}
 }
+
+// #3876: 2027-01-01 五场景唯一判定（优先级命中即停）。
+const (
+	IdentityScenarioIncomplete       = 1 // 证件照不齐
+	IdentityScenarioUnverified       = 2 // 身份证未认证
+	IdentityScenarioSecondDocNone    = 3 // 仅第二证件照未提交
+	IdentityScenarioSecondDocPending = 4 // 仅第二证件照未认证
+	IdentityScenarioComplete         = 5 // 完成认证
+)
+
+const (
+	IdentitySubstateNone = ""
+	IdentitySubstate2A   = "2a" // 已上传未提交人脸/视频（草稿）
+	IdentitySubstate2B   = "2b" // 已提交待审核
+	IdentitySubstate2C   = "2c" // 真实驳回
+)
+
+// deriveIdentityScenario returns (scenario, substate, copyKey) using the single
+// priority order from docs/cases/id-photos.md (2027-01-01 target semantics).
+// face_verified=true is authoritative and survives #3827 post-review media purge.
+func deriveIdentityScenario(db *gorm.DB, user *models.User) (int, string, string) {
+	if user == nil {
+		return IdentityScenarioIncomplete, IdentitySubstateNone, "identity_photos_incomplete"
+	}
+	if !user.FaceVerified {
+		idStatus, _ := deriveIdVerifyStatusAndReason(db, user)
+		if idStatus == IdVerifyStatusRejected && hasIdCardPair(user) {
+			return IdentityScenarioUnverified, IdentitySubstate2C, "identity_review_rejected"
+		}
+		if !hasIdCardPair(user) {
+			if idStatus == IdVerifyStatusRejected {
+				return IdentityScenarioIncomplete, IdentitySubstateNone, "identity_review_rejected"
+			}
+			return IdentityScenarioIncomplete, IdentitySubstateNone, "identity_photos_incomplete"
+		}
+		if idStatus == IdVerifyStatusPendingReview || hasPendingFaceBatch(db, user.ID) {
+			return IdentityScenarioUnverified, IdentitySubstate2B, "identity_review_pending"
+		}
+		return IdentityScenarioUnverified, IdentitySubstate2A, "identity_face_not_submitted"
+	}
+	if user.IdPhotoOtherVerified {
+		return IdentityScenarioComplete, IdentitySubstateNone, "identity_verified"
+	}
+	secondStatus, _ := deriveSecondDocStatusAndReason(db, user)
+	switch secondStatus {
+	case SecondDocStatusNone:
+		return IdentityScenarioSecondDocNone, IdentitySubstateNone, "second_doc_not_submitted"
+	case SecondDocStatusPending:
+		return IdentityScenarioSecondDocPending, IdentitySubstateNone, "second_doc_review_pending"
+	case SecondDocStatusRejected:
+		return IdentityScenarioSecondDocPending, IdentitySubstateNone, "second_doc_review_rejected"
+	default:
+		if user.IdPhotoOther != nil && strings.TrimSpace(*user.IdPhotoOther) != "" {
+			return IdentityScenarioSecondDocPending, IdentitySubstateNone, "second_doc_not_verified"
+		}
+		return IdentityScenarioSecondDocNone, IdentitySubstateNone, "second_doc_not_submitted"
+	}
+}

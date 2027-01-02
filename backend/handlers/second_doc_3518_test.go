@@ -158,11 +158,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	queueUser2NotApproved := !firstDocApproved2 && !hasFront2
 
 	// Review approve second_doc → snapshot carries photo key + latest capture refs.
-	bodyJSON, _ := json.Marshal(map[string]interface{}{"action": "approve"})
-	req := httptest.NewRequest(http.MethodPost, "/admin/face-review/"+secondDoc.ID, strings.NewReader(string(bodyJSON)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	w := postReviewCompat3876(t, router, secondDoc.ID, map[string]interface{}{"action": "approve"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
@@ -242,13 +238,9 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 		SubmittedAt: time.Now(), CreatedAt: time.Now(),
 	}
 	require.NoError(t, db.Create(&secondDoc3).Error)
-	rejectBody, _ := json.Marshal(map[string]interface{}{
+	w = postReviewCompat3876(t, router, secondDoc3.ID, map[string]interface{}{
 		"action": "reject", "reject_code": "other", "reason": "第二证件模糊",
 	})
-	req = httptest.NewRequest(http.MethodPost, "/admin/face-review/"+secondDoc3.ID, strings.NewReader(string(rejectBody)))
-	req.Header.Set("Content-Type", "application/json")
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var rejectAudit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_reject", user3.ID).

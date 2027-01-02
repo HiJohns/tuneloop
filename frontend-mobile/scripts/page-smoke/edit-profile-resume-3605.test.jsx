@@ -244,19 +244,20 @@ describe('FV3605 核身页恢复面板无 marker / 失效路径仍可达', () =>
     const panelText = panel.textContent || ''
 
     const panelNoMarker = panelText.includes('实名认证上传未完成') ? 1 : 0
-    const staleHint = panelText.includes('原视频临时文件已失效，请重新采集视频或仅提交照片。') ? 1 : 0
+    const staleHint = panelText.includes('原视频临时文件已失效，请重新采集视频或仅使用照片草稿。') ? 1 : 0
     const noVideoBtn = byTestId(view.container, 'face-verify-resume-video') === null ? 1 : 0
     const recapture = byTestId(view.container, 'face-verify-resume-recapture')
     const photoOnly = byTestId(view.container, 'face-verify-resume-photo-only')
     const recapturePhotoOnly = Boolean(
       recapture && photoOnly &&
       (recapture.textContent || '').includes('重新采集') &&
-      (photoOnly.textContent || '').includes('仅提交照片'),
+      (photoOnly.textContent || '').includes('仅使用照片草稿'),
     ) ? 1 : 0
 
     fireEvent.click(photoOnly)
     await waitFor(() => expect(byTestId(view.container, 'face-verify-resume-panel')).toBeNull())
-    expect(toastTitles).toContain('已提交照片，等待审核')
+    expect(toastTitles).toContain('人脸素材已保存为草稿，请点击提交认证')
+    expect(toastTitles.some((t) => t.includes('已提交') || t.includes('等待审核'))).toBe(false)
 
     expect(panelNoMarker).toBe(1)
     expect(staleHint).toBe(1)
