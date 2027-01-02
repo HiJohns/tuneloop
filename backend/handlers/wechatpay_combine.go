@@ -303,7 +303,7 @@ func prepayCombineRent(c *gin.Context, req *PrepayRequest) {
 		return tx.Create(&records).Error
 	}); err != nil {
 		log.Printf("[prepayCombineRent] failed to save payment records: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存支付记录失败，请稍后重试"})
 		return
 	}
 	log.Printf("[prepayCombineRent] combine prepay created: user=%s combineOutTradeNo=%s count=%d total=%d provider=%s",
