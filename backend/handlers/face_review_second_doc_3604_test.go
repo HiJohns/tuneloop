@@ -59,7 +59,7 @@ func seedFaceReview3604User(t *testing.T, db *gorm.DB, withOther bool) models.Us
 		Name:         "第二证件测试用户",
 		IdPhotoFront: strPtr3604("/uploads/media/front.jpg"),
 		IdPhotoBack:  strPtr3604("/uploads/media/back.jpg"),
-		FaceVerified: false,
+		FaceVerified: true,
 	}
 	if withOther {
 		user.IdPhotoOther = strPtr3604("/uploads/media/other.jpg")

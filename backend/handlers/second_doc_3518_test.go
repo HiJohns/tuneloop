@@ -50,7 +50,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: uuid.NewString(), OrgID: uuid.NewString(),
 		Username: "sd3518-" + uuid.NewString()[:6], Status: "active", Name: "张三",
 		IdPhotoFront: &frontKey, IdPhotoBack: &backKey, IdPhotoOther: &otherKey,
-		IdPhotoOtherType: strPtr("student"),
+		IdPhotoOtherType: strPtr("student"), FaceVerified: true,
 	}
 	require.NoError(t, db.Create(&user).Error)
 
@@ -135,6 +135,12 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 			videoOK = true
 		}
 	}
+	firstDocApproved1, _ := item1["first_doc_approved"].(bool)
+	frontPhoto1, _ := item1["id_front_photo"].(string)
+	queueFirstDocOK := firstDocApproved1 &&
+		strings.Contains(frontPhoto1, "3518_front.jpg") &&
+		!strings.Contains(frontPhoto1, "3518_back.jpg") &&
+		!strings.Contains(frontPhoto1, "3518_other.jpg")
 	photosRaw, _ := item1["id_photos"].([]interface{})
 	idPhotosGrouped := len(photosRaw) == 1
 	if idPhotosGrouped {
@@ -147,6 +153,9 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.Len(t, list2, 1)
 	_, hasCapture := list2[0]["latest_face_capture"]
 	noFaceOmitted := !hasCapture
+	firstDocApproved2, _ := list2[0]["first_doc_approved"].(bool)
+	_, hasFront2 := list2[0]["id_front_photo"]
+	queueUser2NotApproved := !firstDocApproved2 && !hasFront2
 
 	// Review approve second_doc → snapshot carries photo key + latest capture refs.
 	bodyJSON, _ := json.Marshal(map[string]interface{}{"action": "approve"})
@@ -158,7 +167,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 
 	var updated models.User
 	require.NoError(t, db.Where("id = ?", user.ID).First(&updated).Error)
-	faceVerifiedUnchanged := !updated.FaceVerified
+	faceVerifiedUnchanged := updated.FaceVerified
 
 	var audit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_approve", user.ID).
@@ -166,32 +175,66 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.NotNil(t, audit.Details)
 	var snapshot map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snapshot))
-	snapshotPhotoOK := snapshot["second_doc_photo"] == normalizeMediaKey(otherKey)
-	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID
-	if keysRaw, ok := snapshot["latest_face_capture_media_keys"].([]interface{}); ok && len(keysRaw) == 2 {
-		hasImage, hasVideo := false, false
-		for _, k := range keysRaw {
-			ks, _ := k.(string)
-			if ks == imageKey {
-				hasImage = true
+	rawSnapshot := *audit.Details
+	// #3827 翻转：新快照不再写原始 key，仅保留 media_purge 摘要。
+	_, hasOldPhotoKey := snapshot["second_doc_photo"]
+	_, hasOldFaceKeys := snapshot["latest_face_capture_media_keys"]
+	noRawKeys := !strings.Contains(rawSnapshot, otherKey) &&
+		!strings.Contains(rawSnapshot, imageKey) && !strings.Contains(rawSnapshot, videoKey)
+	mediaPurge, _ := snapshot["media_purge"].(map[string]interface{})
+	policyOK := mediaPurge != nil && mediaPurge["policy"] == "delete_after_review" &&
+		mediaPurge["grace_days"] == float64(0)
+	refs := map[string]bool{}
+	summaryOK := true
+	if mediaList, ok := mediaPurge["media"].([]interface{}); ok {
+		for _, entry := range mediaList {
+			m, _ := entry.(map[string]interface{})
+			ref, _ := m["key_ref"].(string)
+			sha, _ := m["sha256"].(string)
+			ft, _ := m["file_type"].(string)
+			if ref == "" || sha == "" || ft == "" {
+				summaryOK = false
+				continue
 			}
-			if ks == videoKey {
-				hasVideo = true
+			if _, ok := m["key"]; ok {
+				summaryOK = false
+			}
+			refs[ref] = true
+		}
+	} else {
+		summaryOK = false
+	}
+	// #3827 Bug 4: media_purge.media 只列本次删除项（second_doc 仅 otherKey）；
+	// 最近核身批次素材是保留上下文，单独放 latest_face_capture_media。
+	ctxField, _ := snapshot["latest_face_capture_media"].(map[string]interface{})
+	ctxRetained, _ := ctxField["retained"].(bool)
+	ctxRefs := map[string]bool{}
+	if ctxList, ok := ctxField["media"].([]interface{}); ok {
+		for _, entry := range ctxList {
+			m, _ := entry.(map[string]interface{})
+			if ref, _ := m["key_ref"].(string); ref != "" {
+				ctxRefs[ref] = true
 			}
 		}
-		snapshotFaceRefsOK = snapshotFaceRefsOK && hasImage && hasVideo
-	} else {
-		snapshotFaceRefsOK = false
 	}
-	// #3562: 用户有类型（student）时快照必须记录 second_doc_type==student。
-	snapshotFaceRefsOK = snapshotFaceRefsOK && snapshot["second_doc_type"] == "student"
+	ctxRefsOK := ctxRetained &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		ctxRefs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		!ctxRefs[services.IdentityMediaPurgeKeyRef(otherKey)]
+	refsOK := refs[services.IdentityMediaPurgeKeyRef(otherKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(imageKey)] &&
+		!refs[services.IdentityMediaPurgeKeyRef(videoKey)] &&
+		ctxRefsOK
+	snapshotPhotoOK := noRawKeys && policyOK && summaryOK && refsOK && !hasOldPhotoKey && !hasOldFaceKeys
+	snapshotFaceRefsOK := snapshot["latest_face_capture_batch_id"] == newReg.ID &&
+		noRawKeys && snapshot["second_doc_type"] == "student" && ctxRefsOK
 
 	// Review reject second_doc also records snapshot refs.
 	otherKey3 := "/uploads/media/id_photos/3518_other3.jpg"
 	user3 := models.User{
 		ID: uuid.NewString(), IAMSub: uuid.NewString(), TenantID: uuid.NewString(), OrgID: uuid.NewString(),
 		Username: "sd3518-" + uuid.NewString()[:6], Status: "active", Name: "王五",
-		IdPhotoOther: &otherKey3,
+		IdPhotoFront: &frontKey, IdPhotoBack: &backKey, IdPhotoOther: &otherKey3, FaceVerified: true,
 	}
 	require.NoError(t, db.Create(&user3).Error)
 	secondDoc3 := models.FaceCaptureBatch{
@@ -214,10 +257,24 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	var rejectSnapshot map[string]interface{}
 	require.NoError(t, json.Unmarshal([]byte(*rejectAudit.Details), &rejectSnapshot))
 	_, rejectHasType := rejectSnapshot["second_doc_type"]
-	rejectSnapshotOK := rejectSnapshot["second_doc_photo"] == normalizeMediaKey(otherKey3) &&
-		rejectSnapshot["result"] == "rejected" && !rejectHasType
+	_, rejectHasOldPhoto := rejectSnapshot["second_doc_photo"]
+	rejectMedia, _ := rejectSnapshot["media_purge"].(map[string]interface{})
+	rejectHasRef := false
+	if list, ok := rejectMedia["media"].([]interface{}); ok {
+		for _, entry := range list {
+			m, _ := entry.(map[string]interface{})
+			if m["key_ref"] == services.IdentityMediaPurgeKeyRef(otherKey3) {
+				rejectHasRef = true
+			}
+		}
+	}
+	rejectSnapshotOK := !rejectHasOldPhoto && rejectHasRef &&
+		rejectSnapshot["result"] == "rejected" && !rejectHasType &&
+		!strings.Contains(*rejectAudit.Details, otherKey3)
 	snapshotPhotoOK = snapshotPhotoOK && rejectSnapshotOK
 
+	fmt.Printf("R1_QUEUE_FIRST_DOC_APPROVED=%d\n", boolToken3486(queueFirstDocOK))
+	fmt.Printf("R1_QUEUE_USER2_NOT_APPROVED=%d\n", boolToken3486(queueUser2NotApproved))
 	fmt.Printf("R1_LATEST_FACE_BATCH=%d\n", boolToken3486(latestBatchOK))
 	fmt.Printf("R1_LATEST_SELFIE_PHOTO=%d\n", boolToken3486(photoOK))
 	fmt.Printf("R1_LATEST_SELFIE_VIDEO=%d\n", boolToken3486(videoOK))
@@ -228,6 +285,8 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	fmt.Printf("R1_SNAPSHOT_FACE_REFS=%d\n", boolToken3486(snapshotFaceRefsOK))
 	fmt.Printf("R1_FACE_VERIFIED_UNCHANGED=%d\n", boolToken3486(faceVerifiedUnchanged))
 
+	require.True(t, queueFirstDocOK, "队列 second_doc 必须返回 first_doc_approved=true 与仅身份证正面 id_front_photo")
+	require.True(t, queueUser2NotApproved, "未通过第一证件的队列条目 first_doc_approved=false 且无 id_front_photo")
 	require.True(t, latestBatchOK, "latest_face_capture 必须指向最新 registration 批次")
 	require.True(t, latestSourceTimeOK, "latest_face_capture 提交时间必须与批次一致")
 	require.True(t, photoOK, "selfie_urls 必须包含图片素材")
@@ -236,7 +295,7 @@ func TestFaceReviewSecondDoc3518(t *testing.T) {
 	require.True(t, idPhotosGrouped, "second_doc id_photos 仅第二证件照")
 	require.True(t, snapshotPhotoOK, "审核快照必须记录 second_doc_photo 与用户 second_doc_type")
 	require.True(t, snapshotFaceRefsOK, "审核快照必须记录最近核身批次与素材 key")
-	require.True(t, faceVerifiedUnchanged, "second_doc approve 不改变 face_verified")
+	require.True(t, faceVerifiedUnchanged, "second_doc approve 不改变已通过的第一证件状态")
 }
 
 func TestSecondDocResubmit3518(t *testing.T) {

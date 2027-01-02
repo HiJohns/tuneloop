@@ -5,7 +5,6 @@ import {dialog, wxLogin, storage, session, env, request, eventBus, navigation } 
 import { resolveErrorMessage, openSinglePage } from '../../services/api'
 import { computeExpiryMs } from '../../services/sessionToken.mjs'
 import { parseJWT } from '../../platform/init'
-import AgreementCheckbox from '../../components/AgreementCheckbox'
 import { parsePwdLoginPending } from '../../utils/accountSelect.mjs'
 import { t } from '../../i18n'
 
@@ -150,7 +149,6 @@ function handleGuestBrowse() {
 export default function Login() {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
-  const [agreed, setAgreed] = useState(false) // #2206: 协议同意
   const [tapCount, setTapCount] = useState(0)
   const [showDevMode, setShowDevMode] = useState(false)
   const loginInFlightRef = useRef(false)
@@ -164,12 +162,7 @@ export default function Login() {
     }
   }
 
-  // #2206: 协议同意校验（模块级函数无法访问组件 state，在组件内校验）
   const handleWxLoginClick = async () => {
-    if (!agreed) {
-      dialog.toast(t("请阅读并同意《相关协议》"))
-      return
-    }
     if (loginInFlightRef.current) return
     loginInFlightRef.current = true
     try {
@@ -180,10 +173,6 @@ export default function Login() {
   }
 
   const handleIAMLoginClick = async () => {
-    if (!agreed) {
-      dialog.toast(t("请阅读并同意《相关协议》"))
-      return
-    }
     if (loginInFlightRef.current) return
     loginInFlightRef.current = true
     try {
@@ -229,9 +218,6 @@ export default function Login() {
       <View style={{ marginTop: 24 }}>
         <Text style={{ fontSize: 14, color: '#71717a' }} onClick={handleGuestBrowse}>{t("👀 随便看看")}</Text>
       </View>
-
-      {/* #2206/#2244: 协议同意（必选，显性阅读同意流） */}
-      <AgreementCheckbox agreed={agreed} onChange={setAgreed} style={{ marginTop: 20 }} />
 
       {/* Developer mode toggle */}
       <Text style={{ fontSize: 10, color: '#d4d4d8', marginTop: 32 }} onClick={handleVersionTap}>{t("版本 v")}{env.version || 'dev'}</Text>

@@ -45,6 +45,7 @@ const withRouting = (entry, path, Component, extraRoutes = []) => render(
 )
 
 const HOME_STUB = <div>HOME_STUB_3765</div>
+const PROFILE_STUB = <div>PROFILE_STUB_3765</div>
 
 const PAGES = [
   { name: 'Setting', Component: Setting, entry: '/setting', path: '/setting', title: '平台规则', category: 'missing-title', back: { type: 'safeBack', fallback: '/profile' } },
@@ -56,7 +57,7 @@ const PAGES = [
   { name: 'RepairPaymentComplete', Component: RepairPaymentComplete, entry: { pathname: '/repair-payment-complete', state: { amount: 100, requestId: 'req-1' } }, path: '/repair-payment-complete', title: '支付完成', category: 'missing-title', back: { type: 'safeBack', fallback: '/my-repairs' } },
   { name: 'Success', Component: Success, entry: '/success', path: '/success', title: '支付成功', category: 'missing-title', back: { type: 'route', stub: HOME_STUB } },
   { name: 'Register', Component: Register, entry: '/register', path: '/register', title: '注册账号', category: 'missing-title', back: { type: 'safeBack', fallback: '/' } },
-  { name: 'AccountSelect', Component: AccountSelect, entry: '/account-select', path: '/account-select', title: '选择账户', category: 'missing-title', back: { type: 'route', stub: HOME_STUB } },
+  { name: 'AccountSelect', Component: AccountSelect, entry: '/account-select', path: '/account-select', title: '选择登录点', category: 'missing-title', back: { type: 'route', to: '/profile', stub: PROFILE_STUB, marker: 'PROFILE_STUB_3765' } },
   { name: 'TransitWorkbench', Component: TransitWorkbench, entry: '/transit-workbench', path: '/transit-workbench', title: '中转工作台', category: 'missing-back', back: { type: 'safeBack', fallback: '/profile' } },
   { name: 'TransitReceive', Component: TransitReceive, entry: '/transit-receive?session=s1', path: '/transit-receive', title: '中转收货', category: 'missing-back', back: { type: 'safeBack', fallback: '/transit-workbench' } },
   { name: 'TransitShip', Component: TransitShip, entry: '/transit-ship?session=s1', path: '/transit-ship', title: '中转发货', category: 'missing-back', back: { type: 'safeBack', fallback: '/transit-workbench' } },
@@ -100,7 +101,7 @@ describe('#3765 PAGES non-entry title bar and back', () => {
       const result = { render: false, title: false, back: false }
       recordPage(page.name, result)
 
-      const extraRoutes = page.back.type === 'route' ? [['/', page.back.stub]] : []
+      const extraRoutes = page.back.type === 'route' ? [[page.back.to || '/', page.back.stub]] : []
       withRouting(page.entry, page.path, page.Component, extraRoutes)
 
       await waitFor(() => {
@@ -122,11 +123,12 @@ describe('#3765 PAGES non-entry title bar and back', () => {
         expect(calls.length, `${page.name} safeBack call count`).toBe(1)
         expect(calls[0][0], `${page.name} safeBack fallback`).toBe(page.back.fallback)
       } else {
+        const marker = page.back.marker || 'HOME_STUB_3765'
         fireEvent.click(backEl)
         await waitFor(() => {
-          expect(document.body.textContent).toContain('HOME_STUB_3765')
+          expect(document.body.textContent).toContain(marker)
         })
-        result.back = document.body.textContent.includes('HOME_STUB_3765')
+        result.back = document.body.textContent.includes(marker)
       }
       expect(result.render).toBe(true)
       expect(result.back, `${page.name} back action`).toBe(true)

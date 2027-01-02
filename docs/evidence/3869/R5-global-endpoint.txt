@@ -1,0 +1,8 @@
+# build=1.0.1d67b44337f2 # commit=1d67b44337f2a3bd6559b7b1d022889231f75769 # dirty=false
+# R5 global_old_term_hits=0 consistent=1 cur_unknown=20 base_unknown=23 changed_unknown=0 business_touched=0
+GLOBAL_OLD_TERM_HITS=0
+ENDPOINT_CHANGED_UNKNOWN=0
+ENDPOINT_BASELINE_OK=1
+BUSINESS_CODE_UNTOUCHED=1
+DOUBLE_DOC_CONSISTENT=1
+RESULT: PASS

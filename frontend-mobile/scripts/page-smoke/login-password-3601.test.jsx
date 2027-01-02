@@ -52,7 +52,6 @@ beforeEach(() => {
   originalFetch = globalThis.fetch
   window.localStorage.clear()
   window.sessionStorage.clear()
-  window.localStorage.setItem('agreement_consent_result', 'agree')
   vi.spyOn(dialog, 'toast').mockImplementation(() => {})
   vi.spyOn(Taro, 'redirectTo').mockImplementation(() => {})
   vi.spyOn(Taro, 'switchTab').mockImplementation(() => {})
@@ -69,8 +68,6 @@ afterEach(() => {
 
 async function renderAndSubmitLogin(identifier, password) {
   const view = render(<Login />)
-  // AgreementCheckbox applies the stored consent result on mount.
-  await waitFor(() => expect(window.localStorage.getItem('agreement_consent_result')).toBeNull())
   const inputs = document.querySelectorAll('input')
   expect(inputs.length).toBeGreaterThanOrEqual(2)
   await setTaroInput(inputs[0], identifier)
@@ -123,7 +120,6 @@ describe('R5 login password pending validation and stale cleanup (#3601)', () =>
     // Fixture B: needs_context_selection with empty contexts -> blocked, no pending/redirect.
     window.localStorage.clear()
     window.sessionStorage.clear()
-    window.localStorage.setItem('agreement_consent_result', 'agree')
     Taro.redirectTo.mockClear()
     dialog.toast.mockClear()
     const requestsB = []
@@ -159,7 +155,6 @@ describe('R5 login password pending validation and stale cleanup (#3601)', () =>
     // Fixture C: direct access_token clears stale account contexts/prefetch/wx token.
     window.localStorage.clear()
     window.sessionStorage.clear()
-    window.localStorage.setItem('agreement_consent_result', 'agree')
     window.localStorage.setItem('login_contexts', JSON.stringify([{ type: 'customer', label: '顾客' }]))
     window.sessionStorage.setItem('wx_accounts_prefetched', JSON.stringify({ accounts: [{ user_id: 'old' }], ts: Date.now() }))
     window.sessionStorage.setItem('wx_login_token', 'stale-wx-token-c')

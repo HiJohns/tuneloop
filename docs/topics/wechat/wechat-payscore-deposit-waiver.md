@@ -132,11 +132,11 @@ orders 新增（或独立 order_payscore 表）：
 
 | 位置 | 现状 | 改造 |
 |------|------|------|
-| `backend/handlers/deposit_waiver.go` | 同步判定：实名 + 第二证件已审核 + 内部信用分 + 担保人（#3162：学生/教师维度与推荐信已退役） | 增加「支付分通道」作为**并列标准（OR）**；`EvaluateDepositWaiverEligibility` 不能只看本地分数 |
-| `backend/handlers/user_rental.go:274` | 下单前同步 gate，`deposit_waived=true` 直接押金置 0 | 支付分通道改为**两阶段**：先建单 + 建支付分订单，确认回调后再置免押 |
+| `backend/handlers/deposit_waiver.go` | 零押金双证资格（#3163/#3171/#3827：`id_card_ready`（`face_verified=true` 优先或 `id_photo_front`/`id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`；不合格 403/`40301` + `data.reasons`）；差额档仍需实名 + 第二证件已审核 + 2 位担保人；评测停用期（`PAYSCORE_ENFORCE=false`，默认）直接支付 | 现行已落地：停用期隐藏评测入口/直接支付；启用期（`PAYSCORE_ENFORCE=true`）支付分通道恢复 |
+| `backend/handlers/user_rental.go:274` | 押金三态 `full/reduced/zero`；`deposit_waived` 仅兼容为 reduced、不再置 0；停用期下单 `credit_state=''` 直接支付；启用期可进两阶段评测 | 现行已落地：停用期直接支付；启用期两阶段评测（先建单 + 建支付分订单，确认回调后推进状态） |
 | `backend/services/wechatpay/` | 已有 v3 签名、回调解密、JSAPI / Native / H5、退款 | 新增 `payscore.go`（创建 / 查询 / 完结 / 取消 / 修改 / 同步）+ 回调事件路由，复用 `signer.go` / `callback_crypto.go` |
-| `frontend-mobile/src/pages/Checkout.jsx` | 一个「免押金」复选框 | 改为渠道选择：内部免押 / 微信支付分免押；支付分需拉起确认页并轮询 / 查单 |
-| `docs/spec/features.md` | 明确「外部信用分接入 out of scope」 | 若立项，需补 `## Core Update` 并同步 API / DB / UI 文档（中英） |
+| `frontend-mobile/src/pages/Checkout.jsx` | 三档押金（`full/reduced/zero`）与零押金双证提示；停用期无评测入口 | 现行已落地（#3163/#3173）；启用期仅支付分确认需拉起并轮询 / 查单 |
+| `docs/spec/features.md` | 已由 #3173 同步（`PAYSCORE_ENFORCE` 停用期/启用期双期口径 + 零押金双证），不再写待补 | 已落地，保持与现行口径一致（评测停用期直接支付 + 零押金双证） |
 
 > 现有 `DepositMode` 字段已标注「已弃用，勿写入新值」，不要复用它承载支付分。
 
@@ -183,8 +183,8 @@ orders 新增（或独立 order_payscore 表）：
 
 | 方案 | 说明 | 建议 |
 |------|------|------|
-| A. 微信支付分免押 | 作为内部免押之外的并列标准；通过即免押，不通过缴押金 | 推荐。先发商务申请，确认类目 / 风险上限，同时做技术预研 |
-| B. 维持内部信用分 | 现有 `credit_score` 体系 | 若客户只是想要「多一个标准」，可先说明微信不开放分数 |
+| A. 微信支付分免押 | 启用期（`PAYSCORE_ENFORCE=true`）的支付分通道；停用期（默认）直接支付 + 零押金双证 | 现行方案已落地（#2327/#3163/#3173）；S0 商务 `service_id` 与费率协议为上线前置 |
+| B. 维持旧内部评估（历史方案，已废止） | 旧内部评估体系（不再使用；现行零押金采用双证资格） | 不采用；保留记录仅供追溯，已被 #3163/#3173 取代 |
 | C. 芝麻信用分 | 能取得分数，但需支付宝生态 + 签约 + 授权 | 与当前微信小程序 / H5 主线不一致，不建议 |
 | D. 第三方风控分 | 可取得评分，但非「微信信用」 | 需合规评估，作为兜底备选 |
 
@@ -209,7 +209,11 @@ orders 新增（或独立 order_payscore 表）：
 
 ## 10. 实施状态（#2327，2026-11）
 
-- **状态：已立项/实现中**（S1–S4 已合入 develop：模型/迁移、provider、评测接口、支付闸门、前端三档与评测页；S0 商务资质为上线前置）。
-- **D1–D9**：内部免押与支付分并列（D1）；risk 金额 = 减免额度（D2）；reduced 需 2 位担保人（D3）；zero 失败不可用（D4）；先建单后评测（D5）；H5 待 v2（D6）；`PAYSCORE_ENABLED` 默认 false（D7）；评测页契约（D8）；S0 仅阻塞上线（D9）。
+- **状态：已落地（#3163/#3170/#3171/#3172/#3173）；现行默认评测停用期。**（S1–S4 已合入 develop：模型/迁移、provider、评测接口、支付闸门、前端三档与评测页；S0 商务资质为上线前置。）
+- **D1–D9（历史记录）**：D1「旧内部免押与支付分并列」已被 #3163 取代（现行 = 零押金双证 + 停用期直接支付）；risk 金额 = 减免额度（D2）；reduced 需 2 位担保人（D3）；zero 失败不可用（D4）；先建单后评测（D5）；H5 待 v2（D6）；`PAYSCORE_ENABLED` 默认 false（D7）；评测页契约（D8）；S0 仅阻塞上线（D9）。
+- **现行开关口径（#3170/#3173）**：
+  - `PAYSCORE_ENFORCE` 默认 false（未设置）= 评测停用期：`requires_assessment=false`、下单 `credit_state=''`、`POST /api/orders/:id/credit-assessment` 返回 HTTP 400 / `40002`「信用评测已停用」、`GET /api/orders/:id/credit-status` 不查询 provider、支付闸门放行、`GET /api/config` 下发 `credit_assessment.enabled=false`。
+  - `PAYSCORE_ENFORCE=true` = 启用期：`full`/`reduced`/`zero` 三档一致要求 `approved`（否则 HTTP 403 / `40320`）；恢复启用条件：Owner/ops 置 `PAYSCORE_ENFORCE=true` 并完成 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 等配置。
+  - `PAYSCORE_ENABLED` 默认 false（mock provider）；停用期下 `PAYSCORE_ENABLED=false` 不影响普通支付与零押金双证单。
 - **risk 金额口径**：`credit_risk_amount_cents` = 本单减免额度（零押金 = 全额押金；差额档 = full − reduced），不得写成订单总价或租金。
-- **S0 商务前置**：微信支付分 `service_id` 与费率协议未就绪前保持 `PAYSCORE_ENABLED=false`（mock），不影响普通支付与内部免押。
+- **S0 商务前置**：微信支付分 `service_id` 与费率协议未就绪前保持 `PAYSCORE_ENABLED=false`（mock），不影响普通支付与零押金双证。

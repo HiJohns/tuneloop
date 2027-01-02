@@ -306,7 +306,7 @@ steps:
 - 续提前**校验乐器仍可租**：已被他人租出（`stock_status !== 'available'`）→ 提示「暂存订单已失效」并清理该条
 - 已实名用户直接「继续提交」；未实名用户按钮为「完成实名后提交」（引导 `/profile/edit`，暂存保留）
 - 提交成功后清理该 pending（标记 `submitted`）
-- 免押订单：先过本前置，再过免押资格（40301），两码并存
+- 零押金订单：先过本前置（40310），再过零押金双证资格（40301），两码并存；差额档过 40313 第二证件门禁（`40313` 先于担保人缺失 `40002`）
 
 ## 验收
 - 未实名/缺证件照 → 40310 且订单进入待提交列表；实名通过后可一键继续提交成功
@@ -1052,39 +1052,55 @@ steps:
 - 退款按钮仅 deposit_refunding 状态（#1607）；`settlement.refund_status=refunding` 时禁用显示处理中，`failed` 可重试；完成后订单详情仍展示需补缴/去补缴（若存在 pending shortfall）
 - weapp 的 OrderDetail 独立副本（pages-weapp/order-detail）需与共享版行为一致——最终目标：**weapp 薄壳引用共享 OrderDetail.jsx**（消除双代码库）
 
-## 押金三态与信用评测导入流程（#2327 S4 / #2352，**取代 #2321 的确认页选择器方案**）
+## 押金三态与信用评测导入流程（#2327 S4 / #2352；#3163 评测停用期口径，**取代 #2321 的确认页选择器方案**）
 
-### 流程（档位在确认页决定，提交后必经评测）
+### 流程（档位在确认页决定；默认评测停用期，不跳评测页）
+
+> **评测停用期（默认，`PAYSCORE_ENFORCE=0` 或未设置）**：`GET /api/config` 下发 `credit_assessment.enabled=false`；确认页/支付页不展示评测相关文案/入口；下单响应 `requires_assessment=false`；下单不写 `credit_state=pending`（`credit_state=''`）。**三档（`full` / `reduced` / `zero`）在停用期都不要求评测、都不跳评测页**。
+>
+> **启用期（`PAYSCORE_ENFORCE=true`）**：恢复独立评测页流程（见「启用期流程」）。
+
+#### 停用期流程（默认，`PAYSCORE_ENFORCE=0`）
 
 1. **确认订单页**：展示租金与全额押金；**乐器全额押金 > 0 时**提供一个「**差额押金**」拉杆——
    打开后显示担保人规则与**已保存担保人列表（可直接勾选，≥2 位）**，并可在本页新增担保人。
    新增担保人前可点击「下载担保合同模板」获取模板（H5 新窗口打开；weapp `downloadFile` + `openDocument`，失败复制链接并 toast）；填写担保人信息后必须上传身份证正反面及必需「担保合同」照片（模板为静态 PDF，担保人三张照片（身份证正反面及担保合同）均走通用上传接口 `POST /api/upload`，不调用 `POST /api/user/id-photo` / `DELETE /api/user/id-photo`，不写入/不失效顾客本人证件与实名状态），保存后选中 ≥2 位担保人。
    全额押金 = 0 的乐器不显示该拉杆（零押金场景）。
    - ~~确认页只展示全额、档位在支付页选~~（#2352 Rev.2 原方案，**#2357 已改判**：支付页选择位于页面最底部，决定过于重要不宜隐藏）。
-2. 点「提交订单」→ **建单**（携带所选档位与担保人，`deposit_credit_path=payscore`）→ 跳转**独立信用评测页**
+2. 点「提交订单」→ **建单**（`deposit_credit_path=payscore`，`credit_state=''`）→ **直接进入支付页**
+   （H5：`/payment?type=rent&id=…`；weapp：`/pages-weapp/payment/index?…`）。
+   - **不跳评测页**：`full` / `reduced` / `zero` 三档均不要求评测、不跳评测页；评测页入口隐藏（停用期不可达）。
+   - `POST /api/orders/:id/credit-assessment` → HTTP 400 / `40002`「信用评测已停用」（三档一致，不调 provider、不写库）。
+   - 支付闸门放行（不返回 `40320`）；`GET /api/orders/:id/credit-status` 返回 `requires_assessment=false` 且不查 provider。
+3. 支付页按订单已定档位直接展示应付金额（**不再二次选择档位**，避免与已提交的担保人/档位不一致）。
+
+#### 启用期流程（`PAYSCORE_ENFORCE=true`）
+
+1. **确认订单页**：同停用期的档位选择与担保人材料。
+2. 点「提交订单」→ **建单**（携带所选档位与担保人，`deposit_credit_path=payscore`，`credit_state=pending`）→ 跳转**独立信用评测页**
    （H5：`/credit-assessment?order_id=…`；weapp：`pages-weapp/credit-assessment/index?order_id=…`）。
-   - **所有订单进入评测页**（产品流程，含全额押金顾客与全额押金为 0 的乐器）；支付闸门对 `payscore` 新单（含 `zero`，含乐器原价 > 0 的零押金乐器）一律要求 `approved`（见「评测状态与支付闸门」）。
+   - **启用期三档一致进入评测页**（`full` / `reduced` / `zero` 均要求 `approved`）；支付闸门对 `payscore` 新单（含 `zero`，含乐器原价 > 0 的零押金乐器）一律要求 `approved`（见「评测状态与支付闸门」）。
    - **评测标的金额 = 乐器原价**（固定值，不随押金档位/差额变化）。
    - 该评测页 URL 作为**微信支付分申请提交的页面地址**（S0 #2328 使用）。
-3. 评测完成后进入**支付页**：按订单已定档位直接展示应付金额（**不再二次选择档位**，避免与已提交的担保人/档位不一致）。
+3. 评测完成后进入**支付页**：按订单已定档位直接展示应付金额（**不再二次选择档位**）。
 
 ### 提交即建单（锁库存）与超时释放（#2352 F1/F3，2026-11-15 真机确认）
 
-- 点「提交订单」时**订单已创建**（`status=reserved`，评测必须绑定 `out_order_no`），乐器随之锁定（`stock_status=rented`），`payment_deadline` 默认 +10 分钟（`merchant_settlement_configs.payment_timeout` → 系统设置 → 默认 10）。
+- 点「提交订单」时**订单已创建**（`status=reserved`），乐器随之锁定（`stock_status=rented`），`payment_deadline` 默认 +10 分钟（`merchant_settlement_configs.payment_timeout` → 系统设置 → 默认 10）。
 - 超时由 `ReservedOrderScheduler`（30s 扫描）将订单置 `cancelled`、乐器置回 `available`，并记录 `order_status_history.notes=支付超时自动取消`。
-- 用户放弃评测后可在两处继续：**乐器详情页**（本人 `reserved` 单显示「待支付 + 截止倒计时 + 继续评测/去支付」）与**我的租赁 → 未支付**（支付/取消）。
+- 用户放弃支付/评测后可在两处继续：**乐器详情页**（本人 `reserved` 单显示「待支付 + 截止倒计时 + 继续评测/去支付」）与**我的租赁 → 未支付**（支付/取消）。
 - **评测页在「仍需评测」时显示订单截止时间**（`GET /api/orders/:id/credit-status` 返回 `payment_deadline` / `order_status`），
   并提示「超时订单自动取消」；`credit_state=approved` / `rejected` / `expired` 或 `requires_assessment=false` 时**不再显示该倒计时**
-  （`payment_deadline` 支付后不清空，继续显示会让顾客误以为还要评测且订单将取消，#3072）。
-- **服务单补建**：下单即落 `credit_state=pending`，但 `credit_service_order_no` 为空表示评测尚未真正创建；
-  `POST /orders/:id/credit-assessment` 在「pending 且无服务单」时必须补建（否则页面误判「评测进行中」而永久轮询，评测标的金额恒为 0 → 显示「待微信返回」）。
+  （`payment_deadline` 支付后不清空，继续显示会让顾客误以为还要评测且订单将取消，#3072）。该倒计时与评测页入口仅启用期适用。
+- **服务单补建（仅启用期）**：启用期下单即落 `credit_state=pending`，但 `credit_service_order_no` 为空表示评测尚未真正创建；
+  `POST /api/orders/:id/credit-assessment` 在「pending 且无服务单」时必须补建（否则页面误判「评测进行中」而永久轮询，评测标的金额恒为 0 → 显示「待微信返回」）。停用期下单 `credit_state=''`、无服务单，该端点直接返回 HTTP 400 / `40002`「信用评测已停用」。
 
 ### 三场景（含小票形态）
 
 | 场景 | 条件 | 实付押金 | 小票押金项 | 担保人 |
 |------|------|---------|-----------|-------|
 | **全额支付** | 乐器全额押金 > 0，用户选全额 | 全额押金 | **有** | 0 |
-| **零押金** | **乐器全额押金 = 0**（不提供全额/差额选项） | 0 | **无**（小票不出现押金项） | 0 |
+| **零押金** | **乐器全额押金 = 0** 且通过零押金双证资格（见下） | 0 | **无**（小票不出现押金项） | 0 |
 | **差额支付** | 乐器全额押金 > 0，用户选差额**且已提供 ≥2 位担保人** | `deposit_reduced`（第二档） | **有**（金额=实付差额） | **≥2** |
 
 - 乐器未配置 `deposit_reduced`（或差额 ≥ 全额）→ 不提供差额选项（仅全额/零押金）；`deposit_reduced=0` 属于**已配置的零差额档**，仍要求差额档资格（实名 + 第二证件已审核 + ≥2 担保人 + 支付差额，#3161）。
@@ -1095,21 +1111,29 @@ steps:
 
 ### 评测状态与支付闸门
 
-- 评测状态落库 `credit_state` ∈ `pending` / `approved` / `rejected` / `expired`（随订单记录）。
-- `PAYSCORE_ENFORCE=true` 时：**所有 payscore 新单**（含全额档）未 `approved` → 支付被拦截（403 / 业务码 40320）。
-- **三档一致（#2418 / #2980）**：`full` / `reduced` / `zero` 在 `PAYSCORE_ENFORCE=true` 下**均**要求 `approved`（internal 路径不豁免）。
-  payscore 新单（含 zero）不豁免评测——零押金**不**因 `orders.deposit = 0` 而免评测，评估标的 = 乐器原价（Owner 2026-12-04 裁定）。
-  - **豁免仅限历史非 payscore 零押金单**：`deposit_credit_path` 非 payscore（历史空路径）且 `orders.deposit = 0` 的旧订单继续放行；
-    判据**不是**单纯的「订单押金为 0」（新单一律 `path=payscore`，空路径仅存在于历史单）。
-  - **Owner 裁定（2026-11-15）**：全额档**同样**要求评测通过——不存在「改用全额押金即可绕过」的出口；
-    被微信判 `rejected` 的用户本单无法支付，需联系客服（`credit_rejected` 文案不得再引导改用全额）。
-  - 相应前端：评测页被拒文案、支付页闸门提示均按此口径；`creditFlow.creditGate(rejected).action = 'blocked'`。
-- `PAYSCORE_ENFORCE=false`（默认）→ 保持旧行为（闸门放行），仅用于灰度过渡。
+- 评测状态落库 `credit_state` ∈ `''` / `pending` / `approved` / `rejected` / `expired`（随订单记录）；停用期下单为 `''`。
+- **停用期（`PAYSCORE_ENFORCE=0` 或未设置，默认现行口径）**：三档均不要求评测；`requires_assessment=false`；`POST /api/orders/:id/credit-assessment` → HTTP 400 / `40002`「信用评测已停用」；`GET /api/orders/:id/credit-status` 返回 `requires_assessment=false` 且不查 provider；支付闸门放行（不返回 `40320`）；评测页入口隐藏（停用期不可达）。
+- **启用期（`PAYSCORE_ENFORCE=true`）**：
+  - **所有 payscore 新单**（含全额档）未 `approved` → 支付被拦截（403 / 业务码 40320）。
+  - **三档一致（#2418 / #2980）**：`full` / `reduced` / `zero` 在 `PAYSCORE_ENFORCE=true` 下**均**要求 `approved`（internal 路径不豁免）。
+    payscore 新单（含 zero）不豁免评测——零押金**不**因 `orders.deposit = 0` 而免评测，评估标的 = 乐器原价（Owner 2026-12-04 裁定）。
+    - **豁免仅限历史非 payscore 零押金单**：`deposit_credit_path` 非 payscore（历史空路径）且 `orders.deposit = 0` 的旧订单继续放行；
+      判据**不是**单纯的「订单押金为 0」（新单一律 `path=payscore`，空路径仅存在于历史单）。
+    - **Owner 裁定（2026-11-15）**：全额档**同样**要求评测通过——不存在「改用全额押金即可绕过」的出口；
+      被微信判 `rejected` 的用户本单无法支付，需联系客服（`credit_rejected` 文案不得再引导改用全额）。
+    - 相应前端：评测页被拒文案、支付页闸门提示均按此口径；`creditFlow.creditGate(rejected).action = 'blocked'`。
+- 切换开关为 `PAYSCORE_ENFORCE`（`GET /api/config` 下发的 `credit_assessment.enabled` 同源）；默认停用（`false`/未设置）。
 
-### 免押金申请资格（#1867）——新模型中退役
+### 零押金双证资格（#3163 / #3171 / #3827）——取代 #1867 内部免押口径
 
-- 新 payscore 信用路径**不再要求**「学生/教师身份 + 内部信用分 + 推荐信」；资格统一由**微信信用评测**承担（差额档额外要求 ≥2 担保人）。
-- 旧 `internal` 资格路径（`GET /user/deposit-waiver/eligibility`、推荐信模板、员工核对担保人+推荐信）**仅保留给历史订单与旧客户端兼容**，新 UI 不再展示该面板。
+- **零押金条件**：乐器全额押金 = 0 **且** 顾客双证资格通过：
+  - `id_card_ready`：`face_verified=true` 优先（#3827 审核完成后证件照已清理仍视为身份证就绪），或 `id_photo_front` 与 `id_photo_back` 均非空；
+  - `face_verified=true`（已完成人脸核身）；
+  - `id_photo_other` 已上传（第二证件照非空）；
+  - `id_photo_other_verified=true`（第二证件已审核通过）。
+  - `id_photo_other_type`（`student` / `teacher` / `work` / `other`）仅作第二证件类型标签展示，**不参与资格判定**。
+- **不合格下单**：HTTP 403 / `40301` + `data.reasons`：`id_card_photos_missing` / `face_not_verified` / `second_doc_missing` / `second_doc_not_verified` / `user_not_found` / `profile_not_ready`（前端降级 `load_failed`）。实名门禁 `40310` 先于 `40301`（两码并存）。
+- **#1867 历史口径，已停用**：旧 `internal` 内部免押资格（`GET /api/user/deposit-waiver/eligibility`、旧内部信用分与推荐信模板、员工核对担保人+推荐信）仅保留给历史订单与旧客户端兼容，新 UI 不再展示该面板；新 payscore 路径（停用期或启用期）均不再以内部资格作为零押金条件。
 - 员工侧「担保人不符合要求 → staff-cancel」流程对差额档**继续适用**（担保人仍由员工联系确认）。
 
 ### 担保协议模板与订单实例（#3427）

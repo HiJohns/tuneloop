@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -566,10 +569,15 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 	defer reader.Close()
 
 	storage := services.NewMediaStorage()
-	if err := storage.Upload(c.Request.Context(), filename, reader, mimeType); err != nil {
+	hasher := sha256.New()
+	if err := storage.Upload(c.Request.Context(), filename, io.TeeReader(reader, hasher), mimeType); err != nil {
 		log.Printf("session id photo upload failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
+	}
+	contentSHA := hex.EncodeToString(hasher.Sum(nil))
+	if err := services.NewMediaRegistry().RegisterAsset(c.Request.Context(), filename, services.SourceTypeIDPhoto, sessionID, file.Size, "image", contentSHA); err != nil {
+		log.Printf("[MediaRegistry] register session id photo %s failed: %v", filename, err)
 	}
 
 	// Update form_data.id_photos map: side → storage key.

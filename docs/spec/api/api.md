@@ -116,6 +116,7 @@
 - **归属锚**：`technician_profiles.tenant_id` = **商户 org**（`merchants.org_id`）。`merchants.tenant_id` 可能是多商户共享值，不作为档案归属。
 - **创建**（`POST /technician-profiles`）：目标用户必须存在、`status=active`、且属于本商户（`users.tenant_id` 或 `users.org_id` = 商户 org）；档案写入商户 org。
 - **列表**（`GET /technician-profiles`）：解析操作者商户 → `tenant_id = 商户 org`；仅当 operator tenant **唯一**归属一个商户时才作为兼容值追加（共享 tenant 不追加）。无法解析商户时按操作者自身 tenant 键读取（确定性回退，不任取商户）。
+- **列表过滤（#2393）**：`GET /api/technician-profiles` 支持可选 query `user_id`（UUID；非法 → `400 / 40002`）；按 `(user_id, tenant_id)` 1:1 精确匹配且不改变租户/商户范围，供成员详情按 `user_id` 读取历史档案（不做数据迁移）。
 - **平台管理员创建限制**：`POST /users` 对 `site_staff` / `repair_technician` / `merchant_direct` 返回 `403 / 40310`（平台侧仅能通过创建商户产生商户负责人，#1718）。
 - **历史回填**：迁移 `20261020001` 将档案 `tenant_id` 按 `users.tenant_id → merchants.org_id` 规范化（执行需授权）。
 
@@ -712,9 +713,9 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
-**证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）
+**证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）。**`face_verified` 豁免（#3827）**：`face_verified=true` 用户因审核完成后删除导致身份证正反面已被清理，`side=other` 上传豁免正反面前置（不返回 `40902`）；未认证用户保持原规则。
 
-**#3161/#3517 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`、`POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换，以及 `PUT /api/admin/user-management/:id`）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（含 `registration`/`identity`/存量空 kind，reason=`证件已变更，请重新采集`），`second_doc` pending 独立保留；写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；同值重提交 no-op（不写列、不重置、不审计；管理员 PUT 仅有同值照片字段时返回 200 成功），首次上传（该侧无旧值）不算变更（无审计、无消息）。`real_name`/`id_card_no` 信息变更作废非 `second_doc` pending 人脸批次（reason=`身份信息已变更，请重新采集`）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」；删除 `side=other` 同时拒绝 pending `second_doc`；第二证件操作永不改 `face_verified`。**#3823**：删除 `side=other`（用户与管理员）清空 `id_photo_other`/`intro_letter_url` 并置 `id_photo_other_verified=false`、拒绝 pending `second_doc`，但**保留 `id_photo_other_type`**（用户主动选择的类型在删除照片后仍有效，重选/重进页面仍预填，仅 Picker 主动更改时由 `PUT /api/users/me` 更新）；`kind=second_doc` 审核驳回保留用户照片与类型以派生 `rejected` 状态与审核快照，移动端展示层按状态隐藏旧缩略图并显示失效提示。派生（#3517）：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；上述两种作废 reason 的 `rejected` 批次不参与最新人脸批次派生（视为无有效批次）；`PUT /api/admin/user-management/:id` 纳入同一入口规则。
+**#3161/#3517 证件变更副作用**：替换或删除**已存在**的身份证正/反（`POST/DELETE /api/user/id-photo` 的 `side=front|back`、`POST/DELETE /api/admin/user-management/:id/id-photo`、`PUT /api/users/me` 含清空/替换，以及 `PUT /api/admin/user-management/:id`）在同一事务内置 `face_verified=false`、`face_verify_method=NULL`、`face_verified_at=NULL`，作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（含 `registration`/`identity`/存量空 kind，reason=`证件已变更，请重新采集`），`second_doc` pending 独立保留；写 `audit_logs`（`action=identity_invalidated`，`details.reason` ∈ `id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`），并发系统消息「证件已变更，需重新核身」；同值重提交 no-op（不写列、不重置、不审计；管理员 PUT 仅有同值照片字段时返回 200 成功），首次上传（该侧无旧值）不算变更（无审计、无消息）。`real_name`/`id_card_no` 信息变更作废非 `second_doc` pending 人脸批次（reason=`身份信息已变更，请重新采集`）。替换或删除第二证件（`side=other`）重置 `id_photo_other_verified=false` 并在有旧值时发消息「第二证件已变更，需重新审核」；删除 `side=other` 同时拒绝 pending `second_doc`；第二证件操作永不改 `face_verified`。**#3823**：删除 `side=other`（用户与管理员）清空 `id_photo_other`/`intro_letter_url` 并置 `id_photo_other_verified=false`、拒绝 pending `second_doc`，但**保留 `id_photo_other_type`**（用户主动选择的类型在删除照片后仍有效，重选/重进页面仍预填，仅 Picker 主动更改时由 `PUT /api/users/me` 更新）；`kind=second_doc` 审核驳回保留用户类型以派生 `rejected` 状态与审核快照（**#3827 审核完成删除优先**：approve/reject 均删除 `id_photo_other` 存储对象与列值，不再保留照片文件，仅保留类型/驳回原因/`media_purge` 摘要），移动端展示层按状态隐藏旧缩略图并显示失效提示。派生（#3517/#3827）：`face_verified=true` → `verified` 优先（不依赖证件照存在）；最新有效人脸批次为真实 `rejected` → `rejected` + 原因；其余才按 `id_photo_front`/`id_photo_back` 任一缺失 → `none`；上述两种作废 reason 的 `rejected` 批次不参与最新人脸批次派生（视为无有效批次）；`PUT /api/admin/user-management/:id` 纳入同一入口规则。
 
 **#3561 有未归还乐器禁止删除/清空**：未归还订单状态集唯一为 `in_lease` / `returning` / `expired`（`in_lease` 在租、`expired` 逾期未归还、`returning` 已发起归还但尚未验收；`reserved`/`paid`/`pending_shipment`/`in_transit`/`shipped` 尚未签收起租、`returned` 已归还、`completed`/`cancelled`/`deposit_refunding`/`damage_appealing`/`pending_damage_response`/`transferred` 均已归还/结算/终态，不拦）。命中该状态集时 `DELETE /api/user/id-photo`、`DELETE /api/admin/user-management/:id/id-photo`（`side=front|back|other`）以及 `PUT /api/users/me`、`PUT /api/admin/user-management/:id` 清空已有 `id_photo_front`/`id_photo_back`（`next==""` 且当前非空；替换为新图不拦）统一返回 HTTP `409` + `code=40900` + `message=「您有乐器未归还，不允许删除」`，且守卫先于任何物理文件删除、DB 写入、审计、通知（零副作用）；`side=front|back` 删除旧值非空时在同一事务内重置 `face_verified=false`/`face_verify_method=NULL`/`face_verified_at=NULL` 并拒绝 pending 非 `second_doc` 批次（`registration`/`identity`，reason=`证件已变更，请重新采集`），仅删正面或反面同样撤回全部 pending 申请；`side=other` 删除在同一事务内清空 `id_photo_other`/`intro_letter_url`、`id_photo_other_verified=false`，**保留 `id_photo_other_type`（#3823）**，并拒绝 pending `second_doc` 批次（reason=`second document deleted`，失败显式 5xx 回滚，不残留审核队列行），不改 `face_verified`；物理文件删除在事务提交后 best-effort 执行。`GET /api/users/me` 返回 `has_unreturned_rental` bool（复用同一状态集/谓词；查询失败降级为 `false` 不阻断资料读取）。
 
@@ -925,9 +926,9 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；#3517：`id_photo_front`/`id_photo_back` 任一缺失（front/back 任一缺失）→ `none` 优先于 `face_verified`/批次；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），`kind=identity` 不参与派生（#3836，历史证件复审批次），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；#3836：存在最近 `identity_invalidated` 审计时仅接受 `submitted_at` 晚于该失效时间的人脸批次，旧批次（含失效前 `approved` / `rejected` / `pending`）不参与派生；主证件替换/删除后双面齐派生 `uploaded`、缺面派生 `none`，直到新的 `POST /api/user/face-capture` 批次提交 |
-| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 与 `kind=identity` 批次不参与，且忽略最近 `identity_invalidated` 之前的旧批次（#3836 同 `id_verify_status` 谓词）；兼容新增字段，旧客户端忽略 |
-| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；#3562：第二证件类型恢复必选，`GET /api/users/me` 返回 `id_photo_other_type` 当前值（历史空值可为 null） |
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；**#3827 派生优先级**：`face_verified=true` → `verified`（不依赖 `id_photo_front`/`id_photo_back` 是否仍存在——审核完成后媒体清理仍保持已认证）→ 最新有效人脸批次为真实 `rejected`（非自动作废 reason）→ `rejected` + 原原因（即使照片已清理，保证驳回原因/重传入口不丢失）→ 其余按 `id_photo_front`/`id_photo_back` 任一缺失 → `none`、双面齐待审/待采集派生；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314），`kind=identity` 不参与派生（#3836，历史证件复审批次），被自动作废 reason（`证件已变更，请重新采集` / `身份信息已变更，请重新采集`）的 rejected 批次不参与派生；#3836：存在最近 `identity_invalidated` 审计时仅接受 `submitted_at` 晚于该失效时间的人脸批次，旧批次（含失效前 `approved` / `rejected` / `pending`）不参与派生；主证件替换/删除后双面齐派生 `uploaded`、缺面派生 `none`，直到新的 `POST /api/user/face-capture` 批次提交 |
+| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 与 `kind=identity` 批次不参与，且忽略最近 `identity_invalidated` 之前的旧批次（#3836 同 `id_verify_status` 谓词）；**#3827**：审核完成后媒体已清理的真实驳回仍返回 `rejected` + 原原因（不因证照被删退化 `none`）；兼容新增字段，旧客户端忽略 |
+| `id_photo_other_status` | string | #3518：第二证件审核状态 `none`（无照片）/ `pending`（最新 second_doc 批次待审）/ `approved`（`id_photo_other_verified=true`）/ `rejected`（最新 second_doc 批次驳回）/ `unverified`（无可用批次）；由 `deriveSecondDocStatusAndReason` 派生，与 `id_verify_status` 五态严格独立，不改变五态；**#3827 优先级**：`id_photo_other_verified=true` → `approved`（照片已清理仍保持）→ 最新 `second_doc` 真实驳回 → `rejected` + 原因（即使 `id_photo_other` 已清空）→ 其余按空照片 → `none` / pending 等；#3562：第二证件类型恢复必选，`GET /api/users/me` 返回 `id_photo_other_type` 当前值（历史空值可为 null） |
 | `id_photo_other_reject_reason` | string | #3518：仅 `id_photo_other_status=rejected` 时为最新 `second_doc` 批次 `reject_reason` 去除首尾空白；其它状态恒为 `""`；兼容新增字段，旧客户端忽略；不得重新引入类型写入 |
 | `identity_invalidated_at` | string/null | #3161：最近一次第一证件变更/删除导致的实名失效时间（RFC3339）；仅未实名用户查询/返回，已实名用户或从未核身用户恒为 `null` |
 | `identity_invalidation_reason` | string/null | #3161：失效原因（`id_photo_front_changed` / `id_photo_back_changed` / `id_photo_front_deleted` / `id_photo_back_deleted`）；无失效记录时为 `null` |
@@ -1733,6 +1734,7 @@ POST /api/confirmation-sessions/:id/reject
 |------|------|------|
 | `face_verify.provider` | string | `manual` / `eid` / `faceid`（非法或未配置一律返回 `manual`） |
 | `face_verify.auto_enabled` | bool | 仅当腾讯云密钥就绪且 provider 所需参数齐全时为 `true`（`eid` 还需 `EID_MERCHANT_ID`） |
+| `credit_assessment.enabled` | bool | 评测停用期能力位：由 `wechatpay.CreditAssessmentEnabled()`（同 `PAYSCORE_ENFORCE`）取值；`false` = 评测停用期（前端隐藏评测入口、下单不跳评测页、闸门放行），`true` = 启用期；前端缺 key / 旧后端按启用处理（fail-closed） |
 
 **语义**：
 - `auto_enabled=true`：weapp 渲染自动核身通道（隐藏手动相机/上传）；H5 **始终**仅手动。
@@ -3766,7 +3768,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
     "deposit": 0, // 免押金
     "total_amount": 760,
     "discount_info": "12个月租期享95折",
-    "deposit_info": "信用分达标，押金已免除",
+    "deposit_info": "证件齐全，押金已免除",
     "contract_preview": "租用协议摘要..."
   }
 }
@@ -3803,7 +3805,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#1762: `end_date` 由服务端按 `rent_days` 权威重算**——`rent_days > 0` 时服务端以 `end_date = start_date + (rent_days − 1)` 覆盖前端提交值（前端 end_date 仅供参考，不信任）；`rent_days = 0` 时按提交的 start/end 推导天数（legacy 兼容）。批量下单（6.3）同规则（按每项 `rent_days`）。
 >
-> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced`，且需实名 + 第二证件已审核（`users.id_photo_other_verified=true`）+ 2 位本人担保人 + 支付差额（#3161：`deposit_credit_path` 由服务端固定为 `payscore`，单件与批量一致，客户端传值被忽略；**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。差额档第二证件未审核返回 `40313`（`data.reasons=["second_doc_not_verified"]`），担保人缺失返回 `40002`（`40313` 先于 `40002`）；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
+> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发，且顾客双证资格通过（`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`，见 §6.3b），不合格返回 HTTP 403 / `40301` + `data.reasons`；`reduced` 需乐器配置 `deposit_reduced`，且需实名 + 第二证件已审核（`users.id_photo_other_verified=true`）+ 2 位本人担保人 + 支付差额（#3161：`deposit_credit_path` 由服务端固定为 `payscore`，单件与批量一致，客户端传值被忽略；**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。差额档第二证件未审核返回 `40313`（`data.reasons=["second_doc_not_verified"]`），担保人缺失返回 `40002`（`40313` 先于 `40002`）；零押金实名门禁 `40310` 先于 `40301`；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
+>
+> **顶层 `requires_assessment`（#3163 / #2980）**：下单响应顶层返回 `requires_assessment`（bool）——评测停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）恒为 `false`；启用期为 `services.RequiresCreditAssessment(tier, credit_path, deposit, CreditAssessmentEnabled())` 的判定结果（`full` / `reduced` 恒 `true`；`zero` + `payscore` 为 `true`；历史非 payscore 零押金单为 `false`）。
 
 **响应**:
 ```json
@@ -3815,6 +3819,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
     "amount": 2800,
     "deposit": 500,
     "deposit_tier": "full",
+    "requires_assessment": false,
     "deposit_full": 500,
     "deposit_reduced": 200,
     "lease_id": "lease-001",
@@ -3860,7 +3865,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#3562 第二证件类型展示**：`GET /api/admin/face-review/queue` 的 `id_photo_other_type` 即用户本次提交所选类型（`second_doc` 条目；历史空值返回空串 `""`），PC 队列列/弹窗/历史详情只读展示；历史空类型显示「未指定（历史数据）」，审核不因缺类型被阻塞。
 
-**#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求）；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
+**#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求），但须通过零押金双证资格（见 §6.3b），不合格整批返回 HTTP 403 / `40301` + `data.reasons`；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。**批量响应每条 `data.orders[i].requires_assessment`**：停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）为 `false`；启用期与单件判定同源（`services.RequiresCreditAssessment`）。
 
 **响应**:
 ```json
@@ -3869,8 +3874,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "message": "下单成功",
   "data": {
     "orders": [
-      { "order_id": "order-001", "amount": 2800, "status": "reserved" },
-      { "order_id": "order-002", "amount": 1500, "status": "reserved" }
+      { "order_id": "order-001", "amount": 2800, "status": "reserved", "requires_assessment": false },
+      { "order_id": "order-002", "amount": 1500, "status": "reserved", "requires_assessment": false }
     ],
     "total_amount": 4300
   }
@@ -3900,11 +3905,11 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 ---
 
-### 6.3b 免押金资格查询（#1867）
+### 6.3b 免押金资格查询（#3163 / #3171 / #3827，取代 #1867 内部免押资格）
 
 **接口**: `GET /api/user/deposit-waiver/eligibility`
 
-> 免押金资格由服务端权威判定：已实名核验 + 第二证件已审核（`id_photo_other_verified=true`）+ 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。**#3162：不再区分学生/教师**（`id_photo_other_type` 仅作历史只读回显）。未登录返回 `40001`。
+> 零押金资格由服务端权威判定（双证）：`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 均非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`。`id_photo_other_type`（`student` / `teacher` / `work` / `other`）仅作第二证件类型标签展示，不参与资格判定；`identity_type` 仅为历史只读回显。未登录返回 HTTP 401 / `40001`。
 
 **响应**:
 ```json
@@ -3913,17 +3918,19 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "data": {
     "eligible": false,
     "reasons": ["second_doc_not_verified"],
+    "id_card_ready": true,
     "identity_type": "work",
     "face_verified": true,
-    "credit_score": 700,
-    "min_credit_score": 600
+    "id_photo_other_verified": false
   }
 }
 ```
 
-**reasons 枚举**：`face_not_verified`（未实名）/ `second_doc_not_verified`（第二证件未通过审核）/ `credit_below_threshold`（信用分不足）/ `profile_not_ready`（本地档案未建立）/ `user_not_found` / `load_failed`（前端降级用）。
+**reasons 枚举**：`id_card_photos_missing`（缺身份证正反面照片且未通过 `face_verified` 豁免）/ `face_not_verified`（未实名）/ `second_doc_missing`（未上传第二证件）/ `second_doc_not_verified`（第二证件未通过审核）/ `profile_not_ready`（本地档案未建立）/ `user_not_found`（用户不存在）/ `load_failed`（前端降级用）。
 
-> **#3162**：`identity_not_student_or_teacher` 已删除（第二证件不再区分类型）。资格 = `face_verified` + `id_photo_other_verified` + 信用分 ≥ `min_credit_score`；`identity_type` 字段保留为历史只读回显。
+**下单门禁**：零押金档（`deposit_tier=zero`）不合格返回 HTTP 403 / `40301` + `data.reasons`（全量 reasons）；`message` 按固定优先级取首条。实名门禁 `40310` 先于 `40301`（两码并存）。
+
+> **#1867 历史口径，已停用**：旧内部免押资格（内部信用分/旧内部免押条件）不再作为零押金条件；新 payscore 路径资格统一为上述双证。差额档第二证件未审核返回 HTTP 403 / `40313`（`data.reasons=["second_doc_not_verified"]`），先于担保人缺失 `40002`。
 
 ---
 
@@ -6027,8 +6034,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - `side=other` 必填 `second_doc_type`（trim 后必须为四值之一）；缺失/非法 → HTTP `400` + `code=40002` + `message="second_doc_type 必填且需为 student/teacher/work/other"`，且先于任何文件保存/DB 写入（零副作用）——旧客户端不传类型同样拒绝
 - 合法上传：写入 `users.id_photo_other_type = second_doc_type`，同次重置 `id_photo_other_verified=false` 并幂等确保 `second_doc` pending 批次；替换第二证件同步更新类型并重新进入 `second_doc` 复审；成功文案「第二证件照已提交审核」
 - `intro_letter_url` 仍接受并忽略（不校验、不落库、不返回 `40902 no_intro_letter`）；历史 `intro_letter_url` 只读值不被改动
-- **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
-- **#3161/#3517（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason=`证件已变更，请重新采集`，`second_doc` pending 保留）、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息；`front/back 任一缺失` 时派生 `none`；`PUT /api/admin/user-management/:id` 同规则
+- **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`；**`face_verified` 豁免（#3827）**：`face_verified=true`（审核完成后删除导致正反面已清理）时豁免该前置；未认证用户仍受此限
+- **#3161/#3517（`side=front|back`）**：替换已存在的照片 → 同一事务置 `face_verified=false`、清空 `face_verify_method`/`face_verified_at`、作废 `kind IS DISTINCT FROM 'second_doc'` 的 pending 人脸批次（reason=`证件已变更，请重新采集`，`second_doc` pending 保留）、写 `identity_invalidated` 审计并发系统消息；首次上传不算变更。`DELETE /api/user/id-photo?side=front|back` 删除已有照片触发相同失效（reason 后缀 `_deleted`），无旧值时无副作用；`side=other` 替换/删除在有旧值时发第二证件失效消息；派生（#3827）：`face_verified=true` → `verified` 优先、真实 `rejected` 保留 `rejected`+原因，其余才按 `front/back 任一缺失` 派生 `none`；`PUT /api/admin/user-management/:id` 同规则
 - **#3561（删除守卫与撤回）**：存在 `in_lease`/`returning`/`expired` 订单时 `DELETE /api/user/id-photo`（`front|back|other`）与 admin 版均返回 `409` + `code=40900` + `message=「您有乐器未归还，不允许删除」`，零副作用；`PUT /api/users/me`、`PUT /api/admin/user-management/:id` 清空已有 `id_photo_front`/`id_photo_back` 同样 409/40900（替换不拦）。`DELETE /api/user/id-photo?side=front|back` 删除旧值非空时在同一事务内重置 `face_verified=false`/method/at 并拒绝 pending `registration`/`identity`（仅删单面也撤回申请），`side=other` 清列/重置 `id_photo_other_verified=false` 与拒绝 pending `second_doc` 同事务、失败 5xx 回滚（**保留 `id_photo_other_type`，#3823**）；`GET /api/users/me` 新增 `has_unreturned_rental` bool。
 
 **响应**:
@@ -6253,7 +6260,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明（#2105/#3491）**: `video_saved` = 视频是否成功保存（仅当请求携带 `video` 时有意义；格式不支持或保存失败 → `false`，**接口仍 200**、批次照常创建但仅含照片）。前端不得在 `video_saved=false` 时静默成功：H5/weapp 均须展示持久提示「视频保存失败，仅照片已提交」并提供「重试视频」（带 `batch_id` 追加）或「仅提交照片」；失败不再静默。
 
-**存储**: `media_assets`（source_type=`face_capture`，source_id=batch_id，`uploads/media/face_captures/{userID}/{batchID}/`）——生物特征合规数据，**GC 豁免**（禁止按 180 天回收，见 docs/topics/media/media_directory.md）。
+**存储**: `media_assets`（source_type=`face_capture`，source_id=batch_id，`uploads/media/face_captures/{userID}/{batchID}/`）——生物特征合规数据，**未审核期间保留且 GC 豁免**（禁止按 180 天回收，见 docs/topics/media/media_directory.md）；**审核完成后立即删除（零宽限期，#3827）**，由 `identity_media_purge_tasks` 主动清理，存量历史不回溯。
 
 ---
 
@@ -6297,6 +6304,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **空素材待审过滤（#3560）**：队列只返回仍有有效证件照素材的 `pending` 批次——`second_doc` 需 `id_photo_other` 非空；`registration`（含空/未知 kind）需 `id_photo_front` 或 `id_photo_back` 非空（NULL/空串/仅空白均视为无素材）；无有效素材或用户不存在的 `pending` 不返回且不计入 `total`。删除/清空对应证件照后，该 pending 审核申请撤回（置 `rejected`）；服务启动时通过 `WithdrawEmptyPendingReviewBatches` 幂等清理存量异常空行；既有响应字段与分组口径保持不变。
 
+**第一证件前置状态与身份证正面对比（#3825）**：每个队列条目新增 `first_doc_approved`（bool，始终序列化，`false` 不省略）——按 `deriveIdVerifyStatus(db, user) == verified`（身份证正反面齐全且 `face_verified=true`）派生，`none`/`uploaded`/`pending_review`/`rejected` 均为 `false`；`kind=second_doc` 且 `id_photo_front` 非空时另返回 `id_front_photo`（string，经 `resolveSelfieURL` 解析的**仅身份证正面** URL，不返回反面/其他资料），供 PC 审核弹窗与身份证正面比对；`id_photos` 既有分组语义不变。**正面保留生命周期（#3825 D17）**：正常路径由第一证件 approve 时存在未认证第二证件而**保留 `id_photo_front`**（列/文件/登记）至**第二证件审核完成**（`second_doc` approve/reject 清理 other + 保留 front），故正常 second_doc 队列返回真实 `id_front_photo`；**存量（D18）**：已被 #3827 清理正面的 `id_photo_front` 为空时省略该字段，不迁移、不自动驳回、不隐藏、不阻塞审核（服务端仍可审核，PC 显示「未返回身份证正面照片」占位）。存量 pending `second_doc` 在第一证件未通过时不迁移、不自动驳回、不隐藏（仍出现在队列，`first_doc_approved=false`），第一证件通过后自动变为 `true` 并恢复可审核。
+
+**最近核身/注册核身批次素材（#3518）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条 `kind` 非 `second_doc` 且非 `identity` 的批次（含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
+
 **历史 identity 过滤（#3836）**：队列查询与 `total` 均过滤 `kind=identity`（历史证件复审批次不再展示/计数）；服务启动时 `WithdrawLegacyIdentityReviewBatches` 幂等将存量 pending `kind=identity` 置 `rejected`（固定 reason `证件复审已改为重新人脸核身，请重新完成人脸识别`）。
 
 **最近核身/注册核身批次素材（#3518/#3836）**：仅 `kind=second_doc` 队列条目返回 `latest_face_capture` 字段（其它 kind 保持既有载荷，不返回该字段）：取该用户最近一条有效人脸批次（`kind` 非 `second_doc` 且非 `identity`，且 `submitted_at` 晚于最近 `identity_invalidated`，含历史空 `kind`/`registration`，按 `submitted_at DESC`），含 `batch_id` / `kind` / `submitted_at` / `selfie_urls`（照片与视频素材 URL，经 `resolveSelfieURL` 归一化，照片/视频混排）；无可用批次时字段缺省。样例：`"latest_face_capture": {"batch_id": "uuid-registration", "kind": "registration", "submitted_at": "2026-08-28T10:00:00Z", "selfie_urls": ["/uploads/media/face_captures/u/b/selfie.jpg", "/uploads/media/face_captures/u/b/selfie.mp4"]}`。
@@ -6325,7 +6336,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
         "kind": "second_doc",
         "id_photos": ["/uploads/media/id_photos/other.jpg"],
         "selfie_urls": [],
-        "submitted_at": "2026-08-28T10:05:00Z"
+        "submitted_at": "2026-08-28T10:05:00Z",
+        "first_doc_approved": true,
+        "id_front_photo": "/uploads/media/id_photos/front.jpg"
       }
     ],
     "total": 2
@@ -6372,7 +6385,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **留存口径（#2242）**: `POST /api/admin/face-review/:batchId` 的 `audit_logs.details` 增补审批快照
 （`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；**#3562**：`kind=second_doc` 的 approve/reject 快照在用户当前 `id_photo_other_type` 非空时写入 `second_doc_type`（取用户提交值，审核请求字段忽略），历史空类型省略该键；`GET /api/admin/face-review/history` 返回快照 `second_doc_type`；#3547：reject 快照新增可选 `reject_note` = trimmed 原始审核备注，空则省略该键——标准 4 类备注不展示给顾客但须留审计快照）；
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
-**第二证件快照素材引用（#3518/#3562）**：`kind=second_doc` 的快照写出 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组，含照片与视频；仅 storage key，不存临时签名 URL），并在用户类型非空时写入 `second_doc_type`（空类型省略键）；不改变 `face_verified` 与 `id_verify_status` 五态。**#3823**：`kind=second_doc` 驳回保留用户 `id_photo_other` 与 `id_photo_other_type`（不删文件/不清类型），继续作为 `rejected` 状态派生与审核快照依据；移动端编辑资料按状态隐藏旧缩略图并显示失效提示，重提由新上传更新类型/照片。
+**第二证件快照素材引用（#3518/#3562/#3827）**：历史 `kind=second_doc` 快照可能写出 `second_doc_photo`（当时第二证件照规范化存储键）、`latest_face_capture_batch_id` 与 `latest_face_capture_media_keys`（最近核身批次素材存储键数组；仅 storage key，不存临时签名 URL），**历史快照保持只读兼容**；**#3827 起新快照不再写原始 `second_doc_photo` / `latest_face_capture_media_keys`**，改为写 `media_purge` 摘要（`{policy:"delete_after_review", grace_days:0, media:[{source_type,file_type,size_bytes,sha256,key_ref}]}`，`media` 仅列本次审核实际进入删除任务的媒体；`key_ref` 为存储键 SHA-256 前 16 位，不含原始 key/URL），并在用户类型非空时写入 `second_doc_type`（空类型省略键）；`kind=second_doc` 时最近核身批次素材（不随本次删除）另放独立只读上下文 `latest_face_capture_media: {retained:true, media:[摘要]}`（同样无原始 key）；不改变 `face_verified` 与 `id_verify_status` 五态。
+
+**审核完成后删除媒体（#3827）**：`POST /api/admin/face-review/:batchId` 的 approve/reject 响应 shape 不变（`code=20000`、`data.status` 为原批次状态），但同一 DB 事务新增副作用：按 `kind` 清空 `users.id_photo_front/back`（primary）或 `id_photo_other`（second_doc）、删除对应 `media_assets` 登记并写入 `identity_media_purge_tasks`（唯一 `idempotency_key='batch:'+batchId`），事务提交后同步尝试物理删除存储对象；零宽限期（无申诉保留窗口）。**#3825 保留例外（D17）**：primary approve 且存在未认证第二证件（`id_photo_other` 非空且 `id_photo_other_verified=false`）时**保留 `users.id_photo_front`（列/文件/`media_assets` 登记）**供第二证件审核比对，仅清空/删除 `id_photo_back` 与 `face_captures/` 自拍素材；无待审第二证件时 primary 仍按 #3827 清正反面；primary reject 仍无条件清理正反面。`second_doc` approve/reject 则清空并删除 `id_photo_other` + 保留的 `id_photo_front`（`media_purge.media` 摘要含两者，不含原始 key），不触碰 `id_photo_back` 与 `face_captures/`。删除第二证件（`DELETE /api/user/id-photo?side=other` 与 `DELETE /api/admin/user-management/:id/id-photo?side=other`）且 `face_verified=true` 时同事务清空并删除保留的 `id_photo_front`（未认证用户不清理其正反面；`face_verified` 不变）。失败保留 `pending` + `attempts++` + `last_error` 并打 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（不含原始 key），5 分钟调度重试，`attempts>=10` 转 `failed` 并写 `audit_logs action=identity_media_purge_failed` + `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`；不静默吞错、不回滚已提交审核结果。审核队列/用户批次/审核历史在清理后媒体数组为空数组不报错；`GET /api/user/face-capture/status` 的 `latest_batch.has_image/has_video` 由 `media_assets` 派生，清理后为 `false`；保留审核结论、驳回原因/码、实名 5 项、`id_photo_other_verified`/`id_photo_other_type`（second_doc approve/reject 保留用户类型）与 `media_purge` 摘要元数据（`second_doc` 最近核身素材另放 `latest_face_capture_media:{retained:true,media:[...]}`，不计入 `media_purge.media`）；存量历史审核完成数据不回溯清理。
+
+**#3823 编辑资料交互**：按状态隐藏旧缩略图并显示失效提示，重提由新上传更新类型/照片；删除/驳回后保留用户所选 `id_photo_other_type`（`#3827` 审核完成删除优先：`second_doc` 驳回同样删除 `id_photo_other` 存储对象与列值，不再保留文件，仅保留类型与驳回原因/状态及 `media_purge` 摘要）。
 
 ---
 
@@ -6404,6 +6421,12 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
+**第二证件第一证件前置门禁（#3825）**:
+- `kind=second_doc` 的 `approve` 与 `reject` 在执行前校验第一证件是否审核通过（唯一判定 `deriveIdVerifyStatus(db, user) == verified`，即正反面齐全且 `face_verified=true`）；第一证件未提交/已上传/待审/驳回（非 `verified`）时返回 HTTP `409` + `{"code":40902,"message":"请先完成身份证照审核后再审核第二证件","data":{"reasons":["first_doc_not_approved"]}}`，批次保持 `pending`、用户字段不变、不写 `audit_logs`、不产生通知（零副作用）。
+- 仅 `kind=second_doc` 受限；`registration` / `identity` / 缺省 kind 行为不变。第一证件通过后既有审核语义（#3562/#3604/#3545）不变；存量 pending `second_doc` 不自动驳回、不迁移，第一证件通过后自动可审。
+- **保留正面生命周期（#3825 D17）**：第一证件 approve 且存在未认证第二证件时保留 `id_photo_front`（至第二证件审核完成）；`second_doc` approve/reject 清理 `id_photo_other` + 保留的 `id_photo_front`；删除 `side=other` 且 `face_verified=true` 时同步清理保留的 `id_photo_front`。
+- **存量占位（#3825 D18）**：已被 #3827 清理正面的存量 pending `second_doc`（`id_photo_front` 为空）不阻塞审核；队列省略 `id_front_photo`，PC 显示「未返回身份证正面照片」占位；正常路径必须返回真实 `id_front_photo`。
+
 **逻辑**:
 - **完整实名口径（#3519）**: approve 的「已采录」= 库内 5 项实名信息完整（与 queue `id_info_collected` 同谓词）；未采录（含仅姓名+证号半采录）必须携带 5 项并落库，审批快照写入完整 5 项；已完整用户保持只读摘要且不覆盖已存字段（#1822）。
 - **approve 服务端兜底（#3836）**：非 `second_doc` 批次 approve 在写事务前校验——`kind=identity` 一律 `409` + `code=40900` + 固定消息 `该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核`；存在最近 `identity_invalidated` 时，批次 `submitted_at` 必须晚于该失效时间（否则 `409/40900` + `证件已变更，该批次人脸素材已失效，请重新采集人脸后审核`），且该批次必须存在至少一条 `media_assets`（`source_type=face_capture`、`source_id=batch_id`；否则 `409/40900` + `未找到本次证件变更后新采集的人脸素材，禁止通过实名审核`）。拒绝时不改 `face_verified`、批次保持 `pending`；无失效历史的存量 `registration` 批次维持既有 approve 行为。
@@ -6415,6 +6438,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **响应**:
 ```json
 { "code": 20000, "data": { "status": "approved" } }
+```
+
+越序审核 `second_doc`（第一证件非 `verified`）响应（#3825）：
+```json
+{ "code": 40902, "message": "请先完成身份证照审核后再审核第二证件", "data": { "reasons": ["first_doc_not_approved"] } }
 ```
 
 **历史字段（#3298，可追溯）**:
@@ -9326,6 +9354,23 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 - `is_enabled=false` 保存后配置行保留，`GET` 仍返回该配置（`is_enabled=false`）；重新启用再次 `PUT` 更新同一行；
 - 读取/写入作用域与权限沿用 #2261/#3636：平台管理员可访问本租户全部商户，商户管理员仅本商户，跨租户 `40400`。
 
+#### 12.3.7 分账个人接收方扫码授权（#3817）
+
+**接口**:
+- `POST /api/admin/merchant/:id/settlement/receiver-auth` — 创建个人接收方扫码授权会话；响应返回 `auth_id` / `status` / `wxacode_base64` / `expires_at`；二维码生成失败 → `HTTP 500` / `code 50000`「生成授权二维码失败，请稍后重试」且不落库；
+- `GET /api/admin/merchant/:id/settlement/receiver-auth/:auth_id` — 轮询会话状态（`pending|authorized|expired|cancelled`），授权成功返回 `receiver_name` 与 `receiver_account_masked`，**不返回原始 openid 或 token**；
+- `POST /api/public/settlement-receiver-auth/:token/confirm` — 公开端点（仅高熵 token 凭证，无 JWT）：请求体 `{wx_code, receiver_name?}`；服务端用 `wx.login` code 经 IAM `wx-accounts` 兑换 openid，**忽略任何客户端 openid 字段**；同 openid 重复确认幂等 `20000`，不同 openid → `409/40900`「该二维码已被使用，请重新生成」；过期/取消/无效 token → `400/40002` 固定中文；IAM 兑换失败 → `502/50200`「微信授权失败，请稍后重试」；
+- `POST /api/public/settlement-receiver-auth/:token/cancel` — 公开取消端点（token-only）：pending → `cancelled`，重复取消幂等 `20000`，已授权 → `400/40002`「已完成授权，无法取消」。
+
+**状态机与幂等**：会话状态 `pending → authorized | cancelled | expired`；新会话作废同商户旧 `pending`；pending 有效期 5 分钟、authorized 保存窗口 30 分钟；confirm/cancel 在事务内对会话行加锁（`SELECT ... FOR UPDATE`）；所有响应只返回脱敏标识，不返回原始 openid。
+
+**请求/响应字段（管理端 `PUT /api/admin/merchant/:id/settlement` 扩展）**:
+- `receiver_auth_id`（string）：个人接收方必须携带有效已授权会话 ID，且会话 `tenant_id` 必须等于目标商户 `org_id`（跨商户 → `400/40002`「授权凭证无效，请重新扫码」）；
+- `keep_existing_receiver`（bool）：保留既有个人接收方配置，仅更新比例/开关（须既有 `receiver_type=personal_openid` 且账号非空）；
+- `receiver_type=personal_openid` 时，任何非空 `receiver_account` → `400/40002`「个人接收方账号须通过微信扫码授权获取，不支持手工填写」，不落库；无授权且无保留既有配置 → `400/40002`「个人接收方需先微信扫码授权」；
+- 个人类型 `GET/PUT` 响应中 `receiver_account` 为空串，返回 `receiver_name` 与 `receiver_account_masked`（历史 personal 行现场推导掩码，名称缺省「微信用户」）；`merchant` 及其他历史类型响应与既有行为一致；
+- 管理端作用域沿用 `settlementConfigAllowed`（平台管理员本租户全部商户 / 商户管理员本商户，跨租户 `404/40400`）。
+
 ### 12.4 审计日志
 
 #### 12.4.1 查询审计日志列表
@@ -10039,7 +10084,7 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 ### 14.3 关键业务逻辑
 - **租转售状态机**: 定时任务每月检查 `accumulated_months >= 12`
 - **计费计算器**: 前端实时计算，后端签名验证
-- **押金双轨制**: 校验用户免押资格（信用分/会员等级）
+- **零押金双证资格（#3163 / #3171 / #3827）**: 零押金档下单校验双证（`id_card_ready`（`face_verified=true` 优先，或 `id_photo_front` 与 `id_photo_back` 非空）+ `face_verified=true` + `id_photo_other` 非空 + `id_photo_other_verified=true`），不合格返回 HTTP 403 / `40301` + `data.reasons`；差额档第二证件未审核返回 `40313`
 - **LBS 排序**: 使用 geohash 加速地理位置查询
 
 ### 14.4 错误码定义
@@ -10156,17 +10201,27 @@ IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判�
 
 - `POST /api/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`、`requires_assessment`。
 - `GET /api/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
-- `requires_assessment`（#2980）：是否需要信用评测，由 `services.RequiresCreditApprovalForOrder(tier, credit_path, orders.deposit)` 唯一判定 —— `full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore`（新单一律 payscore）时为 `true`，仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`。发起评测闸门、支付闸门、页面载荷三处共用同一判定，不得各自内联。
-- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。
-- **`40002` 两种触发条件**：① 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；② 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
+- `requires_assessment`（#2980 / #3163）：是否需要信用评测，由 `services.RequiresCreditAssessment(tier, credit_path, deposit, CreditAssessmentEnabled())` 唯一判定——评测停用期（`PAYSCORE_ENFORCE` 未设置或 `false`）一律 `false`；启用期与既有档位/押金规则一致（`full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore` 时为 `true`；仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`）。下单响应、`GET /api/orders/:id/credit-status`、`POST /api/orders/:id/credit-assessment` 三处共用同一判定，不得各自内联。
+- **停用期语义（`PAYSCORE_ENFORCE` 未设置或 `false`，默认现行口径）**：
+  - `requires_assessment=false`；下单 `credit_state=''`（不写 `pending`、无服务单）；
+  - `POST /api/orders/:id/credit-assessment` → HTTP 400 / `40002` + 文案「信用评测已停用」（`full` / `reduced` / `zero` 三档一致，不建单、不调 provider、不写库）；
+  - `GET /api/orders/:id/credit-status` 返回 `requires_assessment=false` 且不查询 provider、不推进状态；
+  - 支付闸门放行（`AssertOrderPayableIfEnforced` 不拦截，不返回 `40320`）；
+  - `GET /api/config` 下发 `credit_assessment.enabled=false`（前端隐藏评测入口、不跳评测页）。
+- **启用期（`PAYSCORE_ENFORCE=true`）**：保留既有口径（建单/复用、状态机推进、三档一致未 `approved` 支付 HTTP 403 / `40320`；`full` / `reduced` / `zero` 均要求 `approved`，评估标的 = 乐器原价，Owner 2026-12-04 裁定；豁免只限历史非 payscore 零押金单）。
+- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。停用期放行。
+- **`40002` 三种触发条件**：① 评测停用期调用 `POST /api/orders/:id/credit-assessment`（文案「信用评测已停用」）；② 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；③ 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
 
 ### 15.3 配置
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
+| `PAYSCORE_ENFORCE` | false | 评测停用期开关：`false`/未设置 = 评测停用期（默认，隐藏入口、不跳评测页、端点 400/`40002`「信用评测已停用」、闸门放行）；`true` = 启用期（三档一致要求 `approved`，闸门 403/`40320`）。同时决定 `CreditAssessmentEnabled()` 与 `GET /api/config` 的 `credit_assessment.enabled` |
 | `PAYSCORE_ENABLED` | false | false=mock provider（零网络）；true=真实微信支付分 |
 | `PAYSCORE_SERVICE_ID` | 空 | 微信支付分服务 ID（S0 商务开通后配置） |
 | `PAYSCORE_RISK_MAX_CENTS` | 0 | 单笔风险上限（分），须 >= 减免额度 |
+
+> **能力位与恢复条件**：`GET /api/config` 的 `credit_assessment.enabled` 由 `wechatpay.CreditAssessmentEnabled()`（与 `PAYSCORE_ENFORCE` 同源）取值；前端缺 key / 旧后端按启用（fail-closed）。恢复启用评测：Owner/ops 置 `PAYSCORE_ENFORCE=true` 并完成 `PAYSCORE_SERVICE_ID` / `PAYSCORE_RISK_MAX_CENTS` 等支付分配置。
 
 ### 15.4 回调
 

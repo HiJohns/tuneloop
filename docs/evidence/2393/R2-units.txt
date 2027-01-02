@@ -1,0 +1,22 @@
+# build=1.0.77a43a98b29d # commit=77a43a98b29d103f554f2d48b7d899ca15d3d8ab # dirty=false
+# R2 纯函数：node --test frontend-pc/src/utils/technicianProfileForm.test.js（tap reporter）
+# 派生值由真实导出计算：parseExperience / buildExperiencePayload / pickTechnicianProfile / canView / canEdit
+# node-test rc=0 tokens rc=0
+UNITS_FAIL=0
+PARSE_ARRAY_LEN=2
+PARSE_BAD_JSON_EMPTY=1
+BUILD_EXPERIENCE_FILTERS_BLANK=1
+PICK_PROFILE_BY_USER=1
+PICK_PROFILE_MISSING=1
+VIEW_MERCHANT_ALLOWED=1
+VIEW_PLATFORM_ALLOWED=1
+VIEW_SITE_DENIED=1
+EDIT_MERCHANT_ALLOWED=1
+EDIT_SITE_DENIED=1
+EDIT_INACTIVE_MEMBER_DENIED=1
+VERIFY_HIT=56
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

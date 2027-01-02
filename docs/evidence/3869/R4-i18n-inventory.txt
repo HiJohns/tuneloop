@@ -1,0 +1,8 @@
+# build=1.0.1d67b44337f2 # commit=1d67b44337f2a3bd6559b7b1d022889231f75769 # dirty=false
+# R4 build_rc=0 verify_rc=0 idempotent=1 csv_marked=4 md_marked=4
+# R4 parity=[PARITY: report_rows=3532 csv_report_rows=3532 diff=0] supplemental=[SUPPLEMENTAL: name_error=6 requirement=6 style=5 lost=0] md=[MD: mobile=1669 files_mobile=83 pc=1863 files_pc=86 total=3532 files_total=169]
+INV_MANUAL_ROWS_MARKED=1
+INV_MD_ROWS_MARKED=1
+INV_PARITY_OK=1
+INV_SUPPLEMENTAL_OK=1
+RESULT: PASS

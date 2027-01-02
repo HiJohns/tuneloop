@@ -498,6 +498,10 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261123001, "pc_sessions", "", "PC 会话 idle 超时表（#2456）"},
 	// #2626：users.roles = 派生自 IAM 的功能角色多值镜像（users.role 为派生主角色）。
 	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
+	// #3817：分账个人接收方扫码授权会话表 + 分账配置展示列。
+	{20261230003, "settlement_receiver_auths", "", "分账接收方扫码授权会话表"},
+	{20261230003, "merchant_settlement_configs", "receiver_name", "分账接收方名称列"},
+	{20261230003, "merchant_settlement_configs", "receiver_account_masked", "分账接收方脱敏标识列"},
 	// #2773：IAM 孤儿台账（CreateUser 回滚 purge 失败：bind_failed/local_tx_failed）。
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
 	// #3308：Release Data Migration 账本三表（Phase 1B，20261211002 migration）。
@@ -531,6 +535,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261225001, "repair_requests", "adjust_logistics_cents", "维修服务加价后新物流费列（#3720）"},
 	// #3824：通知受众上下文列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	{20261230001, "notifications", "audience", "通知受众上下文列（#3824）"},
+	// #3827：审核完成后身份媒体清理任务表 + media_assets.content_sha256。
+	{20261230002, "identity_media_purge_tasks", "", "身份媒体清理任务表（#3827）"},
+	{20261230002, "media_assets", "content_sha256", "媒体内容摘要列（#3827）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -718,6 +725,7 @@ var modelsToValidate = []interface{}{
 	&models.InstrumentPhotoSpec{},
 	&models.Order{},
 	&models.MerchantSettlementConfig{},
+	&models.SettlementReceiverAuth{},
 	&models.Settlement{},
 	&models.SettlementCalculation{},
 	&models.OrderTermVersion{},   // #2282 P4a
@@ -773,6 +781,7 @@ var modelsToValidate = []interface{}{
 	&models.InstrumentMedia{},
 	&models.SystemSetting{},
 	&models.MediaAsset{},
+	&models.IdentityMediaPurgeTask{}, // #3827: 审核完成后身份媒体清理任务
 	&models.PricingTemplate{},
 	&models.MerchantPricingConfig{},
 	&models.UserAddress{},

@@ -230,6 +230,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// would make it unusable before login). Unknown/empty client_id falls
 		// back to the built-in `default` brand.
 		publicGroup.GET("/common/brand-config", handlers.GetBrandConfig)
+		// #3817: personal settlement receiver QR authorization (token-only public endpoints).
+		publicGroup.POST("/public/settlement-receiver-auth/:token/confirm", handlers.ConfirmSettlementReceiverAuth)
+		publicGroup.POST("/public/settlement-receiver-auth/:token/cancel", handlers.CancelSettlementReceiverAuth)
 	}
 	bindHandler := handlers.NewWechatBindHandler()
 	api.POST("/wechat-bind/confirm", bindHandler.ConfirmBind)
@@ -939,6 +942,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 			authRequired.GET("/admin/billing/report", handlers.GetBillingReport)
 			authRequired.GET("/admin/merchant/:id/settlement", handlers.GetSettlementConfig)
 			authRequired.PUT("/admin/merchant/:id/settlement", handlers.UpsertSettlementConfig)
+			authRequired.POST("/admin/merchant/:id/settlement/receiver-auth", handlers.CreateSettlementReceiverAuth)
+			authRequired.GET("/admin/merchant/:id/settlement/receiver-auth/:auth_id", handlers.GetSettlementReceiverAuth)
 
 			// Audit Log routes (Issue #598)
 			authRequired.GET("/admin/audit-logs", handlers.ListAuditLogs)
@@ -1492,6 +1497,11 @@ func main() {
 	mediaCleanup := services.NewMediaCleanupService()
 	mediaCleanup.Start()
 	defer mediaCleanup.Stop()
+
+	// #3827: 审核完成后身份媒体清理任务重试（5 分钟扫描 pending）。
+	identityMediaPurgeScheduler := services.NewIdentityMediaPurgeScheduler()
+	identityMediaPurgeScheduler.Start()
+	defer identityMediaPurgeScheduler.Stop()
 
 	returnReminderScheduler := services.NewReturnReminderScheduler()
 	returnReminderScheduler.Start()

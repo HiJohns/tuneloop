@@ -43,12 +43,19 @@ func TestCheckIdentityForOrder(t *testing.T) {
 		assert.Equal(t, []string{"not_verified"}, reasons)
 	})
 
-	t.Run("已实名但缺照 → 40310 (no_id_photo)", func(t *testing.T) {
+	t.Run("已实名但缺照 → 放行（#3827 审核后清理）", func(t *testing.T) {
 		id := seed(true, str("/uploads/a.jpg"), nil)
 		code, msg, reasons := CheckIdentityForOrder(db, id)
+		assert.Equal(t, 0, code)
+		assert.Empty(t, msg)
+		assert.Nil(t, reasons)
+	})
+
+	t.Run("未实名且缺照 → 40310 (两原因)", func(t *testing.T) {
+		id := seed(false, nil, nil)
+		code, _, reasons := CheckIdentityForOrder(db, id)
 		assert.Equal(t, BIZNeedIdentity, code)
-		assert.Equal(t, []string{"no_id_photo"}, reasons)
-		assert.Contains(t, msg, "身份证正反面")
+		assert.ElementsMatch(t, []string{"no_id_photo", "not_verified"}, reasons)
 	})
 
 	t.Run("已实名+有照 → 放行", func(t *testing.T) {
