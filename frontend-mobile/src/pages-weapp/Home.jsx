@@ -19,6 +19,7 @@ import {
 } from '../utils/homeSort'
 import { createHomeListCache, homeListCacheKey } from '../utils/homeListCache'
 import { createHomePerfMeter, isHomePerfEnabled } from '../utils/homePerf'
+import { resolveBannerImageMode, computeBannerBottom } from '../utils/bannerLayout'
 import BottomNav from '../components-weapp/BottomNav'
 
 // #3048: page append shares the dedupe rule of normalizeHomeInstrumentPages.
@@ -54,8 +55,9 @@ function parseImages(images) {
 // If image W/H < screen W/H → fill width, top align (widthFix)
 function BannerImage({ src, aspectRatio, onClick }) {
   const scrW = getWindowSize().width, scrH = getViewportHeight()
-  const scrRatio = scrW / scrH
-  const isWide = aspectRatio && aspectRatio >= scrRatio
+  // #3874: invalid/missing aspect_ratio falls back to 750/456 and renders as
+  // a wide (widthFix) banner — never heightFix full-screen stretch.
+  const { isWide } = resolveBannerImageMode({ aspectRatio, screenWidth: scrW, screenHeight: scrH })
 
   if (isWide) {
     return (
@@ -252,17 +254,16 @@ export default function Home() {
   const normalizedBannerIdx = currentBanner < 0 ? banners.length - 1 : currentBanner >= banners.length ? 0 : currentBanner
 
   const bannerBottom = useMemo(() => {
-    if (banners.length === 0) return menuTop + 100 + stickyMenuHeight
-    const bw = getWindowSize().width
-    const bh = getViewportHeight()
-    const ratio = banners[normalizedBannerIdx]?.aspect_ratio
-    if (ratio) {
-      const isWide = ratio >= bw / bh
-      const b = isWide ? bw / ratio : bh
-      // 非宽高图满屏时（极个别海报），保底对齐探测：图底不能低过列表留白起点（防压底部导航）
-      return isWide ? b : Math.min(b, menuTop + 100 + stickyMenuHeight)
-    }
-    return menuTop + 100 + stickyMenuHeight
+    const fallbackBottom = menuTop + 100 + stickyMenuHeight
+    if (banners.length === 0) return fallbackBottom
+    // #3874: share the bannerLayout normalization with BannerImage so 0 /
+    // missing ratios resolve to the same 750/456 bottom edge.
+    return computeBannerBottom({
+      aspectRatio: banners[normalizedBannerIdx]?.aspect_ratio,
+      windowWidth: getWindowSize().width,
+      viewportHeight: getViewportHeight(),
+      fallbackBottom,
+    })
   }, [banners, normalizedBannerIdx, menuTop, stickyMenuHeight])
 
   // 菜单跟手行程：从 banner 底滚到吸顶停靠位（menuTop）的距离，即 spacer 高。
