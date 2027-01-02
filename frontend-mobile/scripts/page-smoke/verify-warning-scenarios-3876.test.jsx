@@ -1,7 +1,10 @@
 // #3876: VerifyWarningBar five-scenario warnings (H5/weapp shared component).
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { render, cleanup, waitFor, screen } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import VerifyWarningBar from '../../src/components/VerifyWarningBar'
+import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
 
 vi.mock('../../src/platform', async () => {
   const browser = await import('../../src/platform/browser')
@@ -50,5 +53,69 @@ describe('#3876 VerifyWarningBar five scenarios', () => {
     expect(noMissing).toBe(true)
     emit('R6_SCENARIO_COPY_OK=1')
     emit('R6_PENDING_NO_MISSING_TEXT=1')
+  })
+
+  it('order detail H5 and weapp render scenario 4 warning from API fields (audit Bug 5)', async () => {
+    const ORDER_ID = 'order-3876'
+    const jsonBody = (status, body) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: () => 'application/json' },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+      clone() { return this },
+    })
+    const order = () => ({
+      ...fixtures.order,
+      id: ORDER_ID,
+      status: 'paid',
+      user_id_verify_status: 'verified',
+      identity_scenario: 4,
+      identity_scenario_substate: '',
+      identity_scenario_copy: 'second_doc_review_pending',
+      id_photo_other_status: 'pending',
+    })
+    const responseFor = (url) => {
+      if (url.endsWith(`/orders/${ORDER_ID}`)) return { status: 200, body: { code: 20000, data: order(), message: 'success' } }
+      if (url.includes(`/orders/${ORDER_ID}/logs`)) return { status: 200, body: { code: 20000, data: { logs: [], total: 0 }, message: 'success' } }
+      if (url.includes(`/orders/${ORDER_ID}/agreement`)) return { status: 200, body: { code: 20000, data: { required: false }, message: 'success' } }
+      if (url.includes('/public/instruments/')) return { status: 200, body: { code: 20000, data: fixtures.instrument, message: 'success' } }
+      return { status: 200, body: { code: 20000, data: { list: [] }, message: 'success' } }
+    }
+    const fetchMock = vi.fn(async (input) => {
+      const entry = responseFor(String(input))
+      return jsonBody(entry.status, entry.body)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    window.localStorage.setItem('token', customerToken())
+    window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+
+    window.history.replaceState({}, '', `/order?id=${ORDER_ID}`)
+    const { default: OrderDetail } = await import('../../src/pages/OrderDetail')
+    const h5 = render(
+      <MemoryRouter initialEntries={[`/order?id=${ORDER_ID}`]}>
+        <Routes>
+          <Route path="/order" element={<OrderDetail />} />
+          <Route path="/order/:id" element={<OrderDetail />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByTestId('verify-warning-bar')).toBeTruthy(), { timeout: 20000 })
+    const h5Text = screen.getByTestId('verify-warning-bar').textContent || ''
+    const h5Ok = h5Text.includes('第二证件照审核中，请等待审核通过') &&
+      h5Text.includes('完整押金可租赁') && !h5Text.includes('未提供')
+    expect(h5Ok).toBe(true)
+    h5.unmount()
+    cleanup()
+
+    window.history.replaceState({}, '', `/weapp-order-detail?id=${ORDER_ID}`)
+    const { default: WeappOrderDetail } = await import('../../src/pages-weapp/order-detail/OrderDetail')
+    render(<WeappOrderDetail />)
+    await waitFor(() => expect(screen.getByTestId('verify-warning-bar')).toBeTruthy(), { timeout: 20000 })
+    const weappText = screen.getByTestId('verify-warning-bar').textContent || ''
+    const weappOk = weappText.includes('第二证件照审核中，请等待审核通过') &&
+      weappText.includes('完整押金可租赁') && !weappText.includes('未提供')
+    expect(weappOk).toBe(true)
+    vi.unstubAllGlobals()
   })
 })

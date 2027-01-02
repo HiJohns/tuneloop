@@ -1,15 +1,19 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 )
 
@@ -164,6 +168,39 @@ func Test_zzzzz3876ScenarioAndGate(t *testing.T) {
 	require.Equal(t, 20000, me.Code)
 	require.Equal(t, float64(4), me.Data["identity_scenario"])
 	require.Equal(t, "second_doc_review_pending", me.Data["identity_scenario_copy"])
+
+	// Order detail exposes the same aggregate five-scenario fields (audit Bug 5).
+	orderID := uuid.NewString()
+	order := models.Order{
+		ID: orderID, TenantID: u4p.TenantID, OrgID: u4p.TenantID, UserID: u4p.ID,
+		InstrumentID: uuid.NewString(), Level: "entry", LeaseTerm: 1,
+		MonthlyRent: models.FromYuan(10), Status: "paid",
+	}
+	testfixtures.SeedOrderParents(t, db, &order)
+	require.NoError(t, db.Create(&order).Error)
+	gin.SetMode(gin.TestMode)
+	orderRouter := gin.New()
+	orderRouter.Use(func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), middleware.ContextKeyTenantID, u4p.TenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, u4p.IAMSub)
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "USER")
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	orderRouter.GET("/orders/:id", GetOrder)
+	orderReq := httptest.NewRequest(http.MethodGet, "/orders/"+orderID, nil)
+	orderW := httptest.NewRecorder()
+	orderRouter.ServeHTTP(orderW, orderReq)
+	require.Equal(t, http.StatusOK, orderW.Code, orderW.Body.String())
+	var orderResp struct {
+		Code int                    `json:"code"`
+		Data map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(orderW.Body.Bytes(), &orderResp))
+	require.Equal(t, float64(4), orderResp.Data["identity_scenario"])
+	require.Equal(t, "", orderResp.Data["identity_scenario_substate"])
+	require.Equal(t, "second_doc_review_pending", orderResp.Data["identity_scenario_copy"])
+	require.Equal(t, "pending", orderResp.Data["id_photo_other_status"])
 
 	// Scenario gate tokens (R2).
 	tlog3876(t, "R2_SCENARIO_TESTS_PASS", true)

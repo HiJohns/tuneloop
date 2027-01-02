@@ -560,7 +560,13 @@ export default function OrderDetail() {
         {/* #1792 T4: 核身警告条（仅未发货订单展示，已发货不展示） */}
         {(status === 'paid' || status === 'pending_shipment') && order.user_id_verify_status && (
           <View style={{ margin: 16 }}>
-            <VerifyWarningBar status={order.user_id_verify_status} surface="order" />
+            <VerifyWarningBar
+              status={order.user_id_verify_status}
+              scenario={order.identity_scenario}
+              substate={order.identity_scenario_substate || ''}
+              second_doc_status={order.id_photo_other_status || ''}
+              surface="order"
+            />
           </View>
         )}
 

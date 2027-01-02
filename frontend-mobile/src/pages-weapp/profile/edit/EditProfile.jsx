@@ -166,7 +166,7 @@ export default function EditProfile() {
           setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
           setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
           setNeedsCredentials(result.data.needs_credentials === true) // #3546
-          if (nextStatus === 'pending_review') {
+          if (nextStatus === 'pending_review' || nextStatus === 'uploaded') {
             await fetchFaceCaptureStatus()
           } else {
             setLatestBatch(null)
@@ -202,7 +202,7 @@ export default function EditProfile() {
         setIdentityScenarioCopy(result.data.identity_scenario_copy || '')
         setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
         setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
-        if (nextStatus === 'pending_review') {
+        if (nextStatus === 'pending_review' || nextStatus === 'uploaded') {
           await fetchFaceCaptureStatus()
         } else {
           setLatestBatch(null)
@@ -417,6 +417,9 @@ export default function EditProfile() {
   const hasIncompleteFaceUpload = !batchQueryFailed && Boolean(latestBatch) &&
     latestBatch.status === 'pending' &&
     latestBatch.has_image === true && latestBatch.has_video === false
+  // #3876: 已上传人脸草稿（未显式提交）→ 提供去提交认证入口。
+  const hasDraftFaceUpload = !batchQueryFailed && Boolean(latestBatch) &&
+    latestBatch.status === 'draft' && latestBatch.has_image === true
   const faceCtaStyle = {
     marginTop: 8,
     width: '100%',
@@ -674,6 +677,14 @@ export default function EditProfile() {
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
               <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>身份证照片已上传</Text>
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>待完成人脸识别</Text>
+              {hasDraftFaceUpload && (
+                <Text data-testid="edit-face-verify-draft-hint" style={{ fontSize: 12, color: '#1d4ed8', marginTop: 6, display: 'block' }}>人脸素材已保存为草稿，进入核身页点击「提交认证」提交审核。</Text>
+              )}
+              {hasDraftFaceUpload && (
+                <View data-testid="edit-face-verify-draft-cta" onClick={goFaceVerify} style={faceCtaStyle}>
+                  <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>去提交认证 👉</Text>
+                </View>
+              )}
               <View data-testid="edit-face-verify-cta" onClick={goFaceVerify} style={faceCtaStyle}>
                 <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
               </View>

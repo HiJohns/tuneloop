@@ -164,6 +164,7 @@ export default function FaceVerify() {
       const lb = r.data?.latest_batch
       if (lb === undefined || lb === null) {
         setLatestBatch(null)
+        setDraftBatchId('')
         setBatchQueryFailed(false)
         deleteResumeMarker()
         setResumeMarker(null)
@@ -187,8 +188,18 @@ export default function FaceVerify() {
         setResumeDismissed(false)
       }
       setLatestBatch(normalized)
+      // #3876: restore draft state on reload so the user can explicitly submit
+      // the saved face draft without recapturing.
+      if (normalized.status === 'draft' && normalized.has_image === true) {
+        setDraftBatchId(normalized.id)
+      } else {
+        setDraftBatchId(prev => (prev && prev === normalized.id ? '' : prev))
+      }
       setBatchQueryFailed(false)
-      if (normalized.status !== 'pending' || normalized.has_video === true) {
+      if (normalized.status !== 'pending' && normalized.status !== 'draft') {
+        deleteResumeMarker()
+        setResumeMarker(null)
+      } else if (normalized.status === 'pending' && normalized.has_video === true) {
         deleteResumeMarker()
         setResumeMarker(null)
       }
@@ -524,7 +535,7 @@ export default function FaceVerify() {
     setDraftBatchId(batchId)
     setSubmitError('')
     setUploadProgress(null)
-    dialog.toast(toastText || '人脸素材已保存，请点击提交认证')
+    dialog.toast(toastText || '人脸素材已保存为草稿，请点击提交认证')
   }
 
   const submitIdentity = async () => {
@@ -586,7 +597,7 @@ export default function FaceVerify() {
     setPartial(null)
     setPartialError('')
     clearResumeMarker()
-    finishSubmit('已提交照片，等待审核')
+    finishSubmit('人脸素材已保存为草稿，请点击提交认证')
   }
 
   // #1821: 视频上传失败/超时/停滞（慢网）→ 照片批次已建好，询问是否仅提交照片，
@@ -597,14 +608,14 @@ export default function FaceVerify() {
     dialog.showDialog({
       type: 'confirm',
       title: t('视频上传未完成'),
-      message: `照片已提交成功，但动态视频上传失败${err && err.message ? '：' + err.message : ''}。您可重试视频（网络较慢时可能需要几分钟），或仅提交当前照片进入审核。`,
+      message: `照片草稿已保存，但动态视频上传失败${err && err.message ? '：' + err.message : ''}。您可重试视频（网络较慢时可能需要几分钟），或仅使用当前照片草稿（之后需点击「提交认证」提交审核）。`,
       confirmText: t('重试视频'),
       cancelText: t('仅提交照片'),
     }).then(async (retry) => {
       if (unmountedRef.current) return
       if (!retry) {
         clearResumeMarker()
-        finishSubmit('已提交照片，等待审核（未含视频）')
+        finishSubmit('人脸素材已保存为草稿，请点击提交认证（未含视频）')
         return
       }
       setPhase('Uploading')
@@ -719,10 +730,12 @@ export default function FaceVerify() {
     try {
       const saved = await uploadVideoPart(latestBatch.id, resumeMarker.videoPath)
       if (unmountedRef.current || cancelRequestedRef.current) return
-      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      if (saved === false) throw new Error('视频保存失败，仅照片草稿已保存')
       clearResumeMarker()
-      setLatestBatch(prev => (prev ? { ...prev, has_video: true } : prev))
-      dialog.toast('视频上传完成，等待审核')
+      setLatestBatch(prev => (prev ? { ...prev, has_video: true, status: 'draft' } : prev))
+      setDraftBatchId(latestBatch.id)
+      setStatus('uploaded')
+      dialog.toast('人脸素材已保存为草稿，请点击提交认证')
     } catch (err) {
       if (unmountedRef.current || cancelRequestedRef.current) return
       setResumeError(`视频上传失败：${err?.message || '请重试'}`)
@@ -756,7 +769,8 @@ export default function FaceVerify() {
     clearResumeMarker()
     setResumeError('')
     setResumeDismissed(true)
-    dialog.toast('已提交照片，等待审核')
+    if (latestBatch?.status === 'draft' && latestBatch?.id) setDraftBatchId(latestBatch.id)
+    dialog.toast('人脸素材已保存为草稿，请点击提交认证')
   }
 
   const handleStopRecord = () => {
@@ -991,6 +1005,11 @@ export default function FaceVerify() {
         <Text style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '600', display: 'block' }}>
           人脸素材已保存为草稿，请点击「提交认证」提交审核
         </Text>
+        {latestBatch && latestBatch.status === 'draft' && latestBatch.has_image === true && latestBatch.has_video === false && (
+          <Text data-testid="identity-submit-draft-hint" style={{ fontSize: 12, color: '#1d4ed8', marginTop: 4, display: 'block' }}>
+            动态视频尚未上传，可直接提交认证，或重新采集后再提交认证。
+          </Text>
+        )}
         <View
           data-testid="identity-submit-btn"
           onClick={submitBusy ? undefined : submitIdentity}
@@ -1364,6 +1383,7 @@ export default function FaceVerify() {
         {renderStatusBar()}
         {renderBatchQueryFailure()}
         {renderResumePanel()}
+        {renderDraftSubmitPanel()}
         {/* #2202: 逃生入口 */}
         <View onClick={goToProfile} style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12, display: 'flex', alignItems: 'center' }}>
           <Text style={{ fontSize: 12, color: '#71717a' }}>暂不实名认证？前往退出登录</Text>

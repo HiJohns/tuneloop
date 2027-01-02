@@ -150,6 +150,46 @@ describe('#3876 mobile five-scenario copy (H5 + weapp)', () => {
     emit(`R6_WX_WXAPP_EQUIV=${weappOk ? 1 : 0}`)
   })
 
+  it('EditProfile exposes draft submit entry on reload (H5 + weapp)', async () => {
+    let allOk = true
+    for (const mini of [false, true]) {
+      platformMock.__envState.miniProgram = mini
+      const fetchMock = vi.fn((input) => {
+        const url = String(input)
+        if (url.includes('/users/me')) {
+          return Promise.resolve(jsonBody(200, {
+            code: 20000,
+            data: meData({ id_verify_status: 'uploaded', identity_scenario: 2, identity_scenario_substate: '2a' }),
+          }))
+        }
+        if (url.includes('/user/face-capture/status')) {
+          return Promise.resolve(jsonBody(200, {
+            code: 20000,
+            data: {
+              id_verify_status: 'uploaded',
+              face_verify_method: 'manual',
+              latest_batch: {
+                id: 'draft-3876', status: 'draft', reject_reason: null,
+                submitted_at: '2026-12-31T10:00:00Z', has_image: true, has_video: false,
+              },
+            },
+          }))
+        }
+        return Promise.resolve(jsonBody(200, { code: 20000, data: {} }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const view = renderProfile()
+      await waitFor(() => expect(view.getByTestId('edit-face-verify-draft-cta')).toBeTruthy())
+      const hint = view.getByTestId('edit-face-verify-draft-hint').textContent || ''
+      const cta = view.getByTestId('edit-face-verify-draft-cta').textContent || ''
+      const ok = hint.includes('草稿') && cta.includes('去提交认证')
+      if (!ok) allOk = false
+      expect(ok).toBe(true)
+      cleanup()
+    }
+    expect(allOk).toBe(true)
+  })
+
   it('FaceCaptureUploader uploads draft only and submits via explicit 提交认证 CTA', async () => {
     const calls = []
     vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {

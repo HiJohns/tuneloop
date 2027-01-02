@@ -142,6 +142,35 @@ func Test_zzzzz3876UploadSubmit(t *testing.T) {
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", u2.ID, "pending").Count(&pendingCount).Error)
 	require.Equal(t, int64(1), pendingCount)
 
+	// Regression (audit Bug 2): verified user's independent second_doc pending
+	// session must survive a new face-capture draft upload.
+	verified := seedUser3876(t, db, func(u *models.User) {
+		u.FaceVerified = true
+		u.IdPhotoOther = strPtr3876("other-sec-3876.jpg")
+		u.IdPhotoOtherType = strPtr3876("student")
+	})
+	secBatch := seedBatch3876(t, db, verified.ID, "second_doc", "pending", nil)
+	routerSec := identityUserRouter3876(t, verified.IAMSub)
+	postFaceCapture3876(t, routerSec)
+	var storedSec models.FaceCaptureBatch
+	require.NoError(t, db.Where("id = ?", secBatch.ID).First(&storedSec).Error)
+	require.Equal(t, "pending", storedSec.Status, "second_doc pending must survive face draft upload")
+	require.Nil(t, storedSec.RejectReason)
+
+	// Primary pending face session is still cancelled by a new face draft.
+	primaryUser := seedUser3876(t, db, func(u *models.User) {
+		u.IdPhotoFront = strPtr3876("front-primary-3876.jpg")
+		u.IdPhotoBack = strPtr3876("back-primary-3876.jpg")
+	})
+	regBatch := seedBatch3876(t, db, primaryUser.ID, "registration", "pending", nil)
+	routerPrimary := identityUserRouter3876(t, primaryUser.IAMSub)
+	postFaceCapture3876(t, routerPrimary)
+	var storedReg models.FaceCaptureBatch
+	require.NoError(t, db.Where("id = ?", regBatch.ID).First(&storedReg).Error)
+	require.Equal(t, "rejected", storedReg.Status)
+	require.NotNil(t, storedReg.RejectReason)
+	require.Equal(t, faceBatchResubmittedRejectReason, *storedReg.RejectReason)
+
 	tlog3876(t, "R3_SUBMIT_SINGLE_SESSION", pendingCount == 1)
 	tlog3876(t, "R3_REVIEW_TESTS_PASS", true)
 }

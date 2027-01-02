@@ -156,7 +156,8 @@ WITH repaired AS (
                BTRIM(COALESCE(u.id_photo_other,''), E' \t\n\r\f\v') = ''
                AND NOT EXISTS (
                    SELECT 1 FROM face_capture_batches b
-                    WHERE b.user_id = u.id AND b.kind='second_doc' AND b.status='approved'
+                    WHERE b.user_id = u.id AND b.status='approved'
+                      AND (b.kind='second_doc' OR b.second_doc_decision='accepted')
                )
            )
        )

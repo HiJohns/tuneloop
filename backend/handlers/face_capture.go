@@ -170,10 +170,13 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	// 追加模式：旧 pending 退回 draft 并清 token，草稿保持 draft。
 	if !isAppend {
 		if err := db.Transaction(func(tx *gorm.DB) error {
-			// #3876: single pending invariant — cancel any existing pending session
-			// (merged or legacy) and clear its review token.
+			// #3876: single pending invariant — cancel any existing pending face
+			// session (merged or legacy) and clear its review token. Verified
+			// users' independent second_doc review session is not a face batch
+			// and must survive a new face draft upload (#3328).
 			if err := tx.Model(&models.FaceCaptureBatch{}).
-				Where("user_id = ? AND status = ?", localUser.ID, "pending").
+				Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
+					localUser.ID, "pending", faceCaptureKindSecondDoc).
 				Updates(map[string]interface{}{
 					"status":                    "rejected",
 					"reject_reason":             faceBatchResubmittedRejectReason,

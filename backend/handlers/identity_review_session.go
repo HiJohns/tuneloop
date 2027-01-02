@@ -298,7 +298,9 @@ func NormalizeIdentityReviewSessions(db *gorm.DB) error {
 		WHERE u.id_photo_other_verified = TRUE AND (
 			COALESCE(u.face_verified,FALSE) = FALSE
 			OR (BTRIM(COALESCE(u.id_photo_other,''), E' \\t\\n\\r\\f\\v') = '' AND NOT EXISTS (
-				SELECT 1 FROM face_capture_batches b WHERE b.user_id=u.id AND b.kind=? AND b.status='approved'
+				SELECT 1 FROM face_capture_batches b
+				WHERE b.user_id=u.id AND b.status='approved'
+				  AND (b.kind=? OR b.second_doc_decision='accepted')
 			))
 		)`, faceCaptureKindSecondDoc).Scan(&violations).Error; err != nil {
 		return fmt.Errorf("normalize: load invariant violations: %w", err)

@@ -57,6 +57,7 @@ func TestIdentityReviewMigration3876(t *testing.T) {
 	require.Contains(t, upS, "CREATE UNIQUE INDEX uq_face_capture_batches_user_pending")
 	require.Contains(t, upS, "WHERE status = 'pending'")
 	require.Contains(t, upS, "id_photo_other_verified = FALSE")
+	require.Contains(t, upS, "b.second_doc_decision='accepted'", "invariant snapshot must accept merged-approved batches")
 	require.Contains(t, downS, "DROP INDEX IF EXISTS uq_face_capture_batches_user_pending")
 	require.Contains(t, downS, "CREATE UNIQUE INDEX IF NOT EXISTS uq_face_capture_batches_user_kind_pending")
 

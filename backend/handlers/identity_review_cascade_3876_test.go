@@ -234,6 +234,64 @@ func Test_zzzzz3876Cascade(t *testing.T) {
 		tlog3876(t, "R4_PUT_RESET_SAME_CASCADE", true)
 	})
 
+	t.Run("normalize_keeps_merged_approved_snapshot", func(t *testing.T) {
+		operator := uuid.NewString()
+		router := reviewRouter3876(t, operator)
+		uid := uuid.NewString()
+		frontKey := "id_photos/" + uid + "/front.jpg"
+		backKey := "id_photos/" + uid + "/back.jpg"
+		otherKey := "id_photos/" + uid + "/other.jpg"
+		u := seedUser3876(t, db, func(u *models.User) {
+			completeIdentityInfo3876(u)
+			u.IdPhotoFront = strPtr3876(frontKey)
+			u.IdPhotoBack = strPtr3876(backKey)
+			u.IdPhotoOther = strPtr3876(otherKey)
+			u.IdPhotoOtherType = strPtr3876("student")
+		})
+		batch := seedBatch3876(t, db, u.ID, "registration", "pending", func(b *models.FaceCaptureBatch) {
+			b.IncludesSecondDoc = true
+		})
+		seedMediaAsset3876(t, db, "id_photo", u.ID, "image", frontKey)
+		seedMediaAsset3876(t, db, "id_photo", u.ID, "image", backKey)
+		seedMediaAsset3876(t, db, "id_photo", u.ID, "image", otherKey)
+		seedMediaAsset3876(t, db, "face_capture", batch.ID, "image", "face_captures/"+u.ID+"/"+batch.ID+"/selfie.jpg")
+
+		token, _ := openReview3876(t, router, batch.ID)
+		payload := map[string]interface{}{
+			"session_token":        token,
+			"name_matches_id_card": true,
+			"primary":              map[string]interface{}{"decision": "accepted"},
+			"second_doc":           map[string]interface{}{"decision": "accepted"},
+		}
+		w := postReview3876(t, router, batch.ID, payload)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+		reviewed := reloadUser3876(t, db, u.ID)
+		require.True(t, reviewed.FaceVerified)
+		require.True(t, reviewed.IdPhotoOtherVerified, "merged accept+accept snapshot verified")
+		require.True(t, reviewed.IdPhotoOther == nil || *reviewed.IdPhotoOther == "", "media purged after review")
+
+		var notifBefore int64
+		require.NoError(t, db.Model(&models.Notification{}).Where("user_id = ? AND type = ?", u.ID, "id_verify").Count(&notifBefore).Error)
+		require.Greater(t, notifBefore, int64(0))
+
+		require.NoError(t, NormalizeIdentityReviewSessions(db))
+		after := reloadUser3876(t, db, u.ID)
+		require.True(t, after.FaceVerified)
+		require.True(t, after.IdPhotoOtherVerified, "normalize must not downgrade merged-approved snapshot")
+		var repairAudits int64
+		require.NoError(t, db.Model(&models.AuditLog{}).
+			Where("action = ? AND user_id = ?", "identity_other_invariant_repaired", u.ID).
+			Count(&repairAudits).Error)
+		require.Equal(t, int64(0), repairAudits, "no invariant repair audit for merged-approved snapshot")
+		var notifAfter int64
+		require.NoError(t, db.Model(&models.Notification{}).Where("user_id = ? AND type = ?", u.ID, "id_verify").Count(&notifAfter).Error)
+		require.Equal(t, notifBefore, notifAfter, "no migration notification for merged-approved snapshot")
+
+		require.NoError(t, NormalizeIdentityReviewSessions(db))
+		require.True(t, reloadUser3876(t, db, u.ID).IdPhotoOtherVerified, "idempotent replay keeps snapshot")
+	})
+
 	t.Run("migration_normalization_fixture", func(t *testing.T) {
 		// Simulate pre-migration state: temporarily drop the new single-pending
 		// unique index so legacy multi-pending data can be seeded.

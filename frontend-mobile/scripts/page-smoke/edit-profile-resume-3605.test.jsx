@@ -256,7 +256,8 @@ describe('FV3605 核身页恢复面板无 marker / 失效路径仍可达', () =>
 
     fireEvent.click(photoOnly)
     await waitFor(() => expect(byTestId(view.container, 'face-verify-resume-panel')).toBeNull())
-    expect(toastTitles).toContain('已提交照片，等待审核')
+    expect(toastTitles).toContain('人脸素材已保存为草稿，请点击提交认证')
+    expect(toastTitles.some((t) => t.includes('已提交') || t.includes('等待审核'))).toBe(false)
 
     expect(panelNoMarker).toBe(1)
     expect(staleHint).toBe(1)

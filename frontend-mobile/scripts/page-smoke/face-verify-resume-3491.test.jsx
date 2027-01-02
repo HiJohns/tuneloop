@@ -224,7 +224,7 @@ describe('R2 weapp 上传中可离开 + 取消上传中止并保留恢复标记'
     expect(window.localStorage.getItem(RESUME_KEY)).not.toBeNull()
 
     fireEvent.click(byTestId(container, 'face-capture-retry-video'))
-    await waitFor(() => expect(toastTitles).toContain('人脸素材已保存，请点击提交认证'))
+    await waitFor(() => expect(toastTitles).toContain('人脸素材已保存为草稿，请点击提交认证'))
     const retryCall = calls.filter((c) => c.name === 'video')[1]
     expect(retryCall).toBeTruthy()
     expect(retryCall.formData && retryCall.formData.batch_id).toBe('batch-partial-3491')
@@ -233,6 +233,39 @@ describe('R2 weapp 上传中可离开 + 取消上传中止并保留恢复标记'
     fireEvent.click(byTestId(container, 'identity-submit-btn'))
     await waitFor(() => expect(toastTitles).toContain('提交成功，等待审核'))
     await waitFor(() => expect(window.localStorage.getItem(RESUME_KEY)).toBeNull())
+  })
+
+  it('photo-only partial action keeps draft copy and never claims submitted/waiting', async () => {
+    applyPlatform(true)
+    const camera = {
+      takePhoto: vi.fn((opts) => opts.success?.({ tempImagePath: '/tmp/photo-only-3491.jpg' })),
+      startRecord: vi.fn((opts) => opts.success?.()),
+      stopRecord: vi.fn((opts) => opts.success?.({ tempVideoPath: '/tmp/video-only-3491.mp4' })),
+    }
+    Taro.createCameraContext = vi.fn(() => camera)
+    vi.spyOn(Taro, 'uploadFile').mockImplementation((opts = {}) => {
+      const body = opts.name === 'image'
+        ? { code: 20000, data: { batch_id: 'batch-only-3491', status: 'draft', video_saved: true } }
+        : { code: 20000, data: { batch_id: 'batch-only-3491', status: 'draft', video_saved: false } }
+      const p = Promise.resolve({ statusCode: 200, data: JSON.stringify(body) })
+      p.abort = vi.fn()
+      p.onProgressUpdate = vi.fn()
+      return p
+    })
+
+    const { container } = renderFaceVerify()
+    await waitFor(() => expect(byTestId(container, 'face-verify-manual-channel')).toBeTruthy())
+    clickLeaf(container, '拍照')
+    await waitFor(() => expect(leafByText(container, '继续录视频')).toBeTruthy())
+    clickLeaf(container, '继续录视频')
+    await waitFor(() => expect(leafByText(container, '停止')).toBeTruthy())
+    clickLeaf(container, '停止')
+
+    await waitFor(() => expect(byTestId(container, 'face-capture-partial')).toBeTruthy())
+    fireEvent.click(byTestId(container, 'face-capture-accept-photo'))
+    await waitFor(() => expect(toastTitles).toContain('人脸素材已保存为草稿，请点击提交认证'))
+    expect(toastTitles.some((t) => t.includes('已提交') || t.includes('等待审核'))).toBe(false)
+    await waitFor(() => expect(byTestId(container, 'identity-submit-panel')).toBeTruthy())
   })
 })
 
@@ -278,7 +311,7 @@ describe('R3 weapp 返回重查后端状态并恢复/完成视频续传', () => 
     ) ? 1 : 0
 
     await waitFor(() => expect(byTestId(first.container, 'face-verify-resume-panel')).toBeNull())
-    const completes = toastTitles.includes('视频上传完成，等待审核') ? 1 : 0
+    const completes = toastTitles.includes('人脸素材已保存为草稿，请点击提交认证') ? 1 : 0
     const markerCleared = window.localStorage.getItem(RESUME_KEY) === null ? 1 : 0
     cleanup()
 
@@ -341,6 +374,41 @@ describe('R3 weapp 返回重查后端状态并恢复/完成视频续传', () => 
     expect(container.textContent).toContain('实名认证待审核')
     expect(byTestId(container, 'face-verify-upload-cancel')).toBeNull()
     expect(byTestId(container, 'face-verify-manual-channel')).toBeNull()
+  })
+})
+
+describe('R6 #3876 重载草稿恢复（H5 + weapp）', () => {
+  it('restores draft submit CTA from latest_batch=draft and submits via explicit endpoint', async () => {
+    for (const mini of [true, false]) {
+      applyPlatform(mini)
+      mePayload = { id_verify_status: 'uploaded', ...idPhoto }
+      statusHandler = () => ({
+        code: 20000,
+        data: {
+          id_verify_status: 'uploaded',
+          face_verify_method: 'manual',
+          latest_batch: {
+            id: 'batch-draft-3876',
+            status: 'draft',
+            reject_reason: null,
+            submitted_at: '2026-12-31T10:00:00Z',
+            has_image: true,
+            has_video: false,
+          },
+        },
+      })
+      const view = renderFaceVerify()
+      await waitFor(() => expect(byTestId(view.container, 'identity-submit-panel')).toBeTruthy())
+      const panelText = byTestId(view.container, 'identity-submit-panel').textContent || ''
+      expect(panelText).toContain('人脸素材已保存为草稿')
+      expect(panelText).toContain('动态视频尚未上传')
+      expect(panelText).not.toContain('等待审核')
+      const submitBtn = byTestId(view.container, 'identity-submit-btn')
+      expect(submitBtn).toBeTruthy()
+      fireEvent.click(submitBtn)
+      await waitFor(() => expect(toastTitles).toContain('提交成功，等待审核'))
+      cleanup()
+    }
   })
 })
 
