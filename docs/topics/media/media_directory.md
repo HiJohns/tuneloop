@@ -125,28 +125,30 @@ Frontend                           Backend
 | Display images (`is_display=true`) | Permanent | No |
 | Process record images | 180 days | `system_settings.media_retention_days` |
 | Video files | 180 days | (same as process records) |
-| **Identity materials (`batch_type=face_capture`, id photos)** | **未审核（pending）期间保留（GC 豁免）；审核完成后立即删除（零宽限期，#3827）** | **No — GC 豁免仅适用于未审核素材；审核完成由 `identity_media_purge_tasks` 主动删除（无宽限期、可重试），存量历史不回溯** |
+| **Identity face-capture materials (`batch_type=face_capture`)** | **未审核（pending）期间保留（GC 豁免）；人工审核完成后立即删除（零宽限期）** | **No — GC 豁免仅适用于未审核素材；审核完成由 `identity_media_purge_tasks` 主动删除（无宽限期、可重试）** |
+| **ID document photos (`id_photo_front` / `id_photo_back` / `id_photo_other`)** | **审核完成后保留；账户注销或实名失效后保留 3 年（归档），期满删除/匿名化（2027-01-03 口径）** | **No — 归档保留期内 GC 豁免；到期由保留清理任务删除** |
 | Orphan files (unreferenced) | grace period (default 30 days) | `system_settings.media_orphan_grace_days` |
 
 Cleanup is handled by `services/media_cleanup.go` scheduler which runs periodically and deletes eligible `instrument_media` records **along with their physical storage files** (including derived `_display.webp` / `_thumb.jpg` and `video_thumb` entries). A separate orphan GC pass reconciles `media_assets` against the `uploads/media/` directory — files no longer referenced (rich-text image removed, avatar/id_photo replaced, batch-import session expired) are physically deleted after the grace period.
 
-**Orphan cleanup policy (#3780 frozen)**: rich-text image deletion never deletes physical files on save. Saving `PUT /api/admin/content/:key` runs `ReconcileHTMLRefs`, which marks images removed from the HTML as `is_referenced=false` (refreshing `last_referenced_at`) while still-referenced images stay referenced. Deletion waits for `media_orphan_grace_days` (default 30 days). `MediaCleanupService.Start()` runs only retention `clean()` on initial startup; the 24h ticker calls `runScheduledMaintenance()`, which runs `clean()` and `GCOrphans(false)` in sequence (first error logged and returned, both phases always attempted). Assets unreferenced past the grace period are removed from storage and `media_assets`; `--gc-media [--dry-run]` remains the manual fallback and face_capture/agreement exemptions are unchanged (**未审核** `face_captures/` 继续豁免；审核完成后由 #3827 的任务删除，不依赖 GC).
+**Orphan cleanup policy (#3780 frozen)**: rich-text image deletion never deletes physical files on save. Saving `PUT /api/admin/content/:key` runs `ReconcileHTMLRefs`, which marks images removed from the HTML as `is_referenced=false` (refreshing `last_referenced_at`) while still-referenced images stay referenced. Deletion waits for `media_orphan_grace_days` (default 30 days). `MediaCleanupService.Start()` runs only retention `clean()` on initial startup; the 24h ticker calls `runScheduledMaintenance()`, which runs `clean()` and `GCOrphans(false)` in sequence (first error logged and returned, both phases always attempted). Assets unreferenced past the grace period are removed from storage and `media_assets`; `--gc-media [--dry-run]` remains the manual fallback and face_capture/agreement exemptions are unchanged (**未审核** `face_captures/` 继续豁免；人工审核完成后由清理任务删除，不依赖 GC；证件照归档保留期内不得被 GC 回收).
 
-### 实名材料审核完成后删除（#3827，Owner 2026-12-30 规则变更）
+### 实名材料留存与删除（2027-01-03 Owner 确认；取代 #3827 全量删除口径）
 
-- **规则**：实名认证上传的照片/视频（身份证正/反面、第二证件照、自拍照片/视频）在审核完成后（approve 或 reject 结果提交）**立即删除，零宽限期**；未审核（pending）期间保留并继续 GC 豁免。存量历史审核完成数据**不回溯清理**（需 Owner 另行授权）。
-- **删除范围（按 `face_capture_batches.kind`）**：`registration`/`identity`/空或未知 → 清空 `users.id_photo_front`/`id_photo_back`，删除该用户关联的 `media_assets(source_type='face_capture')` 与 `face_captures/{userID}/` 前缀对象，不触碰 `id_photo_other`；`second_doc` → 仅清空 `users.id_photo_other` 并删除其 `media_assets(source_type='id_photo')` 对象，不触碰身份证正反面与 `face_captures/`。绝不做全局目录清扫/跨用户前缀删除。
-- **任务与元数据**：审核事务内写入 `identity_media_purge_tasks`（`idempotency_key='batch:'+batch_id` 唯一、`payload`、`status`、`attempts`、`last_error`、`completed_at`）并清空用户媒体列、删除 `media_assets` 行；事务提交后同步尝试物理删除。`media_assets.content_sha256`（可空）与审计快照 `media_purge` 仅保留摘要 `{source_type, file_type, size_bytes, sha256, key_ref}`（`key_ref=sha256(normalized storage key)[:16]`，不含原始 key/URL；历史 `sha256` 记 `unavailable`）；新快照不再写原始 `second_doc_photo`/`latest_face_capture_media_keys`（历史快照只读兼容）。
+- **保留**：身份证正反面照片与第二证件照（`media_assets.source_type='id_photo'`，`uploads/media/id_photos/...`）**不因审核完成而删除**；保留至**账户注销或实名失效后 3 年**，期间用于审核留档/复核/申诉/争议处理，加密存储、严格访问控制与审计；到期删除或匿名化。账户注销/实名失效后原照进入受限归档（不参与订单资格/审核队列展示），保留 3 年后清理。
+- **立即删除**：实名核身自拍照片/动态视频（`source_type='face_capture'`，`face_captures/{userID}/...`）在**人工审核完成后即刻删除，零宽限期**（approve/reject 均删）；仅同用户仍有待审身份证审核需要继续使用时保留至该次审核完成再删除。
+- **任务与元数据**：人脸素材审核事务内写入 `identity_media_purge_tasks`（`idempotency_key='batch:'+batch_id` 唯一、`payload`、`status`、`attempts`、`last_error`、`completed_at`）并删除对应 `media_assets` 行；事务提交后同步尝试物理删除。`media_assets.content_sha256`（可空）与审计快照 `media_purge` 仅保留被删除人脸素材的摘要 `{source_type, file_type, size_bytes, sha256, key_ref}`（`key_ref=sha256(normalized storage key)[:16]`，不含原始 key/URL）；不列保留的 `id_photo_*` 证件照。
 - **失败重试与可观测**：物理删除失败保留 `pending`、`attempts++`、写 `last_error` 并打 `ERROR:IDENTITY_MEDIA_PURGE_FAILED`（含 `task`/`user`/`key_ref`，**不含原始 key**）；5 分钟调度器扫描重试；`attempts >= 10` 转 `failed`，写 `audit_logs action=identity_media_purge_failed` 并打 `ERROR:IDENTITY_MEDIA_PURGE_EXHAUSTED`。不静默吞错；存储失败不回滚已提交审核结果。
-- **`face_verified` 豁免**：审核完成后删除导致已认证用户身份证正反面/第二证件照片缺失时，`face_verified=true` 仍派生 `verified`；重提第二证件照豁免「先上传正反面」前置（未认证用户保持原规则）。
-- **隔离**：仅处理该用户/该批次关联的 `id_photo`/`face_capture` 对象；`content_image`、`avatar`、`instrument_media`、`agreement_*` 等其他资产与其他用户媒体不受影响；`media_cleanup.go` 既有 30 天孤儿 GC 与 agreement 豁免不变。
+- **隔离与 GC**：仅处理该用户/该批次关联的 `face_capture` 对象；**禁止**删除 `id_photo_front`/`id_photo_back`/`id_photo_other`、`content_image`、`avatar`、`instrument_media`、`agreement_*` 等其他资产或其他用户媒体；未审核 `face_captures/` 保持 GC 豁免；证件照归档保留期内 GC 豁免（需纳入保留台账），到期由清理任务删除。
+- **存量兼容**：历史 #3827 已清理证件照的存量数据不可恢复；重传按 #3517/#3836 重新核身；存量 `face_verified=true` 且证件照缺失的历史数据仍可保持已认证派生，但新口径下不得再清理证件照。
 
 ## Storage Directories
 
 | Directory | Purpose | Governed by |
 |-----------|---------|-------------|
 | `uploads/media/` | Unified media (rich-text content images, avatars, id photos, instrument media) | `media_assets` registry + `media_cleanup.go` GC |
-| `uploads/media/face_captures/{userID}/{batchID}/` | 实名核身自拍素材（图片 + 可选视频），未审核期间保留；**审核完成后删除（#3827，零宽限期）** | **经 `MediaStorage` 写入**（key=`face_captures/...` → OSS 私有桶；#1995）；`media_assets` registry（未审核 GC 豁免；审核完成经 `identity_media_purge_tasks` 精确键/前缀删除） |
+| `uploads/media/face_captures/{userID}/{batchID}/` | 实名核身自拍素材（图片 + 可选视频），未审核期间保留；**人工审核完成后即刻删除（零宽限期）** | **经 `MediaStorage` 写入**（key=`face_captures/...` → OSS 私有桶；#1995）；`media_assets` registry（未审核 GC 豁免；审核完成经 `identity_media_purge_tasks` 精确键/前缀删除） |
+| `uploads/media/id_photos/...` | 身份证正反面/第二证件照（`source_type=id_photo`） | **审核完成后保留；账户注销或实名失效后 3 年归档留存**，归档期内 GC 豁免，到期清理任务删除/匿名化（2027-01-03 口径） |
 | `uploads/batch/`（key=`batch/{sessionID}/...`） | Batch-import ZIP extraction temp (`{sessionID}/`) | **经 `MediaStorage` 写入/清理**（`DeletePrefix`；#1995），不再直写 `./uploads/batch` |
 | `uploads/photos/{tenant}/{sn}/` | Legacy outbound photo mechanism (manifest + per-batch photos) | **遗留本地机制**（未改造）：zip 导出经 `MediaStorage` 落 key `photos/{tenant}/{sn}/batch_*.zip`（#1995）；photodir/latest symlink 仍为本地 |
 
@@ -164,7 +166,7 @@ Cleanup is handled by `services/media_cleanup.go` scheduler which runs periodica
 - **敏感素材**：`face_captures/**` 经 `MediaStorage` 路由到**私有桶**（`OSS_PRIVATE_BUCKET`），仅签名 URL 可读（#1993）。
 - **URL 规则（`GetURL`）**：公开 → `{OSS_CDN_PREFIX}/<key>`（缺省 bucket 直连域）；**私有（`face_captures/`）→ 预签名 URL**（TTL `OSS_SIGNED_URL_TTL`，默认 900s）；本地模式 → `/uploads/media/<key>`。前端 `photoSrc` 对相对路径补 origin、绝对 URL 透传。
 - **历史相对 URL 兼容**：nginx `/uploads/media/` 未命中 302 到 OSS（`docs/deploy/nginx-uploads.conf`，无需改库）。
-- **GC / 孤儿清扫**：每日 24h ticker 经 `runScheduledMaintenance()` 执行 `clean()` + `GCOrphans(false)`（启动首次仅 `clean()`）；`gc-media`（`--gc-media`）经 `MediaStorage.List` 枚举（Local 遍历 / OSS `ListObjects`）+ `DeletePrefix` 删除，后端无关；`batch/{session}/` 暂存按对象 `LastModified` 判定 grace；`face_captures/` 合规豁免仅覆盖**未审核**素材（审核完成由 #3827 主动删除）。
+- **GC / 孤儿清扫**：每日 24h ticker 经 `runScheduledMaintenance()` 执行 `clean()` + `GCOrphans(false)`（启动首次仅 `clean()`）；`gc-media`（`--gc-media`）经 `MediaStorage.List` 枚举（Local 遍历 / OSS `ListObjects`）+ `DeletePrefix` 删除，后端无关；`batch/{session}/` 暂存按对象 `LastModified` 判定 grace；`face_captures/` 合规豁免仅覆盖**未审核**素材（人工审核完成由清理任务主动删除）；`id_photos` 归档留存期内不得 GC 回收。
 - 回填历史数据见 `--migrate-media-oss`（`docs/topics/media/oss.md §5.1`）。
 
 ## Image Hierarchy

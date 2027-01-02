@@ -1127,7 +1127,7 @@ steps:
 ### 零押金双证资格（#3163 / #3171 / #3827）——取代 #1867 内部免押口径
 
 - **零押金条件**：乐器全额押金 = 0 **且** 顾客双证资格通过：
-  - `id_card_ready`：`face_verified=true` 优先（#3827 审核完成后证件照已清理仍视为身份证就绪），或 `id_photo_front` 与 `id_photo_back` 均非空；
+  - `id_card_ready`：`face_verified=true` 优先（旧 #3827 存量证件照曾清理仍视为身份证就绪；2027-01-03 新口径审核通过后保留证件照，不再产生清理缺口），或 `id_photo_front` 与 `id_photo_back` 均非空；
   - `face_verified=true`（已完成人脸核身）；
   - `id_photo_other` 已上传（第二证件照非空）；
   - `id_photo_other_verified=true`（第二证件已审核通过）。
