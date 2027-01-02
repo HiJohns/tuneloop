@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "issue": 3880,
-  "build": "1.0.40240d8ab55b",
-  "commit": "40240d8ab55b6745acdc8a1df2e38eeb93794f50",
-  "tree": "6d7cd0fa975c5baa11932072f1c69aaaaea6f479",
+  "build": "1.0.6ef24914de9f",
+  "commit": "6ef24914de9f9679f3e20cb8e14c453e655bf80a",
+  "tree": "96d92755a4d0b8676d0888f238ca64ec22ed4f43",
   "dirty": false,
   "plan_sha256": "9a5c37f64f5c946d37411bfe7ac0d9b1469c7fec4dfc4dfba232ca320cdbb5da",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3880 (branch issue-3880, base origin/develop fe892b0ea); Node v22.22.3; Go build/test ./handlers ./database -run Combine3880; fresh build:h5/build:weapp; PostgreSQL local test DB with testfixtures.SetupTestDB. No production calls; real WeChat combined-payment merchant permission remains deployment-side manual acceptance.",
@@ -23,9 +23,9 @@
         "docs/evidence/3880/R1-batch-combine-logic.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`BATCH_COMBINE_KIND_OK=1` `BATCH_COMBINE_IDS=4` `BATCH_COMBINE_AMOUNT_CENTS=2196000` `BATCH_COMBINE_BLOCKED_ASSESS=1` `BATCH_COMBINE_TOO_MANY=1` `BATCH_COMBINE_SINGLE=1` `BATCH_COMBINE_ERROR_BLOCK=1` `BATCH_COMBINE_ROUTE_UNCHANGED=1` `R1_NODE_TEST_EXIT=0",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；BATCH_COMBINE_KIND_OK=1 BATCH_COMBINE_IDS=4 BATCH_COMBINE_AMOUNT_CENTS=2196000 BATCH_COMBINE_BLOCKED_ASSESS=1 BATCH_COMBINE_TOO_MANY=1 BATCH_COMBINE_SINGLE=1 BATCH_COMBINE_ERROR_BLOCK=1 BATCH_COMBINE_ROUTE_UNCHANGED=1 R1_NODE_TEST_EXIT=0",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；BATCH_COMBINE_KIND_OK=1 BATCH_COMBINE_IDS=4 BATCH_COMBINE_AMOUNT_CENTS=2196000 BATCH_COMBINE_BLOCKED_ASSESS=1 BATCH_COMBINE_TOO_MANY=1 BATCH_COMBINE_SINGLE=1 BATCH_COMBINE_ERROR_BLOCK=1 BATCH_COMBINE_ROUTE_UNCHANGED=1 R1_NODE_TEST_EXIT=0",
       "expected": "9 个 token 取断言列值",
-      "negative": "把 combine 判定改成不看 assess 直接合并 → `BATCH_COMBINE_BLOCKED_ASSESS=0`；上限写错允许 11 单 → `BATCH_COMBINE_TOO_MANY=0`；金额取错（元/分混用或非 pending）→ `BATCH_COMBINE_AMOUNT_CENTS` 非 2196000；错把 error 行计入 → `BATCH_COMBINE_ERROR_BLOCK=0`；改坏旧 #3833 路由 → `BATCH_COMBINE_ROUTE_UNCHANGED=0",
+      "negative": "把 combine 判定改成不看 assess 直接合并 → BATCH_COMBINE_BLOCKED_ASSESS=0；上限写错允许 11 单 → BATCH_COMBINE_TOO_MANY=0；金额取错（元/分混用或非 pending）→ BATCH_COMBINE_AMOUNT_CENTS 非 2196000；错把 error 行计入 → BATCH_COMBINE_ERROR_BLOCK=0；改坏旧 #3833 路由 → BATCH_COMBINE_ROUTE_UNCHANGED=0",
       "negative_result": "node --test 覆盖：混合评测态→blocked_assess（不显示按钮）、11 单→too_many、error 行→blocked_error、单笔→single；同时断言 #3833 旧路由判定不变（BATCH_COMBINE_ROUTE_UNCHANGED=1）",
       "pass": true
     },
@@ -37,9 +37,9 @@
         "docs/evidence/3880/R2-h5-combine-pay.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`H5_COMBINE_BUTTON=1` `H5_COMBINE_AMOUNT_OK=1` `H5_COMBINE_PREPAY_IDS=4` `H5_COMBINE_PREPAY_BODY_OK=1` `H5_COMBINE_HEADER_H5=1` `H5_COMBINE_QR_OVERLAY=1` `H5_COMBINE_PAID_RELOAD=1` `H5_COMBINE_ALL_PAID=1` `H5_COMBINE_NO_DOUBLE_SUBMIT=1` `H5_COMBINE_ASSESS_HINT=1` `H5_COMBINE_PER_ROW_OK=1` `H5_PAYMENT_QR_REGRESSION=1` `H5_COMBINE_VITEST_EXIT=0",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；H5_COMBINE_BUTTON=1 H5_COMBINE_AMOUNT_OK=1 H5_COMBINE_PREPAY_IDS=4 H5_COMBINE_PREPAY_BODY_OK=1 H5_COMBINE_HEADER_H5=1 H5_COMBINE_QR_OVERLAY=1 H5_COMBINE_PAID_RELOAD=1 H5_COMBINE_ALL_PAID=1 H5_COMBINE_NO_DOUBLE_SUBMIT=1 H5_COMBINE_ASSESS_HINT=1 H5_COMBINE_PER_ROW_OK=1 H5_PAYMENT_QR_REGRESSION=1 H5_COMBINE_VITEST_EXIT=0",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；H5_COMBINE_BUTTON=1 H5_COMBINE_AMOUNT_OK=1 H5_COMBINE_PREPAY_IDS=4 H5_COMBINE_PREPAY_BODY_OK=1 H5_COMBINE_HEADER_H5=1 H5_COMBINE_QR_OVERLAY=1 H5_COMBINE_PAID_RELOAD=1 H5_COMBINE_ALL_PAID=1 H5_COMBINE_NO_DOUBLE_SUBMIT=1 H5_COMBINE_ASSESS_HINT=1 H5_COMBINE_PER_ROW_OK=1 H5_PAYMENT_QR_REGRESSION=1 H5_COMBINE_VITEST_EXIT=0",
       "expected": "13 个 token 取断言列值",
-      "negative": "仍只逐单（无按钮）→ `H5_COMBINE_BUTTON=0`；金额文案不是 21960.00 → `H5_COMBINE_AMOUNT_OK=0`；只传首单 id → `H5_COMBINE_PREPAY_IDS=1`；缺 header/错 header → `H5_COMBINE_HEADER_H5=0`；无二维码浮层/轮询未重载 → `H5_COMBINE_QR_OVERLAY=0`/`H5_COMBINE_PAID_RELOAD=0`；双点发两次 prepay → `H5_COMBINE_NO_DOUBLE_SUBMIT=0`；混合评测态仍给按钮 → `H5_COMBINE_ASSESS_HINT=0`；逐行入口消失 → `H5_COMBINE_PER_ROW_OK=0`；抽组件破坏原二维码 → `H5_PAYMENT_QR_REGRESSION=0`；vitest 失败 → `H5_COMBINE_VITEST_EXIT` 非 0",
+      "negative": "仍只逐单（无按钮）→ H5_COMBINE_BUTTON=0；金额文案不是 21960.00 → H5_COMBINE_AMOUNT_OK=0；只传首单 id → H5_COMBINE_PREPAY_IDS=1；缺 header/错 header → H5_COMBINE_HEADER_H5=0；无二维码浮层/轮询未重载 → H5_COMBINE_QR_OVERLAY=0/H5_COMBINE_PAID_RELOAD=0；双点发两次 prepay → H5_COMBINE_NO_DOUBLE_SUBMIT=0；混合评测态仍给按钮 → H5_COMBINE_ASSESS_HINT=0；逐行入口消失 → H5_COMBINE_PER_ROW_OK=0；抽组件破坏原二维码 → H5_PAYMENT_QR_REGRESSION=0；vitest 失败 → H5_COMBINE_VITEST_EXIT 非 0",
       "negative_result": "R2-2 混合评测态断言 batch-pay-all 不存在且显示「请先完成 2 单信用评测」、逐行入口仍为 2 pay + 2 assess；R2-1 连续点击两次只发 1 次 prepay（H5_COMBINE_NO_DOUBLE_SUBMIT=1）",
       "pass": true
     },
@@ -51,9 +51,9 @@
         "docs/evidence/3880/R3-weapp-combine-pay.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`WEAPP_COMBINE_BUTTON=1` `WEAPP_COMBINE_AMOUNT_OK=1` `WEAPP_COMBINE_PREPAY_IDS=4` `WEAPP_COMBINE_HEADER_WEAPP=1` `WEAPP_COMBINE_REQUEST_PAYMENT=1` `WEAPP_COMBINE_REQUEST_PARAMS_OK=1` `WEAPP_COMBINE_PAID_RELOAD=1` `WEAPP_COMBINE_ALL_PAID=1` `WEAPP_COMBINE_NO_DOUBLE_SUBMIT=1` `WEAPP_COMBINE_VITEST_EXIT=0",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；WEAPP_COMBINE_BUTTON=1 WEAPP_COMBINE_AMOUNT_OK=1 WEAPP_COMBINE_PREPAY_IDS=4 WEAPP_COMBINE_HEADER_WEAPP=1 WEAPP_COMBINE_REQUEST_PAYMENT=1 WEAPP_COMBINE_REQUEST_PARAMS_OK=1 WEAPP_COMBINE_PAID_RELOAD=1 WEAPP_COMBINE_ALL_PAID=1 WEAPP_COMBINE_NO_DOUBLE_SUBMIT=1 WEAPP_COMBINE_VITEST_EXIT=0",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；WEAPP_COMBINE_BUTTON=1 WEAPP_COMBINE_AMOUNT_OK=1 WEAPP_COMBINE_PREPAY_IDS=4 WEAPP_COMBINE_HEADER_WEAPP=1 WEAPP_COMBINE_REQUEST_PAYMENT=1 WEAPP_COMBINE_REQUEST_PARAMS_OK=1 WEAPP_COMBINE_PAID_RELOAD=1 WEAPP_COMBINE_ALL_PAID=1 WEAPP_COMBINE_NO_DOUBLE_SUBMIT=1 WEAPP_COMBINE_VITEST_EXIT=0",
       "expected": "10 个 token 取断言列值",
-      "negative": "weapp 未渲染按钮 → `WEAPP_COMBINE_BUTTON=0`；金额错/只传首单 id → 对应 token 非 1；未调 `Taro.requestPayment` 或参数缺失 → `WEAPP_COMBINE_REQUEST_PAYMENT=0`/`WEAPP_COMBINE_REQUEST_PARAMS_OK=0`；成功未重载完成态 → `WEAPP_COMBINE_PAID_RELOAD=0`；双点两次支付 → `WEAPP_COMBINE_NO_DOUBLE_SUBMIT=0`；vitest 失败 → `WEAPP_COMBINE_VITEST_EXIT` 非 0",
+      "negative": "weapp 未渲染按钮 → WEAPP_COMBINE_BUTTON=0；金额错/只传首单 id → 对应 token 非 1；未调 Taro.requestPayment 或参数缺失 → WEAPP_COMBINE_REQUEST_PAYMENT=0/WEAPP_COMBINE_REQUEST_PARAMS_OK=0；成功未重载完成态 → WEAPP_COMBINE_PAID_RELOAD=0；双点两次支付 → WEAPP_COMBINE_NO_DOUBLE_SUBMIT=0；vitest 失败 → WEAPP_COMBINE_VITEST_EXIT 非 0",
       "negative_result": "连续点击两次只发起 1 次 prepay/requestPayment（WEAPP_COMBINE_NO_DOUBLE_SUBMIT=1）；请求参数逐项非空断言通过（WEAPP_COMBINE_REQUEST_PARAMS_OK=1）",
       "pass": true
     },
@@ -65,9 +65,9 @@
         "docs/evidence/3880/R4-backend-combine.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`COMBINE_TOTAL_CENTS=2196000` `COMBINE_SUBORDERS=4` `COMBINE_RECORDS=4` `COMBINE_PROVIDER_NATIVE=1` `COMBINE_PROVIDER_JSAPI=1` `COMBINE_WEAPP_NO_OPENID_REJECT=1` `COMBINE_VALIDATION_NEG=1` `COMBINE_CALLBACK_ORDERS_PAID=4` `COMBINE_CALLBACK_LOGS=4` `COMBINE_CALLBACK_IDEMPOTENT=1` `COMBINE_STALE_REJECT=1` `COMBINE_QUERY_COMBINE_API=1` `COMBINE_SCHEDULER_QUERY=1` `COMBINE_SCHEDULER_CLOSE=1` `COMBINE_MIGRATION_ARTIFACT=1` `COMBINE_GO_BUILD_EXIT=0` `COMBINE_GO_TEST_EXIT=0",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；COMBINE_TOTAL_CENTS=2196000 COMBINE_SUBORDERS=4 COMBINE_RECORDS=4 COMBINE_PROVIDER_NATIVE=1 COMBINE_PROVIDER_JSAPI=1 COMBINE_WEAPP_NO_OPENID_REJECT=1 COMBINE_VALIDATION_NEG=1 COMBINE_CALLBACK_ORDERS_PAID=4 COMBINE_CALLBACK_LOGS=4 COMBINE_CALLBACK_IDEMPOTENT=1 COMBINE_STALE_REJECT=1 COMBINE_QUERY_COMBINE_API=1 COMBINE_SCHEDULER_QUERY=1 COMBINE_SCHEDULER_CLOSE=1 COMBINE_MIGRATION_ARTIFACT=1 COMBINE_GO_BUILD_EXIT=0 COMBINE_GO_TEST_EXIT=0",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；COMBINE_TOTAL_CENTS=2196000 COMBINE_SUBORDERS=4 COMBINE_RECORDS=4 COMBINE_PROVIDER_NATIVE=1 COMBINE_PROVIDER_JSAPI=1 COMBINE_WEAPP_NO_OPENID_REJECT=1 COMBINE_VALIDATION_NEG=1 COMBINE_CALLBACK_ORDERS_PAID=4 COMBINE_CALLBACK_LOGS=4 COMBINE_CALLBACK_IDEMPOTENT=1 COMBINE_STALE_REJECT=1 COMBINE_QUERY_COMBINE_API=1 COMBINE_SCHEDULER_QUERY=1 COMBINE_SCHEDULER_CLOSE=1 COMBINE_MIGRATION_ARTIFACT=1 COMBINE_GO_BUILD_EXIT=0 COMBINE_GO_TEST_EXIT=0",
       "expected": "17 个 token 取断言列值",
-      "negative": "丢失部分子单→`COMBINE_SUBORDERS`/`COMBINE_RECORDS` 非 4；金额按元/错算→`COMBINE_TOTAL_CENTS` 非 2196000；weapp 无 openid 未拒绝→`COMBINE_WEAPP_NO_OPENID_REJECT=0`；校验漏项→`COMBINE_VALIDATION_NEG=0`；回调漏单/日志重复→`COMBINE_CALLBACK_ORDERS_PAID`/`COMBINE_CALLBACK_LOGS` 非 4；重放回调重复副作用→`COMBINE_CALLBACK_IDEMPOTENT=0`；过期金额被记账→`COMBINE_STALE_REJECT=0`；合单号误调单笔查单→`COMBINE_QUERY_COMBINE_API=0`；调度器用单笔查单/超时不关单→`COMBINE_SCHEDULER_QUERY=0`/`COMBINE_SCHEDULER_CLOSE=0`；漏迁移工件→`COMBINE_MIGRATION_ARTIFACT=0`；Go 失败→`COMBINE_GO_TEST_EXIT`/`COMBINE_GO_BUILD_EXIT` 非 0",
+      "negative": "丢失部分子单→COMBINE_SUBORDERS/COMBINE_RECORDS 非 4；金额按元/错算→COMBINE_TOTAL_CENTS 非 2196000；weapp 无 openid 未拒绝→COMBINE_WEAPP_NO_OPENID_REJECT=0；校验漏项→COMBINE_VALIDATION_NEG=0；回调漏单/日志重复→COMBINE_CALLBACK_ORDERS_PAID/COMBINE_CALLBACK_LOGS 非 4；重放回调重复副作用→COMBINE_CALLBACK_IDEMPOTENT=0；过期金额被记账→COMBINE_STALE_REJECT=0；合单号误调单笔查单→COMBINE_QUERY_COMBINE_API=0；调度器用单笔查单/超时不关单→COMBINE_SCHEDULER_QUERY=0/COMBINE_SCHEDULER_CLOSE=0；漏迁移工件→COMBINE_MIGRATION_ARTIFACT=0；Go 失败→COMBINE_GO_TEST_EXIT/COMBINE_GO_BUILD_EXIT 非 0",
       "negative_result": "6 个 Go 测试：1/11 单、非 rent、order_id 冲突、coupon/gift/deposit_tier/guarantor、非 reserved、非本人、缺失订单负例全部 400；weapp 无 openid 拒绝 40002 不调用合单 JSAPI；回调重放幂等；改价后旧金额回调 FAIL 且 0 条 paid；调度器只调合单查询不调 QueryOrder；超时关单关闭同组 pending 记录并取消 reserved 订单",
       "pass": true
     },
@@ -79,9 +79,9 @@
         "docs/evidence/3880/R5-build-probe.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`LINT_EXIT=0` `LINT_NO_UNDEF=0` `BUILD_H5_EXIT=0` `BUILD_WEAPP_EXIT=0` `WXML_NATIVE_TAGS=0` `WEAPP_FORBIDDEN_CLASSES=0` `ENDPOINT_REGISTRY_OK=1",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；LINT_EXIT=0 LINT_NO_UNDEF=0 BUILD_H5_EXIT=0 BUILD_WEAPP_EXIT=0 WXML_NATIVE_TAGS=0 WEAPP_FORBIDDEN_CLASSES=0 ENDPOINT_REGISTRY_OK=1",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；LINT_EXIT=0 LINT_NO_UNDEF=0 BUILD_H5_EXIT=0 BUILD_WEAPP_EXIT=0 WXML_NATIVE_TAGS=0 WEAPP_FORBIDDEN_CLASSES=0 ENDPOINT_REGISTRY_OK=1",
       "expected": "7 个 token 取断言列值",
-      "negative": "任一变更文件 no-undef>0 或 eslint 非 0 → `LINT_*` 非 0；fresh build 失败或复用旧 dist → `BUILD_*` 非 0；wxml 命中原生 HTML 标签（排除 base.wxml）→ `WXML_NATIVE_TAGS` 非 0；新增禁区类 → `WEAPP_FORBIDDEN_CLASSES` 非 0；前端直连微信域名或路由缺失 → `ENDPOINT_REGISTRY_OK=0",
+      "negative": "任一变更文件 no-undef>0 或 eslint 非 0 → LINT_* 非 0；fresh build 失败或复用旧 dist → BUILD_* 非 0；wxml 命中原生 HTML 标签（排除 base.wxml）→ WXML_NATIVE_TAGS 非 0；新增禁区类 → WEAPP_FORBIDDEN_CLASSES 非 0；前端直连微信域名或路由缺失 → ENDPOINT_REGISTRY_OK=0",
       "negative_result": "fresh 构建前删除 dist-h5/dist-weapp；wxml 原生 HTML 标签计数 0（排除 base.wxml）；新增/修改前端文件禁区类 0；ESLint no-undef 0；路由注册表仍含 POST /api/pay/prepay 与 POST /api/pay/query 且前端不直连微信域名",
       "pass": true
     },
@@ -93,9 +93,9 @@
         "docs/evidence/3880/R6-docs-sync.txt"
       ],
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`DOCS_CASES_CART=1` `DOCS_CASES_BATCH=1` `DOCS_UI_SPEC=1` `DOCS_API_SPEC=1` `DOCS_FEATURES=1` `DOCS_WECHAT_TOPIC=1` `DOCS_SYNC_EXIT=0",
-      "actual": "exit 0；provenance commit=40240d8ab55b dirty=false；DOCS_CASES_CART=1 DOCS_CASES_BATCH=1 DOCS_UI_SPEC=1 DOCS_API_SPEC=1 DOCS_FEATURES=1 DOCS_WECHAT_TOPIC=1 DOCS_SYNC_EXIT=0",
+      "actual": "exit 0；provenance commit=6ef24914de9f dirty=false；DOCS_CASES_CART=1 DOCS_CASES_BATCH=1 DOCS_UI_SPEC=1 DOCS_API_SPEC=1 DOCS_FEATURES=1 DOCS_WECHAT_TOPIC=1 DOCS_SYNC_EXIT=0",
       "expected": "7 个 token 取断言列值",
-      "negative": "任一文档未写入一键合并支付/2–10 单/order_ids/金额=待支付合计/逐单保留/合单回调查询关键句 → 对应 token 为 0；只改代码不改文档 → `DOCS_SYNC_EXIT` 非 0",
+      "negative": "任一文档未写入一键合并支付/2–10 单/order_ids/金额=待支付合计/逐单保留/合单回调查询关键句 → 对应 token 为 0；只改代码不改文档 → DOCS_SYNC_EXIT 非 0",
       "negative_result": "逐份文档断言 9 个关键口径短语（一键合并支付/合单支付/2–10 单/order_ids/金额=待支付合计/逐单入口保留/合单回调/查询/失败显式提示）；任一缺失对应 token=0 且 DOCS_SYNC_EXIT=1",
       "pass": true
     }
