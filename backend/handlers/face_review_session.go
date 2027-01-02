@@ -68,7 +68,7 @@ func (h *FaceReviewHandler) OpenSession(c *gin.Context) {
 
 	var batch models.FaceCaptureBatch
 	if err := db.Where("id = ? AND status = ?", batchID, "pending").First(&batch).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "batch not found or already reviewed"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "批次不存在或已完成审核"})
 		return
 	}
 	if batch.Kind == IdentityReviewKind {
@@ -78,7 +78,7 @@ func (h *FaceReviewHandler) OpenSession(c *gin.Context) {
 
 	var user models.User
 	if err := db.Where("id = ?", batch.UserID).First(&user).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40404, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40404, "message": "用户不存在"})
 		return
 	}
 	// Material validation (same predicate as queue).

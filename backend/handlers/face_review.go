@@ -692,18 +692,18 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		return
 	}
 	if strings.TrimSpace(req.SessionToken) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session_token is required; open review session first"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先打开审核会话（缺少 session_token）"})
 		return
 	}
 	if req.Primary.Decision != "" && req.Primary.Decision != "accepted" && req.Primary.Decision != "rejected" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "primary.decision must be accepted or rejected"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "身份证行决策必须为接受或拒绝"})
 		return
 	}
 	if req.SecondDoc != nil && req.SecondDoc.Decision != "" {
 		switch req.SecondDoc.Decision {
 		case "accepted", "rejected", "retained":
 		default:
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision must be accepted/rejected/retained"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "第二证件行决策必须为 accepted/rejected/retained"})
 			return
 		}
 	}
@@ -713,7 +713,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 
 	var meta models.FaceCaptureBatch
 	if err := db.Select("id, user_id").Where("id = ?", batchID).First(&meta).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "batch not found or already reviewed"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "批次不存在或已完成审核"})
 		return
 	}
 
@@ -777,13 +777,13 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		}
 		if secondDecision != "accepted" && secondDecision != "rejected" {
 			tx.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision is required and must be accepted or rejected"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "包含第二证件的会话必须选择第二证件行接受或拒绝"})
 			return
 		}
 	} else {
 		if primaryDecision != "accepted" && primaryDecision != "rejected" {
 			tx.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "primary.decision is required and must be accepted or rejected"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择身份证行接受或拒绝"})
 			return
 		}
 		if includesSecond {
@@ -791,22 +791,22 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			case "accepted", "rejected", "retained":
 			default:
 				tx.Rollback()
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision is required when session includes second document"})
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "本次会话包含第二证件，必须明确第二证件行决策"})
 				return
 			}
 			if primaryDecision == "accepted" && secondDecision == "retained" {
 				tx.Rollback()
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc retained is only allowed when primary is rejected"})
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅当身份证行拒绝时，第二证件行才可选择保留"})
 				return
 			}
 			if primaryDecision == "rejected" && secondDecision == "accepted" {
 				tx.Rollback()
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc accepted is only allowed when primary is accepted"})
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅当身份证行接受时，第二证件行才可选择接受"})
 				return
 			}
 		} else if req.SecondDoc != nil && req.SecondDoc.Decision != "" {
 			tx.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session has no second document to review"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "本次会话不包含第二证件，无法审核第二证件行"})
 			return
 		}
 	}
@@ -917,7 +917,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if includesSecond && secondDecision == "rejected" {
 		if req.SecondDoc == nil {
 			tx.Rollback()
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc rejection reason is required"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "拒绝第二证件时必须选择驳回理由"})
 			return
 		}
 		secondRejectCode = strings.TrimSpace(req.SecondDoc.RejectCode)
