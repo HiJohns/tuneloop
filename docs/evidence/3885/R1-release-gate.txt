@@ -1,4 +1,4 @@
-# build=1.0.13ab74e171ee # commit=13ab74e171ee899d43055e1efb1f478cfa77a618 # dirty=false
+# build=1.0.85e980c161be # commit=85e980c161be76460e992ba61c8b15573b720b2b # dirty=false
 # r1_gate_rc=0
 # gate: GATE_ENV=prerelease
 # gate: GATE_WARN_ONLY=0
@@ -22,7 +22,7 @@
 # neg-contract: DML_FILES=1
 # neg-contract: MANIFEST=docs/ops/releases/1.0.192/data-migration.md
 # neg-contract: CONTRACT=missing
-# neg-contract: E_DATA_CONTRACT_MISSING:/home/coder/.cache/opencode-worktrees/tuneloop/wt-3885/tmp/verify-3885-dnRWZ7/tmp/nonexistent-contract.yaml
+# neg-contract: E_DATA_CONTRACT_MISSING:tmp/verify-3885-nonexistent-contract.yaml
 # neg-contract: RESULT: FAIL
 # r1_neg_missing_manifest_rc=1
 # neg-manifest: BASE=d3d99c1892baa0cec5f592c0a529a49143652f84
@@ -33,7 +33,7 @@
 # neg-manifest: DML_FILES=1
 # neg-manifest: MANIFEST=missing
 # neg-manifest: CONTRACT=docs/ops/releases/1.0.192/data-migrations.yaml
-# neg-manifest: E_DATA_MIGRATION_MANIFEST_MISSING:/home/coder/.cache/opencode-worktrees/tuneloop/wt-3885/tmp/verify-3885-dnRWZ7/tmp/nonexistent-manifest.md
+# neg-manifest: E_DATA_MIGRATION_MANIFEST_MISSING:tmp/verify-3885-nonexistent-manifest.md
 # neg-manifest: RESULT: FAIL
 # CHECK:RDM_GATE_EXIT=OK
 # CHECK:RDM_GATE_PASS=OK
