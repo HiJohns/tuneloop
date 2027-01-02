@@ -481,7 +481,7 @@ none（未上传证件照）
 - **审核驳回后的证件照**：当前有效证件按驳回结果失效/从有效状态移除（用户端按既有驳回态提示重传，不把被拒照片作为有效证件展示）；原证件照进入 3 年归档留存，不即时物理删除；第二证件保留/拒绝规则按合并审核矩阵，但同样遵循归档 3 年（删除/拒绝不清空存储对象至 3 年期满）。
 - **已认证用户重提第二证件**：身份证正反面按新口径保留，因此仍执行既有前置校验；历史存量因旧 #3827 清理导致 `id_photo_front/back` 为空且 `face_verified=true` 的兼容豁免保留为存量兜底，新认证流程不得再产生该缺口。
 - **与媒体 GC 边界**：未审核 `face_captures/` 继续 GC 豁免；审核完成后由清理任务删除；证件照归档保留期内 GC 不得回收（需豁免/纳入保留台账）；30 天孤儿 GC 与 agreement 豁免不变。
-- **迁移**：既有 `identity_media_purge_tasks`/`media_assets.content_sha256` 迁移复用；证件照保留/归档字段或归档表与 3 年到期清理任务按实现 Issue 设计（不在此文档限定表结构）。
+- **迁移**：既有 `identity_media_purge_tasks`/`media_assets.content_sha256` 迁移复用；证件照归档台账 `identity_media_archives`（迁移 `20270103001_identity_media_archive_3827`，`expires_at=archived_at+3 年`，状态 `archived|purged|failed`）与到期清理任务按 2027-01-03 实现；`identity_media_purge_tasks.purge_prefix` 仅允许 `face_captures/{userID}/`。`#3876` 合并审核会话/Token CAS 与 `#3887` 已认证且旧列空重传必须失效语义保留。
 
 ---
 
