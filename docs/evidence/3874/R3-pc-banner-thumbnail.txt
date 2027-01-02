@@ -1,0 +1,25 @@
+# build=1.0.a52dd00c460f # commit=a52dd00c460fc3db7345fc6abd5e1a01d720eb8c # dirty=false
+# R3 node ok 1 - fileExists=false renders missing placeholder and warning text without img
+# R3 node ok 2 - fileExists=true renders the image and no missing warning
+# R3 node ok 3 - fileExists=undefined (legacy backend) still renders image, not missing placeholder
+# R3 node ok 4 - BannerManagePage wires BannerThumbnail and contiguous sort_order reorder
+# R3 node # tests 4
+# R3 node # pass 4
+# R3 node # fail 0
+# node --test tests/bannerThumbnail-3874.test.mjs exit=0
+PC_MISSING_FILE_PLACEHOLDER_VISIBLE=1
+PC_MISSING_FILE_WARNING_TEXT=1
+PC_EXISTING_FILE_RENDERS_IMAGE=1
+PC_EXISTING_FILE_NO_WARNING=1
+# CHECK:PC_MISSING_FILE_PLACEHOLDER_VISIBLE=OK
+# CHECK:PC_MISSING_FILE_WARNING_TEXT=OK
+# CHECK:PC_EXISTING_FILE_RENDERS_IMAGE=OK
+# CHECK:PC_EXISTING_FILE_NO_WARNING=OK
+R3_EXIT=0
+# CHECK:R3_EXIT=OK
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -98,15 +98,18 @@ top = menuTravel === 0 ? menuTop                  // banner 不足一屏：直�
 **实现**：
 
 ```jsx
-// bannerBottom：由当前 banner 的 aspect_ratio 推导实际底边，依赖变化才重算
+// bannerBottom：由当前 banner 的归一化比例推导实际底边，依赖变化才重算（#3874）
+// normalizeBannerAspectRatio：缺失/0/非法比例回退 750/456；BannerImage 缺失/0
+// 比例按默认比例宽图 widthFix 渲染，不得进入 heightFix 全屏拉伸分支。
 const bannerBottom = useMemo(() => {
-  if (banners.length === 0) return menuTop + 100 + stickyMenuHeight
-  const ratio = banners[normalizedBannerIdx]?.aspect_ratio
-  if (ratio) {
-    const b = getWindowSize().width / ratio
-    return ratio >= bw / bh ? b : Math.min(b, menuTop + 100 + stickyMenuHeight)
-  }
-  return menuTop + 100 + stickyMenuHeight
+  const fallbackBottom = menuTop + 100 + stickyMenuHeight
+  if (banners.length === 0) return fallbackBottom
+  return computeBannerBottom({
+    aspectRatio: banners[normalizedBannerIdx]?.aspect_ratio,
+    windowWidth: getWindowSize().width,
+    viewportHeight: getViewportHeight(),
+    fallbackBottom,
+  })
 }, [banners, normalizedBannerIdx, menuTop, stickyMenuHeight])
 
 // 跟手行程 = banner 底到停靠位的距离，同时充当 ScrollView 内占位 spacer 高度
@@ -123,7 +126,7 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 
 **关键点**：
 - 菜单 `top` 在 B 层**外**（`position:fixed`），不受 B 层 `overflow:hidden` 裁切
-- 行程由真实 `bannerBottom` 推导，消除 148px 硬编码猜测；banner 兜底（无图/无 ratio）时 `menuTravel === 100 + stickyMenuHeight`，与旧行为逐值等价
+- 行程由真实 `bannerBottom` 推导，消除 148px 硬编码猜测；无 banner 时回退 `menuTop + 100 + stickyMenuHeight`，banner 比例缺失/0 时按默认比例 `750/456` 计算底边（#3874），与 `BannerImage` 归一化口径一致
 - 滚动阈值与 spacer 高度**共用 `menuTravel`**，保证"菜单停住"与"列表留白结束"同刻发生，不会出现菜单已停但仍有空白（或反之）的错位
 - 菜单包成 `memo` 子组件 `HomeMenu`：滚动中 `menuScroll` 每帧变化，仅该子树重渲染，Banner/列表大块不参与
 - 不使用条件渲染或双层 `opacity` 切换（`{menuStuck && ...}` 会引发 ScrollView 内容高度突变与回弹，见 4.3）
@@ -303,7 +306,7 @@ Taro 的 ScrollView 组件内部使用 CSS sticky 时，定位基准是 ScrollVi
 
 ### 4.6 不要硬编码滚动阈值（#2066）
 
-菜单跟手行程必须由**真实 banner 底**（`bannerBottom`，由 `aspect_ratio` 推导）减去停靠位 `menuTop` 得出，不能写死 `100 + stickyMenuHeight`（148px 猜测值）。硬编码值只在"banner 底恰好等于该猜测值"时正确：高 banner 会让菜单悬在 banner 中间，矮 banner 会让菜单提前停住。
+菜单跟手行程必须由**真实 banner 底**（`bannerBottom`，由归一化 `aspect_ratio` 经 `computeBannerBottom` 推导；缺失/0/非法比例回退默认 `750/456`）减去停靠位 `menuTop` 得出，不能写死 `100 + stickyMenuHeight`（148px 猜测值）。硬编码值只在"banner 底恰好等于该猜测值"时正确：高 banner 会让菜单悬在 banner 中间，矮 banner 会让菜单提前停住。
 
 同理，滚动位移上限（`Math.min(newY, ...)`）与 ScrollView 内占位 spacer 高度必须**引用同一个 `menuTravel`**，否则会出现"菜单已停但列表仍有空白"或"空白已结束菜单还在动"的错位。
 

@@ -1,0 +1,27 @@
+# build=1.0.a52dd00c460f # commit=a52dd00c460fc3db7345fc6abd5e1a01d720eb8c # dirty=false
+# R1 --- PASS: TestBanner_PublicMissingFileFallbackRatio3874 (0.82s)
+# R1 --- PASS: TestBanner_PublicDecodeFailureFallbackRatio3874 (0.64s)
+# R1 --- PASS: TestBanner_PublicValidFileRatio3874 (0.69s)
+# R1 --- PASS: TestBanner_AdminListFileExistsFlag3874 (0.65s)
+# R1 --- PASS: TestBanner_ListSortTieBreakStable3874 (0.63s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	4.977s
+# go test ./handlers -run '^(TestBanner_PublicMissingFileFallbackRatio3874|TestBanner_PublicDecodeFailureFallbackRatio3874|TestBanner_PublicValidFileRatio3874|TestBanner_AdminListFileExistsFlag3874|TestBanner_ListSortTieBreakStable3874)$' exit=0
+BANNER_MISSING_FILE_FALLBACK_RATIO=1
+BANNER_CORRUPT_FILE_FALLBACK_RATIO=1
+BANNER_VALID_FILE_RATIO=1
+BANNER_ADMIN_FILE_EXISTS_FLAG=1
+BANNER_SORT_TIEBREAK_STABLE=1
+# CHECK:BANNER_MISSING_FILE_FALLBACK_RATIO=OK
+# CHECK:BANNER_CORRUPT_FILE_FALLBACK_RATIO=OK
+# CHECK:BANNER_VALID_FILE_RATIO=OK
+# CHECK:BANNER_ADMIN_FILE_EXISTS_FLAG=OK
+# CHECK:BANNER_SORT_TIEBREAK_STABLE=OK
+R1_EXIT=0
+# CHECK:R1_EXIT=OK
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
