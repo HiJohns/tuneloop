@@ -68,14 +68,27 @@ describe('#3876 VerifyWarningBar five scenarios', () => {
     const order = () => ({
       ...fixtures.order,
       id: ORDER_ID,
+      user_id: 'cust-3876',
       status: 'paid',
       user_id_verify_status: 'verified',
-      identity_scenario: 4,
-      identity_scenario_substate: '',
-      identity_scenario_copy: 'second_doc_review_pending',
-      id_photo_other_status: 'pending',
     })
     const responseFor = (url) => {
+      if (url.endsWith('/users/me')) {
+        return {
+          status: 200,
+          body: {
+            code: 20000,
+            data: {
+              id: 'cust-3876',
+              identity_scenario: 4,
+              identity_scenario_substate: '',
+              identity_scenario_copy: 'second_doc_review_pending',
+              id_photo_other_status: 'pending',
+            },
+            message: 'success',
+          },
+        }
+      }
       if (url.endsWith(`/orders/${ORDER_ID}`)) return { status: 200, body: { code: 20000, data: order(), message: 'success' } }
       if (url.includes(`/orders/${ORDER_ID}/logs`)) return { status: 200, body: { code: 20000, data: { logs: [], total: 0 }, message: 'success' } }
       if (url.includes(`/orders/${ORDER_ID}/agreement`)) return { status: 200, body: { code: 20000, data: { required: false }, message: 'success' } }

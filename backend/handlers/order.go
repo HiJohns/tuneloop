@@ -586,10 +586,6 @@ func GetOrder(c *gin.Context) {
 	userPhone := ""
 	userIAMSub := ""
 	userVerifyStatus := ""
-	identityScenario := IdentityScenarioIncomplete
-	identitySubstate := IdentitySubstateNone
-	identityScenarioCopy := "identity_photos_incomplete"
-	secondDocStatus := SecondDocStatusNone
 	var user models.User
 	if err := db.Raw("SELECT * FROM users WHERE id = ? LIMIT 1", order.UserID).Scan(&user).Error; err == nil && user.ID != "" {
 		userName = user.Name
@@ -599,10 +595,6 @@ func GetOrder(c *gin.Context) {
 		// #1791 T3 R2 H7: 订单接口返回买家聚合核身状态（字段边界：仅聚合状态，
 		// 禁止 real_name/id_card_no/证件照/自拍素材——用户对商户不可见原则）。
 		userVerifyStatus = deriveIdVerifyStatus(db, &user)
-		// #3876: order detail VerifyWarningBar consumes five-scenario fields
-		// (aggregate status only; no sensitive identity fields).
-		identityScenario, identitySubstate, identityScenarioCopy = deriveIdentityScenario(db, &user)
-		secondDocStatus, _ = deriveSecondDocStatusAndReason(db, &user)
 	}
 	// If local user has no name, try to fetch from IAM
 	if userName == "" && userIAMSub != "" {
@@ -836,25 +828,20 @@ func GetOrder(c *gin.Context) {
 		"user_id":               order.UserID,
 		"user_name":             userName,
 		"user_id_verify_status": userVerifyStatus, // #1791 T3: 买家核身聚合状态（仅状态，无敏感字段）
-		// #3876: 订单详情五场景警告条（仅聚合场景/状态，无敏感字段）。
-		"identity_scenario":          identityScenario,
-		"identity_scenario_substate": identitySubstate,
-		"identity_scenario_copy":     identityScenarioCopy,
-		"id_photo_other_status":      secondDocStatus,
-		"user_email":                 userEmail,
-		"user_phone":                 userPhone,
-		"instrument_id":              order.InstrumentID,
-		"instrument_name":            instrumentName,
-		"instrument_category":        instrumentCategory,
-		"instrument_sn":              instrumentSN,
-		"level":                      order.Level,
-		"lease_term":                 order.LeaseTerm,
-		"deposit_mode":               order.DepositMode,
-		"deposit":                    order.Deposit,
-		"deposit_tier":               order.DepositTier,
-		"deposit_full":               order.DepositFull,
-		"deposit_reduced":            order.DepositReduced,
-		"deposit_waived":             order.DepositWaived,
+		"user_email":            userEmail,
+		"user_phone":            userPhone,
+		"instrument_id":         order.InstrumentID,
+		"instrument_name":       instrumentName,
+		"instrument_category":   instrumentCategory,
+		"instrument_sn":         instrumentSN,
+		"level":                 order.Level,
+		"lease_term":            order.LeaseTerm,
+		"deposit_mode":          order.DepositMode,
+		"deposit":               order.Deposit,
+		"deposit_tier":          order.DepositTier,
+		"deposit_full":          order.DepositFull,
+		"deposit_reduced":       order.DepositReduced,
+		"deposit_waived":        order.DepositWaived,
 		// #3515 D-9: additive read-only fields for PC detail fulfilment blocks.
 		"deposit_credit_path":   order.DepositCreditPath,
 		"credit_state":          order.CreditState,

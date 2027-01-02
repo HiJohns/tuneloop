@@ -6476,8 +6476,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
 驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`；仅 `reject_code=other` 时追加 `（审核备注：<reason>）`（`#3547`：标准 4 类不展示「审核备注」后缀，员工可选备注仅写审计快照 `audit_logs.details.reject_note`，空则省略）。`#3604/#3828`：历史行的 `reject_code` 标签与 `reject_reason` 按批次 `kind` 展示——`kind=second_doc` 使用用户所选证件类型名（`student→学生证`、`teacher→教职工证`、`work→工作证`、`other→其他证件`，历史空/未知类型回退「第二证件」；如 `work` + `id_photo_unclear` → `工作证照片不清晰或不完整`），`registration`/`identity` 保持原身份证口径；wire 五值枚举与 `?reject_code=` 过滤不变。通知正文原因沿用同一 `rejectText`（`kind=second_doc` 标题/前缀见「审核结果通知（#3545/#3828）」）。
 
-**订单接口买家核身状态（#1791 T3 / #3876）**:
-- `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）+ `identity_scenario` / `identity_scenario_substate` / `identity_scenario_copy` / `id_photo_other_status`（五场景聚合派生，供订单详情 `VerifyWarningBar` 五场景文案，H5 与 weapp 同源；仅聚合状态，无敏感字段）
+**订单接口买家核身状态（#1791 T3）**:
+- `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
 - `GET /api/merchant/orders`（员工订单列表）→ 每项 `user_id_verify_status`、`order_no`（#3758：列表项追加只读业务订单号，空串=历史无业务号；前端仅在无业务号时回退 UUID，不改变列表过滤/分页/可见范围）
 - **字段边界（R2 H2）**：仅返回聚合状态（角标/校验数据源）；**禁止返回** real_name/id_card_no/证件照/自拍素材（用户对商户不可见原则）
 - **N+1 优化（R2 H6）**：列表接口批量 IN 预查买家状态，禁止逐行查批次表

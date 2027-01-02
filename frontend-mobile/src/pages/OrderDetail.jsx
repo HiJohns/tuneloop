@@ -147,6 +147,9 @@ export default function OrderDetail() {
   const [orderId, setOrderId] = useState(id)
   const navigate = useNavigate()
   const [order, setOrder] = useState(null)
+  const [identityScenario, setIdentityScenario] = useState(null)
+  const [identitySubstate, setIdentitySubstate] = useState('')
+  const [secondDocStatus, setSecondDocStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
@@ -205,6 +208,18 @@ export default function OrderDetail() {
       const result = await resp.json()
       if (result.code === 20000) {
         setOrder(result.data)
+        // #3876: order detail five-scenario warning derives from current user
+        // (/users/me) when the viewer is the buyer; staff fall back to legacy status.
+        try {
+          const meResp = await apiFetch(`${baseUrl}/users/me`)
+          const meRes = await meResp.json()
+          if (meRes.code === 20000 && meRes.data && meRes.data.identity_scenario !== undefined &&
+              (!meRes.data.id || !result.data.user_id || String(meRes.data.id) === String(result.data.user_id))) {
+            setIdentityScenario(meRes.data.identity_scenario)
+            setIdentitySubstate(meRes.data.identity_scenario_substate || '')
+            setSecondDocStatus(meRes.data.id_photo_other_status || '')
+          }
+        } catch (e) { console.warn('[OrderDetail] failed to load identity scenario', e) }
       } else if (result.code === 40400) {
         setOrder(null)
       } else {
@@ -609,7 +624,7 @@ export default function OrderDetail() {
       {/* #1792 T4: 核身警告条（仅未发货订单展示，已发货不展示） */}
       {(status === 'paid' || status === 'pending_shipment') && order.user_id_verify_status && (
         <View className="mx-4 mt-3">
-          <VerifyWarningBar status={order.user_id_verify_status} scenario={order.identity_scenario} substate={order.identity_scenario_substate || ''} second_doc_status={order.id_photo_other_status || ''} surface="order" navigate={navigate} />
+          <VerifyWarningBar status={order.user_id_verify_status} scenario={identityScenario ?? order.identity_scenario} substate={identitySubstate || order.identity_scenario_substate || ''} second_doc_status={secondDocStatus || order.id_photo_other_status || ''} surface="order" navigate={navigate} />
         </View>
       )}
 
