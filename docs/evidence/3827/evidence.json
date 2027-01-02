@@ -24,7 +24,7 @@
       "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_DOCS_OK=1` `R1_DOCS_FILES=5` `R1_STALE_DELETE_ABSENT=1` `R1_RAW_KEY_ABSENT=1`",
       "actual": "R1_DOCS_OK=1 R1_DOCS_FILES=5 R1_STALE_DELETE_ABSENT=1 R1_RAW_KEY_ABSENT=1 R1_EXIT=0 RESULT: PASS",
       "expected": "4 个 token 取断言列值",
-      "negative": "任一文档缺 2027-01-03 保留/归档/仅自拍即删/#3836/#3876/#3887 锚点或残留旧全量删除口径 → `R1_DOCS_OK`/`R1_STALE_DELETE_ABSENT` 归零；新快照/归档审计写原始 key → `R1_RAW_KEY_ABSENT` 归零",
+      "negative": "任一文档缺 2027-01-03 保留/归档/仅自拍即删/#3836/#3876/#3887 锚点或残留“审核后立即删除证件照”→ `R1_DOCS_OK`/`R1_STALE_DELETE_ABSENT` 归零；新快照/归档审计写原始 key → `R1_RAW_KEY_ABSENT` 归零",
       "negative_result": "all negative assertions absent; runner emitted RESULT: PASS for this row",
       "pass": true
     },
