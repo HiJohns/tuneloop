@@ -538,6 +538,8 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	// #3827：审核完成后身份媒体清理任务表 + media_assets.content_sha256。
 	{20261230002, "identity_media_purge_tasks", "", "身份媒体清理任务表（#3827）"},
 	{20261230002, "media_assets", "content_sha256", "媒体内容摘要列（#3827）"},
+	// #3880：支付记录合单支付总单号列（缺登记会让快照库缺列却启动通过，见 #1986）。
+	{20270102001, "order_payment_records", "combine_out_trade_no", "合单支付商户订单号列（#3880）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移

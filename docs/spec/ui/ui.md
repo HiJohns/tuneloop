@@ -1672,6 +1672,12 @@ API 来源：
 - **回跳**：支付成功后按合法 `return_path` 回到汇总页（仅 `type=rent`）；无 `return_path` 保持 `/success?order_id=...`
 - **终态**：全部订单已支付显示完成态与「查看我的订单」；缺失 `order_ids` 显示「缺少订单信息」+「返回我的订单」
 
+**一键合并支付（#3880）**:采用微信支付 APIv3 合单支付，
+- **主按钮**：仅当无加载失败、无待评测行、可支付行 2–10 单时渲染 `data-testid="batch-pay-all"`「一键支付全部（N单） ¥X」，**金额=待支付合计**；`isPaying` + `payingRef` 同步防重复提交
+- **阻塞提示**：存在待评测行/超过 10 单/加载失败时不显示一键按钮，渲染 `data-testid="batch-combine-hint"` 失败显式提示；**逐单入口保留**（逐行去支付/去评测可达）
+- **支付流程**：点击发 `POST /api/pay/prepay`（`order_ids` 2–10 单，header `x-client-platform` h5/weapp）；H5 复用 `components/PayQrOverlay` 二维码 + `/pay/query` 轮询，weapp 调 `Taro.requestPayment`；成功后 toast + 重载订单显示完成态
+- **后端口径**：金额=待支付合计由服务端权威重算；合单回调与查询按子单记账（逐单入口保留、失败显式提示），本页只消费 prepay/query 响应
+
 ---
 
 ### 2.14a 结算四段式分账展示契约（#3709 / #3710 / #3711）

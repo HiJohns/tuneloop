@@ -130,3 +130,31 @@ export function summarizeBatchOrders(rows) {
     allSettled,
   }
 }
+
+// resolveBatchPayAction 一键合并支付判定（#3880 D5 单一纯逻辑，H5+weapp 共用）。
+// 返回 kind: blocked_error | blocked_assess | too_many | combine | single | none
+// 仅 kind === 'combine' 时页面渲染「一键支付全部」按钮，amountCents 取各可支付行
+// payableCents 之和（无评测/错误行时等于 summarizeBatchOrders(rows).pendingCents）。
+export function resolveBatchPayAction(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  const empty = { kind: 'none', orderIds: [], count: 0, amountCents: 0, message: '' }
+  if (list.length === 0) return empty
+  const summary = summarizeBatchOrders(list)
+  if (summary.errorCount > 0) {
+    return { ...empty, kind: 'blocked_error', message: '部分订单加载失败，请刷新后重试' }
+  }
+  if (summary.assessCount > 0) {
+    return { ...empty, kind: 'blocked_assess', message: `请先完成 ${summary.assessCount} 单信用评测` }
+  }
+  if (summary.payCount > 10) {
+    return { ...empty, kind: 'too_many', message: '单次合并支付最多支持 10 笔订单，请逐单支付' }
+  }
+  const payRows = list.filter((row) => row?.action === 'pay')
+  if (payRows.length === 0) return empty
+  const orderIds = payRows.map((row) => String(row.id || '').trim()).filter(Boolean)
+  const amountCents = payRows.reduce((sum, row) => sum + Math.max(0, Number(row?.payableCents || 0)), 0)
+  if (payRows.length === 1) {
+    return { kind: 'single', orderIds, count: 1, amountCents, message: '' }
+  }
+  return { kind: 'combine', orderIds, count: orderIds.length, amountCents, message: '' }
+}

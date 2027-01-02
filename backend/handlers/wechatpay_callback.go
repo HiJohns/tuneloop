@@ -55,7 +55,13 @@ func WechatPayCallback(c *gin.Context) {
 		return
 	}
 
-	if processPaymentCallback(c, result) {
+	var ok bool
+	if result.CombineOutTradeNo != "" {
+		ok = processCombinePaymentCallback(c, result)
+	} else {
+		ok = processPaymentCallback(c, result)
+	}
+	if ok {
 		c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "成功"})
 	} else {
 		c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "支付结果处理失败"})
@@ -228,29 +234,44 @@ func processPaymentCallback(c *gin.Context, result *wechatpay.CallbackResult) bo
 		log.Printf("[processPaymentCallback] payment not successful for %s", result.OutTradeNo)
 		return false
 	}
-
 	db := database.GetDB().WithContext(c.Request.Context())
+	return processPaymentRecordCallback(db, result.OutTradeNo, result.TransactionID, result.Amount, result.OpenID, result, "")
+}
 
+// processPaymentRecordCallback is the single shared validation + accounting core
+// for one payment record (used by single-order callbacks, combined-order
+// callbacks and the scheduler's combine recovery). Returns true when the record
+// is paid (including idempotent replay).
+func processPaymentRecordCallback(db *gorm.DB, outTradeNo, transactionID string, amount int64, openID string, rawPayload interface{}, expectedCombineOutTradeNo string) bool {
 	var record models.OrderPaymentRecord
-	if err := db.Where("out_trade_no = ?", result.OutTradeNo).First(&record).Error; err != nil {
-		log.Printf("[processPaymentCallback] record not found for %s", result.OutTradeNo)
+	if err := db.Where("out_trade_no = ?", outTradeNo).First(&record).Error; err != nil {
+		log.Printf("[processPaymentRecordCallback] record not found for %s", outTradeNo)
 		return false
 	}
 
 	if record.Status == "paid" {
-		log.Printf("[processPaymentCallback] already processed: %s", result.OutTradeNo)
+		log.Printf("[processPaymentRecordCallback] already processed: %s", outTradeNo)
 		return true
 	}
 
 	// #3516 D-4: closed records (amount edit invalidated an old pending pay
 	// record) must never mark the order paid or apply side effects.
 	if record.Status == "closed" {
-		log.Printf("[processPaymentCallback] record closed (stale payment ignored): %s", result.OutTradeNo)
+		log.Printf("[processPaymentRecordCallback] record closed (stale payment ignored): %s", outTradeNo)
 		return false
 	}
 
-	if int64(record.Amount) != result.Amount {
-		log.Printf("[processPaymentCallback] amount mismatch: record=%d callback=%d", int64(record.Amount), result.Amount)
+	// #3880: 合单回调的子单必须属于回调声明的合单总单号。
+	if expectedCombineOutTradeNo != "" {
+		if record.CombineOutTradeNo == nil || *record.CombineOutTradeNo != expectedCombineOutTradeNo {
+			log.Printf("[processPaymentRecordCallback] combine_out_trade_no mismatch: record=%v callback=%s out_trade_no=%s",
+				record.CombineOutTradeNo, expectedCombineOutTradeNo, outTradeNo)
+			return false
+		}
+	}
+
+	if int64(record.Amount) != amount {
+		log.Printf("[processPaymentRecordCallback] amount mismatch: record=%d callback=%d", int64(record.Amount), amount)
 		return false
 	}
 
@@ -266,8 +287,8 @@ func processPaymentCallback(c *gin.Context, result *wechatpay.CallbackResult) bo
 				// attributed to the record must equal the current payable.
 				covered := int64(record.Amount) + int64(record.GiftPointsUsed) + int64(record.CouponDiscount)
 				if covered != int64(payable) {
-					log.Printf("[processPaymentCallback] stale rent amount rejected: covered=%d (cash=%d gift=%d coupon=%d) current_payable=%d out_trade_no=%s",
-						covered, int64(record.Amount), int64(record.GiftPointsUsed), int64(record.CouponDiscount), int64(payable), result.OutTradeNo)
+					log.Printf("[processPaymentRecordCallback] stale rent amount rejected: covered=%d (cash=%d gift=%d coupon=%d) current_payable=%d out_trade_no=%s",
+						covered, int64(record.Amount), int64(record.GiftPointsUsed), int64(record.CouponDiscount), int64(payable), outTradeNo)
 					return false
 				}
 			}
@@ -276,27 +297,27 @@ func processPaymentCallback(c *gin.Context, result *wechatpay.CallbackResult) bo
 
 	now := time.Now()
 	record.Status = "paid"
-	record.TransactionID = &result.TransactionID
+	record.TransactionID = &transactionID
 	// #1731: persist the payer.openid from the payment callback — the
 	// authoritative source for later upload_shipping_info / notify_confirm_receive.
-	record.OpenID = result.OpenID
+	record.OpenID = openID
 	record.UpdatedAt = now
 
-	raw, _ := json.Marshal(result)
+	raw, _ := json.Marshal(rawPayload)
 	rawStr := string(raw)
 	record.RawResponse = &rawStr
 
 	record.SideEffectStatus = "pending"
 	record.SideEffectError = nil
 	if err := db.Save(&record).Error; err != nil {
-		log.Printf("[processPaymentCallback] failed to update record: %v", err)
+		log.Printf("[processPaymentRecordCallback] failed to update record: %v", err)
 		return false
 	}
 	// #2308: 支付已成功入账，side effect 失败不得回滚 paid（否则微信回调/调度器无限重试）。
 	if err := applySideEffectsAndRecord(db, &record, now); err != nil {
-		log.Printf("[processPaymentCallback] side effects failed for %s: %v", result.OutTradeNo, err)
+		log.Printf("[processPaymentRecordCallback] side effects failed for %s: %v", outTradeNo, err)
 	}
-	log.Printf("[processPaymentCallback] payment processed: out_trade_no=%s transaction_id=%s amount=%d type=%s", result.OutTradeNo, result.TransactionID, int64(record.Amount), record.OrderType)
+	log.Printf("[processPaymentRecordCallback] payment processed: out_trade_no=%s transaction_id=%s amount=%d type=%s", outTradeNo, transactionID, int64(record.Amount), record.OrderType)
 
 	// #1730: virtual/service goods (no physical delivery) must report
 	// shipping info (logistics_type=3) so WeChat settles the frozen funds.
@@ -647,6 +668,11 @@ func processPendingRecord(db *gorm.DB, rec *models.OrderPaymentRecord) {
 	client := wechatpay.GetClient()
 	if client == nil {
 		log.Printf("[PaymentScheduler] wechatpay client not initialized, skip %s", *rec.OutTradeNo)
+		return
+	}
+
+	if rec.CombineOutTradeNo != nil && *rec.CombineOutTradeNo != "" {
+		processPendingCombineRecord(db, rec, client)
 		return
 	}
 

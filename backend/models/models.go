@@ -441,28 +441,30 @@ type SessionOrderLink struct {
 
 // OrderPaymentRecord 支付记录表（包含完整审计字段）— 已废弃，由 PaymentSession 替代
 type OrderPaymentRecord struct {
-	ID             string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID       string     `gorm:"type:uuid;index:idx_payment_tenant;not null" json:"tenant_id"`
-	OrgID          *string    `gorm:"type:uuid" json:"org_id,omitempty"`
-	UserID         string     `gorm:"type:uuid;index:idx_payment_user;not null" json:"user_id"`
-	OrderID        *string    `gorm:"type:uuid;index:idx_payment_order" json:"order_id,omitempty"`
-	SessionID      *string    `gorm:"type:uuid" json:"session_id,omitempty"` // two-phase registration session (#1663) — survives the callback (RawResponse is overwritten by the callback result)
-	OrderType      string     `gorm:"type:varchar(20);not null" json:"order_type"`
-	OutTradeNo     *string    `gorm:"type:varchar(32);uniqueIndex" json:"out_trade_no"`
-	TransactionID  *string    `gorm:"type:varchar(64)" json:"transaction_id"`
-	OpenID         string     `gorm:"column:openid;type:varchar(128)" json:"openid"` // payer.openid from payment callback (#1731)
-	Amount         Cents      `gorm:"type:bigint;not null" json:"amount"`
-	Type           string     `gorm:"type:varchar(20);not null;default:'payment'" json:"type"`
-	Status         string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`
-	Method         *string    `gorm:"type:varchar(20)" json:"method"`
-	PrepayID       *string    `gorm:"type:varchar(64)" json:"prepay_id"`
-	CodeURL        *string    `gorm:"type:text" json:"code_url"`
-	FailReason     *string    `gorm:"type:text" json:"fail_reason"`
-	RawResponse    *string    `gorm:"type:jsonb" json:"raw_response"`
-	RemindedAt     *time.Time `gorm:"type:timestamp" json:"reminded_at,omitempty"`           // #1749 L-04D: 催缴幂等标记
-	Days           *int       `gorm:"type:integer" json:"days,omitempty"`                    // #1802 T1: 续费天数独立持久化（RawResponse 会被微信回调覆盖）
-	CouponCode     *string    `gorm:"type:varchar(32)" json:"coupon_code,omitempty"`         // #1853: 本笔支付优惠码（逐笔入库）
-	CouponDiscount Cents      `gorm:"type:bigint;not null;default:0" json:"coupon_discount"` // #1853: 本笔支付折扣（分，无码 0）
+	ID         string  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	TenantID   string  `gorm:"type:uuid;index:idx_payment_tenant;not null" json:"tenant_id"`
+	OrgID      *string `gorm:"type:uuid" json:"org_id,omitempty"`
+	UserID     string  `gorm:"type:uuid;index:idx_payment_user;not null" json:"user_id"`
+	OrderID    *string `gorm:"type:uuid;index:idx_payment_order" json:"order_id,omitempty"`
+	SessionID  *string `gorm:"type:uuid" json:"session_id,omitempty"` // two-phase registration session (#1663) — survives the callback (RawResponse is overwritten by the callback result)
+	OrderType  string  `gorm:"type:varchar(20);not null" json:"order_type"`
+	OutTradeNo *string `gorm:"type:varchar(32);uniqueIndex" json:"out_trade_no"`
+	// #3880: 合单支付总单号（同组合单子单共享；单笔支付为 NULL）
+	CombineOutTradeNo *string    `gorm:"column:combine_out_trade_no;type:varchar(32);index:idx_payment_combine" json:"combine_out_trade_no,omitempty"`
+	TransactionID     *string    `gorm:"type:varchar(64)" json:"transaction_id"`
+	OpenID            string     `gorm:"column:openid;type:varchar(128)" json:"openid"` // payer.openid from payment callback (#1731)
+	Amount            Cents      `gorm:"type:bigint;not null" json:"amount"`
+	Type              string     `gorm:"type:varchar(20);not null;default:'payment'" json:"type"`
+	Status            string     `gorm:"type:varchar(20);not null;default:'pending'" json:"status"`
+	Method            *string    `gorm:"type:varchar(20)" json:"method"`
+	PrepayID          *string    `gorm:"type:varchar(64)" json:"prepay_id"`
+	CodeURL           *string    `gorm:"type:text" json:"code_url"`
+	FailReason        *string    `gorm:"type:text" json:"fail_reason"`
+	RawResponse       *string    `gorm:"type:jsonb" json:"raw_response"`
+	RemindedAt        *time.Time `gorm:"type:timestamp" json:"reminded_at,omitempty"`           // #1749 L-04D: 催缴幂等标记
+	Days              *int       `gorm:"type:integer" json:"days,omitempty"`                    // #1802 T1: 续费天数独立持久化（RawResponse 会被微信回调覆盖）
+	CouponCode        *string    `gorm:"type:varchar(32)" json:"coupon_code,omitempty"`         // #1853: 本笔支付优惠码（逐笔入库）
+	CouponDiscount    Cents      `gorm:"type:bigint;not null;default:0" json:"coupon_discount"` // #1853: 本笔支付折扣（分，无码 0）
 	// #3521: 乐币抵扣（分）。独立列, 不随微信回调覆盖 raw_response 丢失。
 	GiftPointsUsed Cents `gorm:"type:bigint;not null;default:0" json:"gift_points_used"`
 	// #2308: side effect（如注册 WxBind）状态。支付成功不得因 side effect 失败而回滚。
