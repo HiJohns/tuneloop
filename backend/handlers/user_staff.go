@@ -3143,7 +3143,12 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 	}
 
 	db := database.GetDB().WithContext(ctx)
-	// #2428：检测域与 IAM 平台唯一性对齐——本地不再按 tenant 过滤。
+	// #3886：本接口按 #2428 为平台级全局查重。IAMInterceptor 会把请求租户写入
+	// database.SetTenantID，GORM 的 addTenantScope 会据此追加 users.tenant_id =
+	// 请求租户，导致跨租户/零租户（自注册 USER）用户被过滤成 0 行。查询必须显式
+	// 关闭自动租户作用域；请求租户仍保留在 middleware.ContextKeyTenantID 用于
+	// same_tenant 判定。
+	scopeDB := db.WithContext(database.ExplicitTenantScopeOnly(ctx))
 	var orClauses []string
 	var args []interface{}
 	if phone != "" {
@@ -3161,7 +3166,7 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 	query := "deleted_at IS NULL AND (" + strings.Join(orClauses, " OR ") + ")"
 
 	var users []models.User
-	if err := db.Where(query, args...).Find(&users).Error; err != nil {
+	if err := scopeDB.Where(query, args...).Find(&users).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + err.Error()})
 		return
 	}
@@ -3169,7 +3174,7 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 	conflictList := make([]gin.H, 0, len(users)+1)
 	for _, u := range users {
 		// #2734：商户名按组织锚解析（同一租户多商户时歧义 → ""），避免取到任意/他人商户名。
-		merchantName := resolveMerchantNameByScope(db, u.TenantID, u.OrgID)
+		merchantName := resolveMerchantNameByScope(scopeDB, u.TenantID, u.OrgID)
 		conflictList = append(conflictList, gin.H{
 			"id": u.ID, "name": u.Name,
 			"username_masked": services.MaskUsername(u.Username),
