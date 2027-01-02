@@ -530,6 +530,18 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261220001, "repair_requests", "created_by", "维修工单创建人列（#3656）"},
 	// #3727：维修服务返程地址列（保留 001 历史迁移，002 将 service_address 重命名为 return_address）。
 	{20261224002, "repair_requests", "return_address", "维修服务返程地址列（#3727）"},
+	// #3876：实名认证合并审核会话/Token CAS 列（缺登记会让快照库缺列却启动通过，见 #1986）。
+	{20270102001, "face_capture_batches", "includes_second_doc", "合并审核含第二证件标记列（#3876）"},
+	{20270102001, "face_capture_batches", "review_session_token_hash", "审核会话 Token 摘要列（#3876）"},
+	{20270102001, "face_capture_batches", "review_session_expires_at", "审核会话 Token 过期列（#3876）"},
+	{20270102001, "face_capture_batches", "reviewer_id", "审核会话审核员列（#3876）"},
+	{20270102001, "face_capture_batches", "review_opened_at", "审核会话打开时间列（#3876）"},
+	{20270102001, "face_capture_batches", "primary_decision", "身份证行级决策列（#3876）"},
+	{20270102001, "face_capture_batches", "second_doc_decision", "第二证件行级决策列（#3876）"},
+	{20270102001, "face_capture_batches", "primary_reject_code", "身份证拒绝码列（#3876）"},
+	{20270102001, "face_capture_batches", "primary_reject_reason", "身份证拒绝理由列（#3876）"},
+	{20270102001, "face_capture_batches", "second_doc_reject_code", "第二证件拒绝码列（#3876）"},
+	{20270102001, "face_capture_batches", "second_doc_reject_reason", "第二证件拒绝理由列（#3876）"},
 	// #3720：维修服务加价后新物流费列（缺登记会让快照库缺列却启动通过，见 #1986）。
 	// 版本号在集成合并时由 20261224001 顺延为 20261225001（20261224001 已被 #3727 占用）。
 	{20261225001, "repair_requests", "adjust_logistics_cents", "维修服务加价后新物流费列（#3720）"},

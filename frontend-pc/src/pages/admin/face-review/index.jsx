@@ -11,9 +11,9 @@ import { Table, Card, Button, Space, Tag, Image, Modal, Input, Select, Tabs, mes
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
-import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTargetLabel, secondDocTypeLabel } from '../../../utils/faceReviewCheck'
+import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel, secondDocTypeLabel, reviewTargetLabel } from '../../../utils/faceReviewCheck'
 import { faceReviewKindLabel } from '../../../utils/faceReviewKind'
-import { FaceReviewReviewModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
+import { FaceReviewReviewModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
 
@@ -25,7 +25,6 @@ export default function FaceReviewPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
-  const [reviewing, setReviewing] = useState(null) // 当前驳回的 batch record
   // #1807/#1822: 通过弹窗两态——未采录时员工录入 5 项实名信息（根据证件照核对）；
   // 已采录（id_info_collected=true）时仅展示只读摘要做证/人核验。
   // #3298/#3826: 表单状态与确认门收敛到 FaceReviewReviewModal（载荷由 util 唯一生成）。
@@ -93,43 +92,64 @@ export default function FaceReviewPage() {
     if (activeTab === 'history') fetchHistory()
   }, [activeTab, fetchHistory])
 
-  // #3298/#3826: 载荷由 FaceReviewReviewModal 经 util 生成，页面只负责提交与刷新。
-  // #1822: 已采录用户不带身份证字段（防覆盖已存实名）；#3162: 第二证件复审只置认证态。
-  const handleApprove = async (payload) => {
+  const [openingId, setOpeningId] = useState(null)
+
+  const staleSessionMessage = '证件材料已变化或审核会话已被其他窗口接管，请刷新后重试'
+  const errorCodeOf = (error) => error?.response?.data?.code || error?.code || error?.data?.code
+  const errorMessageOf = (error, fallback) => {
+    const msg = error?.response?.data?.message || error?.message
+    if (errorCodeOf(error) === 40904) return staleSessionMessage
+    return userFacingErrorMessage(error, fallback) || msg || fallback
+  }
+
+  // #3876: row-level start opens a token-bound review session before the dialog.
+  const handleStartReview = async (record) => {
+    if (!record?.batch_id || openingId) return
+    setOpeningId(record.batch_id)
+    try {
+      const resp = await faceReviewApi.openReviewSession(record.batch_id)
+      if (resp.code === 20000 && resp.data?.session_token) {
+        setApproving({ ...record, ...resp.data, batch_id: record.batch_id })
+      } else {
+        message.error(resp.message || '打开审核会话失败')
+        fetchQueue()
+      }
+    } catch (error) {
+      const code = errorCodeOf(error)
+      message.error(code === 40904 ? staleSessionMessage : errorMessageOf(error, '打开审核会话失败'))
+      fetchQueue()
+    } finally {
+      setOpeningId(null)
+    }
+  }
+
+  // #3876: confirm submits token + row-level decisions; stale token 409/40904
+  // closes the dialog and refreshes the queue.
+  const handleConfirm = async (payload) => {
     if (!approving?.batch_id) return
     setSubmitting(true)
     try {
       const resp = await faceReviewApi.review(approving.batch_id, payload)
       if (resp.code === 20000) {
-        message.success('已通过')
-        setReviewing(null)
+        message.success('审核已提交')
+        setApproving(null)
+        fetchQueue()
+      } else if (resp.code === 40904) {
+        message.error(staleSessionMessage)
         setApproving(null)
         fetchQueue()
       } else {
         message.error(resp.message || '操作失败')
       }
     } catch (error) {
-      message.error(userFacingErrorMessage(error, '操作失败'))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleReject = async (payload) => {
-    if (!reviewing?.batch_id) return
-    setSubmitting(true)
-    try {
-      const resp = await faceReviewApi.review(reviewing.batch_id, payload)
-      if (resp.code === 20000) {
-        message.success('已驳回')
-        setReviewing(null)
+      const code = errorCodeOf(error)
+      if (code === 40904) {
+        message.error(staleSessionMessage)
         setApproving(null)
         fetchQueue()
       } else {
-        message.error(resp.message || '操作失败')
+        message.error(errorMessageOf(error, '操作失败'))
       }
-    } catch (error) {
-      message.error(userFacingErrorMessage(error, '操作失败'))
     } finally {
       setSubmitting(false)
     }
@@ -143,9 +163,7 @@ export default function FaceReviewPage() {
       key: 'review_target',
       render: (_, record) => (
         <Text data-testid="queue-review-target">
-          {faceReviewKindLabel(record.kind) === '第二证件复审'
-            ? secondDocTargetLabel(record.id_photo_other_type)
-            : '身份证'}
+          {reviewTargetLabel(record)}
         </Text>
       ),
     },
@@ -236,7 +254,8 @@ export default function FaceReviewPage() {
             size="small"
             type="primary"
             data-testid="queue-start-review"
-            onClick={() => setApproving(record)}
+            loading={openingId === record.batch_id}
+            onClick={() => handleStartReview(record)}
           >
             开始审核
           </Button>
@@ -416,22 +435,13 @@ export default function FaceReviewPage() {
           },
         ]}
       />
-      {/* #3298/#3826: 审核对话框（证件照对照 + 强制姓名一致确认 + 载荷由 util 生成；框内通过/拒绝） */}
+      {/* #3876: merged row-level review dialog with token CAS */}
       <FaceReviewReviewModal
         open={!!approving}
         record={approving}
         submitting={submitting}
-        onSubmit={handleApprove}
-        onReject={() => setReviewing(approving)}
+        onConfirm={handleConfirm}
         onCancel={() => setApproving(null)}
-      />
-      {/* #3298/#3826: 驳回弹窗（结构化类型 + 原因；从审核框叠出，取消只关本框） */}
-      <FaceReviewRejectModal
-        open={!!reviewing}
-        record={reviewing}
-        submitting={submitting}
-        onSubmit={handleReject}
-        onCancel={() => setReviewing(null)}
       />
 
       {/* #1921: 自拍视频大窗播放 */}
@@ -482,6 +492,18 @@ export default function FaceReviewPage() {
             )}
             {historyDetail.reject_reason && (
               <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回原因</Text><Text>{historyDetail.reject_reason}</Text></Space>
+            )}
+            {historyDetail.primary_decision && (
+              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>身份证行</Text><Text>{historyDetail.primary_decision === 'accepted' ? '接受' : historyDetail.primary_decision === 'rejected' ? '拒绝' : historyDetail.primary_decision}</Text></Space>
+            )}
+            {historyDetail.second_doc_decision && (
+              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件行</Text><Text data-testid="history-second-doc-decision">{historyDetail.second_doc_decision === 'accepted' ? '接受' : historyDetail.second_doc_decision === 'retained' ? '保留' : historyDetail.second_doc_decision === 'rejected' ? '拒绝' : historyDetail.second_doc_decision}</Text></Space>
+            )}
+            {historyDetail.primary_reject_code && (
+              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>身份证拒绝类型</Text><Text>{rejectCodeLabel(historyDetail.primary_reject_code, 'registration')}</Text></Space>
+            )}
+            {historyDetail.second_doc_reject_code && (
+              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件拒绝类型</Text><Text>{rejectCodeLabel(historyDetail.second_doc_reject_code, 'second_doc')}</Text></Space>
             )}
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>审核时间</Text><Text>{historyDetail.reviewed_at ? formatBeijingDateTimeShort(historyDetail.reviewed_at) : '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>审核人</Text><Text>{historyDetail.reviewed_by || '-'}</Text></Space>

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
@@ -230,15 +228,27 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	// real-name verification in the same transaction as the photo write.
 	primaryReplaced := side != "other" && oldKey != ""
 	if side == "other" {
-		if err := db.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
-			log.Printf("id photo persist failed: %v", err)
+		// #3876: unified second-doc cascade — save draft when primary not verified;
+		// auto-create a single second_doc pending session only when verified.
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+				"id_photo_other": filename,
+				"updated_at":     time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+			return onSecondDocReplacedTx(tx, userID, userTenantID, secondDocType)
+		}); err != nil {
+			log.Printf("[IDPhoto] second-doc persist/cascade failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 			return
 		}
+		if oldKey != "" {
+			notifySecondDocInvalidated(db, userTenantID, userID)
+		}
 	} else {
-		// #3161/#3836: primary ID photo change keeps invalidation in the same
-		// transaction; no kind=identity batch is enqueued anymore (a fresh face
-		// capture is required before re-verification).
+		// #3161/#3836/#3876: primary ID photo change keeps invalidation/cascade
+		// in the same transaction; no kind=identity batch is enqueued anymore.
 		if err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
 				return err
@@ -247,60 +257,21 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 				if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "changed", oldUser.FaceVerified); err != nil {
 					return err
 				}
+			} else if err := clearReviewTokenTx(tx, userID); err != nil {
+				return err
 			}
 			return nil
 		}); err != nil {
-			log.Printf("id photo persist/requeue failed: %v", err)
+			log.Printf("id photo persist/cascade failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 			return
 		}
-	}
-
-	// #1924: 提交/更换第二证件 → 重置认证态并投递专属审核批次（待审核期间幂等）。
-	// #1924 audit fix: 三条 DB 失败路径此前仅 log 后返回 200「已提交审核」——
-	// 审核队列将无记录、免押金卡死无信号，且 Count 失败可致重复批次。任一
-	// 失败必须显式 5xx（对齐同函数照片持久化的 50004 模式）。
-	if side == "other" {
-		// #3562: 类型随本次提交同步持久化并重置认证态；介绍信仍为退役只读列不改动。
-		docUpdates := map[string]interface{}{
-			"id_photo_other_verified": false,
-			"id_photo_other_type":     secondDocType,
+		if primaryReplaced {
+			notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 		}
-		if err := db.Model(&models.User{}).Where("id = ?", userID).
-			Updates(docUpdates).Error; err != nil {
-			log.Printf("[IDPhoto] reset second-doc verification failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
-			return
-		}
-		var pendingCount int64
-		if err := db.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
-			Count(&pendingCount).Error; err != nil {
-			log.Printf("[IDPhoto] second-doc idempotency check failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
-			return
-		}
-		if pendingCount == 0 {
-			if err := db.Create(&models.FaceCaptureBatch{
-				ID: uuid.New().String(), UserID: userID, Status: "pending", Kind: "second_doc",
-				SubmittedAt: time.Now(), CreatedAt: time.Now(),
-			}).Error; err != nil {
-				log.Printf("[IDPhoto] create second-doc review batch failed: %v", err)
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
-				return
-			}
-		}
-		if oldKey != "" {
-			notifySecondDocInvalidated(db, userTenantID, userID)
-		}
-	} else if primaryReplaced {
-		notifyPrimaryIdentityInvalidated(db, userTenantID, userID)
 	}
 
 	msg := "照片已上传"
-	if side == "other" {
-		msg = "第二证件照已提交审核"
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": msg,
@@ -410,36 +381,28 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	updates := map[string]interface{}{col: ""}
 	retainedFrontKey := ""
 	if side == "other" {
-		// #3823: 删除照片仅清照片/重置认证态；用户主动选择的 id_photo_other_type 保留，
-		// 以便删除后/重进页面 Picker 仍预填，重选照片无需再次选类型。
-		updates["id_photo_other_verified"] = false
-		updates["intro_letter_url"] = nil
-		// #3825 D17: 第一证件已认证（face_verified=true）且保留正面时，删除第二证件
-		// 同时结束正面保留生命周期；未认证用户不清理其身份证正反面（#3517/#3560）。
+		// #3825 D17: verified users deleting second doc also release retained front.
 		if user.FaceVerified && user.IdPhotoFront != nil && strings.TrimSpace(*user.IdPhotoFront) != "" {
 			retainedFrontKey = *user.IdPhotoFront
-			updates["id_photo_front"] = ""
 		}
 	}
 	primaryDeleted := side != "other" && oldKey != ""
-	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
-	// committed atomically before the physical file is removed (best-effort).
+	// #3561: DB changes are committed atomically before physical file removal.
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if side == "other" {
+			return onSecondDocDeletedTx(tx, userID, userTenantID)
+		}
 		if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
 			return err
-		}
-		if side == "other" {
-			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
-			return withdrawPendingPhotoReviewBatches(tx, userID, side)
 		}
 		if primaryDeleted {
 			if err := invalidatePrimaryIdentity(tx, userID, userTenantID, side, "deleted", user.FaceVerified); err != nil {
 				return err
 			}
+		} else if err := clearReviewTokenTx(tx, userID); err != nil {
+			return err
 		}
-		// #3836: no kind=identity requeue; a fresh face capture is required.
-		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
-		return withdrawPendingPhotoReviewBatches(tx, userID, side)
+		return nil
 	}); err != nil {
 		log.Printf("[DeleteIdPhoto] clear/withdraw failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
@@ -629,6 +592,8 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "changed", oldUser.FaceVerified); err != nil {
 				return err
 			}
+		} else if err := clearReviewTokenTx(tx, targetID); err != nil {
+			return err
 		}
 		return nil
 	}); err != nil {
@@ -710,34 +675,27 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 	updates := map[string]interface{}{col: ""}
 	retainedFrontKey := ""
 	if side == "other" {
-		// #3823: 管理员删除与用户删除同一口径——保留用户所选第二证件类型。
-		updates["id_photo_other_verified"] = false
-		updates["intro_letter_url"] = nil
-		// #3825 D17: 第一证件已认证且保留正面时，删除第二证件一并清理保留正面。
+		// #3825 D17: verified users deleting second doc also release retained front.
 		if oldUser.FaceVerified && oldUser.IdPhotoFront != nil && strings.TrimSpace(*oldUser.IdPhotoFront) != "" {
 			retainedFrontKey = *oldUser.IdPhotoFront
-			updates["id_photo_front"] = ""
 		}
 	}
-	// #3561: DB changes (clear, invalidate/reset, pending batch withdrawal) are
-	// committed atomically before the physical file is removed (best-effort).
+	// #3561: DB changes are committed atomically before physical file removal.
 	if err := db.Transaction(func(tx *gorm.DB) error {
+		if side == "other" {
+			return onSecondDocDeletedTx(tx, targetID, targetTenantID)
+		}
 		if err := tx.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
 			return err
 		}
-		if side == "other" {
-			// #3560: 无论旧值是否为空，都撤回对应的 pending 第二证件申请。
-			return withdrawPendingPhotoReviewBatches(tx, targetID, side)
-		}
-		// #3161/#3517/#3836: admin deletion uses the same invalidation semantics;
-		// no kind=identity requeue.
 		if primaryDeleted {
 			if err := invalidatePrimaryIdentity(tx, targetID, targetTenantID, side, "deleted", oldUser.FaceVerified); err != nil {
 				return err
 			}
+		} else if err := clearReviewTokenTx(tx, targetID); err != nil {
+			return err
 		}
-		// #3560: 即使旧值为空（重复清除/异常 pending），也无条件撤回对应 pending 申请。
-		return withdrawPendingPhotoReviewBatches(tx, targetID, side)
+		return nil
 	}); err != nil {
 		log.Printf("[AdminDeleteIdPhoto] clear/withdraw failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})

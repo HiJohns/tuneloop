@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,8 +47,10 @@ func newFrhEnv(t *testing.T) (frhEnv, func() *gin.Engine) {
 	userA := uuid.NewString()
 	require.NoError(t, db.Create(&models.User{
 		ID: userA, IAMSub: uuid.NewString(), Name: "历史甲", Phone: "13900004401", Status: "active",
-		TenantID: "00000000-0000-0000-0000-000000000000",
-		OrgID:    "00000000-0000-0000-0000-000000000000",
+		TenantID:     "00000000-0000-0000-0000-000000000000",
+		OrgID:        "00000000-0000-0000-0000-000000000000",
+		IdPhotoFront: strPtr3876("/uploads/media/front.jpg"),
+		IdPhotoBack:  strPtr3876("/uploads/media/back.jpg"),
 	}).Error)
 	batchA := uuid.NewString()
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
@@ -63,9 +66,11 @@ func newFrhEnv(t *testing.T) (frhEnv, func() *gin.Engine) {
 	addressR := "北京市海淀区XX路2号"
 	require.NoError(t, db.Create(&models.User{
 		ID: userR, IAMSub: uuid.NewString(), Name: "历史乙", Phone: "13900004402", Status: "active",
-		TenantID: "00000000-0000-0000-0000-000000000000",
-		OrgID:    "00000000-0000-0000-0000-000000000000",
-		RealName: &realNameR, IdCardNo: &idNoR,
+		TenantID:     "00000000-0000-0000-0000-000000000000",
+		OrgID:        "00000000-0000-0000-0000-000000000000",
+		IdPhotoFront: strPtr3876("/uploads/media/front.jpg"),
+		IdPhotoBack:  strPtr3876("/uploads/media/back.jpg"),
+		RealName:     &realNameR, IdCardNo: &idNoR,
 		IdCardExpire: &expireR, IdCardAuthority: &authorityR, IdCardAddress: &addressR,
 	}).Error)
 	batchR := uuid.NewString()
@@ -79,6 +84,7 @@ func newFrhEnv(t *testing.T) (frhEnv, func() *gin.Engine) {
 		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
+	r.POST("/admin/face-review/:batchId/open", h.OpenSession)
 	r.POST("/admin/face-review/:batchId", h.Review)
 	r.GET("/admin/face-review/history", h.History)
 
@@ -87,6 +93,15 @@ func newFrhEnv(t *testing.T) (frhEnv, func() *gin.Engine) {
 
 func frhCall(t *testing.T, r *gin.Engine, method, path string, body interface{}) (int, string) {
 	t.Helper()
+	if method == http.MethodPost && strings.HasPrefix(path, "/admin/face-review/") && body != nil {
+		if m, ok := body.(map[string]interface{}); ok {
+			if _, has := m["session_token"]; !has {
+				batchID := strings.TrimPrefix(path, "/admin/face-review/")
+				w := postReviewCompat3876(t, r, batchID, m)
+				return w.Code, w.Body.String()
+			}
+		}
+	}
 	var raw *bytes.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)

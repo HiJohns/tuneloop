@@ -32,7 +32,7 @@ function pageUsesUtil(text) {
   const importsUtil = /from '\.\.\/\.\.\/\.\.\/utils\/faceReviewCheck'/.test(text)
   const literalCount = (text.match(/name_matches_id_card/g) || []).length
   const usesModals = /from '\.\.\/\.\.\/\.\.\/components\/FaceReviewModals'/.test(text) &&
-    /<FaceReviewReviewModal/.test(text) && /<FaceReviewRejectModal/.test(text)
+    /<FaceReviewReviewModal/.test(text)
   return importsUtil && literalCount === 0 && usesModals
 }
 
@@ -70,8 +70,8 @@ test('确认态只来自 Checkbox onChange（负例：预填置确认 → 判红
 
   // 负例：模拟「OCR/预填把确认态置 true」的注入 → 同一判据必须判红。
   const planted = modalsSource.replace(
-    '  const gate = canSubmitApprove({',
-    '  if (record && record.real_name) setNameConfirmed(true)\n  const gate = canSubmitApprove({',
+    '  const gate = canSubmitMergedReview({',
+    '  if (record && record.real_name) setNameConfirmed(true)\n  const gate = canSubmitMergedReview({',
   )
   assert.notEqual(planted, modalsSource, '负例注入失败：未找到 gate 计算位置')
   assert.equal(confirmOnlyFromCheckbox(planted), false, '预填置确认必须被捕获')

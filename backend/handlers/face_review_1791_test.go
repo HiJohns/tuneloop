@@ -33,6 +33,7 @@ func faceReviewRouter(t *testing.T, operatorID string) *gin.Engine {
 	})
 	h := &FaceReviewHandler{}
 	router.GET("/admin/face-review/queue", h.Queue)
+	router.POST("/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/admin/face-review/:batchId", h.Review)
 	return router
 }
@@ -49,6 +50,7 @@ func faceReviewRouterWithTenant(t *testing.T, operatorID, tenantID string) *gin.
 	})
 	h := &FaceReviewHandler{}
 	router.GET("/admin/face-review/queue", h.Queue)
+	router.POST("/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/admin/face-review/:batchId", h.Review)
 	router.GET("/admin/face-review/user/:userId", h.UserBatches)
 	return router
@@ -64,6 +66,7 @@ func setupReviewUserZeroTenant(t *testing.T) (string, string, *gorm.DB) {
 		Username: "zero-" + uuid.NewString()[:6], Status: "active",
 		Name:         "零租户顾客",
 		IdPhotoFront: strPtr("/uploads/media/front.jpg"),
+		IdPhotoBack:  strPtr("/uploads/media/back.jpg"),
 	}
 	require.NoError(t, db.Create(&user).Error)
 	batch := models.FaceCaptureBatch{
@@ -84,6 +87,7 @@ func setupReviewUser(t *testing.T) (string, string, *gorm.DB) {
 		Username: "review-" + uuid.NewString()[:6], Status: "active",
 		Name:         "张三",
 		IdPhotoFront: strPtr("/uploads/media/front.jpg"),
+		IdPhotoBack:  strPtr("/uploads/media/back.jpg"),
 	}
 	require.NoError(t, db.Create(&user).Error)
 	batch := models.FaceCaptureBatch{
@@ -101,15 +105,11 @@ func TestFaceReview_Approve(t *testing.T) {
 	userID, batchID, db := setupReviewUser(t)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	body, _ := json.Marshal(map[string]interface{}{
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市东城区XX街道1号",
 		"name_matches_id_card": true, // #3298: 审核必须显式确认姓名一致
 	})
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
@@ -149,15 +149,11 @@ func TestFaceReview_Approve_LongExpire(t *testing.T) {
 	userID, batchID, db := setupReviewUser(t)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	body, _ := json.Marshal(map[string]interface{}{
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{
 		"action": "approve", "real_name": "李四", "id_card_no": "110101199002021234",
 		"id_card_expire": "长期", "id_card_authority": "北京市公安局", "id_card_address": "北京市西城区XX路2号",
 		"name_matches_id_card": true, // #3298
 	})
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
@@ -173,13 +169,9 @@ func TestFaceReview_Reject(t *testing.T) {
 	router := faceReviewRouter(t, uuid.New().String())
 
 	// #3298: reject 必须带结构化类型；顾客可见文案由后端生成（标签+指引+备注）。
-	body, _ := json.Marshal(map[string]interface{}{
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{
 		"action": "reject", "reason": "照片与证件不符", "reject_code": "id_photo_unclear",
 	})
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var batch models.FaceCaptureBatch
@@ -351,11 +343,7 @@ func TestFaceReview_Approve_RequiresRealInfo(t *testing.T) {
 	_, batchID, _ := setupReviewUser(t)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	body, _ := json.Marshal(map[string]interface{}{"action": "approve"})
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{"action": "approve"})
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), "real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required")
 }
@@ -393,11 +381,7 @@ func TestFaceReview_Approve_CollectedSkipsFields(t *testing.T) {
 	router := faceReviewRouter(t, uuid.New().String())
 
 	// #3298: 已采录分支同样必须显式确认姓名一致（缺字段 → 400，见新增用例）。
-	body, _ := json.Marshal(map[string]interface{}{"action": "approve", "name_matches_id_card": true})
-	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{"action": "approve", "name_matches_id_card": true})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User

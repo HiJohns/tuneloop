@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -40,6 +39,7 @@ func faceReviewRouter3519(t *testing.T, operatorID string) *gin.Engine {
 	})
 	h := &FaceReviewHandler{}
 	router.GET("/admin/face-review/queue", h.Queue)
+	router.POST("/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/admin/face-review/:batchId", h.Review)
 	router.GET("/admin/face-review/history", h.History)
 	return router
@@ -47,13 +47,7 @@ func faceReviewRouter3519(t *testing.T, operatorID string) *gin.Engine {
 
 func postReview3519(t *testing.T, router *gin.Engine, batchID string, payload map[string]interface{}) *httptest.ResponseRecorder {
 	t.Helper()
-	body, err := json.Marshal(payload)
-	require.NoError(t, err)
-	req := httptest.NewRequest(http.MethodPost, "/admin/face-review/"+batchID, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	return w
+	return postReviewCompat3876(t, router, batchID, payload)
 }
 
 func strPtr3519(s string) *string { return &s }
@@ -71,6 +65,7 @@ func seedReviewUser3519(t *testing.T, db *gorm.DB, partial, complete bool) (stri
 		Status:       "active",
 		Name:         "核身用户",
 		IdPhotoFront: strPtr3519("/uploads/media/front.jpg"),
+		IdPhotoBack:  strPtr3519("/uploads/media/back.jpg"),
 	}
 	if partial {
 		user.RealName = strPtr3519("半采录用户")

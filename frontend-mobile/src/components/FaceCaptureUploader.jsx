@@ -28,6 +28,9 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
   const [videoPreview, setVideoPreview] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [draftBatchId, setDraftBatchId] = useState('')
+  const [submitBusy, setSubmitBusy] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   // #3491: video_saved=false 的部分成功必须持久显式（不 toast 后直接成功）。
   const [partial, setPartial] = useState(null)
   const imageInputRef = useRef(null)
@@ -141,7 +144,9 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
     writeUploadMarker()
     const base = env.apiBaseUrl || '/api'
     const headers = { Authorization: 'Bearer ' + getToken() }
+    setSubmitError('')
     try {
+      let draftId = ''
       if (env.isMiniProgram) {
         // #1792 修复: weapp 分离上传（Taro.uploadFile 一次仅一个文件）——
         // 先传 image（创建批次拿 batch_id），再传 video（带 batch_id 追加）。
@@ -154,6 +159,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
         const json = JSON.parse(resp.data)
         if (json.code !== 20000) throw new Error(resolveErrorMessage(json, '提交失败'))
         const batchId = json.data?.batch_id
+        draftId = batchId || ''
         abortRef.current = null
         // 可选视频：追加到同一批次（不再静默丢弃）。
         if (videoPath && batchId) {
@@ -169,6 +175,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
           abortRef.current = null
           // #2105/#3491：视频保存失败不再静默成功（仅照片已提交 → 持久提示 + 重试）。
           if (videoJson.data?.video_saved === false) {
+            setDraftBatchId(videoJson.data?.batch_id || batchId)
             setPartial({ batchId: videoJson.data?.batch_id || batchId })
             return
           }
@@ -189,18 +196,29 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
         if (!mountedRef.current || cancelledRef.current) return
         const json = await fetchResp.json()
         if (json.code !== 20000) throw new Error(resolveErrorMessage(json, '提交失败'))
+        draftId = json.data?.batch_id || ''
+        abortRef.current = null
         // #2105/#3491：视频保存失败不再静默成功（仅照片已提交 → 持久提示 + 重试）。
         if (json.data?.video_saved === false) {
-          setPartial({ batchId: json.data?.batch_id || '' })
+          setDraftBatchId(draftId)
+          setPartial({ batchId: draftId })
           return
         }
-        abortRef.current = null
       }
       if (!mountedRef.current) return
-      clearUploadMarker()
-      setImagePath('')
-      setVideoPath('')
-      if (onSubmitSuccess) onSubmitSuccess()
+      if (draftId) {
+        // #3876: upload stores a draft only; explicit 提交认证 is required.
+        setDraftBatchId(draftId)
+        setImagePath('')
+        setVideoPath('')
+        setPartial(null)
+        setError('')
+      } else {
+        clearUploadMarker()
+        setImagePath('')
+        setVideoPath('')
+        if (onSubmitSuccess) onSubmitSuccess()
+      }
     } catch (err) {
       if (!mountedRef.current) return
       if (cancelledRef.current) {
@@ -255,11 +273,10 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
       if (json.code !== 20000) throw new Error(resolveErrorMessage(json, '视频上传失败'))
       if (json.data?.video_saved === false) throw new Error('视频保存失败，仅照片已提交')
       abortRef.current = null
-      clearUploadMarker()
       setPartial(null)
+      setDraftBatchId(partial.batchId)
       setImagePath('')
       setVideoPath('')
-      if (onSubmitSuccess) onSubmitSuccess()
     } catch (err) {
       if (!mountedRef.current) return
       if (cancelledRef.current) {
@@ -272,14 +289,41 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
     }
   }
 
-  // #3491: 明确选择「仅提交照片」（非静默失败）。
+  // #3876: explicit identity submit (POST /user/identity/submit).
+  const submitAuth = async () => {
+    if (submitBusy) return
+    setSubmitBusy(true)
+    setSubmitError('')
+    const base = env.apiBaseUrl || '/api'
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() }
+    try {
+      const resp = await fetch(`${base}/user/identity/submit`, { method: 'POST', headers })
+      const json = await resp.json()
+      if (json.code !== 20000) throw new Error(resolveErrorMessage(json, '提交认证失败'))
+      clearUploadMarker()
+      setDraftBatchId('')
+      setPartial(null)
+      setImagePath('')
+      setVideoPath('')
+      if (onSubmitSuccess) onSubmitSuccess()
+    } catch (err) {
+      setSubmitError(err.message || '提交认证失败，请重试')
+    } finally {
+      setSubmitBusy(false)
+    }
+  }
+
+  // #3491: 明确选择仅照片（当前草稿）→ 显式提交认证。
   const acceptPhotoOnly = () => {
     clearUploadMarker()
     setPartial(null)
     setError('')
-    setImagePath('')
-    setVideoPath('')
-    if (onSubmitSuccess) onSubmitSuccess()
+    if (draftBatchId) {
+      submitAuth()
+    } else {
+      setImagePath('')
+      setVideoPath('')
+    }
   }
 
   const statusText = {
@@ -359,9 +403,28 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
           </View>
         </View>
       )}
+      {draftBatchId && !submitting && (
+        <View data-testid="identity-submit-panel" style={{ marginTop: 10, padding: 10, backgroundColor: '#eff6ff', borderRadius: 8 }}>
+          <Text style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '600', display: 'block' }}>
+            人脸素材已保存为草稿，请点击「提交认证」提交审核
+          </Text>
+          <View
+            data-testid="identity-submit-btn"
+            onClick={submitBusy ? undefined : submitAuth}
+            style={{ marginTop: 8, height: 36, borderRadius: 18, backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 13, color: '#fff', fontWeight: '600' }}>
+              {submitBusy ? '处理中...' : '提交认证'}
+            </Text>
+          </View>
+          {submitError && (
+            <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 6, display: 'block' }}>{submitError}</Text>
+          )}
+        </View>
+      )}
       {partial && !submitting && (
         <View data-testid="face-capture-partial" style={{ marginTop: 10, padding: 10, backgroundColor: '#fef3c7', borderRadius: 8 }}>
-          <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，仅照片已提交</Text>
+          <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，仅照片草稿已保存，请继续重试视频或提交认证</Text>
           <View style={{ display: 'flex', flexDirection: 'row', marginTop: 8 }}>
             <View
               data-testid="face-capture-retry-video"
@@ -382,7 +445,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
       )}
       {error && <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 6 }}>{error}</Text>}
       <Text style={{ fontSize: 11, color: '#9ca3af', marginTop: 6 }}>
-        {initialStatus === 'pending_review' ? '已提交，等待平台审核' : '人脸采样为实名认证必要步骤：提交自拍照片（+动态视频）后由平台员工审核，通过后完成实名认证'}
+        {initialStatus === 'pending_review' ? '已提交，等待平台审核' : '人脸采样为实名认证必要步骤：上传仅保存草稿，需点击「提交认证」后进入平台审核'}
       </Text>
     </View>
   )

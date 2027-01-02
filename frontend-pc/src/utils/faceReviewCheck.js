@@ -205,3 +205,161 @@ export function nameConsistencyLabel(item) {
   if (!item || item.name_checked !== true) return '未记录'
   return item.name_consistency === 'matched' ? '已确认一致' : '已确认'
 }
+
+// #3876: merged review (row-level primary/second decisions + confirm/cancel).
+// Pure decision/payload helpers shared by the PC dialog and tests.
+export function primaryRowFormValid({ record, realName, idCardNo, idCardExpire, idCardAuthority, idCardAddress } = {}) {
+  if (!record) return { ok: false, message: '缺少审核批次' }
+  const errors = {}
+  if (!record.id_info_collected) {
+    if (!trimmed(realName)) errors.real_name = '请填写真实姓名'
+    if (!trimmed(idCardNo)) {
+      errors.id_card_no = '请填写身份证号'
+    } else if (!ID_CARD_PATTERN.test(trimmed(idCardNo))) {
+      errors.id_card_no = '身份证号格式不正确（18 位，末位可为 X）'
+    }
+    if (!trimmed(idCardExpire)) errors.id_card_expire = '请填写身份证有效期'
+    if (!trimmed(idCardAuthority)) errors.id_card_authority = '请填写签发机关'
+    if (!trimmed(idCardAddress)) errors.id_card_address = '请填写证件地址'
+  }
+  const ok = Object.keys(errors).length === 0
+  return { ok, errors, message: ok ? '' : Object.values(errors)[0] }
+}
+
+export function rejectDecisionValid({ code, reason, kind } = {}) {
+  const allowed = kind === 'second_doc' ? SECOND_DOC_REJECT_CODE_VALUES : REJECT_CODE_VALUES
+  if (!trimmed(code)) return { ok: false, message: '请选择驳回类型' }
+  if (!allowed.includes(String(code).trim())) return { ok: false, message: '驳回类型无效' }
+  if (code === 'other' && !trimmed(reason)) return { ok: false, message: '选择「其他」时请填写驳回原因' }
+  return { ok: true, message: '' }
+}
+
+export function canSubmitMergedReview({
+  record,
+  primaryDecision,
+  secondDecision,
+  nameConfirmed,
+  primaryRejectCode,
+  primaryRejectReason,
+  secondRejectCode,
+  secondRejectReason,
+  realName,
+  idCardNo,
+  idCardExpire,
+  idCardAuthority,
+  idCardAddress,
+} = {}) {
+  if (!record) return { ok: false, message: '缺少审核批次' }
+  const isSecondOnly = record.kind === 'second_doc'
+  const includesSecond = Boolean(record.includes_second_doc) || isSecondOnly
+  if (isSecondOnly) {
+    if (secondDecision !== 'accepted' && secondDecision !== 'rejected') {
+      return { ok: false, message: '请选择第二证件审核结果' }
+    }
+    if (secondDecision === 'rejected') {
+      const v = rejectDecisionValid({ code: secondRejectCode, reason: secondRejectReason, kind: 'second_doc' })
+      if (!v.ok) return v
+    }
+    return { ok: true, message: '' }
+  }
+  if (primaryDecision !== 'accepted' && primaryDecision !== 'rejected') {
+    return { ok: false, message: '请选择身份证审核结果（接受/拒绝）' }
+  }
+  if (primaryDecision === 'accepted') {
+    if (nameConfirmed !== true) return { ok: false, message: NAME_CONFIRM_HINT }
+    const form = primaryRowFormValid({
+      record, realName, idCardNo, idCardExpire, idCardAuthority, idCardAddress,
+    })
+    if (!form.ok) return form
+    if (includesSecond && secondDecision !== 'accepted' && secondDecision !== 'rejected') {
+      return { ok: false, message: '请选择第二证件审核结果' }
+    }
+    if (includesSecond && secondDecision === 'rejected') {
+      const v = rejectDecisionValid({ code: secondRejectCode, reason: secondRejectReason, kind: 'second_doc' })
+      if (!v.ok) return v
+    }
+    return { ok: true, message: '' }
+  }
+  // primary rejected
+  const pv = rejectDecisionValid({ code: primaryRejectCode, reason: primaryRejectReason, kind: 'registration' })
+  if (!pv.ok) return pv
+  if (includesSecond) {
+    if (secondDecision !== 'retained' && secondDecision !== 'rejected') {
+      return { ok: false, message: '请选择第二证件保留或拒绝' }
+    }
+    if (secondDecision === 'rejected') {
+      const sv = rejectDecisionValid({ code: secondRejectCode, reason: secondRejectReason, kind: 'second_doc' })
+      if (!sv.ok) return sv
+    }
+  }
+  return { ok: true, message: '' }
+}
+
+export function buildMergedReviewPayload({
+  record,
+  sessionToken,
+  primaryDecision,
+  secondDecision,
+  nameConfirmed,
+  primaryRejectCode,
+  primaryRejectReason,
+  secondRejectCode,
+  secondRejectReason,
+  realName,
+  idCardNo,
+  idCardExpire,
+  idCardAuthority,
+  idCardAddress,
+} = {}) {
+  const token = sessionToken || (record && record.session_token) || ''
+  const isSecondOnly = record && record.kind === 'second_doc'
+  const includesSecond = Boolean(record && record.includes_second_doc) || isSecondOnly
+  const payload = { session_token: token }
+  if (isSecondOnly) {
+    payload.primary = {}
+    payload.second_doc = {
+      decision: secondDecision,
+      ...(secondDecision === 'rejected' ? {
+        reject_code: primaryOr(secondRejectCode),
+        reason: trimmed(secondRejectReason),
+      } : {}),
+    }
+    return payload
+  }
+  const primary = { decision: primaryDecision }
+  if (primaryDecision === 'accepted') {
+    if (record && !record.id_info_collected) {
+      primary.real_name = trimmed(realName)
+      primary.id_card_no = trimmed(idCardNo)
+      primary.id_card_expire = trimmed(idCardExpire)
+      primary.id_card_authority = trimmed(idCardAuthority)
+      primary.id_card_address = trimmed(idCardAddress)
+    }
+    payload.name_matches_id_card = nameConfirmed === true
+  } else {
+    primary.reject_code = primaryOr(primaryRejectCode)
+    primary.reason = trimmed(primaryRejectReason)
+  }
+  payload.primary = primary
+  if (includesSecond) {
+    payload.second_doc = { decision: secondDecision }
+    if (secondDecision === 'rejected') {
+      payload.second_doc.reject_code = primaryOr(secondRejectCode)
+      payload.second_doc.reason = trimmed(secondRejectReason)
+    }
+  }
+  return payload
+}
+
+function primaryOr(v) {
+  return trimmed(v)
+}
+
+export function reviewTargetLabel(record) {
+  if (!record) return '身份证'
+  if (record.review_target) return record.review_target
+  const includesSecond = Boolean(record.includes_second_doc) || record.kind === 'second_doc'
+  if (record.kind === 'second_doc') return secondDocTargetLabel(record.second_doc_type || record.id_photo_other_type)
+  if (includesSecond) return `身份证和${secondDocTypeLabel(record.second_doc_type || record.id_photo_other_type)}`
+  return '身份证'
+}

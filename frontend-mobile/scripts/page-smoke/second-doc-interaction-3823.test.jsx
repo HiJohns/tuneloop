@@ -241,6 +241,12 @@ describe('R2-H5 编辑资料第二证件交互（H5）', () => {
     vi.stubGlobal('fetch', fetchMock)
     const view = renderEditProfile()
     await waitFor(() => expect(view.getByTestId('second-doc-rejected')).toBeTruthy())
+    await waitFor(() => {
+      const srcs = Array.from(view.container.querySelectorAll('img'))
+        .map((img) => String(img.getAttribute('src') || ''))
+      expect(srcs.length).toBe(2)
+      expect(srcs.some((s) => s.includes('other-3823-old'))).toBe(false)
+    })
     const imgSrcs = Array.from(view.container.querySelectorAll('img'))
       .map((img) => String(img.getAttribute('src') || ''))
     const thumbHidden = imgSrcs.length === 2 && !imgSrcs.some((s) => s.includes('other-3823-old')) ? 1 : 0
@@ -439,6 +445,12 @@ describe('R3-WEAPP 编辑资料第二证件交互（weapp）', () => {
     vi.stubGlobal('fetch', fetchMock)
     const view = renderEditProfile()
     await waitFor(() => expect(view.getByTestId('second-doc-rejected')).toBeTruthy())
+    await waitFor(() => {
+      const srcs = Array.from(view.container.querySelectorAll('img'))
+        .map((img) => String(img.getAttribute('src') || ''))
+      expect(srcs.length).toBe(2)
+      expect(srcs.some((s) => s.includes('other-3823-old'))).toBe(false)
+    })
     const imgSrcs = Array.from(view.container.querySelectorAll('img'))
       .map((img) => String(img.getAttribute('src') || ''))
     const thumbHidden = imgSrcs.length === 2 && !imgSrcs.some((s) => s.includes('other-3823-old')) ? 1 : 0

@@ -383,6 +383,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// #1791 T3: 实名核身人工审核队列（平台员工/系统管理员，SysPermUserUpdate）
 		authRequired.GET("/admin/face-review/queue", middleware.RequireSysPerm(middleware.SysPermUserUpdate), faceReviewHandler.Queue)
 		authRequired.GET("/admin/face-review/history", middleware.RequireSysPerm(middleware.SysPermUserUpdate), faceReviewHandler.History) // #2242 审核历史 + 姓名搜索
+		authRequired.POST("/admin/face-review/:batchId/open", middleware.RequireSysPerm(middleware.SysPermUserUpdate), faceReviewHandler.OpenSession)
 		authRequired.POST("/admin/face-review/:batchId", middleware.RequireSysPerm(middleware.SysPermUserUpdate), faceReviewHandler.Review)
 		// #1810: 详情对话框人脸模块按用户查批次（含历史驳回/通过）。
 		authRequired.GET("/admin/face-review/user/:userId", middleware.RequireSysPerm(middleware.SysPermUserUpdate), faceReviewHandler.UserBatches)
@@ -833,6 +834,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.DELETE("/user/addresses/:id", userAddressHandler.DeleteAddress)
 				userOptionalAuth.GET("/user/onboarding", userOnboardingHandler.GetOnboardingStatus)
 				userOptionalAuth.PUT("/user/onboarding", userOnboardingHandler.CompleteOnboarding)
+				userOptionalAuth.POST("/user/identity/submit", handlers.SubmitIdentityReview)
 				userOptionalAuth.POST("/user/id-photo", userOnboardingHandler.UploadIDPhoto)
 				userOptionalAuth.GET("/user/id-photos", userOnboardingHandler.GetIdPhotos)
 				userOptionalAuth.DELETE("/user/id-photo", userOnboardingHandler.DeleteIdPhoto)
@@ -1118,6 +1120,12 @@ func main() {
 		log.Printf("[FaceReview] withdraw legacy identity review batches failed: %v", err)
 	} else if n > 0 {
 		log.Printf("[FaceReview] withdrew %d legacy identity pending batch(es)", n)
+	}
+	// #3876: startup normalization must fail closed (FATAL) if it cannot safely
+	// replay the merged-review normalization/invariant repair.
+	if err := handlers.NormalizeIdentityReviewSessions(db); err != nil {
+		fmt.Printf("FATAL: identity review normalization failed: %v\n", err)
+		os.Exit(1)
 	}
 
 	// #2457 / #2459: 只读漂移报告（sites.name / merchants.name vs IAM organizations.name）。

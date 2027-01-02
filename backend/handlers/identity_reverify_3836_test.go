@@ -178,6 +178,8 @@ func router3836(actor testutil.TestActor) *gin.Engine {
 	router.PUT("/api/admin/user-management/:id", mgmt.Update)
 	router.POST("/api/user/face-capture", face.SubmitFaceCapture)
 	router.GET("/api/user/face-capture/status", face.GetFaceCaptureStatus)
+	router.POST("/api/user/identity/submit", SubmitIdentityReview)
+	router.POST("/api/admin/face-review/:batchId/open", review.OpenSession)
 	router.POST("/api/admin/face-review/:batchId", review.Review)
 	router.GET("/api/admin/face-review/queue", review.Queue)
 	return router
@@ -229,15 +231,10 @@ func getUsersMe3836(t *testing.T, router *gin.Engine) map[string]interface{} {
 
 func approve3836(t *testing.T, router *gin.Engine, batchID string) (int, string) {
 	t.Helper()
-	raw, err := json.Marshal(map[string]interface{}{
+	w := postReviewCompat3876(t, router, batchID, map[string]interface{}{
 		"action":               "approve",
 		"name_matches_id_card": true,
 	})
-	require.NoError(t, err)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
 	return w.Code, w.Body.String()
 }
 
@@ -293,6 +290,13 @@ func TestIdentityReverify3836StateMachine(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(captureW.Body.Bytes(), &captureResp))
 	require.NotEmpty(t, captureResp.Data.BatchID)
+	// #3876: upload stays draft; explicit submit creates the pending session.
+	meDraft := getUsersMe3836(t, customerRouter)
+	require.Equal(t, IdVerifyStatusUploaded, meDraft["id_verify_status"])
+	subReq := httptest.NewRequest(http.MethodPost, "/api/user/identity/submit", nil)
+	subW := httptest.NewRecorder()
+	customerRouter.ServeHTTP(subW, subReq)
+	require.Equal(t, http.StatusOK, subW.Code, subW.Body.String())
 	meCaptured := getUsersMe3836(t, customerRouter)
 	newCapturePending := meCaptured["id_verify_status"] == IdVerifyStatusPendingReview
 

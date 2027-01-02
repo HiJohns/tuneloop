@@ -101,6 +101,10 @@ export default function FaceVerify() {
   const [partial, setPartial] = useState(null)
   const [partialBusy, setPartialBusy] = useState(false)
   const [partialError, setPartialError] = useState('')
+  // #3876: upload stores draft only; explicit submit creates review session.
+  const [draftBatchId, setDraftBatchId] = useState('')
+  const [submitBusy, setSubmitBusy] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const unmountedRef = useRef(false)
   const cancelRequestedRef = useRef(false)
   const countdownRef = useRef(null)
@@ -509,25 +513,44 @@ export default function FaceVerify() {
   const finishSubmit = (toastText) => {
     if (unmountedRef.current) return
     clearStallWatchdog()
-    deleteResumeMarker()
-    setResumeMarker(null)
-    // #3491 Bug2: 重新采集提交成功后必须复位捕获覆盖/阶段，否则 weapp 停留在相机
-    // Uploading 视图而非回到「审核中」状态卡（与 H5 onSubmitSuccess 复位语义一致）。
+    const batchId = lastBatchIdRef.current || partial?.batchId || ''
+    // #3876: upload only saves a draft; explicit submit is required.
     setCaptureOverride(false)
     setManualFallback(false)
     setPhase('idle')
     setPartial(null)
     setPartialBusy(false)
     setPartialError('')
-    setStatus('pending_review')
-    setRejectReason('')
+    setDraftBatchId(batchId)
+    setSubmitError('')
     setUploadProgress(null)
-    setIdentityVerifyCache('pending_review')
-    dialog.toast(toastText || '提交成功，等待审核')
-    setTimeout(() => {
-      if (unmountedRef.current) return
-      goBack()
-    }, 800)
+    dialog.toast(toastText || '人脸素材已保存，请点击提交认证')
+  }
+
+  const submitIdentity = async () => {
+    if (submitBusy) return
+    setSubmitBusy(true)
+    setSubmitError('')
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/identity/submit`, { method: 'POST' })
+      const result = await resp.json()
+      if (result.code !== 20000) throw new Error(resolveErrorMessage(result, '提交认证失败'))
+      deleteResumeMarker()
+      setResumeMarker(null)
+      setDraftBatchId('')
+      setStatus('pending_review')
+      setRejectReason('')
+      setIdentityVerifyCache('pending_review')
+      dialog.toast('提交成功，等待审核')
+      setTimeout(() => {
+        if (unmountedRef.current) return
+        goBack()
+      }, 800)
+    } catch (err) {
+      setSubmitError(err.message || '提交认证失败，请重试')
+    } finally {
+      if (!unmountedRef.current) setSubmitBusy(false)
+    }
   }
 
   // #3491: weapp 视频保存失败（video_saved=false）→ 持久部分失败态（不静默成功）。
@@ -875,7 +898,7 @@ export default function FaceVerify() {
     if (status === 'pending_review') {
       return (
         <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⏳ 实名认证待审核</Text>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⏳ 认证处理中（实名认证待审核）</Text>
           <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
         </View>
       )
@@ -961,6 +984,27 @@ export default function FaceVerify() {
     )
   }
 
+  const renderDraftSubmitPanel = () => {
+    if (!draftBatchId) return null
+    return (
+      <View data-testid="identity-submit-panel" style={{ padding: 12, backgroundColor: '#eff6ff', borderRadius: 8, marginTop: 8 }}>
+        <Text style={{ fontSize: 12, color: '#1d4ed8', fontWeight: '600', display: 'block' }}>
+          人脸素材已保存为草稿，请点击「提交认证」提交审核
+        </Text>
+        <View
+          data-testid="identity-submit-btn"
+          onClick={submitBusy ? undefined : submitIdentity}
+          style={{ marginTop: 8, height: 36, borderRadius: 18, backgroundColor: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 13, color: '#fff', fontWeight: '600' }}>{submitBusy ? '处理中...' : '提交认证'}</Text>
+        </View>
+        {submitError && (
+          <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 6, display: 'block' }}>{submitError}</Text>
+        )}
+      </View>
+    )
+  }
+
   // #3605: 恢复面板条件（两端统一）——仅由后端完整度决定：pending_review +
   // latest_batch(status=pending, has_image=true, has_video=false) 且查询成功；
   // 不再要求本地 resume marker（marker 只决定是否提供「继续上传视频」）；
@@ -1025,7 +1069,7 @@ export default function FaceVerify() {
     // Status-only modes: don't show camera
     // #3160: unknown（取数失败）也走静态卡片——没有确定状态就不得渲染相机。
     // #3491: pending_review + captureOverride（恢复面板点「重新采集」）例外，允许重新进入相机。
-    if (loading || status === 'verified' || idPhotoState !== 'yes' || (status === 'pending_review' && !captureOverride)) {
+    if (loading || status === 'verified' || idPhotoState !== 'yes' || draftBatchId || (status === 'pending_review' && !captureOverride)) {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
@@ -1034,6 +1078,7 @@ export default function FaceVerify() {
             {renderBatchQueryFailure()}
             {renderResumePanel()}
             {renderWeappPartialFailure()}
+            {renderDraftSubmitPanel()}
             {renderExitControls()}
           </View>
         </View>

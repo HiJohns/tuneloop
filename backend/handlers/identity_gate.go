@@ -20,60 +20,99 @@ const BIZNeedSecondDoc = 40313
 
 const secondDocGateMessage = "差额押金需先完成第二证件认证，请在「编辑资料」上传第二证件并等待审核"
 
-// checkSecondDocVerified reports whether the user's second certificate has
-// been approved by staff. Read failures fail closed.
+// checkSecondDocVerified reports whether the user is in scenario 5 (primary
+// verified + second certificate verified). Read failures fail closed.
 func checkSecondDocVerified(db *gorm.DB, userID string) bool {
 	var u models.User
-	if err := db.Select("id_photo_other_verified").First(&u, "id = ?", userID).Error; err != nil {
+	if err := db.Select("id, face_verified, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified").First(&u, "id = ?", userID).Error; err != nil {
 		return false
 	}
-	return u.IdPhotoOtherVerified
+	scenario, _, _ := deriveIdentityScenario(db, &u)
+	return scenario == IdentityScenarioComplete
 }
 
-// requireSecondDocVerified writes the 40313 response and returns false when
-// the second certificate is not approved; returns true otherwise.
+// secondDocGateMessageForScenario picks the scenario-specific user-facing copy.
+// Pending/rejected copy must never say "未提供" (target semantics §1).
+func secondDocGateMessageForScenario(db *gorm.DB, userID string) (string, []string) {
+	var u models.User
+	if err := db.Select("id, face_verified, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified").
+		First(&u, "id = ?", userID).Error; err != nil {
+		return "请先完成实名认证", []string{"second_doc_not_verified"}
+	}
+	scenario, _, copyKey := deriveIdentityScenario(db, &u)
+	if scenario == IdentityScenarioSecondDocPending {
+		if copyKey == "second_doc_review_pending" {
+			return "第二证件照审核中，请等待审核通过", []string{"second_doc_not_verified", "second_doc_pending"}
+		}
+		if copyKey == "second_doc_review_rejected" {
+			return "第二证件审核未通过，请重新提交", []string{"second_doc_not_verified", "second_doc_rejected"}
+		}
+		return secondDocGateMessage, []string{"second_doc_not_verified"}
+	}
+	if scenario == IdentityScenarioSecondDocNone {
+		return "请先上传第二证件照片并选择类型", []string{"second_doc_missing"}
+	}
+	return secondDocGateMessage, []string{"second_doc_not_verified"}
+}
+
+// requireSecondDocVerified writes the 40313 response and returns false unless
+// the user is in scenario 5 (reduced-deposit second certificate gate).
 func requireSecondDocVerified(c *gin.Context, db *gorm.DB, userID string) bool {
 	if checkSecondDocVerified(db, userID) {
 		return true
 	}
+	msg, reasons := secondDocGateMessageForScenario(db, userID)
 	c.JSON(http.StatusForbidden, gin.H{
 		"code":    BIZNeedSecondDoc,
-		"message": secondDocGateMessage,
-		"data":    gin.H{"reasons": []string{"second_doc_not_verified"}},
+		"message": msg,
+		"data":    gin.H{"reasons": reasons},
 	})
 	return false
 }
 
 // CheckIdentityForOrder returns (0, "", nil) when the user may place an order.
-// Otherwise it returns the business code, a user-facing message and the
-// machine-readable reasons (no_id_photo / not_verified) so the checkout can
-// guide precisely.
+// Scenarios 1/2 block all new rentals; scenarios 3/4/5 allow full-deposit
+// orders (reduced/zero tiers additionally require scenario 5).
 func CheckIdentityForOrder(db *gorm.DB, userID string) (int, string, []string) {
 	var u models.User
-	if err := db.Select("face_verified, id_photo_front, id_photo_back").
+	if err := db.Select("id, face_verified, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified").
 		First(&u, "id = ?", userID).Error; err != nil {
 		return BIZNeedIdentity, "请先完成实名认证", []string{"not_verified"}
 	}
+	scenario, substate, _ := deriveIdentityScenario(db, &u)
+	if scenario >= IdentityScenarioSecondDocNone {
+		return 0, "", nil
+	}
 	var reasons []string
-	// #3827: 已认证用户审核完成后证件照已被清理，不得再要求照片存在。
-	if !u.FaceVerified {
-		if u.IdPhotoFront == nil || *u.IdPhotoFront == "" || u.IdPhotoBack == nil || *u.IdPhotoBack == "" {
+	if scenario == IdentityScenarioIncomplete {
+		if !hasIdCardPair(&u) {
 			reasons = append(reasons, "no_id_photo")
 		}
 		reasons = append(reasons, "not_verified")
+		idStatus, _ := deriveIdVerifyStatusAndReason(db, &u)
+		if idStatus == IdVerifyStatusRejected {
+			reasons = append(reasons, "id_review_rejected")
+		}
+		msg := "请先上传身份证照片并完成实名认证（平台审核通过后）再下单"
+		if len(reasons) == 1 && reasons[0] == "no_id_photo" {
+			msg = "请先上传身份证正反面照片"
+		}
+		if idStatus == IdVerifyStatusRejected {
+			msg = "实名认证未通过，请重新提交"
+		}
+		return BIZNeedIdentity, msg, reasons
 	}
-	if len(reasons) == 0 {
-		return 0, "", nil
+	reasons = append(reasons, "not_verified")
+	switch substate {
+	case IdentitySubstate2B:
+		reasons = append(reasons, "id_review_pending")
+		return BIZNeedIdentity, "实名认证审核中，请等待审核通过后再下单", reasons
+	case IdentitySubstate2C:
+		reasons = append(reasons, "id_review_rejected")
+		return BIZNeedIdentity, "实名认证未通过，请重新提交", reasons
+	default:
+		return BIZNeedIdentity, "请先上传身份证照片并完成实名认证（平台审核通过后）再下单", reasons
 	}
-	msg := "请先上传身份证照片并完成实名认证（平台审核通过后）再下单"
-	if len(reasons) == 1 && reasons[0] == "no_id_photo" {
-		msg = "请先上传身份证正反面照片"
-	}
-	// #2202: pending_review 期间（已提交自拍+视频待审核）提示审核中
-	if len(reasons) == 1 && reasons[0] == "not_verified" && hasPendingFaceBatch(db, userID) {
-		msg = "实名认证审核中，请等待审核通过后再下单"
-	}
-	return BIZNeedIdentity, msg, reasons
 }
 
 // hasPendingFaceBatch checks if user has a pending eligible face-capture batch (#2202).

@@ -22,7 +22,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	approvedUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-a", Status: "active",
+		Username: "requeue-a", Status: "active", FaceVerified: true,
 		IdPhotoOther: strPtr("/uploads/media/other-a.jpg"),
 	}
 	require.NoError(t, db.Create(&approvedUser).Error)
@@ -36,7 +36,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	pendingUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-b", Status: "active",
+		Username: "requeue-b", Status: "active", FaceVerified: true,
 		IdPhotoOther: strPtr("/uploads/media/other-b.jpg"),
 	}
 	require.NoError(t, db.Create(&pendingUser).Error)
@@ -55,7 +55,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	inReviewUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-c", Status: "active",
+		Username: "requeue-c", Status: "active", FaceVerified: true,
 		IdPhotoOther: strPtr("/uploads/media/other-c.jpg"),
 	}
 	require.NoError(t, db.Create(&inReviewUser).Error)
@@ -68,7 +68,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	typedUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-d", Status: "active",
+		Username: "requeue-d", Status: "active", FaceVerified: true,
 		IdPhotoOther:         strPtr("/uploads/media/other-d.jpg"),
 		IdPhotoOtherType:     strPtr("student"),
 		IdPhotoOtherVerified: true,
@@ -83,7 +83,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	rejectedUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-e", Status: "active",
+		Username: "requeue-e", Status: "active", FaceVerified: true,
 		IdPhotoOther: strPtr("/uploads/media/other-e.jpg"),
 	}
 	require.NoError(t, db.Create(&rejectedUser).Error)
@@ -96,7 +96,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	typedUnverifiedUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-g", Status: "active",
+		Username: "requeue-g", Status: "active", FaceVerified: true,
 		IdPhotoOther:     strPtr("/uploads/media/other-g.jpg"),
 		IdPhotoOtherType: strPtr("student"),
 	}
@@ -106,7 +106,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	plainUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
-		Username: "requeue-f", Status: "active",
+		Username: "requeue-f", Status: "active", FaceVerified: true,
 	}
 	require.NoError(t, db.Create(&plainUser).Error)
 	require.NoError(t, db.Create(&models.FaceCaptureBatch{
@@ -114,19 +114,19 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 		Kind: "registration", SubmittedAt: time.Now().Add(-time.Hour), CreatedAt: time.Now().Add(-time.Hour),
 	}).Error)
 
-	// Dry run: cases A/C/E/G are candidates (#3328: C 不再被人脸 pending 阻塞).
+	// Dry run: A/E/G are candidates; C has a pending registration (single pending invariant).
 	count, err := RequeueSecondDocBatches(true)
 	require.NoError(t, err)
-	assert.Equal(t, 4, count)
+	assert.Equal(t, 3, count)
 	var total int64
 	db.Model(&models.FaceCaptureBatch{}).Where("kind = ? AND status = ?", "second_doc", "pending").Count(&total)
 	assert.Equal(t, int64(1), total, "dry run must not create batches")
 
-	// Real run: batches created for A/C/E/G only
+	// Real run: batches created for A/E/G only
 	count, err = RequeueSecondDocBatches(false)
 	require.NoError(t, err)
-	assert.Equal(t, 4, count)
-	for _, uid := range []string{approvedUser.ID, inReviewUser.ID, rejectedUser.ID, typedUnverifiedUser.ID} {
+	assert.Equal(t, 3, count)
+	for _, uid := range []string{approvedUser.ID, rejectedUser.ID, typedUnverifiedUser.ID} {
 		var n int64
 		require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 			Where("user_id = ? AND kind = ? AND status = ?", uid, "second_doc", "pending").Count(&n).Error)
@@ -135,7 +135,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	var blockedPending int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ?", inReviewUser.ID, "second_doc").Count(&blockedPending).Error)
-	assert.EqualValues(t, 1, blockedPending, "#3328: 人脸 pending 不再阻塞 second_doc 批次")
+	assert.EqualValues(t, 0, blockedPending, "pending registration blocks second_doc requeue")
 
 	// Idempotency: second run is a no-op
 	count, err = RequeueSecondDocBatches(false)
@@ -155,6 +155,7 @@ func TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435(t *testing.T) {
 			TenantID: uuid.New().String(), OrgID: uuid.New().String(),
 			Username:     name,
 			Status:       status,
+			FaceVerified: true,
 			IdPhotoOther: strPtr("/uploads/media/other-" + name + ".jpg"),
 		}
 		if deleted {
@@ -175,12 +176,12 @@ func TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435(t *testing.T) {
 
 	count, err := RequeueSecondDocBatches(true)
 	require.NoError(t, err)
-	// #3328：pendingReg（人脸批次在审）不再被全局 pending 阻塞 → active + pendingReg 两人。
-	assert.Equal(t, 2, count, "dry-run sees active users with no open second_doc batch")
+	// Only active (no pending session) qualifies; pendingReg has a pending session.
+	assert.Equal(t, 1, count, "dry-run sees active verified users with no pending session")
 
 	count, err = RequeueSecondDocBatches(false)
 	require.NoError(t, err)
-	assert.Equal(t, 2, count)
+	assert.Equal(t, 1, count)
 
 	for _, tc := range []struct {
 		uid  string
@@ -189,9 +190,7 @@ func TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435(t *testing.T) {
 		{active.ID, 1},
 		{inactive.ID, 0},
 		{deleted.ID, 0},
-		// #3328：唯一不变式是「每 (user_id, kind) 至多一个 pending」——人脸批次在审
-		// 不再阻塞 second_doc 批次（旧断言 0 已随全局 pending 检查一起翻转）。
-		{pendingReg.ID, 1},
+		{pendingReg.ID, 0},
 	} {
 		var n int64
 		require.NoError(t, db.Model(&models.FaceCaptureBatch{}).

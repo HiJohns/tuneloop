@@ -217,18 +217,21 @@ describe('R2 weapp 上传中可离开 + 取消上传中止并保留恢复标记'
     clickLeaf(container, '停止')
 
     await waitFor(() => expect(byTestId(container, 'face-capture-partial')).toBeTruthy())
-    expect(container.textContent).toContain('视频保存失败，仅照片已提交')
+    expect(container.textContent).toContain('视频保存失败')
     expect(byTestId(container, 'face-capture-retry-video')).toBeTruthy()
     expect(byTestId(container, 'face-capture-accept-photo')).toBeTruthy()
     expect(toastTitles).not.toContain('提交成功，等待审核')
     expect(window.localStorage.getItem(RESUME_KEY)).not.toBeNull()
 
     fireEvent.click(byTestId(container, 'face-capture-retry-video'))
-    await waitFor(() => expect(toastTitles).toContain('提交成功，等待审核'))
+    await waitFor(() => expect(toastTitles).toContain('人脸素材已保存，请点击提交认证'))
     const retryCall = calls.filter((c) => c.name === 'video')[1]
     expect(retryCall).toBeTruthy()
     expect(retryCall.formData && retryCall.formData.batch_id).toBe('batch-partial-3491')
     expect(retryCall.filePath).toBe('/tmp/video-partial-3491.mp4')
+    await waitFor(() => expect(byTestId(container, 'identity-submit-btn')).toBeTruthy())
+    fireEvent.click(byTestId(container, 'identity-submit-btn'))
+    await waitFor(() => expect(toastTitles).toContain('提交成功，等待审核'))
     await waitFor(() => expect(window.localStorage.getItem(RESUME_KEY)).toBeNull())
   })
 })
@@ -332,6 +335,8 @@ describe('R3 weapp 返回重查后端状态并恢复/完成视频续传', () => 
     await waitFor(() => expect(leafByText(container, '停止')).toBeTruthy())
     clickLeaf(container, '停止')
 
+    await waitFor(() => expect(byTestId(container, 'identity-submit-btn')).toBeTruthy())
+    fireEvent.click(byTestId(container, 'identity-submit-btn'))
     await waitFor(() => expect(byTestId(container, 'face-verify-status-bar')).toBeTruthy())
     expect(container.textContent).toContain('实名认证待审核')
     expect(byTestId(container, 'face-verify-upload-cancel')).toBeNull()
@@ -367,11 +372,18 @@ describe('R4 H5 上传离开安全 + 取消中止 + video_saved=false 持久重�
           json: async () => ({ code: 20000, data: { batch_id: 'b-3491', video_saved: false } }),
         })
       }
-      retryInit = init
+      if (phase === 3) {
+        retryInit = init
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ code: 20000, data: { batch_id: 'b-3491', video_saved: true } }),
+        })
+      }
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: async () => ({ code: 20000, data: { batch_id: 'b-3491', video_saved: true } }),
+        json: async () => ({ code: 20000, data: { batch_id: 'b-3491', status: 'pending_review' } }),
       })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -405,16 +417,17 @@ describe('R4 H5 上传离开安全 + 取消中止 + video_saved=false 持久重�
     const partialText = container.textContent || ''
     const part = byTestId(container, 'face-capture-partial')
     const partialNotSilent = Boolean(
-      partialText.includes('视频保存失败，仅照片已提交') &&
+      partialText.includes('视频保存失败') &&
       byTestId(container, 'face-capture-retry-video') &&
       byTestId(container, 'face-capture-accept-photo') &&
       part && !toastTitles.includes('提交成功，等待审核')
     ) ? 1 : 0
 
-    // ④ retry video → append with batch_id + video only; success clears marker/callback.
+    // ④ retry video → append with batch_id + video only; draft saved, then explicit submit.
     fireEvent.click(byTestId(container, 'face-capture-retry-video'))
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3))
-    await waitFor(() => expect(toastTitles.includes('提交成功，等待审核')).toBe(true))
+    await waitFor(() => expect(byTestId(container, 'identity-submit-btn')).toBeTruthy())
+    expect(toastTitles.includes('提交成功，等待审核')).toBe(false)
     const body = retryInit?.body
     const retryAppend = Boolean(
       body && typeof body.get === 'function' &&
@@ -422,6 +435,8 @@ describe('R4 H5 上传离开安全 + 取消中止 + video_saved=false 持久重�
       body.get('batch_id') === 'b-3491' &&
       body.get('image') === null
     ) ? 1 : 0
+    fireEvent.click(byTestId(container, 'identity-submit-btn'))
+    await waitFor(() => expect(toastTitles.includes('提交成功，等待审核')).toBe(true))
     const markerCleared = window.localStorage.getItem(RESUME_KEY) === null ? 1 : 0
 
     expect(leaveSafe).toBe(1)

@@ -91,19 +91,30 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 		return
 	}
 
-	// 追加模式：校验批次存在且属于当前用户且 pending。
+	// 追加模式：校验批次存在且属于当前用户且为草稿（兼容旧 pending，追加时退回 draft）。
+	appendWasPending := false
 	if isAppend {
 		var batch models.FaceCaptureBatch
-		if err := db.Where("id = ? AND user_id = ? AND status = ?", appendBatchID, localUser.ID, "pending").
+		if err := db.Where("id = ? AND user_id = ? AND status IN ? AND "+faceBatchKindPredicate,
+			appendBatchID, localUser.ID, []string{"draft", "pending"}, faceCaptureKindSecondDoc).
 			First(&batch).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "人脸采集批次不存在或已处理"})
 			return
 		}
+		appendWasPending = batch.Status == "pending"
 	}
 
 	batchID := appendBatchID
 	if !isAppend {
-		batchID = uuid.New().String()
+		// #3876: reuse the user's active draft batch when present.
+		var draft models.FaceCaptureBatch
+		if err := db.Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
+			localUser.ID, "draft", faceCaptureKindSecondDoc).
+			Order("submitted_at DESC").First(&draft).Error; err == nil && draft.ID != "" {
+			batchID = draft.ID
+		} else {
+			batchID = uuid.New().String()
+		}
 	}
 
 	// #1995：经 MediaStorage 抽象写入（face_captures/ 前缀 → OSS 私有桶；
@@ -153,35 +164,73 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	}
 
 	now := time.Now()
-	status := "pending"
+	status := "draft"
 
-	// 创建模式：事务建批次 + 作废旧 pending；追加模式跳过（批次已存在）。
+	// 创建模式：事务内复用/新建 draft 并作废旧 pending 会话（含 token 清理）；
+	// 追加模式：旧 pending 退回 draft 并清 token，草稿保持 draft。
 	if !isAppend {
 		if err := db.Transaction(func(tx *gorm.DB) error {
-			// 作废旧 pending 批次（R2 M3 幂等：同一时刻仅一个 pending 人脸批次存活）。
-			// #3328：只作废人脸批次；second_doc 复审批次独立存续
-			// （唯一索引 (user_id, kind) WHERE status='pending'，每 kind 至多一个 pending）。
-			rejectReason := faceBatchResubmittedRejectReason
+			// #3876: single pending invariant — cancel any existing pending session
+			// (merged or legacy) and clear its review token.
 			if err := tx.Model(&models.FaceCaptureBatch{}).
-				Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
-					localUser.ID, "pending", faceCaptureKindSecondDoc).
-				Updates(map[string]interface{}{"status": "rejected", "reject_reason": rejectReason}).Error; err != nil {
+				Where("user_id = ? AND status = ?", localUser.ID, "pending").
+				Updates(map[string]interface{}{
+					"status":                    "rejected",
+					"reject_reason":             faceBatchResubmittedRejectReason,
+					"review_session_token_hash": nil,
+					"review_session_expires_at": nil,
+					"review_opened_at":          nil,
+					"reviewer_id":               nil,
+				}).Error; err != nil {
 				return err
+			}
+			var existing models.FaceCaptureBatch
+			err := tx.Where("id = ? AND user_id = ? AND status = ?", batchID, localUser.ID, "draft").First(&existing).Error
+			if err == nil {
+				return tx.Model(&existing).Updates(map[string]interface{}{"submitted_at": now}).Error
+			}
+			if err != gorm.ErrRecordNotFound {
+				return err
+			}
+			var latestDraft models.FaceCaptureBatch
+			if derr := tx.Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
+				localUser.ID, "draft", faceCaptureKindSecondDoc).
+				Order("submitted_at DESC").First(&latestDraft).Error; derr == nil && latestDraft.ID != "" {
+				return tx.Model(&latestDraft).Updates(map[string]interface{}{"submitted_at": now}).Error
 			}
 			batch := models.FaceCaptureBatch{
 				ID:          batchID,
 				UserID:      localUser.ID,
 				Status:      status,
+				Kind:        "registration",
 				SubmittedAt: now,
 				CreatedAt:   now,
 			}
-			if err := tx.Create(&batch).Error; err != nil {
+			return tx.Create(&batch).Error
+		}); err != nil {
+			log.Printf("[FaceCapture] batch create failed for %s: %v", localUser.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建人脸采集批次失败"})
+			return
+		}
+	} else if appendWasPending {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			// Legacy pending append: move back to draft and clear review token.
+			if err := tx.Model(&models.FaceCaptureBatch{}).
+				Where("id = ? AND user_id = ?", batchID, localUser.ID).
+				Updates(map[string]interface{}{
+					"status":                    "draft",
+					"submitted_at":              now,
+					"review_session_token_hash": nil,
+					"review_session_expires_at": nil,
+					"review_opened_at":          nil,
+					"reviewer_id":               nil,
+				}).Error; err != nil {
 				return err
 			}
 			return nil
 		}); err != nil {
-			log.Printf("[FaceCapture] batch create failed for %s: %v", localUser.ID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建人脸采集批次失败"})
+			log.Printf("[FaceCapture] draft revert failed for %s: %v", localUser.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存人脸采集草稿失败"})
 			return
 		}
 	}

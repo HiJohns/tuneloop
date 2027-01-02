@@ -37,6 +37,9 @@ export default function EditProfile() {
   const [faceVerifiedAt, setFaceVerifiedAt] = useState('')
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
+  const [identityScenario, setIdentityScenario] = useState(null) // #3876: 1..5
+  const [identityScenarioSubstate, setIdentityScenarioSubstate] = useState('') // 2a/2b/2c
+  const [identityScenarioCopy, setIdentityScenarioCopy] = useState('')
   // #3605: 后端人脸批次完整度（pending_review 下决定是否展示「查看实名认证进度」入口）。
   const [latestBatch, setLatestBatch] = useState(null)
   const [batchQueryFailed, setBatchQueryFailed] = useState(false)
@@ -157,6 +160,9 @@ export default function EditProfile() {
           const nextStatus = result.data.id_verify_status || ''
           setIdVerifyStatus(nextStatus)
           setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
+          setIdentityScenario(result.data.identity_scenario ?? null)
+          setIdentityScenarioSubstate(result.data.identity_scenario_substate || '')
+          setIdentityScenarioCopy(result.data.identity_scenario_copy || '')
           setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
           setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
           setNeedsCredentials(result.data.needs_credentials === true) // #3546
@@ -191,6 +197,9 @@ export default function EditProfile() {
         const nextStatus = result.data.id_verify_status || ''
         setIdVerifyStatus(nextStatus)
         setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
+        setIdentityScenario(result.data.identity_scenario ?? null)
+        setIdentityScenarioSubstate(result.data.identity_scenario_substate || '')
+        setIdentityScenarioCopy(result.data.identity_scenario_copy || '')
         setIdentityInvalidatedAt(result.data.identity_invalidated_at || '')
         setHasUnreturnedRental(result.data.has_unreturned_rental === true) // #3561
         if (nextStatus === 'pending_review') {
@@ -421,6 +430,37 @@ export default function EditProfile() {
     boxSizing: 'border-box',
   }
 
+  // #3876: derive five-scenario fallback for legacy responses lacking scenario fields.
+  const fallbackScenario = (() => {
+    if (faceVerified) {
+      if (idPhotoOtherVerified || idPhotoOtherStatus === 'approved') return 5
+      if (idPhotoOtherStatus === 'pending' || idPhotoOtherStatus === 'rejected' || idPhotoOther || idPhotoOtherStatus === 'unverified') return 4
+      return 3
+    }
+    if (idVerifyStatus === 'rejected') return hasIdCardPair ? 2 : 1
+    if (!hasIdCardPair) return 1
+    if (idVerifyStatus === 'pending_review') return 2
+    return 2
+  })()
+  const effectiveScenario = identityScenario || fallbackScenario
+  const effectiveSubstate = identityScenarioSubstate || (effectiveScenario === 2
+    ? (idVerifyStatus === 'pending_review' ? '2b' : idVerifyStatus === 'rejected' ? '2c' : '2a')
+    : '')
+  const scenarioTitle = effectiveScenario === 1
+    ? '证件照不齐'
+    : effectiveScenario === 2
+      ? (effectiveSubstate === '2b' ? '认证处理中' : effectiveSubstate === '2c' ? '身份证审核未通过' : '身份证未认证')
+      : effectiveScenario === 3
+        ? '仅第二证件照未提交'
+        : effectiveScenario === 4
+          ? '仅第二证件照未认证'
+          : '完成认证'
+  const scenarioSecondCopy = idPhotoOtherStatus === 'pending'
+    ? '第二证件照审核中，请等待审核通过'
+    : idPhotoOtherStatus === 'rejected'
+      ? '第二证件审核未通过，请重新提交'
+      : '第二证件照已提交，等待审核'
+
   return (
     <View style={{ height: '100vh', backgroundColor: '#f4f4f5', display: 'flex', flexDirection: 'column' }}>
       <H5PageHeader title="编辑资料" onBack={() => navigation.safeBack('/profile')} />
@@ -537,7 +577,7 @@ export default function EditProfile() {
             </View>
           )}
           {idPhotoOtherStatus === 'pending' && firstDocApproved && (
-            <Text data-testid="second-doc-pending" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>第二证件照审核中</Text>
+            <Text data-testid="second-doc-pending" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>第二证件照审核中，请等待审核通过</Text>
           )}
           {idPhotoOtherStatus === 'approved' && (
             <Text data-testid="second-doc-approved" style={{ fontSize: 12, color: '#16a34a', marginTop: 6, display: 'block' }}>第二证件已认证</Text>
@@ -566,6 +606,30 @@ export default function EditProfile() {
         {/* 实名认证区块 (#1787) */}
         <View style={{ marginBottom: 20 }}>
           <Text style={{ fontSize: 14, color: '#6b7280', marginBottom: 10 }}>实名认证</Text>
+          <View data-testid="identity-scenario-panel" data-scenario={effectiveScenario} style={{ marginBottom: 10, padding: 10, backgroundColor: '#fafafa', borderRadius: 8 }}>
+            <Text style={{ fontSize: 12, color: '#6b7280', display: 'block' }} data-testid="identity-scenario-title">{scenarioTitle}</Text>
+            {effectiveScenario === 1 && (
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>请补全全部证件（第二证件照保留但视为未认证）</Text>
+            )}
+            {effectiveScenario === 2 && effectiveSubstate === '2a' && (
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已上传证件照，请完成人脸采集并提交认证</Text>
+            )}
+            {effectiveScenario === 2 && effectiveSubstate === '2b' && (
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>认证处理中，请等待审核通过后再下单，不可重复提交</Text>
+            )}
+            {effectiveScenario === 2 && effectiveSubstate === '2c' && (
+              <Text style={{ fontSize: 12, color: '#dc2626', marginTop: 4, display: 'block' }}>{idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '身份证认证未通过，请重新提交'}</Text>
+            )}
+            {effectiveScenario === 3 && (
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>请补传第二证件照并选择类型；完整押金可租，零押金/差额押金禁止</Text>
+            )}
+            {effectiveScenario === 4 && (
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }} data-testid="identity-scenario-4-copy">{scenarioSecondCopy}；完整押金可租，零押金/差额押金禁止</Text>
+            )}
+            {effectiveScenario === 5 && (
+              <Text style={{ fontSize: 12, color: '#16a34a', marginTop: 4, display: 'block' }}>身份证与第二证件均已认证通过</Text>
+            )}
+          </View>
           {faceVerified ? (
             <View style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0' }}>
               {/* #3071: 四行逐行分列——每行 Text 显式 display:'block'（weapp <text> / H5 shim <span> 默认 inline，不块级化会并作一行；marginTop 对 inline 垂直无效） */}
@@ -595,7 +659,7 @@ export default function EditProfile() {
             </View>
           ) : idVerifyStatus === 'pending_review' ? (
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
-              <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>⏳ 实名认证待审核</Text>
+              <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>⏳ 认证处理中（实名认证待审核）</Text>
               <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
               {hasIncompleteFaceUpload && (
                 <Text data-testid="edit-face-verify-resume-hint" style={{ fontSize: 12, color: '#b45309', marginTop: 6, display: 'block' }}>照片已提交，动态视频尚未上传完成，可进入核身页继续上传视频或重新采集。</Text>

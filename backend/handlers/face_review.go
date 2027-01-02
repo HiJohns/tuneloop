@@ -156,6 +156,11 @@ type faceReviewItem struct {
 	// #3825: 仅 kind=second_doc 且 id_photo_front 非空时返回身份证正面 URL，供审核比对；
 	// 不返回反面或其他资料。
 	IDFrontPhoto string `json:"id_front_photo,omitempty"`
+	// #3876 merged review session fields.
+	IncludesSecondDoc  bool   `json:"includes_second_doc"`
+	SecondDocType      string `json:"second_doc_type"`
+	SecondDocTypeLabel string `json:"second_doc_type_label"`
+	ReviewTarget       string `json:"review_target"`
 }
 
 // latestFaceCapture is the latest non-second_doc/non-identity capture batch
@@ -489,16 +494,22 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 			Where("id = ?", b.UserID).First(&user).Error; err != nil {
 			continue // 用户不存在（可能已删除）跳过
 		}
+		includesSecond := b.Kind == faceCaptureKindSecondDoc || b.IncludesSecondDoc
+		docType := trimmedDeref(user.IdPhotoOtherType)
 		item := faceReviewItem{
-			BatchID:          b.ID,
-			UserID:           user.ID,
-			UserName:         user.Name,
-			SubmittedAt:      b.SubmittedAt.Format(time.RFC3339),
-			Kind:             b.Kind,
-			HasSecondDoc:     user.IdPhotoOther != nil && *user.IdPhotoOther != "",
-			OtherVerified:    user.IdPhotoOtherVerified,
-			FaceVerified:     user.FaceVerified,
-			FirstDocApproved: deriveIdVerifyStatus(db, &user) == IdVerifyStatusVerified,
+			BatchID:            b.ID,
+			UserID:             user.ID,
+			UserName:           user.Name,
+			SubmittedAt:        b.SubmittedAt.Format(time.RFC3339),
+			Kind:               b.Kind,
+			HasSecondDoc:       includesSecond || (user.IdPhotoOther != nil && *user.IdPhotoOther != ""),
+			OtherVerified:      user.IdPhotoOtherVerified,
+			FaceVerified:       user.FaceVerified,
+			FirstDocApproved:   deriveIdVerifyStatus(db, &user) == IdVerifyStatusVerified,
+			IncludesSecondDoc:  includesSecond,
+			SecondDocType:      docType,
+			SecondDocTypeLabel: secondDocTypeLabel(docType),
+			ReviewTarget:       reviewTargetLabel(b, &user),
 		}
 		if b.Kind == faceCaptureKindSecondDoc && user.IdPhotoFront != nil && *user.IdPhotoFront != "" {
 			item.IDFrontPhoto = resolveSelfieURL(c.Request.Context(), *user.IdPhotoFront)
@@ -528,9 +539,8 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 				item.IDCardAddress = *user.IdCardAddress
 			}
 		}
-		// #3548: 证件照按批次 kind 分组，避免同用户两条待审互相污染照片标签。
-		//   second_doc → 仅第二证件照（id_photo_other）
-		//   registration / identity / 缺省 → 仅身份证正反面（front、back 顺序）
+		// #3876: merged session photos follow session contents: primary-only shows
+		// front/back; merged session adds second-doc photo; second-only shows only other.
 		if b.Kind == "second_doc" {
 			if user.IdPhotoOther != nil && *user.IdPhotoOther != "" {
 				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
@@ -541,6 +551,9 @@ func (h *FaceReviewHandler) Queue(c *gin.Context) {
 			}
 			if user.IdPhotoBack != nil && *user.IdPhotoBack != "" {
 				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoBack))
+			}
+			if includesSecond && user.IdPhotoOther != nil && *user.IdPhotoOther != "" {
+				item.IDPhotos = append(item.IDPhotos, resolveSelfieURL(c.Request.Context(), *user.IdPhotoOther))
 			}
 		}
 		// 自拍素材（media_assets source_id=batch_id，#1790 M5 关联键）。
@@ -641,172 +654,311 @@ func (h *FaceReviewHandler) UserBatches(c *gin.Context) {
 	})
 }
 
-// Review handles POST /admin/face-review/:batchId.
-// action: approve → users.face_verified=true + face_verify_method=manual + 批次 approved
-//
-//	reject → 批次 rejected + reason
-//
-// 留痕双写（R2 M4）：face_capture_batches.reviewed_by/at + audit_logs。
+// Review handles POST /admin/face-review/:batchId (merged row-level confirm).
+// It requires a session token from OpenSession and performs an atomic
+// compare-and-set as the first write inside the transaction. Stale/expired
+// tokens or changed materials return HTTP 409 / code 40904 with zero writes.
 func (h *FaceReviewHandler) Review(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := h.platformDB(c)
 	operatorID := middleware.GetUserID(ctx)
 	batchID := c.Param("batchId")
 
-	var req struct {
-		Action          string `json:"action" binding:"required,oneof=approve reject"`
-		Reason          string `json:"reason"`
-		RealName        string `json:"real_name"` // #1807: 员工根据身份证照核对填写（approve 时）
+	type primaryInput struct {
+		Decision        string `json:"decision"`
+		RealName        string `json:"real_name"`
 		IdCardNo        string `json:"id_card_no"`
-		IdCardExpire    string `json:"id_card_expire"`    // #1807: 有效期（YYYY-MM-DD 或「长期」）
-		IdCardAuthority string `json:"id_card_authority"` // #1807: 签发机关
-		IdCardAddress   string `json:"id_card_address"`   // #1807: 证件住址
-		SecondDocType   string `json:"second_doc_type"`   // #3562: 兼容旧客户端字段，接受但忽略（用户所选类型为唯一权威）
-		// #3298: 员工已核对「证件照上的姓名 == 待确认姓名」。注册核身批次
-		// （kind != second_doc）approve 必须为 true；缺失/显式 false 一律 400。
-		NameMatchesIDCard bool `json:"name_matches_id_card"`
-		// #3298: 结构化驳回类型（reject 必填，5 值枚举，唯一判定见 validRejectCode）。
+		IdCardExpire    string `json:"id_card_expire"`
+		IdCardAuthority string `json:"id_card_authority"`
+		IdCardAddress   string `json:"id_card_address"`
+		RejectCode      string `json:"reject_code"`
+		Reason          string `json:"reason"`
+	}
+	type secondInput struct {
+		Decision   string `json:"decision"`
 		RejectCode string `json:"reject_code"`
+		Reason     string `json:"reason"`
+	}
+	var req struct {
+		SessionToken string       `json:"session_token"`
+		Primary      primaryInput `json:"primary"`
+		SecondDoc    *secondInput `json:"second_doc"`
+		NameMatches  bool         `json:"name_matches_id_card"`
+		// #3562 legacy field accepted and ignored.
+		SecondDocType string `json:"second_doc_type"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
-	// #3298/#3547 校验顺序锁定：reject_code → other 的 reason → batch(404) → second_doc → 5 项实名 → 姓名确认。
-	// 标准 4 类（name_mismatch/id_photo_unclear/selfie_mismatch/id_expired）reason 选填（空串/空白接受）；
-	// 仅 reject_code=other 时 reason 必填（保持既有文案，bind_migration_2880_test.go 依赖该文案）。
-	if req.Action == "reject" && !validRejectCode(req.RejectCode) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+	if strings.TrimSpace(req.SessionToken) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session_token is required; open review session first"})
 		return
 	}
-	if req.Action == "reject" && req.RejectCode == "other" && strings.TrimSpace(req.Reason) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
+	if req.Primary.Decision != "" && req.Primary.Decision != "accepted" && req.Primary.Decision != "rejected" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "primary.decision must be accepted or rejected"})
 		return
+	}
+	if req.SecondDoc != nil && req.SecondDoc.Decision != "" {
+		switch req.SecondDoc.Decision {
+		case "accepted", "rejected", "retained":
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision must be accepted/rejected/retained"})
+			return
+		}
 	}
 
-	now := time.Now()
-	var batch models.FaceCaptureBatch
-	if err := db.Where("id = ? AND status = ?", batchID, "pending").First(&batch).Error; err != nil {
+	now := time.Now().UTC()
+	tokenHash := hashReviewSessionToken(req.SessionToken)
+
+	var meta models.FaceCaptureBatch
+	if err := db.Select("id, user_id").Where("id = ?", batchID).First(&meta).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "batch not found or already reviewed"})
 		return
 	}
 
-	// #1807/#1822: approve 时实名信息校验。
-	// - 已采录（用户详情已录 real_name + id_card_no）：审核 = 证/人一致性核验，
-	//   approve 无需携带 5 项字段（复用已存，弹窗呈只读摘要），也不得覆盖已存字段
-	// - 未采录：员工必须填写 5 项实名信息（按证件照抄录，防顾客手输伪造）
-	// 目标用户（#1924：审核涉及第二证件状态）。
-	var targetUser models.User
-	targetUserFound := db.Select("id, tenant_id, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, id_photo_front, id_photo_back, id_photo_other, id_photo_other_type, id_photo_other_verified, intro_letter_url, face_verified").
-		Where("id = ?", batch.UserID).First(&targetUser).Error == nil
-	secondDocPresent := targetUserFound && targetUser.IdPhotoOther != nil && *targetUser.IdPhotoOther != ""
-	// #3825: second_doc 复审的前置门禁——第一证件（身份证正反面 + 实名核身）审核通过后才可审核。
-	// 第一证件未提交/已上传/待审/驳回均返回 409/40902，批次保持 pending、无写入/审计/通知。
-	if batch.Kind == faceCaptureKindSecondDoc && deriveIdVerifyStatus(db, &targetUser) != IdVerifyStatusVerified {
+	tx := db.Begin()
+	// CAS must be the first write in the transaction: conditional update only
+	// succeeds (RowsAffected == 1) when the session token matches and is unexpired.
+	cas := tx.Model(&models.FaceCaptureBatch{}).
+		Where("id = ? AND user_id = ? AND status = ? AND review_session_token_hash = ? AND review_session_expires_at IS NOT NULL AND review_session_expires_at > ?",
+			batchID, meta.UserID, "pending", tokenHash, now).
+		Updates(map[string]interface{}{
+			"review_session_token_hash": nil,
+			"review_session_expires_at": nil,
+		})
+	if cas.Error != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] CAS update failed for batch %s: %v", batchID, cas.Error)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核会话校验失败，请稍后重试"})
+		return
+	}
+	if cas.RowsAffected != 1 {
+		tx.Rollback()
 		c.JSON(http.StatusConflict, gin.H{
-			"code":    40902,
-			"message": "请先完成身份证照审核后再审核第二证件",
-			"data": gin.H{
-				"reasons": []string{"first_doc_not_approved"},
-			},
+			"code":    reviewSessionStaleBusinessCode,
+			"message": reviewSessionStaleMessage,
+			"data":    gin.H{"reasons": []string{"review_session_stale"}},
 		})
 		return
 	}
 
-	collected := false
-	if req.Action == "approve" {
-		if batch.Kind == "second_doc" {
-			// #3562: 第二证件复审只复核证件照并置认证态 —— 类型由用户提交，审核员不改类型。
-			if !secondDocPresent {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "user has no second document to review"})
+	var batch models.FaceCaptureBatch
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", batchID).First(&batch).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"code": reviewSessionStaleBusinessCode, "message": reviewSessionStaleMessage,
+			"data": gin.H{"reasons": []string{"review_session_stale"}}})
+		return
+	}
+	if batch.Kind == IdentityReviewKind {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核"})
+		return
+	}
+	var targetUser models.User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", batch.UserID).First(&targetUser).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"code": reviewSessionStaleBusinessCode, "message": reviewSessionStaleMessage,
+			"data": gin.H{"reasons": []string{"review_session_stale"}}})
+		return
+	}
+
+	kindSecondOnly := batch.Kind == faceCaptureKindSecondDoc
+	includesSecond := kindSecondOnly || batch.IncludesSecondDoc
+	primaryDecision := strings.TrimSpace(req.Primary.Decision)
+	secondDecision := ""
+	if includesSecond && req.SecondDoc != nil {
+		secondDecision = strings.TrimSpace(req.SecondDoc.Decision)
+	}
+	if kindSecondOnly {
+		primaryDecision = ""
+		if secondDecision == "" {
+			secondDecision = req.Primary.Decision // tolerate clients that reuse primary for single row
+		}
+		if secondDecision != "accepted" && secondDecision != "rejected" {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision is required and must be accepted or rejected"})
+			return
+		}
+	} else {
+		if primaryDecision != "accepted" && primaryDecision != "rejected" {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "primary.decision is required and must be accepted or rejected"})
+			return
+		}
+		if includesSecond {
+			switch secondDecision {
+			case "accepted", "rejected", "retained":
+			default:
+				tx.Rollback()
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc.decision is required when session includes second document"})
 				return
 			}
-		} else {
-			collected = targetUserFound && userHasCompleteIDInfo(&targetUser)
-			if !collected && (strings.TrimSpace(req.RealName) == "" || strings.TrimSpace(req.IdCardNo) == "" ||
-				strings.TrimSpace(req.IdCardExpire) == "" || strings.TrimSpace(req.IdCardAuthority) == "" ||
-				strings.TrimSpace(req.IdCardAddress) == "") {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required for approve (user has no existing ID info)"})
+			if primaryDecision == "accepted" && secondDecision == "retained" {
+				tx.Rollback()
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc retained is only allowed when primary is rejected"})
 				return
 			}
-			// #3298: 人工审核不得「未核对即通过」——已采录/未采录两条分支都必须显式确认
-			// 姓名与身份证一致（bool 零值与显式 false 语义相同）。
-			if !req.NameMatchesIDCard {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": nameMatchesRequiredMessage})
+			if primaryDecision == "rejected" && secondDecision == "accepted" {
+				tx.Rollback()
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc accepted is only allowed when primary is accepted"})
 				return
 			}
+		} else if req.SecondDoc != nil && req.SecondDoc.Decision != "" {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session has no second document to review"})
+			return
 		}
 	}
 
-	// #3836: approve 的服务端兜底——没有本次证件变更后新采集的人脸素材时
-	// 禁止通过实名。legacy kind=identity 一律拒绝；存在主证件失效审计时，
-	// 批次必须提交于失效之后且带至少一条 face_capture 媒体素材。
-	if req.Action == "approve" && batch.Kind != faceCaptureKindSecondDoc {
+	// Session material/current-state validation (after CAS, rollback & zero writes on failure).
+	if kindSecondOnly {
+		if targetUser.IdPhotoOther == nil || strings.TrimSpace(*targetUser.IdPhotoOther) == "" {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"code": reviewSessionStaleBusinessCode, "message": reviewSessionStaleMessage,
+				"data": gin.H{"reasons": []string{"review_session_stale"}}})
+			return
+		}
+		if deriveIdVerifyStatus(tx, &targetUser) != IdVerifyStatusVerified {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"code": 40902, "message": "请先完成身份证照审核后再审核第二证件",
+				"data": gin.H{"reasons": []string{"first_doc_not_approved"}}})
+			return
+		}
+	} else {
+		frontPresent := targetUser.IdPhotoFront != nil && strings.TrimSpace(*targetUser.IdPhotoFront) != ""
+		backPresent := targetUser.IdPhotoBack != nil && strings.TrimSpace(*targetUser.IdPhotoBack) != ""
+		if !frontPresent && !backPresent {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"code": reviewSessionStaleBusinessCode, "message": reviewSessionStaleMessage,
+				"data": gin.H{"reasons": []string{"review_session_stale"}}})
+			return
+		}
+		if includesSecond && (targetUser.IdPhotoOther == nil || strings.TrimSpace(*targetUser.IdPhotoOther) == "") {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"code": reviewSessionStaleBusinessCode, "message": reviewSessionStaleMessage,
+				"data": gin.H{"reasons": []string{"review_session_stale"}}})
+			return
+		}
+	}
+
+	// #3836 (preserved): approve guard for primary identity batches — legacy
+	// identity batches and pre-invalidation/no-media face batches are blocked.
+	if primaryDecision == "accepted" && !kindSecondOnly {
 		if batch.Kind == IdentityReviewKind {
+			tx.Rollback()
 			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该批次为证件复审批次，不包含人脸采集素材，请重新完成人脸识别后审核"})
 			return
 		}
-		invalidatedAt, _, invalidated, err := latestIdentityInvalidationStrict(db, batch.UserID)
-		if err != nil {
-			log.Printf("[FaceReview] identity invalidation lookup failed for %s: %v", batch.UserID, err)
+		invalidatedAt, _, invalidated, ierr := latestIdentityInvalidationStrict(tx, batch.UserID)
+		if ierr != nil {
+			tx.Rollback()
+			log.Printf("[FaceReview] identity invalidation lookup failed for %s: %v", batch.UserID, ierr)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
 			return
 		}
 		if invalidated {
 			if !batch.SubmittedAt.After(invalidatedAt) {
+				tx.Rollback()
 				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "证件已变更，该批次人脸素材已失效，请重新采集人脸后审核"})
 				return
 			}
 			var assetCount int64
-			if err := db.Model(&models.MediaAsset{}).
+			if err := tx.Model(&models.MediaAsset{}).
 				Where("source_id = ? AND source_type = ?", batch.ID, services.SourceTypeFaceCapture).
 				Count(&assetCount).Error; err != nil {
+				tx.Rollback()
 				log.Printf("[FaceReview] media asset count failed for batch %s: %v", batch.ID, err)
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核校验失败，请稍后重试"})
 				return
 			}
 			if assetCount == 0 {
+				tx.Rollback()
 				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "未找到本次证件变更后新采集的人脸素材，禁止通过实名审核"})
 				return
 			}
 		}
 	}
 
-	// #3162: 介绍信门禁（40912）随类型退役一并删除。
-
-	// #3298/#3547: 结构化驳回 → 顾客可见文案（标准 4 类 = 标签 + 指引；仅 other 追加审核备注），落库/通知/快照同源。
-	// #3604: 文案按批次 kind 分流——second_doc 使用第二证件语义，其余 kind 保持既有人脸核身口径。
-	secondDocLabel := secondDocTypeLabel(trimmedDeref(targetUser.IdPhotoOtherType))
-	rejectText := ""
-	if req.Action == "reject" {
-		rejectText = rejectReasonTextForKind(batch.Kind, trimmedDeref(targetUser.IdPhotoOtherType), req.RejectCode, req.Reason)
+	// Row-level decision validation (after CAS; rollback & zero writes on failure).
+	collected := userHasCompleteIDInfo(&targetUser)
+	primaryRejectCode, primaryRejectReason, primaryRejectText := "", "", ""
+	if primaryDecision == "accepted" {
+		if !collected && (strings.TrimSpace(req.Primary.RealName) == "" || strings.TrimSpace(req.Primary.IdCardNo) == "" ||
+			strings.TrimSpace(req.Primary.IdCardExpire) == "" || strings.TrimSpace(req.Primary.IdCardAuthority) == "" ||
+			strings.TrimSpace(req.Primary.IdCardAddress) == "") {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required for approve (user has no existing ID info)"})
+			return
+		}
+		if !req.NameMatches {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": nameMatchesRequiredMessage})
+			return
+		}
+	}
+	if primaryDecision == "rejected" {
+		primaryRejectCode = strings.TrimSpace(req.Primary.RejectCode)
+		primaryRejectReason = strings.TrimSpace(req.Primary.Reason)
+		if !validRejectCode(primaryRejectCode) {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+			return
+		}
+		if primaryRejectCode == "other" && primaryRejectReason == "" {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
+			return
+		}
+		primaryRejectText = rejectReasonTextForKind("registration", "", primaryRejectCode, primaryRejectReason)
+	}
+	docType := trimmedDeref(targetUser.IdPhotoOtherType)
+	secondRejectCode, secondRejectReason, secondRejectText := "", "", ""
+	if includesSecond && secondDecision == "rejected" {
+		if req.SecondDoc == nil {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc rejection reason is required"})
+			return
+		}
+		secondRejectCode = strings.TrimSpace(req.SecondDoc.RejectCode)
+		secondRejectReason = strings.TrimSpace(req.SecondDoc.Reason)
+		if !validRejectCode(secondRejectCode) {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+			return
+		}
+		if secondRejectCode == "other" && secondRejectReason == "" {
+			tx.Rollback()
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
+			return
+		}
+		secondRejectText = rejectReasonTextForKind(faceCaptureKindSecondDoc, docType, secondRejectCode, secondRejectReason)
 	}
 
-	// 操作人姓名（本地 users 缓存，audit 留痕用）。
+	// Operator display name for audit/reviewed_by.
 	operatorName := operatorID
 	var opUser models.User
 	if err := db.Select("name").Where("iam_sub = ?", operatorID).First(&opUser).Error; err == nil && opUser.Name != "" {
 		operatorName = opUser.Name
 	}
 
-	if !targetUserFound {
-		log.Printf("[FaceReview] target user %s not found", batch.UserID)
+	// Collect media to purge before clearing user columns (same tx).
+	var purgeItems []services.IdentityMediaPurgeItem
+	var purgeBatchIDs []string
+	var err error
+	if kindSecondOnly {
+		purgeItems, purgeBatchIDs, err = collectIdentityMediaPurgeItems(tx, targetUser, batch)
+	} else {
+		purgeItems, purgeBatchIDs, err = collectIdentityMediaPurgeItems(tx, targetUser, batch)
+		if includesSecond && secondDecision != "retained" && secondDecision != "" {
+			otherItems, _, oerr := collectSecondDocPurgeItems(tx, targetUser, false)
+			if oerr != nil {
+				err = oerr
+			} else {
+				purgeItems = mergePurgeItems(purgeItems, otherItems)
+			}
+		}
 	}
-
-	// #3825 D17: 第一证件 approve 且存在未认证第二证件（有待审/待复核第二证件）时，
-	// 保留身份证正面（列/文件/media_assets）供第二证件审核比对；仍清 back + 自拍。
-	retainFrontForSecondDoc := batch.Kind != faceCaptureKindSecondDoc &&
-		req.Action == "approve" && secondDocPresent && !targetUser.IdPhotoOtherVerified
-
-	tx := db.Begin()
-
-	// #3827: derive the purge list before clearing user columns (same tx).
-	// #3825 D17: 保留正面时以副本（IdPhotoFront=nil）收集清理项，避免误收集/误删正面。
-	purgeUser := targetUser
-	if retainFrontForSecondDoc {
-		purgeUser.IdPhotoFront = nil
-	}
-	purgeItems, purgeBatchIDs, err := collectIdentityMediaPurgeItems(tx, purgeUser, batch)
 	if err != nil {
 		tx.Rollback()
 		log.Printf("[FaceReview] collect identity media purge items failed for batch %s: %v", batch.ID, err)
@@ -814,92 +966,118 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		return
 	}
 
-	if req.Action == "approve" {
-		// 批准：face_verified=true + method=manual + 实名信息（#1807/#1822）。
-		// - 已采录（id_info_collected）：仅更新 face_verified 相关字段，保留已存实名信息
-		// - 未采录：员工填写 5 项实名信息一并落库
-		userUpdates := map[string]interface{}{}
-		if batch.Kind == "second_doc" {
-			// #3562: 第二证件复审只落认证态；类型来自用户提交（审核请求忽略）。
+	// Build user updates and batch result columns.
+	userUpdates := map[string]interface{}{"updated_at": now}
+	batchUpdates := map[string]interface{}{
+		"reviewed_by":               operatorName,
+		"reviewed_at":               now,
+		"review_session_token_hash": nil,
+		"review_session_expires_at": nil,
+		"includes_second_doc":       includesSecond,
+	}
+	var action string
+	primaryResult, secondResult := primaryDecision, secondDecision
+	if kindSecondOnly {
+		primaryResult = ""
+		if secondDecision == "accepted" {
 			userUpdates["id_photo_other_verified"] = true
-			// #3827: 审核完成即删第二证件照（保留类型/认证态）。
 			userUpdates["id_photo_other"] = ""
-			// #3825 D17: 第二证件审核完成，一并清理保留的身份证正面（不触碰 back）。
 			userUpdates["id_photo_front"] = ""
-			userUpdates["updated_at"] = now
+			batchUpdates["status"] = "approved"
+			batchUpdates["second_doc_decision"] = "accepted"
+			batchUpdates["second_doc_reject_code"] = nil
+			batchUpdates["second_doc_reject_reason"] = nil
+			batchUpdates["reject_reason"] = nil
+			action = "face_review_approve"
 		} else {
-			userUpdates["face_verified"] = true
-			userUpdates["face_verify_method"] = "manual"
-			userUpdates["face_verified_at"] = now
-			// #3827: 审核完成即删身份证正反面（不触碰第二证件）。
-			// #3825 D17: 存在未认证第二证件时保留正面至第二证件审核完成，仅清反面。
-			if !retainFrontForSecondDoc {
-				userUpdates["id_photo_front"] = ""
+			userUpdates["id_photo_other_verified"] = false
+			userUpdates["id_photo_other"] = ""
+			userUpdates["id_photo_front"] = ""
+			batchUpdates["status"] = "rejected"
+			batchUpdates["reject_reason"] = secondRejectText
+			batchUpdates["second_doc_decision"] = "rejected"
+			batchUpdates["second_doc_reject_code"] = secondRejectCode
+			batchUpdates["second_doc_reject_reason"] = secondRejectText
+			action = "face_review_reject"
+		}
+	} else if primaryDecision == "accepted" {
+		userUpdates["face_verified"] = true
+		userUpdates["face_verify_method"] = "manual"
+		userUpdates["face_verified_at"] = now
+		userUpdates["id_photo_front"] = ""
+		userUpdates["id_photo_back"] = ""
+		if !collected {
+			userUpdates["real_name"] = strings.TrimSpace(req.Primary.RealName)
+			userUpdates["id_card_no"] = strings.TrimSpace(req.Primary.IdCardNo)
+			userUpdates["id_card_expire"] = strings.TrimSpace(req.Primary.IdCardExpire)
+			userUpdates["id_card_authority"] = strings.TrimSpace(req.Primary.IdCardAuthority)
+			userUpdates["id_card_address"] = strings.TrimSpace(req.Primary.IdCardAddress)
+		}
+		batchUpdates["status"] = "approved"
+		batchUpdates["primary_decision"] = "accepted"
+		batchUpdates["primary_reject_code"] = nil
+		batchUpdates["primary_reject_reason"] = nil
+		batchUpdates["reject_reason"] = nil
+		if includesSecond {
+			if secondDecision == "accepted" {
+				userUpdates["id_photo_other_verified"] = true
+				userUpdates["id_photo_other"] = ""
+				batchUpdates["second_doc_decision"] = "accepted"
+				batchUpdates["second_doc_reject_code"] = nil
+				batchUpdates["second_doc_reject_reason"] = nil
+			} else { // rejected (retained invalid when primary accepted)
+				userUpdates["id_photo_other_verified"] = false
+				userUpdates["id_photo_other"] = ""
+				batchUpdates["second_doc_decision"] = "rejected"
+				batchUpdates["second_doc_reject_code"] = secondRejectCode
+				batchUpdates["second_doc_reject_reason"] = secondRejectText
 			}
-			userUpdates["id_photo_back"] = ""
-			userUpdates["updated_at"] = now
-			// 未采录：员工填写 5 项实名信息一并写入；已采录：仅更新 face_verified。
-			if !collected {
-				userUpdates["real_name"] = req.RealName
-				userUpdates["id_card_no"] = req.IdCardNo
-				userUpdates["id_card_expire"] = req.IdCardExpire
-				userUpdates["id_card_authority"] = req.IdCardAuthority
-				userUpdates["id_card_address"] = req.IdCardAddress
-			}
-		}
-		if err := tx.Model(&models.User{}).Where("id = ?", batch.UserID).
-			Updates(userUpdates).Error; err != nil {
-			tx.Rollback()
-			log.Printf("[FaceReview] approve user update failed for %s: %v", batch.UserID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to approve"})
-			return
-		}
-		if err := tx.Model(&batch).Updates(map[string]interface{}{
-			"status": "approved", "reviewed_by": operatorName, "reviewed_at": now,
-		}).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update batch"})
-			return
-		}
-		// #2435：实名通过时若用户已上传第二证件但尚未核定类型，补建独立的
-		// second_doc 复审批次（幂等）——否则类型会永久停留在「未定」
-		// （#1924/#2311 裁定：类型只能由 second_doc 批次指定）。
-		if batch.Kind != "second_doc" && secondDocPresent && !targetUser.IdPhotoOtherVerified {
-			ensureSecondDocBatch(tx, batch.UserID)
-		}
-	} else {
-		// 驳回：批次 rejected + 结构化文案（#3298：员工只能从 5 类中选择，顾客看到标签+指引）。
-		if err := tx.Model(&batch).Updates(map[string]interface{}{
-			"status": "rejected", "reject_reason": rejectText,
-			"reviewed_by": operatorName, "reviewed_at": now,
-		}).Error; err != nil {
-			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update batch"})
-			return
-		}
-		rejectUserUpdates := map[string]interface{}{"updated_at": now}
-		if batch.Kind == faceCaptureKindSecondDoc {
-			rejectUserUpdates["id_photo_other"] = ""
-			rejectUserUpdates["id_photo_other_verified"] = false
-			// #3825 D17: 第二证件驳回同样结束保留正面生命周期（清理保留的 id_photo_front）。
-			rejectUserUpdates["id_photo_front"] = ""
-			// #3823: 驳回保留用户所选类型（与删除保留类型一致）；#3827 清理照片文件。
 		} else {
-			rejectUserUpdates["id_photo_front"] = ""
-			rejectUserUpdates["id_photo_back"] = ""
+			batchUpdates["second_doc_decision"] = nil
 		}
-		if err := tx.Model(&models.User{}).Where("id = ?", batch.UserID).
-			Updates(rejectUserUpdates).Error; err != nil {
-			tx.Rollback()
-			log.Printf("[FaceReview] reject user media clear failed for %s: %v", batch.UserID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "驳回失败，请稍后重试"})
-			return
+		action = "face_review_approve"
+	} else { // primary rejected
+		userUpdates["face_verified"] = false
+		userUpdates["face_verify_method"] = nil
+		userUpdates["face_verified_at"] = nil
+		userUpdates["id_photo_front"] = ""
+		userUpdates["id_photo_back"] = ""
+		// Primary invalidation always revokes second-certificate verification.
+		userUpdates["id_photo_other_verified"] = false
+		if includesSecond {
+			if secondDecision == "rejected" {
+				userUpdates["id_photo_other"] = ""
+				batchUpdates["second_doc_decision"] = "rejected"
+				batchUpdates["second_doc_reject_code"] = secondRejectCode
+				batchUpdates["second_doc_reject_reason"] = secondRejectText
+			} else { // retained: keep photo/type unverified
+				batchUpdates["second_doc_decision"] = "retained"
+				batchUpdates["second_doc_reject_code"] = nil
+				batchUpdates["second_doc_reject_reason"] = nil
+			}
 		}
+		batchUpdates["status"] = "rejected"
+		batchUpdates["reject_reason"] = primaryRejectText
+		batchUpdates["primary_decision"] = "rejected"
+		batchUpdates["primary_reject_code"] = primaryRejectCode
+		batchUpdates["primary_reject_reason"] = primaryRejectText
+		action = "face_review_reject"
 	}
 
-	// #3827: clear media_assets registry rows and persist the durable purge task
-	// in the same transaction; physical deletion runs after commit.
-	if err := deleteMediaAssetsForPurge(tx, purgeUser, batch, purgeItems, purgeBatchIDs); err != nil {
+	if err := tx.Model(&models.User{}).Where("id = ?", batch.UserID).Updates(userUpdates).Error; err != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] user update failed for %s: %v", batch.UserID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核结果保存失败，请刷新后重试"})
+		return
+	}
+	if err := tx.Model(&models.FaceCaptureBatch{}).Where("id = ?", batch.ID).Updates(batchUpdates).Error; err != nil {
+		tx.Rollback()
+		log.Printf("[FaceReview] batch update failed for %s: %v", batch.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核结果保存失败，请刷新后重试"})
+		return
+	}
+
+	if err := deleteMediaAssetsForPurge(tx, targetUser, batch, purgeItems, purgeBatchIDs); err != nil {
 		tx.Rollback()
 		log.Printf("[FaceReview] delete media assets for purge failed for batch %s: %v", batch.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "清理身份媒体登记失败，请稍后重试"})
@@ -913,35 +1091,22 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		return
 	}
 
-	// audit_logs 留痕（R2 M4）。平台员工审核为全租户操作（无 tenant 上下文），
-	// tenant_id 用 UUID 零值（列 not null + uuid 类型，空字符串触发 22P02）；
-	// details 为 jsonb 列，必须是合法 JSON。
-	// #2242：审批快照（历史留存）——记录当时核准的实名信息（证件号仅后四位），
-	// 供后台历史查询逐条核对；不改变字段边界（禁止明文证件号）。
+	// Audit snapshot (safe summaries, no raw keys).
 	snapshot := map[string]interface{}{
-		"method":   "manual",
-		"batch_id": batch.ID,
-		"kind":     batch.Kind,
+		"method":              "manual",
+		"batch_id":            batch.ID,
+		"kind":                batch.Kind,
+		"includes_second_doc": includesSecond,
+		"primary_decision":    primaryResult,
+		"second_doc_decision": secondResult,
 	}
 	name, idNo, expire, authority, addr := "", "", "", "", ""
-	if req.Action == "approve" && batch.Kind != "second_doc" && !collected {
-		name, idNo, expire, authority, addr = req.RealName, req.IdCardNo, req.IdCardExpire, req.IdCardAuthority, req.IdCardAddress
+	if primaryDecision == "accepted" && !collected {
+		name, idNo, expire, authority, addr = req.Primary.RealName, req.Primary.IdCardNo,
+			req.Primary.IdCardExpire, req.Primary.IdCardAuthority, req.Primary.IdCardAddress
 	} else {
-		if targetUser.RealName != nil {
-			name = *targetUser.RealName
-		}
-		if targetUser.IdCardNo != nil {
-			idNo = *targetUser.IdCardNo
-		}
-		if targetUser.IdCardExpire != nil {
-			expire = *targetUser.IdCardExpire
-		}
-		if targetUser.IdCardAuthority != nil {
-			authority = *targetUser.IdCardAuthority
-		}
-		if targetUser.IdCardAddress != nil {
-			addr = *targetUser.IdCardAddress
-		}
+		name, idNo, expire, authority, addr = trimmedDeref(targetUser.RealName), trimmedDeref(targetUser.IdCardNo),
+			trimmedDeref(targetUser.IdCardExpire), trimmedDeref(targetUser.IdCardAuthority), trimmedDeref(targetUser.IdCardAddress)
 	}
 	if name != "" {
 		snapshot["real_name"] = name
@@ -958,24 +1123,33 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	if addr != "" {
 		snapshot["id_card_address"] = addr
 	}
-	// #3827: 审计快照仅保留安全摘要（key_ref/sha256/size/type），新快照不再
-	// 写原始 second_doc_photo / latest_face_capture_media_keys（历史快照只读兼容）。
-	// media_purge.media 只列出本次审核实际进入删除任务的媒体摘要；最近核身
-	// 批次素材（second_doc 范围下保留、不删除）放在独立只读上下文字段。
+	if docType != "" {
+		snapshot["second_doc_type"] = docType
+	}
+	if primaryRejectCode != "" {
+		snapshot["primary_reject_code"] = primaryRejectCode
+		snapshot["primary_reject_reason"] = primaryRejectText
+	}
+	if secondRejectCode != "" {
+		snapshot["second_doc_reject_code"] = secondRejectCode
+		snapshot["second_doc_reject_reason"] = secondRejectText
+	}
 	snapshotMedia := make([]services.IdentityMediaPurgeSummary, 0, len(purgeItems))
 	for _, item := range purgeItems {
 		snapshotMedia = append(snapshotMedia, item.PurgeSummary())
 	}
-	if batch.Kind == faceCaptureKindSecondDoc {
-		if docType := trimmedDeref(targetUser.IdPhotoOtherType); docType != "" {
-			snapshot["second_doc_type"] = docType
-		}
-		if captureBatch, err := latestFaceCaptureBatch(tx, batch.UserID); err != nil {
-			log.Printf("[FaceReview] snapshot latest face capture query failed for user %s: %v", batch.UserID, err)
+	snapshot["media_purge"] = map[string]interface{}{
+		"policy":     "delete_after_review",
+		"grace_days": 0,
+		"media":      snapshotMedia,
+	}
+	if kindSecondOnly {
+		if captureBatch, lerr := latestFaceCaptureBatch(tx, batch.UserID); lerr != nil {
+			log.Printf("[FaceReview] snapshot latest face capture query failed for user %s: %v", batch.UserID, lerr)
 		} else if captureBatch != nil {
 			snapshot["latest_face_capture_batch_id"] = captureBatch.ID
-			if captureAssets, err := faceCaptureMediaAssets(tx, captureBatch.ID); err != nil {
-				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, err)
+			if captureAssets, aerr := faceCaptureMediaAssets(tx, captureBatch.ID); aerr != nil {
+				log.Printf("[FaceReview] snapshot latest face capture media query failed for batch %s: %v", captureBatch.ID, aerr)
 			} else {
 				captureMedia := make([]services.IdentityMediaPurgeSummary, 0, len(captureAssets))
 				for _, asset := range captureAssets {
@@ -988,37 +1162,33 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			}
 		}
 	}
-	snapshot["media_purge"] = map[string]interface{}{
-		"policy":     "delete_after_review",
-		"grace_days": 0,
-		"media":      snapshotMedia,
-	}
-	if req.Action == "approve" {
+	if action == "face_review_approve" {
 		snapshot["result"] = "approved"
-		// #3298: 注册核身审批记录「姓名一致性核对」结论与确认时间（可追溯）。
-		// second_doc 复审批次无姓名核对对象（D1），不写这三个键。
-		// #3162: 第二证件类型已退役，不再进入 audit 快照。
-		if batch.Kind != "second_doc" {
-			snapshot["name_checked"] = true
-			snapshot["name_checked_at"] = now.Format(time.RFC3339)
-			snapshot["name_consistency"] = "matched"
-		}
 	} else {
 		snapshot["result"] = "rejected"
-		snapshot["reject_reason"] = rejectText
-		snapshot["reject_code"] = req.RejectCode
-		// #3547: 标准 4 类可选备注不展示给顾客，但仍写入审计快照便于追溯（trimmed，空则省略该键）。
-		if note := strings.TrimSpace(req.Reason); note != "" {
+	}
+	if primaryDecision == "accepted" {
+		snapshot["name_checked"] = true
+		snapshot["name_checked_at"] = now.Format(time.RFC3339)
+		snapshot["name_consistency"] = "matched"
+	}
+	if primaryDecision == "rejected" {
+		snapshot["reject_reason"] = primaryRejectText
+		snapshot["reject_code"] = primaryRejectCode
+		if note := strings.TrimSpace(req.Primary.Reason); note != "" {
 			snapshot["reject_note"] = note
 		}
-	}
-	action := "face_review_approve"
-	if req.Action == "reject" {
-		action = "face_review_reject"
+	} else if kindSecondOnly && secondDecision == "rejected" {
+		snapshot["reject_reason"] = secondRejectText
+		snapshot["reject_code"] = secondRejectCode
+		if req.SecondDoc != nil {
+			if note := strings.TrimSpace(req.SecondDoc.Reason); note != "" {
+				snapshot["reject_note"] = note
+			}
+		}
 	}
 	detailsJSON, _ := json.Marshal(snapshot)
 	detailStr := string(detailsJSON)
-	// #3298 (D3): 审计失败 fail-closed——审计是「未核对即通过」的证明，写不进去就不能算审批成功。
 	if err := tx.Create(&models.AuditLog{
 		ID:           uuid.New().String(),
 		TenantID:     "00000000-0000-0000-0000-000000000000",
@@ -1035,38 +1205,51 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		return
 	}
 
-	tx.Commit()
-
-	// #3827: 事务提交后同步尝试物理删除；失败保留 pending 任务并由
-	// IdentityMediaPurgeScheduler 重试（绝不静默吞错，审核结果不回滚）。
+	if err := tx.Commit().Error; err != nil {
+		log.Printf("[FaceReview] commit failed for batch %s: %v", batch.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核结果保存失败，请刷新后重试"})
+		return
+	}
 	if err := services.PurgeIdentityMediaByTask(purgeTask.ID); err != nil {
 		log.Printf("[FaceReview] identity media purge deferred task=%s: %v", purgeTask.ID, err)
 	}
 
-	// #1816: 审核通过/驳回后通知顾客（ntype=id_verify，与 user_management_idcard.go 一致）。
-	// #3545: second_doc（第二证件复审批次）使用第二证件语义，不得声称人脸核身/实名认证结果；
-	// 其余 kind（registration / identity / 历史空值）逐字保留既有人脸核身文案。
-	if targetUser.ID != "" {
-		if batch.Kind == "second_doc" {
-			if req.Action == "approve" {
-				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"认证已通过",
-					"您的"+secondDocLabel+"已审核通过", targetUser.ID, "user")
-			} else {
-				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondDocLabel+"审核未通过，请重新提交",
-					"您的"+secondDocLabel+"审核未通过，请重新提交。原因："+rejectText, targetUser.ID, "user")
-			}
-		} else if req.Action == "approve" {
+	// Customer notifications after commit (row-level, id_verify).
+	secondLabel := secondDocTypeLabel(docType)
+	if kindSecondOnly {
+		if secondDecision == "accepted" {
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondLabel+"认证已通过",
+				"您的"+secondLabel+"已审核通过", targetUser.ID, "user")
+		} else {
+			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondLabel+"审核未通过，请重新提交",
+				"您的"+secondLabel+"审核未通过，请重新提交。原因："+secondRejectText, targetUser.ID, "user")
+		}
+	} else {
+		if primaryDecision == "accepted" {
 			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证已通过",
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {
 			services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
-				"您的人脸核身审核未通过，请重新采集。原因："+rejectText, targetUser.ID, "user")
+				"您的人脸核身审核未通过，请重新采集。原因："+primaryRejectText, targetUser.ID, "user")
+		}
+		if includesSecond {
+			if secondDecision == "accepted" {
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondLabel+"认证已通过",
+					"您的"+secondLabel+"已审核通过", targetUser.ID, "user")
+			} else if secondDecision == "rejected" {
+				services.NotifyCustomer(db, targetUser.TenantID, targetUser.ID, "id_verify", "您的"+secondLabel+"审核未通过，请重新提交",
+					"您的"+secondLabel+"审核未通过，请重新提交。原因："+secondRejectText, targetUser.ID, "user")
+			}
 		}
 	}
 
+	statusResult := "approved"
+	if action == "face_review_reject" {
+		statusResult = "rejected"
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
-		"data": gin.H{"status": batch.Status},
+		"data": gin.H{"status": statusResult},
 	})
 }
 
@@ -1174,6 +1357,14 @@ type faceReviewHistoryItem struct {
 	IDCardAuthority string `json:"id_card_authority,omitempty"`
 	IDCardAddress   string `json:"id_card_address,omitempty"`
 	SecondDocType   string `json:"second_doc_type,omitempty"`
+	// #3876 merged row-level decisions / reasons (read-only history).
+	IncludesSecondDoc     bool   `json:"includes_second_doc"`
+	PrimaryDecision       string `json:"primary_decision,omitempty"`
+	SecondDocDecision     string `json:"second_doc_decision,omitempty"`
+	PrimaryRejectCode     string `json:"primary_reject_code,omitempty"`
+	PrimaryRejectReason   string `json:"primary_reject_reason,omitempty"`
+	SecondDocRejectCode   string `json:"second_doc_reject_code,omitempty"`
+	SecondDocRejectReason string `json:"second_doc_reject_reason,omitempty"`
 }
 
 // History GET /api/admin/face-review/history（#2242）——审核历史 + 按实名姓名搜索。
@@ -1261,10 +1452,16 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 		SecondDocType   string `json:"second_doc_type"`
 		BatchID         string `json:"batch_id"`
 		// #3298: 姓名一致性核对留痕（旧记录缺失 → 零值，UI 显示「未记录」）。
-		NameChecked     bool   `json:"name_checked"`
-		NameCheckedAt   string `json:"name_checked_at"`
-		NameConsistency string `json:"name_consistency"`
-		RejectCode      string `json:"reject_code"`
+		NameChecked           bool   `json:"name_checked"`
+		NameCheckedAt         string `json:"name_checked_at"`
+		NameConsistency       string `json:"name_consistency"`
+		RejectCode            string `json:"reject_code"`
+		PrimaryDecision       string `json:"primary_decision"`
+		SecondDocDecision     string `json:"second_doc_decision"`
+		PrimaryRejectCode     string `json:"primary_reject_code"`
+		PrimaryRejectReason   string `json:"primary_reject_reason"`
+		SecondDocRejectCode   string `json:"second_doc_reject_code"`
+		SecondDocRejectReason string `json:"second_doc_reject_reason"`
 	}
 	snapByBatch := map[string]snapshot{}
 	if len(userIDs) > 0 {
@@ -1289,10 +1486,15 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 	items := make([]faceReviewHistoryItem, 0, len(batches))
 	for _, b := range batches {
 		item := faceReviewHistoryItem{
-			BatchID:     b.ID,
-			UserID:      b.UserID,
-			Kind:        b.Kind,
-			SubmittedAt: b.SubmittedAt.Format(time.RFC3339),
+			BatchID:             b.ID,
+			UserID:              b.UserID,
+			Kind:                b.Kind,
+			SubmittedAt:         b.SubmittedAt.Format(time.RFC3339),
+			IncludesSecondDoc:   b.IncludesSecondDoc,
+			PrimaryDecision:     trimmedDeref(b.PrimaryDecision),
+			SecondDocDecision:   trimmedDeref(b.SecondDocDecision),
+			PrimaryRejectCode:   trimmedDeref(b.PrimaryRejectCode),
+			SecondDocRejectCode: trimmedDeref(b.SecondDocRejectCode),
 		}
 		if u, ok := usersByID[b.UserID]; ok {
 			item.UserName = u.Name
@@ -1348,6 +1550,24 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 			item.NameCheckedAt = snap.NameCheckedAt
 			item.NameConsistency = snap.NameConsistency
 			item.RejectCode = snap.RejectCode
+			if snap.PrimaryDecision != "" {
+				item.PrimaryDecision = snap.PrimaryDecision
+			}
+			if snap.SecondDocDecision != "" {
+				item.SecondDocDecision = snap.SecondDocDecision
+			}
+			if snap.PrimaryRejectCode != "" {
+				item.PrimaryRejectCode = snap.PrimaryRejectCode
+			}
+			if snap.PrimaryRejectReason != "" {
+				item.PrimaryRejectReason = snap.PrimaryRejectReason
+			}
+			if snap.SecondDocRejectCode != "" {
+				item.SecondDocRejectCode = snap.SecondDocRejectCode
+			}
+			if snap.SecondDocRejectReason != "" {
+				item.SecondDocRejectReason = snap.SecondDocRejectReason
+			}
 			// #2242 审计修复：实名姓名以**审批快照**为准（后续改名不影响历史），
 			// 仅旧审批无快照时回退 users 当前值。
 			if snap.RealName != "" {

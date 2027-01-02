@@ -201,7 +201,7 @@ func TestCheckIdentityForOrder_SecondDocPending_3314(t *testing.T) {
 	code2, msg2, reasons2 := CheckIdentityForOrder(db, u2.ID)
 	require.Equal(t, BIZNeedIdentity, code2)
 	require.Equal(t, msgReview, msg2)
-	require.Equal(t, []string{"not_verified"}, reasons2)
+	require.Equal(t, []string{"not_verified", "id_review_pending"}, reasons2)
 
 	emitToken3314("G1_SECOND_DOC_ONLY_CODE", code1)
 	emitToken3314("G2_SECOND_DOC_ONLY_MSG_BASE", flagStat3314(msg1 == msgBase))

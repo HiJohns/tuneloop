@@ -45,12 +45,7 @@ func bodyCode3562(t *testing.T, w *httptest.ResponseRecorder) int {
 
 func postReview3562(t *testing.T, router *gin.Engine, batchID string, body map[string]interface{}) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, _ := json.Marshal(body)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/face-review/"+batchID, bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	return w
+	return postReviewCompat3876(t, router, batchID, body)
 }
 
 func faceReviewRouter3562(operatorID string) *gin.Engine {
@@ -63,6 +58,7 @@ func faceReviewRouter3562(operatorID string) *gin.Engine {
 	})
 	h := &FaceReviewHandler{}
 	router.GET("/api/admin/face-review/queue", h.Queue)
+	router.POST("/api/admin/face-review/:batchId/open", h.OpenSession)
 	router.POST("/api/admin/face-review/:batchId", h.Review)
 	router.GET("/api/admin/face-review/history", h.History)
 	return router
@@ -115,7 +111,7 @@ func TestSecondDocType3562UploadAndRegistration(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	u = reload(t, userID)
 	uploadPersisted := u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "student" &&
-		u.IdPhotoOther != nil && !u.IdPhotoOtherVerified && countPending(t, userID) == 1
+		u.IdPhotoOther != nil && !u.IdPhotoOtherVerified && countPending(t, userID) == 0
 	emit3562(t, "R1_UPLOAD_TYPE_PERSISTED", uploadPersisted)
 	require.True(t, uploadPersisted)
 	introRetired := u.IntroLetterURL == nil
@@ -124,7 +120,7 @@ func TestSecondDocType3562UploadAndRegistration(t *testing.T) {
 	w = postSecondDoc(t, uploadRouter, map[string]string{"second_doc_type": "teacher"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	u = reload(t, userID)
-	replaceUpdated := u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "teacher" && countPending(t, userID) == 1
+	replaceUpdated := u.IdPhotoOtherType != nil && *u.IdPhotoOtherType == "teacher" && countPending(t, userID) == 0
 	emit3562(t, "R1_REPLACE_TYPE_UPDATED", replaceUpdated)
 	require.True(t, replaceUpdated)
 
@@ -247,7 +243,7 @@ func TestSecondDocType3562UploadAndRegistration(t *testing.T) {
 	var doneUser models.User
 	require.NoError(t, db.Where("iam_sub = ?", doneIAMID).First(&doneUser).Error)
 	registerDoneOK := doneUser.IdPhotoOtherType != nil && *doneUser.IdPhotoOtherType == "student" &&
-		doneUser.IdPhotoOther != nil && countPending(t, doneUser.ID) == 1
+		doneUser.IdPhotoOther != nil && countPending(t, doneUser.ID) == 0
 	emit3562(t, "R1_REGISTER_DONE_TYPE_PERSISTED", registerDoneOK)
 	require.True(t, registerDoneOK)
 	introRetired = introRetired && doneUser.IntroLetterURL == nil

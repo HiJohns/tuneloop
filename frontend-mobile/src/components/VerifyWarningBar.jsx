@@ -15,9 +15,8 @@ export const PENDING_REVIEW_TEXT = '实名认证审核中，请等待审核通�
 export const PENDING_REVIEW_SHORT_TEXT = '实名认证审核中'
 export const PENDING_REVIEW_ACTION = '查看审核状态'
 
-const VerifyWarningBar = ({ status = '', navigate, surface = 'checkout' }) => {
-  // verified 无警告；pending_review 在下方按 surface 单独渲染（#3105）。
-  if (status === 'verified') return null
+const VerifyWarningBar = ({ status = '', scenario = null, substate = '', second_doc_status = '', navigate, surface = 'checkout' }) => {
+  // #3876: five-scenario warnings (preferred over legacy status fallback).
   const goProfileEdit = () => {
     if (env.isMiniProgram) {
       Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
@@ -25,6 +24,52 @@ const VerifyWarningBar = ({ status = '', navigate, surface = 'checkout' }) => {
       navigate('/profile/edit')
     }
   }
+  if (scenario !== null && scenario !== undefined && scenario !== '') {
+    const sc = Number(scenario)
+    if (sc === 5) return null
+    let text = ''
+    let color = '#92400e'
+    let bg = '#fffbeb'
+    let border = '#fde68a'
+    if (sc === 1) {
+      text = '证件照不齐，请先补全全部证件后再下单'
+      color = '#dc2626'; bg = '#fef2f2'; border = '#fecaca'
+    } else if (sc === 2) {
+      if (substate === '2b') {
+        text = surface === 'checkout' ? '认证处理中，请等待审核通过后再下单' : '认证处理中'
+      } else if (substate === '2c') {
+        text = '实名认证未通过，请重新提交后下单'
+        color = '#dc2626'; bg = '#fef2f2'; border = '#fecaca'
+      } else {
+        text = '请先完成实名认证与证件上传后才能下单'
+      }
+    } else if (sc === 3) {
+      text = '完整押金可租赁；零押金/差额押金需先上传第二证件照并选择类型'
+    } else if (sc === 4) {
+      const copy = second_doc_status === 'pending'
+        ? '第二证件照审核中，请等待审核通过'
+        : second_doc_status === 'rejected'
+          ? '第二证件审核未通过，请重新提交'
+          : '第二证件照尚未审核通过，请等待审核通过'
+      text = `${copy}；完整押金可租赁，零押金/差额押金禁止`
+    } else {
+      return null
+    }
+    return (
+      <View data-testid="verify-warning-bar" data-scenario={sc} style={{ backgroundColor: bg, borderWidth: 1, borderStyle: 'solid', borderColor: border, borderRadius: 8, padding: 10, marginBottom: 12, display: 'flex', flexDirection: 'column' }}>
+        <Text style={{ fontSize: 12, color }}>{text}</Text>
+        {surface === 'checkout' && (
+          <View
+            onClick={goProfileEdit}
+            style={{ marginTop: 8, alignSelf: 'flex-end', padding: '6px 14px', backgroundColor: sc === 1 || (sc === 2 && substate === '2c') ? '#dc2626' : '#f59e0b', borderRadius: 12, flexShrink: 0 }}>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>去核身</Text>
+          </View>
+        )}
+      </View>
+    )
+  }
+  // verified 无警告；pending_review 在下方按 surface 单独渲染（#3105）。
+  if (status === 'verified') return null
   if (status === 'pending_review') {
     const isCheckout = surface === 'checkout'
     return (
