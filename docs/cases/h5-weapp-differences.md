@@ -61,6 +61,7 @@
 | A35 | 确认订单页担保人表单布局（#3631） | 三上传槽保持现有同行 `flex gap-2` + 三个 `flex-1` 包装；「已选」位于担保人信息区顶部 | weapp 三上传槽纵向逐行（容器 `flexDirection: column`、每槽 `width:100%`），「已选 X/2…」独立 block 行位于「+ 新增担保人 / − 收起」切换行上方 | 平台渲染差异（weapp `<text>` 默认 inline、上传框固定 128×80，30% 同行容器会遮挡）；两端功能/交互语义等价：三槽可见可点、上传/删除/预览/保存与 ≥2 位选择逻辑一致，H5 不回归 |
 | A36 | 底部系统安全区（#3700） | H5 使用 CSS `env(safe-area-inset-bottom)` + `viewport-fit=cover` 避开底部安全区 | weapp 由平台层从 `getWindowInfo`/`getSystemInfoSync` 的 `safeArea`/`safeAreaInsets` 运行时计算 bottom inset，经 `PageShell` 下发 CSS 变量 `--safe-area-bottom` 与平台 helper 供 `BottomNav`/固定底栏消费 | 机制不同（可接受），两端用户可见结果等价：经典三键导航时自定义 TabBar/固定操作区位于系统导航栏上方、图标文字可见可点；手势导航无多余空白；禁止硬编码机型像素 |
 | A37 | 多登录点切换入口与 `/account-select` 范围（#3792 / #3805） | H5 个人中心入口仅当前账号多登录点（`GET /api/auth/login-contexts` 返回 `contexts.length > 1` 且非游客；单登录点/游客/加载中/请求失败隐藏）；H5 `/account-select` 只展示当前账号登录点（复用共享纯函数排序与徽标），切换走 `POST /api/auth/login-select` bearer 模式；无微信绑定分区、用户名密码登录、注册为顾客入口 | weapp 入口与 H5 同口径（#3805）：已登录非游客且 `GET /api/auth/login-contexts` 返回 `contexts.length > 1` 显示；已登录 `/account-select` 同样只展示当前账号登录点（不调用 `wx-accounts`、无微信绑定分区、无用户名密码面板、切换走 `POST /api/auth/login-select` bearer 模式）；未登录 weapp 登录流程的微信绑定账号列表（#1639）与「注册为顾客」、登录页（微信一键登录 + 用户名密码登录，游客态 Profile 与注册页可达）保留为平台登录机制差异 | 已登录切换语义两端一致（#3805 Owner 裁定 A：职责分离）；剩余平台机制差异仅限未登录登录流程（H5 OAuth vs weapp 微信 JSAPI/账密登录页），可接受 |
+| A38 | 实名认证五场景与上传/提交分离（#3876，2027-01-01 定稿） | 与 weapp 共用 `EditProfile.jsx` / `FaceVerify.jsx` / `FaceCaptureUploader.jsx` / `VerifyWarningBar.jsx`：上传只存草稿，显示「提交认证」CTA 调用 `POST /api/user/identity/submit`；五场景文案/跳转一致；场景4 审核中文案不含「未提供」；审核后清理快照状态保持 | 同 H5（共享 .jsx + platform 抽象，无 weapp 专属分支；Taro 组件渲染，无原生 HTML 交互控件） | **无新增可接受差异（两端等价）**；H5↔weapp 行为断言由 R6 渲染测试与构建探针共同覆盖（同一组件两平台 mock） |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 
@@ -78,6 +79,7 @@
 | 我的租赁筛选交互/选项/文案（#3790） | 主 Tab `进行中/已完成` + 二级横向 chips（进行中：全部/未支付/待发货/已发货/租赁中/已超期/归还中；已完成：全部/已完成/已取消/已归还/已过户） | 同 H5（共用 `LeaseFilterBar` + `leaseFilters.mjs`） | 两端一致：选项/顺序/文案/DOM 逐项相同，`?status=reserved/in_lease/completed/transferred` 同一映射，切 Tab 重置「全部」，横向筛选条不撑宽页面（#3381 契约）；旧 weapp 单 Picker「全部订单」已移除 |
 | 我的金刚区租赁入口文案（#3804） | H5 顾客金刚区（含 weapp 访客 `isGuest` 灰态 3 项）统一显示 `租赁中`，点击进入 `in_lease` 筛选（`/my-leases?status=in_lease` / `/pages-weapp/my-leases/index?status=in_lease`）并高亮 `租赁中` | 同 H5（`pages-weapp/Profile.jsx` 顾客入口与访客灰态分支同步改名） | 两端一致：由 `服务中` 统一为 `租赁中` 以对齐 #3790 筛选文案，登记防回归 |
 
+| 实名认证五场景/合并提交/审核清理等价（#3876） | H5 与 weapp 共用同一 `EditProfile` / `FaceVerify` / `FaceCaptureUploader` / `VerifyWarningBar`；上传草稿、显式提交 CTA、五场景文案与门禁、场景4 不出现「未提供」、审核后快照状态保持 | 同左（同一 .jsx，platform 抽象差异不改变用户可见语义） | 两端等价断言（R6 渲染测试以 H5/weapp 平台 mock 双跑）；禁止引入真分歧 |
 ## 3. 覆盖判定流程（每次平台差异相关改动）
 
 1. 问：该差异属于 §2 中的哪一条？→ 属则**无需收敛**（引用条目号）。
