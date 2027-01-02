@@ -1,13 +1,14 @@
-# build=1.0.8da5ae7b9dfc # commit=8da5ae7b9dfc3ca0c365136d1181d0db199bf11b # dirty=false
+# build=1.0.eefc92e069d0 # commit=eefc92e069d024121cf9e32251f3263f8de3254c # dirty=false
 # r6 vitest_rc=0 eslint_undef=0 weapp_exit=0 h5_exit=0 native_tags=0
 --- r6 vitest output ---
+
 R4_REJECTED_NO_OLD_THUMB=1
 R4_REJECTED_CTA_VISIBLE=1
 R4_VERIFIED_GREEN=1
 R4_SECOND_DOC_VERIFIED_NO_GATE=1
 R4_SECOND_DOC_REJECTED_NO_PHOTO=1
- ✓ scripts/page-smoke/id-photo-purged-3827.test.jsx (1 test) 1031ms
-   ✓ R4 #3827 post-review purged media render > H5 + weapp: rejected primary shows red card + CTA without old thumb; verified green shows second-doc rejected/resubmit without front/back gate 1022ms
+ ✓ scripts/page-smoke/id-photo-purged-3827.test.jsx (1 test) 410ms
+   ✓ R4 #3827 post-review purged media render > H5 + weapp: rejected primary shows red card + CTA without old thumb; verified green shows second-doc rejected/resubmit without front/back gate 406ms
 stderr | scripts/page-smoke/face-verify-status-3314.test.jsx > R5 状态条多行逐行成块（weapp 5 形态 + H5 pending_review） > 每个状态条内的 span computed display 都是 block
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
@@ -29,8 +30,8 @@ L3_INLINE_NEGATIVE=1
 E1_UPLOADED_SHUTTER=1
 E2_UPLOADED_NO_STATUS_BAR=1
 E3_PENDING_NO_SHUTTER=1
- ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 767ms
-   ✓ R5 状态条多行逐行成块（weapp 5 形态 + H5 pending_review） > 每个状态条内的 span computed display 都是 block 706ms
+ ✓ scripts/page-smoke/face-verify-status-3314.test.jsx (4 tests) 449ms
+   ✓ R5 状态条多行逐行成块（weapp 5 形态 + H5 pending_review） > 每个状态条内的 span computed display 都是 block 392ms
 stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx
 [Dev Mode] Injecting mock wx object for browser debugging
 
@@ -68,19 +69,18 @@ stdout | scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx > #3825 R3 �
 [API Debug] Token found: true
 
 R3_WEAPP_CONSISTENT=1
- ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 1369ms
-   ✓ #3825 R3 第一证件未通过引导与等待文案（H5） > none/uploaded/pending_review/rejected 均显示先实名引导，pending 显示等待文案；verified 隐藏引导并显示审核中 1172ms
+ ✓ scripts/page-smoke/second-doc-first-doc-gate-3825.test.jsx (2 tests) 918ms
+   ✓ #3825 R3 第一证件未通过引导与等待文案（H5） > none/uploaded/pending_review/rejected 均显示先实名引导，pending 显示等待文案；verified 隐藏引导并显示审核中 811ms
 R6_SCENARIO_COPY_OK=1
 R6_PENDING_NO_MISSING_TEXT=1
- ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (1 test) 337ms
-   ✓ #3876 VerifyWarningBar five scenarios > scenario 1/2 block all, 3/4 warn reduced deposit only, pending copy never says 未提供, 5 no warning 317ms
+ ✓ scripts/page-smoke/verify-warning-scenarios-3876.test.jsx (1 test) 135ms
 
  Test Files  10 passed (10)
       Tests  33 passed (33)
-   Start at  06:46:34
-   Duration  52.01s (transform 2.93s, setup 473ms, collect 11.18s, tests 9.92s, environment 19.11s, prepare 3.86s)
+   Start at  07:49:51
+   Duration  26.23s (transform 1.12s, setup 257ms, collect 5.23s, tests 5.44s, environment 9.25s, prepare 2.02s)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798872447136 hold_ms=58310
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1798876217700 hold_ms=27882
 R6_WXAPP_NATIVE_TAGS=0
 R6_BUILD_WEAPP_EXIT=0
 R6_BUILD_H5_EXIT=0
